@@ -91,7 +91,7 @@ function Landing() {
         <ConnectionProgress
           provider={providers.find((p) => p.id === provider)?.name ?? provider}
           org={org.trim() || "acme"}
-          onDone={() => navigate({ to: "/graph" })}
+          onDone={() => navigate({ to: "/projects" })}
         />
       )}
 
@@ -143,10 +143,10 @@ function Landing() {
             Editor extension
           </a>
           <Link
-            to="/graph"
+            to="/projects"
             className="text-muted-foreground hover:text-foreground transition-colors"
           >
-            Open graph →
+            Open projects →
           </Link>
           {user ? (
             <div className="flex items-center gap-3">

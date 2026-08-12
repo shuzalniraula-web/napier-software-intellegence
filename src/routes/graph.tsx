@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { GraphCanvas } from "@/components/graph/GraphCanvas";
+import { IntelligenceDashboard } from "@/components/graph/IntelligenceDashboard";
 import { MentorPanel } from "@/components/graph/MentorPanel";
 import { NodeDossier } from "@/components/graph/NodeDossier";
 import { OnboardingTour } from "@/components/graph/OnboardingTour";
@@ -43,13 +44,17 @@ function GraphPage() {
   const [pathIds, setPathIds] = useState<string[]>([]);
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const [dossier, setDossier] = useState<GraphNode | null>(null);
+  const [view, setView] = useState<"overview" | "intelligence">("overview");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const stored = localStorage.getItem("nykst.org");
     const p = localStorage.getItem("nykst.provider");
+    const project = localStorage.getItem("nykst.project");
     if (stored) setOrgSlug(stored);
     if (p) setProvider(p);
+    // opening from a project card drops us straight into that domain
+    if (project) setPathIds([project]);
   }, []);
 
   const root = useMemo(() => getOrg(orgSlug), [orgSlug]);
@@ -116,6 +121,13 @@ function GraphPage() {
         </Link>
 
         <nav className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto text-sm">
+          <Link
+            to="/projects"
+            className="text-muted-foreground hover:text-foreground shrink-0 rounded-md px-2 py-1 transition-colors"
+          >
+            Projects
+          </Link>
+          <span className="text-muted-foreground/50 shrink-0">/</span>
           {path.map((node, i) => (
             <span key={node.id} className="flex shrink-0 items-center gap-1.5">
               {i > 0 && <span className="text-muted-foreground/50">/</span>}
@@ -179,59 +191,95 @@ function GraphPage() {
                   {center.label}
                 </h1>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="text-muted-foreground text-[11px] tracking-[0.22em] uppercase">
-                  {childKindLabel[center.kind]} · {centerChildren.length}
-                  {restricted > 0 && (
-                    <span className="text-primary"> · {restricted} restricted</span>
-                  )}
-                </span>
-                {path.length > 1 && (
+
+              <div className="border-border bg-surface flex shrink-0 rounded-lg border p-0.5 text-xs">
+                {(
+                  [
+                    ["overview", "Overview"],
+                    ["intelligence", "Intelligence"],
+                  ] as const
+                ).map(([id, label]) => (
                   <button
-                    onClick={() => {
-                      setPathIds(pathIds.slice(0, -1));
-                      setSelected(null);
-                    }}
-                    className="border-border bg-surface hover:bg-surface-2 rounded-lg border px-3 py-1.5 text-xs transition-colors"
+                    key={id}
+                    onClick={() => setView(id)}
+                    className={cn(
+                      "rounded-md px-3 py-1.5 font-medium transition-colors",
+                      view === id
+                        ? "bg-secondary text-foreground"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
                   >
-                    ← Zoom out
+                    {label}
                   </button>
-                )}
+                ))}
               </div>
             </div>
 
-            {center.summary && (
+            {view === "overview" ? (
+              <>
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <span className="text-muted-foreground text-[11px] tracking-[0.22em] uppercase">
+                    {childKindLabel[center.kind]} · {centerChildren.length}
+                    {restricted > 0 && (
+                      <span className="text-primary"> · {restricted} restricted</span>
+                    )}
+                  </span>
+                  {path.length > 1 && (
+                    <button
+                      onClick={() => {
+                        setPathIds(pathIds.slice(0, -1));
+                        setSelected(null);
+                      }}
+                      className="border-border bg-surface hover:bg-surface-2 rounded-lg border px-3 py-1.5 text-xs transition-colors"
+                    >
+                      ← Zoom out
+                    </button>
+                  )}
+                </div>
+
+                {center.summary && (
+                  <p className="text-muted-foreground mt-1.5 max-w-2xl text-[12px] leading-relaxed">
+                    {center.summary}
+                  </p>
+                )}
+
+                {center.metrics && (
+                  <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5">
+                    {center.metrics.map((m) => (
+                      <div key={m.label} className="flex items-baseline gap-1.5">
+                        <span className="text-sm font-semibold">{m.value}</span>
+                        <span className="text-muted-foreground text-[10px] tracking-wide uppercase">
+                          {m.label}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
               <p className="text-muted-foreground mt-1.5 max-w-2xl text-[12px] leading-relaxed">
-                {center.summary}
+                What Nykst remembers about {center.label} — the five memory systems that power its
+                software intelligence.
               </p>
             )}
-
-            {center.metrics && (
-              <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5">
-                {center.metrics.map((m) => (
-                  <div key={m.label} className="flex items-baseline gap-1.5">
-                    <span className="text-sm font-semibold">{m.value}</span>
-                    <span className="text-muted-foreground text-[10px] tracking-wide uppercase">
-                      {m.label}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
 
-          <div className="relative min-h-0 flex-1">
-            <GraphCanvas
-              key={`${center.id}-${role.id}`}
-              center={center}
-              nodes={centerChildren}
-              childKind={childKind}
-              onSelect={drill}
-              onInspect={setDossier}
-              selectedId={selected?.id}
-              technical={role.id === "engineer" || role.id === "architect"}
-            />
-          </div>
+          {view === "overview" ? (
+            <div className="relative min-h-0 flex-1">
+              <GraphCanvas
+                key={`${center.id}-${role.id}`}
+                center={center}
+                nodes={centerChildren}
+                childKind={childKind}
+                onSelect={drill}
+                onInspect={setDossier}
+                selectedId={selected?.id}
+                technical={role.id === "engineer" || role.id === "architect"}
+              />
+            </div>
+          ) : (
+            <IntelligenceDashboard node={inspected} />
+          )}
         </section>
 
         <MentorPanel
