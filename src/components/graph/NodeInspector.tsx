@@ -156,6 +156,68 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
 
   const renderMemory = () => <div className="space-y-4"><Card title="Ask Nykst"><form onSubmit={ask} className="flex gap-2"><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ask from retrieved evidence…" className="min-w-0 flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm" /><button disabled={asking} className="rounded-lg bg-primary px-3 py-2 text-primary-foreground"><Send className="size-4" /></button></form>{answer && <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{answer}</p>}</Card><Card title="Decisions found"><p className="text-xs text-muted-foreground">Decision extraction from README, AGENTS.md, commit messages, and PR descriptions requires those file contents and sources in the current evidence response. Nykst will not invent decisions.</p></Card><Card title="Outcomes"><p className="text-xs text-muted-foreground">History-derived counts are shown in the History tab. Runtime outcomes such as “held in production” require deployment or observability evidence.</p></Card><Card title="Failure patterns"><p className="text-xs text-muted-foreground">Repeated reverts and fix-like commits are visible from the selected file’s GitHub history. No evidence means no failure pattern is asserted.</p></Card></div>;
 
-  const content = tab === "code" ? renderCode() : tab === "architecture" ? renderArchitecture() : tab === "dependencies" ? renderDependencies() : tab === "history" ? renderHistory() : renderMemory();
-  return <Dialog open={open} onOpenChange={(value) => !value && onClose()}><DialogContent className="h-[92vh] max-w-[min(1150px,96vw)] gap-0 overflow-hidden border-border bg-card p-0"><div className="flex h-full min-h-0 flex-col sm:flex-row"><aside className="w-full shrink-0 border-b border-border bg-surface p-3 sm:w-72 sm:border-b-0 sm:border-r sm:p-4"><div className="border-b border-border pb-4"><span className="text-[10px] font-mono uppercase tracking-widest text-primary">System dossier</span><h3 className="mt-1 truncate text-sm font-semibold">{node.label}</h3><p className="mt-1 text-[10px] text-muted-foreground">{live ? "GitHub-grounded" : "No connected evidence"}</p></div><nav className="flex gap-1 overflow-x-auto pt-3 sm:block sm:space-y-1">{tabs.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => setTab(id)} className={cn("flex shrink-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-medium sm:w-full", tab === id ? "border border-primary/30 bg-primary/20 text-primary" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground")}><Icon className="size-4" />{label}</button>)}</nav></aside><main className="min-h-0 flex-1 overflow-y-auto bg-background/50 p-4 sm:p-6"><div className="mb-5 border-b border-border pb-4"><h2 className="text-xl font-semibold">{tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}</h2><p className="mt-1 text-xs text-muted-foreground">{repoName || "Repository unavailable"} · {node.detail?.path ?? "select a file for file-level evidence"}</p></div>{loadingEvidence && <p className="mb-4 text-xs text-muted-foreground">Fetching exact GitHub file evidence…</p>}{content}</main></div></DialogContent></Dialog>;
+  const content =
+    tab === "code"
+      ? renderCode()
+      : tab === "architecture"
+        ? renderArchitecture()
+        : tab === "dependencies"
+          ? renderDependencies()
+          : tab === "history"
+            ? renderHistory()
+            : renderMemory();
+
+  return (
+    <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
+      <DialogContent className="border-border bg-card h-[90vh] max-w-[min(1320px,96vw)] gap-0 overflow-hidden p-0">
+        <div className="flex h-full min-h-0 flex-col sm:flex-row">
+          <aside className="w-full shrink-0 border-b border-border bg-surface p-3 sm:w-64 sm:border-b-0 sm:border-r sm:p-4">
+            <div className="border-b border-border pb-4">
+              <span className="text-[10px] font-mono uppercase tracking-widest text-primary">
+                System dossier
+              </span>
+              <h3 className="mt-1 truncate text-sm font-semibold">{node.label}</h3>
+              <p className="mt-1 text-[10px] text-muted-foreground">
+                {live ? "GitHub-grounded" : "No connected evidence"}
+              </p>
+            </div>
+            <nav className="flex gap-1 overflow-x-auto pt-3 sm:block sm:space-y-1">
+              {tabs.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  onClick={() => setTab(id)}
+                  className={cn(
+                    "flex shrink-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-medium sm:w-full",
+                    tab === id
+                      ? "border border-primary/30 bg-primary/20 text-primary"
+                      : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
+                  )}
+                >
+                  <Icon className="size-4" />
+                  {label}
+                </button>
+              ))}
+            </nav>
+          </aside>
+          <main className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-background/50 p-4 sm:p-6 lg:p-8">
+            <div className="mb-5 border-b border-border pb-4">
+              <h2 className="text-xl font-semibold">
+                {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {repoName || "Repository unavailable"} ·{" "}
+                {node.detail?.path ?? "select a file for file-level evidence"}
+              </p>
+            </div>
+            {loadingEvidence && (
+              <p className="mb-4 text-xs text-muted-foreground">
+                Fetching exact GitHub file evidence…
+              </p>
+            )}
+            {content}
+          </main>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 }
