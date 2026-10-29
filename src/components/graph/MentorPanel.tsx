@@ -584,7 +584,7 @@ export function MentorPanel({
   };
 
   return (
-    <aside className="border-border bg-card/60 hidden w-[360px] shrink-0 flex-col overflow-hidden border-l backdrop-blur lg:flex">
+    <aside className="border-border bg-card/60 hidden w-[328px] shrink-0 flex-col overflow-hidden border-l backdrop-blur lg:flex">
       <div className="border-border border-b px-5 py-4">
         <div className="flex items-center gap-2">
           <span className="glow-ring bg-primary block size-1.5 rounded-full" />

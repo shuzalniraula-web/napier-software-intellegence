@@ -323,10 +323,10 @@ export function NodeDossier({
         }
       }}
     >
-      <DialogContent className="bg-card border-border h-[88vh] max-w-[min(1180px,95vw)] gap-0 overflow-hidden p-0 sm:max-w-[min(1180px,95vw)]">
+      <DialogContent className="bg-card border-border h-[90vh] max-w-[min(1320px,96vw)] gap-0 overflow-hidden p-0 sm:max-w-[min(1320px,96vw)]">
         <div className="flex h-full min-h-0">
           {/* sidebar */}
-          <aside className="border-border bg-surface hidden w-56 shrink-0 flex-col border-r md:flex">
+          <aside className="border-border bg-surface hidden w-60 shrink-0 flex-col border-r md:flex">
             <div className="border-border border-b px-4 py-4">
               <div className="text-primary text-[10px] tracking-[0.28em] uppercase">Nykst</div>
               <div className="mt-1 truncate text-sm font-semibold">{active.label}</div>
@@ -361,7 +361,7 @@ export function NodeDossier({
 
           {/* main */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <header className="border-border border-b px-6 py-4">
+            <header className="border-border border-b px-5 py-4 lg:px-8">
               <div className="text-muted-foreground flex flex-wrap items-center gap-1 text-[11px]">
                 <button
                   onClick={reset}
@@ -426,7 +426,7 @@ export function NodeDossier({
               </div>
             </header>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 lg:px-8 lg:py-6">
               {section === "overview" && (
                 <Overview node={active} onSection={setSection} sections={sections} />
               )}
@@ -596,7 +596,7 @@ function Overview({
         <Stat label="Teams" value={b.teams} />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         {sections
           .filter((s) => s.count > 0 && s.id !== "overview")
           .map((s) => (
