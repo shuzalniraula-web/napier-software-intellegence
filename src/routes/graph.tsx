@@ -405,7 +405,7 @@ function GraphPage() {
             </div>
           )}
 
-          <div className="relative mt-5 aspect-[1200/820] min-h-[360px] w-full flex-none">
+          <div className="relative mt-5 min-h-[390px] flex-1 sm:min-h-[520px]">
             <GraphCanvas
               key={`${center.id}-${role.id}`}
               center={center}

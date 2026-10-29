@@ -21,8 +21,8 @@ interface Props {
   technical?: boolean;
 }
 
-/** Keep the orbit readable; switch to balanced rows before node cards collide. */
-const DENSE_THRESHOLD = 9;
+/** Above this many children the ring layout overlaps, so switch to a grid. */
+const DENSE_THRESHOLD = 14;
 
 function truncate(s: string, max: number) {
   if (s.length <= max) return s;
@@ -116,56 +116,25 @@ export function GraphCanvas({
   const dense = children.length > DENSE_THRESHOLD;
   const points = useMemo(() => {
     if (dense) {
-      // Use symmetric, evenly spaced slots around the center. Recenter the
-      // selected subset below so partial grids keep their center of gravity.
-      const columns = [120, 360, 600, 840, 1080];
-      const available = new Map<string, { x: number; y: number }>();
+      // Grid of slots around the center, nearest first, so the most important
+      // children (they arrive sorted) sit closest to the node they belong to.
+      const slots: { x: number; y: number }[] = [];
       for (let row = 0; row < 13; row += 1) {
-        for (const x of columns) {
-          const y = 38 + row * 62;
+        for (let col = 0; col < 5; col += 1) {
+          const x = 110 + col * 245;
+          const y = 40 + row * 62;
           if (Math.abs(x - cx) < 360 && y > cy - 150 && y < cy + 175) continue;
-          available.set(`${x},${y}`, { x, y });
+          slots.push({ x, y });
         }
       }
-      const visited = new Set<string>();
-      const pairs: {
-        first: { x: number; y: number };
-        second: { x: number; y: number };
-        distance: number;
-        priority: number;
-      }[] = [];
-      for (const [key, slot] of available) {
-        if (visited.has(key)) continue;
-        const opposite = { x: 2 * cx - slot.x, y: 2 * cy - slot.y };
-        const oppositeKey = `${opposite.x},${opposite.y}`;
-        if (!available.has(oppositeKey)) continue;
-        visited.add(key);
-        visited.add(oppositeKey);
-        const first = slot.y <= opposite.y ? slot : opposite;
-        const second = first === slot ? opposite : slot;
-        const row = Math.round((slot.y - 38) / 62);
-        const edgeDepth = Math.min(row, 12 - row);
-        const sideDepth = slot.x === 120 || slot.x === 1080 ? Math.abs(row - 6) : Infinity;
-        const priority = edgeDepth === 0 ? 0 : sideDepth === 0 ? 1 : sideDepth === 1 ? 2 : 3;
-        pairs.push({
-          first,
-          second,
-          distance: Math.hypot(slot.x - cx, slot.y - cy),
-          priority,
-        });
-      }
-      pairs.sort((a, b) => a.priority - b.priority || b.distance - a.distance);
-      const slots = pairs.flatMap(({ first, second }) => [first, second]);
-      const placed = children.slice(0, slots.length).map((node, i) => ({ node, ...slots[i]! }));
-      if (!placed.length) return placed;
-
-      const offsetX = cx - placed.reduce((sum, point) => sum + point.x, 0) / placed.length;
-      const offsetY = cy - placed.reduce((sum, point) => sum + point.y, 0) / placed.length;
-      return placed.map((point) => ({ ...point, x: point.x + offsetX, y: point.y + offsetY }));
+      slots.sort(
+        (a, b) => Math.hypot((a.x - cx) / 1.4, a.y - cy) - Math.hypot((b.x - cx) / 1.4, b.y - cy),
+      );
+      return children.slice(0, slots.length).map((child, i) => ({ node: child, ...slots[i]! }));
     }
     const n = Math.max(children.length, 1);
-    const radiusX = n > 5 ? 470 : 410;
-    const radiusY = n > 5 ? 330 : 285;
+    const radiusX = n > 8 ? 470 : 410;
+    const radiusY = n > 8 ? 330 : 285;
 
     return children.map((child, i) => {
       const angle = (i / n) * Math.PI * 2 - Math.PI / 2;

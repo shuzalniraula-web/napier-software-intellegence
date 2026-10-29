@@ -169,8 +169,8 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
 
   return (
     <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
-      <DialogContent className="border-border bg-card h-[90vh] max-w-[min(1320px,96vw)] gap-0 overflow-hidden p-0">
-        <div className="flex h-full min-h-0 flex-col sm:flex-row">
+      <DialogContent className="border-border bg-card h-[90vh] w-[min(1320px,calc(100vw-2rem))] max-w-[min(1320px,calc(100vw-2rem))] gap-0 overflow-hidden p-0">
+        <div className="flex h-full min-h-0 min-w-0 flex-col sm:flex-row">
           <aside className="w-full shrink-0 border-b border-border bg-surface p-3 sm:w-64 sm:border-b-0 sm:border-r sm:p-4">
             <div className="border-b border-border pb-4">
               <span className="text-[10px] font-mono uppercase tracking-widest text-primary">
@@ -199,14 +199,16 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
               ))}
             </nav>
           </aside>
-          <main className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-background/50 p-4 sm:p-6 lg:p-8">
+          <main className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto bg-background/50 p-4 sm:p-6 lg:p-8">
             <div className="mb-5 border-b border-border pb-4">
               <h2 className="text-xl font-semibold">
                 {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}
               </h2>
               <p className="mt-1 text-xs text-muted-foreground">
                 {repoName || "Repository unavailable"} ·{" "}
-                {node.detail?.path ?? "select a file for file-level evidence"}
+                <span className="break-words">
+                  {node.detail?.path ?? "select a file for file-level evidence"}
+                </span>
               </p>
             </div>
             {loadingEvidence && (
@@ -214,7 +216,7 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
                 Fetching exact GitHub file evidence…
               </p>
             )}
-            {content}
+            <div className="min-w-0 w-full max-w-full">{content}</div>
           </main>
         </div>
       </DialogContent>

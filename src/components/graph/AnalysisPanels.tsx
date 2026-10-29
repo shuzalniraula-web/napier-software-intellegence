@@ -28,12 +28,12 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section className="border-border bg-surface space-y-3 rounded-xl border p-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-primary font-mono text-[11px] font-semibold tracking-wider uppercase">
+    <section className="border-border bg-surface space-y-3 min-w-0 max-w-full rounded-xl border p-4">
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-3">
+        <span className="text-primary font-mono text-[11px] font-semibold tracking-wider uppercase break-words">
           {title}
         </span>
-        {hint && <span className="text-muted-foreground text-[10px]">{hint}</span>}
+        {hint && <span className="text-muted-foreground text-[10px] break-words">{hint}</span>}
       </div>
       {children}
     </section>
@@ -150,7 +150,7 @@ export function ImpactPanel({ snapshot, node }: { snapshot: RepositorySnapshot; 
 
   return (
     <div className="space-y-4">
-      <section className={cn("rounded-xl border p-4", LEVEL_TONE[report.level])}>
+      <section className={cn("min-w-0 max-w-full rounded-xl border p-4", LEVEL_TONE[report.level])}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="font-mono text-[11px] font-semibold tracking-wider uppercase">
             {report.level} impact
@@ -159,7 +159,7 @@ export function ImpactPanel({ snapshot, node }: { snapshot: RepositorySnapshot; 
             {seeds.length === 1 ? seeds[0] : `${seeds.length} files`}
           </span>
         </div>
-        <p className="text-foreground mt-2 text-sm leading-relaxed">
+        <p className="text-foreground mt-2 break-words text-sm leading-relaxed">
           Changing {node.label} reaches <strong>{runtimeNonTest}</strong> file
           {runtimeNonTest === 1 ? "" : "s"} through runtime imports
           {report.entrypoints.length ? (
