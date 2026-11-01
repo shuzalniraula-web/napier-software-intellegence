@@ -15,6 +15,7 @@ import {
   traceRepositoryProblems,
   type RepositorySnapshot,
 } from "@/lib/repository-graph";
+import { buildSystemGraph } from "@/lib/system-graph";
 import { X } from "lucide-react";
 
 type IngestionSnapshot = {
@@ -22,6 +23,8 @@ type IngestionSnapshot = {
   created_at: string;
   payload: RepositorySnapshot;
 };
+
+type GraphView = "repo" | "system";
 
 export const Route = createFileRoute("/graph")({
   head: () => ({
@@ -47,9 +50,13 @@ export const Route = createFileRoute("/graph")({
 function GraphPage() {
   const [orgSlug, setOrgSlug] = useState("acme");
   const [provider, setProvider] = useState("github");
+  const [graphView, setGraphView] = useState<GraphView>("repo");
   const [pathIds, setPathIds] = useState<string[]>([]);
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const [dossier, setDossier] = useState<GraphNode | null>(null);
+  const [systemPathIds, setSystemPathIds] = useState<string[]>([]);
+  const [systemSelected, setSystemSelected] = useState<GraphNode | null>(null);
+  const [systemDossier, setSystemDossier] = useState<GraphNode | null>(null);
   const [snapshot, setSnapshot] = useState<IngestionSnapshot | null>(null);
   const [demoMode, setDemoMode] = useState(false);
   const [beforeYouActOpen, setBeforeYouActOpen] = useState(false);
@@ -59,6 +66,13 @@ function GraphPage() {
   const [connectorMessage, setConnectorMessage] = useState<string | null>(null);
   const [reanalyzing, setReanalyzing] = useState(false);
   const [reanalyzeError, setReanalyzeError] = useState<string | null>(null);
+
+  const activePathIds = graphView === "system" ? systemPathIds : pathIds;
+  const setActivePathIds = graphView === "system" ? setSystemPathIds : setPathIds;
+  const activeSelected = graphView === "system" ? systemSelected : selected;
+  const setActiveSelected = graphView === "system" ? setSystemSelected : setSelected;
+  const activeDossier = graphView === "system" ? systemDossier : dossier;
+  const setActiveDossier = graphView === "system" ? setSystemDossier : setDossier;
 
   const reanalyze = async () => {
     const [owner, repo] = (snapshot?.repository_full_name ?? "").split("/");
@@ -83,6 +97,10 @@ function GraphPage() {
       });
       setPathIds([]);
       setSelected(null);
+      setSystemPathIds([]);
+      setSystemSelected(null);
+      setDossier(null);
+      setSystemDossier(null);
     } catch (error) {
       setReanalyzeError(error instanceof Error ? error.message : "Analysis failed.");
     } finally {
@@ -134,19 +152,38 @@ function GraphPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const onPopState = () => {
-      const state = window.history.state as { nykstPath?: string[] } | null;
+      const state = window.history.state as {
+        nykstView?: GraphView;
+        nykstPath?: string[];
+        nykstSystemPath?: string[];
+      } | null;
+      setGraphView(state?.nykstView === "system" ? "system" : "repo");
       setPathIds(Array.isArray(state?.nykstPath) ? state.nykstPath : []);
+      setSystemPathIds(Array.isArray(state?.nykstSystemPath) ? state.nykstSystemPath : []);
       setSelected(null);
+      setSystemSelected(null);
+      setDossier(null);
+      setSystemDossier(null);
     };
-    window.history.replaceState({ nykstPath: pathIds }, "", window.location.href);
+    window.history.replaceState(
+      { nykstView: "repo", nykstPath: [], nykstSystemPath: [] },
+      "",
+      window.location.href,
+    );
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  const root = useMemo(
+  const repoRoot = useMemo(
     () => (snapshot ? buildRepositoryGraph(snapshot.payload) : getOrg(orgSlug)),
     [orgSlug, snapshot],
   );
+  const systemRoot = useMemo(
+    () => (snapshot ? buildSystemGraph(snapshot.repository_full_name, snapshot.payload) : null),
+    [snapshot],
+  );
+  const systemAvailable = systemRoot !== null;
+  const root = graphView === "system" && systemRoot ? systemRoot : repoRoot;
   const problems = useMemo(
     () => (snapshot ? traceRepositoryProblems(snapshot.payload) : []),
     [snapshot],
@@ -154,14 +191,14 @@ function GraphPage() {
 
   const path = useMemo(() => {
     const out: GraphNode[] = [root];
-    for (const id of pathIds) {
+    for (const id of activePathIds) {
       const parent = out[out.length - 1]!;
       const next = childrenOf(parent).find((c) => c.id === id);
       if (!next) break;
       out.push(next);
     }
     return out;
-  }, [root, pathIds]);
+  }, [root, activePathIds]);
 
   const role = useRole();
   const center = path[path.length - 1]!;
@@ -173,13 +210,23 @@ function GraphPage() {
   const openIds = useMemo(() => new Set(path.map((n) => n.id)), [path]);
 
   const drill = (node: GraphNode) => {
+    const pushGraphState = (nextPath: string[]) =>
+      window.history.pushState(
+        {
+          nykstView: graphView,
+          nykstPath: graphView === "repo" ? nextPath : pathIds,
+          nykstSystemPath: graphView === "system" ? nextPath : systemPathIds,
+        },
+        "",
+        window.location.href,
+      );
     if (node.expandable) {
-      const nextPath = [...pathIds, node.id];
-      window.history.pushState({ nykstPath: nextPath }, "", window.location.href);
-      setPathIds(nextPath);
-      setSelected(null);
+      const nextPath = [...activePathIds, node.id];
+      pushGraphState(nextPath);
+      setActivePathIds(nextPath);
+      setActiveSelected(null);
     } else {
-      setSelected(node);
+      setActiveSelected(node);
     }
   };
 
@@ -193,24 +240,76 @@ function GraphPage() {
       cursor = next;
     }
     if (node.expandable) {
-      window.history.pushState({ nykstPath: chain }, "", window.location.href);
-      setPathIds(chain);
-      setSelected(null);
+      window.history.pushState(
+        {
+          nykstView: graphView,
+          nykstPath: graphView === "repo" ? chain : pathIds,
+          nykstSystemPath: graphView === "system" ? chain : systemPathIds,
+        },
+        "",
+        window.location.href,
+      );
+      setActivePathIds(chain);
+      setActiveSelected(null);
     } else {
       const nextPath = chain.slice(0, -1);
-      window.history.pushState({ nykstPath: nextPath }, "", window.location.href);
-      setPathIds(nextPath);
-      setSelected(node);
+      window.history.pushState(
+        {
+          nykstView: graphView,
+          nykstPath: graphView === "repo" ? nextPath : pathIds,
+          nykstSystemPath: graphView === "system" ? nextPath : systemPathIds,
+        },
+        "",
+        window.location.href,
+      );
+      setActivePathIds(nextPath);
+      setActiveSelected(node);
     }
   };
 
   const childKind = (centerChildren[0]?.kind ?? "file") as GraphNode["kind"];
-  const inspected = selected ?? center;
+  const inspected = activeSelected ?? center;
+  const systemUnavailableReason = !snapshot
+    ? "Connect GitHub to create a code-derived System view."
+    : "Re-analyze this repository to create a compiler-backed System view.";
+  const selectView = (nextView: GraphView) => {
+    if (nextView === graphView || (nextView === "system" && !systemAvailable)) return;
+    window.history.pushState(
+      { nykstView: nextView, nykstPath: pathIds, nykstSystemPath: systemPathIds },
+      "",
+      window.location.href,
+    );
+    setGraphView(nextView);
+  };
+  const centerCaption =
+    graphView === "system"
+      ? center.kind === "org"
+        ? "GitHub-derived system map"
+        : center.kind === "domain"
+          ? "Code-derived area"
+          : center.kind === "capability"
+            ? "Subfeature"
+            : kindLabel[center.kind]
+      : demoMode
+        ? "Demo thesis system map"
+        : kindLabel[center.kind];
+  const childCollectionLabel =
+    graphView === "system"
+      ? center.kind === "org"
+        ? "System areas"
+        : center.kind === "domain"
+          ? "Subfeatures"
+          : center.analysisRef
+            ? "Contents"
+            : childKindLabel[center.kind]
+      : center.analysisRef
+        ? "Contents"
+        : childKindLabel[center.kind];
 
   return (
     <main className="bg-background flex min-h-screen flex-col overflow-hidden lg:h-screen">
-      <header className="border-border flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-3 sm:px-5 sm:py-3">
-        <div className="flex items-center gap-2.5">
+      <header className="border-border grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:px-5 sm:py-3">
+        <div className="col-start-1 row-start-1 flex items-center gap-2.5">
           <Link
             to="/"
             className="border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground inline-flex size-8 items-center justify-center rounded-lg border transition-colors"
@@ -225,16 +324,55 @@ function GraphPage() {
           </Link>
         </div>
 
-        <nav className="order-3 flex w-full min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 text-sm sm:order-none sm:w-auto sm:flex-1 sm:gap-2.5">
+        <div className="col-span-2 row-start-2 flex justify-center sm:col-span-1 sm:col-start-2 sm:row-start-1">
+          <div
+            className="border-border bg-surface inline-flex items-center rounded-xl border p-1"
+            role="group"
+            aria-label="Graph view"
+          >
+            <button
+              type="button"
+              aria-pressed={graphView === "repo"}
+              onClick={() => selectView("repo")}
+              className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors ${graphView === "repo" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              Repo view
+            </button>
+            <button
+              type="button"
+              aria-pressed={graphView === "system"}
+              onClick={() => selectView("system")}
+              disabled={!systemAvailable}
+              title={
+                systemAvailable
+                  ? "View route and import-derived system areas"
+                  : systemUnavailableReason
+              }
+              className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${graphView === "system" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              System view
+            </button>
+          </div>
+        </div>
+
+        <nav className="col-span-2 row-start-3 flex w-full min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 text-sm sm:col-span-3 sm:row-start-2 sm:gap-2.5">
           {path.map((node, i) => (
             <span key={node.id} className="flex shrink-0 items-center gap-1.5">
               {i > 0 && <span className="text-muted-foreground/60 px-1 text-xs">/</span>}
               <button
                 onClick={() => {
-                  const nextPath = pathIds.slice(0, i);
-                  window.history.pushState({ nykstPath: nextPath }, "", window.location.href);
-                  setPathIds(nextPath);
-                  setSelected(null);
+                  const nextPath = activePathIds.slice(0, i);
+                  window.history.pushState(
+                    {
+                      nykstView: graphView,
+                      nykstPath: graphView === "repo" ? nextPath : pathIds,
+                      nykstSystemPath: graphView === "system" ? nextPath : systemPathIds,
+                    },
+                    "",
+                    window.location.href,
+                  );
+                  setActivePathIds(nextPath);
+                  setActiveSelected(null);
                 }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                   i === path.length - 1
@@ -248,7 +386,7 @@ function GraphPage() {
           ))}
         </nav>
 
-        <div className="order-2 flex w-full items-center gap-2 overflow-x-auto sm:order-none sm:w-auto sm:gap-3">
+        <div className="col-start-2 row-start-1 flex min-w-0 max-w-full items-center justify-self-end gap-2 overflow-x-auto sm:col-start-3 sm:gap-3">
           <button
             onClick={() => setBeforeYouActOpen(true)}
             className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors"
@@ -296,7 +434,7 @@ function GraphPage() {
           <div className="flex items-center justify-between gap-4">
             <div>
               <span className="text-primary text-[10px] tracking-[0.28em] uppercase font-mono">
-                {demoMode ? "Demo thesis system map" : kindLabel[center.kind]}
+                {centerCaption}
               </span>
               <h1 className="text-2xl font-bold tracking-tight mt-0.5">{center.label}</h1>
             </div>
@@ -305,6 +443,14 @@ function GraphPage() {
           {center.summary && (
             <p className="text-muted-foreground mt-1.5 max-w-2xl text-[12px] leading-relaxed">
               {center.summary}
+            </p>
+          )}
+
+          {graphView === "system" && path.length === 1 && snapshot?.payload.analysis && (
+            <p className="text-muted-foreground mt-2 max-w-3xl text-[11px] leading-relaxed">
+              Source ref {snapshot.payload.analysis.ref.slice(0, 8)} · areas come from actual
+              route/API files, internal imports, detected services and data resources. This is a
+              repository code map, not runtime or cross-repository topology.
             </p>
           )}
 
@@ -412,8 +558,8 @@ function GraphPage() {
               nodes={centerChildren}
               childKind={childKind}
               onSelect={drill}
-              onInspect={setDossier}
-              selectedId={selected?.id}
+              onInspect={setActiveDossier}
+              selectedId={activeSelected?.id}
               technical={true}
             />
           </div>
@@ -421,8 +567,7 @@ function GraphPage() {
           <div className="mt-4 flex flex-col items-start gap-2 border-t border-border pt-4 text-xs text-muted-foreground font-mono sm:flex-row sm:items-center sm:justify-between">
             <span>
               {demoMode ? "Nykst Demo · " : "Software Navigator · "}
-              {center.analysisRef ? "Contents" : childKindLabel[center.kind]} (
-              {centerChildren.length})
+              {childCollectionLabel} ({centerChildren.length})
             </span>
             <span>Choose a node or tree item to drill deeper</span>
           </div>
@@ -443,9 +588,9 @@ function GraphPage() {
       <OnboardingTour />
 
       <NodeInspector
-        node={dossier}
-        open={dossier !== null}
-        onClose={() => setDossier(null)}
+        node={activeDossier}
+        open={activeDossier !== null}
+        onClose={() => setActiveDossier(null)}
         {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
       />
       <ConnectAiTools open={aiToolsOpen} onClose={() => setAiToolsOpen(false)} />
