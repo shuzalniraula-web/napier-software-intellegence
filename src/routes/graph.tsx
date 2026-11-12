@@ -8,6 +8,7 @@ import { ConnectAiTools } from "@/components/graph/ConnectAiTools";
 import { ConnectorsPanel } from "@/components/graph/ConnectorsPanel";
 import { OnboardingTour } from "@/components/graph/OnboardingTour";
 import { TreePanel } from "@/components/graph/TreePanel";
+import { WorkspaceSidebar, type GraphWorkspaceSection } from "@/components/graph/WorkspaceSidebar";
 import { canView, useRole } from "@/lib/access";
 import { childKindLabel, childrenOf, getOrg, kindLabel, type GraphNode } from "@/lib/graph-data";
 import {
@@ -50,6 +51,7 @@ export const Route = createFileRoute("/graph")({
 function GraphPage() {
   const [orgSlug, setOrgSlug] = useState("acme");
   const [provider, setProvider] = useState("github");
+  const [workspaceSection, setWorkspaceSection] = useState<GraphWorkspaceSection>("graph");
   const [graphView, setGraphView] = useState<GraphView>("repo");
   const [pathIds, setPathIds] = useState<string[]>([]);
   const [selected, setSelected] = useState<GraphNode | null>(null);
@@ -307,21 +309,17 @@ function GraphPage() {
         : childKindLabel[center.kind];
 
   return (
-    <main className="bg-background flex min-h-screen flex-col overflow-hidden lg:h-screen">
+    <div className="flex min-h-screen flex-col bg-background md:flex-row">
+      <WorkspaceSidebar
+        active={workspaceSection}
+        onSelect={setWorkspaceSection}
+        {...(snapshot ? { repository: snapshot.repository_full_name } : {})}
+      />
+      <main className="bg-background flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:h-screen">
+      {workspaceSection === "graph" ? (
       <header className="border-border grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:px-5 sm:py-3">
         <div className="col-start-1 row-start-1 flex items-center gap-2.5">
-          <Link
-            to="/"
-            className="border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground inline-flex size-8 items-center justify-center rounded-lg border transition-colors"
-            aria-label="Return to opening dashboard"
-            title="Return to opening dashboard"
-          >
-            <X className="size-4" />
-          </Link>
-          <Link to="/" className="flex items-center gap-2.5">
-            <span className="glow-ring bg-primary block size-2 rounded-full" />
-            <span className="text-[13px] font-semibold tracking-[0.24em] uppercase">Nykst</span>
-          </Link>
+          <span className="text-sm font-semibold">Graph</span>
         </div>
 
         <div className="col-span-2 row-start-2 flex justify-center sm:col-span-1 sm:col-start-2 sm:row-start-1">
@@ -420,8 +418,33 @@ function GraphPage() {
           </span>
         </div>
       </header>
+      ) : (
+        <header className="border-border flex shrink-0 items-center justify-between gap-4 border-b px-5 py-4 sm:px-7">
+          <div className="min-w-0">
+            <p className="text-muted-foreground text-[11px]">
+              {snapshot?.repository_full_name ?? "Your workspace"}
+            </p>
+            <h1 className="mt-1 text-xl font-semibold tracking-tight">
+              {workspaceSection === "issues"
+                ? "Issues"
+                : workspaceSection === "cowork"
+                  ? "Co Work"
+                  : "Virtual Coding"}
+            </h1>
+          </div>
+          <button
+            type="button"
+            onClick={() => setWorkspaceSection("graph")}
+            className="border-border bg-surface hover:bg-surface-2 shrink-0 rounded-lg border px-3 py-2 text-xs font-medium transition-colors"
+          >
+            Back to Graph
+          </button>
+        </header>
+      )}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
+      {workspaceSection === "graph" && (
+      <>
         <TreePanel
           root={root}
           openIds={openIds}
@@ -572,6 +595,8 @@ function GraphPage() {
             <span>Choose a node or tree item to drill deeper</span>
           </div>
         </section>
+      </>
+      )}
 
         <MentorPanel
           node={inspected}
@@ -580,6 +605,14 @@ function GraphPage() {
             inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
           }
           onOpen={drill}
+          expanded={workspaceSection !== "graph"}
+          activeWorkspaceTab={
+            workspaceSection === "cowork"
+              ? "ask"
+              : workspaceSection === "virtual-code"
+                ? "code"
+                : "brief"
+          }
           {...(snapshot ? { repositoryProblems: problems } : {})}
           {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
         />
@@ -648,6 +681,7 @@ function GraphPage() {
           </section>
         </div>
       )}
-    </main>
+      </main>
+    </div>
   );
 }

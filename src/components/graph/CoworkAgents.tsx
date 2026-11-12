@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -98,7 +98,6 @@ export function CoworkAgents({
     provider: null,
     last4: null,
   });
-  const [runCount, setRunCount] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
   const realRepository = snapshot?.repository?.full_name ?? "";
   const [owner, repo] = realRepository.split("/");
@@ -146,11 +145,6 @@ export function CoworkAgents({
   const canRun = Boolean(
     realRepository && keyStatus.configured && question.trim() && run?.status !== "running",
   );
-  const evidenceSummary = useMemo(() => {
-    const files = snapshot?.analysis?.files.length ?? snapshot?.files?.length ?? 0;
-    return `${realRepository || "No repository connected"} · ${files.toLocaleString()} indexed file paths`;
-  }, [realRepository, snapshot]);
-
   const updateProfile = (id: string, update: Partial<CoworkAgentProfile>) => {
     setProfiles((current) =>
       current.map((profile) => (profile.id === id ? { ...profile, ...update } : profile)),
@@ -189,9 +183,7 @@ export function CoworkAgents({
     const task = question.trim();
     if (!task || run?.status === "running") return;
     if (!snapshot || !owner || !repo) {
-      setError(
-        "Connect and ingest a real GitHub repository before running evidence-grounded agents. Demo graph data is not used as repository evidence.",
-      );
+      setError("Connect and select a real GitHub repository first.");
       return;
     }
     if (!keyStatus.configured) {
@@ -203,7 +195,7 @@ export function CoworkAgents({
       (profile) => !profile.name.trim() || !profile.task.trim() || !profile.pillars.length,
     );
     if (badProfile) {
-      setError("Every agent needs a name, a task, and at least one selected pillar.");
+      setError("Give each agent a name, a task, and at least one focus area.");
       setEditing(true);
       return;
     }
@@ -224,7 +216,6 @@ export function CoworkAgents({
       provider: keyStatus.provider ?? "your provider",
       status: "running",
     });
-    setRunCount((count) => count + 1);
     const controller = new AbortController();
     abortRef.current = controller;
     let finalSynthesis = "";
@@ -427,10 +418,10 @@ export function CoworkAgents({
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-primary text-[10px] font-mono uppercase tracking-[0.22em]">
-              Multi-agent Co Work
+              Co Work
             </p>
-            <p className="text-muted-foreground mt-1 truncate text-[10px]" title={evidenceSummary}>
-              {evidenceSummary}
+            <p className="text-muted-foreground mt-1 truncate text-[11px]" title={realRepository}>
+              {realRepository || "Connect GitHub to begin"} · {profiles.length} agents
             </p>
           </div>
           <button
@@ -441,15 +432,11 @@ export function CoworkAgents({
             className="text-muted-foreground hover:text-foreground flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px]"
           >
             <KeyRound className="size-3" />
-            {keyStatus.configured
-              ? `${keyStatus.provider ?? "Provider"} ····${keyStatus.last4 ?? ""}`
-              : "Connect API"}
+            {keyStatus.configured ? "AI connected" : "Add AI key"}
           </button>
         </div>
-        <p className="text-muted-foreground mt-1.5 text-[10px] leading-relaxed">
-          {profiles.length} agent{profiles.length === 1 ? "" : "s"} run concurrently; 2+ successful
-          reports trigger one synthesis request. Your configured provider may bill each request.
-          Keys stay encrypted on Nykst's server.
+        <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
+          Uses your AI provider key. Charges follow your provider’s rates.
         </p>
       </div>
 
@@ -458,11 +445,10 @@ export function CoworkAgents({
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="text-xs font-semibold">
-                Agent team · {profiles.length}/{COWORK_MAX_AGENTS}
+                Agents · {profiles.length}/{COWORK_MAX_AGENTS}
               </h3>
               <p className="text-muted-foreground mt-0.5 text-[10px]">
-                Choose a task and the dossier pillars each specialist may use. Profiles are saved
-                only in this browser.
+                Give each agent a name and task, then choose what it should focus on.
               </p>
             </div>
             <button
@@ -481,8 +467,8 @@ export function CoworkAgents({
                 className="border-border bg-surface min-w-0 space-y-2 rounded-lg border p-2.5"
               >
                 <div className="flex items-center gap-2">
-                  <span className="text-primary shrink-0 font-mono text-[10px]">
-                    {String(index + 1).padStart(2, "0")}
+                  <span className="text-muted-foreground shrink-0 text-[10px]">
+                    Agent {index + 1}
                   </span>
                   <input
                     value={profile.name}
@@ -511,6 +497,7 @@ export function CoworkAgents({
                   rows={3}
                   className="border-border bg-card w-full resize-y rounded-md border px-2 py-2 text-[11px] leading-relaxed outline-none focus:border-primary"
                 />
+                <p className="text-muted-foreground text-[10px] font-medium">Focus areas</p>
                 <div className="flex flex-wrap gap-1.5">
                   {COWORK_PILLARS.map((pillar) => (
                     <label
@@ -559,7 +546,13 @@ export function CoworkAgents({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="text-primary text-[10px] font-mono uppercase tracking-[0.2em]">
-                Run {runCount} · {run.status === "running" ? "in progress" : run.status}
+                {run.status === "running"
+                  ? "Working…"
+                  : run.status === "complete"
+                    ? "Done"
+                    : run.status === "cancelled"
+                      ? "Stopped"
+                      : "Could not finish"}
               </p>
               <p className="mt-1 break-words text-xs font-medium">{run.question}</p>
             </div>
@@ -575,7 +568,7 @@ export function CoworkAgents({
           </div>
           {run.sources.length > 0 && (
             <p className="text-muted-foreground text-[10px]">
-              Retrieved source:{" "}
+              Files reviewed:{" "}
               {run.sources
                 .map((source) => `${source.path}${source.truncated ? " (truncated)" : ""}`)
                 .join(" · ")}
@@ -583,8 +576,7 @@ export function CoworkAgents({
           )}
           {run.unavailableSources.length > 0 && (
             <p className="text-muted-foreground text-[10px]">
-              Source unavailable: {run.unavailableSources.join(", ")}. Those files were not
-              reviewed.
+              Could not read: {run.unavailableSources.join(", ")}
             </p>
           )}
           <div className="space-y-2">
@@ -633,7 +625,7 @@ export function CoworkAgents({
                 ) : (
                   <Circle className="text-muted-foreground size-3.5" />
                 )}
-                <span className="text-[11px] font-semibold">Coordinator synthesis</span>
+                <span className="text-[11px] font-semibold">Team summary</span>
                 <span className="text-muted-foreground ml-auto text-[9px] uppercase">
                   {run.synthesisStatus}
                 </span>
@@ -651,51 +643,30 @@ export function CoworkAgents({
             </article>
           )}
           <p className="text-muted-foreground text-[9px]">
-            Provider: {run.provider}. Reports are AI-generated analysis, not code changes; verify
-            cited evidence before acting.
+            Review the linked files before making changes.
           </p>
         </section>
       )}
 
-      <div className="space-y-2">
-        <p className="text-muted-foreground text-[10px]">
-          Start with a task, or write your own below.
-        </p>
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            "Map the main system flow",
-            "Find a concrete logic risk and cite its source",
-            "Propose a minimal fix and the tests it needs",
-          ].map((suggestion) => (
-            <button
-              type="button"
-              key={suggestion}
-              onClick={() => setQuestion(suggestion)}
-              className="border-border bg-surface hover:bg-surface-2 rounded-full border px-2.5 py-1 text-[10px] transition-colors"
-            >
-              {suggestion}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {thread.length > 0 && (
-        <div className="space-y-3 border-t border-border pt-3">
-          <p className="text-muted-foreground text-[9px] font-mono uppercase tracking-[0.2em]">
-            Saved Co Work conversation · {thread.length}
-          </p>
-          {thread.slice(-6).map((turn, index) => (
-            <div key={`${turn.q}-${index}`} className="space-y-2">
-              <div className="bg-secondary text-foreground ml-5 rounded-lg px-3 py-2 text-[11px]">
-                {turn.q}
+        <details className="border-border border-t pt-3">
+          <summary className="text-muted-foreground cursor-pointer text-[11px]">
+            Previous runs ({thread.length})
+          </summary>
+          <div className="mt-3 space-y-4">
+            {thread.slice(-6).map((turn, index) => (
+              <div key={`${turn.q}-${index}`} className="space-y-2">
+                <div className="bg-secondary text-foreground rounded-lg px-3 py-2 text-[11px]">
+                  {turn.q}
+                </div>
+                <p className="whitespace-pre-wrap break-words text-[11px] leading-relaxed">
+                  {turn.a}
+                </p>
+                <div className="flex flex-wrap gap-1">{turn.evidence.map(threadEvidence)}</div>
               </div>
-              <p className="whitespace-pre-wrap break-words text-[11px] leading-relaxed">
-                {turn.a}
-              </p>
-              <div className="flex flex-wrap gap-1">{turn.evidence.map(threadEvidence)}</div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </details>
       )}
 
       <form
@@ -711,17 +682,18 @@ export function CoworkAgents({
           aria-label={editing ? "Close agent settings" : "Manage agents"}
           title="Manage your Co Work agents"
           className={cn(
-            "border-border bg-surface hover:border-primary/50 flex size-9 shrink-0 items-center justify-center rounded-lg border transition-colors",
+            "border-border bg-surface hover:border-primary/50 flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-[10px] transition-colors",
             editing && "border-primary/40 text-primary",
           )}
         >
           <Plus className={cn("size-4 transition-transform", editing && "rotate-45")} />
+          <span>Agents · {profiles.length}</span>
         </button>
         <textarea
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
-          placeholder={`Give ${profiles.length} agents a task about ${node.label}…`}
-          rows={1}
+          placeholder={`What should I look into in ${node.label}?`}
+          rows={2}
           maxLength={4000}
           className="border-border bg-surface min-h-9 min-w-0 flex-1 resize-y rounded-lg border px-3 py-2 text-[12px] outline-none focus:border-primary"
           aria-label="Task for Co Work agents"
