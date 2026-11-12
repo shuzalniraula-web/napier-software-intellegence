@@ -171,10 +171,12 @@ export async function githubContent(
   repo: string,
   path: string,
   ref: string,
+  signal?: AbortSignal,
 ) {
   return githubFetch<GithubContent>(
     token,
     `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(ref)}`,
+    signal ? { signal } : undefined,
   );
 }
 

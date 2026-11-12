@@ -4,8 +4,7 @@ import type { RoleDef } from "@/lib/access";
 import { knownRemedy, stepsFor, useRemediation, type IssueLike } from "@/lib/remediation";
 import { useChatMemory } from "@/lib/chat-memory";
 import type { ProblemTrace, RepositorySnapshot } from "@/lib/repository-graph";
-import { askNykstAi } from "@/lib/ai-client";
-import { impactBriefing } from "@/lib/analysis/context";
+import { CoworkAgents } from "./CoworkAgents";
 import { VirtualCodeLab } from "./VirtualCodeLab";
 import { cn } from "@/lib/utils";
 
@@ -247,7 +246,10 @@ function trackersFor(
       headline: incidents.length
         ? `Recurring trigger: ${incidents[0]!.pattern}.`
         : "No incident history recorded here.",
-      detail: incidents.map((i) => `${i.pattern} · ${i.when}${i.minutes === undefined ? " · duration unavailable" : ` · ${i.minutes}m impact`}`),
+      detail: incidents.map(
+        (i) =>
+          `${i.pattern} · ${i.when}${i.minutes === undefined ? " · duration unavailable" : ` · ${i.minutes}m impact`}`,
+      ),
       evidence: [
         ...incidents.map((i) => ({ kind: "incident" as const, label: `${i.pattern} (${i.when})` })),
         ...nodeEv.slice(0, 1),
@@ -273,162 +275,6 @@ function trackersFor(
       ],
     },
   ];
-}
-
-/* ---------------- ask ---------------- */
-
-function answerFor(
-  voice: Voice,
-  q: string,
-  node: GraphNode,
-  kids: GraphNode[],
-  issues: (IssueLike & { severity: string })[],
-  repositorySnapshot?: RepositorySnapshot,
-): { text: string; evidence: Evidence[] } {
-  const b = node.blast;
-  const low = q.toLowerCase();
-  const exec = voice === "executive";
-  const { nodes, files } = evidenceSources(node, kids);
-  const nodeEv: Evidence[] = nodes.map((n) => ({ kind: "node", label: n.label, node: n }));
-  const fileEv: Evidence[] = files.slice(0, 3).map((f) => ({ kind: "file", label: f }));
-  const incEv: Evidence[] = incidentsOf(node, repositorySnapshot).map((i) => ({
-    kind: "incident",
-    label: `${i.pattern} (${i.when})`,
-  }));
-  const blastEv: Evidence[] = [
-    { kind: "metric", label: `${b.services} services` },
-    { kind: "metric", label: `blast ${b.level}` },
-  ];
-
-  if (
-    low.includes("break") ||
-    low.includes("change") ||
-    low.includes("impact") ||
-    low.includes("risk")
-  )
-    return {
-      text: exec
-        ? `Touching ${node.label} affects ${b.services.toLocaleString()} services across ${b.teams} team${b.teams > 1 ? "s" : ""} — ${b.level.toLowerCase()} exposure. Expect coordination across those teams and a longer release window.`
-        : `Blast radius ${b.level}: ${b.services} services, ${b.modules} modules, ${b.files} files, ${b.teams} teams. Downstream consumers: ${node.dependents.slice(0, 4).join(", ") || "none tracked"}. Gate the change behind dependent verification.`,
-      evidence: [...blastEv, ...nodeEv, ...incEv.slice(0, 1)],
-    };
-
-  if (low.includes("depend"))
-    return {
-      text: exec
-        ? `${node.label} relies on ${node.dependencies.length} other area${node.dependencies.length === 1 ? "" : "s"} and ${node.dependents.length} area${node.dependents.length === 1 ? "" : "s"} rely on it.`
-        : `Upstream: ${node.dependencies.join(", ") || "none"}. Downstream: ${node.dependents.join(", ") || "none"}.`,
-      evidence: [
-        ...node.dependencies.slice(0, 3).map((d) => ({ kind: "node" as const, label: d })),
-        ...nodeEv.slice(0, 2),
-      ],
-    };
-
-  if (low.includes("own") || low.includes("who") || low.includes("review"))
-    return {
-      text: `Accountable: ${node.owners.join(" and ")}${exec ? "." : ` — route PRs and incident pages here.`}`,
-      evidence: [
-        ...node.owners.map((o) => ({ kind: "metric" as const, label: o })),
-        ...fileEv.slice(0, 2),
-      ],
-    };
-
-  if (low.includes("issue") || low.includes("problem") || low.includes("fix")) {
-    const list = issues;
-    return {
-      text: exec
-        ? `${list.length} open findings. Highest impact: ${BUSINESS_MEANING[list[0]!.title] ?? list[0]!.title}`
-        : `${list.length} open: ${list.map((i) => `${i.title} (${i.severity})`).join("; ")}.`,
-      evidence: [...fileEv, ...nodeEv.slice(0, 2), ...incEv.slice(0, 1)],
-    };
-  }
-
-  if (low.includes("incident") || low.includes("outage") || low.includes("history"))
-    return {
-      text: `Recorded GitHub history on ${node.label}: ${incidentsOf(node, repositorySnapshot)
-        .map((i) => `${i.pattern} (${i.when}${i.minutes === undefined ? ", duration unavailable" : `, ${i.minutes}m`})`)
-        .join("; ")}.`,
-      evidence: [...incEv, ...nodeEv.slice(0, 1)],
-    };
-
-  if (low.includes("what") || low.includes("do"))
-    return {
-      text: exec
-        ? `${node.summary} It groups ${kids.length} ${childKindLabel[node.kind].toLowerCase()} and is one of your ${b.teams}-team areas.`
-        : `${node.summary} Children: ${
-            kids
-              .slice(0, 5)
-              .map((k) => k.label)
-              .join(", ") || "none"
-          }.`,
-      evidence: [...nodeEv, ...fileEv.slice(0, 2)],
-    };
-
-  return {
-    text: exec
-      ? `${node.label}: ${node.summary} ${b.teams} team${b.teams > 1 ? "s" : ""} own it, ${b.services} services depend on it.`
-      : `${node.label} — ${kindLabel[node.kind].toLowerCase()}. ${node.summary} ${node.dependencies.length} upstream / ${node.dependents.length} downstream.`,
-    evidence: [...nodeEv, ...blastEv.slice(0, 1)],
-  };
-}
-
-function suggestionsFor(voice: Voice) {
-  if (voice === "executive")
-    return ["Why does this matter?", "What is the risk here?", "Who is accountable?"];
-  if (voice === "guided") return ["What does this do?", "Who owns it?", "What connects to it?"];
-  return ["What breaks if I change it?", "Show dependencies", "What issues are open?"];
-}
-
-function repositoryContext(
-  snapshot: RepositorySnapshot,
-  node: GraphNode,
-  related: GraphNode[],
-  issues: (IssueLike & { severity: string })[],
-) {
-  const record = (value: Record<string, unknown>, fields: string[]) =>
-    Object.fromEntries(fields.filter((field) => field in value).map((field) => [field, value[field]]));
-  const records = (values: Record<string, unknown>[] | undefined, fields: string[]) =>
-    (values ?? []).map((value) => record(value, fields));
-  return {
-    source: "GitHub repository ingestion; treat this as the source of truth.",
-    repository: snapshot.repository ?? null,
-    selected_graph_node: {
-      id: node.id,
-      kind: node.kind,
-      label: node.label,
-      summary: node.summary,
-      path: node.detail?.path ?? null,
-      owners: node.owners,
-      dependencies: node.dependencies,
-      dependents: node.dependents,
-      blast_radius: node.blast,
-    },
-    related_graph_nodes: related.map((child) => ({
-      id: child.id,
-      kind: child.kind,
-      label: child.label,
-      path: child.detail?.path ?? null,
-      summary: child.summary,
-    })),
-    // With a compiler-based analysis the node briefing below replaces the raw file list.
-    files: snapshot.analysis?.files ? undefined : (snapshot.files ?? []),
-    commits: records(snapshot.commits, ["sha", "html_url", "message", "author", "committer", "commit"]),
-    branches: records(snapshot.branches, ["name", "sha", "protected", "commit"]),
-    pull_requests: records(snapshot.pull_requests, ["number", "title", "body", "state", "user", "assignee", "assignees", "labels", "created_at", "updated_at", "closed_at", "merged_at", "html_url", "head", "base"]),
-    issues: records(snapshot.issues, ["number", "title", "body", "state", "user", "assignee", "assignees", "labels", "created_at", "updated_at", "closed_at", "html_url", "comments", "pull_request"]),
-    issue_findings_in_scope: issues,
-    contributors: records(snapshot.contributors, ["login", "id", "contributions", "type", "html_url"]),
-    ...(snapshot.analysis?.files
-      ? {
-          code_analysis: impactBriefing(
-            snapshot.analysis,
-            snapshot.history,
-            node.analysisRef?.paths ?? [],
-          ),
-        }
-      : { dependency_graph: snapshot.dependency_graph ?? null }),
-    validation_profile: snapshot.validation_profile ?? null,
-  };
 }
 
 /* ---------------- evidence strip ---------------- */
@@ -514,10 +360,7 @@ export function MentorPanel({
   const canCode = voice === "technical";
   const [tab, setTab] = useState<"brief" | "ask" | "code">("brief");
   const [openCard, setOpenCard] = useState<string | null>("problems");
-  const [q, setQ] = useState("");
   const [menu, setMenu] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const [askError, setAskError] = useState<string | null>(null);
   const [thread, setThread] = useState<{ q: string; a: string; evidence: Evidence[] }[]>([]);
   const { resolve, remedies, resolvedIds } = useRemediation();
   const memory = useChatMemory(node.label);
@@ -526,46 +369,6 @@ export function MentorPanel({
     () => trackersFor(voice, node, related, issues, resolvedIds, repositorySnapshot),
     [voice, node, related, issues, resolvedIds, repositorySnapshot],
   );
-
-  const ask = async (text: string) => {
-    const query = text.trim();
-    if (!query || asking) return;
-    setAsking(true);
-    setAskError(null);
-    const res = answerFor(voice, query, node, related, issues, repositorySnapshot);
-    const context = repositorySnapshot
-      ? JSON.stringify(repositoryContext(repositorySnapshot, node, related, issues))
-      : [
-          "No GitHub snapshot is connected. This is demo graph data, not repository evidence.",
-          `Selected ${kindLabel[node.kind]}: ${node.label}`,
-          `Summary: ${node.summary}`,
-          `Owners: ${node.owners.join(", ") || "unassigned"}`,
-          `Dependencies: ${node.dependencies.join(", ") || "none tracked"}`,
-          `Dependents: ${node.dependents.join(", ") || "none tracked"}`,
-          `Blast radius: ${node.blast.level}; ${node.blast.services} services; ${node.blast.modules} modules; ${node.blast.files} files; ${node.blast.teams} teams`,
-        ].join("\n");
-    const groundedPrompt = repositorySnapshot
-      ? `${query}\n\nAnswer strictly from the supplied GitHub snapshot and selected graph node. Cite concrete repository evidence such as file paths, commit SHAs, pull request numbers, issue numbers, dependency edges, branch names, or validation commands. Separate observed facts from graph-derived calculations and inference. Never invent incidents, owners, dependencies, blast-radius numbers, file contents, or historical decisions that are absent from the snapshot. If the snapshot does not contain the answer, say exactly what is missing and what can be verified next.`
-      : query;
-    try {
-      const ai = await askNykstAi(groundedPrompt, context);
-      const answer = ai.ok
-        ? ai.answer
-        : repositorySnapshot
-          ? `I could not reach the connected AI provider. I will not fabricate a repository answer. Available live evidence includes ${repositorySnapshot.files?.length ?? 0} files, ${repositorySnapshot.commits?.length ?? 0} commits, ${repositorySnapshot.pull_requests?.length ?? 0} pull requests, and ${repositorySnapshot.issues?.length ?? 0} issues.`
-          : res.text;
-      if (!ai.ok) setAskError(ai.error);
-      setThread((t) => [...t, { q: query, a: answer, evidence: res.evidence }]);
-      memory.addTurn({
-        q: query,
-        a: answer,
-        evidence: res.evidence.map((e) => ({ kind: e.kind, label: e.label })),
-      });
-      setQ("");
-    } finally {
-      setAsking(false);
-    }
-  };
 
   const openChat = (id: string) => {
     memory.setActiveId(id);
@@ -614,7 +417,7 @@ export function MentorPanel({
       </div>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-5">
-        {tab === "brief" ? (
+        {tab === "brief" && (
           <>
             <p className="text-muted-foreground text-[11px] leading-relaxed">
               Tracked signals for this {kindLabel[node.kind].toLowerCase()}. Click a box for the
@@ -777,153 +580,103 @@ export function MentorPanel({
               </div>
             )}
           </>
-        ) : tab === "code" ? (
-          <VirtualCodeLab node={node} />
-        ) : (
-          <div className="space-y-4">
-            <div className="border-border bg-surface flex items-center gap-2 rounded-lg border px-2.5 py-1.5">
-              <span className="text-muted-foreground min-w-0 flex-1 truncate text-[11px]">
-                {memory.active ? memory.active.title : "New chat"}
-              </span>
-              <button
-                onClick={() => {
-                  memory.startNew();
-                  setThread([]);
-                  setMenu(false);
-                }}
-                className="text-muted-foreground hover:text-foreground text-[11px] transition-colors"
-              >
-                + New
-              </button>
-              <button
-                onClick={() => setMenu((m) => !m)}
-                aria-label="Chat history"
-                className="text-muted-foreground hover:text-foreground px-1 text-[14px] leading-none transition-colors"
-              >
-                ⋯
-              </button>
-            </div>
+        )}
 
-            {menu && (
-              <div className="border-border bg-surface rounded-lg border p-1.5">
-                <div className="text-muted-foreground px-2 py-1 text-[10px] tracking-[0.24em] uppercase">
-                  Chat memory · {memory.chats.length}
-                </div>
-                {memory.chats.length === 0 && (
-                  <p className="text-muted-foreground px-2 py-1 text-[11px]">
-                    No saved conversations yet.
-                  </p>
-                )}
-                {memory.chats.map((c) => (
-                  <div
-                    key={c.id}
-                    className={cn(
-                      "hover:bg-surface-2 flex items-center gap-1 rounded-md px-2 py-1",
-                      c.id === memory.activeId && "bg-surface-2",
-                    )}
+        {tab === "code" && <VirtualCodeLab node={node} />}
+
+        <div className={cn(tab === "ask" ? "space-y-4" : "hidden")}>
+          <div className="border-border bg-surface flex items-center gap-2 rounded-lg border px-2.5 py-1.5">
+            <span className="text-muted-foreground min-w-0 flex-1 truncate text-[11px]">
+              {memory.active ? memory.active.title : "New chat"}
+            </span>
+            <button
+              onClick={() => {
+                memory.startNew();
+                setThread([]);
+                setMenu(false);
+              }}
+              className="text-muted-foreground hover:text-foreground text-[11px] transition-colors"
+            >
+              + New
+            </button>
+            <button
+              onClick={() => setMenu((m) => !m)}
+              aria-label="Chat history"
+              className="text-muted-foreground hover:text-foreground px-1 text-[14px] leading-none transition-colors"
+            >
+              ⋯
+            </button>
+          </div>
+
+          {menu && (
+            <div className="border-border bg-surface rounded-lg border p-1.5">
+              <div className="text-muted-foreground px-2 py-1 text-[10px] tracking-[0.24em] uppercase">
+                Chat memory · {memory.chats.length}
+              </div>
+              {memory.chats.length === 0 && (
+                <p className="text-muted-foreground px-2 py-1 text-[11px]">
+                  No saved conversations yet.
+                </p>
+              )}
+              {memory.chats.map((c) => (
+                <div
+                  key={c.id}
+                  className={cn(
+                    "hover:bg-surface-2 flex items-center gap-1 rounded-md px-2 py-1",
+                    c.id === memory.activeId && "bg-surface-2",
+                  )}
+                >
+                  <button
+                    onClick={() => openChat(c.id)}
+                    className="min-w-0 flex-1 truncate text-left text-[11px]"
                   >
-                    <button
-                      onClick={() => openChat(c.id)}
-                      className="min-w-0 flex-1 truncate text-left text-[11px]"
-                    >
-                      {c.title}
-                      <span className="text-muted-foreground"> · {c.nodeLabel}</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        memory.remove(c.id);
-                        if (c.id === memory.activeId) setThread([]);
-                      }}
-                      aria-label={`Delete ${c.title}`}
-                      className="text-muted-foreground hover:text-foreground text-[11px]"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                ))}
-                {memory.chats.length > 0 && (
+                    {c.title}
+                    <span className="text-muted-foreground"> · {c.nodeLabel}</span>
+                  </button>
                   <button
                     onClick={() => {
-                      memory.clearAll();
-                      setThread([]);
+                      memory.remove(c.id);
+                      if (c.id === memory.activeId) setThread([]);
                     }}
-                    className="text-muted-foreground hover:text-foreground mt-1 px-2 py-1 text-[11px]"
+                    aria-label={`Delete ${c.title}`}
+                    className="text-muted-foreground hover:text-foreground text-[11px]"
                   >
-                    Clear all memory
+                    ✕
                   </button>
-                )}
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-1.5">
-              {suggestionsFor(voice).map((s) => (
-                <button
-                  key={s}
-                  onClick={() => ask(s)}
-                  className="border-border bg-surface hover:bg-surface-2 rounded-full border px-2.5 py-1 text-[11px] transition-colors"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-
-            {askError && (
-              <div className="border-border bg-primary/10 text-muted-foreground rounded-lg border px-3 py-2 text-[11px] leading-relaxed">
-                <span className="text-primary font-medium">AI provider: </span>
-                {askError} The graph-grounded answer is shown below; no generic answer was substituted.
-              </div>
-            )}
-            {asking && (
-              <p className="text-muted-foreground text-[11px]">
-                Reading the selected node, related graph nodes, files, and repository issues…
-              </p>
-            )}
-
-            {thread.length === 0 && (
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                Co Work about {node.label}. Answers cite the graph nodes, files and incident
-                patterns they used, and every conversation is remembered.
-              </p>
-            )}
-
-            {thread.map((t, i) => (
-              <div key={`${t.q}-${i}`} className="space-y-2">
-                <div className="bg-secondary text-foreground ml-6 rounded-lg px-3 py-2 text-[13px]">
-                  {t.q}
                 </div>
-                <div className="text-sm leading-relaxed">{t.a}</div>
-                <EvidenceStrip items={t.evidence} onOpen={onOpen} />
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+              ))}
+              {memory.chats.length > 0 && (
+                <button
+                  onClick={() => {
+                    memory.clearAll();
+                    setThread([]);
+                  }}
+                  className="text-muted-foreground hover:text-foreground mt-1 px-2 py-1 text-[11px]"
+                >
+                  Clear all memory
+                </button>
+              )}
+            </div>
+          )}
 
-      {tab === "ask" && (
-        <div className="border-border border-t p-3">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              ask(q);
+          <CoworkAgents
+            node={node}
+            related={related}
+            {...(repositorySnapshot ? { snapshot: repositorySnapshot } : {})}
+            memoryTurns={thread.slice(-6).map(({ q, a }) => ({ q, a }))}
+            thread={thread}
+            onOpen={onOpen}
+            onComplete={(turn) => {
+              setThread((current) => [...current, turn]);
+              memory.addTurn({
+                q: turn.q,
+                a: turn.a,
+                evidence: turn.evidence.map(({ kind, label }) => ({ kind, label })),
+              });
             }}
-            className="flex gap-2"
-          >
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={`Co Work about ${node.label}`}
-              className="border-border bg-surface min-w-0 flex-1 rounded-lg border px-3 py-2 text-[13px] outline-none"
-            />
-            <button
-              type="submit"
-              disabled={asking || !q.trim()}
-              className="bg-primary text-primary-foreground rounded-lg px-3 py-2 text-[12px] font-medium disabled:opacity-50"
-            >
-              {asking ? "Reading…" : "Co Work"}
-            </button>
-          </form>
+          />
         </div>
-      )}
+      </div>
     </aside>
   );
 }

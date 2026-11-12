@@ -108,7 +108,25 @@ function safeBaseUrl(value: unknown, provider: AiProvider): string | null {
   if (!raw) return defaultUrl || null;
   try {
     const url = new URL(raw);
-    if (url.protocol !== "https:") throw new Error("HTTPS required");
+    const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      (url.port && url.port !== "443") ||
+      !hostname ||
+      hostname === "localhost" ||
+      hostname.endsWith(".localhost") ||
+      hostname.endsWith(".local") ||
+      hostname.endsWith(".internal") ||
+      hostname.endsWith(".test") ||
+      hostname.endsWith(".example") ||
+      /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname) ||
+      hostname.includes(":")
+    )
+      throw new Error("Unsafe provider endpoint");
     return url.toString().replace(/\/$/, "");
   } catch {
     throw new AiKeyError("Enter a valid HTTPS provider endpoint.", 400);
@@ -239,8 +257,9 @@ function textFromCompatibleResponse(data: Record<string, unknown>): string {
 }
 
 function openAiBase(key: { provider: AiProvider; apiBaseUrl: string | null }): string {
+  const validatedBaseUrl = safeBaseUrl(key.apiBaseUrl, key.provider);
   return (
-    key.apiBaseUrl ||
+    validatedBaseUrl ||
     (key.provider === "deepseek" ? "https://api.deepseek.com/v1" : "https://api.openai.com/v1")
   );
 }
@@ -249,15 +268,18 @@ async function providerRequest(
   key: { provider: AiProvider; apiKey: string; apiBaseUrl: string | null; model: string },
   system: string,
   prompt: string,
+  signal?: AbortSignal,
 ) {
   if (key.provider === "anthropic") {
     return fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
+      redirect: "error",
       headers: {
         "x-api-key": key.apiKey,
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
       },
+      ...(signal ? { signal } : {}),
       body: JSON.stringify({
         model: key.model,
         max_tokens: 900,
@@ -267,13 +289,16 @@ async function providerRequest(
     });
   }
   if (key.provider === "gemini") {
-    const endpoint = `${key.apiBaseUrl || "https://generativelanguage.googleapis.com"}/v1beta/models/${encodeURIComponent(key.model)}:generateContent`;
+    const endpoint = `${safeBaseUrl(key.apiBaseUrl, key.provider) || "https://generativelanguage.googleapis.com"}/v1beta/models/${encodeURIComponent(key.model)}:generateContent`;
     return fetch(endpoint, {
       method: "POST",
+      redirect: "error",
       headers: { "content-type": "application/json", "x-goog-api-key": key.apiKey },
+      ...(signal ? { signal } : {}),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { maxOutputTokens: 900 },
       }),
     });
   }
@@ -286,11 +311,13 @@ async function providerRequest(
     : {};
   return fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
+    redirect: "error",
     headers: {
       Authorization: `Bearer ${key.apiKey}`,
       "content-type": "application/json",
       ...openRouterHeaders,
     },
+    ...(signal ? { signal } : {}),
     body: JSON.stringify({
       model: key.model,
       max_tokens: 900,
@@ -317,6 +344,7 @@ export async function testProviderKey(
         `${baseUrl || "https://generativelanguage.googleapis.com"}/v1beta/models/${encodeURIComponent(modelName)}:generateContent`,
         {
           method: "POST",
+          redirect: "error",
           headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
           body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "ping" }] }] }),
         },
@@ -324,6 +352,7 @@ export async function testProviderKey(
     } else if (provider === "anthropic") {
       response = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
+        redirect: "error",
         headers: {
           "x-api-key": apiKey,
           "anthropic-version": "2023-06-01",
@@ -337,7 +366,10 @@ export async function testProviderKey(
       });
     } else {
       const base = baseUrl || "https://api.openai.com/v1";
-      response = await fetch(`${base}/models`, { headers: { Authorization: `Bearer ${apiKey}` } });
+      response = await fetch(`${base}/models`, {
+        redirect: "error",
+        headers: { Authorization: `Bearer ${apiKey}` },
+      });
     }
   } catch {
     throw new AiKeyError("Could not reach the provider. Check the endpoint and try again.", 502);
@@ -353,11 +385,13 @@ export async function chatWithUserKey(
   key: StoredKey,
   system: string,
   prompt: string,
+  signal?: AbortSignal,
 ): Promise<string> {
   let response: Response;
   try {
-    response = await providerRequest(key, system, prompt);
-  } catch {
+    response = await providerRequest(key, system, prompt, signal);
+  } catch (error) {
+    if (signal?.aborted) throw error;
     throw new AiKeyError("Could not reach your AI provider. Please try again.", 502);
   }
   if (!response.ok)

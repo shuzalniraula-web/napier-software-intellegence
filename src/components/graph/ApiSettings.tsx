@@ -102,6 +102,7 @@ function ApiSettingsDialog({
         });
         setApiKey("");
         onStatus({ configured: true, provider, last4: data.last4 ?? null });
+        window.dispatchEvent(new Event("nykst:api-key-updated"));
       }
     } catch {
       setMessage({ tone: "error", text: "Network error. Please try again." });
@@ -114,6 +115,7 @@ function ApiSettingsDialog({
     setBusy("remove");
     await fetch("/api/ai/key", { method: "DELETE" });
     onStatus({ configured: false, provider: null, last4: null });
+    window.dispatchEvent(new Event("nykst:api-key-updated"));
     setMessage({ tone: "ok", text: "Connected provider removed." });
     setBusy(null);
   };

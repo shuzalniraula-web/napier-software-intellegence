@@ -23,6 +23,7 @@ import { Route as ApiMcpTokensRouteImport } from './routes/api.mcp-tokens'
 import { Route as ApiPreRegistrationRouteImport } from './routes/api.pre-registration'
 import { Route as ApiSubscriptionRouteImport } from './routes/api.subscription'
 import { Route as ApiAiChatRouteImport } from './routes/api.ai.chat'
+import { Route as ApiAiCoworkRouteImport } from './routes/api.ai.cowork'
 import { Route as ApiAiKeyRouteImport } from './routes/api.ai.key'
 import { Route as ApiAiTestRouteImport } from './routes/api.ai.test'
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
@@ -114,6 +115,11 @@ const ApiSubscriptionRoute = ApiSubscriptionRouteImport.update({
 const ApiAiChatRoute = ApiAiChatRouteImport.update({
   id: '/api/ai/chat',
   path: '/api/ai/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiCoworkRoute = ApiAiCoworkRouteImport.update({
+  id: '/api/ai/cowork',
+  path: '/api/ai/cowork',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAiKeyRoute = ApiAiKeyRouteImport.update({
@@ -260,6 +266,7 @@ export interface FileRoutesByFullPath {
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
   '/api/ai/chat': typeof ApiAiChatRoute
+  '/api/ai/cowork': typeof ApiAiCoworkRoute
   '/api/ai/key': typeof ApiAiKeyRoute
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
@@ -298,6 +305,7 @@ export interface FileRoutesByTo {
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
   '/api/ai/chat': typeof ApiAiChatRoute
+  '/api/ai/cowork': typeof ApiAiCoworkRoute
   '/api/ai/key': typeof ApiAiKeyRoute
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
@@ -337,6 +345,7 @@ export interface FileRoutesById {
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
   '/api/ai/chat': typeof ApiAiChatRoute
+  '/api/ai/cowork': typeof ApiAiCoworkRoute
   '/api/ai/key': typeof ApiAiKeyRoute
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
@@ -377,6 +386,7 @@ export interface FileRouteTypes {
     | '/api/pre-registration'
     | '/api/subscription'
     | '/api/ai/chat'
+    | '/api/ai/cowork'
     | '/api/ai/key'
     | '/api/ai/test'
     | '/api/integrations/connectors'
@@ -415,6 +425,7 @@ export interface FileRouteTypes {
     | '/api/pre-registration'
     | '/api/subscription'
     | '/api/ai/chat'
+    | '/api/ai/cowork'
     | '/api/ai/key'
     | '/api/ai/test'
     | '/api/integrations/connectors'
@@ -453,6 +464,7 @@ export interface FileRouteTypes {
     | '/api/pre-registration'
     | '/api/subscription'
     | '/api/ai/chat'
+    | '/api/ai/cowork'
     | '/api/ai/key'
     | '/api/ai/test'
     | '/api/integrations/connectors'
@@ -492,6 +504,7 @@ export interface RootRouteChildren {
   ApiPreRegistrationRoute: typeof ApiPreRegistrationRoute
   ApiSubscriptionRoute: typeof ApiSubscriptionRouteWithChildren
   ApiAiChatRoute: typeof ApiAiChatRoute
+  ApiAiCoworkRoute: typeof ApiAiCoworkRoute
   ApiAiKeyRoute: typeof ApiAiKeyRoute
   ApiAiTestRoute: typeof ApiAiTestRoute
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
@@ -613,6 +626,13 @@ declare module '@tanstack/react-router' {
       path: '/api/ai/chat'
       fullPath: '/api/ai/chat'
       preLoaderRoute: typeof ApiAiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/cowork': {
+      id: '/api/ai/cowork'
+      path: '/api/ai/cowork'
+      fullPath: '/api/ai/cowork'
+      preLoaderRoute: typeof ApiAiCoworkRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ai/key': {
@@ -799,6 +819,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPreRegistrationRoute: ApiPreRegistrationRoute,
   ApiSubscriptionRoute: ApiSubscriptionRouteWithChildren,
   ApiAiChatRoute: ApiAiChatRoute,
+  ApiAiCoworkRoute: ApiAiCoworkRoute,
   ApiAiKeyRoute: ApiAiKeyRoute,
   ApiAiTestRoute: ApiAiTestRoute,
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,

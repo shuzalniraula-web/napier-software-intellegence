@@ -79,45 +79,40 @@ export function useChatMemory(nodeLabel: string) {
 
   const addTurn = useCallback(
     (turn: ChatTurn) => {
-      setChats((prev) => {
-        let id = activeId;
-        let list = prev;
-        if (!id || !prev.some((c) => c.id === id)) {
-          id = newId();
-          list = [
-            { id, title: turn.q.slice(0, 44), nodeLabel, updatedAt: Date.now(), turns: [] },
-            ...prev,
-          ];
-          setActiveId(id);
-        }
-        const next = list.map((c) =>
-          c.id === id
-            ? {
-                ...c,
-                title: c.turns.length === 0 ? turn.q.slice(0, 44) : c.title,
-                updatedAt: Date.now(),
-                turns: [...c.turns, turn],
-              }
-            : c,
-        );
-        write(next);
-        return next;
-      });
+      let id = activeId;
+      let list = read();
+      if (!id || !list.some((c) => c.id === id)) {
+        id = newId();
+        list = [
+          { id, title: turn.q.slice(0, 44), nodeLabel, updatedAt: Date.now(), turns: [] },
+          ...list,
+        ];
+        setActiveId(id);
+      }
+      const next = list.map((c) =>
+        c.id === id
+          ? {
+              ...c,
+              title: c.turns.length === 0 ? turn.q.slice(0, 44) : c.title,
+              updatedAt: Date.now(),
+              turns: [...c.turns, turn],
+            }
+          : c,
+      );
+      write(next);
+      setChats(next);
     },
     [activeId, nodeLabel],
   );
 
-  const remove = useCallback(
-    (id: string) => {
-      setChats((prev) => {
-        const next = prev.filter((c) => c.id !== id);
-        write(next);
-        setActiveId((cur) => (cur === id ? (next[0]?.id ?? null) : cur));
-        return next;
-      });
-    },
-    [],
-  );
+  const remove = useCallback((id: string) => {
+    setChats((prev) => {
+      const next = prev.filter((c) => c.id !== id);
+      write(next);
+      setActiveId((cur) => (cur === id ? (next[0]?.id ?? null) : cur));
+      return next;
+    });
+  }, []);
 
   const rename = useCallback((id: string, title: string) => {
     setChats((prev) => {
