@@ -21,20 +21,20 @@ export const COWORK_MAX_CONTEXT_CHARS = 36_000;
 export const DEFAULT_COWORK_AGENTS: CoworkAgentProfile[] = [
   {
     id: "system-archaeologist",
-    name: "System overview",
-    task: "Explain how this part works and why it may have been built this way. Point to evidence and say what is not clear.",
+    name: "System Archaeologist",
+    task: "Trace the system's documented design intent, historical constraints, and architectural boundaries. Separate what the repository proves from what remains unknown.",
     pillars: ["architecture", "history", "memory"],
   },
   {
     id: "defect-hunter",
-    name: "Issue finder",
-    task: "Look for a real bug or risky behavior in this part. Explain the evidence and where to find it. Do not guess.",
+    name: "Defect Hunter",
+    task: "Look for concrete logic defects, risky code paths, broken assumptions, and missing tests in the selected scope. Only report issues that have direct evidence; include path and line references when available.",
     pillars: ["code_analysis", "impact", "history"],
   },
   {
     id: "solution-architect",
-    name: "Fix planner",
-    task: "Suggest the smallest safe improvement, including tests and anything that could break. Use only repository evidence.",
+    name: "Solution Architect",
+    task: "Recommend the smallest safe, testable solution to the user's request. Explain affected modules, tests to run, and any rollout or compatibility risks grounded in the supplied evidence.",
     pillars: ["code_analysis", "architecture", "impact", "history", "memory"],
   },
 ];
