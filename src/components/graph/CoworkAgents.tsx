@@ -458,129 +458,6 @@ export function CoworkAgents({
         </p>
       </div>
 
-      {editing && (
-        <section
-          className="border-border bg-card/95 absolute right-3 bottom-full left-3 z-20 mb-2 max-h-[min(420px,55vh)] overflow-y-auto rounded-xl border p-3 shadow-xl backdrop-blur"
-          aria-label="Agents"
-        >
-          <div className="flex items-center justify-between gap-3 px-1 pb-2">
-            <div>
-              <h3 className="text-xs font-semibold">Agents</h3>
-              <p className="text-muted-foreground mt-0.5 text-[10px]">
-                {profiles.length} of {COWORK_MAX_AGENTS}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setEditing(false)}
-              aria-label="Close agents"
-              className="text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded-md p-1.5 transition-colors"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-
-          <div className="space-y-1.5">
-            {profiles.map((profile, index) => {
-              const expanded = expandedAgentId === profile.id;
-              return (
-                <article key={profile.id} className="border-border bg-surface rounded-lg border">
-                  <button
-                    type="button"
-                    onClick={() => setExpandedAgentId(expanded ? null : profile.id)}
-                    aria-expanded={expanded}
-                    className="hover:bg-surface-2 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors"
-                  >
-                    <span className="text-primary flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold">
-                      {index + 1}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[11px] font-medium">Agent {index + 1}</span>
-                      <span className="text-muted-foreground block truncate text-[9px]">
-                        {profile.name}
-                      </span>
-                    </span>
-                    {expanded ? (
-                      <ChevronDown className="text-muted-foreground size-3.5" />
-                    ) : (
-                      <ChevronRight className="text-muted-foreground size-3.5" />
-                    )}
-                  </button>
-
-                  {expanded && (
-                    <div className="space-y-2 px-3 pb-3">
-                      <div className="flex items-center gap-2">
-                        <input
-                          value={profile.name}
-                          maxLength={48}
-                          onChange={(event) =>
-                            updateProfile(profile.id, { name: event.target.value })
-                          }
-                          placeholder={`Agent ${index + 1} name`}
-                          aria-label={`Agent ${index + 1} name`}
-                          className="border-border bg-card min-w-0 flex-1 rounded-md border px-2 py-1.5 text-[10px] outline-none focus:border-primary"
-                        />
-                        <button
-                          type="button"
-                          disabled={profiles.length <= 1}
-                          onClick={() => removeAgent(profile.id)}
-                          aria-label={`Remove Agent ${index + 1}`}
-                          title="Remove agent"
-                          className="text-muted-foreground hover:text-destructive disabled:opacity-30 rounded-md p-1.5"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      </div>
-                      <textarea
-                        value={profile.task}
-                        maxLength={COWORK_MAX_TASK_CHARS}
-                        onChange={(event) =>
-                          updateProfile(profile.id, { task: event.target.value })
-                        }
-                        placeholder="What should this agent focus on?"
-                        aria-label={`Agent ${index + 1} task`}
-                        rows={2}
-                        className="border-border bg-card w-full resize-y rounded-md border px-2 py-1.5 text-[10px] leading-relaxed outline-none focus:border-primary"
-                      />
-                      <div className="flex flex-wrap gap-1">
-                        {COWORK_PILLARS.map((pillar) => (
-                          <label
-                            key={pillar.id}
-                            className={cn(
-                              "flex cursor-pointer items-center gap-1 rounded-full border px-2 py-1 text-[9px] transition-colors",
-                              profile.pillars.includes(pillar.id)
-                                ? "border-primary/40 bg-primary/10 text-primary"
-                                : "border-border text-muted-foreground",
-                            )}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={profile.pillars.includes(pillar.id)}
-                              onChange={() => togglePillar(profile, pillar.id)}
-                              className="accent-primary size-3"
-                            />
-                            {pillar.label}
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={addAgent}
-            disabled={profiles.length >= COWORK_MAX_AGENTS}
-            className="border-border bg-surface hover:bg-surface-2 mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-[10px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Plus className="size-3.5" /> Add agent
-          </button>
-        </section>
-      )}
-
       {error && (
         <div className="border-destructive/30 bg-destructive/5 text-destructive flex items-start gap-2 rounded-lg border px-3 py-2 text-[11px] leading-relaxed">
           <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
@@ -736,6 +613,135 @@ export function CoworkAgents({
         onSubmit={submit}
         className="border-border bg-card/95 sticky bottom-0 z-10 -mx-5 relative mt-2 flex items-end gap-2 border-t px-4 py-3 backdrop-blur"
       >
+        {editing && (
+          <section
+            className="border-border bg-card/95 absolute right-3 bottom-full left-3 z-20 mb-2 max-h-[min(420px,55vh)] overflow-y-auto rounded-xl border p-3 shadow-xl backdrop-blur"
+            aria-label="Agents"
+          >
+            <div className="flex items-center justify-between gap-3 px-1 pb-2">
+              <div>
+                <h3 className="text-xs font-semibold">Agents</h3>
+                <p className="text-muted-foreground mt-0.5 text-[10px]">
+                  {profiles.length} of {COWORK_MAX_AGENTS}
+                </p>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={addAgent}
+                  disabled={profiles.length >= COWORK_MAX_AGENTS}
+                  aria-label={
+                    profiles.length >= COWORK_MAX_AGENTS ? "Maximum of five agents" : "Add agent"
+                  }
+                  title={
+                    profiles.length >= COWORK_MAX_AGENTS ? "Maximum of five agents" : "Add agent"
+                  }
+                  className="text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded-md p-1.5 transition-colors disabled:opacity-35"
+                >
+                  <Plus className="size-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditing(false)}
+                  aria-label="Close agents"
+                  className="text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded-md p-1.5 transition-colors"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              {profiles.map((profile, index) => {
+                const expanded = expandedAgentId === profile.id;
+                return (
+                  <article key={profile.id} className="border-border bg-surface rounded-lg border">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedAgentId(expanded ? null : profile.id)}
+                      aria-expanded={expanded}
+                      className="hover:bg-surface-2 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors"
+                    >
+                      <span className="text-primary flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold">
+                        {index + 1}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[11px] font-medium">Agent {index + 1}</span>
+                        <span className="text-muted-foreground block truncate text-[9px]">
+                          {profile.name}
+                        </span>
+                      </span>
+                      {expanded ? (
+                        <ChevronDown className="text-muted-foreground size-3.5" />
+                      ) : (
+                        <ChevronRight className="text-muted-foreground size-3.5" />
+                      )}
+                    </button>
+
+                    {expanded && (
+                      <div className="space-y-2 px-3 pb-3">
+                        <div className="flex items-center gap-2">
+                          <input
+                            value={profile.name}
+                            maxLength={48}
+                            onChange={(event) =>
+                              updateProfile(profile.id, { name: event.target.value })
+                            }
+                            placeholder={`Agent ${index + 1} name`}
+                            aria-label={`Agent ${index + 1} name`}
+                            className="border-border bg-card min-w-0 flex-1 rounded-md border px-2 py-1.5 text-[10px] outline-none focus:border-primary"
+                          />
+                          <button
+                            type="button"
+                            disabled={profiles.length <= 1}
+                            onClick={() => removeAgent(profile.id)}
+                            aria-label={`Remove Agent ${index + 1}`}
+                            title="Remove agent"
+                            className="text-muted-foreground hover:text-destructive disabled:opacity-30 rounded-md p-1.5"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
+                        <textarea
+                          value={profile.task}
+                          maxLength={COWORK_MAX_TASK_CHARS}
+                          onChange={(event) =>
+                            updateProfile(profile.id, { task: event.target.value })
+                          }
+                          placeholder="What should this agent focus on?"
+                          aria-label={`Agent ${index + 1} task`}
+                          rows={2}
+                          className="border-border bg-card w-full resize-y rounded-md border px-2 py-1.5 text-[10px] leading-relaxed outline-none focus:border-primary"
+                        />
+                        <div className="flex flex-wrap gap-1">
+                          {COWORK_PILLARS.map((pillar) => (
+                            <label
+                              key={pillar.id}
+                              className={cn(
+                                "flex cursor-pointer items-center gap-1 rounded-full border px-2 py-1 text-[9px] transition-colors",
+                                profile.pillars.includes(pillar.id)
+                                  ? "border-primary/40 bg-primary/10 text-primary"
+                                  : "border-border text-muted-foreground",
+                              )}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={profile.pillars.includes(pillar.id)}
+                                onChange={() => togglePillar(profile, pillar.id)}
+                                className="accent-primary size-3"
+                              />
+                              {pillar.label}
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
         <button
           type="button"
           onClick={() => {
