@@ -60,7 +60,6 @@ function GraphPage() {
   const [snapshot, setSnapshot] = useState<IngestionSnapshot | null>(null);
   const [demoMode, setDemoMode] = useState(false);
   const [beforeYouActOpen, setBeforeYouActOpen] = useState(false);
-  const [softModal, setSoftModal] = useState<"premium" | null>(null);
   const [aiToolsOpen, setAiToolsOpen] = useState(false);
   const [connectorsOpen, setConnectorsOpen] = useState(false);
   const [connectorMessage, setConnectorMessage] = useState<string | null>(null);
@@ -386,10 +385,10 @@ function GraphPage() {
           ))}
         </nav>
 
-        <div className="col-start-2 row-start-1 flex min-w-0 max-w-full items-center justify-self-end gap-2 overflow-x-auto sm:col-start-3 sm:gap-3">
+        <div className="col-start-2 row-start-1 flex min-w-0 max-w-full items-center justify-self-end gap-2 overflow-x-auto sm:col-start-3 sm:gap-2.5">
           <button
             onClick={() => setBeforeYouActOpen(true)}
-            className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors"
+            className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 flex shrink-0 items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors"
           >
             Before You Act <span aria-hidden="true">→</span>
           </button>
@@ -409,13 +408,7 @@ function GraphPage() {
               Connect AI tools
             </button>
           )}
-          <button
-            onClick={() => setSoftModal("premium")}
-            className="border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors"
-          >
-            Premium
-          </button>
-          <span className="text-muted-foreground hidden max-w-[240px] truncate font-mono text-xs lg:inline">
+          <span className="text-muted-foreground hidden max-w-[240px] shrink-0 truncate font-mono text-xs lg:inline">
             {snapshot ? snapshot.repository_full_name : `${orgSlug} · ${provider}`}
           </span>
         </div>
@@ -605,49 +598,6 @@ function GraphPage() {
         open={beforeYouActOpen}
         onClose={() => setBeforeYouActOpen(false)}
       />
-      {softModal && (
-        <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
-          role="presentation"
-          onClick={() => setSoftModal(null)}
-        >
-          <section
-            className="border-border bg-card w-full max-w-md rounded-2xl border p-6 shadow-2xl"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="graph-soft-modal-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-primary text-[10px] font-mono uppercase tracking-[0.24em]">
-                  Nykst access
-                </p>
-                <h2 id="graph-soft-modal-title" className="mt-1 text-lg font-semibold">
-                  Premium workspace
-                </h2>
-              </div>
-              <button
-                onClick={() => setSoftModal(null)}
-                className="text-muted-foreground hover:text-foreground rounded-lg p-1"
-                aria-label="Close"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-            <p className="text-muted-foreground mt-4 text-sm leading-relaxed">
-              Premium access adds deeper repository history, broader system context, and team-ready
-              workflows. You can keep exploring the graph without signing in.
-            </p>
-            <button
-              onClick={() => setSoftModal(null)}
-              className="border-border bg-surface hover:bg-surface-2 mt-5 rounded-lg border px-4 py-2 text-xs font-semibold"
-            >
-              Keep exploring
-            </button>
-          </section>
-        </div>
-      )}
     </main>
   );
 }
