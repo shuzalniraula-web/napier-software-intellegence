@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { ConnectionProgress } from "@/components/graph/ConnectionProgress";
 
 type Organization = { id: number; login: string; avatar_url?: string };
@@ -152,12 +153,20 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
 
   if (!connected)
     return (
-      <button
-        onClick={onConnect}
-        className="bg-primary text-primary-foreground hover:bg-primary-glow mt-6 w-full rounded-xl px-4 py-3 text-sm font-semibold transition-colors shadow-md shadow-primary/20"
-      >
-        Connect GitHub securely
-      </button>
+      <div className="mt-6 space-y-3">
+        <button
+          onClick={onConnect}
+          className="bg-primary text-primary-foreground hover:bg-primary-glow w-full rounded-xl px-4 py-3 text-sm font-semibold transition-colors shadow-md shadow-primary/20"
+        >
+          Connect GitHub securely
+        </button>
+        <Link
+          to="/team"
+          className="border-border text-muted-foreground hover:border-primary/40 hover:text-foreground block rounded-xl border px-4 py-3 text-center text-sm transition-colors"
+        >
+          Connect repositories for your team
+        </Link>
+      </div>
     );
 
   return (
@@ -229,6 +238,12 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
           </a>
         )}
       </div>
+      <Link
+        to="/team"
+        className="border-border text-muted-foreground hover:border-primary/40 hover:text-foreground block rounded-xl border px-4 py-3 text-center text-sm transition-colors"
+      >
+        Connect repositories for your team
+      </Link>
     </>
   );
 }

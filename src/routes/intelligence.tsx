@@ -203,6 +203,7 @@ function IntelligencePage() {
   );
   const [aiResult, setAiResult] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const activeMemoryGuide = MEMORY_GUIDE[activeModule.id];
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("demo") === "1") return;
@@ -426,14 +427,14 @@ function IntelligencePage() {
                   Instant Codebase QA
                 </span>
               </div>
-              {MEMORY_GUIDE[activeModule.id] && (
+              {activeMemoryGuide && (
                 <div className="grid gap-3 border-t border-border pt-3 text-[11px] md:grid-cols-3">
                   <div>
                     <span className="text-primary font-mono uppercase tracking-wider">
                       What it does
                     </span>
                     <p className="text-muted-foreground mt-1 leading-relaxed">
-                      {MEMORY_GUIDE[activeModule.id].does}
+                      {activeMemoryGuide.does}
                     </p>
                   </div>
                   <div>
@@ -441,7 +442,7 @@ function IntelligencePage() {
                       Data source
                     </span>
                     <p className="text-muted-foreground mt-1 leading-relaxed">
-                      {MEMORY_GUIDE[activeModule.id].source}
+                      {activeMemoryGuide.source}
                     </p>
                   </div>
                   <div>
@@ -449,7 +450,7 @@ function IntelligencePage() {
                       Used for
                     </span>
                     <p className="text-muted-foreground mt-1 leading-relaxed">
-                      {MEMORY_GUIDE[activeModule.id].usedFor}
+                      {activeMemoryGuide.usedFor}
                     </p>
                   </div>
                 </div>

@@ -1,0 +1,697 @@
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowLeft, Check, Copy, GitBranch, LoaderCircle, Plus, Search, Users } from "lucide-react";
+import { TeamWorkspaceGraph } from "@/components/graph/TeamWorkspaceGraph";
+
+type Workspace = {
+  id: string;
+  name: string;
+  role: "owner" | "member";
+  created_by_github_login: string;
+  created_at: string;
+};
+type AccessibleRepository = {
+  id: number;
+  name: string;
+  full_name: string;
+  private: boolean;
+  owner: { login: string };
+};
+type SharedRepository = {
+  repository_full_name: string;
+  contributor_github_user_id: string;
+  contributor_github_login: string;
+  ingestion_id: string | null;
+  added_at: string;
+  updated_at: string;
+};
+type Member = { github_user_id: string; github_login: string; role: string; joined_at: string };
+
+async function readResponse<T>(response: Response): Promise<T> {
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "The request could not be completed.");
+  return data as T;
+}
+
+export const Route = createFileRoute("/team")({ component: TeamWorkspacePage });
+
+function TeamWorkspacePage() {
+  const [user, setUser] = useState<{ id: string; login: string } | null>(null);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [active, setActive] = useState<Workspace | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [sharedRepos, setSharedRepos] = useState<SharedRepository[]>([]);
+  const [availableRepos, setAvailableRepos] = useState<AccessibleRepository[]>([]);
+  const [selectedRepos, setSelectedRepos] = useState<Set<string>>(new Set());
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [inviteToken, setInviteToken] = useState("");
+  const [inviteWorkspace, setInviteWorkspace] = useState<{ id: string; name: string } | null>(null);
+  const [inviteUrl, setInviteUrl] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadingRepos, setLoadingRepos] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [shareProgress, setShareProgress] = useState("");
+  const [search, setSearch] = useState("");
+
+  async function loadWorkspaces() {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await readResponse<{
+        user: { id: string; login: string };
+        workspaces: Workspace[];
+      }>(await fetch("/api/team/workspaces"));
+      setUser(data.user);
+      setWorkspaces(data.workspaces);
+      setActive((current) =>
+        current ? (data.workspaces.find((item) => item.id === current.id) ?? null) : null,
+      );
+    } catch (cause) {
+      if (cause instanceof Error && /connect GitHub/i.test(cause.message)) {
+        setUser(null);
+      } else {
+        setError(cause instanceof Error ? cause.message : "Could not load workspaces.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    const hashToken = new URLSearchParams(window.location.hash.slice(1)).get("invite") ?? "";
+    const token = hashToken || sessionStorage.getItem("nykstTeamInvite") || "";
+    const githubStatus = new URLSearchParams(window.location.search).get("github");
+    if (token) setInviteToken(token);
+    if (hashToken || githubStatus) window.history.replaceState({}, "", "/team");
+    void loadWorkspaces().then(() => {
+      if (githubStatus === "connected")
+        setMessage("GitHub connected. Choose which repositories to share with your team.");
+      else if (githubStatus === "requested")
+        setMessage(
+          "GitHub access was requested. An organization owner must approve the app before repositories are available.",
+        );
+      else if (githubStatus === "expired") setError("GitHub connection expired. Please try again.");
+      else if (githubStatus === "failed")
+        setError("GitHub could not finish connecting. Please try again.");
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!user || !inviteToken) return;
+    let live = true;
+    fetch(`/api/team/invites/${encodeURIComponent(inviteToken)}`)
+      .then((response) => readResponse<{ workspace: { id: string; name: string } }>(response))
+      .then((data) => {
+        if (live) setInviteWorkspace(data.workspace);
+      })
+      .catch((cause) => {
+        if (live) setError(cause instanceof Error ? cause.message : "This invite is unavailable.");
+      });
+    return () => {
+      live = false;
+    };
+  }, [user, inviteToken]);
+
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    setLoadingRepos(true);
+    setError("");
+    Promise.all([
+      fetch(`/api/team/workspaces/${active.id}/repositories`).then((response) =>
+        readResponse<{ repositories: SharedRepository[] }>(response),
+      ),
+      fetch(`/api/team/workspaces/${active.id}`).then((response) =>
+        readResponse<{ members: Member[] }>(response),
+      ),
+      fetch("/api/integrations/github/all-repositories").then((response) =>
+        readResponse<{ repositories: AccessibleRepository[] }>(response),
+      ),
+    ])
+      .then(([shared, workspace, accessible]) => {
+        if (!live) return;
+        setSharedRepos(shared.repositories);
+        setMembers(workspace.members);
+        setAvailableRepos(accessible.repositories);
+      })
+      .catch((cause) => {
+        if (live)
+          setError(cause instanceof Error ? cause.message : "Could not load workspace details.");
+      })
+      .finally(() => {
+        if (live) setLoadingRepos(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [active]);
+
+  const filteredRepos = useMemo(() => {
+    const normalized = search.trim().toLowerCase();
+    const shared = new Set(sharedRepos.map((repo) => repo.repository_full_name.toLowerCase()));
+    return availableRepos.filter(
+      (repo) =>
+        (!normalized || repo.full_name.toLowerCase().includes(normalized)) &&
+        !shared.has(repo.full_name.toLowerCase()),
+    );
+  }, [availableRepos, search, sharedRepos]);
+  const visibleRepos = filteredRepos.slice(0, 100);
+  const remainingSlots = Math.max(0, 100 - sharedRepos.length);
+
+  function connectGitHub() {
+    if (inviteToken) sessionStorage.setItem("nykstTeamInvite", inviteToken);
+    window.location.assign("/api/integrations/github/start?next=%2Fteam");
+  }
+
+  async function createWorkspace(event: React.FormEvent) {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    try {
+      const data = await readResponse<{ workspace: Workspace }>(
+        await fetch("/api/team/workspaces", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: workspaceName }),
+        }),
+      );
+      setWorkspaceName("");
+      await loadWorkspaces();
+      setActive(data.workspace);
+      setMessage(
+        "Workspace created. Invite teammates to connect their GitHub accounts and share repositories.",
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not create workspace.");
+    }
+  }
+
+  async function createInvite() {
+    if (!active) return;
+    setError("");
+    try {
+      const data = await readResponse<{ inviteUrl: string }>(
+        await fetch(`/api/team/workspaces/${active.id}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: "{}",
+        }),
+      );
+      setInviteUrl(data.inviteUrl);
+      setMessage("Invite link created. It can be used for seven days.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not create an invite.");
+    }
+  }
+
+  async function copyInvite() {
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setMessage("Invite link copied.");
+    } catch {
+      setError("Could not copy the invite link. Select and copy it manually.");
+    }
+  }
+
+  async function acceptInvite() {
+    if (!inviteToken) return;
+    setError("");
+    try {
+      const data = await readResponse<{ workspaceId: string }>(
+        await fetch(`/api/team/invites/${encodeURIComponent(inviteToken)}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: "{}",
+        }),
+      );
+      sessionStorage.removeItem("nykstTeamInvite");
+      setInviteToken("");
+      setInviteWorkspace(null);
+      window.history.replaceState({}, "", "/team");
+      await loadWorkspaces();
+      const target = workspaces.find((item) => item.id === data.workspaceId);
+      setActive(
+        target ?? {
+          id: data.workspaceId,
+          name: inviteWorkspace?.name ?? "Team workspace",
+          role: "member",
+          created_by_github_login: "",
+          created_at: "",
+        },
+      );
+      setMessage(
+        "You’ve joined the workspace. Connect your repositories below to share them with the team.",
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not join the workspace.");
+    }
+  }
+
+  function toggleRepository(fullName: string) {
+    setSelectedRepos((current) => {
+      const next = new Set(current);
+      if (next.has(fullName)) next.delete(fullName);
+      else if (next.size < remainingSlots) next.add(fullName);
+      return next;
+    });
+  }
+
+  function selectVisible() {
+    setSelectedRepos((current) => {
+      const next = new Set(current);
+      for (const repo of visibleRepos) {
+        if (next.size >= remainingSlots) break;
+        next.add(repo.full_name);
+      }
+      return next;
+    });
+  }
+
+  async function shareSelected() {
+    if (!active || !selectedRepos.size) return;
+    const queue = [...selectedRepos].slice(0, remainingSlots);
+    setSharing(true);
+    setError("");
+    setMessage("");
+    let completed = 0;
+    const failures: string[] = [];
+    for (const fullName of queue) {
+      setShareProgress(`Analyzing ${completed + 1} of ${queue.length}: ${fullName}`);
+      try {
+        await readResponse(
+          await fetch(`/api/team/workspaces/${active.id}/repositories`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ repository: fullName }),
+          }),
+        );
+      } catch (cause) {
+        failures.push(`${fullName}: ${cause instanceof Error ? cause.message : "failed"}`);
+      }
+      completed += 1;
+    }
+    setSharing(false);
+    setShareProgress("");
+    setSelectedRepos(new Set());
+    try {
+      const data = await readResponse<{ repositories: SharedRepository[] }>(
+        await fetch(`/api/team/workspaces/${active.id}/repositories`),
+      );
+      setSharedRepos(data.repositories);
+    } catch {
+      /* the last successfully shared items are still saved */
+    }
+    if (failures.length) {
+      setError(
+        `${completed - failures.length} of ${queue.length} repositories shared. ${failures.slice(0, 3).join(" · ")}${failures.length > 3 ? ` · and ${failures.length - 3} more` : ""}`,
+      );
+    } else {
+      setMessage(
+        `${completed} ${completed === 1 ? "repository" : "repositories"} shared with ${active.name}.`,
+      );
+    }
+  }
+
+  async function removeRepository(repository: string) {
+    if (
+      !active ||
+      !window.confirm(
+        `Remove ${repository} from this workspace graph? Its saved analysis remains in the contributor’s account.`,
+      )
+    )
+      return;
+    try {
+      await readResponse(
+        await fetch(
+          `/api/team/workspaces/${active.id}/repositories?repository=${encodeURIComponent(repository)}`,
+          { method: "DELETE" },
+        ),
+      );
+      setSharedRepos((current) =>
+        current.filter((item) => item.repository_full_name !== repository),
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not remove repository.");
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-background text-foreground">
+      <header className="border-b border-border bg-card/50">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" /> Back to Nykst
+          </Link>
+          <div className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground">
+            <Users className="size-3.5" /> Team workspace
+          </div>
+        </div>
+      </header>
+      <div className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6 sm:py-10">
+        <section className="max-w-3xl">
+          <p className="text-xs font-medium uppercase tracking-[0.16em] text-primary">
+            Shared repositories
+          </p>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+            One graph for your team
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Create a private workspace, invite teammates, and let each person share only the
+            repositories their GitHub account can access. Shared analysis is visible to workspace
+            members.
+          </p>
+        </section>
+
+        {error && (
+          <div
+            role="alert"
+            className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+          >
+            {error}
+          </div>
+        )}
+        {message && (
+          <div
+            role="status"
+            className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-foreground"
+          >
+            {message}
+          </div>
+        )}
+        {loading ? (
+          <div className="flex items-center gap-2 py-10 text-sm text-muted-foreground">
+            <LoaderCircle className="size-4 animate-spin" /> Loading workspaces…
+          </div>
+        ) : !user ? (
+          <section className="max-w-xl rounded-2xl border border-border bg-card p-6 sm:p-8">
+            <h2 className="text-lg font-semibold">Connect your GitHub account</h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Use your own GitHub account to create or join a workspace. You choose the repositories
+              to share; teammates cannot see anything until you add it.
+            </p>
+            <button
+              onClick={connectGitHub}
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+            >
+              <GitBranch className="size-4" /> Connect GitHub
+            </button>
+          </section>
+        ) : (
+          <>
+            {inviteWorkspace && (
+              <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:p-5">
+                <div>
+                  <p className="text-sm font-semibold">
+                    You’ve been invited to {inviteWorkspace.name}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Accept to join; then choose which repositories to share.
+                  </p>
+                </div>
+                <button
+                  onClick={() => void acceptInvite()}
+                  className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+                >
+                  Join workspace
+                </button>
+              </section>
+            )}
+            <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+              <aside className="space-y-4">
+                <form
+                  onSubmit={(event) => void createWorkspace(event)}
+                  className="rounded-2xl border border-border bg-card p-4"
+                >
+                  <h2 className="text-sm font-semibold">Create a workspace</h2>
+                  <label
+                    htmlFor="team-workspace-name"
+                    className="mt-3 block text-xs text-muted-foreground"
+                  >
+                    Workspace name
+                  </label>
+                  <input
+                    id="team-workspace-name"
+                    value={workspaceName}
+                    onChange={(event) => setWorkspaceName(event.target.value)}
+                    maxLength={80}
+                    placeholder="e.g. Product Engineering"
+                    className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+                  />
+                  <button
+                    disabled={!workspaceName.trim()}
+                    className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                  >
+                    <Plus className="size-4" /> Create workspace
+                  </button>
+                </form>
+                <div className="rounded-2xl border border-border bg-card p-3">
+                  <h2 className="px-2 py-1 text-sm font-semibold">Your workspaces</h2>
+                  {workspaces.length ? (
+                    workspaces.map((workspace) => (
+                      <button
+                        key={workspace.id}
+                        onClick={() => {
+                          setActive(workspace);
+                          setInviteUrl("");
+                        }}
+                        className={`mt-1 flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-sm ${active?.id === workspace.id ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-background hover:text-foreground"}`}
+                      >
+                        <span className="truncate">{workspace.name}</span>
+                        <span className="text-[10px] uppercase tracking-wide">
+                          {workspace.role}
+                        </span>
+                      </button>
+                    ))
+                  ) : (
+                    <p className="px-2 py-3 text-xs leading-relaxed text-muted-foreground">
+                      No workspace yet. Create one or accept a teammate invite.
+                    </p>
+                  )}
+                </div>
+              </aside>
+
+              <div className="min-w-0 space-y-5">
+                {active ? (
+                  <>
+                    <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                          <p className="text-xs text-muted-foreground">Workspace</p>
+                          <h2 className="mt-1 text-xl font-semibold">{active.name}</h2>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {members.length} {members.length === 1 ? "member" : "members"} ·{" "}
+                            {sharedRepos.length} / 100 repositories
+                          </p>
+                        </div>
+                        {active.role === "owner" && (
+                          <button
+                            onClick={() => void createInvite()}
+                            className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium hover:border-primary/40"
+                          >
+                            Invite teammates
+                          </button>
+                        )}
+                      </div>
+                      {inviteUrl && (
+                        <div className="mt-4 flex gap-2">
+                          <input
+                            aria-label="Workspace invite link"
+                            readOnly
+                            value={inviteUrl}
+                            className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                          />
+                          <button
+                            onClick={() => void copyInvite()}
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 text-xs"
+                          >
+                            <Copy className="size-3.5" /> Copy
+                          </button>
+                        </div>
+                      )}
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {members.map((member) => (
+                          <span
+                            key={member.github_user_id}
+                            className="rounded-full border border-border bg-background px-2.5 py-1 text-xs text-muted-foreground"
+                          >
+                            @{member.github_login}
+                            {member.role === "owner" ? " · owner" : ""}
+                          </span>
+                        ))}
+                      </div>
+                    </section>
+
+                    <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+                      <div className="flex flex-wrap items-end justify-between gap-3">
+                        <div>
+                          <h2 className="text-base font-semibold">Repositories</h2>
+                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                            Choose repositories your GitHub account can read. Adding one shares its
+                            saved analysis with workspace members.
+                          </p>
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {sharedRepos.length} / 100 added
+                        </span>
+                      </div>
+                      {loadingRepos ? (
+                        <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
+                          <LoaderCircle className="size-4 animate-spin" /> Loading repositories…
+                        </div>
+                      ) : (
+                        <>
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            <label className="relative min-w-[200px] flex-1">
+                              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                              <input
+                                value={search}
+                                onChange={(event) => setSearch(event.target.value)}
+                                placeholder="Search repositories you can access"
+                                className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-sm outline-none focus:border-primary"
+                              />
+                            </label>
+                            <button
+                              onClick={selectVisible}
+                              disabled={
+                                !visibleRepos.length ||
+                                sharing ||
+                                selectedRepos.size >= remainingSlots
+                              }
+                              className="rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground disabled:opacity-50"
+                            >
+                              Select visible
+                            </button>
+                          </div>
+                          <div className="mt-3 max-h-64 overflow-y-auto rounded-xl border border-border">
+                            {visibleRepos.length ? (
+                              visibleRepos.map((repo) => (
+                                <label
+                                  key={repo.id}
+                                  className="flex cursor-pointer items-center gap-3 border-b border-border/70 px-3 py-2.5 last:border-0 hover:bg-background/70"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedRepos.has(repo.full_name)}
+                                    disabled={
+                                      sharing ||
+                                      (!selectedRepos.has(repo.full_name) &&
+                                        selectedRepos.size >= remainingSlots)
+                                    }
+                                    onChange={() => toggleRepository(repo.full_name)}
+                                    className="accent-primary"
+                                  />
+                                  <span className="min-w-0 flex-1 truncate text-sm">
+                                    {repo.full_name}
+                                  </span>
+                                  {repo.private && (
+                                    <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
+                                      Private
+                                    </span>
+                                  )}
+                                </label>
+                              ))
+                            ) : (
+                              <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+                                No additional repositories match.
+                              </p>
+                            )}
+                          </div>
+                          {filteredRepos.length > visibleRepos.length && (
+                            <p className="mt-2 text-[11px] text-muted-foreground">
+                              Showing the first 100 matches. Search to narrow the list.
+                            </p>
+                          )}
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                            <p className="text-xs text-muted-foreground">
+                              {selectedRepos.size} selected
+                            </p>
+                            <button
+                              onClick={() => void shareSelected()}
+                              disabled={!selectedRepos.size || sharing || sharedRepos.length >= 100}
+                              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                            >
+                              {sharing ? (
+                                <>
+                                  <LoaderCircle className="size-4 animate-spin" /> Sharing…
+                                </>
+                              ) : (
+                                <>
+                                  <Check className="size-4" /> Share selected
+                                </>
+                              )}
+                            </button>
+                          </div>
+                          {sharing && (
+                            <p className="mt-2 text-xs text-muted-foreground">
+                              {shareProgress}. You can keep this page open while Nykst analyzes each
+                              repository.
+                            </p>
+                          )}
+                        </>
+                      )}
+                      {sharedRepos.length > 0 && (
+                        <div className="mt-5 border-t border-border pt-4">
+                          <h3 className="text-sm font-medium">In this workspace</h3>
+                          <ul className="mt-2 divide-y divide-border/70">
+                            {sharedRepos.map((repo) => (
+                              <li
+                                key={repo.repository_full_name}
+                                className="flex items-center justify-between gap-3 py-2.5"
+                              >
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm">{repo.repository_full_name}</p>
+                                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                    Shared by @{repo.contributor_github_login}
+                                    {repo.ingestion_id ? " · analyzed" : " · analysis unavailable"}
+                                  </p>
+                                </div>
+                                {(active.role === "owner" ||
+                                  repo.contributor_github_user_id === user?.id) && (
+                                  <button
+                                    onClick={() => void removeRepository(repo.repository_full_name)}
+                                    disabled={sharing}
+                                    className="shrink-0 text-xs text-muted-foreground hover:text-destructive"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </section>
+
+                    <TeamWorkspaceGraph
+                      workspaceId={active.id}
+                      workspaceName={active.name}
+                      repositories={sharedRepos}
+                    />
+                  </>
+                ) : (
+                  <section className="grid min-h-64 place-items-center rounded-2xl border border-dashed border-border bg-card/30 p-8 text-center">
+                    <div>
+                      <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
+                        <GitBranch className="size-5" />
+                      </div>
+                      <h2 className="mt-4 text-base font-semibold">Start with a workspace</h2>
+                      <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+                        Create a workspace or accept an invitation to bring your team’s repositories
+                        into one place.
+                      </p>
+                    </div>
+                  </section>
+                )}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

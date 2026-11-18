@@ -15,6 +15,7 @@ import { Route as IntelligenceRouteImport } from './routes/intelligence'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SubscribeRouteImport } from './routes/subscribe'
+import { Route as TeamRouteImport } from './routes/team'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known.$'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as ApiDiagnosisRouteImport } from './routes/api.diagnosis'
@@ -28,6 +29,7 @@ import { Route as ApiAiKeyRouteImport } from './routes/api.ai.key'
 import { Route as ApiAiTestRouteImport } from './routes/api.ai.test'
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
 import { Route as ApiSubscriptionAdminRouteImport } from './routes/api.subscription.admin'
+import { Route as ApiTeamWorkspacesRouteImport } from './routes/api.team.workspaces'
 import { Route as ApiWebhooksGithubRouteImport } from './routes/api.webhooks.github'
 import { Route as ApiIntegrationsGithubAllRepositoriesRouteImport } from './routes/api.integrations.github.all-repositories'
 import { Route as ApiIntegrationsGithubCallbackRouteImport } from './routes/api.integrations.github.callback'
@@ -46,6 +48,10 @@ import { Route as ApiIntegrationsSlackCallbackRouteImport } from './routes/api.i
 import { Route as ApiIntegrationsSlackCommandRouteImport } from './routes/api.integrations.slack.command'
 import { Route as ApiIntegrationsSlackNotifyRouteImport } from './routes/api.integrations.slack.notify'
 import { Route as ApiIntegrationsSlackStartRouteImport } from './routes/api.integrations.slack.start'
+import { Route as ApiTeamInvitesTokenRouteImport } from './routes/api.team.invites.$token'
+import { Route as ApiTeamWorkspacesWorkspaceIdRouteImport } from './routes/api.team.workspaces.$workspaceId'
+import { Route as ApiTeamWorkspacesWorkspaceIdRepositoriesRouteImport } from './routes/api.team.workspaces.$workspaceId.repositories'
+import { Route as ApiTeamWorkspacesWorkspaceIdSnapshotRouteImport } from './routes/api.team.workspaces.$workspaceId.snapshot'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -75,6 +81,11 @@ const RegisterRoute = RegisterRouteImport.update({
 const SubscribeRoute = SubscribeRouteImport.update({
   id: '/subscribe',
   path: '/subscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamRoute = TeamRouteImport.update({
+  id: '/team',
+  path: '/team',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
@@ -142,6 +153,11 @@ const ApiSubscriptionAdminRoute = ApiSubscriptionAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
   getParentRoute: () => ApiSubscriptionRoute,
+} as any)
+const ApiTeamWorkspacesRoute = ApiTeamWorkspacesRouteImport.update({
+  id: '/api/team/workspaces',
+  path: '/api/team/workspaces',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiWebhooksGithubRoute = ApiWebhooksGithubRouteImport.update({
   id: '/api/webhooks/github',
@@ -250,6 +266,29 @@ const ApiIntegrationsSlackStartRoute =
     path: '/api/integrations/slack/start',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiTeamInvitesTokenRoute = ApiTeamInvitesTokenRouteImport.update({
+  id: '/api/team/invites/$token',
+  path: '/api/team/invites/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTeamWorkspacesWorkspaceIdRoute =
+  ApiTeamWorkspacesWorkspaceIdRouteImport.update({
+    id: '/$workspaceId',
+    path: '/$workspaceId',
+    getParentRoute: () => ApiTeamWorkspacesRoute,
+  } as any)
+const ApiTeamWorkspacesWorkspaceIdRepositoriesRoute =
+  ApiTeamWorkspacesWorkspaceIdRepositoriesRouteImport.update({
+    id: '/repositories',
+    path: '/repositories',
+    getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
+  } as any)
+const ApiTeamWorkspacesWorkspaceIdSnapshotRoute =
+  ApiTeamWorkspacesWorkspaceIdSnapshotRouteImport.update({
+    id: '/snapshot',
+    path: '/snapshot',
+    getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -258,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/subscribe': typeof SubscribeRoute
+  '/team': typeof TeamRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
@@ -271,6 +311,7 @@ export interface FileRoutesByFullPath {
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
+  '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/api/integrations/github/all-repositories': typeof ApiIntegrationsGithubAllRepositoriesRoute
   '/api/integrations/github/callback': typeof ApiIntegrationsGithubCallbackRoute
@@ -289,6 +330,10 @@ export interface FileRoutesByFullPath {
   '/api/integrations/slack/command': typeof ApiIntegrationsSlackCommandRoute
   '/api/integrations/slack/notify': typeof ApiIntegrationsSlackNotifyRoute
   '/api/integrations/slack/start': typeof ApiIntegrationsSlackStartRoute
+  '/api/team/invites/$token': typeof ApiTeamInvitesTokenRoute
+  '/api/team/workspaces/$workspaceId': typeof ApiTeamWorkspacesWorkspaceIdRouteWithChildren
+  '/api/team/workspaces/$workspaceId/repositories': typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
+  '/api/team/workspaces/$workspaceId/snapshot': typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -297,6 +342,7 @@ export interface FileRoutesByTo {
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/subscribe': typeof SubscribeRoute
+  '/team': typeof TeamRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
@@ -310,6 +356,7 @@ export interface FileRoutesByTo {
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
+  '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/api/integrations/github/all-repositories': typeof ApiIntegrationsGithubAllRepositoriesRoute
   '/api/integrations/github/callback': typeof ApiIntegrationsGithubCallbackRoute
@@ -328,6 +375,10 @@ export interface FileRoutesByTo {
   '/api/integrations/slack/command': typeof ApiIntegrationsSlackCommandRoute
   '/api/integrations/slack/notify': typeof ApiIntegrationsSlackNotifyRoute
   '/api/integrations/slack/start': typeof ApiIntegrationsSlackStartRoute
+  '/api/team/invites/$token': typeof ApiTeamInvitesTokenRoute
+  '/api/team/workspaces/$workspaceId': typeof ApiTeamWorkspacesWorkspaceIdRouteWithChildren
+  '/api/team/workspaces/$workspaceId/repositories': typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
+  '/api/team/workspaces/$workspaceId/snapshot': typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -337,6 +388,7 @@ export interface FileRoutesById {
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/subscribe': typeof SubscribeRoute
+  '/team': typeof TeamRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
@@ -350,6 +402,7 @@ export interface FileRoutesById {
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
+  '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/api/integrations/github/all-repositories': typeof ApiIntegrationsGithubAllRepositoriesRoute
   '/api/integrations/github/callback': typeof ApiIntegrationsGithubCallbackRoute
@@ -368,6 +421,10 @@ export interface FileRoutesById {
   '/api/integrations/slack/command': typeof ApiIntegrationsSlackCommandRoute
   '/api/integrations/slack/notify': typeof ApiIntegrationsSlackNotifyRoute
   '/api/integrations/slack/start': typeof ApiIntegrationsSlackStartRoute
+  '/api/team/invites/$token': typeof ApiTeamInvitesTokenRoute
+  '/api/team/workspaces/$workspaceId': typeof ApiTeamWorkspacesWorkspaceIdRouteWithChildren
+  '/api/team/workspaces/$workspaceId/repositories': typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
+  '/api/team/workspaces/$workspaceId/snapshot': typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -378,6 +435,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/register'
     | '/subscribe'
+    | '/team'
     | '/.well-known/$'
     | '/admin/payments'
     | '/api/diagnosis'
@@ -391,6 +449,7 @@ export interface FileRouteTypes {
     | '/api/ai/test'
     | '/api/integrations/connectors'
     | '/api/subscription/admin'
+    | '/api/team/workspaces'
     | '/api/webhooks/github'
     | '/api/integrations/github/all-repositories'
     | '/api/integrations/github/callback'
@@ -409,6 +468,10 @@ export interface FileRouteTypes {
     | '/api/integrations/slack/command'
     | '/api/integrations/slack/notify'
     | '/api/integrations/slack/start'
+    | '/api/team/invites/$token'
+    | '/api/team/workspaces/$workspaceId'
+    | '/api/team/workspaces/$workspaceId/repositories'
+    | '/api/team/workspaces/$workspaceId/snapshot'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -417,6 +480,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/register'
     | '/subscribe'
+    | '/team'
     | '/.well-known/$'
     | '/admin/payments'
     | '/api/diagnosis'
@@ -430,6 +494,7 @@ export interface FileRouteTypes {
     | '/api/ai/test'
     | '/api/integrations/connectors'
     | '/api/subscription/admin'
+    | '/api/team/workspaces'
     | '/api/webhooks/github'
     | '/api/integrations/github/all-repositories'
     | '/api/integrations/github/callback'
@@ -448,6 +513,10 @@ export interface FileRouteTypes {
     | '/api/integrations/slack/command'
     | '/api/integrations/slack/notify'
     | '/api/integrations/slack/start'
+    | '/api/team/invites/$token'
+    | '/api/team/workspaces/$workspaceId'
+    | '/api/team/workspaces/$workspaceId/repositories'
+    | '/api/team/workspaces/$workspaceId/snapshot'
   id:
     | '__root__'
     | '/'
@@ -456,6 +525,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/register'
     | '/subscribe'
+    | '/team'
     | '/.well-known/$'
     | '/admin/payments'
     | '/api/diagnosis'
@@ -469,6 +539,7 @@ export interface FileRouteTypes {
     | '/api/ai/test'
     | '/api/integrations/connectors'
     | '/api/subscription/admin'
+    | '/api/team/workspaces'
     | '/api/webhooks/github'
     | '/api/integrations/github/all-repositories'
     | '/api/integrations/github/callback'
@@ -487,6 +558,10 @@ export interface FileRouteTypes {
     | '/api/integrations/slack/command'
     | '/api/integrations/slack/notify'
     | '/api/integrations/slack/start'
+    | '/api/team/invites/$token'
+    | '/api/team/workspaces/$workspaceId'
+    | '/api/team/workspaces/$workspaceId/repositories'
+    | '/api/team/workspaces/$workspaceId/snapshot'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -496,6 +571,7 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   RegisterRoute: typeof RegisterRoute
   SubscribeRoute: typeof SubscribeRoute
+  TeamRoute: typeof TeamRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   ApiDiagnosisRoute: typeof ApiDiagnosisRoute
@@ -508,6 +584,7 @@ export interface RootRouteChildren {
   ApiAiKeyRoute: typeof ApiAiKeyRoute
   ApiAiTestRoute: typeof ApiAiTestRoute
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
+  ApiTeamWorkspacesRoute: typeof ApiTeamWorkspacesRouteWithChildren
   ApiWebhooksGithubRoute: typeof ApiWebhooksGithubRoute
   ApiIntegrationsGithubAllRepositoriesRoute: typeof ApiIntegrationsGithubAllRepositoriesRoute
   ApiIntegrationsGithubCallbackRoute: typeof ApiIntegrationsGithubCallbackRoute
@@ -526,6 +603,7 @@ export interface RootRouteChildren {
   ApiIntegrationsSlackCommandRoute: typeof ApiIntegrationsSlackCommandRoute
   ApiIntegrationsSlackNotifyRoute: typeof ApiIntegrationsSlackNotifyRoute
   ApiIntegrationsSlackStartRoute: typeof ApiIntegrationsSlackStartRoute
+  ApiTeamInvitesTokenRoute: typeof ApiTeamInvitesTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -570,6 +648,13 @@ declare module '@tanstack/react-router' {
       path: '/subscribe'
       fullPath: '/subscribe'
       preLoaderRoute: typeof SubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/team': {
+      id: '/team'
+      path: '/team'
+      fullPath: '/team'
+      preLoaderRoute: typeof TeamRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/$': {
@@ -662,6 +747,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/subscription/admin'
       preLoaderRoute: typeof ApiSubscriptionAdminRouteImport
       parentRoute: typeof ApiSubscriptionRoute
+    }
+    '/api/team/workspaces': {
+      id: '/api/team/workspaces'
+      path: '/api/team/workspaces'
+      fullPath: '/api/team/workspaces'
+      preLoaderRoute: typeof ApiTeamWorkspacesRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/webhooks/github': {
       id: '/api/webhooks/github'
@@ -789,6 +881,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIntegrationsSlackStartRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/team/invites/$token': {
+      id: '/api/team/invites/$token'
+      path: '/api/team/invites/$token'
+      fullPath: '/api/team/invites/$token'
+      preLoaderRoute: typeof ApiTeamInvitesTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/team/workspaces/$workspaceId': {
+      id: '/api/team/workspaces/$workspaceId'
+      path: '/$workspaceId'
+      fullPath: '/api/team/workspaces/$workspaceId'
+      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdRouteImport
+      parentRoute: typeof ApiTeamWorkspacesRoute
+    }
+    '/api/team/workspaces/$workspaceId/repositories': {
+      id: '/api/team/workspaces/$workspaceId/repositories'
+      path: '/repositories'
+      fullPath: '/api/team/workspaces/$workspaceId/repositories'
+      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRouteImport
+      parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
+    }
+    '/api/team/workspaces/$workspaceId/snapshot': {
+      id: '/api/team/workspaces/$workspaceId/snapshot'
+      path: '/snapshot'
+      fullPath: '/api/team/workspaces/$workspaceId/snapshot'
+      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdSnapshotRouteImport
+      parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
+    }
   }
 }
 
@@ -804,6 +924,36 @@ const ApiSubscriptionRouteWithChildren = ApiSubscriptionRoute._addFileChildren(
   ApiSubscriptionRouteChildren,
 )
 
+interface ApiTeamWorkspacesWorkspaceIdRouteChildren {
+  ApiTeamWorkspacesWorkspaceIdRepositoriesRoute: typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
+  ApiTeamWorkspacesWorkspaceIdSnapshotRoute: typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
+}
+
+const ApiTeamWorkspacesWorkspaceIdRouteChildren: ApiTeamWorkspacesWorkspaceIdRouteChildren =
+  {
+    ApiTeamWorkspacesWorkspaceIdRepositoriesRoute:
+      ApiTeamWorkspacesWorkspaceIdRepositoriesRoute,
+    ApiTeamWorkspacesWorkspaceIdSnapshotRoute:
+      ApiTeamWorkspacesWorkspaceIdSnapshotRoute,
+  }
+
+const ApiTeamWorkspacesWorkspaceIdRouteWithChildren =
+  ApiTeamWorkspacesWorkspaceIdRoute._addFileChildren(
+    ApiTeamWorkspacesWorkspaceIdRouteChildren,
+  )
+
+interface ApiTeamWorkspacesRouteChildren {
+  ApiTeamWorkspacesWorkspaceIdRoute: typeof ApiTeamWorkspacesWorkspaceIdRouteWithChildren
+}
+
+const ApiTeamWorkspacesRouteChildren: ApiTeamWorkspacesRouteChildren = {
+  ApiTeamWorkspacesWorkspaceIdRoute:
+    ApiTeamWorkspacesWorkspaceIdRouteWithChildren,
+}
+
+const ApiTeamWorkspacesRouteWithChildren =
+  ApiTeamWorkspacesRoute._addFileChildren(ApiTeamWorkspacesRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   GraphRoute: GraphRoute,
@@ -811,6 +961,7 @@ const rootRouteChildren: RootRouteChildren = {
   McpRoute: McpRoute,
   RegisterRoute: RegisterRoute,
   SubscribeRoute: SubscribeRoute,
+  TeamRoute: TeamRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   ApiDiagnosisRoute: ApiDiagnosisRoute,
@@ -823,6 +974,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiKeyRoute: ApiAiKeyRoute,
   ApiAiTestRoute: ApiAiTestRoute,
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,
+  ApiTeamWorkspacesRoute: ApiTeamWorkspacesRouteWithChildren,
   ApiWebhooksGithubRoute: ApiWebhooksGithubRoute,
   ApiIntegrationsGithubAllRepositoriesRoute:
     ApiIntegrationsGithubAllRepositoriesRoute,
@@ -846,6 +998,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIntegrationsSlackCommandRoute: ApiIntegrationsSlackCommandRoute,
   ApiIntegrationsSlackNotifyRoute: ApiIntegrationsSlackNotifyRoute,
   ApiIntegrationsSlackStartRoute: ApiIntegrationsSlackStartRoute,
+  ApiTeamInvitesTokenRoute: ApiTeamInvitesTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

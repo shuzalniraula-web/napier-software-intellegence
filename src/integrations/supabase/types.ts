@@ -173,6 +173,231 @@ export type Database = {
         }
         Relationships: []
       }
+      nykst_payment_submissions: {
+        Row: {
+          amount_npr: number
+          created_at: string
+          id: string
+          payer_note: string | null
+          plan: string
+          provider: string
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          subscription_id: string
+          transaction_reference: string
+        }
+        Insert: {
+          amount_npr?: number
+          created_at?: string
+          id?: string
+          payer_note?: string | null
+          plan?: string
+          provider?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          subscription_id: string
+          transaction_reference: string
+        }
+        Update: {
+          amount_npr?: number
+          created_at?: string
+          id?: string
+          payer_note?: string | null
+          plan?: string
+          provider?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          subscription_id?: string
+          transaction_reference?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nykst_payment_submissions_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "nykst_subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nykst_subscriptions: {
+        Row: {
+          active_until: string | null
+          created_at: string
+          id: string
+          plan: string
+          provider_user_id: string
+          provider_username: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          active_until?: string | null
+          created_at?: string
+          id?: string
+          plan?: string
+          provider_user_id: string
+          provider_username: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          active_until?: string | null
+          created_at?: string
+          id?: string
+          plan?: string
+          provider_user_id?: string
+          provider_username?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      team_workspace_invites: {
+        Row: {
+          created_at: string
+          created_by_github_user_id: string
+          expires_at: string
+          id: string
+          revoked_at: string | null
+          token_hash: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by_github_user_id: string
+          expires_at: string
+          id?: string
+          revoked_at?: string | null
+          token_hash: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by_github_user_id?: string
+          expires_at?: string
+          id?: string
+          revoked_at?: string | null
+          token_hash?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_workspace_invites_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "team_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_workspace_members: {
+        Row: {
+          github_login: string
+          github_user_id: string
+          joined_at: string
+          role: string
+          workspace_id: string
+        }
+        Insert: {
+          github_login: string
+          github_user_id: string
+          joined_at?: string
+          role?: string
+          workspace_id: string
+        }
+        Update: {
+          github_login?: string
+          github_user_id?: string
+          joined_at?: string
+          role?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_workspace_members_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "team_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_workspace_repositories: {
+        Row: {
+          added_at: string
+          contributor_github_login: string
+          contributor_github_user_id: string
+          ingestion_id: string | null
+          repository_full_name: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          added_at?: string
+          contributor_github_login: string
+          contributor_github_user_id: string
+          ingestion_id?: string | null
+          repository_full_name: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          added_at?: string
+          contributor_github_login?: string
+          contributor_github_user_id?: string
+          ingestion_id?: string | null
+          repository_full_name?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_workspace_repositories_ingestion_id_fkey"
+            columns: ["ingestion_id"]
+            isOneToOne: false
+            referencedRelation: "repository_ingestions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_workspace_repositories_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "team_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_workspaces: {
+        Row: {
+          created_at: string
+          created_by_github_login: string
+          created_by_github_user_id: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          created_by_github_login: string
+          created_by_github_user_id: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          created_by_github_login?: string
+          created_by_github_user_id?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       production_signals: {
         Row: {
           created_at: string
