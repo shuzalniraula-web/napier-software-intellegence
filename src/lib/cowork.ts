@@ -50,6 +50,14 @@ type CoworkRequest = {
 
 type ValidationResult = { ok: true; value: CoworkRequest } | { ok: false; error: string };
 
+export type TeamCoworkRequest = {
+  question: string;
+  repositoryNames: string[];
+  agents: CoworkAgentProfile[];
+};
+
+type TeamValidationResult = { ok: true; value: TeamCoworkRequest } | { ok: false; error: string };
+
 const PILLAR_IDS = new Set<string>(COWORK_PILLARS.map((pillar) => pillar.id));
 const AGENT_ID = /^[a-zA-Z0-9_-]{1,48}$/;
 const SAFE_PATH = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[a-zA-Z0-9._@/-]{1,300}$/;
@@ -149,6 +157,36 @@ export function validateCoworkRequest(input: unknown): ValidationResult {
   return {
     ok: true,
     value: { question, repositoryFullName, nodeId, relatedNodeIds, agents, memoryTurns },
+  };
+}
+
+/** Validates a company-wide run while reusing the single-repository agent rules. */
+export function validateTeamCoworkRequest(input: unknown): TeamValidationResult {
+  if (!isRecord(input)) return { ok: false, error: "Invalid workspace Co Work request." };
+  const question = cleanText(input["question"], 4000);
+  if (!question) return { ok: false, error: "Write a task for the agents first." };
+  const rawRepositories = input["repositoryNames"];
+  if (!Array.isArray(rawRepositories) || rawRepositories.length < 1 || rawRepositories.length > 20)
+    return { ok: false, error: "Choose between 1 and 20 shared repositories for this run." };
+  const repositoryNames: string[] = [];
+  for (const value of rawRepositories) {
+    const name = cleanText(value, 220);
+    if (!REPOSITORY_NAME.test(name) || repositoryNames.includes(name))
+      return { ok: false, error: "Choose unique, valid shared repository names." };
+    repositoryNames.push(name);
+  }
+  const validatedAgents = validateCoworkRequest({
+    question,
+    repositoryFullName: repositoryNames[0],
+    nodeId: "workspace",
+    relatedNodeIds: [],
+    agents: input["agents"],
+    memoryTurns: [],
+  });
+  if (!validatedAgents.ok) return validatedAgents;
+  return {
+    ok: true,
+    value: { question, repositoryNames, agents: validatedAgents.value.agents },
   };
 }
 

@@ -1,8 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, Copy, GitBranch, LoaderCircle, Plus, Search, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  Code2,
+  Copy,
+  GitBranch,
+  GitPullRequest,
+  LoaderCircle,
+  Plus,
+  Search,
+  Users,
+} from "lucide-react";
 import { TeamWorkspaceGraph } from "@/components/graph/TeamWorkspaceGraph";
+import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
+import { WorkspaceCowork } from "@/components/team/WorkspaceCowork";
+import { WorkspaceVirtualCoding } from "@/components/team/WorkspaceVirtualCoding";
 
+type WorkspaceTab = "graph" | "issues" | "cowork" | "coding";
 type Workspace = {
   id: string;
   name: string;
@@ -54,6 +69,7 @@ function TeamWorkspacePage() {
   const [sharing, setSharing] = useState(false);
   const [shareProgress, setShareProgress] = useState("");
   const [search, setSearch] = useState("");
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("graph");
 
   async function loadWorkspaces() {
     setLoading(true);
@@ -180,6 +196,7 @@ function TeamWorkspacePage() {
       setWorkspaceName("");
       await loadWorkspaces();
       setActive(data.workspace);
+      setWorkspaceTab("graph");
       setMessage(
         "Workspace created. Invite teammates to connect their GitHub accounts and share repositories.",
       );
@@ -241,6 +258,7 @@ function TeamWorkspacePage() {
           created_at: "",
         },
       );
+      setWorkspaceTab("graph");
       setMessage(
         "You’ve joined the workspace. Connect your repositories below to share them with the team.",
       );
@@ -355,15 +373,14 @@ function TeamWorkspacePage() {
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6 sm:py-10">
         <section className="max-w-3xl">
           <p className="text-xs font-medium uppercase tracking-[0.16em] text-primary">
-            Shared repositories
+            Shared company workspace
           </p>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-            One graph for your team
+            One workspace for your team
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Create a private workspace, invite teammates, and let each person share only the
-            repositories their GitHub account can access. Shared analysis is visible to workspace
-            members.
+            Connect your team’s repositories in one place. Everyone shares one company-wide graph,
+            Issues view, Co Work space and Virtual Coding drafts.
           </p>
         </section>
 
@@ -458,6 +475,7 @@ function TeamWorkspacePage() {
                         onClick={() => {
                           setActive(workspace);
                           setInviteUrl("");
+                          setWorkspaceTab("graph");
                         }}
                         className={`mt-1 flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-sm ${active?.id === workspace.id ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-background hover:text-foreground"}`}
                       >
@@ -526,152 +544,196 @@ function TeamWorkspacePage() {
                       </div>
                     </section>
 
-                    <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-                      <div className="flex flex-wrap items-end justify-between gap-3">
-                        <div>
-                          <h2 className="text-base font-semibold">Repositories</h2>
-                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                            Choose repositories your GitHub account can read. Adding one shares its
-                            saved analysis with workspace members.
-                          </p>
-                        </div>
-                        <span className="text-xs text-muted-foreground">
-                          {sharedRepos.length} / 100 added
-                        </span>
-                      </div>
-                      {loadingRepos ? (
-                        <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
-                          <LoaderCircle className="size-4 animate-spin" /> Loading repositories…
-                        </div>
-                      ) : (
-                        <>
-                          <div className="mt-4 flex flex-wrap gap-2">
-                            <label className="relative min-w-[200px] flex-1">
-                              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                              <input
-                                value={search}
-                                onChange={(event) => setSearch(event.target.value)}
-                                placeholder="Search repositories you can access"
-                                className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-sm outline-none focus:border-primary"
-                              />
-                            </label>
-                            <button
-                              onClick={selectVisible}
-                              disabled={
-                                !visibleRepos.length ||
-                                sharing ||
-                                selectedRepos.size >= remainingSlots
-                              }
-                              className="rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground disabled:opacity-50"
-                            >
-                              Select visible
-                            </button>
-                          </div>
-                          <div className="mt-3 max-h-64 overflow-y-auto rounded-xl border border-border">
-                            {visibleRepos.length ? (
-                              visibleRepos.map((repo) => (
-                                <label
-                                  key={repo.id}
-                                  className="flex cursor-pointer items-center gap-3 border-b border-border/70 px-3 py-2.5 last:border-0 hover:bg-background/70"
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={selectedRepos.has(repo.full_name)}
-                                    disabled={
-                                      sharing ||
-                                      (!selectedRepos.has(repo.full_name) &&
-                                        selectedRepos.size >= remainingSlots)
-                                    }
-                                    onChange={() => toggleRepository(repo.full_name)}
-                                    className="accent-primary"
-                                  />
-                                  <span className="min-w-0 flex-1 truncate text-sm">
-                                    {repo.full_name}
-                                  </span>
-                                  {repo.private && (
-                                    <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
-                                      Private
-                                    </span>
-                                  )}
-                                </label>
-                              ))
-                            ) : (
-                              <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-                                No additional repositories match.
-                              </p>
-                            )}
-                          </div>
-                          {filteredRepos.length > visibleRepos.length && (
-                            <p className="mt-2 text-[11px] text-muted-foreground">
-                              Showing the first 100 matches. Search to narrow the list.
-                            </p>
-                          )}
-                          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                            <p className="text-xs text-muted-foreground">
-                              {selectedRepos.size} selected
-                            </p>
-                            <button
-                              onClick={() => void shareSelected()}
-                              disabled={!selectedRepos.size || sharing || sharedRepos.length >= 100}
-                              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-                            >
-                              {sharing ? (
-                                <>
-                                  <LoaderCircle className="size-4 animate-spin" /> Sharing…
-                                </>
-                              ) : (
-                                <>
-                                  <Check className="size-4" /> Share selected
-                                </>
-                              )}
-                            </button>
-                          </div>
-                          {sharing && (
-                            <p className="mt-2 text-xs text-muted-foreground">
-                              {shareProgress}. You can keep this page open while Nykst analyzes each
-                              repository.
-                            </p>
-                          )}
-                        </>
-                      )}
-                      {sharedRepos.length > 0 && (
-                        <div className="mt-5 border-t border-border pt-4">
-                          <h3 className="text-sm font-medium">In this workspace</h3>
-                          <ul className="mt-2 divide-y divide-border/70">
-                            {sharedRepos.map((repo) => (
-                              <li
-                                key={repo.repository_full_name}
-                                className="flex items-center justify-between gap-3 py-2.5"
-                              >
-                                <div className="min-w-0">
-                                  <p className="truncate text-sm">{repo.repository_full_name}</p>
-                                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                                    Shared by @{repo.contributor_github_login}
-                                    {repo.ingestion_id ? " · analyzed" : " · analysis unavailable"}
-                                  </p>
-                                </div>
-                                {(active.role === "owner" ||
-                                  repo.contributor_github_user_id === user?.id) && (
-                                  <button
-                                    onClick={() => void removeRepository(repo.repository_full_name)}
-                                    disabled={sharing}
-                                    className="shrink-0 text-xs text-muted-foreground hover:text-destructive"
-                                  >
-                                    Remove
-                                  </button>
-                                )}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </section>
+                    <nav
+                      aria-label="Workspace tools"
+                      className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-card/60 p-1.5"
+                    >
+                      {(
+                        [
+                          ["graph", "Graph", GitBranch],
+                          ["issues", "Issues", GitPullRequest],
+                          ["cowork", "Co Work", Users],
+                          ["coding", "Virtual Coding", Code2],
+                        ] as const
+                      ).map(([id, label, Icon]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-current={workspaceTab === id ? "page" : undefined}
+                          onClick={() => setWorkspaceTab(id)}
+                          className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${workspaceTab === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-background hover:text-foreground"}`}
+                        >
+                          <Icon className="size-3.5" />
+                          {label}
+                        </button>
+                      ))}
+                    </nav>
 
-                    <TeamWorkspaceGraph
-                      workspaceId={active.id}
-                      workspaceName={active.name}
-                      repositories={sharedRepos}
-                    />
+                    {workspaceTab === "graph" && (
+                      <>
+                        <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+                          <div className="flex flex-wrap items-end justify-between gap-3">
+                            <div>
+                              <h2 className="text-base font-semibold">Repositories</h2>
+                              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                                Choose repositories your GitHub account can read. Adding one shares
+                                its saved analysis with workspace members.
+                              </p>
+                            </div>
+                            <span className="text-xs text-muted-foreground">
+                              {sharedRepos.length} / 100 added
+                            </span>
+                          </div>
+                          {loadingRepos ? (
+                            <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
+                              <LoaderCircle className="size-4 animate-spin" /> Loading repositories…
+                            </div>
+                          ) : (
+                            <>
+                              <div className="mt-4 flex flex-wrap gap-2">
+                                <label className="relative min-w-[200px] flex-1">
+                                  <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                                  <input
+                                    value={search}
+                                    onChange={(event) => setSearch(event.target.value)}
+                                    placeholder="Search repositories you can access"
+                                    className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-sm outline-none focus:border-primary"
+                                  />
+                                </label>
+                                <button
+                                  onClick={selectVisible}
+                                  disabled={
+                                    !visibleRepos.length ||
+                                    sharing ||
+                                    selectedRepos.size >= remainingSlots
+                                  }
+                                  className="rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground disabled:opacity-50"
+                                >
+                                  Select visible
+                                </button>
+                              </div>
+                              <div className="mt-3 max-h-64 overflow-y-auto rounded-xl border border-border">
+                                {visibleRepos.length ? (
+                                  visibleRepos.map((repo) => (
+                                    <label
+                                      key={repo.id}
+                                      className="flex cursor-pointer items-center gap-3 border-b border-border/70 px-3 py-2.5 last:border-0 hover:bg-background/70"
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={selectedRepos.has(repo.full_name)}
+                                        disabled={
+                                          sharing ||
+                                          (!selectedRepos.has(repo.full_name) &&
+                                            selectedRepos.size >= remainingSlots)
+                                        }
+                                        onChange={() => toggleRepository(repo.full_name)}
+                                        className="accent-primary"
+                                      />
+                                      <span className="min-w-0 flex-1 truncate text-sm">
+                                        {repo.full_name}
+                                      </span>
+                                      {repo.private && (
+                                        <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
+                                          Private
+                                        </span>
+                                      )}
+                                    </label>
+                                  ))
+                                ) : (
+                                  <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+                                    No additional repositories match.
+                                  </p>
+                                )}
+                              </div>
+                              {filteredRepos.length > visibleRepos.length && (
+                                <p className="mt-2 text-[11px] text-muted-foreground">
+                                  Showing the first 100 matches. Search to narrow the list.
+                                </p>
+                              )}
+                              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                                <p className="text-xs text-muted-foreground">
+                                  {selectedRepos.size} selected
+                                </p>
+                                <button
+                                  onClick={() => void shareSelected()}
+                                  disabled={
+                                    !selectedRepos.size || sharing || sharedRepos.length >= 100
+                                  }
+                                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                                >
+                                  {sharing ? (
+                                    <>
+                                      <LoaderCircle className="size-4 animate-spin" /> Sharing…
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Check className="size-4" /> Share selected
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                              {sharing && (
+                                <p className="mt-2 text-xs text-muted-foreground">
+                                  {shareProgress}. You can keep this page open while Nykst analyzes
+                                  each repository.
+                                </p>
+                              )}
+                            </>
+                          )}
+                          {sharedRepos.length > 0 && (
+                            <div className="mt-5 border-t border-border pt-4">
+                              <h3 className="text-sm font-medium">In this workspace</h3>
+                              <ul className="mt-2 divide-y divide-border/70">
+                                {sharedRepos.map((repo) => (
+                                  <li
+                                    key={repo.repository_full_name}
+                                    className="flex items-center justify-between gap-3 py-2.5"
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="truncate text-sm">
+                                        {repo.repository_full_name}
+                                      </p>
+                                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                        Shared by @{repo.contributor_github_login}
+                                        {repo.ingestion_id
+                                          ? " · analyzed"
+                                          : " · analysis unavailable"}
+                                      </p>
+                                    </div>
+                                    {(active.role === "owner" ||
+                                      repo.contributor_github_user_id === user?.id) && (
+                                      <button
+                                        onClick={() =>
+                                          void removeRepository(repo.repository_full_name)
+                                        }
+                                        disabled={sharing}
+                                        className="shrink-0 text-xs text-muted-foreground hover:text-destructive"
+                                      >
+                                        Remove
+                                      </button>
+                                    )}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </section>
+
+                        <TeamWorkspaceGraph
+                          workspaceId={active.id}
+                          workspaceName={active.name}
+                          repositories={sharedRepos}
+                        />
+                      </>
+                    )}
+                    {workspaceTab === "issues" && <WorkspaceIssues workspaceId={active.id} />}
+                    {workspaceTab === "cowork" && (
+                      <WorkspaceCowork workspaceId={active.id} repositories={sharedRepos} />
+                    )}
+                    {workspaceTab === "coding" && (
+                      <WorkspaceVirtualCoding workspaceId={active.id} repositories={sharedRepos} />
+                    )}
                   </>
                 ) : (
                   <section className="grid min-h-64 place-items-center rounded-2xl border border-dashed border-border bg-card/30 p-8 text-center">

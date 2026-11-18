@@ -259,6 +259,120 @@ export type Database = {
         }
         Relationships: []
       }
+      team_workspace_code_drafts: {
+        Row: {
+          after_content: string
+          before_content: string
+          base_branch: string
+          base_sha: string
+          created_at: string
+          created_by_github_login: string
+          created_by_github_user_id: string
+          diff: string
+          id: string
+          path: string
+          prompt: string
+          repository_full_name: string
+          review_note: string | null
+          review_status: string
+          reviewed_by_github_login: string | null
+          reviewed_by_github_user_id: string | null
+          supersedes_draft_id: string | null
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          after_content: string
+          before_content: string
+          base_branch: string
+          base_sha: string
+          created_at?: string
+          created_by_github_login: string
+          created_by_github_user_id: string
+          diff: string
+          id?: string
+          path: string
+          prompt: string
+          repository_full_name: string
+          review_note?: string | null
+          review_status?: string
+          reviewed_by_github_login?: string | null
+          reviewed_by_github_user_id?: string | null
+          supersedes_draft_id?: string | null
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          after_content?: string
+          before_content?: string
+          base_branch?: string
+          base_sha?: string
+          created_at?: string
+          created_by_github_login?: string
+          created_by_github_user_id?: string
+          diff?: string
+          id?: string
+          path?: string
+          prompt?: string
+          repository_full_name?: string
+          review_note?: string | null
+          review_status?: string
+          reviewed_by_github_login?: string | null
+          reviewed_by_github_user_id?: string | null
+          supersedes_draft_id?: string | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
+      team_workspace_cowork_runs: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          created_by_github_login: string
+          created_by_github_user_id: string
+          evidence: Json
+          id: string
+          provider: string
+          question: string
+          report: string | null
+          repository_names: string[]
+          status: string
+          summary: string | null
+          workspace_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          created_by_github_login: string
+          created_by_github_user_id: string
+          evidence?: Json
+          id?: string
+          provider: string
+          question: string
+          report?: string | null
+          repository_names: string[]
+          status?: string
+          summary?: string | null
+          workspace_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          created_by_github_login?: string
+          created_by_github_user_id?: string
+          evidence?: Json
+          id?: string
+          provider?: string
+          question?: string
+          report?: string | null
+          repository_names?: string[]
+          status?: string
+          summary?: string | null
+          workspace_id?: string
+        }
+        Relationships: []
+      }
       team_workspace_invites: {
         Row: {
           created_at: string
@@ -574,7 +688,41 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      team_workspace_claim_cowork_lock: {
+        Args: { p_github_user_id: string; p_run_id: string; p_workspace_id: string }
+        Returns: boolean
+      }
+      team_workspace_issue_feed: {
+        Args: { p_limit?: number; p_offset?: number; p_workspace_id: string }
+        Returns: {
+          author_login: string
+          body: string
+          contributor_github_login: string
+          is_pull_request: boolean
+          issue_id: string
+          issue_number: string
+          issue_updated_at: string
+          labels: Json
+          repository_full_name: string
+          snapshot_created_at: string
+          state: string
+          title: string
+          url: string
+        }[]
+      }
+      team_workspace_release_cowork_lock: {
+        Args: { p_github_user_id: string; p_run_id: string }
+        Returns: undefined
+      }
+      team_workspace_shared_context: {
+        Args: { p_repository_names?: string[] | null; p_workspace_id: string }
+        Returns: {
+          context: Json
+          contributor_github_login: string
+          repository_full_name: string
+          snapshot_created_at: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

@@ -60,8 +60,9 @@ export async function runCoworkRequest(
   payload: Record<string, unknown>,
   onEvent: (event: CoworkStreamEvent) => void,
   signal: AbortSignal,
+  endpoint = "/api/ai/cowork",
 ) {
-  const response = await fetch("/api/ai/cowork", {
+  const response = await fetch(endpoint, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "text/event-stream" },
     body: JSON.stringify(payload),

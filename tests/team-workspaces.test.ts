@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import {
   assertSameOrigin,
   apiError,
+  containsSecretMaterial,
   createInviteToken,
+  diffFileContent,
   hashInviteToken,
   isWorkspaceId,
 } from "../src/lib/team-workspaces.server";
@@ -24,6 +26,14 @@ describe("team workspace security helpers", () => {
 
   test("rejects malformed invite tokens", () => {
     expect(() => hashInviteToken("short")).toThrow("This invite link is invalid.");
+  });
+
+  test("detects credential-like source and recomputes a stable draft diff", () => {
+    expect(containsSecretMaterial('API_KEY = "not-a-real-key-but-long-enough-12345"')).toBe(true);
+    expect(containsSecretMaterial("export function safe() { return true; }")).toBe(false);
+    expect(diffFileContent("one\ntwo", "one\nthree", "src/example.ts")).toContain(
+      "@@ -2,1 +2,1 @@\n-two\n+three",
+    );
   });
 
   test("allows same-origin requests and rejects cross-origin mutations", () => {

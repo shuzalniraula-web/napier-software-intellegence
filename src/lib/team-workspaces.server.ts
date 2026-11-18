@@ -84,6 +84,15 @@ export async function requireWorkspaceMember(workspaceId: string, identity: Team
   return data as TeamMember;
 }
 
+export async function loadWorkspaceContext(workspaceId: string, repositoryNames?: string[]) {
+  const { data, error } = await supabaseAdmin.rpc("team_workspace_shared_context", {
+    p_workspace_id: workspaceId,
+    p_repository_names: repositoryNames ?? null,
+  });
+  if (error) throw new Error("Could not load shared repository context.");
+  return data ?? [];
+}
+
 export function createInviteToken() {
   const token = randomBytes(32).toString("hex");
   const tokenHash = createHash("sha256").update(token).digest("hex");
@@ -93,4 +102,37 @@ export function createInviteToken() {
 export function hashInviteToken(token: string) {
   if (!/^[a-f0-9]{64}$/i.test(token)) throw new Error("This invite link is invalid.");
   return createHash("sha256").update(token.toLowerCase()).digest("hex");
+}
+
+export function containsSecretMaterial(content: string) {
+  return /\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})\b|\b(?:api[_-]?key|secret|token|password|private[_-]?key)\b\s*[:=]\s*["'`]?[^\s"'`]{16,}/i.test(
+    content,
+  );
+}
+
+export function diffFileContent(before: string, after: string, path: string) {
+  const original = before.split("\n");
+  const proposed = after.split("\n");
+  let start = 0;
+  while (start < original.length && start < proposed.length && original[start] === proposed[start])
+    start += 1;
+  let endOriginal = original.length - 1;
+  let endProposed = proposed.length - 1;
+  while (
+    endOriginal >= start &&
+    endProposed >= start &&
+    original[endOriginal] === proposed[endProposed]
+  ) {
+    endOriginal -= 1;
+    endProposed -= 1;
+  }
+  const removed = original.slice(start, endOriginal + 1);
+  const added = proposed.slice(start, endProposed + 1);
+  return [
+    `--- a/${path}`,
+    `+++ b/${path}`,
+    `@@ -${start + 1},${removed.length} +${start + 1},${added.length} @@`,
+    ...removed.map((line) => `-${line}`),
+    ...added.map((line) => `+${line}`),
+  ].join("\n");
 }

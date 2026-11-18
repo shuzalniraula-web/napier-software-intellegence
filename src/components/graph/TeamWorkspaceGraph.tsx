@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, GitBranch, Layers3, LoaderCircle } from "lucide-react";
 import { GraphCanvas } from "@/components/graph/GraphCanvas";
 import { TreePanel } from "@/components/graph/TreePanel";
@@ -15,8 +15,34 @@ type WorkspaceRepo = {
   updated_at: string;
 };
 type View = "repo" | "system";
+type WorkspaceContextRow = {
+  repository_full_name: string;
+  contributor_github_login: string;
+  snapshot_created_at: string;
+  context: unknown;
+};
 
 const emptyBlast = { services: 0, modules: 0, files: 0, teams: 0, level: "Low" as const };
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+function list(value: unknown) {
+  return Array.isArray(value) ? value : [];
+}
+function text(value: unknown) {
+  return typeof value === "string" ? value : "";
+}
+function featureLabel(path: string) {
+  const route = path.split("src/routes/")[1];
+  if (route) return `Route · ${route.replace(/\.(tsx?|jsx?)$/, "").replace(/\./g, " / ")}`;
+  const component = path.split("src/components/")[1];
+  if (component) return `UI · ${component.replace(/\.(tsx?|jsx?)$/, "")}`;
+  const parts = path.split("/").filter(Boolean);
+  return `Code · ${parts.slice(-2).join(" / ")}`;
+}
+
 function findPath(root: GraphNode, id: string): GraphNode[] | null {
   if (root.id === id) return [];
   for (const child of childrenOf(root)) {
@@ -35,31 +61,102 @@ export function TeamWorkspaceGraph({
   workspaceName: string;
   repositories: WorkspaceRepo[];
 }) {
-  const [view, setView] = useState<View>("repo");
+  const [view, setView] = useState<View>("system");
   const [focusedRepo, setFocusedRepo] = useState<string | null>(null);
   const [detailRoot, setDetailRoot] = useState<GraphNode | null>(null);
   const [path, setPath] = useState<GraphNode[]>([]);
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [inspected, setInspected] = useState<GraphNode | null>(null);
   const [loadingRepo, setLoadingRepo] = useState(false);
+  const [contextLoading, setContextLoading] = useState(false);
+  const [contextError, setContextError] = useState("");
+  const [contextRows, setContextRows] = useState<WorkspaceContextRow[]>([]);
   const [error, setError] = useState("");
 
+  const repositorySignature = repositories
+    .map((repo) => repo.repository_full_name)
+    .sort()
+    .join("\n");
+
+  useEffect(() => {
+    let live = true;
+    setContextRows([]);
+    setContextError("");
+    if (!repositorySignature) {
+      setContextLoading(false);
+      return;
+    }
+    setContextLoading(true);
+    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/context`)
+      .then(async (response) => {
+        const data = (await response.json()) as {
+          repositories?: WorkspaceContextRow[];
+          error?: string;
+        };
+        if (!response.ok) throw new Error(data.error ?? "Could not load workspace features.");
+        if (live) setContextRows(data.repositories ?? []);
+      })
+      .catch((cause) => {
+        if (live)
+          setContextError(
+            cause instanceof Error ? cause.message : "Could not load workspace features.",
+          );
+      })
+      .finally(() => {
+        if (live) setContextLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [repositorySignature, workspaceId]);
+
   const portfolioRoot = useMemo<GraphNode>(() => {
-    const repoNodes: GraphNode[] = repositories
-      .slice()
-      .sort((a, b) => a.repository_full_name.localeCompare(b.repository_full_name))
-      .map((repo) => ({
+    const contexts = new Map(contextRows.map((row) => [row.repository_full_name, row]));
+    const makeRepoNode = (repo: WorkspaceRepo): GraphNode => {
+      const row = contexts.get(repo.repository_full_name);
+      const context = record(row?.context);
+      const analysis = record(context["analysis"]);
+      const paths = list(analysis["files"])
+        .map((item) => text(record(item)["path"]))
+        .filter(Boolean);
+      const features = new Map<string, string[]>();
+      for (const path of paths) {
+        const label = featureLabel(path);
+        features.set(label, [...(features.get(label) ?? []), path]);
+      }
+      const featureNodes: GraphNode[] = [...features.entries()]
+        .slice(0, 24)
+        .map(([label, featurePaths]) => ({
+          id: `workspace:${workspaceId}:feature:${encodeURIComponent(repo.repository_full_name.toLowerCase())}:${encodeURIComponent(label.toLowerCase())}`,
+          kind: "capability",
+          label,
+          summary: `${featurePaths.length} analyzed file${featurePaths.length === 1 ? "" : "s"}: ${featurePaths.slice(0, 5).join(", ")}`,
+          owners: [`@${repo.contributor_github_login}`],
+          dependencies: [],
+          dependents: [],
+          blast: { ...emptyBlast, files: featurePaths.length },
+          repo: repo.repository_full_name,
+          expandable: false,
+        }));
+      return {
         id: `workspace:${workspaceId}:repo:${encodeURIComponent(repo.repository_full_name.toLowerCase())}`,
         kind: "service",
         label: repo.repository_full_name,
-        summary: `${repo.ingestion_id ? "Open repository map" : "Analysis unavailable"} · shared by @${repo.contributor_github_login}`,
+        summary: `${features.size} analyzed code areas · shared by @${repo.contributor_github_login}${row ? ` · snapshot ${new Date(row.snapshot_created_at).toLocaleDateString()}` : " · analysis unavailable"}`,
         owners: [`@${repo.contributor_github_login}`],
         dependencies: [],
         dependents: [],
-        blast: { ...emptyBlast },
+        blast: { ...emptyBlast, modules: featureNodes.length, files: paths.length },
         repo: repo.repository_full_name,
         expandable: true,
-      }));
+        children: featureNodes,
+      };
+    };
+    const sortedRepos = repositories
+      .slice()
+      .sort((a, b) => a.repository_full_name.localeCompare(b.repository_full_name));
+    const repoNodes = sortedRepos.map(makeRepoNode);
+    const totalFeatureCount = repoNodes.reduce((total, node) => total + childrenOf(node).length, 0);
     const grouping = new Map<string, WorkspaceRepo[]>();
     for (const repo of repositories) {
       const key = repo.repository_full_name.split("/")[0] || "GitHub";
@@ -80,35 +177,144 @@ export function TeamWorkspaceGraph({
         children: groupRepos
           .slice()
           .sort((a, b) => a.repository_full_name.localeCompare(b.repository_full_name))
-          .map((repo) => ({
-            id: `workspace:${workspaceId}:repo:${encodeURIComponent(repo.repository_full_name.toLowerCase())}`,
-            kind: "service" as const,
-            label: repo.repository_full_name,
-            summary: `${repo.ingestion_id ? "Open graph" : "Analysis unavailable"} · shared by @${repo.contributor_github_login}`,
-            owners: [`@${repo.contributor_github_login}`],
-            dependencies: [],
-            dependents: [],
-            blast: { ...emptyBlast },
-            repo: repo.repository_full_name,
-            expandable: true,
-          })),
+          .map(makeRepoNode),
       }));
+    const serviceRepos = new Map<string, { label: string; repos: Set<string> }>();
+    const resourceRepos = new Map<string, { label: string; repos: Set<string> }>();
+    for (const row of contextRows) {
+      const analysis = record(record(row.context)["analysis"]);
+      for (const item of list(analysis["services"])) {
+        const service = record(item);
+        const key = text(service["id"]) || text(service["name"]);
+        if (!key) continue;
+        const entry = serviceRepos.get(key) ?? {
+          label: text(service["name"]) || key,
+          repos: new Set<string>(),
+        };
+        entry.repos.add(row.repository_full_name);
+        serviceRepos.set(key, entry);
+      }
+      for (const item of list(analysis["resources"])) {
+        const resource = record(item);
+        const name = text(resource["name"]) || text(resource["id"]);
+        const service = text(resource["service"]);
+        const kind = text(resource["kind"]) || text(resource["type"]);
+        if (!name || !service || !kind) continue;
+        const key = `${service}:${kind}:${name}`;
+        const entry = resourceRepos.get(key) ?? {
+          label: `${service} · ${name}`,
+          repos: new Set<string>(),
+        };
+        entry.repos.add(row.repository_full_name);
+        resourceRepos.set(key, entry);
+      }
+    }
+    const linkedRepoNodes = (repoNames: string[], groupId: string) =>
+      repoNames
+        .map((name) => {
+          const repo = repositories.find((item) => item.repository_full_name === name);
+          return repo
+            ? {
+                ...makeRepoNode(repo),
+                id: `${groupId}:repo:${encodeURIComponent(name.toLowerCase())}`,
+              }
+            : null;
+        })
+        .filter((node): node is GraphNode => Boolean(node));
+    const sharedServices = [...serviceRepos.entries()]
+      .filter(([, value]) => value.repos.size > 1)
+      .map(([key, value]) => {
+        const id = `workspace:${workspaceId}:shared-service:${encodeURIComponent(key.toLowerCase())}`;
+        return {
+          id,
+          kind: "service" as const,
+          label: value.label,
+          summary: `Analyzed in ${value.repos.size} shared repositories.`,
+          owners: [],
+          dependencies: [],
+          dependents: [],
+          blast: { ...emptyBlast, services: value.repos.size },
+          expandable: true,
+          children: linkedRepoNodes([...value.repos], id),
+        };
+      });
+    const sharedResources = [...resourceRepos.entries()]
+      .filter(([, value]) => value.repos.size > 1)
+      .map(([key, value]) => {
+        const id = `workspace:${workspaceId}:shared-resource:${encodeURIComponent(key.toLowerCase())}`;
+        return {
+          id,
+          kind: "capability" as const,
+          label: value.label,
+          summary: `The same analyzed ${key.split(":")[1]} resource appears in ${value.repos.size} shared repositories.`,
+          owners: [],
+          dependencies: [],
+          dependents: [],
+          blast: { ...emptyBlast, services: value.repos.size },
+          expandable: true,
+          children: linkedRepoNodes([...value.repos], id),
+        };
+      });
+    const componentsId = `workspace:${workspaceId}:components`;
+    const components: GraphNode = {
+      id: componentsId,
+      kind: "domain",
+      label: "Repositories & features",
+      summary: `${repositories.length} repositories with analyzed code areas; open any repository for its full map.`,
+      owners: [],
+      dependencies: [],
+      dependents: [],
+      blast: { ...emptyBlast, services: repositories.length },
+      expandable: true,
+      children: ownerGroups,
+    };
+    const serviceGroup: GraphNode | null = sharedServices.length
+      ? {
+          id: `workspace:${workspaceId}:shared-services`,
+          kind: "domain",
+          label: "Shared services",
+          summary: `${sharedServices.length} services detected in more than one repository.`,
+          owners: [],
+          dependencies: [],
+          dependents: [],
+          blast: { ...emptyBlast, services: sharedServices.length },
+          expandable: true,
+          children: sharedServices,
+        }
+      : null;
+    const resourceGroup: GraphNode | null = sharedResources.length
+      ? {
+          id: `workspace:${workspaceId}:shared-resources`,
+          kind: "domain",
+          label: "Shared data resources",
+          summary: `${sharedResources.length} service-and-resource pairs detected in more than one repository.`,
+          owners: [],
+          dependencies: [],
+          dependents: [],
+          blast: { ...emptyBlast, services: sharedResources.length },
+          expandable: true,
+          children: sharedResources,
+        }
+      : null;
+    const systemChildren = [components, serviceGroup, resourceGroup].filter(
+      (node): node is GraphNode => Boolean(node),
+    );
     return {
       id: `workspace:${workspaceId}`,
       kind: "org",
       label: view === "system" ? `${workspaceName} system` : workspaceName,
       summary:
         view === "system"
-          ? `${repositories.length} shared repositories shown together as components of this workspace.`
+          ? `${repositories.length} repositories · ${contextRows.length} analyzed snapshots · ${sharedServices.length + sharedResources.length} evidence-backed shared connections.`
           : `${repositories.length} shared ${repositories.length === 1 ? "repository" : "repositories"} grouped by GitHub owner.`,
       owners: [],
       dependencies: [],
       dependents: [],
-      blast: { ...emptyBlast, services: repositories.length },
+      blast: { ...emptyBlast, services: repositories.length, modules: totalFeatureCount },
       expandable: true,
-      children: view === "system" ? repoNodes : ownerGroups,
+      children: view === "system" ? systemChildren : ownerGroups,
     };
-  }, [repositories, view, workspaceId, workspaceName]);
+  }, [contextRows, repositories, view, workspaceId, workspaceName]);
 
   const graphRoot = detailRoot ?? portfolioRoot;
   const center = path.at(-1) ?? graphRoot;
@@ -195,7 +401,7 @@ export function TeamWorkspaceGraph({
               {focusedRepo
                 ? `${view === "repo" ? "Repository" : "System"} map · back to all repositories`
                 : view === "system"
-                  ? "All shared repositories in one system view"
+                  ? "Company-wide view of repositories, code areas and shared connections"
                   : "Browse shared repositories by GitHub owner"}
             </p>
           </div>
@@ -239,6 +445,16 @@ export function TeamWorkspaceGraph({
           <LoaderCircle className="size-4 animate-spin" /> Opening repository graph…
         </div>
       )}
+      {view === "system" && contextLoading && !focusedRepo && (
+        <div className="flex items-center gap-2 border-b border-border px-5 py-2.5 text-xs text-muted-foreground">
+          <LoaderCircle className="size-3.5 animate-spin" /> Loading shared repository features…
+        </div>
+      )}
+      {view === "system" && contextError && !focusedRepo && (
+        <p role="status" className="border-b border-border px-5 py-2 text-xs text-muted-foreground">
+          Feature summary unavailable. Repository drill-down is still available.
+        </p>
+      )}
       {repositories.length === 0 ? (
         <div className="grid min-h-60 place-items-center px-6 text-center text-sm text-muted-foreground">
           Add repositories to this workspace to see its graph.
@@ -266,7 +482,7 @@ export function TeamWorkspaceGraph({
               <div className="grid h-full place-items-center px-6 text-center text-sm text-muted-foreground">
                 {focusedRepo
                   ? "No graph details are available at this level."
-                  : "Expand a GitHub owner or teammate in the tree to browse repositories."}
+                  : "Open Repositories & features to browse the full company system."}
               </div>
             )}
             {inspected && (
@@ -288,8 +504,8 @@ export function TeamWorkspaceGraph({
         </div>
       )}
       <footer className="border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground sm:px-5">
-        Each repository opens its own code-level map. Cross-repository dependencies are not inferred
-        from repository names or team membership.
+        Shared services and data resources appear only when repository analysis finds matching
+        evidence. Open a repository for its full code map; snapshots are point-in-time.
       </footer>
     </section>
   );
