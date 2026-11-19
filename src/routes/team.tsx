@@ -6,6 +6,7 @@ import {
   Code2,
   Copy,
   Cloud,
+  CircleUserRound,
   ExternalLink,
   GitBranch,
   GitPullRequest,
@@ -91,6 +92,7 @@ function TeamWorkspacePage() {
   const [shareProgress, setShareProgress] = useState("");
   const [search, setSearch] = useState("");
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("graph");
+  const [viewRole, setViewRole] = useState<TeamRole>("member");
   const [editingMember, setEditingMember] = useState<string | null>(null);
   const [memberSaving, setMemberSaving] = useState<string | null>(null);
   const [deletingWorkspace, setDeletingWorkspace] = useState(false);
@@ -108,6 +110,7 @@ function TeamWorkspacePage() {
       setActive((current) =>
         current ? (data.workspaces.find((item) => item.id === current.id) ?? null) : null,
       );
+      if (!active && data.workspaces[0]) setViewRole(data.workspaces[0].role);
     } catch (cause) {
       if (cause instanceof Error && /connect GitHub/i.test(cause.message)) {
         setUser(null);
@@ -199,14 +202,15 @@ function TeamWorkspacePage() {
   }, [availableRepos, search, sharedRepos]);
   const visibleRepos = filteredRepos.slice(0, 100);
   const remainingSlots = Math.max(0, 100 - sharedRepos.length);
-  const activeCapabilities = active ? teamCapabilities(active.role) : null;
+  const actualCapabilities = active ? teamCapabilities(active.role) : null;
+  const activeCapabilities = teamCapabilities(viewRole);
 
   useEffect(() => {
-    if (workspaceTab === "coding" && active && !teamCapabilities(active.role).canUseVirtualCoding) {
+    if (workspaceTab === "coding" && active && !activeCapabilities.canUseVirtualCoding) {
       setWorkspaceTab("graph");
       setMessage("Virtual Coding is reserved for engineering delivery roles in this workspace.");
     }
-  }, [active, workspaceTab]);
+  }, [active, activeCapabilities.canUseVirtualCoding, workspaceTab]);
 
   function connectGitHub() {
     if (inviteToken) sessionStorage.setItem("nykstTeamInvite", inviteToken);
@@ -577,6 +581,7 @@ function TeamWorkspacePage() {
                         key={workspace.id}
                         onClick={() => {
                           setActive(workspace);
+                          setViewRole(workspace.role);
                           setInviteUrl("");
                           setWorkspaceTab("graph");
                         }}
@@ -594,6 +599,33 @@ function TeamWorkspacePage() {
                     </p>
                   )}
                 </div>
+                {active && (
+                  <div className="rounded-2xl border border-border bg-card p-3">
+                    <div className="flex items-center justify-between gap-2 px-2 py-1">
+                      <h2 className="text-sm font-semibold">View as role</h2>
+                      <CircleUserRound className="size-4 text-primary" />
+                    </div>
+                    <p className="px-2 pt-1 text-[11px] leading-relaxed text-muted-foreground">
+                      Change the operating lens without changing team permissions.
+                    </p>
+                    <div className="mt-3 space-y-1">
+                      {TEAM_ROLES.map((role) => (
+                        <button
+                          key={role}
+                          type="button"
+                          onClick={() => {
+                            setViewRole(role);
+                            if (!teamCapabilities(role).canUseVirtualCoding) setWorkspaceTab("graph");
+                          }}
+                          className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors ${viewRole === role ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-background hover:text-foreground"}`}
+                        >
+                          <span>{TEAM_ROLE_LABELS[role]}</span>
+                          {role === active.role && <span className="text-[10px] opacity-70">you</span>}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </aside>
 
               <div className="min-w-0 space-y-5">
@@ -729,14 +761,14 @@ function TeamWorkspacePage() {
                               Role-aware operating view
                             </p>
                             <p className="mt-1 text-sm font-semibold">
-                              {TEAM_ROLE_LABELS[active.role]}
+                              {TEAM_ROLE_LABELS[viewRole]}
                             </p>
                             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
-                              {TEAM_ROLE_FOCUS[active.role]}
+                              {TEAM_ROLE_FOCUS[viewRole]}
                             </p>
                           </div>
                           <div className="flex flex-wrap gap-1.5 text-[10px] text-muted-foreground">
-                            {Object.entries(teamCapabilities(active.role))
+                            {Object.entries(activeCapabilities)
                               .filter(([, enabled]) => enabled)
                               .map(([capability]) => (
                                 <span
@@ -752,7 +784,7 @@ function TeamWorkspacePage() {
                           </div>
                         </div>
                         <div className="mt-3 flex flex-wrap gap-1.5 border-t border-primary/10 pt-3">
-                          {TEAM_ROLE_ACTIONS[active.role].map((action) => (
+                          {TEAM_ROLE_ACTIONS[viewRole].map((action) => (
                             <span
                               key={action}
                               className="rounded-full border border-primary/20 bg-background px-2.5 py-1 text-[11px] text-foreground"
@@ -763,7 +795,7 @@ function TeamWorkspacePage() {
                         </div>
                         <p className="mt-3 text-[11px] text-muted-foreground">
                           Shared tools: Graph · Issues · Co Work
-                          {activeCapabilities?.canUseVirtualCoding
+                          {activeCapabilities.canUseVirtualCoding
                             ? " · Virtual Coding"
                             : " · Virtual Coding restricted for this role"}
                         </p>
@@ -779,7 +811,7 @@ function TeamWorkspacePage() {
                           ["graph", "Graph", GitBranch],
                           ["issues", "Issues", GitPullRequest],
                           ["cowork", "Co Work", Users],
-                          ...(teamCapabilities(active.role).canUseVirtualCoding
+                          ...(activeCapabilities.canUseVirtualCoding
                             ? [["coding", "Virtual Coding", Code2] as const]
                             : []),
                         ] as const
@@ -818,7 +850,7 @@ function TeamWorkspacePage() {
                             </div>
                           ) : (
                             <>
-                              {activeCapabilities?.canManageRepositories && (
+                              {actualCapabilities?.canManageRepositories && activeCapabilities.canManageRepositories && (
                                 <div className="mt-4 flex flex-wrap gap-2">
                                 <label className="relative min-w-[200px] flex-1">
                                   <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -842,7 +874,7 @@ function TeamWorkspacePage() {
                                 </button>
                                 </div>
                               )}
-                              {activeCapabilities?.canManageRepositories && (
+                              {actualCapabilities?.canManageRepositories && activeCapabilities.canManageRepositories && (
                               <div className="mt-3 max-h-64 overflow-y-auto rounded-xl border border-border">
                                 {visibleRepos.length ? (
                                   visibleRepos.map((repo) => (
@@ -878,12 +910,12 @@ function TeamWorkspacePage() {
                                 )}
                               </div>
                               )}
-                              {activeCapabilities?.canManageRepositories && filteredRepos.length > visibleRepos.length && (
+                              {actualCapabilities?.canManageRepositories && activeCapabilities.canManageRepositories && filteredRepos.length > visibleRepos.length && (
                                 <p className="mt-2 text-[11px] text-muted-foreground">
                                   Showing the first 100 matches. Search to narrow the list.
                                 </p>
                               )}
-                              {activeCapabilities?.canManageRepositories && (
+                              {actualCapabilities?.canManageRepositories && activeCapabilities.canManageRepositories && (
                               <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                                 <p className="text-xs text-muted-foreground">
                                   {selectedRepos.size} selected
@@ -915,7 +947,7 @@ function TeamWorkspacePage() {
                               )}
                             </>
                           )}
-                          {!activeCapabilities?.canManageRepositories && (
+                          {(!actualCapabilities?.canManageRepositories || !activeCapabilities.canManageRepositories) && (
                             <p className="mt-4 rounded-xl border border-border bg-background/50 px-3 py-2.5 text-xs text-muted-foreground">
                               Repository sharing is managed by the workspace owner, engineering manager,
                               or team lead. You can still open the shared Graph, Issues, and Co Work views.
@@ -941,7 +973,7 @@ function TeamWorkspacePage() {
                                           : " · analysis unavailable"}
                                       </p>
                                     </div>
-                                    {(active.role === "owner" ||
+                                    {(actualCapabilities?.canManageRepositories ||
                                       repo.contributor_github_user_id === user?.id) && (
                                       <button
                                         onClick={() =>
