@@ -45,6 +45,49 @@ export const TEAM_ROLE_FOCUS: Record<TeamRole, string> = {
   member: "The repositories, issues, and work shared with you by the team.",
 };
 
+export const TEAM_ROLE_ACTIONS: Record<TeamRole, string[]> = {
+  owner: ["Set workspace policy", "Assign team accountability", "Review governed changes"],
+  cto: [
+    "Review strategic risks",
+    "Track architecture evolution",
+    "Prioritize critical initiatives",
+  ],
+  vp_engineering: [
+    "Coordinate cross-team work",
+    "Resolve shared dependencies",
+    "Review delivery health",
+  ],
+  engineering_director: [
+    "Manage multi-team risks",
+    "Align architecture changes",
+    "Unblock major workstreams",
+  ],
+  engineering_manager: ["Review team workload", "Assign ownership", "Track blockers and delivery"],
+  team_lead: [
+    "Coordinate the workstream",
+    "Review technical ownership",
+    "Resolve team dependencies",
+  ],
+  principal_engineer: [
+    "Review system impact",
+    "Lead architecture decisions",
+    "Guide cross-repository changes",
+  ],
+  staff_engineer: [
+    "Review shared components",
+    "Trace cross-team dependencies",
+    "Reduce technical risk",
+  ],
+  senior_engineer: [
+    "Investigate complex issues",
+    "Assess blast radius",
+    "Prepare implementation plans",
+  ],
+  mid_engineer: ["Break down feature work", "Implement and verify changes", "Track dependencies"],
+  junior_engineer: ["Work assigned tasks", "Trace relevant code", "Prepare tests with guidance"],
+  member: ["Review shared issues", "Explore repository context", "Follow assigned work"],
+};
+
 export function isTeamRole(value: unknown): value is TeamRole {
   return typeof value === "string" && (TEAM_ROLES as readonly string[]).includes(value);
 }

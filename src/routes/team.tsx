@@ -12,6 +12,7 @@ import {
   LoaderCircle,
   Plus,
   Search,
+  Trash2,
   Users,
 } from "lucide-react";
 import { TeamWorkspaceGraph } from "@/components/graph/TeamWorkspaceGraph";
@@ -19,6 +20,7 @@ import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
 import { WorkspaceCowork } from "@/components/team/WorkspaceCowork";
 import { WorkspaceVirtualCoding } from "@/components/team/WorkspaceVirtualCoding";
 import {
+  TEAM_ROLE_ACTIONS,
   TEAM_ROLE_FOCUS,
   TEAM_ROLE_LABELS,
   TEAM_ROLES,
@@ -91,6 +93,7 @@ function TeamWorkspacePage() {
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("graph");
   const [editingMember, setEditingMember] = useState<string | null>(null);
   const [memberSaving, setMemberSaving] = useState<string | null>(null);
+  const [deletingWorkspace, setDeletingWorkspace] = useState(false);
 
   async function loadWorkspaces() {
     setLoading(true);
@@ -411,6 +414,31 @@ function TeamWorkspacePage() {
     }
   }
 
+  async function deleteWorkspace() {
+    if (!active || active.role !== "owner") return;
+    const confirmed = window.confirm(
+      `Remove “${active.name}”? This removes the team workspace, memberships, shared repository links, invites, and team records. Contributor repository analyses are not deleted.`,
+    );
+    if (!confirmed) return;
+    setDeletingWorkspace(true);
+    setError("");
+    try {
+      await readResponse<{ deleted: boolean }>(
+        await fetch(`/api/team/workspaces/${active.id}`, { method: "DELETE" }),
+      );
+      const deletedId = active.id;
+      setWorkspaces((current) => current.filter((workspace) => workspace.id !== deletedId));
+      setActive(null);
+      setMembers([]);
+      setSharedRepos([]);
+      setMessage(`Removed workspace “${active.name}”.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not remove the workspace.");
+    } finally {
+      setDeletingWorkspace(false);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-card/50">
@@ -574,12 +602,23 @@ function TeamWorkspacePage() {
                           </p>
                         </div>
                         {active.role === "owner" && (
-                          <button
-                            onClick={() => void createInvite()}
-                            className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium hover:border-primary/40"
-                          >
-                            Invite teammates
-                          </button>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              onClick={() => void createInvite()}
+                              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium hover:border-primary/40"
+                            >
+                              Invite teammates
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void deleteWorkspace()}
+                              disabled={deletingWorkspace}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/30 px-3 py-2 text-sm font-medium text-destructive hover:bg-destructive/5 disabled:opacity-50"
+                            >
+                              <Trash2 className="size-3.5" />
+                              {deletingWorkspace ? "Removing…" : "Remove workspace"}
+                            </button>
+                          </div>
                         )}
                       </div>
                       {inviteUrl && (
@@ -703,6 +742,16 @@ function TeamWorkspacePage() {
                                 </span>
                               ))}
                           </div>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-1.5 border-t border-primary/10 pt-3">
+                          {TEAM_ROLE_ACTIONS[active.role].map((action) => (
+                            <span
+                              key={action}
+                              className="rounded-full border border-primary/20 bg-background px-2.5 py-1 text-[11px] text-foreground"
+                            >
+                              {action}
+                            </span>
+                          ))}
                         </div>
                       </div>
                     </section>
