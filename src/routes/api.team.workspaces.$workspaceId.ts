@@ -27,7 +27,9 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId")({
               .maybeSingle(),
             supabaseAdmin
               .from("team_workspace_members")
-              .select("github_user_id, github_login, role, joined_at")
+              .select(
+                "github_user_id, github_login, role, team_name, reports_to_github_user_id, technical_lead, joined_at, updated_at",
+              )
               .eq("workspace_id", params.workspaceId)
               .order("joined_at", { ascending: true })
               .limit(100),

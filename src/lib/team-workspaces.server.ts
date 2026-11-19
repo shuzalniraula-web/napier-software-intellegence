@@ -1,9 +1,29 @@
 import { createHash, randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { githubUser, json, requireGithubToken } from "@/lib/integrations/github";
+import {
+  isTeamRole,
+  TEAM_ROLE_LABELS,
+  TEAM_ROLES,
+  teamCapabilities,
+  type TeamRole,
+} from "@/lib/team-roles";
 
 export type TeamIdentity = { id: string; login: string };
-export type TeamMember = { role: "owner" | "member" };
+export type TeamMember = {
+  role: TeamRole;
+  team_name: string | null;
+  reports_to_github_user_id: string | null;
+  technical_lead: boolean;
+};
+
+export {
+  isTeamRole,
+  TEAM_ROLE_LABELS,
+  TEAM_ROLES,
+  teamCapabilities,
+  type TeamRole,
+} from "@/lib/team-roles";
 
 export function apiError(error: unknown) {
   if (error instanceof Response) return error;
@@ -71,7 +91,7 @@ export async function requireWorkspaceMember(workspaceId: string, identity: Team
   if (!isWorkspaceId(workspaceId)) throw new Error("Workspace not found.");
   const { data, error } = await supabaseAdmin
     .from("team_workspace_members")
-    .select("role")
+    .select("role, team_name, reports_to_github_user_id, technical_lead")
     .eq("workspace_id", workspaceId)
     .eq("github_user_id", identity.id)
     .maybeSingle();
@@ -81,7 +101,12 @@ export async function requireWorkspaceMember(workspaceId: string, identity: Team
       status: 404,
       headers: { "content-type": "application/json" },
     });
-  return data as TeamMember;
+  return {
+    role: isTeamRole(data.role) ? data.role : "member",
+    team_name: data.team_name ?? null,
+    reports_to_github_user_id: data.reports_to_github_user_id ?? null,
+    technical_lead: Boolean(data.technical_lead),
+  } satisfies TeamMember;
 }
 
 export async function loadWorkspaceContext(workspaceId: string, repositoryNames?: string[]) {

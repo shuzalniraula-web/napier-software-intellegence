@@ -16,12 +16,19 @@ import { TeamWorkspaceGraph } from "@/components/graph/TeamWorkspaceGraph";
 import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
 import { WorkspaceCowork } from "@/components/team/WorkspaceCowork";
 import { WorkspaceVirtualCoding } from "@/components/team/WorkspaceVirtualCoding";
+import {
+  TEAM_ROLE_FOCUS,
+  TEAM_ROLE_LABELS,
+  TEAM_ROLES,
+  teamCapabilities,
+  type TeamRole,
+} from "@/lib/team-roles";
 
 type WorkspaceTab = "graph" | "issues" | "cowork" | "coding";
 type Workspace = {
   id: string;
   name: string;
-  role: "owner" | "member";
+  role: TeamRole;
   created_by_github_login: string;
   created_at: string;
 };
@@ -40,7 +47,15 @@ type SharedRepository = {
   added_at: string;
   updated_at: string;
 };
-type Member = { github_user_id: string; github_login: string; role: string; joined_at: string };
+type Member = {
+  github_user_id: string;
+  github_login: string;
+  role: TeamRole;
+  team_name: string | null;
+  reports_to_github_user_id: string | null;
+  technical_lead: boolean;
+  joined_at: string;
+};
 
 async function readResponse<T>(response: Response): Promise<T> {
   const data = await response.json();
@@ -70,6 +85,8 @@ function TeamWorkspacePage() {
   const [shareProgress, setShareProgress] = useState("");
   const [search, setSearch] = useState("");
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("graph");
+  const [editingMember, setEditingMember] = useState<string | null>(null);
+  const [memberSaving, setMemberSaving] = useState<string | null>(null);
 
   async function loadWorkspaces() {
     setLoading(true);
@@ -355,6 +372,41 @@ function TeamWorkspacePage() {
     }
   }
 
+  async function updateMember(
+    member: Member,
+    patch: Partial<
+      Pick<Member, "role" | "team_name" | "reports_to_github_user_id" | "technical_lead">
+    >,
+  ) {
+    if (!active) return;
+    setMemberSaving(member.github_user_id);
+    setError("");
+    try {
+      const data = await readResponse<{ member: Member }>(
+        await fetch(`/api/team/workspaces/${active.id}/members/${member.github_user_id}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            role: patch.role ?? member.role,
+            teamName: patch.team_name ?? member.team_name,
+            reportsToGithubUserId:
+              patch.reports_to_github_user_id ?? member.reports_to_github_user_id,
+            technicalLead: patch.technical_lead ?? member.technical_lead,
+          }),
+        }),
+      );
+      setMembers((current) =>
+        current.map((item) => (item.github_user_id === member.github_user_id ? data.member : item)),
+      );
+      setEditingMember(null);
+      setMessage(`Updated ${data.member.github_login}'s team role.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not update the team role.");
+    } finally {
+      setMemberSaving(null);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-card/50">
@@ -533,14 +585,110 @@ function TeamWorkspacePage() {
                       )}
                       <div className="mt-4 flex flex-wrap gap-2">
                         {members.map((member) => (
-                          <span
+                          <div
                             key={member.github_user_id}
-                            className="rounded-full border border-border bg-background px-2.5 py-1 text-xs text-muted-foreground"
+                            className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-xs"
                           >
-                            @{member.github_login}
-                            {member.role === "owner" ? " · owner" : ""}
-                          </span>
+                            <span className="font-medium">@{member.github_login}</span>
+                            <span className="text-muted-foreground">
+                              {TEAM_ROLE_LABELS[member.role]}
+                            </span>
+                            {member.team_name && (
+                              <span className="text-muted-foreground">· {member.team_name}</span>
+                            )}
+                            {member.technical_lead && (
+                              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">
+                                technical lead
+                              </span>
+                            )}
+                            {active.role === "owner" && member.role !== "owner" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditingMember(
+                                    editingMember === member.github_user_id
+                                      ? null
+                                      : member.github_user_id,
+                                  )
+                                }
+                                className="text-primary hover:underline"
+                              >
+                                {editingMember === member.github_user_id ? "Close" : "Assign role"}
+                              </button>
+                            )}
+                            {editingMember === member.github_user_id && active.role === "owner" && (
+                              <div className="flex w-full flex-wrap items-center gap-2 pt-1">
+                                <label
+                                  className="sr-only"
+                                  htmlFor={`role-${member.github_user_id}`}
+                                >
+                                  Role for @{member.github_login}
+                                </label>
+                                <select
+                                  id={`role-${member.github_user_id}`}
+                                  defaultValue={member.role}
+                                  disabled={memberSaving === member.github_user_id}
+                                  onChange={(event) =>
+                                    void updateMember(member, {
+                                      role: event.target.value as TeamRole,
+                                    })
+                                  }
+                                  className="rounded-md border border-border bg-card px-2 py-1.5 text-xs"
+                                >
+                                  {TEAM_ROLES.filter((role) => role !== "owner").map((role) => (
+                                    <option key={role} value={role}>
+                                      {TEAM_ROLE_LABELS[role]}
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  disabled={memberSaving === member.github_user_id}
+                                  onClick={() =>
+                                    void updateMember(member, {
+                                      technical_lead: !member.technical_lead,
+                                    })
+                                  }
+                                  className={`rounded-md border px-2 py-1.5 ${member.technical_lead ? "border-primary/40 text-primary" : "border-border text-muted-foreground"}`}
+                                >
+                                  {member.technical_lead
+                                    ? "Remove technical lead"
+                                    : "Mark technical lead"}
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         ))}
+                      </div>
+                      <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 p-3">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-primary">
+                              Role-aware operating view
+                            </p>
+                            <p className="mt-1 text-sm font-semibold">
+                              {TEAM_ROLE_LABELS[active.role]}
+                            </p>
+                            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
+                              {TEAM_ROLE_FOCUS[active.role]}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5 text-[10px] text-muted-foreground">
+                            {Object.entries(teamCapabilities(active.role))
+                              .filter(([, enabled]) => enabled)
+                              .map(([capability]) => (
+                                <span
+                                  key={capability}
+                                  className="rounded-full border border-border bg-background px-2 py-1"
+                                >
+                                  {capability
+                                    .replace(/^can/, "")
+                                    .replace(/[A-Z]/g, (letter) => ` ${letter}`)
+                                    .trim()}
+                                </span>
+                              ))}
+                          </div>
+                        </div>
                       </div>
                     </section>
 
@@ -553,7 +701,9 @@ function TeamWorkspacePage() {
                           ["graph", "Graph", GitBranch],
                           ["issues", "Issues", GitPullRequest],
                           ["cowork", "Co Work", Users],
-                          ["coding", "Virtual Coding", Code2],
+                          ...(teamCapabilities(active.role).canUseVirtualCoding
+                            ? [["coding", "Virtual Coding", Code2] as const]
+                            : []),
                         ] as const
                       ).map(([id, label, Icon]) => (
                         <button

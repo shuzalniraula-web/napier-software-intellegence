@@ -416,21 +416,33 @@ export type Database = {
           github_login: string
           github_user_id: string
           joined_at: string
+          reports_to_github_user_id: string | null
           role: string
+          team_name: string | null
+          technical_lead: boolean
+          updated_at: string
           workspace_id: string
         }
         Insert: {
           github_login: string
           github_user_id: string
           joined_at?: string
+          reports_to_github_user_id?: string | null
           role?: string
+          team_name?: string | null
+          technical_lead?: boolean
+          updated_at?: string
           workspace_id: string
         }
         Update: {
           github_login?: string
           github_user_id?: string
           joined_at?: string
+          reports_to_github_user_id?: string | null
           role?: string
+          team_name?: string | null
+          technical_lead?: boolean
+          updated_at?: string
           workspace_id?: string
         }
         Relationships: [
@@ -440,8 +452,56 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "team_workspaces"
             referencedColumns: ["id"]
-          },
+          }
         ]
+      }
+      team_workspace_member_audit: {
+        Row: {
+          changed_by_github_user_id: string
+          created_at: string
+          id: string
+          next_reports_to_github_user_id: string | null
+          next_role: string
+          next_team_name: string | null
+          next_technical_lead: boolean | null
+          previous_reports_to_github_user_id: string | null
+          previous_role: string | null
+          previous_team_name: string | null
+          previous_technical_lead: boolean | null
+          target_github_user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          changed_by_github_user_id: string
+          created_at?: string
+          id?: string
+          next_reports_to_github_user_id?: string | null
+          next_role: string
+          next_team_name?: string | null
+          next_technical_lead?: boolean | null
+          previous_reports_to_github_user_id?: string | null
+          previous_role?: string | null
+          previous_team_name?: string | null
+          previous_technical_lead?: boolean | null
+          target_github_user_id: string
+          workspace_id: string
+        }
+        Update: {
+          changed_by_github_user_id?: string
+          created_at?: string
+          id?: string
+          next_reports_to_github_user_id?: string | null
+          next_role?: string
+          next_team_name?: string | null
+          next_technical_lead?: boolean | null
+          previous_reports_to_github_user_id?: string | null
+          previous_role?: string | null
+          previous_team_name?: string | null
+          previous_technical_lead?: boolean | null
+          target_github_user_id?: string
+          workspace_id?: string
+        }
+        Relationships: []
       }
       team_workspace_repositories: {
         Row: {
