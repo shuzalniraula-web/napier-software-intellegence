@@ -6,6 +6,7 @@ import {
   TEAM_ROLE_LABELS,
   TEAM_ROLES,
   teamCapabilities,
+  type TeamCapability,
   type TeamRole,
 } from "@/lib/team-roles";
 
@@ -22,6 +23,7 @@ export {
   TEAM_ROLE_LABELS,
   TEAM_ROLES,
   teamCapabilities,
+  type TeamCapability,
   type TeamRole,
 } from "@/lib/team-roles";
 
@@ -107,6 +109,23 @@ export async function requireWorkspaceMember(workspaceId: string, identity: Team
     reports_to_github_user_id: data.reports_to_github_user_id ?? null,
     technical_lead: Boolean(data.technical_lead),
   } satisfies TeamMember;
+}
+
+export async function requireWorkspaceCapability(
+  workspaceId: string,
+  identity: TeamIdentity,
+  capability: TeamCapability,
+) {
+  const member = await requireWorkspaceMember(workspaceId, identity);
+  if (!teamCapabilities(member.role)[capability]) {
+    throw new Response(
+      JSON.stringify({
+        error: `Your ${TEAM_ROLE_LABELS[member.role]} role does not have access to this workspace capability.`,
+      }),
+      { status: 403, headers: { "content-type": "application/json" } },
+    );
+  }
+  return member;
 }
 
 export async function loadWorkspaceContext(workspaceId: string, repositoryNames?: string[]) {

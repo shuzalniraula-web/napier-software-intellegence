@@ -15,6 +15,13 @@ export const TEAM_ROLES = [
 
 export type TeamRole = (typeof TEAM_ROLES)[number];
 
+export type TeamCapability =
+  | "canManageMembers"
+  | "canManageRepositories"
+  | "canUseVirtualCoding"
+  | "canSeeCrossTeamArchitecture"
+  | "canSeeTeamWorkload";
+
 export const TEAM_ROLE_LABELS: Record<TeamRole, string> = {
   owner: "Workspace owner",
   cto: "CTO",
@@ -126,4 +133,9 @@ export function teamCapabilities(role: TeamRole) {
       "staff_engineer",
     ].includes(role),
   };
+}
+
+export function canUseTeamTool(role: TeamRole, tool: "graph" | "issues" | "cowork" | "coding") {
+  if (tool === "coding") return teamCapabilities(role).canUseVirtualCoding;
+  return true;
 }

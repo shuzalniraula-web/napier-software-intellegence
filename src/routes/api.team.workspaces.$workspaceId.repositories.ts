@@ -5,8 +5,10 @@ import {
   apiError,
   getTeamIdentity,
   readTeamJson,
+  requireWorkspaceCapability,
   requireWorkspaceMember,
 } from "@/lib/team-workspaces.server";
+import { teamCapabilities } from "@/lib/team-roles";
 
 const MAX_REPOSITORIES = 100;
 const REPOSITORY_NAME = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
@@ -35,7 +37,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/reposito
       POST: async ({ request, params }) => {
         try {
           const { token, github, identity } = await getTeamIdentity(request);
-          await requireWorkspaceMember(params.workspaceId, identity);
+          await requireWorkspaceCapability(params.workspaceId, identity, "canManageRepositories");
           const body = await readTeamJson<{ repository?: string }>(request);
           const fullName = body.repository?.trim() ?? "";
           if (!REPOSITORY_NAME.test(fullName)) throw new Error("Choose a valid GitHub repository.");
@@ -92,7 +94,10 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/reposito
             .eq("repository_full_name", repository)
             .maybeSingle();
           if (linkedError || !linked) throw new Error("Repository not found in this workspace.");
-          if (member.role !== "owner" && linked.contributor_github_user_id !== identity.id)
+          if (
+            !teamCapabilities(member.role).canManageRepositories &&
+            linked.contributor_github_user_id !== identity.id
+          )
             throw new Error("Only the workspace owner or repository contributor can remove it.");
           const { error } = await supabaseAdmin
             .from("team_workspace_repositories")

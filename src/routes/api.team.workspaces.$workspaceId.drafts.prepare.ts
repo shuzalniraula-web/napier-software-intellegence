@@ -8,7 +8,7 @@ import {
   getTeamIdentity,
   loadWorkspaceContext,
   readTeamJson,
-  requireWorkspaceMember,
+  requireWorkspaceCapability,
 } from "@/lib/team-workspaces.server";
 
 const REPOSITORY_NAME = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
@@ -104,7 +104,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/p
       POST: async ({ request, params }) => {
         try {
           const { identity, token } = await getTeamIdentity(request);
-          await requireWorkspaceMember(params.workspaceId, identity);
+          await requireWorkspaceCapability(params.workspaceId, identity, "canUseVirtualCoding");
           const body = await readTeamJson<Record<string, unknown>>(request, 24_000);
           const repository =
             typeof body["repository"] === "string" ? body["repository"].trim() : "";

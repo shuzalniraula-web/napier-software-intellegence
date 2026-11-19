@@ -199,6 +199,14 @@ function TeamWorkspacePage() {
   }, [availableRepos, search, sharedRepos]);
   const visibleRepos = filteredRepos.slice(0, 100);
   const remainingSlots = Math.max(0, 100 - sharedRepos.length);
+  const activeCapabilities = active ? teamCapabilities(active.role) : null;
+
+  useEffect(() => {
+    if (workspaceTab === "coding" && active && !teamCapabilities(active.role).canUseVirtualCoding) {
+      setWorkspaceTab("graph");
+      setMessage("Virtual Coding is reserved for engineering delivery roles in this workspace.");
+    }
+  }, [active, workspaceTab]);
 
   function connectGitHub() {
     if (inviteToken) sessionStorage.setItem("nykstTeamInvite", inviteToken);
@@ -463,8 +471,8 @@ function TeamWorkspacePage() {
             One workspace for your team
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Connect your team’s repositories in one place. Everyone shares one company-wide graph,
-            Issues view, Co Work space and Virtual Coding drafts.
+            Connect your team’s repositories in one place. Every role gets the shared Graph, Issues,
+            and Co Work views; Virtual Coding is available only to roles responsible for delivery.
           </p>
         </section>
 
@@ -753,6 +761,12 @@ function TeamWorkspacePage() {
                             </span>
                           ))}
                         </div>
+                        <p className="mt-3 text-[11px] text-muted-foreground">
+                          Shared tools: Graph · Issues · Co Work
+                          {activeCapabilities?.canUseVirtualCoding
+                            ? " · Virtual Coding"
+                            : " · Virtual Coding restricted for this role"}
+                        </p>
                       </div>
                     </section>
 
@@ -804,7 +818,8 @@ function TeamWorkspacePage() {
                             </div>
                           ) : (
                             <>
-                              <div className="mt-4 flex flex-wrap gap-2">
+                              {activeCapabilities?.canManageRepositories && (
+                                <div className="mt-4 flex flex-wrap gap-2">
                                 <label className="relative min-w-[200px] flex-1">
                                   <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                                   <input
@@ -825,7 +840,9 @@ function TeamWorkspacePage() {
                                 >
                                   Select visible
                                 </button>
-                              </div>
+                                </div>
+                              )}
+                              {activeCapabilities?.canManageRepositories && (
                               <div className="mt-3 max-h-64 overflow-y-auto rounded-xl border border-border">
                                 {visibleRepos.length ? (
                                   visibleRepos.map((repo) => (
@@ -860,11 +877,13 @@ function TeamWorkspacePage() {
                                   </p>
                                 )}
                               </div>
-                              {filteredRepos.length > visibleRepos.length && (
+                              )}
+                              {activeCapabilities?.canManageRepositories && filteredRepos.length > visibleRepos.length && (
                                 <p className="mt-2 text-[11px] text-muted-foreground">
                                   Showing the first 100 matches. Search to narrow the list.
                                 </p>
                               )}
+                              {activeCapabilities?.canManageRepositories && (
                               <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                                 <p className="text-xs text-muted-foreground">
                                   {selectedRepos.size} selected
@@ -887,6 +906,7 @@ function TeamWorkspacePage() {
                                   )}
                                 </button>
                               </div>
+                              )}
                               {sharing && (
                                 <p className="mt-2 text-xs text-muted-foreground">
                                   {shareProgress}. You can keep this page open while Nykst analyzes
@@ -894,6 +914,12 @@ function TeamWorkspacePage() {
                                 </p>
                               )}
                             </>
+                          )}
+                          {!activeCapabilities?.canManageRepositories && (
+                            <p className="mt-4 rounded-xl border border-border bg-background/50 px-3 py-2.5 text-xs text-muted-foreground">
+                              Repository sharing is managed by the workspace owner, engineering manager,
+                              or team lead. You can still open the shared Graph, Issues, and Co Work views.
+                            </p>
                           )}
                           {sharedRepos.length > 0 && (
                             <div className="mt-5 border-t border-border pt-4">
