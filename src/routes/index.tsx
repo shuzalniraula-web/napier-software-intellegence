@@ -194,9 +194,9 @@ function Landing() {
           className="animate-rise text-muted-foreground mt-5 max-w-2xl text-sm leading-relaxed sm:mt-6 sm:text-base"
           style={{ animationDelay: "160ms" }}
         >
-          Connect your organization once. Nykst analyzes the codebase itself and renders it as a
-          living graph — core domains, capabilities, services, modules, down to a single file. No
-          folder browsing. No guesswork.
+          Start with one repository or bring the whole team into one shared workspace. Nykst
+          analyzes the code and renders a living graph — from core domains and services down to a
+          single file. No folder browsing. No guesswork.
         </p>
 
         {/* Pre-register & Distinct Green Advantages Section */}
@@ -223,10 +223,10 @@ function Landing() {
           className="animate-rise border-border bg-card/70 mt-10 max-w-3xl rounded-2xl border p-4 backdrop-blur sm:mt-14 sm:p-6"
           style={{ animationDelay: "240ms", boxShadow: "var(--shadow-panel)" }}
         >
-          <h2 className="text-sm font-medium">Connect your organization</h2>
+          <h2 className="text-sm font-medium">Choose how you want to work</h2>
           <p className="text-muted-foreground mt-1 text-xs">
-            Nykst installs read-only and derives the graph itself — we never ask you to describe
-            your architecture.
+            Use the existing single-repository flow, or connect teammates and share up to 100
+            repositories in one company workspace.
           </p>
 
           <div className="border-primary/30 bg-secondary/40 mt-5 rounded-xl border px-4 py-3">

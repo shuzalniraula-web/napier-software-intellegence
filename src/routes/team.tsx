@@ -363,7 +363,7 @@ function TeamWorkspacePage() {
             to="/"
             className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
           >
-            <ArrowLeft className="size-4" /> Back to Nykst
+            <ArrowLeft className="size-4" /> Choose workspace mode
           </Link>
           <div className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground">
             <Users className="size-3.5" /> Team workspace

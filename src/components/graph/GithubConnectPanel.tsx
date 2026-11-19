@@ -153,19 +153,43 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
 
   if (!connected)
     return (
-      <div className="mt-6 space-y-3">
-        <button
-          onClick={onConnect}
-          className="bg-primary text-primary-foreground hover:bg-primary-glow w-full rounded-xl px-4 py-3 text-sm font-semibold transition-colors shadow-md shadow-primary/20"
-        >
-          Connect GitHub securely
-        </button>
-        <Link
-          to="/team"
-          className="border-border text-muted-foreground hover:border-primary/40 hover:text-foreground block rounded-xl border px-4 py-3 text-center text-sm transition-colors"
-        >
-          Connect repositories for your team
-        </Link>
+      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        <section className="flex flex-col justify-between rounded-xl border border-primary/30 bg-primary/5 p-4">
+          <div>
+            <p className="text-[10px] font-mono font-semibold uppercase tracking-[0.16em] text-primary">
+              Single repository
+            </p>
+            <h3 className="mt-1.5 text-sm font-semibold">Map one repository</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+              Keep the original Nykst flow: connect GitHub, choose one repository and explore its
+              graph.
+            </p>
+          </div>
+          <button
+            onClick={onConnect}
+            className="mt-5 w-full rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 transition-colors hover:bg-primary-glow"
+          >
+            Connect GitHub securely
+          </button>
+        </section>
+        <section className="flex flex-col justify-between rounded-xl border border-border bg-surface/70 p-4">
+          <div>
+            <p className="text-[10px] font-mono font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              Shared company workspace
+            </p>
+            <h3 className="mt-1.5 text-sm font-semibold">Bring the team together</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+              Teammates connect their own GitHub accounts and share up to 100 repositories across
+              one graph, Issues, Co Work and Virtual Coding.
+            </p>
+          </div>
+          <Link
+            to="/team"
+            className="mt-5 block w-full rounded-xl border border-border bg-card px-4 py-3 text-center text-sm font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface-2"
+          >
+            Open Team Workspace
+          </Link>
+        </section>
       </div>
     );
 
@@ -240,9 +264,9 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
       </div>
       <Link
         to="/team"
-        className="border-border text-muted-foreground hover:border-primary/40 hover:text-foreground block rounded-xl border px-4 py-3 text-center text-sm transition-colors"
+        className="mt-3 block rounded-xl border border-border px-4 py-3 text-center text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
       >
-        Connect repositories for your team
+        Need multiple repositories or contributors? Open Team Workspace
       </Link>
     </>
   );
