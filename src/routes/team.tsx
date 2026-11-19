@@ -5,6 +5,8 @@ import {
   Check,
   Code2,
   Copy,
+  Cloud,
+  ExternalLink,
   GitBranch,
   GitPullRequest,
   LoaderCircle,
@@ -56,6 +58,8 @@ type Member = {
   technical_lead: boolean;
   joined_at: string;
 };
+
+const CLOUDFLARE_PAGES_URL = "https://nykst-software-intellegence.pages.dev";
 
 async function readResponse<T>(response: Response): Promise<T> {
   const data = await response.json();
@@ -463,12 +467,23 @@ function TeamWorkspacePage() {
               Use your own GitHub account to create or join a workspace. You choose the repositories
               to share; teammates cannot see anything until you add it.
             </p>
-            <button
-              onClick={connectGitHub}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
-            >
-              <GitBranch className="size-4" /> Connect GitHub
-            </button>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <button
+                onClick={connectGitHub}
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+              >
+                <GitBranch className="size-4" /> Connect GitHub
+              </button>
+              <a
+                href={CLOUDFLARE_PAGES_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold hover:border-primary/40"
+              >
+                <Cloud className="size-4 text-orange-500" /> Cloudflare Pages
+                <ExternalLink className="size-3.5 text-muted-foreground" />
+              </a>
+            </div>
           </section>
         ) : (
           <>
