@@ -23,6 +23,8 @@ import { Route as ApiMcpRouteImport } from './routes/api.mcp'
 import { Route as ApiMcpTokensRouteImport } from './routes/api.mcp-tokens'
 import { Route as ApiPreRegistrationRouteImport } from './routes/api.pre-registration'
 import { Route as ApiSubscriptionRouteImport } from './routes/api.subscription'
+import { Route as TeamIndexRouteImport } from './routes/team.index'
+import { Route as TeamWorkspaceIdRouteImport } from './routes/team.$workspaceId'
 import { Route as ApiAiChatRouteImport } from './routes/api.ai.chat'
 import { Route as ApiAiCoworkRouteImport } from './routes/api.ai.cowork'
 import { Route as ApiAiKeyRouteImport } from './routes/api.ai.key'
@@ -129,6 +131,16 @@ const ApiSubscriptionRoute = ApiSubscriptionRouteImport.update({
   id: '/api/subscription',
   path: '/api/subscription',
   getParentRoute: () => rootRouteImport,
+} as any)
+const TeamIndexRoute = TeamIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => TeamRoute,
+} as any)
+const TeamWorkspaceIdRoute = TeamWorkspaceIdRouteImport.update({
+  id: '/$workspaceId',
+  path: '/$workspaceId',
+  getParentRoute: () => TeamRoute,
 } as any)
 const ApiAiChatRoute = ApiAiChatRouteImport.update({
   id: '/api/ai/chat',
@@ -345,7 +357,7 @@ export interface FileRoutesByFullPath {
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/subscribe': typeof SubscribeRoute
-  '/team': typeof TeamRoute
+  '/team': typeof TeamRouteWithChildren
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
@@ -353,6 +365,8 @@ export interface FileRoutesByFullPath {
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
+  '/team/$workspaceId': typeof TeamWorkspaceIdRoute
+  '/team/': typeof TeamIndexRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/cowork': typeof ApiAiCoworkRoute
   '/api/ai/key': typeof ApiAiKeyRoute
@@ -397,7 +411,6 @@ export interface FileRoutesByTo {
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/subscribe': typeof SubscribeRoute
-  '/team': typeof TeamRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
@@ -405,6 +418,8 @@ export interface FileRoutesByTo {
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
+  '/team/$workspaceId': typeof TeamWorkspaceIdRoute
+  '/team': typeof TeamIndexRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/cowork': typeof ApiAiCoworkRoute
   '/api/ai/key': typeof ApiAiKeyRoute
@@ -450,7 +465,7 @@ export interface FileRoutesById {
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/subscribe': typeof SubscribeRoute
-  '/team': typeof TeamRoute
+  '/team': typeof TeamRouteWithChildren
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
@@ -458,6 +473,8 @@ export interface FileRoutesById {
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
+  '/team/$workspaceId': typeof TeamWorkspaceIdRoute
+  '/team/': typeof TeamIndexRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/cowork': typeof ApiAiCoworkRoute
   '/api/ai/key': typeof ApiAiKeyRoute
@@ -512,6 +529,8 @@ export interface FileRouteTypes {
     | '/api/mcp-tokens'
     | '/api/pre-registration'
     | '/api/subscription'
+    | '/team/$workspaceId'
+    | '/team/'
     | '/api/ai/chat'
     | '/api/ai/cowork'
     | '/api/ai/key'
@@ -556,7 +575,6 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/register'
     | '/subscribe'
-    | '/team'
     | '/.well-known/$'
     | '/admin/payments'
     | '/api/diagnosis'
@@ -564,6 +582,8 @@ export interface FileRouteTypes {
     | '/api/mcp-tokens'
     | '/api/pre-registration'
     | '/api/subscription'
+    | '/team/$workspaceId'
+    | '/team'
     | '/api/ai/chat'
     | '/api/ai/cowork'
     | '/api/ai/key'
@@ -616,6 +636,8 @@ export interface FileRouteTypes {
     | '/api/mcp-tokens'
     | '/api/pre-registration'
     | '/api/subscription'
+    | '/team/$workspaceId'
+    | '/team/'
     | '/api/ai/chat'
     | '/api/ai/cowork'
     | '/api/ai/key'
@@ -661,7 +683,7 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   RegisterRoute: typeof RegisterRoute
   SubscribeRoute: typeof SubscribeRoute
-  TeamRoute: typeof TeamRoute
+  TeamRoute: typeof TeamRouteWithChildren
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   ApiDiagnosisRoute: typeof ApiDiagnosisRoute
@@ -796,6 +818,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/subscription'
       preLoaderRoute: typeof ApiSubscriptionRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/team/': {
+      id: '/team/'
+      path: '/'
+      fullPath: '/team/'
+      preLoaderRoute: typeof TeamIndexRouteImport
+      parentRoute: typeof TeamRoute
+    }
+    '/team/$workspaceId': {
+      id: '/team/$workspaceId'
+      path: '/$workspaceId'
+      fullPath: '/team/$workspaceId'
+      preLoaderRoute: typeof TeamWorkspaceIdRouteImport
+      parentRoute: typeof TeamRoute
     }
     '/api/ai/chat': {
       id: '/api/ai/chat'
@@ -1052,6 +1088,18 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface TeamRouteChildren {
+  TeamWorkspaceIdRoute: typeof TeamWorkspaceIdRoute
+  TeamIndexRoute: typeof TeamIndexRoute
+}
+
+const TeamRouteChildren: TeamRouteChildren = {
+  TeamWorkspaceIdRoute: TeamWorkspaceIdRoute,
+  TeamIndexRoute: TeamIndexRoute,
+}
+
+const TeamRouteWithChildren = TeamRoute._addFileChildren(TeamRouteChildren)
+
 interface ApiSubscriptionRouteChildren {
   ApiSubscriptionAdminRoute: typeof ApiSubscriptionAdminRoute
 }
@@ -1131,7 +1179,7 @@ const rootRouteChildren: RootRouteChildren = {
   McpRoute: McpRoute,
   RegisterRoute: RegisterRoute,
   SubscribeRoute: SubscribeRoute,
-  TeamRoute: TeamRoute,
+  TeamRoute: TeamRouteWithChildren,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   ApiDiagnosisRoute: ApiDiagnosisRoute,

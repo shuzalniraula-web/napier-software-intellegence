@@ -26,6 +26,7 @@ import {
   type CoworkAgentProfile,
   type CoworkPillarId,
 } from "@/lib/cowork";
+import type { TeamPerspective } from "@/lib/team-perspectives";
 
 type WorkspaceRepo = {
   repository_full_name: string;
@@ -57,9 +58,11 @@ async function readResponse<T>(response: Response): Promise<T> {
 export function WorkspaceCowork({
   workspaceId,
   repositories,
+  perspective,
 }: {
   workspaceId: string;
   repositories: WorkspaceRepo[];
+  perspective: TeamPerspective;
 }) {
   const [selectedRepos, setSelectedRepos] = useState<Set<string>>(new Set());
   const [profiles, setProfiles] = useState<CoworkAgentProfile[]>(DEFAULT_COWORK_AGENTS);
@@ -178,7 +181,13 @@ export function WorkspaceCowork({
     abortRef.current = controller;
     try {
       await runCoworkRequest(
-        { workspaceId, repositoryNames: selectedList, question: task, agents: profiles },
+        {
+          workspaceId,
+          repositoryNames: selectedList,
+          question: task,
+          agents: profiles,
+          perspectiveId: perspective.id,
+        },
         (event: CoworkStreamEvent) => {
           if (event.type === "agent_started" && typeof event.id === "string")
             setAgentRuns((current) => ({
@@ -236,7 +245,7 @@ export function WorkspaceCowork({
           <div>
             <h2 className="text-base font-semibold">Co Work</h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              One task, multiple agents, shared repository context.
+              {perspective.name} focus: {perspective.coWorkFocus}
             </p>
           </div>
           <div className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground">
@@ -302,7 +311,7 @@ export function WorkspaceCowork({
             onChange={(event) => setTask(event.target.value)}
             maxLength={4000}
             rows={4}
-            placeholder="Describe the problem or question. Agents will look across the selected repositories."
+            placeholder={`Describe the question. Nykst will apply the ${perspective.name} focus across selected repositories.`}
             className="mt-2 w-full resize-y rounded-xl border border-border bg-background px-3.5 py-3 text-sm leading-relaxed outline-none focus:border-primary"
           />
           <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">

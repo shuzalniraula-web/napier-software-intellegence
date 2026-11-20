@@ -185,9 +185,10 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
           </div>
           <Link
             to="/team"
+            search={{ workspaceId: undefined }}
             className="mt-5 block w-full rounded-xl border border-border bg-card px-4 py-3 text-center text-sm font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface-2"
           >
-            Open Company Workspace Dashboard
+            Set up a Team Workspace
           </Link>
         </section>
       </div>
@@ -264,9 +265,10 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
       </div>
       <Link
         to="/team"
+        search={{ workspaceId: undefined }}
         className="mt-3 block rounded-xl border border-border px-4 py-3 text-center text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
       >
-        Need multiple repositories or contributors? Open Team Workspace
+        Need multiple repositories or contributors? Create or join a Team Workspace
       </Link>
     </>
   );

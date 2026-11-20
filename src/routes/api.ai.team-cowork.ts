@@ -14,6 +14,7 @@ import {
   readTeamJson,
   requireWorkspaceMember,
 } from "@/lib/team-workspaces.server";
+import { getTeamPerspective, isTeamPerspectiveId } from "@/lib/team-perspectives";
 
 const encoder = new TextEncoder();
 const AGENT_SYSTEM = [
@@ -201,11 +202,13 @@ function sourcePrompt(
   agent: { name: string; task: string; pillars: string[] },
   context: Record<string, string>,
   sourceFiles: unknown[],
+  perspective: ReturnType<typeof getTeamPerspective>,
 ) {
   const chosen = Object.fromEntries(
     agent.pillars.map((pillar) => [pillar, context[pillar] ?? "No evidence for this pillar."]),
   );
   return [
+    `Company role perspective: ${perspective.name}. Focus: ${perspective.coWorkFocus}`,
     `Company task: ${question}`,
     `Agent: ${agent.name}`,
     `Your task: ${agent.task}`,
@@ -233,6 +236,13 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
           const validation = validateTeamCoworkRequest(body);
           if (!validation.ok) return Response.json({ error: validation.error }, { status: 400 });
           const input = validation.value;
+          const requestedPerspectiveId = body["perspectiveId"];
+          if (requestedPerspectiveId !== undefined && !isTeamPerspectiveId(requestedPerspectiveId))
+            return Response.json(
+              { error: "Choose a valid company role perspective." },
+              { status: 400 },
+            );
+          const perspective = getTeamPerspective(requestedPerspectiveId);
           const key = await loadUserKey(identity.id);
           if (!key)
             return Response.json(
@@ -444,8 +454,14 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                       try {
                         const answer = await chatWithUserKey(
                           key,
-                          AGENT_SYSTEM,
-                          sourcePrompt(input.question, agent, pillarContexts, sourceEvidence),
+                          `${AGENT_SYSTEM} Apply the ${perspective.name} perspective: ${perspective.coWorkFocus}`,
+                          sourcePrompt(
+                            input.question,
+                            agent,
+                            pillarContexts,
+                            sourceEvidence,
+                            perspective,
+                          ),
                           signal,
                         );
                         const report: AgentReport = {
@@ -485,9 +501,13 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                     try {
                       synthesis = await chatWithUserKey(
                         key,
-                        SYNTHESIS_SYSTEM,
+                        `${SYNTHESIS_SYSTEM} Apply the ${perspective.name} perspective: ${perspective.coWorkFocus}`,
                         JSON.stringify({
                           user_task: input.question,
+                          role_perspective: {
+                            name: perspective.name,
+                            focus: perspective.coWorkFocus,
+                          },
                           specialist_reports: successful.map(({ name, answer }) => ({
                             name,
                             report: answer.slice(0, 7000),
@@ -520,6 +540,7 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                     });
                   }
                   const reportText = [
+                    `## Role perspective\n${perspective.name}: ${perspective.coWorkFocus}`,
                     `## Task\n${input.question}`,
                     ...results.map(
                       (item) =>

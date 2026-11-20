@@ -5,6 +5,7 @@ import { TreePanel } from "@/components/graph/TreePanel";
 import { childrenOf, type GraphNode, type NodeKind } from "@/lib/graph-data";
 import { buildRepositoryGraph, type RepositorySnapshot } from "@/lib/repository-graph";
 import { buildSystemGraph } from "@/lib/system-graph";
+import type { TeamPerspective } from "@/lib/team-perspectives";
 
 type WorkspaceRepo = {
   repository_full_name: string;
@@ -56,12 +57,14 @@ export function TeamWorkspaceGraph({
   workspaceId,
   workspaceName,
   repositories,
+  perspective,
 }: {
   workspaceId: string;
   workspaceName: string;
   repositories: WorkspaceRepo[];
+  perspective: TeamPerspective;
 }) {
-  const [view, setView] = useState<View>("system");
+  const [view, setView] = useState<View>(perspective.graphView);
   const [focusedRepo, setFocusedRepo] = useState<string | null>(null);
   const [detailRoot, setDetailRoot] = useState<GraphNode | null>(null);
   const [path, setPath] = useState<GraphNode[]>([]);
@@ -72,6 +75,16 @@ export function TeamWorkspaceGraph({
   const [contextError, setContextError] = useState("");
   const [contextRows, setContextRows] = useState<WorkspaceContextRow[]>([]);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    setView(perspective.graphView);
+    setFocusedRepo(null);
+    setDetailRoot(null);
+    setPath([]);
+    setSelectedId(undefined);
+    setInspected(null);
+    setError("");
+  }, [perspective.id, perspective.graphView]);
 
   const repositorySignature = repositories
     .map((repo) => repo.repository_full_name)
@@ -400,9 +413,7 @@ export function TeamWorkspaceGraph({
             <p className="text-xs text-muted-foreground">
               {focusedRepo
                 ? `${view === "repo" ? "Repository" : "System"} map · back to all repositories`
-                : view === "system"
-                  ? "Company-wide view of repositories, code areas and shared connections"
-                  : "Browse shared repositories by GitHub owner"}
+                : `${perspective.name} · ${view === "system" ? "Company-wide view of repositories, code areas and shared connections" : "Browse shared repositories by GitHub owner"}`}
             </p>
           </div>
         </div>
