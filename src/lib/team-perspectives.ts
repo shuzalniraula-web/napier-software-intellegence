@@ -25,6 +25,18 @@ export const TEAM_PERSPECTIVES = [
       "Trace architecture, integration contracts, release paths, and change dependencies across the selected repositories.",
   },
   {
+    id: "staff_architect",
+    name: "Staff Architect",
+    level: "Architecture-wide",
+    focus: "Cross-repository architecture, system boundaries, and long-term technical direction.",
+    graphView: "system",
+    issueType: "pull_requests",
+    issueFocus:
+      "Pull requests that change shared contracts, system boundaries, or architecture across the workspace.",
+    coWorkFocus:
+      "Assess cross-repository architecture, system boundaries, standards, and long-term risk from selected code evidence.",
+  },
+  {
     id: "team_lead",
     name: "Team Lead",
     level: "Team and delivery",
@@ -34,18 +46,6 @@ export const TEAM_PERSPECTIVES = [
     issueFocus: "Open GitHub issues across the workspace; narrow to a repository for a team slice.",
     coWorkFocus:
       "Find cross-repository blockers, risky handoffs, test gaps, and concrete next actions across the selected repositories.",
-  },
-  {
-    id: "developer",
-    name: "Developer",
-    level: "Code and implementation",
-    focus: "Repository structure, code areas, pull requests, and implementation-level impact.",
-    graphView: "repo",
-    issueType: "pull_requests",
-    issueFocus:
-      "Open pull requests across the workspace; use the repository filter to focus on code you are changing.",
-    coWorkFocus:
-      "Focus on concrete code paths, potential bugs, dependency impact, and evidence-backed implementation options.",
   },
 ] as const;
 
@@ -58,6 +58,12 @@ export function isTeamPerspectiveId(value: unknown): value is TeamPerspectiveId 
   );
 }
 
+export function normalizeTeamPerspectiveId(value: unknown): TeamPerspectiveId | null {
+  if (value === "developer") return "staff_architect";
+  return isTeamPerspectiveId(value) ? value : null;
+}
+
 export function getTeamPerspective(value: unknown): TeamPerspective {
-  return TEAM_PERSPECTIVES.find((perspective) => perspective.id === value) ?? TEAM_PERSPECTIVES[0]!;
+  const id = normalizeTeamPerspectiveId(value) ?? "cto";
+  return TEAM_PERSPECTIVES.find((perspective) => perspective.id === id) ?? TEAM_PERSPECTIVES[0]!;
 }

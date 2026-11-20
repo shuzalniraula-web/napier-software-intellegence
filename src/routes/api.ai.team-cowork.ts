@@ -14,7 +14,7 @@ import {
   readTeamJson,
   requireWorkspaceMember,
 } from "@/lib/team-workspaces.server";
-import { getTeamPerspective, isTeamPerspectiveId } from "@/lib/team-perspectives";
+import { getTeamPerspective, normalizeTeamPerspectiveId } from "@/lib/team-perspectives";
 
 const encoder = new TextEncoder();
 const AGENT_SYSTEM = [
@@ -237,12 +237,13 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
           if (!validation.ok) return Response.json({ error: validation.error }, { status: 400 });
           const input = validation.value;
           const requestedPerspectiveId = body["perspectiveId"];
-          if (requestedPerspectiveId !== undefined && !isTeamPerspectiveId(requestedPerspectiveId))
+          const normalizedPerspectiveId = normalizeTeamPerspectiveId(requestedPerspectiveId);
+          if (requestedPerspectiveId !== undefined && !normalizedPerspectiveId)
             return Response.json(
               { error: "Choose a valid company role perspective." },
               { status: 400 },
             );
-          const perspective = getTeamPerspective(requestedPerspectiveId);
+          const perspective = getTeamPerspective(normalizedPerspectiveId);
           const key = await loadUserKey(identity.id);
           if (!key)
             return Response.json(

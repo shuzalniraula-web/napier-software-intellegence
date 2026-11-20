@@ -19,7 +19,7 @@ import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
 import { WorkspaceVirtualCoding } from "@/components/team/WorkspaceVirtualCoding";
 import {
   getTeamPerspective,
-  isTeamPerspectiveId,
+  normalizeTeamPerspectiveId,
   TEAM_PERSPECTIVES,
   type TeamPerspectiveId,
 } from "@/lib/team-perspectives";
@@ -121,8 +121,7 @@ function TeamWorkspaceDashboardPage() {
     setPerspectiveLoaded(false);
     try {
       const stored = localStorage.getItem(`nykst.team.perspective.v1:${workspaceId}`);
-      if (isTeamPerspectiveId(stored)) setPerspectiveId(stored);
-      else setPerspectiveId("cto");
+      setPerspectiveId(normalizeTeamPerspectiveId(stored) ?? "cto");
     } catch {
       setPerspectiveId("cto");
     }
