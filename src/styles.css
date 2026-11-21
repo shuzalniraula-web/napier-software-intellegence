@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Nykst design system — matte titanium, deep-tech, tactile dark interface.
+ * Nykst design system — normal dark slate interface with a clear green signal.
  * Keep the canvas quiet: the content, evidence, and graph carry the signal.
  */
 
@@ -44,59 +44,59 @@
   --color-node-service: var(--node-service);
   --color-node-module: var(--node-module);
   --color-node-file: var(--node-file);
-  --font-sans: "Avenir Next", "Inter", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
   --radius: 1rem;
 
-  --background: #eaf1f8;
-  --foreground: #12233d;
+  --background: oklch(0.145 0.02 262);
+  --foreground: oklch(0.97 0.002 250);
 
-  --surface: #f8fbff;
-  --surface-2: #e2ecf6;
+  --surface: oklch(0.185 0.022 262);
+  --surface-2: oklch(0.225 0.024 262);
 
-  --card: rgb(255 255 255 / 0.96);
-  --card-foreground: #12233d;
-  --popover: rgb(255 255 255 / 0.99);
-  --popover-foreground: #12233d;
+  --card: oklch(0.185 0.022 262);
+  --card-foreground: oklch(0.97 0.002 250);
+  --popover: oklch(0.2 0.024 262);
+  --popover-foreground: oklch(0.97 0.002 250);
 
-  --primary: #2563eb;
-  --primary-foreground: #ffffff;
-  --primary-glow: #60a5fa;
+  --primary: oklch(0.8 0.17 158);
+  --primary-foreground: oklch(0.13 0.02 250);
+  --primary-glow: oklch(0.86 0.15 160);
 
-  --secondary: #eaf2ff;
-  --secondary-foreground: #18366d;
+  --secondary: oklch(0.235 0.024 262);
+  --secondary-foreground: oklch(0.95 0.002 250);
 
-  --muted: #e5edf6;
-  --muted-foreground: #526781;
+  --muted: oklch(0.235 0.024 262);
+  --muted-foreground: oklch(0.72 0.02 258);
 
-  --accent: #4f46e5;
-  --accent-foreground: #ffffff;
+  --accent: oklch(0.75 0.14 275);
+  --accent-foreground: oklch(0.13 0.02 250);
 
-  --destructive: #dc5a68;
-  --destructive-foreground: #ffffff;
+  --destructive: oklch(0.65 0.2 22);
+  --destructive-foreground: oklch(0.97 0.005 250);
 
-  --border: #c6d5e5;
-  --input: #b6c8dc;
-  --ring: rgb(37 99 235 / 0.45);
-  --grid: rgb(37 99 235 / 0.1);
+  --border: oklch(0.31 0.026 262);
+  --input: oklch(0.34 0.028 262);
+  --ring: oklch(0.86 0.15 160);
+  --grid: oklch(0.24 0.02 262);
 
-  --node-domain: #2563eb;
-  --node-capability: #0ea5e9;
-  --node-service: #4f46e5;
-  --node-module: #7c3aed;
-  --node-file: #0f766e;
+  --node-domain: oklch(0.82 0.14 185);
+  --node-capability: oklch(0.78 0.14 230);
+  --node-service: oklch(0.76 0.14 275);
+  --node-module: oklch(0.81 0.14 325);
+  --node-file: oklch(0.84 0.13 90);
 
   --gradient-hero: radial-gradient(
     ellipse 80% 60% at 50% -10%,
-    rgb(37 99 235 / 0.13),
+    color-mix(in oklab, var(--primary) 22%, transparent),
     transparent 70%
   );
-  --shadow-glow: 0 18px 44px -20px rgb(37 99 235 / 0.36);
-  --shadow-panel: 0 24px 60px -24px rgb(36 65 105 / 0.24), 0 0 1px 1px rgb(29 78 216 / 0.1);
-  --shadow-card-3d: 0 18px 38px -18px rgb(36 65 105 / 0.22), inset 0 1px 0 0 rgb(255 255 255 / 0.95);
+  --shadow-glow: 0 0 50px -10px color-mix(in oklab, var(--primary) 35%, transparent);
+  --shadow-panel: 0 30px 70px -20px oklch(0 0 0 / 0.8), 0 0 1px 1px oklch(1 0 0 / 0.08);
+  --shadow-card-3d: 0 20px 40px -15px rgb(0 0 0 / 0.6), inset 0 1px 0 0 rgb(255 255 255 / 0.1);
 }
 
 @layer base {
@@ -105,13 +105,13 @@
   }
 
   html {
-    color-scheme: light;
+    color-scheme: dark;
     scroll-behavior: smooth;
   }
 
   body {
     background-color: var(--color-background);
-    background-image: radial-gradient(ellipse 80% 60% at 50% -12%, rgb(96 165 250 / 0.2), transparent 72%), radial-gradient(circle at 88% 36%, rgb(129 140 248 / 0.12), transparent 34%), linear-gradient(145deg, #f3f8fd 0%, #eaf1f8 48%, #e4edf7 100%);
+    background-image: none;
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -136,33 +136,31 @@
     pointer-events: none;
     content: "";
     opacity: 0.18;
-    background: repeating-radial-gradient(circle at 88% 16%, transparent 0 90px, rgb(37 99 235 / 0.06) 91px 92px, transparent 93px 184px);
+    background: repeating-radial-gradient(
+      circle at 88% 16%,
+      transparent 0 90px,
+      color-mix(in oklab, var(--primary) 6%, transparent) 91px 92px,
+      transparent 93px 184px
+    );
     mask-image: radial-gradient(ellipse 42% 52% at 88% 16%, black, transparent 100%);
   }
 
   ::selection {
-    background: rgb(37 99 235 / 0.16);
+    background: color-mix(in oklab, var(--primary) 35%, transparent);
     color: var(--foreground);
   }
-
-  /* Status colors stay readable on the light company UI. */
-  .text-emerald-300,
-  .text-emerald-400 { color: #047857 !important; }
-  .text-blue-300,
-  .text-blue-400 { color: #1d4ed8 !important; }
-  .text-violet-200,
-  .text-violet-300 { color: #6d28d9 !important; }
-  .text-rose-200,
-  .text-rose-300 { color: #be123c !important; }
-  .text-amber-200,
-  .text-amber-300 { color: #a16207 !important; }
 
   button,
   a,
   input,
   textarea,
   select {
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+    transition:
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 160ms ease,
+      background-color 160ms ease,
+      color 160ms ease,
+      box-shadow 160ms ease;
   }
 
   button:active,
@@ -180,42 +178,46 @@
   }
 }
 
-/* The graph is a focused dark workspace inside the otherwise light SaaS UI. */
+/* The graph stays a focused dark workspace inside the normal Nykst interface. */
 .graph-shell {
-  --background: #071b33;
-  --foreground: #edf5ff;
-  --surface: #102b4c;
-  --surface-2: #16385f;
-  --card: rgb(16 43 76 / 0.94);
-  --card-foreground: #edf5ff;
-  --popover: #0c2341;
-  --popover-foreground: #edf5ff;
-  --primary: #4d9cff;
-  --primary-foreground: #061a31;
-  --primary-glow: #86c5ff;
-  --secondary: #173b66;
-  --secondary-foreground: #e2efff;
-  --muted: #153454;
-  --muted-foreground: #9fb7d1;
-  --accent: #79b9ff;
-  --accent-foreground: #071b33;
-  --destructive: #ff7485;
-  --destructive-foreground: #fff;
-  --border: #2a4b70;
-  --input: #35597e;
-  --ring: rgb(77 156 255 / 0.65);
-  --grid: rgb(125 184 238 / 0.13);
-  --node-domain: #4d9cff;
-  --node-capability: #56c7f5;
-  --node-service: #7f8dff;
-  --node-module: #b09bff;
-  --node-file: #8bd7d4;
+  --background: oklch(0.13 0.01 250);
+  --foreground: oklch(0.97 0.002 250);
+  --surface: oklch(0.17 0.012 252);
+  --surface-2: oklch(0.21 0.015 252);
+  --card: oklch(0.17 0.012 252 / 0.94);
+  --card-foreground: oklch(0.97 0.002 250);
+  --popover: oklch(0.17 0.012 252 / 0.95);
+  --popover-foreground: oklch(0.97 0.002 250);
+  --primary: oklch(0.82 0.14 185);
+  --primary-foreground: oklch(0.13 0.02 250);
+  --primary-glow: oklch(0.88 0.12 175);
+  --secondary: oklch(0.22 0.015 252);
+  --secondary-foreground: oklch(0.95 0.002 250);
+  --muted: oklch(0.22 0.015 252);
+  --muted-foreground: oklch(0.65 0.012 250);
+  --accent: oklch(0.75 0.14 275);
+  --accent-foreground: oklch(0.13 0.02 250);
+  --destructive: oklch(0.65 0.2 22);
+  --destructive-foreground: oklch(0.97 0.005 250);
+  --border: oklch(0.27 0.015 252);
+  --input: oklch(0.27 0.015 252);
+  --ring: oklch(0.82 0.14 185);
+  --grid: oklch(0.22 0.015 252);
+  --node-domain: oklch(0.82 0.14 185);
+  --node-capability: oklch(0.78 0.14 230);
+  --node-service: oklch(0.76 0.14 275);
+  --node-module: oklch(0.81 0.14 325);
+  --node-file: oklch(0.84 0.13 90);
   position: relative;
   isolation: isolate;
   background-color: var(--background);
   background-image:
-    radial-gradient(ellipse 72% 56% at 50% 44%, rgb(38 103 179 / 0.2), transparent 72%),
-    linear-gradient(135deg, rgb(5 22 43 / 0.96), rgb(9 35 66 / 0.98));
+    radial-gradient(
+      ellipse 72% 56% at 50% 44%,
+      color-mix(in oklab, var(--primary) 20%, transparent),
+      transparent 72%
+    ),
+    linear-gradient(135deg, oklch(0.11 0.01 250 / 0.96), oklch(0.15 0.015 252 / 0.98));
 }
 
 .graph-shell::before {
@@ -226,8 +228,8 @@
   content: "";
   opacity: 0.7;
   background-image:
-    linear-gradient(rgb(143 198 255 / 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(143 198 255 / 0.055) 1px, transparent 1px);
+    linear-gradient(color-mix(in oklab, var(--primary) 8%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--primary) 8%, transparent) 1px, transparent 1px);
   background-size: 72px 72px;
   mask-image: radial-gradient(ellipse 84% 74% at 50% 42%, black, transparent 100%);
 }
@@ -279,14 +281,20 @@
   box-shadow: var(--shadow-card-3d);
   backdrop-filter: blur(20px);
   transform: perspective(1000px) rotateX(0deg) rotateY(0deg) translateZ(0);
-  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.4s ease;
+  transition:
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.4s ease;
 }
 
 @utility card-3d-hover {
   &:hover {
     transform: perspective(1000px) rotateX(2deg) rotateY(-2deg) translateZ(8px);
-    box-shadow: 0 28px 52px -18px rgb(36 65 105 / 0.3), 0 0 24px -8px rgb(37 99 235 / 0.2), inset 0 1px 0 0 rgb(255 255 255 / 0.9);
-    border-color: rgb(37 99 235 / 0.42);
+    box-shadow:
+      0 28px 52px -18px rgb(0 0 0 / 0.55),
+      0 0 24px -8px color-mix(in oklab, var(--primary) 25%, transparent),
+      inset 0 1px 0 0 rgb(255 255 255 / 0.1);
+    border-color: color-mix(in oklab, var(--primary) 42%, transparent);
   }
 }
 
