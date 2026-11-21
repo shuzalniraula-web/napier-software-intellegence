@@ -5,8 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Nykst design system — Apple-level ultra-premium dark aesthetic.
- * All colors are oklch semantic tokens.
+ * Nykst design system — matte titanium, deep-tech, tactile dark interface.
+ * Keep the canvas quiet: the content, evidence, and graph carry the signal.
  */
 
 @theme inline {
@@ -44,59 +44,59 @@
   --color-node-service: var(--node-service);
   --color-node-module: var(--node-module);
   --color-node-file: var(--node-file);
-  --font-sans: "Inter", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Avenir Next", "Inter", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
   --radius: 1rem;
 
-  --background: oklch(0.13 0.01 250);
-  --foreground: oklch(0.97 0.002 250);
+  --background: #0b0b0c;
+  --foreground: #f2f2f3;
 
-  --surface: oklch(0.17 0.012 252);
-  --surface-2: oklch(0.21 0.015 252);
+  --surface: #151517;
+  --surface-2: #1b1b1e;
 
-  --card: oklch(0.17 0.012 252 / 0.85);
-  --card-foreground: oklch(0.97 0.002 250);
-  --popover: oklch(0.17 0.012 252 / 0.95);
-  --popover-foreground: oklch(0.97 0.002 250);
+  --card: rgb(21 21 23 / 0.88);
+  --card-foreground: #f2f2f3;
+  --popover: rgb(21 21 23 / 0.96);
+  --popover-foreground: #f2f2f3;
 
-  --primary: oklch(0.82 0.14 185);
-  --primary-foreground: oklch(0.13 0.02 250);
-  --primary-glow: oklch(0.88 0.12 175);
+  --primary: #f2f2f3;
+  --primary-foreground: #0b0b0c;
+  --primary-glow: #ffffff;
 
-  --secondary: oklch(0.22 0.015 252);
-  --secondary-foreground: oklch(0.95 0.002 250);
+  --secondary: #202023;
+  --secondary-foreground: #f2f2f3;
 
-  --muted: oklch(0.22 0.015 252);
-  --muted-foreground: oklch(0.65 0.012 250);
+  --muted: #202023;
+  --muted-foreground: #8e8e93;
 
-  --accent: oklch(0.75 0.14 275);
-  --accent-foreground: oklch(0.13 0.02 250);
+  --accent: #b9b9bd;
+  --accent-foreground: #0b0b0c;
 
-  --destructive: oklch(0.65 0.2 22);
-  --destructive-foreground: oklch(0.97 0.005 250);
+  --destructive: #c47e7e;
+  --destructive-foreground: #f2f2f3;
 
-  --border: oklch(0.27 0.015 252);
-  --input: oklch(0.27 0.015 252);
-  --ring: oklch(0.82 0.14 185);
-  --grid: oklch(0.22 0.015 252);
+  --border: rgb(255 255 255 / 0.11);
+  --input: rgb(255 255 255 / 0.14);
+  --ring: rgb(242 242 243 / 0.72);
+  --grid: rgb(255 255 255 / 0.08);
 
-  --node-domain: oklch(0.82 0.14 185);
-  --node-capability: oklch(0.78 0.14 230);
-  --node-service: oklch(0.76 0.14 275);
-  --node-module: oklch(0.81 0.14 325);
-  --node-file: oklch(0.84 0.13 90);
+  --node-domain: #f2f2f3;
+  --node-capability: #c7c7cb;
+  --node-service: #a8a8ad;
+  --node-module: #8e8e93;
+  --node-file: #dedee1;
 
   --gradient-hero: radial-gradient(
     ellipse 80% 60% at 50% -10%,
-    color-mix(in oklab, var(--primary) 22%, transparent),
+    rgb(255 255 255 / 0.08),
     transparent 70%
   );
-  --shadow-glow: 0 0 50px -10px color-mix(in oklab, var(--primary) 35%, transparent);
-  --shadow-panel: 0 30px 70px -20px oklch(0 0 0 / 0.8), 0 0 1px 1px oklch(1 0 0 / 0.08);
-  --shadow-card-3d: 0 20px 40px -15px rgba(0, 0, 0, 0.6), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+  --shadow-glow: 0 0 50px -14px rgb(255 255 255 / 0.22);
+  --shadow-panel: 0 30px 70px -20px rgb(0 0 0 / 0.8), 0 0 1px 1px rgb(255 255 255 / 0.08);
+  --shadow-card-3d: 0 20px 40px -15px rgb(0 0 0 / 0.6), inset 0 1px 0 0 rgb(255 255 255 / 0.16);
 }
 
 @layer base {
@@ -115,6 +115,44 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  body::before {
+    position: fixed;
+    z-index: 100;
+    inset: 0;
+    pointer-events: none;
+    content: "";
+    opacity: 0.03;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.9'/%3E%3C/svg%3E");
+    mix-blend-mode: soft-light;
+  }
+
+  ::selection {
+    background: rgb(242 242 243 / 0.18);
+    color: var(--foreground);
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+  }
+
+  button:active,
+  a:active {
+    transform: scale(0.985);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 1px solid var(--ring);
+    outline-offset: 3px;
   }
 }
 
@@ -149,8 +187,8 @@
 @utility card-3d-hover {
   &:hover {
     transform: perspective(1000px) rotateX(2deg) rotateY(-2deg) translateZ(8px);
-    box-shadow: 0 35px 60px -15px rgba(0, 0, 0, 0.7), 0 0 20px -5px color-mix(in oklab, var(--primary) 25%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
-    border-color: color-mix(in oklab, var(--primary) 40%, var(--border));
+    box-shadow: 0 35px 60px -15px rgb(0 0 0 / 0.7), 0 0 20px -5px rgb(255 255 255 / 0.12), inset 0 1px 0 0 rgb(255 255 255 / 0.2);
+    border-color: rgb(242 242 243 / 0.4);
   }
 }
 

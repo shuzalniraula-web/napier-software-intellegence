@@ -67,7 +67,7 @@ export function ConnectionProgress({
             <p className="text-primary text-[10px] font-semibold tracking-[0.3em] uppercase">
               {complete ? "System map ready" : "Repository connected"}
             </p>
-            <h2 className="mt-2 text-xl font-semibold tracking-tight">NYKST IS MAPPING YOUR SYSTEM</h2>
+            <h2 className="mt-2 text-xl font-semibold tracking-tight">Nykst IS MAPPING YOUR SYSTEM</h2>
             <p className="text-muted-foreground mt-2 max-w-sm text-xs leading-relaxed">
               {complete
                 ? "The evidence is indexed. Your software map is ready to explore."

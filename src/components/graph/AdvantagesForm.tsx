@@ -132,7 +132,7 @@ export function AdvantagesForm({ onClose }: { onClose: () => void }) {
             </h2>
             <p className="text-muted-foreground mx-auto max-w-md text-sm leading-relaxed">
               Your insights have been securely recorded. We have locked in your priority access for
-              NYKST.
+              Nykst.
             </p>
             <button
               onClick={onClose}
