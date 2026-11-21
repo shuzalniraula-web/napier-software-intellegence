@@ -191,6 +191,13 @@ export type GithubFileEvidence = {
   path: string;
   content?: string;
   sha?: string;
+  legacyVersions: Array<{
+    sha: string;
+    date: string;
+    author: string;
+    message: string;
+    content: string;
+  }>;
   imports: Array<{ target: string; line: number; resolved: boolean }>;
   dependents: Array<{ path: string; line: number; commitSha: string }>;
   commits: Array<Record<string, unknown>>;
@@ -271,6 +278,30 @@ export async function githubFileEvidence(
       }
     }),
   );
+  const legacyVersions = (await Promise.all(
+    commits.slice(0, 8).map(async (commit) => {
+      const sha = typeof commit["sha"] === "string" ? commit["sha"] : "";
+      if (!sha) return null;
+      try {
+        const historical = await githubContent(token, owner, repo, path, sha);
+        const historicalContent =
+          historical.encoding === "base64" && historical.content
+            ? Buffer.from(historical.content.replace(/\n/g, ""), "base64").toString("utf8")
+            : historical.content ?? "";
+        const commitInfo = (commit["commit"] ?? {}) as Record<string, unknown>;
+        const authorInfo = (commitInfo["author"] ?? {}) as Record<string, unknown>;
+        return {
+          sha,
+          date: String(authorInfo["date"] ?? ""),
+          author: String(authorInfo["name"] ?? ""),
+          message: String(commitInfo["message"] ?? ""),
+          content: historicalContent.slice(0, 100_000),
+        };
+      } catch {
+        return null;
+      }
+    }),
+  )).filter((version): version is NonNullable<typeof version> => Boolean(version));
   const coChangeCounts = new Map<string, number>();
   for (const detail of commitDetails) {
     for (const changed of detail.files) {
@@ -364,11 +395,21 @@ export async function githubFileEvidence(
     path,
     content,
     sha: file.sha,
+    legacyVersions,
     imports,
     dependents: [
       ...new Map(dependents.map((item) => [`${item.path}:${item.commitSha}`, item])).values(),
     ],
-    commits: commits.slice(0, 40),
+    commits: commits.slice(0, 40).map((commit) => {
+      const commitInfo = (commit["commit"] ?? {}) as Record<string, unknown>;
+      const authorInfo = (commitInfo["author"] ?? {}) as Record<string, unknown>;
+      return {
+        sha: typeof commit["sha"] === "string" ? commit["sha"] : "",
+        message: String(commitInfo["message"] ?? ""),
+        author: String(authorInfo["name"] ?? ""),
+        date: String(authorInfo["date"] ?? ""),
+      };
+    }),
     pullRequests,
     coChange: [...coChangeCounts.entries()]
       .sort((a, b) => b[1] - a[1])
