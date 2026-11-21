@@ -4,16 +4,42 @@ import type { GraphNode } from "@/lib/graph-data";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import { cn } from "@/lib/utils";
 import { askNykstAi, openApiSettings } from "@/lib/ai-client";
-import { Code, Layers, GitBranch, History, Brain, Send, Sparkles, X, Search, ShieldAlert, Archive, Clock3, Copy, ExternalLink } from "lucide-react";
+import {
+  Code,
+  Layers,
+  GitBranch,
+  History,
+  Brain,
+  Send,
+  Sparkles,
+  X,
+  Search,
+  ShieldAlert,
+  Archive,
+  Clock3,
+  Copy,
+  ExternalLink,
+} from "lucide-react";
 import { ArchitecturePanel, ImpactPanel } from "./AnalysisPanels";
 
 type TabId = "code" | "architecture" | "dependencies" | "history" | "memory";
-type Props = { node: GraphNode | null; open: boolean; onClose: () => void; repositorySnapshot?: RepositorySnapshot };
+type Props = {
+  node: GraphNode | null;
+  open: boolean;
+  onClose: () => void;
+  repositorySnapshot?: RepositorySnapshot;
+};
 type Evidence = {
   path: string;
   content?: string;
   sha?: string;
-  legacyVersions: Array<{ sha: string; date: string; author: string; message: string; content: string }>;
+  legacyVersions: Array<{
+    sha: string;
+    date: string;
+    author: string;
+    message: string;
+    content: string;
+  }>;
   imports: Array<{ target: string; line: number; resolved: boolean }>;
   dependents: Array<{ path: string; line: number; commitSha: string }>;
   commits: Array<Record<string, unknown>>;
@@ -27,13 +53,28 @@ function text(record: Record<string, unknown>, key: string) {
   return typeof item === "string" || typeof item === "number" ? String(item) : "";
 }
 function unavailable(message: string) {
-  return <p className="rounded-lg border border-dashed border-border p-4 text-xs leading-relaxed text-muted-foreground">{message}</p>;
+  return (
+    <p className="rounded-lg border border-dashed border-border p-4 text-xs leading-relaxed text-muted-foreground">
+      {message}
+    </p>
+  );
 }
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
-  return <section className="space-y-3 rounded-xl border border-border bg-surface p-4"><span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-primary">{title}</span>{children}</section>;
+  return (
+    <section className="space-y-3 rounded-xl border border-border bg-surface p-4">
+      <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-primary">
+        {title}
+      </span>
+      {children}
+    </section>
+  );
 }
 function lines(content: string, pattern: RegExp) {
-  return content.split("\n").map((line, index) => pattern.test(line) ? `${index + 1}: ${line.trim()}` : "").filter(Boolean).slice(0, 30);
+  return content
+    .split("\n")
+    .map((line, index) => (pattern.test(line) ? `${index + 1}: ${line.trim()}` : ""))
+    .filter(Boolean)
+    .slice(0, 30);
 }
 function dependencyHops(snapshot: RepositorySnapshot, target: string) {
   const reverse = new Map<string, string[]>();
@@ -82,10 +123,13 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
     setLoadingEvidence(true);
     setEvidence(null);
     setLegacySha(null);
-    fetch(`/api/integrations/github/file-evidence?owner=${encodeURIComponent(owner!)}&repo=${encodeURIComponent(repo!)}&path=${encodeURIComponent(filePath)}&branch=${encodeURIComponent(repositorySnapshot?.repository?.default_branch ?? "main")}`)
+    fetch(
+      `/api/integrations/github/file-evidence?owner=${encodeURIComponent(owner!)}&repo=${encodeURIComponent(repo!)}&path=${encodeURIComponent(filePath)}&branch=${encodeURIComponent(repositorySnapshot?.repository?.default_branch ?? "main")}`,
+    )
       .then(async (response) => {
         const payload = (await response.json()) as { evidence?: Evidence; error?: string };
-        if (!response.ok || !payload.evidence) throw new Error(payload.error ?? "Could not load GitHub file evidence.");
+        if (!response.ok || !payload.evidence)
+          throw new Error(payload.error ?? "Could not load GitHub file evidence.");
         setEvidence(payload.evidence);
       })
       .catch(() => setEvidence(null))
@@ -97,13 +141,16 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
     if (open && repositorySnapshot?.analysis?.files) setTab("dependencies");
   }, [open, node?.id, repositorySnapshot?.analysis?.files]);
 
-  const tabs = useMemo(() => [
-    { id: "code" as const, label: "1. Code Analysis", icon: Code },
-    { id: "architecture" as const, label: "2. Architecture", icon: Layers },
-    { id: "dependencies" as const, label: "3. Impact", icon: GitBranch },
-    { id: "history" as const, label: "4. History", icon: History },
-    { id: "memory" as const, label: "5. Memory", icon: Brain },
-  ], []);
+  const tabs = useMemo(
+    () => [
+      { id: "code" as const, label: "1. Code Analysis", icon: Code },
+      { id: "architecture" as const, label: "2. Architecture", icon: Layers },
+      { id: "dependencies" as const, label: "3. Impact", icon: GitBranch },
+      { id: "history" as const, label: "4. History", icon: History },
+      { id: "memory" as const, label: "5. Memory", icon: Brain },
+    ],
+    [],
+  );
 
   if (!node) return null;
 
@@ -113,99 +160,662 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
     if (!question || asking) return;
     setAsking(true);
     setAnswer("Retrieving evidence from GitHub…");
-    const context = JSON.stringify({ repository: repositorySnapshot?.repository, selectedNode: node, fileEvidence: evidence, snapshot: repositorySnapshot });
-    const result = await askNykstAi(`${question}\n\nAnswer only from retrieved evidence. Cite a file path, commit SHA, or PR number for every material claim. If the evidence is missing, say so plainly. Do not infer runtime facts.`, context);
+    const context = JSON.stringify({
+      repository: repositorySnapshot?.repository,
+      selectedNode: node,
+      fileEvidence: evidence,
+      snapshot: repositorySnapshot,
+    });
+    const result = await askNykstAi(
+      `${question}\n\nAnswer only from retrieved evidence. Cite a file path, commit SHA, or PR number for every material claim. If the evidence is missing, say so plainly. Do not infer runtime facts.`,
+      context,
+    );
     setAnswer(result.ok ? result.answer : result.error);
     if (!result.ok && result.needsKey) openApiSettings();
     setAsking(false);
   };
 
   const renderCode = () => {
-    if (!repositorySnapshot) return unavailable("Connect GitHub to replace this dossier with authenticated repository evidence.");
+    if (!repositorySnapshot)
+      return unavailable(
+        "Connect GitHub to replace this dossier with authenticated repository evidence.",
+      );
     const content = evidence?.content ?? "";
-    const packageFiles = (repositorySnapshot.files ?? []).filter((file) => /(^|\/)(package\.json|vite\.config\.|tsconfig\.json|\.env|Dockerfile|Makefile)/i.test(file.path ?? ""));
-    return <div className="space-y-4">
-      <Card title="Preview"><p className="text-xs text-muted-foreground">{filePath || "Select a file node to preview its GitHub content."}</p>{loadingEvidence ? unavailable("Loading the selected file from GitHub…") : content ? <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-card p-3 text-[11px] font-mono">{content}</pre> : unavailable("No file content was returned by GitHub.")}</Card>
-      <div className="grid gap-3 sm:grid-cols-2"><Card title="Export"><p className="text-xs text-muted-foreground">SHA: <span className="font-mono text-foreground">{evidence?.sha ?? "Unavailable"}</span></p><a href={repositorySnapshot.repository?.html_url ? `${repositorySnapshot.repository.html_url}/blob/${repositorySnapshot.repository.default_branch ?? "main"}/${filePath}` : undefined} target="_blank" rel="noreferrer" className="text-xs text-primary underline">Open exact file on GitHub</a></Card><Card title="Import"><div className="space-y-1 text-xs font-mono">{(evidence?.imports ?? []).slice(0, 20).map((item, index) => <div key={`${item.target}-${index}`}>L{item.line} · {item.target} <span className={item.resolved ? "text-emerald-400" : "text-primary"}>{item.resolved ? "RESOLVED" : "UNRESOLVED"}</span></div>)}{!evidence?.imports.length && <span className="text-muted-foreground">No imports extracted.</span>}</div></Card></div>
-      <Card title="Environment and services"><div className="flex flex-wrap gap-2 text-xs font-mono">{packageFiles.map((file) => <button key={file.path} onClick={() => setSelectedPath(file.path ?? null)} className="rounded border border-border px-2 py-1 hover:border-primary">{file.path}</button>)}</div>{!packageFiles.length && unavailable("No package or configuration files were included in the current tree.")}</Card>
-      <Card title="Risk"><p className="text-xs leading-relaxed">Observed risk is limited to the retrieved evidence: {evidence?.blindSpots.length ? `${evidence.blindSpots.length} blind spot(s) were detected.` : "no blind spot was detected by the bounded parser."} This is not a runtime risk score.</p></Card>
-    </div>;
+    const packageFiles = (repositorySnapshot.files ?? []).filter((file) =>
+      /(^|\/)(package\.json|vite\.config\.|tsconfig\.json|\.env|Dockerfile|Makefile)/i.test(
+        file.path ?? "",
+      ),
+    );
+    return (
+      <div className="space-y-4">
+        <Card title="Preview">
+          <p className="text-xs text-muted-foreground">
+            {filePath || "Select a file node to preview its GitHub content."}
+          </p>
+          {loadingEvidence ? (
+            unavailable("Loading the selected file from GitHub…")
+          ) : content ? (
+            <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-card p-3 text-[11px] font-mono">
+              {content}
+            </pre>
+          ) : (
+            unavailable("No file content was returned by GitHub.")
+          )}
+        </Card>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Card title="Export">
+            <p className="text-xs text-muted-foreground">
+              SHA:{" "}
+              <span className="font-mono text-foreground">{evidence?.sha ?? "Unavailable"}</span>
+            </p>
+            <a
+              href={
+                repositorySnapshot.repository?.html_url
+                  ? `${repositorySnapshot.repository.html_url}/blob/${repositorySnapshot.repository.default_branch ?? "main"}/${filePath}`
+                  : undefined
+              }
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs text-primary underline"
+            >
+              Open exact file on GitHub
+            </a>
+          </Card>
+          <Card title="Import">
+            <div className="space-y-1 text-xs font-mono">
+              {(evidence?.imports ?? []).slice(0, 20).map((item, index) => (
+                <div key={`${item.target}-${index}`}>
+                  L{item.line} · {item.target}{" "}
+                  <span className={item.resolved ? "text-emerald-400" : "text-primary"}>
+                    {item.resolved ? "RESOLVED" : "UNRESOLVED"}
+                  </span>
+                </div>
+              ))}
+              {!evidence?.imports.length && (
+                <span className="text-muted-foreground">No imports extracted.</span>
+              )}
+            </div>
+          </Card>
+        </div>
+        <Card title="Environment and services">
+          <div className="flex flex-wrap gap-2 text-xs font-mono">
+            {packageFiles.map((file) => (
+              <button
+                key={file.path}
+                onClick={() => setSelectedPath(file.path ?? null)}
+                className="rounded border border-border px-2 py-1 hover:border-primary"
+              >
+                {file.path}
+              </button>
+            ))}
+          </div>
+          {!packageFiles.length &&
+            unavailable("No package or configuration files were included in the current tree.")}
+        </Card>
+        <Card title="Risk">
+          <p className="text-xs leading-relaxed">
+            Observed risk is limited to the retrieved evidence:{" "}
+            {evidence?.blindSpots.length
+              ? `${evidence.blindSpots.length} blind spot(s) were detected.`
+              : "no blind spot was detected by the bounded parser."}{" "}
+            This is not a runtime risk score.
+          </p>
+        </Card>
+      </div>
+    );
   };
 
   const analyzed = Boolean(repositorySnapshot?.analysis?.files);
 
   const renderArchitecture = () => {
-    if (!repositorySnapshot) return unavailable("Architecture is unavailable until GitHub is connected.");
-    if (analyzed) return <ArchitecturePanel snapshot={repositorySnapshot} />;
+    if (!repositorySnapshot)
+      return unavailable("Architecture is unavailable until GitHub is connected.");
+    if (analyzed)
+      return (
+        <ArchitecturePanel
+          snapshot={repositorySnapshot}
+          onNavigate={(path) => {
+            setSelectedPath(path);
+            setTab("code");
+          }}
+        />
+      );
     const files = repositorySnapshot.files ?? [];
-    const folders = [...new Set(files.map((file) => file.path?.split("/").slice(0, -1).join("/")).filter(Boolean))].slice(0, 80) as string[];
-    const entries = files.filter((file) => /(^|\/)(main|index|server|app)\.(tsx?|jsx?|py|go)$/.test(file.path ?? ""));
-    return <div className="space-y-4"><Card title="Stack"><div className="grid grid-cols-2 gap-3 text-xs font-mono"><div>Language signals <strong>{[...new Set(files.map((file) => file.path?.split(".").pop()).filter(Boolean))].join(", ") || "Unavailable"}</strong></div><div>Build / validation <strong>{repositorySnapshot.validation_profile?.commands?.join(", ") || "Unavailable"}</strong></div><div>Package manager <strong>{repositorySnapshot.validation_profile?.package_manager ?? "Unavailable"}</strong></div><div>Key libraries <strong>{repositorySnapshot.validation_profile?.key_libraries?.join(", ") || "Unavailable"}</strong></div><div>Config files <strong>{files.filter((file) => /config|\.env|Dockerfile|Makefile/i.test(file.path ?? "")).length}</strong></div></div></Card><Card title="Module map"><div className="space-y-1 text-xs">{folders.map((folder) => <button key={folder} onClick={() => setSelectedPath(folder)} className="block w-full rounded px-2 py-1 text-left hover:bg-secondary"><span className="font-mono">{folder}</span> <span className="text-muted-foreground">· {files.filter((file) => file.path?.startsWith(`${folder}/`)).length} files · responsibility inferred from folder name</span></button>)}{!folders.length && unavailable("No folder map available.")}</div></Card><Card title="Entry points"><div className="flex flex-wrap gap-2 text-xs font-mono">{entries.map((file) => <button key={file.path} onClick={() => setSelectedPath(file.path ?? null)} className="rounded border border-border px-2 py-1 hover:border-primary">{file.path}</button>)}{!entries.length && <span className="text-muted-foreground">No conventional entry point was identified.</span>}</div></Card><Card title="Dependency direction"><div className="space-y-1 text-xs font-mono">{(repositorySnapshot.dependency_graph?.edges ?? []).filter((edge) => edge.kind === "internal").slice(0, 80).map((edge, index) => <div key={`${edge.from}-${edge.to}-${index}`}>{edge.from} → {edge.to}</div>)}{!(repositorySnapshot.dependency_graph?.edges ?? []).some((edge) => edge.kind === "internal") && <span className="text-muted-foreground">No internal dependency direction was captured.</span>}</div></Card></div>;
+    const folders = [
+      ...new Set(files.map((file) => file.path?.split("/").slice(0, -1).join("/")).filter(Boolean)),
+    ].slice(0, 80) as string[];
+    const entries = files.filter((file) =>
+      /(^|\/)(main|index|server|app)\.(tsx?|jsx?|py|go)$/.test(file.path ?? ""),
+    );
+    return (
+      <div className="space-y-4">
+        <Card title="Stack">
+          <div className="grid grid-cols-2 gap-3 text-xs font-mono">
+            <div>
+              Language signals{" "}
+              <strong>
+                {[
+                  ...new Set(files.map((file) => file.path?.split(".").pop()).filter(Boolean)),
+                ].join(", ") || "Unavailable"}
+              </strong>
+            </div>
+            <div>
+              Build / validation{" "}
+              <strong>
+                {repositorySnapshot.validation_profile?.commands?.join(", ") || "Unavailable"}
+              </strong>
+            </div>
+            <div>
+              Package manager{" "}
+              <strong>
+                {repositorySnapshot.validation_profile?.package_manager ?? "Unavailable"}
+              </strong>
+            </div>
+            <div>
+              Key libraries{" "}
+              <strong>
+                {repositorySnapshot.validation_profile?.key_libraries?.join(", ") || "Unavailable"}
+              </strong>
+            </div>
+            <div>
+              Config files{" "}
+              <strong>
+                {
+                  files.filter((file) => /config|\.env|Dockerfile|Makefile/i.test(file.path ?? ""))
+                    .length
+                }
+              </strong>
+            </div>
+          </div>
+        </Card>
+        <Card title="Module map">
+          <div className="space-y-1 text-xs">
+            {folders.map((folder) => (
+              <button
+                key={folder}
+                onClick={() => setSelectedPath(folder)}
+                className="block w-full rounded px-2 py-1 text-left hover:bg-secondary"
+              >
+                <span className="font-mono">{folder}</span>{" "}
+                <span className="text-muted-foreground">
+                  · {files.filter((file) => file.path?.startsWith(`${folder}/`)).length} files ·
+                  responsibility inferred from folder name
+                </span>
+              </button>
+            ))}
+            {!folders.length && unavailable("No folder map available.")}
+          </div>
+        </Card>
+        <Card title="Entry points">
+          <div className="flex flex-wrap gap-2 text-xs font-mono">
+            {entries.map((file) => (
+              <button
+                key={file.path}
+                onClick={() => setSelectedPath(file.path ?? null)}
+                className="rounded border border-border px-2 py-1 hover:border-primary"
+              >
+                {file.path}
+              </button>
+            ))}
+            {!entries.length && (
+              <span className="text-muted-foreground">
+                No conventional entry point was identified.
+              </span>
+            )}
+          </div>
+        </Card>
+        <Card title="Dependency direction">
+          <div className="space-y-1 text-xs font-mono">
+            {(repositorySnapshot.dependency_graph?.edges ?? [])
+              .filter((edge) => edge.kind === "internal")
+              .slice(0, 80)
+              .map((edge, index) => (
+                <div key={`${edge.from}-${edge.to}-${index}`}>
+                  {edge.from} → {edge.to}
+                </div>
+              ))}
+            {!(repositorySnapshot.dependency_graph?.edges ?? []).some(
+              (edge) => edge.kind === "internal",
+            ) && (
+              <span className="text-muted-foreground">
+                No internal dependency direction was captured.
+              </span>
+            )}
+          </div>
+        </Card>
+      </div>
+    );
   };
 
   const renderDependencies = () => {
-    if (!repositorySnapshot) return unavailable("Dependencies are unavailable until GitHub is connected.");
+    if (!repositorySnapshot)
+      return unavailable("Dependencies are unavailable until GitHub is connected.");
     if (analyzed && node.analysisRef)
       return <ImpactPanel snapshot={repositorySnapshot} node={node} />;
     if (analyzed) return unavailable("This node is not part of the analyzed source tree.");
     const hops = dependencyHops(repositorySnapshot, filePath);
     const directLines = new Map((evidence?.dependents ?? []).map((item) => [item.path, item.line]));
-    return <div className="space-y-4"><Card title="Imports"><div className="space-y-1 text-xs font-mono">{(evidence?.imports ?? []).map((item, index) => <div key={`${item.target}-${index}`}>L{item.line} · {item.target} · {item.resolved ? "EXTRACTED / RESOLVED" : "EXTRACTED / UNRESOLVED"}</div>)}{!evidence?.imports.length && <span className="text-muted-foreground">No imports extracted.</span>}</div></Card><Card title="Dependents"><div className="space-y-1 text-xs font-mono">{(evidence?.dependents ?? []).slice(0, 60).map((item, index) => <button key={`${item.path}-${index}`} onClick={() => setChainTarget(item.path)} className="block w-full text-left hover:text-primary">L{item.line} · {item.path} · EXTRACTED</button>)}{!evidence?.dependents.length && <span className="text-muted-foreground">No direct importers were proven.</span>}</div></Card><Card title="Blast radius"><div className="space-y-1 text-xs font-mono">{hops.map((item) => <button key={`${item.hop}-${item.path}`} onClick={() => setChainTarget(item.path)} className="block w-full text-left hover:text-primary">Hop {item.hop} · {item.path} · line {directLines.get(item.path) ?? "unavailable"} · {item.label}</button>)}{!hops.length && <span className="text-muted-foreground">No transitive dependents were extracted from the bounded graph.</span>}</div>{chainTarget && <p className="mt-2 text-xs font-mono">Chain target: {chainTarget}</p>}</Card><Card title="Blind spots"><div className="space-y-1 text-xs">{(evidence?.blindSpots ?? []).map((item) => <p key={item}>• {item}</p>)}{!evidence?.blindSpots.length && <p>No blind spots reported by the bounded extractor.</p>}</div></Card></div>;
+    return (
+      <div className="space-y-4">
+        <Card title="Imports">
+          <div className="space-y-1 text-xs font-mono">
+            {(evidence?.imports ?? []).map((item, index) => (
+              <div key={`${item.target}-${index}`}>
+                L{item.line} · {item.target} ·{" "}
+                {item.resolved ? "EXTRACTED / RESOLVED" : "EXTRACTED / UNRESOLVED"}
+              </div>
+            ))}
+            {!evidence?.imports.length && (
+              <span className="text-muted-foreground">No imports extracted.</span>
+            )}
+          </div>
+        </Card>
+        <Card title="Dependents">
+          <div className="space-y-1 text-xs font-mono">
+            {(evidence?.dependents ?? []).slice(0, 60).map((item, index) => (
+              <button
+                key={`${item.path}-${index}`}
+                onClick={() => setChainTarget(item.path)}
+                className="block w-full text-left hover:text-primary"
+              >
+                L{item.line} · {item.path} · EXTRACTED
+              </button>
+            ))}
+            {!evidence?.dependents.length && (
+              <span className="text-muted-foreground">No direct importers were proven.</span>
+            )}
+          </div>
+        </Card>
+        <Card title="Blast radius">
+          <div className="space-y-1 text-xs font-mono">
+            {hops.map((item) => (
+              <button
+                key={`${item.hop}-${item.path}`}
+                onClick={() => setChainTarget(item.path)}
+                className="block w-full text-left hover:text-primary"
+              >
+                Hop {item.hop} · {item.path} · line {directLines.get(item.path) ?? "unavailable"} ·{" "}
+                {item.label}
+              </button>
+            ))}
+            {!hops.length && (
+              <span className="text-muted-foreground">
+                No transitive dependents were extracted from the bounded graph.
+              </span>
+            )}
+          </div>
+          {chainTarget && <p className="mt-2 text-xs font-mono">Chain target: {chainTarget}</p>}
+        </Card>
+        <Card title="Blind spots">
+          <div className="space-y-1 text-xs">
+            {(evidence?.blindSpots ?? []).map((item) => (
+              <p key={item}>• {item}</p>
+            ))}
+            {!evidence?.blindSpots.length && (
+              <p>No blind spots reported by the bounded extractor.</p>
+            )}
+          </div>
+        </Card>
+      </div>
+    );
   };
 
   const renderHistory = () => {
     const legacy = evidence?.legacyVersions ?? [];
     const selectedLegacy = legacy.find((version) => version.sha === legacySha) ?? legacy[0];
-    const reverts = (evidence?.commits ?? []).filter((commit) => /revert/i.test(text(commit, "message") || text(commit, "commit")));
-    const fixes = (evidence?.commits ?? []).filter((commit) => /fix|bug|patch/i.test(text(commit, "message")));
+    const reverts = (evidence?.commits ?? []).filter((commit) =>
+      /revert/i.test(text(commit, "message") || text(commit, "commit")),
+    );
+    const fixes = (evidence?.commits ?? []).filter((commit) =>
+      /fix|bug|patch/i.test(text(commit, "message")),
+    );
     const historyItems = [
-      { path: filePath, label: "Selected module", count: legacy.length, message: selectedLegacy?.message || "Current file with GitHub-backed historical snapshots", kind: "archive" as const },
-      ...(evidence?.coChange ?? []).slice(0, 12).map((item) => ({ path: item.path, label: "Co-change module", count: item.count, message: `Changed together in ${item.count} observed commit${item.count === 1 ? "" : "s"}`, kind: "archive" as const })),
-    ].filter((item) => item.path && item.path.toLowerCase().includes(historySearch.trim().toLowerCase()));
-    const visibleItems = historyItems.filter((item) => historyFilter === "all" || (historyFilter === "critical" && (item.path === filePath || item.count >= 3)) || (historyFilter === "archive" && item.kind === "archive"));
-    const riskCount = historyItems.filter((item) => item.path === filePath || item.count >= 3).length;
+      {
+        path: filePath,
+        label: "Selected module",
+        count: legacy.length,
+        message: selectedLegacy?.message || "Current file with GitHub-backed historical snapshots",
+        kind: "archive" as const,
+      },
+      ...(evidence?.coChange ?? []).slice(0, 12).map((item) => ({
+        path: item.path,
+        label: "Co-change module",
+        count: item.count,
+        message: `Changed together in ${item.count} observed commit${item.count === 1 ? "" : "s"}`,
+        kind: "archive" as const,
+      })),
+    ].filter(
+      (item) => item.path && item.path.toLowerCase().includes(historySearch.trim().toLowerCase()),
+    );
+    const visibleItems = historyItems.filter(
+      (item) =>
+        historyFilter === "all" ||
+        (historyFilter === "critical" && (item.path === filePath || item.count >= 3)) ||
+        (historyFilter === "archive" && item.kind === "archive"),
+    );
+    const riskCount = historyItems.filter(
+      (item) => item.path === filePath || item.count >= 3,
+    ).length;
     const age = selectedLegacy?.date ? new Date(selectedLegacy.date).getFullYear() : "—";
-    const openPath = repositorySnapshot?.repository?.html_url ? `${repositorySnapshot.repository.html_url}/blob/${selectedLegacy?.sha ?? repositorySnapshot.repository.default_branch ?? "main"}/${filePath}` : undefined;
+    const openPath = repositorySnapshot?.repository?.html_url
+      ? `${repositorySnapshot.repository.html_url}/blob/${selectedLegacy?.sha ?? repositorySnapshot.repository.default_branch ?? "main"}/${filePath}`
+      : undefined;
 
-    return <div className="space-y-5 pb-8">
-      <section className="overflow-hidden rounded-2xl border border-border bg-[linear-gradient(135deg,#151b29_0%,#10141d_60%,#191329_100%)] shadow-xl shadow-black/10">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 px-5 py-4 sm:px-6">
-          <div className="flex items-center gap-3"><div className="grid size-10 place-items-center rounded-xl border border-primary/30 bg-primary/15 text-primary"><Archive className="size-5" /></div><div><div className="text-[10px] font-mono uppercase tracking-[0.22em] text-primary/80">History / evidence vault</div><h3 className="mt-1 text-lg font-semibold tracking-tight">Legacy Code Vault</h3></div></div>
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground"><Clock3 className="size-3.5" /> GitHub commit archive · read-only</div>
-        </div>
-        <div className="grid grid-cols-2 divide-x divide-y divide-white/10 sm:grid-cols-4 sm:divide-y-0">
-          <div className="p-5"><div className="text-[10px] uppercase tracking-widest text-muted-foreground">Vaulted snapshots</div><div className="mt-2 text-2xl font-semibold">{legacy.length}</div><div className="mt-1 text-[11px] text-muted-foreground">real file versions</div></div>
-          <div className="p-5"><div className="text-[10px] uppercase tracking-widest text-muted-foreground">Critical scope</div><div className="mt-2 flex items-center gap-2 text-2xl font-semibold text-rose-300"><ShieldAlert className="size-5" />{riskCount}</div><div className="mt-1 text-[11px] text-muted-foreground">high-change modules</div></div>
-          <div className="p-5"><div className="text-[10px] uppercase tracking-widest text-muted-foreground">Fix signals</div><div className="mt-2 text-2xl font-semibold text-amber-200">{fixes.length}</div><div className="mt-1 text-[11px] text-muted-foreground">fix-like commits</div></div>
-          <div className="p-5"><div className="text-[10px] uppercase tracking-widest text-muted-foreground">Revert signals</div><div className="mt-2 text-2xl font-semibold text-violet-200">{reverts.length}</div><div className="mt-1 text-[11px] text-muted-foreground">detected in messages</div></div>
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface/70 p-3 sm:flex-row sm:items-center">
-        <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><input value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} placeholder="Search module name, stack, or warning" className="h-10 w-full rounded-lg border border-border bg-background/70 pl-9 pr-3 text-xs outline-none transition focus:border-primary/60" /></div>
-        <div className="flex gap-2 overflow-x-auto">{([['all','All history'],['critical','High change'],['archive','Snapshots']] as const).map(([value,label]) => <button key={value} onClick={() => setHistoryFilter(value)} className={cn("whitespace-nowrap rounded-lg border px-3 py-2 text-[11px] transition", historyFilter === value ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground")}>{label}</button>)}</div>
-        <span className="hidden whitespace-nowrap text-[11px] text-muted-foreground lg:block">{visibleItems.length} modules</span>
-      </section>
-
-      <div className="grid gap-4 xl:grid-cols-[minmax(300px,0.82fr)_minmax(0,1.45fr)]">
-        <section className="space-y-3">
-          <div className="flex items-center justify-between px-1"><div><h3 className="text-sm font-semibold">Vaulted modules</h3><p className="mt-1 text-[11px] text-muted-foreground">Select a module to inspect its historical context.</p></div><span className="rounded-full border border-border px-2 py-1 text-[10px] text-muted-foreground">{visibleItems.length}</span></div>
-          {visibleItems.map((item, index) => <button key={`${item.path}-${index}`} onClick={() => { if (item.path !== filePath) setSelectedPath(item.path); setLegacySha(null); }} className={cn("group w-full rounded-xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5", item.path === filePath ? "border-primary/60 bg-primary/10" : "border-border bg-surface") }><div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="truncate font-mono text-xs font-semibold text-foreground">{item.path}</div><div className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">{item.message}</div></div><span className={cn("shrink-0 rounded-md border px-2 py-1 text-[10px]", item.count >= 3 ? "border-rose-400/30 bg-rose-400/10 text-rose-200" : "border-violet-400/30 bg-violet-400/10 text-violet-200")}>{item.count >= 3 ? "Critical" : "Archived"}</span></div><div className="mt-4 flex items-center justify-between border-t border-border/70 pt-3 text-[10px] text-muted-foreground"><span>{item.label}</span><span>{item.count} evidence point{item.count === 1 ? "" : "s"} <ExternalLink className="ml-1 inline size-3 transition group-hover:translate-x-0.5" /></span></div></button>)}
-          {!visibleItems.length && unavailable(evidence ? "No modules match this filter." : "Connect GitHub or select a file node to populate the evidence vault.")}
+    return (
+      <div className="space-y-5 pb-8">
+        <section className="overflow-hidden rounded-2xl border border-border bg-[linear-gradient(135deg,#151b29_0%,#10141d_60%,#191329_100%)] shadow-xl shadow-black/10">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 px-5 py-4 sm:px-6">
+            <div className="flex items-center gap-3">
+              <div className="grid size-10 place-items-center rounded-xl border border-primary/30 bg-primary/15 text-primary">
+                <Archive className="size-5" />
+              </div>
+              <div>
+                <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-primary/80">
+                  History / evidence vault
+                </div>
+                <h3 className="mt-1 text-lg font-semibold tracking-tight">Legacy Code Vault</h3>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+              <Clock3 className="size-3.5" /> GitHub commit archive · read-only
+            </div>
+          </div>
+          <div className="grid grid-cols-2 divide-x divide-y divide-white/10 sm:grid-cols-4 sm:divide-y-0">
+            <div className="p-5">
+              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                Vaulted snapshots
+              </div>
+              <div className="mt-2 text-2xl font-semibold">{legacy.length}</div>
+              <div className="mt-1 text-[11px] text-muted-foreground">real file versions</div>
+            </div>
+            <div className="p-5">
+              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                Critical scope
+              </div>
+              <div className="mt-2 flex items-center gap-2 text-2xl font-semibold text-rose-300">
+                <ShieldAlert className="size-5" />
+                {riskCount}
+              </div>
+              <div className="mt-1 text-[11px] text-muted-foreground">high-change modules</div>
+            </div>
+            <div className="p-5">
+              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                Fix signals
+              </div>
+              <div className="mt-2 text-2xl font-semibold text-amber-200">{fixes.length}</div>
+              <div className="mt-1 text-[11px] text-muted-foreground">fix-like commits</div>
+            </div>
+            <div className="p-5">
+              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                Revert signals
+              </div>
+              <div className="mt-2 text-2xl font-semibold text-violet-200">{reverts.length}</div>
+              <div className="mt-1 text-[11px] text-muted-foreground">detected in messages</div>
+            </div>
+          </div>
         </section>
 
-        <section className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4"><div className="min-w-0"><div className="flex items-center gap-2"><span className="rounded-md border border-rose-400/30 bg-rose-400/10 px-2 py-1 text-[10px] font-medium text-rose-200">{riskCount ? "HIGH CHANGE" : "ARCHIVED"}</span><span className="text-[10px] uppercase tracking-widest text-muted-foreground">selected evidence</span></div><h3 className="mt-3 break-words font-mono text-sm font-semibold">{filePath || "No file selected"}</h3><p className="mt-2 text-xs leading-relaxed text-muted-foreground">{selectedLegacy?.message || "Historical source and commit context will appear here when GitHub evidence is available."}</p></div><div className="flex gap-2">{openPath && <a href={openPath} target="_blank" rel="noreferrer" className="rounded-lg border border-border p-2 text-muted-foreground transition hover:border-primary hover:text-primary" title="Open on GitHub"><ExternalLink className="size-4" /></a>}{selectedLegacy?.content && <button onClick={() => navigator.clipboard?.writeText(selectedLegacy.content)} className="rounded-lg border border-border p-2 text-muted-foreground transition hover:border-primary hover:text-primary" title="Copy code"><Copy className="size-4" /></button>}</div></div>
-          <div className="grid grid-cols-3 gap-3 border-b border-border py-4 text-xs"><div><div className="text-[10px] uppercase tracking-widest text-muted-foreground">Origin</div><strong className="mt-1 block">{age}</strong></div><div><div className="text-[10px] uppercase tracking-widest text-muted-foreground">Snapshots</div><strong className="mt-1 block">{legacy.length}</strong></div><div><div className="text-[10px] uppercase tracking-widest text-muted-foreground">Lines</div><strong className="mt-1 block">{selectedLegacy?.content ? selectedLegacy.content.split("\n").length.toLocaleString() : "—"}</strong></div></div>
-          <div className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4"><div className="flex items-center gap-2 text-xs font-semibold text-amber-100"><ShieldAlert className="size-4" /> Legacy context &amp; quirks</div><p className="mt-2 text-[11px] leading-relaxed text-amber-100/70">This explanation is grounded in the retrieved source and commit message. Compare imports, branching, side effects, and co-change evidence before editing. Runtime behavior is not asserted without logs or traces.</p></div>
-          <div className="mt-4"><div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">Read-only archive snapshot</span><span className="text-[10px] text-muted-foreground">{selectedLegacy?.sha?.slice(0, 8) || "no sha"}</span></div><pre className="max-h-[31rem] overflow-auto rounded-xl border border-border bg-[#0b0f17] p-4 text-[11px] leading-relaxed text-slate-300 shadow-inner">{selectedLegacy?.content || evidence?.content || "Historical content unavailable. Select a GitHub-backed file to load the archive."}</pre></div>
-          {legacy.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{legacy.map((version) => <button key={version.sha} onClick={() => setLegacySha(version.sha)} className={cn("rounded-lg border px-3 py-2 text-left text-[10px] transition", selectedLegacy?.sha === version.sha ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground hover:border-primary/50")}><span className="block font-mono">{version.sha.slice(0, 8)}</span><span>{version.date ? new Date(version.date).toLocaleDateString() : "date unavailable"}</span></button>)}</div>}
+        <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface/70 p-3 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              value={historySearch}
+              onChange={(event) => setHistorySearch(event.target.value)}
+              placeholder="Search module name, stack, or warning"
+              className="h-10 w-full rounded-lg border border-border bg-background/70 pl-9 pr-3 text-xs outline-none transition focus:border-primary/60"
+            />
+          </div>
+          <div className="flex gap-2 overflow-x-auto">
+            {(
+              [
+                ["all", "All history"],
+                ["critical", "High change"],
+                ["archive", "Snapshots"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                onClick={() => setHistoryFilter(value)}
+                className={cn(
+                  "whitespace-nowrap rounded-lg border px-3 py-2 text-[11px] transition",
+                  historyFilter === value
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <span className="hidden whitespace-nowrap text-[11px] text-muted-foreground lg:block">
+            {visibleItems.length} modules
+          </span>
         </section>
+
+        <div className="grid gap-4 xl:grid-cols-[minmax(300px,0.82fr)_minmax(0,1.45fr)]">
+          <section className="space-y-3">
+            <div className="flex items-center justify-between px-1">
+              <div>
+                <h3 className="text-sm font-semibold">Vaulted modules</h3>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Select a module to inspect its historical context.
+                </p>
+              </div>
+              <span className="rounded-full border border-border px-2 py-1 text-[10px] text-muted-foreground">
+                {visibleItems.length}
+              </span>
+            </div>
+            {visibleItems.map((item, index) => (
+              <button
+                key={`${item.path}-${index}`}
+                onClick={() => {
+                  if (item.path !== filePath) setSelectedPath(item.path);
+                  setLegacySha(null);
+                }}
+                className={cn(
+                  "group w-full rounded-xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5",
+                  item.path === filePath
+                    ? "border-primary/60 bg-primary/10"
+                    : "border-border bg-surface",
+                )}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="truncate font-mono text-xs font-semibold text-foreground">
+                      {item.path}
+                    </div>
+                    <div className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
+                      {item.message}
+                    </div>
+                  </div>
+                  <span
+                    className={cn(
+                      "shrink-0 rounded-md border px-2 py-1 text-[10px]",
+                      item.count >= 3
+                        ? "border-rose-400/30 bg-rose-400/10 text-rose-200"
+                        : "border-violet-400/30 bg-violet-400/10 text-violet-200",
+                    )}
+                  >
+                    {item.count >= 3 ? "Critical" : "Archived"}
+                  </span>
+                </div>
+                <div className="mt-4 flex items-center justify-between border-t border-border/70 pt-3 text-[10px] text-muted-foreground">
+                  <span>{item.label}</span>
+                  <span>
+                    {item.count} evidence point{item.count === 1 ? "" : "s"}{" "}
+                    <ExternalLink className="ml-1 inline size-3 transition group-hover:translate-x-0.5" />
+                  </span>
+                </div>
+              </button>
+            ))}
+            {!visibleItems.length &&
+              unavailable(
+                evidence
+                  ? "No modules match this filter."
+                  : "Connect GitHub or select a file node to populate the evidence vault.",
+              )}
+          </section>
+
+          <section className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="rounded-md border border-rose-400/30 bg-rose-400/10 px-2 py-1 text-[10px] font-medium text-rose-200">
+                    {riskCount ? "HIGH CHANGE" : "ARCHIVED"}
+                  </span>
+                  <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                    selected evidence
+                  </span>
+                </div>
+                <h3 className="mt-3 break-words font-mono text-sm font-semibold">
+                  {filePath || "No file selected"}
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                  {selectedLegacy?.message ||
+                    "Historical source and commit context will appear here when GitHub evidence is available."}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                {openPath && (
+                  <a
+                    href={openPath}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-lg border border-border p-2 text-muted-foreground transition hover:border-primary hover:text-primary"
+                    title="Open on GitHub"
+                  >
+                    <ExternalLink className="size-4" />
+                  </a>
+                )}
+                {selectedLegacy?.content && (
+                  <button
+                    onClick={() => navigator.clipboard?.writeText(selectedLegacy.content)}
+                    className="rounded-lg border border-border p-2 text-muted-foreground transition hover:border-primary hover:text-primary"
+                    title="Copy code"
+                  >
+                    <Copy className="size-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-3 border-b border-border py-4 text-xs">
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                  Origin
+                </div>
+                <strong className="mt-1 block">{age}</strong>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                  Snapshots
+                </div>
+                <strong className="mt-1 block">{legacy.length}</strong>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                  Lines
+                </div>
+                <strong className="mt-1 block">
+                  {selectedLegacy?.content
+                    ? selectedLegacy.content.split("\n").length.toLocaleString()
+                    : "—"}
+                </strong>
+              </div>
+            </div>
+            <div className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
+              <div className="flex items-center gap-2 text-xs font-semibold text-amber-100">
+                <ShieldAlert className="size-4" /> Legacy context &amp; quirks
+              </div>
+              <p className="mt-2 text-[11px] leading-relaxed text-amber-100/70">
+                This explanation is grounded in the retrieved source and commit message. Compare
+                imports, branching, side effects, and co-change evidence before editing. Runtime
+                behavior is not asserted without logs or traces.
+              </p>
+            </div>
+            <div className="mt-4">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
+                  Read-only archive snapshot
+                </span>
+                <span className="text-[10px] text-muted-foreground">
+                  {selectedLegacy?.sha?.slice(0, 8) || "no sha"}
+                </span>
+              </div>
+              <pre className="max-h-[31rem] overflow-auto rounded-xl border border-border bg-[#0b0f17] p-4 text-[11px] leading-relaxed text-slate-300 shadow-inner">
+                {selectedLegacy?.content ||
+                  evidence?.content ||
+                  "Historical content unavailable. Select a GitHub-backed file to load the archive."}
+              </pre>
+            </div>
+            {legacy.length > 0 && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {legacy.map((version) => (
+                  <button
+                    key={version.sha}
+                    onClick={() => setLegacySha(version.sha)}
+                    className={cn(
+                      "rounded-lg border px-3 py-2 text-left text-[10px] transition",
+                      selectedLegacy?.sha === version.sha
+                        ? "border-primary bg-primary/15 text-primary"
+                        : "border-border text-muted-foreground hover:border-primary/50",
+                    )}
+                  >
+                    <span className="block font-mono">{version.sha.slice(0, 8)}</span>
+                    <span>
+                      {version.date
+                        ? new Date(version.date).toLocaleDateString()
+                        : "date unavailable"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       </div>
-    </div>;
+    );
   };
 
-  const renderMemory = () => <div className="space-y-4"><Card title="Ask Nykst"><form onSubmit={ask} className="flex gap-2"><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ask from retrieved evidence…" className="min-w-0 flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm" /><button disabled={asking} className="rounded-lg bg-primary px-3 py-2 text-primary-foreground"><Send className="size-4" /></button></form>{answer && <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{answer}</p>}</Card><Card title="Decisions found"><p className="text-xs text-muted-foreground">Decision extraction from README, AGENTS.md, commit messages, and PR descriptions requires those file contents and sources in the current evidence response. Nykst will not invent decisions.</p></Card><Card title="Outcomes"><p className="text-xs text-muted-foreground">History-derived counts are shown in the History tab. Runtime outcomes such as “held in production” require deployment or observability evidence.</p></Card><Card title="Failure patterns"><p className="text-xs text-muted-foreground">Repeated reverts and fix-like commits are visible from the selected file’s GitHub history. No evidence means no failure pattern is asserted.</p></Card></div>;
+  const renderMemory = () => (
+    <div className="space-y-4">
+      <Card title="Ask Nykst">
+        <form onSubmit={ask} className="flex gap-2">
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Ask from retrieved evidence…"
+            className="min-w-0 flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm"
+          />
+          <button
+            disabled={asking}
+            className="rounded-lg bg-primary px-3 py-2 text-primary-foreground"
+          >
+            <Send className="size-4" />
+          </button>
+        </form>
+        {answer && <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{answer}</p>}
+      </Card>
+      <Card title="Decisions found">
+        <p className="text-xs text-muted-foreground">
+          Decision extraction from README, AGENTS.md, commit messages, and PR descriptions requires
+          those file contents and sources in the current evidence response. Nykst will not invent
+          decisions.
+        </p>
+      </Card>
+      <Card title="Outcomes">
+        <p className="text-xs text-muted-foreground">
+          History-derived counts are shown in the History tab. Runtime outcomes such as “held in
+          production” require deployment or observability evidence.
+        </p>
+      </Card>
+      <Card title="Failure patterns">
+        <p className="text-xs text-muted-foreground">
+          Repeated reverts and fix-like commits are visible from the selected file’s GitHub history.
+          No evidence means no failure pattern is asserted.
+        </p>
+      </Card>
+    </div>
+  );
 
   const content =
     tab === "code"
@@ -268,9 +878,50 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
               </p>
             )}
             <div className="min-w-0 w-full max-w-full">{content}</div>
-            {assistantOpen && <div className="fixed bottom-5 right-5 z-[70] w-[min(380px,calc(100vw-2rem))] rounded-2xl border border-primary/30 bg-card p-4 shadow-2xl"><div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-primary" /> Nykst assist</div><button onClick={() => setAssistantOpen(false)} aria-label="Close assistant"><X className="size-4 text-muted-foreground" /></button></div><p className="mt-1 text-[11px] text-muted-foreground">Ask about this node, file, legacy version, impact, or evidence.</p><form onSubmit={ask} className="mt-3 flex gap-2"><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Explain this part…" className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-xs" /><button disabled={asking} className="rounded-lg bg-primary px-3 py-2 text-primary-foreground"><Send className="size-3.5" /></button></form>{answer && <p className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap text-xs leading-relaxed">{answer}</p>}</div>}
+            {assistantOpen && (
+              <div className="fixed bottom-5 right-5 z-[70] w-[min(380px,calc(100vw-2rem))] rounded-2xl border border-primary/30 bg-card p-4 shadow-2xl">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <Sparkles className="size-4 text-primary" /> Nykst assist
+                  </div>
+                  <button onClick={() => setAssistantOpen(false)} aria-label="Close assistant">
+                    <X className="size-4 text-muted-foreground" />
+                  </button>
+                </div>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Ask about this node, file, legacy version, impact, or evidence.
+                </p>
+                <form onSubmit={ask} className="mt-3 flex gap-2">
+                  <input
+                    autoFocus
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Explain this part…"
+                    className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                  />
+                  <button
+                    disabled={asking}
+                    className="rounded-lg bg-primary px-3 py-2 text-primary-foreground"
+                  >
+                    <Send className="size-3.5" />
+                  </button>
+                </form>
+                {answer && (
+                  <p className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap text-xs leading-relaxed">
+                    {answer}
+                  </p>
+                )}
+              </div>
+            )}
           </main>
-          <button type="button" onClick={() => setAssistantOpen((open) => !open)} aria-label="Open Nykst assist" className="fixed bottom-6 right-6 z-[65] grid size-12 place-items-center rounded-full border border-primary/40 bg-primary text-primary-foreground shadow-xl shadow-primary/20 transition-transform hover:scale-105"><Sparkles className="size-5" /></button>
+          <button
+            type="button"
+            onClick={() => setAssistantOpen((open) => !open)}
+            aria-label="Open Nykst assist"
+            className="fixed bottom-6 right-6 z-[65] grid size-12 place-items-center rounded-full border border-primary/40 bg-primary text-primary-foreground shadow-xl shadow-primary/20 transition-transform hover:scale-105"
+          >
+            <Sparkles className="size-5" />
+          </button>
         </div>
       </DialogContent>
     </Dialog>

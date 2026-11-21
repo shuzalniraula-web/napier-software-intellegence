@@ -503,7 +503,13 @@ function Limitations({ analysis, extra }: { analysis: RepoAnalysis; extra: strin
 }
 
 /** Repository-wide architecture facts: services, data, environment, hotspots. */
-export function ArchitecturePanel({ snapshot }: { snapshot: RepositorySnapshot }) {
+export function ArchitecturePanel({
+  snapshot,
+  onNavigate,
+}: {
+  snapshot: RepositorySnapshot;
+  onNavigate?: (path: string) => void;
+}) {
   const analysis = snapshot.analysis!;
   const link = useLinks(snapshot);
   const index = indexAnalysis(analysis);
@@ -517,6 +523,22 @@ export function ArchitecturePanel({ snapshot }: { snapshot: RepositorySnapshot }
   );
   const entrypoints = analysis.files.filter((file) => file.role === "route" || file.role === "api");
   const stats = analysis.stats;
+  const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
+  const symbols = analysis.files.flatMap((file) =>
+    file.symbols.map((symbol) => ({ ...symbol, path: file.path })),
+  );
+  const symbol = symbols.find((item) => item.id === selectedSymbol);
+  const symbolById = new Map(symbols.map((item) => [item.id, item]));
+  const callers = symbol
+    ? analysis.symbolRelations.filter(
+        (relation) => relation.to === symbol.id && relation.kind === "calls",
+      )
+    : [];
+  const callees = symbol
+    ? analysis.symbolRelations.filter(
+        (relation) => relation.from === symbol.id && relation.kind === "calls",
+      )
+    : [];
 
   return (
     <div className="space-y-4">
@@ -549,6 +571,111 @@ export function ArchitecturePanel({ snapshot }: { snapshot: RepositorySnapshot }
             Workspaces <strong className="block">{analysis.packages.length}</strong>
           </div>
         </div>
+      </Card>
+
+      <Card title="Functions and symbols" hint={`${symbols.length} found · click one to trace it`}>
+        <div className="flex max-h-48 flex-wrap gap-1.5 overflow-auto">
+          {symbols.slice(0, 160).map((item) => (
+            <button
+              key={item.id}
+              onClick={() => {
+                setSelectedSymbol(item.id);
+                onNavigate?.(item.path);
+              }}
+              className={cn(
+                "rounded border px-2 py-1 text-left font-mono text-[10px]",
+                selectedSymbol === item.id
+                  ? "border-primary bg-primary/15 text-primary"
+                  : "border-border hover:border-primary",
+              )}
+            >
+              {item.name} <span className="text-muted-foreground">· {item.kind}</span>
+            </button>
+          ))}
+        </div>
+        {symbol && (
+          <div className="grid gap-3 border-t border-border pt-3 text-xs md:grid-cols-3">
+            <div>
+              <p className="text-muted-foreground">Selected</p>
+              <button
+                onClick={() => onNavigate?.(symbol.path)}
+                className="font-mono text-primary hover:underline"
+              >
+                {symbol.path}:{symbol.line}
+              </button>
+              <p className="font-mono">{symbol.name}</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Callers</p>
+              {callers.length ? (
+                callers.map((item) => (
+                  <button
+                    key={item.from}
+                    onClick={() => {
+                      const target = symbolById.get(item.from);
+                      if (target) {
+                        setSelectedSymbol(target.id);
+                        onNavigate?.(target.path);
+                      }
+                    }}
+                    className="block font-mono hover:text-primary"
+                  >
+                    {symbolById.get(item.from)?.name ?? item.from}
+                  </button>
+                ))
+              ) : (
+                <Empty>No analyzed callers found.</Empty>
+              )}
+            </div>
+            <div>
+              <p className="text-muted-foreground">Callees</p>
+              {callees.length ? (
+                callees.map((item) => (
+                  <button
+                    key={item.to}
+                    onClick={() => {
+                      const target = symbolById.get(item.to);
+                      if (target) {
+                        setSelectedSymbol(target.id);
+                        onNavigate?.(target.path);
+                      }
+                    }}
+                    className="block font-mono hover:text-primary"
+                  >
+                    {symbolById.get(item.to)?.name ?? item.to}
+                  </button>
+                ))
+              ) : (
+                <Empty>No analyzed callees found.</Empty>
+              )}
+            </div>
+          </div>
+        )}
+      </Card>
+
+      <Card title="Data flow" hint="source → transform → storage or use">
+        {analysis.dataFlows.length ? (
+          <ShowMore
+            items={analysis.dataFlows}
+            limit={10}
+            render={(flow) => (
+              <button
+                key={`${flow.path}-${flow.line}-${flow.destination}`}
+                onClick={() => onNavigate?.(flow.path)}
+                className="block w-full rounded border border-border/70 p-2 text-left text-[11px] hover:border-primary"
+              >
+                <span className="font-mono text-primary">
+                  {flow.path}:{flow.line}
+                </span>
+                <span className="mt-1 block">
+                  {flow.source} → {flow.transform} → {flow.destination}
+                </span>
+              </button>
+            )}
+          />
+        ) : (
+          <Empty>No database-backed data flow was found in this analysis.</Empty>
+        )}
       </Card>
 
       <Card title="External services" hint="with the evidence that proves each one">

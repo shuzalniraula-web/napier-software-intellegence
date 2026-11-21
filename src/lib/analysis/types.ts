@@ -38,6 +38,30 @@ export interface ResourceUse {
   line: number;
 }
 
+export type SymbolKind = "function" | "class" | "method";
+
+export interface AnalyzedSymbol {
+  id: string;
+  name: string;
+  kind: SymbolKind;
+  line: number;
+  calls: string[];
+}
+
+export interface SymbolRelation {
+  from: string;
+  to: string;
+  kind: "calls" | "method-of";
+}
+
+export interface DataFlowStep {
+  source: string;
+  transform: string;
+  destination: string;
+  path: string;
+  line: number;
+}
+
 export interface AnalyzedFile {
   path: string;
   language: "ts" | "tsx" | "js" | "jsx";
@@ -53,6 +77,7 @@ export interface AnalyzedFile {
   /** external service ids used by this file */
   services: string[];
   resources: ResourceUse[];
+  symbols: AnalyzedSymbol[];
 }
 
 export interface ServiceEvidence {
@@ -126,6 +151,8 @@ export interface RepoAnalysis {
   stats: AnalysisStats;
   /** honest list of what the analysis could not see */
   limitations: string[];
+  symbolRelations: SymbolRelation[];
+  dataFlows: DataFlowStep[];
 }
 
 export interface HistoryCommit {

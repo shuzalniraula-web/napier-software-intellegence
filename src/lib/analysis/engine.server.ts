@@ -17,11 +17,13 @@ import {
 import {
   ANALYSIS_VERSION,
   type AnalyzedFile,
+  type DataFlowStep,
   type DataResource,
   type ExternalService,
   type FileRole,
   type RepoAnalysis,
   type ResourceUse,
+  type SymbolRelation,
 } from "./types";
 
 export const MAX_SOURCE_BYTES = 400_000;
@@ -302,6 +304,11 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
       envVars,
       services: [...fileServices],
       resources: [],
+      symbols: source.symbols.map((symbol) => ({
+        ...symbol,
+        id: `${path}#${symbol.name}`,
+        calls: [...new Set(symbol.calls)],
+      })),
     });
   }
 
@@ -363,6 +370,38 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
     file.resources = uses;
     for (const use of uses) resources.get(use.id)!.uses.push({ path, line: use.line });
   }
+
+  const symbolRelations: SymbolRelation[] = [];
+  const symbolsByName = new Map<string, string[]>();
+  for (const file of files)
+    for (const symbol of file.symbols)
+      symbolsByName.set(symbol.name, [...(symbolsByName.get(symbol.name) ?? []), symbol.id]);
+  for (const file of files)
+    for (const symbol of file.symbols) {
+      for (const called of symbol.calls) {
+        const target = symbolsByName.get(called)?.[0];
+        if (target) symbolRelations.push({ from: symbol.id, to: target, kind: "calls" });
+      }
+      if (symbol.kind === "method") {
+        const owner = symbol.name.split(".")[0];
+        const target = owner ? symbolsByName.get(owner)?.[0] : undefined;
+        if (target) symbolRelations.push({ from: symbol.id, to: target, kind: "method-of" });
+      }
+    }
+  const dataFlows: DataFlowStep[] = [];
+  for (const file of files)
+    for (const use of file.resources) {
+      const resourceName = use.id.split(":").slice(1).join(":");
+      dataFlows.push({
+        source: "request, input, or imported value",
+        transform: file.symbols[0]?.name
+          ? `${file.symbols[0].name} transforms or passes the value`
+          : "file logic transforms or passes the value",
+        destination: `${use.id} (${resourceName})`,
+        path: file.path,
+        line: use.line,
+      });
+    }
 
   // Cycles between runtime (non type-only) imports, via Tarjan's strongly connected components.
   const adjacency = new Map<string, string[]>();
@@ -468,5 +507,7 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
       durationMs: Date.now() - started,
     },
     limitations,
+    symbolRelations: symbolRelations.slice(0, 5000),
+    dataFlows: dataFlows.slice(0, 2000),
   };
 }

@@ -29,6 +29,13 @@ export interface RawDataCall {
   line: number;
 }
 
+export interface RawSymbol {
+  name: string;
+  kind: "function" | "class" | "method";
+  line: number;
+  calls: string[];
+}
+
 export interface ParsedSource {
   imports: RawImport[];
   exports: string[];
@@ -37,6 +44,7 @@ export interface ParsedSource {
   envVars: { name: string; line: number }[];
   urls: { host: string; line: number }[];
   dataCalls: RawDataCall[];
+  symbols: RawSymbol[];
   loc: number;
 }
 
@@ -96,25 +104,71 @@ export function parseSource(path: string, content: string): ParsedSource {
     envVars: [],
     urls: [],
     dataCalls: [],
+    symbols: [],
     loc: content.split("\n").filter((line) => line.trim()).length,
   };
   const exports = new Set<string>();
+  const calledNames = (body: TS.Node | undefined) => {
+    const names = new Set<string>();
+    if (!body) return [];
+    const collect = (node: TS.Node) => {
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression))
+        names.add(node.expression.text);
+      ts.forEachChild(node, collect);
+    };
+    collect(body);
+    return [...names].slice(0, 80);
+  };
 
   for (const statement of sf.statements) {
     const exported = hasModifier(statement, ts.SyntaxKind.ExportKeyword);
     const isDefault = hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
     if (ts.isFunctionDeclaration(statement)) {
-      if (statement.name) result.functions.push(statement.name.text);
+      if (statement.name) {
+        result.functions.push(statement.name.text);
+        result.symbols.push({
+          name: statement.name.text,
+          kind: "function",
+          line: lineOf(statement),
+          calls: calledNames(statement.body),
+        });
+      }
       if (exported) exports.add(isDefault ? "default" : (statement.name?.text ?? "default"));
     } else if (ts.isClassDeclaration(statement)) {
-      if (statement.name) result.classes.push(statement.name.text);
+      if (statement.name) {
+        result.classes.push(statement.name.text);
+        result.symbols.push({
+          name: statement.name.text,
+          kind: "class",
+          line: lineOf(statement),
+          calls: [],
+        });
+        for (const member of statement.members) {
+          if (ts.isMethodDeclaration(member) && member.name && ts.isIdentifier(member.name)) {
+            result.symbols.push({
+              name: `${statement.name.text}.${member.name.text}`,
+              kind: "method",
+              line: lineOf(member),
+              calls: calledNames(member.body),
+            });
+          }
+        }
+      }
       if (exported) exports.add(isDefault ? "default" : (statement.name?.text ?? "default"));
     } else if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
         const names = bindingNames(declaration.name);
         const init = declaration.initializer;
-        if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)))
+        if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
           result.functions.push(...names);
+          for (const name of names)
+            result.symbols.push({
+              name,
+              kind: "function",
+              line: lineOf(declaration),
+              calls: calledNames(init.body),
+            });
+        }
         if (exported) names.forEach((name) => exports.add(name));
       }
     } else if (
