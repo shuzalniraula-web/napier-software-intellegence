@@ -51,16 +51,16 @@
 :root {
   --radius: 1rem;
 
-  --background: #f6f8fc;
-  --foreground: #10213f;
+  --background: #eaf1f8;
+  --foreground: #12233d;
 
-  --surface: #ffffff;
-  --surface-2: #f0f5fb;
+  --surface: #f8fbff;
+  --surface-2: #e2ecf6;
 
-  --card: rgb(255 255 255 / 0.92);
-  --card-foreground: #10213f;
-  --popover: rgb(255 255 255 / 0.98);
-  --popover-foreground: #10213f;
+  --card: rgb(255 255 255 / 0.96);
+  --card-foreground: #12233d;
+  --popover: rgb(255 255 255 / 0.99);
+  --popover-foreground: #12233d;
 
   --primary: #2563eb;
   --primary-foreground: #ffffff;
@@ -69,8 +69,8 @@
   --secondary: #eaf2ff;
   --secondary-foreground: #18366d;
 
-  --muted: #edf2f8;
-  --muted-foreground: #63728a;
+  --muted: #e5edf6;
+  --muted-foreground: #526781;
 
   --accent: #4f46e5;
   --accent-foreground: #ffffff;
@@ -78,8 +78,8 @@
   --destructive: #dc5a68;
   --destructive-foreground: #ffffff;
 
-  --border: #dbe5f0;
-  --input: #cbd8e8;
+  --border: #c6d5e5;
+  --input: #b6c8dc;
   --ring: rgb(37 99 235 / 0.45);
   --grid: rgb(37 99 235 / 0.1);
 
@@ -95,8 +95,8 @@
     transparent 70%
   );
   --shadow-glow: 0 18px 44px -20px rgb(37 99 235 / 0.36);
-  --shadow-panel: 0 24px 60px -24px rgb(36 65 105 / 0.2), 0 0 1px 1px rgb(29 78 216 / 0.08);
-  --shadow-card-3d: 0 18px 38px -18px rgb(36 65 105 / 0.18), inset 0 1px 0 0 rgb(255 255 255 / 0.9);
+  --shadow-panel: 0 24px 60px -24px rgb(36 65 105 / 0.24), 0 0 1px 1px rgb(29 78 216 / 0.1);
+  --shadow-card-3d: 0 18px 38px -18px rgb(36 65 105 / 0.22), inset 0 1px 0 0 rgb(255 255 255 / 0.95);
 }
 
 @layer base {
@@ -111,7 +111,7 @@
 
   body {
     background-color: var(--color-background);
-    background-image: radial-gradient(ellipse 80% 60% at 50% -12%, rgb(96 165 250 / 0.18), transparent 72%), radial-gradient(circle at 88% 36%, rgb(129 140 248 / 0.09), transparent 34%), linear-gradient(145deg, #f8fbff 0%, #f4f7fc 48%, #eef4fb 100%);
+    background-image: radial-gradient(ellipse 80% 60% at 50% -12%, rgb(96 165 250 / 0.2), transparent 72%), radial-gradient(circle at 88% 36%, rgb(129 140 248 / 0.12), transparent 34%), linear-gradient(145deg, #f3f8fd 0%, #eaf1f8 48%, #e4edf7 100%);
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -144,6 +144,18 @@
     background: rgb(37 99 235 / 0.16);
     color: var(--foreground);
   }
+
+  /* Status colors stay readable on the light company UI. */
+  .text-emerald-300,
+  .text-emerald-400 { color: #047857 !important; }
+  .text-blue-300,
+  .text-blue-400 { color: #1d4ed8 !important; }
+  .text-violet-200,
+  .text-violet-300 { color: #6d28d9 !important; }
+  .text-rose-200,
+  .text-rose-300 { color: #be123c !important; }
+  .text-amber-200,
+  .text-amber-300 { color: #a16207 !important; }
 
   button,
   a,
