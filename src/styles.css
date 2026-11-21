@@ -226,12 +226,6 @@
   inset: 0;
   pointer-events: none;
   content: "";
-  opacity: 0.7;
-  background-image:
-    linear-gradient(color-mix(in oklab, var(--primary) 8%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in oklab, var(--primary) 8%, transparent) 1px, transparent 1px);
-  background-size: 72px 72px;
-  mask-image: radial-gradient(ellipse 84% 74% at 50% 42%, black, transparent 100%);
 }
 
 .graph-shell .text-blue-300,
@@ -257,12 +251,7 @@
 }
 
 @utility bg-grid {
-  background-image:
-    linear-gradient(to right, var(--grid) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: radial-gradient(ellipse 80% 80% at 50% 35%, black, transparent 100%);
-  opacity: 0.3;
+  background-image: none;
 }
 
 @utility text-gradient {
