@@ -213,7 +213,7 @@ function Landing() {
 
           <button
             onClick={() => setAdvantages(true)}
-            className="bg-emerald-600 hover:bg-emerald-500 flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/50 px-6 py-3.5 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 transition-colors sm:w-auto"
+            className="bg-accent hover:bg-primary flex w-full items-center justify-center gap-2 rounded-xl border border-accent/50 px-6 py-3.5 text-sm font-semibold text-accent-foreground shadow-md shadow-accent/20 transition-colors sm:w-auto"
           >
             Advantages of using Nykst
           </button>
