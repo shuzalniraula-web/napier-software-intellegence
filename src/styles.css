@@ -51,52 +51,52 @@
 :root {
   --radius: 1rem;
 
-  --background: #0b0b0c;
-  --foreground: #f2f2f3;
+  --background: #071618;
+  --foreground: #e4f0ed;
 
-  --surface: #151517;
-  --surface-2: #1b1b1e;
+  --surface: #0d2528;
+  --surface-2: #123337;
 
-  --card: rgb(21 21 23 / 0.88);
-  --card-foreground: #f2f2f3;
-  --popover: rgb(21 21 23 / 0.96);
-  --popover-foreground: #f2f2f3;
+  --card: rgb(13 37 40 / 0.88);
+  --card-foreground: #e4f0ed;
+  --popover: rgb(13 37 40 / 0.96);
+  --popover-foreground: #e4f0ed;
 
-  --primary: #f2f2f3;
-  --primary-foreground: #0b0b0c;
-  --primary-glow: #ffffff;
+  --primary: #70c9c0;
+  --primary-foreground: #071618;
+  --primary-glow: #9be0d7;
 
-  --secondary: #202023;
-  --secondary-foreground: #f2f2f3;
+  --secondary: #164045;
+  --secondary-foreground: #e4f0ed;
 
-  --muted: #202023;
-  --muted-foreground: #8e8e93;
+  --muted: #163b3f;
+  --muted-foreground: #91afab;
 
-  --accent: #b9b9bd;
-  --accent-foreground: #0b0b0c;
+  --accent: #66aeba;
+  --accent-foreground: #071618;
 
-  --destructive: #c47e7e;
-  --destructive-foreground: #f2f2f3;
+  --destructive: #d28b86;
+  --destructive-foreground: #f4e9e5;
 
-  --border: rgb(255 255 255 / 0.11);
-  --input: rgb(255 255 255 / 0.14);
-  --ring: rgb(242 242 243 / 0.72);
-  --grid: rgb(255 255 255 / 0.08);
+  --border: rgb(117 200 192 / 0.18);
+  --input: rgb(117 200 192 / 0.24);
+  --ring: rgb(112 201 192 / 0.78);
+  --grid: rgb(102 191 184 / 0.12);
 
-  --node-domain: #f2f2f3;
-  --node-capability: #c7c7cb;
-  --node-service: #a8a8ad;
-  --node-module: #8e8e93;
-  --node-file: #dedee1;
+  --node-domain: #76d2c5;
+  --node-capability: #69b9bd;
+  --node-service: #76a9bf;
+  --node-module: #8aa6b4;
+  --node-file: #b5d7ce;
 
   --gradient-hero: radial-gradient(
     ellipse 80% 60% at 50% -10%,
-    rgb(255 255 255 / 0.08),
+    rgb(72 183 175 / 0.18),
     transparent 70%
   );
-  --shadow-glow: 0 0 50px -14px rgb(255 255 255 / 0.22);
-  --shadow-panel: 0 30px 70px -20px rgb(0 0 0 / 0.8), 0 0 1px 1px rgb(255 255 255 / 0.08);
-  --shadow-card-3d: 0 20px 40px -15px rgb(0 0 0 / 0.6), inset 0 1px 0 0 rgb(255 255 255 / 0.16);
+  --shadow-glow: 0 0 50px -14px rgb(73 204 193 / 0.34);
+  --shadow-panel: 0 30px 70px -20px rgb(0 12 14 / 0.82), 0 0 1px 1px rgb(125 220 210 / 0.1);
+  --shadow-card-3d: 0 20px 40px -15px rgb(0 12 14 / 0.62), inset 0 1px 0 0 rgb(160 230 221 / 0.14);
 }
 
 @layer base {
@@ -111,6 +111,7 @@
 
   body {
     background-color: var(--color-background);
+    background-image: radial-gradient(ellipse 80% 60% at 50% -12%, rgb(48 151 147 / 0.2), transparent 72%), radial-gradient(circle at 88% 36%, rgb(35 94 119 / 0.1), transparent 34%), linear-gradient(145deg, #071618 0%, #081d21 48%, #071417 100%);
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -128,8 +129,19 @@
     mix-blend-mode: soft-light;
   }
 
+  body::after {
+    position: fixed;
+    z-index: -1;
+    inset: -20%;
+    pointer-events: none;
+    content: "";
+    opacity: 0.28;
+    background: repeating-radial-gradient(circle at 78% 32%, transparent 0 86px, rgb(79 186 181 / 0.09) 87px 88px, transparent 89px 174px);
+    mask-image: radial-gradient(ellipse 48% 62% at 78% 32%, black, transparent 100%);
+  }
+
   ::selection {
-    background: rgb(242 242 243 / 0.18);
+    background: rgb(112 201 192 / 0.22);
     color: var(--foreground);
   }
 
@@ -187,8 +199,8 @@
 @utility card-3d-hover {
   &:hover {
     transform: perspective(1000px) rotateX(2deg) rotateY(-2deg) translateZ(8px);
-    box-shadow: 0 35px 60px -15px rgb(0 0 0 / 0.7), 0 0 20px -5px rgb(255 255 255 / 0.12), inset 0 1px 0 0 rgb(255 255 255 / 0.2);
-    border-color: rgb(242 242 243 / 0.4);
+    box-shadow: 0 35px 60px -15px rgb(0 0 0 / 0.7), 0 0 20px -5px rgb(73 204 193 / 0.2), inset 0 1px 0 0 rgb(160 230 221 / 0.18);
+    border-color: rgb(112 201 192 / 0.46);
   }
 }
 
