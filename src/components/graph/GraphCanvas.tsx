@@ -67,23 +67,34 @@ function InfoBadge({
   return (
     <g transform={`translate(${x}, ${y})`} onClick={onClick} className="cursor-pointer group">
       <rect
-        x={-48}
-        y={-10}
-        width={96}
-        height={20}
-        rx={10}
+        x={-58}
+        y={-12}
+        width={116}
+        height={24}
+        rx={12}
         fill="var(--surface-2)"
+        fillOpacity={0.96}
         stroke={color}
+        strokeOpacity={0.8}
         strokeWidth={1}
         className="transition-all group-hover:scale-105"
       />
+      <circle cx={-42} cy={0} r={7} fill={color} fillOpacity={0.18} stroke={color} strokeWidth={1} />
       <text
-        x={0}
-        y={3}
+        x={-42}
+        y={3.5}
         textAnchor="middle"
-        className="fill-foreground text-[10px] font-mono font-semibold"
+        className="fill-primary text-[10px] font-serif font-bold italic"
       >
-        ℹ {label}
+        i
+      </text>
+      <text
+        x={7}
+        y={3.5}
+        textAnchor="middle"
+        className="fill-foreground text-[9px] font-mono font-semibold tracking-wide"
+      >
+        {label}
       </text>
     </g>
   );

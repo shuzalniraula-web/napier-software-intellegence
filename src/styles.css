@@ -180,6 +180,80 @@
   }
 }
 
+/* The graph is a focused dark workspace inside the otherwise light SaaS UI. */
+.graph-shell {
+  --background: #071b33;
+  --foreground: #edf5ff;
+  --surface: #102b4c;
+  --surface-2: #16385f;
+  --card: rgb(16 43 76 / 0.94);
+  --card-foreground: #edf5ff;
+  --popover: #0c2341;
+  --popover-foreground: #edf5ff;
+  --primary: #4d9cff;
+  --primary-foreground: #061a31;
+  --primary-glow: #86c5ff;
+  --secondary: #173b66;
+  --secondary-foreground: #e2efff;
+  --muted: #153454;
+  --muted-foreground: #9fb7d1;
+  --accent: #79b9ff;
+  --accent-foreground: #071b33;
+  --destructive: #ff7485;
+  --destructive-foreground: #fff;
+  --border: #2a4b70;
+  --input: #35597e;
+  --ring: rgb(77 156 255 / 0.65);
+  --grid: rgb(125 184 238 / 0.13);
+  --node-domain: #4d9cff;
+  --node-capability: #56c7f5;
+  --node-service: #7f8dff;
+  --node-module: #b09bff;
+  --node-file: #8bd7d4;
+  position: relative;
+  isolation: isolate;
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse 72% 56% at 50% 44%, rgb(38 103 179 / 0.2), transparent 72%),
+    linear-gradient(135deg, rgb(5 22 43 / 0.96), rgb(9 35 66 / 0.98));
+}
+
+.graph-shell::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  opacity: 0.7;
+  background-image:
+    linear-gradient(rgb(143 198 255 / 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(143 198 255 / 0.055) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: radial-gradient(ellipse 84% 74% at 50% 42%, black, transparent 100%);
+}
+
+.graph-shell .text-blue-300,
+.graph-shell .text-blue-400,
+.graph-shell .text-emerald-300,
+.graph-shell .text-emerald-400,
+.graph-shell .text-violet-200,
+.graph-shell .text-violet-300,
+.graph-shell .text-rose-200,
+.graph-shell .text-rose-300,
+.graph-shell .text-amber-200,
+.graph-shell .text-amber-300 {
+  color: var(--primary-glow) !important;
+}
+
+.graph-shell .bg-grid {
+  opacity: 0.48;
+}
+
+.graph-shell button:hover,
+.graph-shell a:hover {
+  filter: brightness(1.08);
+}
+
 @utility bg-grid {
   background-image:
     linear-gradient(to right, var(--grid) 1px, transparent 1px),

@@ -306,7 +306,7 @@ function GraphPage() {
         : childKindLabel[center.kind];
 
   return (
-    <main className="bg-background flex min-h-screen flex-col overflow-hidden lg:h-screen">
+    <main className="graph-shell bg-background flex min-h-screen flex-col overflow-hidden lg:h-screen">
       <header className="border-border grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:px-5 sm:py-3">
         <div className="col-start-1 row-start-1 flex items-center gap-2.5">
           <Link
