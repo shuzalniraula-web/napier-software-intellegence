@@ -114,6 +114,19 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
   const [historySearch, setHistorySearch] = useState("");
   const [historyFilter, setHistoryFilter] = useState<"all" | "critical" | "archive">("all");
   const filePath = selectedPath ?? node?.detail?.path ?? "";
+  const historyScopePaths = node?.analysisRef?.paths?.length
+    ? node.analysisRef.paths
+    : filePath
+      ? [filePath]
+      : [];
+  const historyScopeLabel =
+    node?.kind === "file"
+      ? "file"
+      : node?.kind === "module"
+        ? "module"
+        : node?.kind === "domain"
+          ? "domain"
+          : "repository area";
   const repoName = node?.repo ?? repositorySnapshot?.repository?.full_name ?? "";
   const [owner, repo] = repoName.split("/");
   const live = Boolean(repositorySnapshot && owner && repo);
@@ -470,16 +483,19 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
       /fix|bug|patch/i.test(text(commit, "message")),
     );
     const historyItems = [
-      {
-        path: filePath,
-        label: "Selected module",
+      ...historyScopePaths.map((path) => ({
+        path,
+        label: path === filePath ? `Selected ${historyScopeLabel}` : "Inside selected area",
         count: legacy.length,
-        message: selectedLegacy?.message || "Current file with GitHub-backed historical snapshots",
+        message:
+          path === filePath
+            ? selectedLegacy?.message || "GitHub-backed historical snapshots"
+            : "Changed inside the selected graph area",
         kind: "archive" as const,
-      },
+      })),
       ...(evidence?.coChange ?? []).slice(0, 12).map((item) => ({
         path: item.path,
-        label: "Co-change module",
+        label: "Changed with it",
         count: item.count,
         message: `Changed together in ${item.count} observed commit${item.count === 1 ? "" : "s"}`,
         kind: "archive" as const,
@@ -496,6 +512,20 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
     const riskCount = historyItems.filter(
       (item) => item.path === filePath || item.count >= 3,
     ).length;
+    const contextCommits = (repositorySnapshot?.history?.commits ?? [])
+      .filter(
+        (commit) =>
+          historyScopePaths.length === 0 ||
+          commit.files.some((path) => historyScopePaths.includes(path)),
+      )
+      .slice(0, 40);
+    const contextPulls = (repositorySnapshot?.history?.pullRequests ?? [])
+      .filter(
+        (pull) =>
+          historyScopePaths.length === 0 ||
+          pull.files.some((path) => historyScopePaths.includes(path)),
+      )
+      .slice(0, 20);
     const age = selectedLegacy?.date ? new Date(selectedLegacy.date).getFullYear() : "—";
     const openPath = repositorySnapshot?.repository?.html_url
       ? `${repositorySnapshot.repository.html_url}/blob/${selectedLegacy?.sha ?? repositorySnapshot.repository.default_branch ?? "main"}/${filePath}`
@@ -511,22 +541,22 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
               </div>
               <div>
                 <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-primary/80">
-                  History / evidence vault
+                  History
                 </div>
                 <h3 className="mt-1 text-lg font-semibold tracking-tight">Legacy Code Vault</h3>
               </div>
             </div>
             <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-              <Clock3 className="size-3.5" /> GitHub commit archive · read-only
+              <Clock3 className="size-3.5" /> Real GitHub history · read-only
             </div>
           </div>
           <div className="grid grid-cols-2 divide-x divide-y divide-white/10 sm:grid-cols-4 sm:divide-y-0">
             <div className="p-5">
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                Vaulted snapshots
+                Changes here
               </div>
-              <div className="mt-2 text-2xl font-semibold">{legacy.length}</div>
-              <div className="mt-1 text-[11px] text-muted-foreground">real file versions</div>
+              <div className="mt-2 text-2xl font-semibold">{contextCommits.length}</div>
+              <div className="mt-1 text-[11px] text-muted-foreground">matching commits</div>
             </div>
             <div className="p-5">
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
@@ -590,6 +620,57 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
           <span className="hidden whitespace-nowrap text-[11px] text-muted-foreground lg:block">
             {visibleItems.length} modules
           </span>
+        </section>
+
+        <section className="space-y-3 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+          <div>
+            <h3 className="text-sm font-semibold">What changed in this {historyScopeLabel}</h3>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Only commits and pull requests touching this graph area are shown.
+            </p>
+          </div>
+          {contextCommits.length
+            ? contextCommits.slice(0, 12).map((commit) => (
+                <a
+                  key={commit.sha}
+                  href={commit.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block rounded-lg border border-border/70 p-3 text-xs hover:border-primary"
+                >
+                  <span className="font-mono text-primary">
+                    {commit.sha.slice(0, 7)} · {commit.date.slice(0, 10)}
+                  </span>
+                  <span className="mt-1 block">{commit.message}</span>
+                  <span className="mt-1 block text-[10px] text-muted-foreground">
+                    {commit.author} ·{" "}
+                    {commit.files
+                      .filter((path) => historyScopePaths.includes(path))
+                      .slice(0, 4)
+                      .join(", ") || "selected area"}
+                  </span>
+                </a>
+              ))
+            : unavailable("No matching commits were found for this graph area.")}
+          {contextPulls.length > 0 && (
+            <div className="border-t border-border pt-3">
+              <p className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+                Related pull requests
+              </p>
+              {contextPulls.slice(0, 8).map((pull) => (
+                <a
+                  key={pull.number}
+                  href={pull.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block py-1 text-xs hover:text-primary"
+                >
+                  #{pull.number} · {pull.title}{" "}
+                  <span className="text-muted-foreground">· {pull.state}</span>
+                </a>
+              ))}
+            </div>
+          )}
         </section>
 
         <div className="grid gap-4 xl:grid-cols-[minmax(300px,0.82fr)_minmax(0,1.45fr)]">

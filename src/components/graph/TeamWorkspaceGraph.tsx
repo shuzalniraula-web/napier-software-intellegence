@@ -70,6 +70,7 @@ export function TeamWorkspaceGraph({
   const [path, setPath] = useState<GraphNode[]>([]);
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [inspected, setInspected] = useState<GraphNode | null>(null);
+  const [focusedSnapshot, setFocusedSnapshot] = useState<RepositorySnapshot | null>(null);
   const [loadingRepo, setLoadingRepo] = useState(false);
   const [contextLoading, setContextLoading] = useState(false);
   const [contextError, setContextError] = useState("");
@@ -83,6 +84,7 @@ export function TeamWorkspaceGraph({
     setPath([]);
     setSelectedId(undefined);
     setInspected(null);
+    setFocusedSnapshot(null);
     setError("");
   }, [perspective.id, perspective.graphView]);
 
@@ -371,6 +373,7 @@ export function TeamWorkspaceGraph({
       setPath([]);
       setSelectedId(root.id);
       setInspected(null);
+      setFocusedSnapshot(snapshot);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load this repository.");
     } finally {
@@ -396,6 +399,7 @@ export function TeamWorkspaceGraph({
     setPath([]);
     setSelectedId(undefined);
     setInspected(null);
+    setFocusedSnapshot(null);
     setError("");
   }
 
@@ -509,6 +513,33 @@ export function TeamWorkspaceGraph({
                   </button>
                 </div>
                 <p className="text-xs leading-relaxed text-muted-foreground">{inspected.summary}</p>
+                {focusedSnapshot?.history && inspected.analysisRef?.paths?.length ? (
+                  <div className="mt-4 border-t border-border pt-3">
+                    <h4 className="text-xs font-semibold">History in this area</h4>
+                    <p className="mt-1 text-[10px] text-muted-foreground">
+                      Real changes from the selected repository.
+                    </p>
+                    <div className="mt-2 space-y-2">
+                      {focusedSnapshot.history.commits
+                        .filter((commit) =>
+                          commit.files.some((path) => inspected.analysisRef?.paths.includes(path)),
+                        )
+                        .slice(0, 5)
+                        .map((commit) => (
+                          <a
+                            key={commit.sha}
+                            href={commit.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block text-[11px] hover:text-primary"
+                          >
+                            <span className="font-mono text-primary">{commit.sha.slice(0, 7)}</span>{" "}
+                            · {commit.message}
+                          </a>
+                        ))}
+                    </div>
+                  </div>
+                ) : null}
               </aside>
             )}
           </div>
