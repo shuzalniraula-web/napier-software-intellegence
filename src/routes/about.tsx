@@ -1,0 +1,6 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { PublicInfoPage } from "@/components/PublicInfoPage";
+
+export const Route = createFileRoute("/about")({
+  component: () => <PublicInfoPage eyebrow="About Nykst" title="Software should explain itself." intro="Nykst is a persistent intelligence layer above your software organization. It connects architecture, code, change history, and operational context so people can understand a system before they act." sections={[{ title: "A living system map", body: "Nykst turns repositories and collaboration history into a navigable model of domains, services, modules, files, dependencies, and entry points." }, { title: "Context before action", body: "Before a person or an AI changes code, Nykst surfaces what is connected, what changed before, and what evidence deserves attention." }, { title: "Organizational memory", body: "The reasoning behind fixes, decisions, and trade-offs stays attached to the system instead of disappearing into disconnected tools." }, { title: "Grounded in evidence", body: "The product distinguishes retrieved facts from unknowns and keeps the source path available when deeper verification is needed." }]} />,
+});

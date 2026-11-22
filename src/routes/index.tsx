@@ -2,10 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { GithubConnectPanel } from "@/components/graph/GithubConnectPanel";
 import { PreRegisterForm } from "@/components/graph/PreRegisterForm";
-import { AdvantagesForm } from "@/components/graph/AdvantagesForm";
 import { ApiSettingsButton } from "@/components/graph/ApiSettings";
 import { cn } from "@/lib/utils";
-import { Mail, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -31,10 +30,9 @@ export const Route = createFileRoute("/")({
 
 function Landing() {
   const [preRegister, setPreRegister] = useState(false);
-  const [advantages, setAdvantages] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [githubConnected, setGithubConnected] = useState(false);
   const [githubNotice, setGithubNotice] = useState<string | null>(null);
-  const [subscriptionOpen, setSubscriptionOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -63,6 +61,13 @@ function Landing() {
     };
   }, []);
 
+  const menuItems = [
+    ["/about", "About Nykst", "The intelligence layer above your software."],
+    ["/advantages", "Advantages of using Nykst", "Why understanding compounds across the organization."],
+    ["/value", "Value that Nykst gives", "What becomes easier, safer, and more explainable."],
+    ["/lessons", "Lessons", "What software organizations learn from their systems."],
+  ] as const;
+
   const connect = () => {
     window.location.assign("/api/integrations/github/start");
   };
@@ -70,47 +75,17 @@ function Landing() {
   return (
     <main className="relative min-h-screen overflow-hidden">
       {preRegister && <PreRegisterForm onClose={() => setPreRegister(false)} />}
-      {advantages && <AdvantagesForm onClose={() => setAdvantages(false)} />}
-      {subscriptionOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          onClick={() => setSubscriptionOpen(false)}
-        >
-          <div
-            className="border-border bg-card relative w-full max-w-md rounded-2xl border p-6 shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <button
-              onClick={() => setSubscriptionOpen(false)}
-              aria-label="Close subscription contact panel"
-              className="text-muted-foreground hover:text-foreground absolute top-4 right-4"
-            >
-              <X className="size-4" />
-            </button>
-            <p className="text-primary text-[10px] font-mono tracking-[0.24em] uppercase">
-              Nykst subscriptions
-            </p>
-            <h2 className="mt-2 text-xl font-semibold">Talk with us about access</h2>
-            <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
-              Nykst subscriptions are arranged personally. Tell us about your team, repository
-              needs, and the level of system intelligence you want to use.
-            </p>
-            <div className="border-primary/25 bg-primary/5 mt-5 rounded-xl border p-4">
-              <p className="text-muted-foreground text-[11px] uppercase tracking-wide">Contact</p>
-              <a
-                href="https://mail.google.com/mail/?view=cm&fs=1&to=nykstsoftint%40gmail.com&su=Nykst%20subscription%20enquiry"
-                target="_blank"
-                rel="noreferrer"
-                className="text-primary mt-1 flex items-center gap-2 text-sm font-semibold hover:underline"
-              >
-                <Mail className="size-4" /> nykstsoftint@gmail.com
-              </a>
+      {menuOpen && (
+        <div className="fixed inset-0 z-50 bg-black/35 backdrop-blur-sm" onClick={() => setMenuOpen(false)}>
+          <aside className="bg-card border-border animate-rise absolute top-0 right-0 flex h-full w-[min(360px,88vw)] flex-col border-l p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-border pb-4">
+              <div><span className="text-primary text-[10px] font-mono uppercase tracking-[0.24em]">Explore Nykst</span><h2 className="mt-1 text-lg font-semibold">A clearer way into the system</h2></div>
+              <button onClick={() => setMenuOpen(false)} aria-label="Close menu" className="text-muted-foreground hover:text-foreground rounded-lg p-2"><X className="size-4" /></button>
             </div>
-            <p className="text-muted-foreground mt-4 text-xs leading-relaxed">
-              Click the email address to open your mail app. We will reply personally with plan
-              details, pricing, and setup options.
-            </p>
-          </div>
+            <nav className="mt-5 space-y-2">
+              {menuItems.map(([to, label, hint]) => <Link key={to} to={to} onClick={() => setMenuOpen(false)} className="group block rounded-xl border border-border p-4 transition hover:border-primary/50 hover:bg-primary/5"><span className="font-medium group-hover:text-primary">{label}</span><span className="text-muted-foreground mt-1 block text-xs leading-relaxed">{hint}</span><span className="text-primary mt-3 block text-[11px] font-mono">Open page →</span></Link>)}
+            </nav>
+          </aside>
         </div>
       )}
 
@@ -160,22 +135,11 @@ function Landing() {
             AI agents (MCP)
           </Link>
           <button
-            onClick={() => setSubscriptionOpen(true)}
-            className="text-muted-foreground hover:text-foreground shrink-0 whitespace-nowrap rounded-lg px-2 py-2 transition-colors font-medium"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open information menu"
+            className="border-border bg-surface hover:bg-surface-2 shrink-0 rounded-lg border p-2.5 transition-colors"
           >
-            Pricing · NPR 999
-          </button>
-          <button
-            onClick={() => setSubscriptionOpen(true)}
-            className="border-border bg-surface hover:bg-surface-2 shrink-0 whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-medium transition-colors"
-          >
-            Subscription
-          </button>
-          <button
-            onClick={() => setPreRegister(true)}
-            className="bg-primary text-primary-foreground hover:bg-primary-glow glow-ring shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-colors"
-          >
-            Pre-register
+            <Menu className="size-4" />
           </button>
         </nav>
       </header>
@@ -199,7 +163,7 @@ function Landing() {
           single file. No folder browsing. No guesswork.
         </p>
 
-        {/* Pre-register & Distinct Green Advantages Section */}
+        {/* Keep the primary pre-access action centered in the landing flow. */}
         <div
           className="animate-rise mt-7 flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4"
           style={{ animationDelay: "200ms" }}
@@ -211,12 +175,6 @@ function Landing() {
             Pre-register for early access
           </button>
 
-          <button
-            onClick={() => setAdvantages(true)}
-            className="bg-accent hover:bg-primary flex w-full items-center justify-center gap-2 rounded-xl border border-accent/50 px-6 py-3.5 text-sm font-semibold text-accent-foreground shadow-md shadow-accent/20 transition-colors sm:w-auto"
-          >
-            Advantages of using Nykst
-          </button>
         </div>
 
         <div

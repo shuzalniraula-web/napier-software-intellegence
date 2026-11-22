@@ -10,12 +10,16 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AboutRouteImport } from './routes/about'
+import { Route as AdvantagesRouteImport } from './routes/advantages'
 import { Route as GraphRouteImport } from './routes/graph'
 import { Route as IntelligenceRouteImport } from './routes/intelligence'
+import { Route as LessonsRouteImport } from './routes/lessons'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SubscribeRouteImport } from './routes/subscribe'
 import { Route as TeamRouteImport } from './routes/team'
+import { Route as ValueRouteImport } from './routes/value'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known.$'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as ApiDiagnosisRouteImport } from './routes/api.diagnosis'
@@ -67,6 +71,16 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdvantagesRoute = AdvantagesRouteImport.update({
+  id: '/advantages',
+  path: '/advantages',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GraphRoute = GraphRouteImport.update({
   id: '/graph',
   path: '/graph',
@@ -75,6 +89,11 @@ const GraphRoute = GraphRouteImport.update({
 const IntelligenceRoute = IntelligenceRouteImport.update({
   id: '/intelligence',
   path: '/intelligence',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LessonsRoute = LessonsRouteImport.update({
+  id: '/lessons',
+  path: '/lessons',
   getParentRoute: () => rootRouteImport,
 } as any)
 const McpRoute = McpRouteImport.update({
@@ -95,6 +114,11 @@ const SubscribeRoute = SubscribeRouteImport.update({
 const TeamRoute = TeamRouteImport.update({
   id: '/team',
   path: '/team',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ValueRoute = ValueRouteImport.update({
+  id: '/value',
+  path: '/value',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
@@ -352,12 +376,16 @@ const ApiTeamWorkspacesWorkspaceIdMembersGithubUserIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/advantages': typeof AdvantagesRoute
   '/graph': typeof GraphRoute
   '/intelligence': typeof IntelligenceRoute
+  '/lessons': typeof LessonsRoute
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/subscribe': typeof SubscribeRoute
   '/team': typeof TeamRouteWithChildren
+  '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
@@ -406,11 +434,15 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/advantages': typeof AdvantagesRoute
   '/graph': typeof GraphRoute
   '/intelligence': typeof IntelligenceRoute
+  '/lessons': typeof LessonsRoute
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/subscribe': typeof SubscribeRoute
+  '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
@@ -460,12 +492,16 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/advantages': typeof AdvantagesRoute
   '/graph': typeof GraphRoute
   '/intelligence': typeof IntelligenceRoute
+  '/lessons': typeof LessonsRoute
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/subscribe': typeof SubscribeRoute
   '/team': typeof TeamRouteWithChildren
+  '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
@@ -516,12 +552,16 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
+    | '/advantages'
     | '/graph'
     | '/intelligence'
+    | '/lessons'
     | '/mcp'
     | '/register'
     | '/subscribe'
     | '/team'
+    | '/value'
     | '/.well-known/$'
     | '/admin/payments'
     | '/api/diagnosis'
@@ -570,11 +610,15 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
+    | '/advantages'
     | '/graph'
     | '/intelligence'
+    | '/lessons'
     | '/mcp'
     | '/register'
     | '/subscribe'
+    | '/value'
     | '/.well-known/$'
     | '/admin/payments'
     | '/api/diagnosis'
@@ -623,12 +667,16 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/about'
+    | '/advantages'
     | '/graph'
     | '/intelligence'
+    | '/lessons'
     | '/mcp'
     | '/register'
     | '/subscribe'
     | '/team'
+    | '/value'
     | '/.well-known/$'
     | '/admin/payments'
     | '/api/diagnosis'
@@ -678,12 +726,16 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AboutRoute: typeof AboutRoute
+  AdvantagesRoute: typeof AdvantagesRoute
   GraphRoute: typeof GraphRoute
   IntelligenceRoute: typeof IntelligenceRoute
+  LessonsRoute: typeof LessonsRoute
   McpRoute: typeof McpRoute
   RegisterRoute: typeof RegisterRoute
   SubscribeRoute: typeof SubscribeRoute
   TeamRoute: typeof TeamRouteWithChildren
+  ValueRoute: typeof ValueRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   ApiDiagnosisRoute: typeof ApiDiagnosisRoute
@@ -728,6 +780,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/advantages': {
+      id: '/advantages'
+      path: '/advantages'
+      fullPath: '/advantages'
+      preLoaderRoute: typeof AdvantagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/graph': {
       id: '/graph'
       path: '/graph'
@@ -740,6 +806,13 @@ declare module '@tanstack/react-router' {
       path: '/intelligence'
       fullPath: '/intelligence'
       preLoaderRoute: typeof IntelligenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lessons': {
+      id: '/lessons'
+      path: '/lessons'
+      fullPath: '/lessons'
+      preLoaderRoute: typeof LessonsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mcp': {
@@ -768,6 +841,13 @@ declare module '@tanstack/react-router' {
       path: '/team'
       fullPath: '/team'
       preLoaderRoute: typeof TeamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/value': {
+      id: '/value'
+      path: '/value'
+      fullPath: '/value'
+      preLoaderRoute: typeof ValueRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/$': {
@@ -1174,12 +1254,16 @@ const ApiTeamWorkspacesRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AboutRoute: AboutRoute,
+  AdvantagesRoute: AdvantagesRoute,
   GraphRoute: GraphRoute,
   IntelligenceRoute: IntelligenceRoute,
+  LessonsRoute: LessonsRoute,
   McpRoute: McpRoute,
   RegisterRoute: RegisterRoute,
   SubscribeRoute: SubscribeRoute,
   TeamRoute: TeamRouteWithChildren,
+  ValueRoute: ValueRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   ApiDiagnosisRoute: ApiDiagnosisRoute,
