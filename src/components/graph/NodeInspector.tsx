@@ -113,8 +113,9 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [historySearch, setHistorySearch] = useState("");
   const [historyFilter, setHistoryFilter] = useState<"all" | "critical" | "archive">("all");
+  const [historyFocus, setHistoryFocus] = useState<"all" | "commits" | "critical" | "fixes" | "reverts">("all");
   const [historyMode, setHistoryMode] = useState<"xray" | "ceo">("xray");
-  const filePath = selectedPath ?? node?.detail?.path ?? "";
+  const filePath = selectedPath ?? node?.detail?.path ?? node?.analysisRef?.paths?.[0] ?? "";
   const historyScopePaths = node?.analysisRef?.paths?.length
     ? node.analysisRef.paths
     : filePath
@@ -527,6 +528,16 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
           pull.files.some((path) => historyScopePaths.includes(path)),
       )
       .slice(0, 20);
+    const focusedCommits = contextCommits.filter((commit) =>
+      historyFocus === "fixes"
+        ? /fix|bug|patch/i.test(commit.message)
+        : historyFocus === "reverts"
+          ? /revert/i.test(commit.message)
+          : true,
+    );
+    const focusedItems = historyFocus === "critical"
+      ? visibleItems.filter((item) => item.path === filePath || item.count >= 3)
+      : visibleItems;
     const age = selectedLegacy?.date ? new Date(selectedLegacy.date).getFullYear() : "—";
     const openPath = repositorySnapshot?.repository?.html_url
       ? `${repositorySnapshot.repository.html_url}/blob/${selectedLegacy?.sha ?? repositorySnapshot.repository.default_branch ?? "main"}/${filePath}`
@@ -558,14 +569,14 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
             </div>
           </div>
           <div className="grid grid-cols-2 divide-x divide-y divide-white/10 sm:grid-cols-4 sm:divide-y-0">
-            <div className="p-5">
+            <button onClick={() => setHistoryFocus("commits")} className={cn("w-full p-5 text-left transition hover:bg-white/5", historyFocus === "commits" && "bg-primary/10")}>
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
                 Changes here
               </div>
               <div className="mt-2 text-2xl font-semibold">{contextCommits.length}</div>
               <div className="mt-1 text-[11px] text-muted-foreground">matching commits</div>
-            </div>
-            <div className="p-5">
+            </button>
+            <button onClick={() => { setHistoryFocus("critical"); setHistoryFilter("critical"); }} className={cn("w-full p-5 text-left transition hover:bg-white/5", historyFocus === "critical" && "bg-primary/10")}>
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
                 Critical scope
               </div>
@@ -574,21 +585,21 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
                 {riskCount}
               </div>
               <div className="mt-1 text-[11px] text-muted-foreground">high-change modules</div>
-            </div>
-            <div className="p-5">
+            </button>
+            <button onClick={() => setHistoryFocus("fixes")} className={cn("w-full p-5 text-left transition hover:bg-white/5", historyFocus === "fixes" && "bg-primary/10")}>
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
                 Fix signals
               </div>
               <div className="mt-2 text-2xl font-semibold text-amber-200">{fixes.length}</div>
               <div className="mt-1 text-[11px] text-muted-foreground">fix-like commits</div>
-            </div>
-            <div className="p-5">
+            </button>
+            <button onClick={() => setHistoryFocus("reverts")} className={cn("w-full p-5 text-left transition hover:bg-white/5", historyFocus === "reverts" && "bg-primary/10")}>
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
                 Revert signals
               </div>
               <div className="mt-2 text-2xl font-semibold text-violet-200">{reverts.length}</div>
               <div className="mt-1 text-[11px] text-muted-foreground">detected in messages</div>
-            </div>
+            </button>
           </div>
         </section>
 
@@ -611,11 +622,11 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
           <section className="rounded-2xl border border-border bg-surface p-4">
             <div className="mb-3"><h3 className="text-sm font-semibold">System health &amp; engineering bottlenecks</h3><p className="mt-1 text-[11px] text-muted-foreground">A history-derived view of where change repeatedly creates drag.</p></div>
             <div className="space-y-2">
-              {visibleItems.slice(0, 12).map((item) => {
+              {focusedItems.slice(0, 12).map((item) => {
                 const drag = Math.min(96, 24 + item.count * 14);
                 return <button key={`bottleneck-${item.path}`} onClick={() => { setHistoryMode("xray"); if (item.path !== filePath) setSelectedPath(item.path); }} className="group grid w-full gap-2 rounded-xl border border-border/70 p-3 text-left transition hover:border-primary/60 sm:grid-cols-[minmax(150px,1fr)_minmax(120px,1fr)_auto_auto] sm:items-center"><span className="min-w-0 truncate font-mono text-[11px] text-foreground">{item.path}</span><span className="flex items-center gap-2"><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-background"><span className="block h-full rounded-full bg-primary transition-all group-hover:bg-primary-glow" style={{ width: `${drag}%` }} /></span><span className="text-[10px] text-muted-foreground">Sprint drag {drag}%</span></span><span className="rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-[10px] text-amber-200">{item.count >= 3 ? "Coupled state" : "Observed"}</span><span className="text-[10px] text-primary">Open Code X-Ray →</span></button>;
               })}
-              {!visibleItems.length && unavailable("No bottleneck evidence is available for this graph area.")}
+              {!focusedItems.length && unavailable("No bottleneck evidence is available for this graph area.")}
             </div>
           </section>
         )}
@@ -664,8 +675,8 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
               Only commits and pull requests touching this graph area are shown.
             </p>
           </div>
-          {contextCommits.length
-            ? contextCommits.slice(0, 12).map((commit) => (
+          {focusedCommits.length
+            ? focusedCommits.slice(0, 12).map((commit) => (
                 <a
                   key={commit.sha}
                   href={commit.url}
@@ -686,7 +697,7 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
                   </span>
                 </a>
               ))
-            : unavailable("No matching commits were found for this graph area.")}
+            : unavailable(historyFocus === "fixes" ? "No fix-like commits were found for this graph area." : historyFocus === "reverts" ? "No revert commits were found for this graph area." : "No matching commits were found for this graph area.")}
           {contextPulls.length > 0 && (
             <div className="border-t border-border pt-3">
               <p className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
