@@ -7,7 +7,7 @@ const VALUE_SECTIONS = [
     problem: [
       "As companies grow, their software becomes increasingly complex. Code is spread across repositories, services, APIs, databases, configurations, and legacy systems. Engineers often don't have a complete understanding of how everything connects.",
     ],
-    howLabel: "How NYKST creates value:",
+    howLabel: "How Nykst creates value:",
     how: [
       "Nykst builds an evolving model of a company's software. It connects code, architecture, dependencies, and available engineering history to help engineers understand how the system is structured, how its components interact, and where particular functionality lives.",
       "An engineer can investigate a codebase, trace a dependency, understand a legacy component, or explore how one service connects to another without manually reconstructing the entire picture.",
@@ -93,7 +93,7 @@ const VALUE_SECTIONS = [
     howLabel: "How Nykst creates value:",
     how: [
       "Nykst combines its understanding of the software with Co-Work, an environment designed to let multiple AI agents investigate, plan, and execute engineering tasks using shared software context.",
-      "Rather than treating every agent as an isolated assistant, NYKST aims to coordinate their work around the same understanding of the company's software.",
+      "Rather than treating every agent as an isolated assistant, Nykst aims to coordinate their work around the same understanding of the company's software.",
     ],
     companyGetsLabel: "What the company gets:",
     gets: [
@@ -113,7 +113,7 @@ const VALUE_SECTIONS = [
     ],
     howLabel: "How Nykst creates value:",
     how: [
-      "By improving software understanding, reducing investigation time, helping identify risks, improving problem resolution, and increasing engineering productivity, NYKST aims to improve the economics of software development and operations.",
+      "By improving software understanding, reducing investigation time, helping identify risks, improving problem resolution, and increasing engineering productivity, Nykst aims to improve the economics of software development and operations.",
     ],
     companyGetsLabel: "What the company gets:",
     gets: [

@@ -111,7 +111,7 @@ export async function deleteConnection(userId: string, kind: ConnectorKind) {
 
 function stateKey() {
   const secret = process.env["NYKST_BYOK_SECRET"]?.trim();
-  if (!secret) throw new Error("NYKST_BYOK_SECRET is not configured.");
+  if (!secret) throw new Error("Nykst key encryption is not configured.");
   return secret;
 }
 

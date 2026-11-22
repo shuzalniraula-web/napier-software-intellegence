@@ -319,7 +319,7 @@ function GraphPage() {
           </Link>
           <Link to="/" className="flex items-center gap-2.5">
             <span className="glow-ring bg-primary block size-2 rounded-full" />
-            <span className="text-[13px] font-semibold tracking-[0.24em] uppercase">Nykst</span>
+            <span className="text-[13px] font-semibold tracking-[0.24em]">Nykst</span>
           </Link>
         </div>
 

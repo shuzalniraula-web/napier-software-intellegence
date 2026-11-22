@@ -400,7 +400,7 @@ function IntelligencePage() {
           <Link to="/graph" className="text-muted-foreground hover:text-foreground">
             <ArrowLeft className="size-4" />
           </Link>
-          <span className="font-mono text-sm font-semibold tracking-[0.18em]">NYKST / HISTORY</span>
+          <span className="font-mono text-sm font-semibold tracking-[0.18em]">Nykst / History</span>
         </header>
         <section className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
           <p className="text-primary font-mono text-[10px] font-semibold uppercase tracking-[0.18em]">
@@ -434,7 +434,7 @@ function IntelligencePage() {
         >
           <ArrowLeft className="size-4" />
         </Link>
-        <span className="font-mono text-sm font-semibold tracking-[0.18em]">NYKST / HISTORY</span>
+        <span className="font-mono text-sm font-semibold tracking-[0.18em]">Nykst / History</span>
         <div className="min-w-0 flex-1">
           <p className="truncate font-mono text-[11px] text-muted-foreground">{repository}</p>
           <p className="text-[10px] text-subtle-foreground">

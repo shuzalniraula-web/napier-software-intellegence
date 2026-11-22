@@ -328,7 +328,7 @@ export function NodeDossier({
           {/* sidebar */}
           <aside className="border-border bg-surface hidden w-60 shrink-0 flex-col border-r md:flex">
             <div className="border-border border-b px-4 py-4">
-              <div className="text-primary text-[10px] tracking-[0.28em] uppercase">Nykst</div>
+              <div className="text-primary text-[10px] tracking-[0.28em]">Nykst</div>
               <div className="mt-1 truncate text-sm font-semibold">{active.label}</div>
               <div className="text-muted-foreground text-[11px]">{kindLabel[active.kind]}</div>
             </div>

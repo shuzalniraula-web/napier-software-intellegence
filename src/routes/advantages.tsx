@@ -19,7 +19,7 @@ export const Route = createFileRoute("/advantages")({
         },
         {
           title: "Organizational engineering knowledge that compounds",
-          body: "NYKST connects years of engineering decisions, previous implementations, incidents, failures, and successful fixes. Knowledge stops being trapped in individual engineers, old conversations, disconnected tickets, and repositories. The company gradually builds an institutional understanding of its own software.",
+          body: "Nykst connects years of engineering decisions, previous implementations, incidents, failures, and successful fixes. Knowledge stops being trapped in individual engineers, old conversations, disconnected tickets, and repositories. The company gradually builds an institutional understanding of its own software.",
         },
         {
           title: "An intelligent operating environment for autonomous agents",
