@@ -149,9 +149,9 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
       .finally(() => setLoadingEvidence(false));
   }, [open, live, filePath, owner, repo, repositorySnapshot?.repository?.default_branch]);
 
-  // With a compiler-based analysis the impact view is the most useful place to land.
+  // Open on source truth first so the selected file preview is useful immediately.
   useEffect(() => {
-    if (open && repositorySnapshot?.analysis?.files) setTab("dependencies");
+    if (open) setTab("code");
   }, [open, node?.id, repositorySnapshot?.analysis?.files]);
 
   const tabs = useMemo(
