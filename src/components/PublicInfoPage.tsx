@@ -6,11 +6,13 @@ export function PublicInfoPage({
   title,
   intro,
   sections,
+  stackedSections = false,
 }: {
   eyebrow: string;
   title: string;
   intro: string;
   sections: Array<{ title: string; body: string }>;
+  stackedSections?: boolean;
 }) {
   return (
     <main className="relative min-h-screen overflow-hidden px-4 py-6 sm:px-8 sm:py-10">
@@ -29,10 +31,14 @@ export function PublicInfoPage({
           <h1 className="text-gradient mt-4 text-4xl font-semibold tracking-tight sm:text-6xl">
             {title}
           </h1>
-          <p className="text-muted-foreground mt-6 max-w-2xl text-base leading-relaxed">{intro}</p>
+          {intro && (
+            <p className="text-muted-foreground mt-6 max-w-2xl text-base leading-relaxed">
+              {intro}
+            </p>
+          )}
         </div>
         {sections.length > 0 && (
-          <div className="mt-14 grid gap-4 sm:grid-cols-2">
+          <div className={`mt-14 grid gap-4 ${stackedSections ? "" : "sm:grid-cols-2"}`}>
             {sections.map((section, index) => (
               <article
                 key={section.title}
@@ -40,7 +46,9 @@ export function PublicInfoPage({
               >
                 <span className="text-primary font-mono text-[10px]">0{index + 1}</span>
                 <h2 className="mt-3 text-lg font-semibold">{section.title}</h2>
-                <p className="text-muted-foreground mt-2 text-sm leading-relaxed">{section.body}</p>
+                <p className="text-muted-foreground mt-2 whitespace-pre-line text-sm leading-relaxed">
+                  {section.body}
+                </p>
               </article>
             ))}
           </div>
