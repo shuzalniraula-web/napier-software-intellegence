@@ -1,491 +1,556 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  BookOpen,
+  ChevronDown,
+  FileCode2,
+  GitBranch,
+  GitCommitHorizontal,
   Network,
-  ShieldAlert,
-  Folder,
-  FileCode,
-  Sparkles,
+  OctagonAlert,
   RefreshCw,
+  ExternalLink,
   ArrowLeft,
-  Database,
-  Scale,
-  Siren,
-  Users,
-  History,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { buildGroundedAiBrief, type CoreModule, type CoreFile } from "@/lib/intelligence-core";
+import { SectionLabel } from "@/components/site/SectionLabel";
+import { RepoSwitcherBar } from "@/components/graph/RepoSwitcherBar";
+import { NykstBrand } from "@/components/brand/NykstLogo";
+import { canonicalUrl, shareMeta } from "@/lib/seo";
+import { githubBlobUrl, isSelfRepository } from "@/lib/code-links";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
+import { subscribeToIngestion } from "@/lib/realtime";
 
 export const Route = createFileRoute("/intelligence")({
   head: () => ({
     meta: [
-      { title: "Memory — Nykst" },
+      { title: "Nykst history: real repository evidence" },
       {
         name: "description",
-        content: "Explore system memory, repository evidence, and work with Nykst Memory.",
+        content:
+          "Explore real repository structure, connections, changes, risks and architecture memory. Every source row opens the exact file.",
       },
+      ...shareMeta({
+        title: "Nykst history: real repository evidence",
+        description:
+          "A source-backed history and architecture view where every file opens directly.",
+        path: "/intelligence",
+      }),
     ],
+    links: [{ rel: "canonical", href: canonicalUrl("/intelligence") }],
   }),
   component: IntelligencePage,
 });
 
-interface MemoryFile {
-  name: string;
-  path: string;
-  size: string;
-  summary: string;
-  content: string;
-}
+type EvidenceItem = {
+  id: string;
+  label: string;
+  meta?: string;
+  path?: string;
+  line?: number;
+  secondaryPath?: string;
+  secondaryLine?: number;
+  commitUrl?: string;
+};
 
-interface MemoryModule {
+type EvidenceSection = {
   id: string;
   title: string;
   subtitle: string;
-  icon: LucideIcon;
   description: string;
-  files: MemoryFile[];
-}
-
-const MEMORIES: MemoryModule[] = [
-  {
-    id: "outcome-weighted",
-    title: "1. Outcome-Weighted Memory",
-    subtitle: "Decisions tagged by what happened next",
-    icon: Scale,
-    description:
-      "Stores architectural and code decisions with outcomes: held up, reverted, or caused issues. Built from changes over time, later modifications, reversions, and linked incidents. Used to filter durable patterns from failed ones.",
-    files: [
-      {
-        name: "DecisionOutcomes.json",
-        path: "/memory/outcome-weighted/DecisionOutcomes.json",
-        size: "18 KB",
-        summary: "Decisions paired with observed outcomes and confidence",
-        content:
-          '{\n  "heldUp": 42,\n  "reverted": 7,\n  "causedIssues": 5,\n  "source": "commits, pull requests, incidents"\n}',
-      },
-    ],
-  },
-  {
-    id: "failure-pattern",
-    title: "2. Failure-Pattern Memory",
-    subtitle: "What broke, why, and the early warning signs",
-    icon: ShieldAlert,
-    description:
-      "Stores structured records of failures, root causes, warning signals, and resolution paths. Built from incident logs, error tracking, and postmortems when integrated. Used for predictive alerts when a change resembles a past failure.",
-    files: [
-      {
-        name: "FailurePatterns.json",
-        path: "/memory/failure-pattern/FailurePatterns.json",
-        size: "22 KB",
-        summary: "Failure signatures mapped to root causes and warning signals",
-        content:
-          '{\n  "patterns": 18,\n  "warningSignals": ["retry spike", "error-rate drift"],\n  "source": "incidents, errors, postmortems"\n}',
-      },
-    ],
-  },
-  {
-    id: "architectural-decision",
-    title: "3. Architectural Decision Memory",
-    subtitle: "Why the system was built this way",
-    icon: Network,
-    description:
-      "Captures the reason behind a system or component at decision time, rather than reconstructing it later. Built from commit messages, pull requests, documentation, and direct input. Used to answer why instantly.",
-    files: [
-      {
-        name: "ArchitectureDecisions.md",
-        path: "/memory/architectural-decision/ArchitectureDecisions.md",
-        size: "16 KB",
-        summary: "Decision records with context, constraints, and rejected alternatives",
-        content:
-          "# Architecture Decision\n\nStatus: Accepted\n\nContext: The decision is recorded when made, with evidence and alternatives.\n\nSources: commits, PRs, docs, direct input.",
-      },
-    ],
-  },
-  {
-    id: "incident-resolution",
-    title: "4. Incident-Resolution Memory",
-    subtitle: "What broke, what was tried, what fixed it",
-    icon: Siren,
-    description:
-      "Stores paired incident and resolution records. Built from incident tools, ticketing systems, and resolved issue threads. Used to give engineers a direct playbook instead of repeating old investigations.",
-    files: [
-      {
-        name: "ResolutionPlaybooks.json",
-        path: "/memory/incident-resolution/ResolutionPlaybooks.json",
-        size: "24 KB",
-        summary: "Verified fixes paired with the incidents they resolved",
-        content:
-          '{\n  "playbooks": 12,\n  "verifiedFixes": 9,\n  "source": "incident tools, tickets, issue threads"\n}',
-      },
-    ],
-  },
-  {
-    id: "team-convention",
-    title: "5. Team Convention Memory",
-    subtitle: "How this team writes and reviews code",
-    icon: Users,
-    description:
-      "Stores accepted and rejected coding patterns plus recurring review feedback. Built from code-review comments and PR approval or rejection patterns. Requires code-review tool integration to become richer.",
-    files: [
-      {
-        name: "TeamConventions.yaml",
-        path: "/memory/team-convention/TeamConventions.yaml",
-        size: "14 KB",
-        summary: "Observed review preferences and accepted implementation patterns",
-        content:
-          'conventions:\n  accepted: ["explicit error paths", "small focused modules"]\n  rejected: ["hidden retries", "unowned migrations"]\n  source: "code review integration"',
-      },
-    ],
-  },
-  {
-    id: "continuity",
-    title: "6. Continuity Memory",
-    subtitle: "The evolving timeline of system understanding",
-    icon: History,
-    description:
-      "Stores the chain of how understanding changed across updates. It is not separately collected: it emerges automatically as the other five memory types accumulate over time.",
-    files: [
-      {
-        name: "SystemContinuity.timeline",
-        path: "/memory/continuity/SystemContinuity.timeline",
-        size: "31 KB",
-        summary: "A living timeline synthesized from the other five memories",
-        content:
-          '{\n  "timeline": "emergent",\n  "source": "outcome, failure, decisions, resolutions, conventions",\n  "collection": "automatic"\n}',
-      },
-    ],
-  },
-];
-
-const MEMORY_GUIDE: Record<string, { does: string; source: string; usedFor: string }> = {
-  "outcome-weighted": {
-    does: "Connects each decision to what happened after it shipped.",
-    source: "Change history, later modifications, reversions, and linked issues or incidents.",
-    usedFor: "Finding patterns that held up and warning when an approach has failed before.",
-  },
-  "failure-pattern": {
-    does: "Structures failures into symptoms, root causes, warning signs, and resolutions.",
-    source: "Incident logs, error tracking, and postmortems when integrated.",
-    usedFor: "Predictive alerts when a change resembles a known failure pattern.",
-  },
-  "architectural-decision": {
-    does: "Preserves why a system or component was built a particular way.",
-    source: "Commits, pull requests, linked documentation, and direct team input.",
-    usedFor: "Answering why something exists without reconstructing the history manually.",
-  },
-  "incident-resolution": {
-    does: "Pairs what broke with what was tried and what actually fixed it.",
-    source: "Incident tools, tickets, and resolved issue threads.",
-    usedFor: "Giving engineers a verified playbook instead of repeating an old investigation.",
-  },
-  "team-convention": {
-    does: "Learns accepted and rejected implementation patterns from team reviews.",
-    source: "Code-review comments and pull-request approval or rejection patterns.",
-    usedFor: "Making suggestions match the team's real standards.",
-  },
-  continuity: {
-    does: "Builds the evolving timeline of how system understanding changed.",
-    source: "Automatically synthesized from the other five memory types over time.",
-    usedFor: "Showing system evolution with no separate collection mechanism.",
-  },
+  icon: LucideIcon;
+  items: EvidenceItem[];
+  empty: string;
 };
 
-function IntelligencePage() {
-  const [modules, setModules] = useState<Array<MemoryModule | CoreModule>>(MEMORIES);
-  const [activeModule, setActiveModule] = useState<MemoryModule | CoreModule>(MEMORIES[0]!);
-  const [activeFile, setActiveFile] = useState<MemoryFile | CoreFile>(activeModule.files[0]!);
-  const [repositorySnapshot, setRepositorySnapshot] = useState<RepositorySnapshot | null>(null);
-  const [query, setQuery] = useState(
-    "Analyze this system artifact and explain its architectural significance.",
-  );
-  const [aiResult, setAiResult] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const activeMemoryGuide = MEMORY_GUIDE[activeModule.id];
+type Ingestion = {
+  repository_full_name?: string;
+  created_at?: string;
+  payload?: RepositorySnapshot;
+};
 
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("demo") === "1") return;
-    fetch("/api/integrations/github/latest")
-      .then(async (response) => {
-        if (!response.ok) return null;
+function unique(values: string[]): string[] {
+  return [...new Set(values.filter(Boolean))];
+}
+
+function fileName(path: string): string {
+  return path.split("/").at(-1) ?? path;
+}
+
+function sourceHref(repository: string, ref: string | null, path?: string, line?: number) {
+  return path
+    ? githubBlobUrl({ repository, ref, path, ...(line === undefined ? {} : { line }) })
+    : null;
+}
+
+function buildSections(snapshot: RepositorySnapshot): EvidenceSection[] {
+  const repository = snapshot.repository?.full_name ?? "";
+  const analysis = snapshot.analysis;
+  const ref = snapshot.repository?.default_branch ?? analysis?.ref ?? null;
+  const analyzed = analysis?.files ?? [];
+  const filePaths = unique([
+    ...analyzed.map((file) => file.path),
+    ...(snapshot.files ?? []).filter((file) => file.type === "blob").map((file) => file.path ?? ""),
+  ]).sort();
+  const fileByPath = new Map(analyzed.map((file) => [file.path, file]));
+  const structureItems = filePaths.map((path) => {
+    const file = fileByPath.get(path);
+    return {
+      id: `file:${path}`,
+      label: path,
+      path,
+      meta: file
+        ? `${file.role} · ${file.language} · ${file.loc.toLocaleString("en-US")} lines`
+        : "repository file",
+    };
+  });
+
+  const edgeItems = (snapshot.dependency_graph?.edges ?? []).flatMap((edge, index) => {
+    if (!edge.from && !edge.to) return [];
+    return [
+      {
+        id: `edge:${index}:${edge.from ?? ""}:${edge.to ?? ""}`,
+        label: `${edge.from ?? "unknown source"} → ${edge.to ?? "unknown target"}`,
+        ...(edge.from ? { path: edge.from } : {}),
+        ...(edge.to ? { secondaryPath: edge.to } : {}),
+        meta: edge.kind === "external" ? "external connection" : "internal import",
+      },
+    ];
+  });
+  const resourceItems = (analysis?.resources ?? []).flatMap((resource) =>
+    resource.uses.slice(0, 100).map((use) => ({
+      id: `resource:${resource.id}:${use.path}:${use.line}`,
+      label: `${resource.id} · ${use.path}`,
+      path: use.path,
+      line: use.line,
+      meta: `resource use · line ${use.line}`,
+    })),
+  );
+
+  const commits = snapshot.history?.commits ?? [];
+  const changeItems = commits.flatMap((commit) => {
+    const files = commit.files.length ? commit.files : [undefined];
+    return files.map((path, index) => ({
+      id: `commit:${commit.sha}:${index}:${path ?? ""}`,
+      label: path ? `${path}` : commit.message.split("\n")[0] || commit.sha.slice(0, 7),
+      ...(path ? { path } : {}),
+      meta: `${commit.sha.slice(0, 7)} · ${commit.date.slice(0, 10)} · ${commit.author} · ${commit.message.split("\n")[0]}`,
+      ...(commit.url ? { commitUrl: commit.url } : {}),
+    }));
+  });
+  const pullItems = (snapshot.history?.pullRequests ?? []).flatMap((pull) =>
+    pull.files.length
+      ? pull.files.map((path, index) => ({
+          id: `pr:${pull.number}:${index}:${path}`,
+          label: path,
+          path,
+          meta: `PR #${pull.number} · ${pull.state} · ${pull.title}`,
+          ...(pull.url ? { commitUrl: pull.url } : {}),
+        }))
+      : [
+          {
+            id: `pr:${pull.number}`,
+            label: `PR #${pull.number} · ${pull.title}`,
+            meta: `${pull.state} · ${pull.author}`,
+            ...(pull.url ? { commitUrl: pull.url } : {}),
+          },
+        ],
+  );
+
+  const riskItems: EvidenceItem[] = [];
+  for (const cycle of analysis?.cycles ?? []) {
+    const paths = unique(cycle);
+    if (!paths[0]) continue;
+    riskItems.push({
+      id: `cycle:${paths.join("|")}`,
+      label: `Import cycle · ${paths.join(" → ")}`,
+      path: paths[0],
+      ...(paths[1] ? { secondaryPath: paths[1] } : {}),
+      meta: `${paths.length} files in a circular dependency`,
+    });
+  }
+  for (const file of analyzed) {
+    for (const item of file.imports.filter((entry) => entry.kind === "unresolved")) {
+      riskItems.push({
+        id: `unresolved:${file.path}:${item.line}:${item.specifier}`,
+        label: `${file.path} · unresolved ${item.specifier}`,
+        path: file.path,
+        line: item.line,
+        meta: `unresolved import · line ${item.line}`,
+      });
+    }
+  }
+  for (const limitation of unique([
+    ...(analysis?.limitations ?? []),
+    ...(snapshot.history?.limitations ?? []),
+  ])) {
+    riskItems.push({
+      id: `limit:${limitation}`,
+      label: limitation,
+      meta: "reported analysis limitation",
+    });
+  }
+
+  const memoryItems = (analysis?.memory ?? []).flatMap((record) =>
+    record.citations.map((citation, index) => ({
+      id: `memory:${record.id}:${index}:${citation.path}`,
+      label: `${record.title} · ${citation.path}`,
+      path: citation.path,
+      ...(citation.line === undefined ? {} : { line: citation.line }),
+      meta: `${record.kind} · ${record.status ?? "unknown status"} · ${record.summary}`,
+    })),
+  );
+
+  return [
+    {
+      id: "structure",
+      title: "Repository structure",
+      subtitle: "What exists",
+      description: `${filePaths.length.toLocaleString("en-US")} real files from ${repository}. Click any file to open its source directly.`,
+      icon: FileCode2,
+      items: structureItems,
+      empty: "This snapshot has no readable repository files.",
+    },
+    {
+      id: "connections",
+      title: "Connections and data",
+      subtitle: "What connects to what",
+      description: `${edgeItems.length.toLocaleString("en-US")} stored dependency links and ${resourceItems.length.toLocaleString("en-US")} real data-resource usages.`,
+      icon: Network,
+      items: [...edgeItems, ...resourceItems],
+      empty: "No dependency edges or data-resource usages were stored in this snapshot.",
+    },
+    {
+      id: "changes",
+      title: "Change history",
+      subtitle: "What changed",
+      description: `${commits.length} commits and ${(snapshot.history?.pullRequests ?? []).length} pull requests in the saved repository history.`,
+      icon: GitBranch,
+      items: [...changeItems, ...pullItems],
+      empty: "No commit or pull-request history is available in this snapshot.",
+    },
+    {
+      id: "risk",
+      title: "Risk and limits",
+      subtitle: "Where to be careful",
+      description: `${riskItems.length.toLocaleString("en-US")} evidence-backed risk or limitation findings. Nothing is added when the analyzer did not report it.`,
+      icon: OctagonAlert,
+      items: riskItems,
+      empty: "No cycle, unresolved-import, or analyzer-limit finding was reported.",
+    },
+    {
+      id: "memory",
+      title: "System memory",
+      subtitle: "Why the system is this way",
+      description: `${memoryItems.length.toLocaleString("en-US")} citations from real ADRs, diagrams, migrations, contracts, or image references.`,
+      icon: BookOpen,
+      items: memoryItems,
+      empty: "No evidence-backed memory citations were found in this snapshot.",
+    },
+  ];
+}
+
+function EvidenceLink({
+  repository,
+  ref,
+  path,
+  line,
+  children,
+}: {
+  repository: string;
+  ref: string | null;
+  path?: string;
+  line?: number;
+  children: ReactNode;
+}) {
+  const href = sourceHref(repository, ref, path, line);
+  if (!href) return <span className="text-muted-foreground">{children}</span>;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="group inline-flex min-w-0 items-center gap-1.5 text-left font-mono text-[11px] text-foreground underline decoration-primary/30 underline-offset-4 hover:decoration-primary"
+    >
+      <span className="truncate">{children}</span>
+      <ExternalLink className="size-3 shrink-0 text-primary opacity-60 group-hover:opacity-100" />
+    </a>
+  );
+}
+
+function EvidenceRow({
+  item,
+  repository,
+  ref,
+}: {
+  item: EvidenceItem;
+  repository: string;
+  ref: string | null;
+}) {
+  return (
+    <li className="border-border/80 bg-surface/55 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5">
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <EvidenceLink
+            repository={repository}
+            ref={ref}
+            {...(item.path ? { path: item.path } : {})}
+            {...(item.line === undefined ? {} : { line: item.line })}
+          >
+            {item.path ? item.label : item.label}
+          </EvidenceLink>
+          {item.secondaryPath && (
+            <>
+              <span className="text-muted-foreground">→</span>
+              <EvidenceLink
+                repository={repository}
+                ref={ref}
+                {...(item.secondaryPath ? { path: item.secondaryPath } : {})}
+                {...(item.secondaryLine === undefined ? {} : { line: item.secondaryLine })}
+              >
+                {fileName(item.secondaryPath)}
+              </EvidenceLink>
+            </>
+          )}
+        </div>
+        {item.meta && (
+          <p className="text-muted-foreground mt-1 truncate text-[10px] leading-relaxed">
+            {item.meta}
+          </p>
+        )}
+      </div>
+      {item.commitUrl && (
+        <a
+          href={item.commitUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="text-muted-foreground hover:text-foreground inline-flex shrink-0 items-center gap-1 text-[10px]"
+        >
+          <GitCommitHorizontal className="size-3" /> history
+        </a>
+      )}
+    </li>
+  );
+}
+
+function IntelligencePage() {
+  const [snapshot, setSnapshot] = useState<RepositorySnapshot | null>(null);
+  const [activeRepo, setActiveRepo] = useState<string | null>(null);
+  const [realtimeTopic, setRealtimeTopic] = useState<string | null>(null);
+  const [openSection, setOpenSection] = useState("structure");
+  const [loading, setLoading] = useState(true);
+
+  const loadLatest = useCallback(async (repository?: string | null) => {
+    const loadSelf = async () => {
+      const response = await fetch("/api/analysis/self", { cache: "no-store" });
+      if (!response.ok) return false;
+      const data = (await response.json()) as {
+        repository?: string;
+        snapshotPayload?: RepositorySnapshot;
+      };
+      if (!data.snapshotPayload) return false;
+      setSnapshot(data.snapshotPayload);
+      setActiveRepo(data.repository ?? data.snapshotPayload.repository?.full_name ?? null);
+      return true;
+    };
+    try {
+      if (repository && isSelfRepository(repository) && (await loadSelf())) return;
+      const query = repository ? `?repo=${encodeURIComponent(repository)}` : "";
+      const response = await fetch(`/api/integrations/github/latest${query}`, {
+        cache: "no-store",
+      });
+      if (response.ok) {
         const data = (await response.json()) as {
-          ingestion?: { payload?: RepositorySnapshot } | null;
+          ingestion?: Ingestion | null;
+          realtime?: { topic?: string };
         };
-        return data.ingestion?.payload ?? null;
-      })
-      .then((snapshot) => {
-        if (!snapshot) return;
-        setRepositorySnapshot(snapshot);
-        // Keep the six memory types as the stable navigation model in live mode too.
-        // Repository evidence grounds the Memory query below without replacing the taxonomy.
-      })
-      .catch(() => undefined);
+        if (data.realtime?.topic) setRealtimeTopic(data.realtime.topic);
+        if (data.ingestion?.payload) {
+          setSnapshot(data.ingestion.payload);
+          setActiveRepo(
+            data.ingestion.repository_full_name ??
+              data.ingestion.payload.repository?.full_name ??
+              null,
+          );
+          return;
+        }
+      }
+      await loadSelf();
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const handleSelectModule = (mod: MemoryModule | CoreModule) => {
-    setActiveModule(mod);
-    setActiveFile(mod.files[0]!);
-    setAiResult(null);
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("repo");
+    if (requested) setActiveRepo(requested);
+    void loadLatest(requested);
+  }, [loadLatest]);
+
+  useEffect(
+    () => subscribeToIngestion(realtimeTopic, () => void loadLatest(activeRepo)),
+    [activeRepo, loadLatest, realtimeTopic],
+  );
+
+  const sections = useMemo(() => (snapshot ? buildSections(snapshot) : []), [snapshot]);
+  const repository = snapshot?.repository?.full_name ?? activeRepo ?? "";
+  const ref = snapshot?.repository?.default_branch ?? snapshot?.analysis?.ref ?? null;
+
+  const switchRepository = (repositoryName: string) => {
+    setActiveRepo(repositoryName);
+    setSnapshot(null);
+    setLoading(true);
+    const url = new URL(window.location.href);
+    url.searchParams.set("repo", repositoryName);
+    window.history.replaceState(null, "", url.toString());
+    void loadLatest(repositoryName);
   };
 
-  const handleAskAi = () => {
-    setLoading(true);
-    setAiResult(null);
-    window.setTimeout(() => {
-      setLoading(false);
-      setAiResult(
-        repositorySnapshot
-          ? buildGroundedAiBrief(repositorySnapshot, query, activeFile)
-          : `[Nykst Memory Analysis — ${activeFile.name}]\n1. File Purpose: ${activeFile.summary}\n2. Structural Relevance: Directly tied to ${activeModule.subtitle}.\n3. Verification Status: Demo memory only; connect GitHub to ground this analysis in a real repository.`,
-      );
-    }, 450);
-  };
+  if (loading && !snapshot) {
+    return (
+      <main className="bg-background text-foreground flex min-h-screen items-center justify-center">
+        <RefreshCw className="text-muted-foreground size-5 animate-spin" />
+      </main>
+    );
+  }
+
+  if (!snapshot) {
+    return (
+      <main className="bg-background text-foreground min-h-screen">
+        <header className="border-border flex items-center gap-3 border-b px-4 py-4 sm:px-6">
+          <Link to="/graph" className="text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="size-4" />
+          </Link>
+          <NykstBrand subtitle="History" size={26} />
+        </header>
+        <section className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
+          <SectionLabel>Repository history</SectionLabel>
+          <h1 className="mt-3 text-3xl font-semibold tracking-tight">
+            No repository evidence yet.
+          </h1>
+          <p className="text-muted-foreground mt-4 text-sm leading-relaxed">
+            Connect and analyse a repository first. This page will never fill the gaps with sample
+            files or invented history.
+          </p>
+          <a
+            href="/api/integrations/github/start"
+            className="bg-primary text-primary-foreground mt-6 inline-flex rounded-lg px-4 py-2 text-xs font-semibold"
+          >
+            Connect GitHub
+          </a>
+        </section>
+      </main>
+    );
+  }
 
   return (
-    <main className="min-h-screen bg-background text-foreground flex flex-col">
-      {/* Header */}
-      <header className="border-border sticky top-0 z-50 flex items-center justify-between gap-3 border-b bg-card/90 px-3 py-3 backdrop-blur sm:px-6 sm:py-4">
-        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
-          <Link
-            to="/graph"
-            className="border-border bg-surface hover:bg-surface-2 flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11px] font-medium transition-colors sm:px-3 sm:text-xs"
-          >
-            <ArrowLeft className="size-3.5" /> Back to Graph
-          </Link>
-          <div className="flex items-center gap-2.5">
-            <span className="glow-ring bg-primary block size-2 rounded-full" />
-            <span className="truncate text-sm font-semibold text-foreground">Nykst Memory</span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 font-mono text-[10px] text-emerald-400 sm:px-3 sm:text-xs">
-            <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            24/7 Live Sync Active
-          </span>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col space-y-5 p-3 sm:space-y-6 sm:p-6">
-        <div>
-          <span className="text-primary font-mono text-xs tracking-widest uppercase">
-            System memory & collaborative analysis
-          </span>
-          <h1 className="text-gradient mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-            Memory workspace
-          </h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Select any memory type to see what it does, where its evidence comes from, and how it
-            helps. In connected mode, evidence is grounded in your GitHub repository.
+    <main className="bg-background text-foreground min-h-screen">
+      <header className="border-border sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-card/95 px-3 py-3 backdrop-blur sm:px-5">
+        <Link
+          to="/graph"
+          className="border-border bg-surface text-muted-foreground hover:text-foreground inline-flex size-8 items-center justify-center rounded-lg border"
+          aria-label="Back to graph"
+        >
+          <ArrowLeft className="size-4" />
+        </Link>
+        <NykstBrand subtitle="History" size={26} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-mono text-[11px] text-muted-foreground">{repository}</p>
+          <p className="text-[10px] text-subtle-foreground">
+            Real evidence · default branch {ref ?? "unknown"}
           </p>
         </div>
+        <RepoSwitcherBar
+          activeRepo={repository}
+          onSwitch={switchRepository}
+          onAnalyzed={switchRepository}
+        />
+      </header>
 
-        {/* Six Memory Types Selector */}
-        <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-6">
-          {modules.map((m) => {
-            const Icon = m.icon;
-            const isSelected = activeModule.id === m.id;
+      <section className="mx-auto w-full max-w-5xl px-3 py-6 sm:px-6 sm:py-10">
+        <SectionLabel>History and architecture</SectionLabel>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+          One system. Open the evidence.
+        </h1>
+        <p className="text-muted-foreground mt-3 max-w-2xl text-sm leading-relaxed">
+          Each header is one real part of this repository. Open a header, then click a file,
+          dependency, commit, or citation to go straight to the source. There is no preview layer
+          and no seeded content.
+        </p>
+
+        <div className="border-border mt-8 overflow-hidden rounded-2xl border">
+          {sections.map((section) => {
+            const Icon = section.icon;
+            const isOpen = openSection === section.id;
             return (
-              <button
-                key={m.id}
-                onClick={() => handleSelectModule(m)}
-                className={cn(
-                  "min-h-[132px] rounded-xl border p-3 text-left transition-all flex flex-col justify-between sm:min-h-[150px] sm:p-4",
-                  isSelected
-                    ? "bg-primary/15 border-primary shadow-md"
-                    : "border-border bg-card/70 hover:bg-card",
-                )}
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <Icon
-                      className={cn(
-                        "size-4",
-                        isSelected ? "text-primary" : "text-muted-foreground",
-                      )}
-                    />
-                    <span className="font-mono text-[10px] text-muted-foreground">
-                      {m.files.length} files
-                    </span>
-                  </div>
-                  <h3
+              <section key={section.id} className="border-border last:border-b-0 border-b">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpenSection(isOpen ? "" : section.id)}
+                  className={cn(
+                    "flex w-full items-center gap-3 px-4 py-4 text-left transition-colors sm:px-5",
+                    isOpen ? "bg-surface" : "bg-card hover:bg-surface/70",
+                  )}
+                >
+                  <Icon
                     className={cn(
-                      "mt-3 text-xs font-semibold leading-tight",
-                      isSelected ? "text-foreground" : "text-muted-foreground",
+                      "size-4 shrink-0",
+                      isOpen ? "text-primary" : "text-muted-foreground",
                     )}
-                  >
-                    {m.title}
-                  </h3>
-                </div>
-                <span className="mt-4 font-mono text-[11px] text-primary">Explore →</span>
-              </button>
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">{section.title}</span>
+                    <span className="text-muted-foreground mt-0.5 block text-[11px]">
+                      {section.subtitle} · {section.items.length.toLocaleString("en-US")} evidence
+                      items
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={cn(
+                      "text-muted-foreground size-4 shrink-0 transition-transform",
+                      isOpen && "rotate-180 text-foreground",
+                    )}
+                  />
+                </button>
+                {isOpen && (
+                  <div className="bg-card/70 px-4 pb-5 sm:px-5">
+                    <p className="text-muted-foreground border-border border-b py-3 text-xs leading-relaxed">
+                      {section.description}
+                    </p>
+                    {section.items.length ? (
+                      <ul className="mt-3 max-h-[min(62vh,720px)] space-y-2 overflow-y-auto pr-1">
+                        {section.items.map((item) => (
+                          <EvidenceRow
+                            key={item.id}
+                            item={item}
+                            repository={repository}
+                            ref={ref}
+                          />
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-muted-foreground mt-4 rounded-lg border border-dashed border-border px-3 py-4 text-xs">
+                        {section.empty}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </section>
             );
           })}
         </div>
 
-        {/* File Explorer & Memory Dashboard */}
-        <div className="border-border bg-card/90 grid min-h-[480px] grid-cols-1 overflow-hidden rounded-2xl border shadow-2xl backdrop-blur lg:grid-cols-12">
-          {/* Left: Files and Folders list */}
-          <div className="border-border bg-surface/30 flex flex-col justify-between border-b p-4 sm:p-5 lg:col-span-4 lg:border-r lg:border-b-0">
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground font-mono">
-                  {activeModule.subtitle}
-                </span>
-                <span className="font-mono text-[11px] text-primary">Folders & Files</span>
-              </div>
-              <p className="text-muted-foreground text-xs mb-4 leading-relaxed">
-                {activeModule.description}
-              </p>
-              {repositorySnapshot && (
-                <div className="border-primary/20 bg-primary/5 mb-4 rounded-lg border px-3 py-2 text-[10px] leading-relaxed">
-                  <span className="text-primary font-mono uppercase tracking-wider">
-                    Live GitHub evidence
-                  </span>
-                  <span className="text-muted-foreground mt-1 block">
-                    {repositorySnapshot.repository?.full_name ?? "Connected repository"} ·{" "}
-                    {repositorySnapshot.files?.length ?? 0} files ·{" "}
-                    {repositorySnapshot.commits?.length ?? 0} commits ·{" "}
-                    {repositorySnapshot.issues?.length ?? 0} issues
-                  </span>
-                </div>
-              )}
-
-              <div className="space-y-2">
-                {activeModule.files.map((file) => {
-                  const isSelected = activeFile.path === file.path;
-                  return (
-                    <button
-                      key={file.path}
-                      onClick={() => setActiveFile(file)}
-                      className={cn(
-                        "w-full flex items-center justify-between p-3 rounded-xl text-left text-xs transition-all",
-                        isSelected
-                          ? "bg-primary text-primary-foreground font-medium shadow-sm"
-                          : "bg-surface/80 border border-border text-foreground hover:bg-surface",
-                      )}
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        <FileCode
-                          className={cn(
-                            "size-4 shrink-0",
-                            isSelected ? "text-primary-foreground" : "text-primary",
-                          )}
-                        />
-                        <span className="truncate font-mono">{file.name}</span>
-                      </div>
-                      <span
-                        className={cn(
-                          "font-mono text-[10px]",
-                          isSelected ? "text-primary-foreground/80" : "text-muted-foreground",
-                        )}
-                      >
-                        {file.size}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="mt-6 border-t border-border pt-4 text-[11px] text-muted-foreground font-mono">
-              Path: <span className="text-foreground">{activeFile.path}</span>
-            </div>
-          </div>
-
-          {/* Right: File Content & Ask AI */}
-          <div className="flex flex-col justify-between space-y-5 bg-card/50 p-4 sm:space-y-6 sm:p-6 lg:col-span-8">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-border pb-3">
-                <div>
-                  <span className="font-mono text-xs text-primary font-semibold">
-                    {activeFile.name}
-                  </span>
-                  <p className="text-muted-foreground text-xs mt-0.5">{activeFile.summary}</p>
-                </div>
-                <span className="font-mono text-[11px] text-muted-foreground border border-border px-2.5 py-1 rounded-lg bg-surface">
-                  Indexed Artifact
-                </span>
-              </div>
-
-              {/* File Content Preview */}
-              <div className="border-border bg-surface/90 max-h-64 overflow-x-auto rounded-xl border p-3 font-mono text-[11px] leading-relaxed text-foreground shadow-inner sm:p-4 sm:text-xs">
-                <pre>{activeFile.content}</pre>
-              </div>
-            </div>
-
-            {/* Memory Section */}
-            <div className="border-border bg-surface/60 rounded-xl border p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                  <Sparkles className="size-4 text-primary" /> Work with Memory on this file
-                </span>
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  Instant Codebase QA
-                </span>
-              </div>
-              {activeMemoryGuide && (
-                <div className="grid gap-3 border-t border-border pt-3 text-[11px] md:grid-cols-3">
-                  <div>
-                    <span className="text-primary font-mono uppercase tracking-wider">
-                      What it does
-                    </span>
-                    <p className="text-muted-foreground mt-1 leading-relaxed">
-                      {activeMemoryGuide.does}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-primary font-mono uppercase tracking-wider">
-                      Data source
-                    </span>
-                    <p className="text-muted-foreground mt-1 leading-relaxed">
-                      {activeMemoryGuide.source}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-primary font-mono uppercase tracking-wider">
-                      Used for
-                    </span>
-                    <p className="text-muted-foreground mt-1 leading-relaxed">
-                      {activeMemoryGuide.usedFor}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  className="flex-1 bg-card border border-border rounded-xl px-3.5 py-2.5 text-xs text-foreground outline-none focus:border-primary font-mono"
-                />
-                <button
-                  onClick={handleAskAi}
-                  disabled={loading}
-                  className="bg-primary text-primary-foreground hover:bg-primary-glow px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 shrink-0"
-                >
-                  {loading ? (
-                    <RefreshCw className="size-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className="size-3.5" />
-                  )}
-                  Ask Memory
-                </button>
-              </div>
-
-              {aiResult && (
-                <div className="border-border bg-card rounded-xl border p-3.5 text-xs font-mono text-foreground whitespace-pre-line leading-relaxed shadow-sm">
-                  {aiResult}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+        {snapshot.analysis?.stats && (
+          <p className="text-muted-foreground mt-4 font-mono text-[10px]">
+            {snapshot.analysis.stats.analyzedFiles.toLocaleString("en-US")} analyzed files ·{" "}
+            {snapshot.analysis.stats.internalEdges.toLocaleString("en-US")} internal connections ·{" "}
+            {snapshot.analysis.stats.loc.toLocaleString("en-US")} lines · generated{" "}
+            {snapshot.analysis.generatedAt}
+          </p>
+        )}
+      </section>
     </main>
   );
 }
