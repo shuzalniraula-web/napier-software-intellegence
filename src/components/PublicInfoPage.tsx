@@ -16,23 +16,35 @@ export function PublicInfoPage({
     <main className="relative min-h-screen overflow-hidden px-4 py-6 sm:px-8 sm:py-10">
       <div className="pointer-events-none absolute inset-0 bg-grid opacity-30" />
       <div className="relative mx-auto max-w-4xl">
-        <Link to="/" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-sm transition-colors">
+        <Link
+          to="/"
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-sm transition-colors"
+        >
           <ArrowLeft className="size-4" /> Back to Nykst
         </Link>
         <div className="mt-16 max-w-3xl">
-          <span className="text-primary text-xs font-mono uppercase tracking-[0.28em]">{eyebrow}</span>
-          <h1 className="text-gradient mt-4 text-4xl font-semibold tracking-tight sm:text-6xl">{title}</h1>
+          <span className="text-primary text-xs font-mono uppercase tracking-[0.28em]">
+            {eyebrow}
+          </span>
+          <h1 className="text-gradient mt-4 text-4xl font-semibold tracking-tight sm:text-6xl">
+            {title}
+          </h1>
           <p className="text-muted-foreground mt-6 max-w-2xl text-base leading-relaxed">{intro}</p>
         </div>
-        <div className="mt-14 grid gap-4 sm:grid-cols-2">
-          {sections.map((section, index) => (
-            <article key={section.title} className="border-border bg-card/75 rounded-2xl border p-6 shadow-sm backdrop-blur">
-              <span className="text-primary font-mono text-[10px]">0{index + 1}</span>
-              <h2 className="mt-3 text-lg font-semibold">{section.title}</h2>
-              <p className="text-muted-foreground mt-2 text-sm leading-relaxed">{section.body}</p>
-            </article>
-          ))}
-        </div>
+        {sections.length > 0 && (
+          <div className="mt-14 grid gap-4 sm:grid-cols-2">
+            {sections.map((section, index) => (
+              <article
+                key={section.title}
+                className="border-border bg-card/75 rounded-2xl border p-6 shadow-sm backdrop-blur"
+              >
+                <span className="text-primary font-mono text-[10px]">0{index + 1}</span>
+                <h2 className="mt-3 text-lg font-semibold">{section.title}</h2>
+                <p className="text-muted-foreground mt-2 text-sm leading-relaxed">{section.body}</p>
+              </article>
+            ))}
+          </div>
+        )}
       </div>
     </main>
   );
