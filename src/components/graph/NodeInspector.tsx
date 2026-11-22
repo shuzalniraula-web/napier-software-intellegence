@@ -113,6 +113,7 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [historySearch, setHistorySearch] = useState("");
   const [historyFilter, setHistoryFilter] = useState<"all" | "critical" | "archive">("all");
+  const [historyMode, setHistoryMode] = useState<"xray" | "ceo">("xray");
   const filePath = selectedPath ?? node?.detail?.path ?? "";
   const historyScopePaths = node?.analysisRef?.paths?.length
     ? node.analysisRef.paths
@@ -546,8 +547,14 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
                 <h3 className="mt-1 text-lg font-semibold tracking-tight">Legacy Code Vault</h3>
               </div>
             </div>
-            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-end gap-2 text-[11px] text-muted-foreground">
+              <span className="flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-1 text-emerald-200"><span className="size-1.5 rounded-full bg-emerald-300" /> AI Safety &amp; Health Gate</span>
               <Clock3 className="size-3.5" /> Real GitHub history · read-only
+              <div className="flex rounded-lg border border-white/10 p-0.5">
+                {([['xray', 'Developer X-Ray'], ['ceo', 'CEO Command']] as const).map(([value, label]) => (
+                  <button key={value} onClick={() => setHistoryMode(value)} className={cn("rounded-md px-2 py-1 text-[10px] transition", historyMode === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{label}</button>
+                ))}
+              </div>
             </div>
           </div>
           <div className="grid grid-cols-2 divide-x divide-y divide-white/10 sm:grid-cols-4 sm:divide-y-0">
@@ -584,6 +591,34 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
             </div>
           </div>
         </section>
+
+        {historyMode === "xray" ? (
+          <section className="grid gap-2 rounded-2xl border border-border bg-surface p-3 sm:grid-cols-2 xl:grid-cols-5">
+            {[
+              ["Live source & truth pins", selectedLegacy?.content ? `${selectedLegacy.content.split("\n").length} lines · ${selectedLegacy.sha?.slice(0, 8)}` : "No archived source loaded"],
+              ["Inputs / outputs", `${evidence?.imports.length ?? 0} imports · ${evidence?.dependents.length ?? 0} direct callers`],
+              ["Downstream blast radius", `${evidence?.coChange.length ?? 0} co-change signals · ${riskCount} high-change modules`],
+              ["Traps & quirks", `${evidence?.blindSpots.length ?? 0} parser blind spots · no invented runtime claims`],
+              ["Safe change recipe", repositorySnapshot ? "Compare history, imports, and snapshots before editing" : "Connect GitHub for verified evidence"],
+            ].map(([title, value]) => (
+              <div key={title} className="rounded-xl border border-border/70 bg-background/45 p-3">
+                <div className="text-[9px] font-mono uppercase tracking-widest text-primary">{title}</div>
+                <div className="mt-2 text-[10px] leading-relaxed text-muted-foreground">{value}</div>
+              </div>
+            ))}
+          </section>
+        ) : (
+          <section className="rounded-2xl border border-border bg-surface p-4">
+            <div className="mb-3"><h3 className="text-sm font-semibold">System health &amp; engineering bottlenecks</h3><p className="mt-1 text-[11px] text-muted-foreground">A history-derived view of where change repeatedly creates drag.</p></div>
+            <div className="space-y-2">
+              {visibleItems.slice(0, 12).map((item) => {
+                const drag = Math.min(96, 24 + item.count * 14);
+                return <button key={`bottleneck-${item.path}`} onClick={() => { setHistoryMode("xray"); if (item.path !== filePath) setSelectedPath(item.path); }} className="group grid w-full gap-2 rounded-xl border border-border/70 p-3 text-left transition hover:border-primary/60 sm:grid-cols-[minmax(150px,1fr)_minmax(120px,1fr)_auto_auto] sm:items-center"><span className="min-w-0 truncate font-mono text-[11px] text-foreground">{item.path}</span><span className="flex items-center gap-2"><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-background"><span className="block h-full rounded-full bg-primary transition-all group-hover:bg-primary-glow" style={{ width: `${drag}%` }} /></span><span className="text-[10px] text-muted-foreground">Sprint drag {drag}%</span></span><span className="rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-[10px] text-amber-200">{item.count >= 3 ? "Coupled state" : "Observed"}</span><span className="text-[10px] text-primary">Open Code X-Ray →</span></button>;
+              })}
+              {!visibleItems.length && unavailable("No bottleneck evidence is available for this graph area.")}
+            </div>
+          </section>
+        )}
 
         <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface/70 p-3 sm:flex-row sm:items-center">
           <div className="relative min-w-0 flex-1">
