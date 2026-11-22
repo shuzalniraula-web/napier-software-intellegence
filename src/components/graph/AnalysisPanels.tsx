@@ -524,6 +524,11 @@ export function ArchitecturePanel({
   const entrypoints = analysis.files.filter((file) => file.role === "route" || file.role === "api");
   const stats = analysis.stats;
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
+  const firstFile = analysis.files[0]?.path;
+  const firstImportFile = analysis.files.find((file) => file.imports.length > 0)?.path;
+  const firstPackageFile = analysis.files.find((file) => file.imports.some((item) => item.kind === "external"))?.path;
+  const firstUnresolvedFile = analysis.files.find((file) => file.imports.some((item) => item.kind === "unresolved"))?.path;
+  const firstCycleFile = analysis.cycles[0]?.[0];
   const symbols = analysis.files.flatMap((file) =>
     file.symbols.map((symbol) => ({ ...symbol, path: file.path })),
   );
@@ -544,32 +549,29 @@ export function ArchitecturePanel({
     <div className="space-y-4">
       <Card title="Analysis" hint={`${analysis.method} · ${analysis.ref.slice(0, 8)}`}>
         <div className="grid grid-cols-2 gap-2 font-mono text-xs sm:grid-cols-4">
-          <div>
-            Source files{" "}
-            <strong className="block">{stats.analyzedFiles.toLocaleString("en-US")}</strong>
-          </div>
-          <div>
-            Import edges{" "}
-            <strong className="block">{stats.internalEdges.toLocaleString("en-US")}</strong>
-          </div>
-          <div>
-            Packages <strong className="block">{stats.externalPackages}</strong>
-          </div>
-          <div>
-            Entry points <strong className="block">{entrypoints.length}</strong>
-          </div>
-          <div>
-            LOC <strong className="block">{stats.loc.toLocaleString("en-US")}</strong>
-          </div>
-          <div>
-            Unresolved <strong className="block">{stats.unresolvedImports}</strong>
-          </div>
-          <div>
-            Cycles <strong className="block">{analysis.cycles.length}</strong>
-          </div>
-          <div>
-            Workspaces <strong className="block">{analysis.packages.length}</strong>
-          </div>
+          {[
+            ["Source files", stats.analyzedFiles.toLocaleString("en-US"), firstFile],
+            ["Import edges", stats.internalEdges.toLocaleString("en-US"), firstImportFile],
+            ["Packages", String(stats.externalPackages), firstPackageFile],
+            ["Entry points", String(entrypoints.length), entrypoints[0]?.path],
+            ["LOC", stats.loc.toLocaleString("en-US"), firstFile],
+            ["Unresolved", String(stats.unresolvedImports), firstUnresolvedFile],
+            ["Cycles", String(analysis.cycles.length), firstCycleFile],
+            ["Workspaces", String(analysis.packages.length), firstFile],
+          ].map(([label, value, target]) => (
+          <button
+            key={label}
+            type="button"
+            disabled={!target}
+            onClick={() => target && onNavigate?.(target)}
+            title={target ? `Open evidence in ${target}` : "No source evidence available"}
+            className="rounded-lg border border-transparent p-2 text-left transition hover:border-primary/40 hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {label}{" "}
+            <strong className="block text-primary">{value}</strong>
+            <span className="mt-1 block text-[9px] font-sans text-muted-foreground">{target ? "Open evidence →" : "No source path"}</span>
+          </button>
+          ))}
         </div>
       </Card>
 
