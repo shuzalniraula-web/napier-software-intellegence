@@ -14,14 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { SectionLabel } from "@/components/site/SectionLabel";
-import { RepoSwitcherBar } from "@/components/graph/RepoSwitcherBar";
-import { NykstBrand } from "@/components/brand/NykstLogo";
-import { canonicalUrl, shareMeta } from "@/lib/seo";
-import { githubBlobUrl, isSelfRepository } from "@/lib/code-links";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
-import { subscribeToIngestion } from "@/lib/realtime";
-
 export const Route = createFileRoute("/intelligence")({
   head: () => ({
     meta: [
@@ -31,14 +24,7 @@ export const Route = createFileRoute("/intelligence")({
         content:
           "Explore real repository structure, connections, changes, risks and architecture memory. Every source row opens the exact file.",
       },
-      ...shareMeta({
-        title: "Nykst history: real repository evidence",
-        description:
-          "A source-backed history and architecture view where every file opens directly.",
-        path: "/intelligence",
-      }),
     ],
-    links: [{ rel: "canonical", href: canonicalUrl("/intelligence") }],
   }),
   component: IntelligencePage,
 });
@@ -79,9 +65,10 @@ function fileName(path: string): string {
 }
 
 function sourceHref(repository: string, ref: string | null, path?: string, line?: number) {
-  return path
-    ? githubBlobUrl({ repository, ref, path, ...(line === undefined ? {} : { line }) })
-    : null;
+  if (!path || !repository) return null;
+  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+  const href = `https://github.com/${repository}/blob/${encodeURIComponent(ref ?? "HEAD")}/${encodedPath}`;
+  return line === undefined ? href : `${href}#L${line}`;
 }
 
 function buildSections(snapshot: RepositorySnapshot): EvidenceSection[] {
@@ -192,15 +179,13 @@ function buildSections(snapshot: RepositorySnapshot): EvidenceSection[] {
     });
   }
 
-  const memoryItems = (analysis?.memory ?? []).flatMap((record) =>
-    record.citations.map((citation, index) => ({
-      id: `memory:${record.id}:${index}:${citation.path}`,
-      label: `${record.title} · ${citation.path}`,
-      path: citation.path,
-      ...(citation.line === undefined ? {} : { line: citation.line }),
-      meta: `${record.kind} · ${record.status ?? "unknown status"} · ${record.summary}`,
-    })),
-  );
+  const memoryItems = (analysis?.dataFlows ?? []).map((flow, index) => ({
+    id: `memory:${index}:${flow.path}:${flow.line}`,
+    label: `${flow.source} → ${flow.destination}`,
+    path: flow.path,
+    line: flow.line,
+    meta: `data flow · ${flow.transform}`,
+  }));
 
   return [
     {
@@ -337,7 +322,6 @@ function EvidenceRow({
 function IntelligencePage() {
   const [snapshot, setSnapshot] = useState<RepositorySnapshot | null>(null);
   const [activeRepo, setActiveRepo] = useState<string | null>(null);
-  const [realtimeTopic, setRealtimeTopic] = useState<string | null>(null);
   const [openSection, setOpenSection] = useState("structure");
   const [loading, setLoading] = useState(true);
 
@@ -355,7 +339,7 @@ function IntelligencePage() {
       return true;
     };
     try {
-      if (repository && isSelfRepository(repository) && (await loadSelf())) return;
+      if (!repository && (await loadSelf())) return;
       const query = repository ? `?repo=${encodeURIComponent(repository)}` : "";
       const response = await fetch(`/api/integrations/github/latest${query}`, {
         cache: "no-store",
@@ -365,7 +349,6 @@ function IntelligencePage() {
           ingestion?: Ingestion | null;
           realtime?: { topic?: string };
         };
-        if (data.realtime?.topic) setRealtimeTopic(data.realtime.topic);
         if (data.ingestion?.payload) {
           setSnapshot(data.ingestion.payload);
           setActiveRepo(
@@ -387,11 +370,6 @@ function IntelligencePage() {
     if (requested) setActiveRepo(requested);
     void loadLatest(requested);
   }, [loadLatest]);
-
-  useEffect(
-    () => subscribeToIngestion(realtimeTopic, () => void loadLatest(activeRepo)),
-    [activeRepo, loadLatest, realtimeTopic],
-  );
 
   const sections = useMemo(() => (snapshot ? buildSections(snapshot) : []), [snapshot]);
   const repository = snapshot?.repository?.full_name ?? activeRepo ?? "";
@@ -422,10 +400,12 @@ function IntelligencePage() {
           <Link to="/graph" className="text-muted-foreground hover:text-foreground">
             <ArrowLeft className="size-4" />
           </Link>
-          <NykstBrand subtitle="History" size={26} />
+          <span className="font-mono text-sm font-semibold tracking-[0.18em]">NYKST / HISTORY</span>
         </header>
         <section className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
-          <SectionLabel>Repository history</SectionLabel>
+          <p className="text-primary font-mono text-[10px] font-semibold uppercase tracking-[0.18em]">
+            Repository history
+          </p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight">
             No repository evidence yet.
           </h1>
@@ -454,22 +434,29 @@ function IntelligencePage() {
         >
           <ArrowLeft className="size-4" />
         </Link>
-        <NykstBrand subtitle="History" size={26} />
+        <span className="font-mono text-sm font-semibold tracking-[0.18em]">NYKST / HISTORY</span>
         <div className="min-w-0 flex-1">
           <p className="truncate font-mono text-[11px] text-muted-foreground">{repository}</p>
           <p className="text-[10px] text-subtle-foreground">
             Real evidence · default branch {ref ?? "unknown"}
           </p>
         </div>
-        <RepoSwitcherBar
-          activeRepo={repository}
-          onSwitch={switchRepository}
-          onAnalyzed={switchRepository}
-        />
+        <button
+          type="button"
+          onClick={() => {
+            const next = window.prompt("Repository full name", repository);
+            if (next?.trim()) switchRepository(next.trim());
+          }}
+          className="border-border text-muted-foreground hover:text-foreground rounded-lg border px-3 py-2 font-mono text-[10px]"
+        >
+          switch repo
+        </button>
       </header>
 
       <section className="mx-auto w-full max-w-5xl px-3 py-6 sm:px-6 sm:py-10">
-        <SectionLabel>History and architecture</SectionLabel>
+        <p className="text-primary font-mono text-[10px] font-semibold uppercase tracking-[0.18em]">
+          History and architecture
+        </p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
           One system. Open the evidence.
         </h1>
