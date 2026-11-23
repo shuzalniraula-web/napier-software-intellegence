@@ -4,6 +4,7 @@ import {
   detectAndTestProvider,
   deleteUserKey,
   loadUserKey,
+  providerLabel,
   saveUserKey,
   AiKeyError,
 } from "@/lib/byok.server";
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/api/ai/key")({
         const key = await loadUserKey(userId);
         return Response.json({
           configured: Boolean(key),
-          provider: key?.provider ?? null,
+          provider: key ? providerLabel(key.provider) : null,
           last4: key?.last4 ?? null,
         });
       },

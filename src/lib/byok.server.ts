@@ -8,6 +8,11 @@ export type AiProvider =
   | "deepseek"
   | "openrouter"
   | "nvidia"
+  | "qwen"
+  | "kimi"
+  | "mistral"
+  | "meta"
+  | "zhipu"
   | "compatible"
   | "custom";
 
@@ -55,6 +60,41 @@ export const AI_PROVIDERS: ProviderDefinition[] = [
     hint: "nvapi-...",
     model: "meta/llama-3.1-8b-instruct",
     baseUrl: "https://integrate.api.nvidia.com/v1",
+  },
+  {
+    id: "qwen",
+    label: "Qwen / Alibaba DashScope",
+    hint: "sk-...",
+    model: "qwen-plus",
+    baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  },
+  {
+    id: "kimi",
+    label: "Kimi / Moonshot",
+    hint: "sk-...",
+    model: "moonshot-v1-8k",
+    baseUrl: "https://api.moonshot.cn/v1",
+  },
+  {
+    id: "mistral",
+    label: "Mistral",
+    hint: "Mistral API key",
+    model: "mistral-small-latest",
+    baseUrl: "https://api.mistral.ai/v1",
+  },
+  {
+    id: "meta",
+    label: "Meta / Llama hosted API",
+    hint: "Provider API key",
+    model: "meta-llama/llama-3.1-8b-instruct",
+    baseUrl: "",
+  },
+  {
+    id: "zhipu",
+    label: "Zhipu / GLM",
+    hint: "Provider API key",
+    model: "glm-4-flash",
+    baseUrl: "https://open.bigmodel.cn/api/paas/v4",
   },
   {
     id: "compatible",
@@ -154,7 +194,19 @@ export function detectProvider(apiKey: string, apiBaseUrl?: unknown): AiProvider
   if (host.includes("openrouter.ai")) return "openrouter";
   if (host.includes("deepseek.com")) return "deepseek";
   if (host.includes("nvidia.com")) return "nvidia";
+  if (host.includes("dashscope.aliyuncs.com")) return "qwen";
+  if (host.includes("moonshot.cn")) return "kimi";
+  if (host.includes("mistral.ai")) return "mistral";
+  if (host.includes("bigmodel.cn") || host.includes("zhipuai.cn")) return "zhipu";
   if (host.includes("openai.com")) return "openai";
+  if (
+    host.includes("groq.com") ||
+    host.includes("together.xyz") ||
+    host.includes("fireworks.ai") ||
+    host.includes("cerebras.ai") ||
+    host.includes("x.ai")
+  )
+    return "compatible";
   return apiBaseUrl ? "compatible" : "openai";
 }
 
@@ -467,7 +519,7 @@ export async function detectAndTestProvider(
         new Set<AiProvider>([
           hinted,
           ...(apiKey.startsWith("sk-") && !apiKey.startsWith("sk-or-v1-")
-            ? (["deepseek", "openai"] as AiProvider[])
+            ? (["deepseek", "openai", "qwen", "kimi"] as AiProvider[])
             : []),
           ...(apiBaseUrl ? (["compatible"] as AiProvider[]) : []),
         ]),

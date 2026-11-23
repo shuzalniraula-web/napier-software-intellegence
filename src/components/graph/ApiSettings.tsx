@@ -162,8 +162,8 @@ function ApiSettingsDialog({
         <div className="border-primary/20 bg-primary/5 mt-5 rounded-xl border px-3 py-3">
           <p className="text-xs font-medium">Automatic provider detection</p>
           <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
-            OpenAI, Anthropic, Gemini, OpenRouter, NVIDIA NIM, DeepSeek, and OpenAI-compatible APIs
-            are detected automatically.
+            OpenAI, Anthropic, Gemini, OpenRouter, NVIDIA NIM, DeepSeek, Qwen, Kimi, Mistral, GLM,
+            Meta/Llama, and other OpenAI-compatible open-weight APIs are supported.
           </p>
           <button
             type="button"
