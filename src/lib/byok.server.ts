@@ -1,7 +1,15 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { githubToken, githubUser } from "@/lib/integrations/github";
 
-export type AiProvider = "openai" | "anthropic" | "gemini" | "deepseek" | "custom";
+export type AiProvider =
+  | "openai"
+  | "anthropic"
+  | "gemini"
+  | "deepseek"
+  | "openrouter"
+  | "nvidia"
+  | "compatible"
+  | "custom";
 
 type ProviderDefinition = {
   id: AiProvider;
@@ -35,8 +43,29 @@ export const AI_PROVIDERS: ProviderDefinition[] = [
     baseUrl: "https://api.deepseek.com/v1",
   },
   {
+    id: "openrouter",
+    label: "OpenRouter",
+    hint: "sk-or-v1-...",
+    model: "openrouter/free",
+    baseUrl: "https://openrouter.ai/api/v1",
+  },
+  {
+    id: "nvidia",
+    label: "NVIDIA NIM",
+    hint: "nvapi-...",
+    model: "meta/llama-3.1-8b-instruct",
+    baseUrl: "https://integrate.api.nvidia.com/v1",
+  },
+  {
+    id: "compatible",
+    label: "OpenAI-compatible",
+    hint: "Provider API key",
+    model: "provider-model",
+    baseUrl: "",
+  },
+  {
     id: "custom",
-    label: "Custom / Kimi",
+    label: "Custom provider",
     hint: "Provider API key",
     model: "provider-model",
     baseUrl: "",
@@ -99,7 +128,38 @@ export function platformGeminiKey(): StoredKey | null {
 }
 
 function providerDefinition(provider: AiProvider) {
-  return AI_PROVIDERS.find((item) => item.id === provider)!;
+  return (
+    AI_PROVIDERS.find((item) => item.id === provider) ??
+    AI_PROVIDERS.find((item) => item.id === "compatible")!
+  );
+}
+
+function hostFor(value: unknown): string {
+  if (typeof value !== "string" || !value.trim()) return "";
+  try {
+    return new URL(value.trim()).hostname.toLowerCase().replace(/\.$/, "");
+  } catch {
+    return "";
+  }
+}
+
+export function detectProvider(apiKey: string, apiBaseUrl?: unknown): AiProvider {
+  const host = hostFor(apiBaseUrl);
+  if (apiKey.startsWith("sk-ant-")) return "anthropic";
+  if (apiKey.startsWith("AIza")) return "gemini";
+  if (apiKey.startsWith("sk-or-v1-")) return "openrouter";
+  if (apiKey.startsWith("nvapi-")) return "nvidia";
+  if (host.includes("anthropic.com")) return "anthropic";
+  if (host.includes("googleapis.com") || host.includes("generativelanguage")) return "gemini";
+  if (host.includes("openrouter.ai")) return "openrouter";
+  if (host.includes("deepseek.com")) return "deepseek";
+  if (host.includes("nvidia.com")) return "nvidia";
+  if (host.includes("openai.com")) return "openai";
+  return apiBaseUrl ? "compatible" : "openai";
+}
+
+export function providerLabel(provider: string | null | undefined): string {
+  return AI_PROVIDERS.find((item) => item.id === provider)?.label ?? "OpenAI-compatible provider";
 }
 
 function safeBaseUrl(value: unknown, provider: AiProvider): string | null {
@@ -259,8 +319,7 @@ function textFromCompatibleResponse(data: Record<string, unknown>): string {
 function openAiBase(key: { provider: AiProvider; apiBaseUrl: string | null }): string {
   const validatedBaseUrl = safeBaseUrl(key.apiBaseUrl, key.provider);
   return (
-    validatedBaseUrl ||
-    (key.provider === "deepseek" ? "https://api.deepseek.com/v1" : "https://api.openai.com/v1")
+    validatedBaseUrl || providerDefinition(key.provider).baseUrl || "https://api.openai.com/v1"
   );
 }
 
@@ -337,6 +396,7 @@ export async function testProviderKey(
 ): Promise<void> {
   const baseUrl = safeBaseUrl(apiBaseUrl, provider);
   const modelName = safeModel(model, provider);
+  const signal = AbortSignal.timeout(12_000);
   let response: Response;
   try {
     if (provider === "gemini") {
@@ -345,6 +405,7 @@ export async function testProviderKey(
         {
           method: "POST",
           redirect: "error",
+          signal,
           headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
           body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "ping" }] }] }),
         },
@@ -353,6 +414,7 @@ export async function testProviderKey(
       response = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         redirect: "error",
+        signal,
         headers: {
           "x-api-key": apiKey,
           "anthropic-version": "2023-06-01",
@@ -368,6 +430,7 @@ export async function testProviderKey(
       const base = baseUrl || "https://api.openai.com/v1";
       response = await fetch(`${base}/models`, {
         redirect: "error",
+        signal,
         headers: { Authorization: `Bearer ${apiKey}` },
       });
     }
@@ -379,6 +442,66 @@ export async function testProviderKey(
       friendly(response.status, await providerErrorMessage(response)),
       response.status,
     );
+}
+
+export type DetectionResult = {
+  provider: AiProvider;
+  label: string;
+  apiBaseUrl: string | null;
+  model: string;
+  last4: string;
+};
+
+/** Validate a pasted key against only known, safe provider endpoints. */
+export async function detectAndTestProvider(
+  apiKey: string,
+  apiBaseUrl?: unknown,
+  model?: unknown,
+  requestedProvider?: unknown,
+): Promise<DetectionResult> {
+  const explicit = isAiProvider(requestedProvider) ? requestedProvider : null;
+  const hinted = detectProvider(apiKey, apiBaseUrl);
+  const candidates: AiProvider[] = explicit
+    ? [explicit]
+    : Array.from(
+        new Set<AiProvider>([
+          hinted,
+          ...(apiKey.startsWith("sk-") && !apiKey.startsWith("sk-or-v1-")
+            ? (["deepseek", "openai"] as AiProvider[])
+            : []),
+          ...(apiBaseUrl ? (["compatible"] as AiProvider[]) : []),
+        ]),
+      );
+  let lastError: unknown = null;
+  for (const provider of candidates) {
+    try {
+      const baseUrl = safeBaseUrl(apiBaseUrl, provider);
+      const modelName = safeModel(model, provider);
+      await testProviderKey(provider, apiKey, baseUrl, modelName);
+      return {
+        provider,
+        label: providerLabel(provider),
+        apiBaseUrl: baseUrl,
+        model: modelName,
+        last4: apiKey.slice(-4),
+      };
+    } catch (error) {
+      lastError = error;
+      if (
+        explicit ||
+        apiKey.startsWith("sk-ant-") ||
+        apiKey.startsWith("AIza") ||
+        apiKey.startsWith("sk-or-v1-") ||
+        apiKey.startsWith("nvapi-")
+      )
+        break;
+    }
+  }
+  if (lastError instanceof AiKeyError) throw lastError;
+  throw new AiKeyError(
+    "That key could not be validated. Add the provider's HTTPS endpoint under Advanced settings if it is a custom API.",
+    400,
+  );
 }
 
 export async function chatWithUserKey(

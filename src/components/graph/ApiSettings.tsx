@@ -3,16 +3,6 @@ import { Eye, EyeOff, KeyRound, Loader2, ShieldCheck, Trash2 } from "lucide-reac
 import { fetchKeyStatus, type KeyStatus } from "@/lib/ai-client";
 import { cn } from "@/lib/utils";
 
-const PROVIDERS = [
-  { id: "openai", label: "OpenAI", hint: "sk-...", model: "gpt-4o-mini" },
-  { id: "anthropic", label: "Anthropic", hint: "sk-ant-...", model: "claude-3-5-haiku-latest" },
-  { id: "gemini", label: "Google Gemini", hint: "AIza...", model: "gemini-3.5-flash-lite" },
-  { id: "deepseek", label: "DeepSeek", hint: "sk-...", model: "deepseek-chat" },
-  { id: "custom", label: "OpenRouter", hint: "sk-or-v1-...", model: "openrouter/free" },
-] as const;
-
-type ProviderId = (typeof PROVIDERS)[number]["id"];
-
 export function ApiSettingsButton({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<KeyStatus>({
@@ -37,8 +27,7 @@ export function ApiSettingsButton({ className }: { className?: string }) {
           className,
         )}
       >
-        <KeyRound className="size-3.5" />
-        Connect API
+        <KeyRound className="size-3.5" /> Connect API
         <span
           className={cn(
             "ml-1 size-1.5 rounded-full",
@@ -62,24 +51,14 @@ function ApiSettingsDialog({
   onStatus: (s: KeyStatus) => void;
   onClose: () => void;
 }) {
-  const [provider, setProvider] = useState<ProviderId>((status.provider as ProviderId) ?? "openai");
   const [apiKey, setApiKey] = useState("");
   const [apiBaseUrl, setApiBaseUrl] = useState("");
   const [model, setModel] = useState("");
+  const [detectedProvider, setDetectedProvider] = useState<string | null>(null);
   const [advanced, setAdvanced] = useState(false);
   const [reveal, setReveal] = useState(false);
   const [busy, setBusy] = useState<"test" | "save" | "remove" | null>(null);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
-  const selected = PROVIDERS.find((item) => item.id === provider)!;
-  const connectedLabel =
-    PROVIDERS.find((item) => item.id === status.provider)?.label ?? status.provider;
-
-  useEffect(() => {
-    setApiBaseUrl(provider === "custom" ? "https://openrouter.ai/api/v1" : "");
-    setModel(selected.model);
-    setAdvanced(false);
-    setMessage(null);
-  }, [provider, selected.model]);
 
   const run = async (kind: "test" | "save") => {
     setBusy(kind);
@@ -88,21 +67,35 @@ function ApiSettingsDialog({
       const res = await fetch(kind === "test" ? "/api/ai/test" : "/api/ai/key", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ provider, apiKey, apiBaseUrl, model }),
+        body: JSON.stringify({ apiKey, apiBaseUrl, model }),
       });
-      const data = (await res.json()) as { error?: string; last4?: string };
+      const data = (await res.json()) as {
+        error?: string;
+        last4?: string;
+        provider?: string;
+        label?: string;
+        apiBaseUrl?: string | null;
+        model?: string;
+      };
       if (!res.ok)
         setMessage({ tone: "error", text: data.error ?? "That key could not be verified." });
-      else if (kind === "test")
-        setMessage({ tone: "ok", text: "Connected successfully. The key works." });
       else {
+        const label = data.label ?? data.provider ?? "Provider";
+        setDetectedProvider(label);
+        if (data.apiBaseUrl) setApiBaseUrl(data.apiBaseUrl);
+        if (data.model) setModel(data.model);
         setMessage({
           tone: "ok",
-          text: "Connected and saved securely. Nykst features can now use this provider.",
+          text:
+            kind === "test"
+              ? `${label} detected. The key works.`
+              : "Connected and saved securely. Nykst can now use this provider.",
         });
-        setApiKey("");
-        onStatus({ configured: true, provider, last4: data.last4 ?? null });
-        window.dispatchEvent(new Event("nykst:api-key-updated"));
+        if (kind === "save") {
+          setApiKey("");
+          onStatus({ configured: true, provider: label, last4: data.last4 ?? null });
+          window.dispatchEvent(new Event("nykst:api-key-updated"));
+        }
       }
     } catch {
       setMessage({ tone: "error", text: "Network error. Please try again." });
@@ -115,6 +108,7 @@ function ApiSettingsDialog({
     setBusy("remove");
     await fetch("/api/ai/key", { method: "DELETE" });
     onStatus({ configured: false, provider: null, last4: null });
+    setDetectedProvider(null);
     window.dispatchEvent(new Event("nykst:api-key-updated"));
     setMessage({ tone: "ok", text: "Connected provider removed." });
     setBusy(null);
@@ -136,8 +130,8 @@ function ApiSettingsDialog({
             </p>
             <h2 className="mt-1 text-lg font-semibold">Connect an API</h2>
             <p className="text-muted-foreground mt-1 text-xs">
-              Choose one provider. Nykst tests the key before saving it encrypted on the server so
-              Memory can use it.
+              Paste any provider key. Nykst detects the provider, verifies the credential, and
+              stores it encrypted on the server.
             </p>
           </div>
           <button
@@ -152,7 +146,7 @@ function ApiSettingsDialog({
         {status.configured && (
           <div className="border-primary/25 bg-primary/5 mt-4 flex items-center justify-between gap-3 rounded-xl border px-3 py-2">
             <span className="flex items-center gap-2 text-xs">
-              <ShieldCheck className="text-primary size-4" /> {connectedLabel} connected · ends in{" "}
+              <ShieldCheck className="text-primary size-4" /> {status.provider} connected · ends in{" "}
               {status.last4}
             </span>
             <button
@@ -165,73 +159,46 @@ function ApiSettingsDialog({
           </div>
         )}
 
-        <div className="mt-5">
-          <p className="text-muted-foreground text-[11px] tracking-wide uppercase">
-            Choose provider
+        <div className="border-primary/20 bg-primary/5 mt-5 rounded-xl border px-3 py-3">
+          <p className="text-xs font-medium">Automatic provider detection</p>
+          <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+            OpenAI, Anthropic, Gemini, OpenRouter, NVIDIA NIM, DeepSeek, and OpenAI-compatible APIs
+            are detected automatically.
           </p>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {PROVIDERS.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => setProvider(item.id)}
-                className={cn(
-                  "rounded-xl border px-3 py-2.5 text-left transition-colors",
-                  provider === item.id
-                    ? "border-primary/60 bg-primary/10"
-                    : "border-border bg-surface hover:border-primary/30",
-                )}
-              >
-                <span className="block text-xs font-semibold">{item.label}</span>
-                <span className="text-muted-foreground block font-mono text-[10px]">
-                  {item.model}
-                </span>
-              </button>
-            ))}
-          </div>
+          <button
+            type="button"
+            onClick={() => setAdvanced((value) => !value)}
+            className="text-primary mt-2 text-[11px] font-medium hover:underline"
+          >
+            {advanced ? "Hide advanced settings" : "Use a custom endpoint or model"}
+          </button>
+          {advanced && (
+            <div className="mt-3 grid gap-3">
+              <label className="text-muted-foreground text-[11px] uppercase tracking-wide">
+                Provider endpoint (HTTPS)
+                <input
+                  value={apiBaseUrl}
+                  onChange={(event) => setApiBaseUrl(event.target.value)}
+                  placeholder="https://api.example.com/v1"
+                  className="border-border bg-surface mt-2 w-full rounded-xl border px-3 py-2.5 font-mono text-xs outline-none focus:border-primary"
+                />
+              </label>
+              <label className="text-muted-foreground text-[11px] uppercase tracking-wide">
+                Model name
+                <input
+                  value={model}
+                  onChange={(event) => setModel(event.target.value)}
+                  placeholder="provider-model"
+                  className="border-border bg-surface mt-2 w-full rounded-xl border px-3 py-2.5 font-mono text-xs outline-none focus:border-primary"
+                />
+              </label>
+            </div>
+          )}
         </div>
-
-        {provider === "custom" && (
-          <div className="border-primary/20 bg-primary/5 mt-4 rounded-xl border px-3 py-3">
-            <p className="text-xs font-medium">OpenRouter — one key, many models</p>
-            <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
-              Paste your OpenRouter key below. Nykst automatically uses the OpenRouter endpoint and
-              its free router, so you do not need to remember any links or model names.
-            </p>
-            <button
-              type="button"
-              onClick={() => setAdvanced((value) => !value)}
-              className="text-primary mt-2 text-[11px] font-medium hover:underline"
-            >
-              {advanced ? "Hide advanced settings" : "Use another compatible provider"}
-            </button>
-            {advanced && (
-              <div className="mt-3 grid gap-3">
-                <label className="text-muted-foreground text-[11px] uppercase tracking-wide">
-                  Provider endpoint (HTTPS)
-                  <input
-                    value={apiBaseUrl}
-                    onChange={(event) => setApiBaseUrl(event.target.value)}
-                    placeholder="https://api.example.com/v1"
-                    className="border-border bg-surface mt-2 w-full rounded-xl border px-3 py-2.5 font-mono text-xs outline-none focus:border-primary"
-                  />
-                </label>
-                <label className="text-muted-foreground text-[11px] uppercase tracking-wide">
-                  Model name
-                  <input
-                    value={model}
-                    onChange={(event) => setModel(event.target.value)}
-                    placeholder="provider-model"
-                    className="border-border bg-surface mt-2 w-full rounded-xl border px-3 py-2.5 font-mono text-xs outline-none focus:border-primary"
-                  />
-                </label>
-              </div>
-            )}
-          </div>
-        )}
 
         <div className="mt-4">
           <p className="text-muted-foreground text-[11px] tracking-wide uppercase">
-            {provider === "custom" ? "OpenRouter API key" : "API key"}
+            {detectedProvider ? `API key · ${detectedProvider}` : "Paste any API key"}
           </p>
           <div className="border-border bg-surface mt-2 flex items-center gap-2 rounded-xl border px-3">
             <input
@@ -240,7 +207,7 @@ function ApiSettingsDialog({
               type={reveal ? "text" : "password"}
               autoComplete="off"
               spellCheck={false}
-              placeholder={selected.hint}
+              placeholder="sk-..., sk-ant-..., AIza..., nvapi-..."
               className="flex-1 bg-transparent py-2.5 font-mono text-sm outline-none"
             />
             <button

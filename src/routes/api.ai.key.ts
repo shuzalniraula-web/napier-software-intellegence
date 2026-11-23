@@ -1,11 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   currentUserId,
+  detectAndTestProvider,
   deleteUserKey,
-  isAiProvider,
   loadUserKey,
   saveUserKey,
-  testProviderKey,
   AiKeyError,
 } from "@/lib/byok.server";
 
@@ -39,14 +38,12 @@ export const Route = createFileRoute("/api/ai/key")({
           const apiBaseUrl =
             typeof body["apiBaseUrl"] === "string" ? body["apiBaseUrl"].trim() : "";
           const model = typeof body["model"] === "string" ? body["model"].trim() : "";
-          if (!isAiProvider(provider))
-            return Response.json({ error: "Choose a supported AI provider." }, { status: 400 });
           if (apiKey.length < 12)
             return Response.json({ error: "That key looks incomplete." }, { status: 400 });
 
-          await testProviderKey(provider, apiKey, apiBaseUrl, model);
-          await saveUserKey(userId, provider, apiKey, apiBaseUrl, model);
-          return Response.json({ ok: true, provider, last4: apiKey.slice(-4) });
+          const detected = await detectAndTestProvider(apiKey, apiBaseUrl, model, provider);
+          await saveUserKey(userId, detected.provider, apiKey, detected.apiBaseUrl, detected.model);
+          return Response.json({ ok: true, ...detected });
         } catch (error) {
           const status = error instanceof AiKeyError ? error.status : 400;
           const message =

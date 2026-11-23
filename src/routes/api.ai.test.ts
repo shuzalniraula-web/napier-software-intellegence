@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AiKeyError, isAiProvider, testProviderKey } from "@/lib/byok.server";
+import { AiKeyError, detectAndTestProvider } from "@/lib/byok.server";
 
 export const Route = createFileRoute("/api/ai/test")({
   server: {
@@ -12,12 +12,10 @@ export const Route = createFileRoute("/api/ai/test")({
           const apiBaseUrl =
             typeof body["apiBaseUrl"] === "string" ? body["apiBaseUrl"].trim() : "";
           const model = typeof body["model"] === "string" ? body["model"].trim() : "";
-          if (!isAiProvider(provider))
-            return Response.json({ error: "Choose a supported AI provider." }, { status: 400 });
           if (!apiKey)
             return Response.json({ error: "Enter your API key first." }, { status: 400 });
-          await testProviderKey(provider, apiKey, apiBaseUrl, model);
-          return Response.json({ ok: true });
+          const detected = await detectAndTestProvider(apiKey, apiBaseUrl, model, provider);
+          return Response.json({ ok: true, ...detected });
         } catch (error) {
           const status = error instanceof AiKeyError ? error.status : 400;
           const message = error instanceof Error ? error.message : "Key validation failed.";
