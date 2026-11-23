@@ -17,7 +17,7 @@ import {
   type RepositorySnapshot,
 } from "@/lib/repository-graph";
 import { buildSystemGraph } from "@/lib/system-graph";
-import { X } from "lucide-react";
+import { X, Brain, Columns2, Wrench } from "lucide-react";
 
 type IngestionSnapshot = {
   repository_full_name: string;
@@ -26,6 +26,26 @@ type IngestionSnapshot = {
 };
 
 type GraphView = "repo" | "system";
+
+/** Graph is the brain; the mentor is the execution machine. Review shows both. */
+type PaneMode = "graph" | "review" | "mentor";
+
+const PANE_OPTIONS = [
+  { id: "graph", label: "Graph", hint: "Graph only — the brain", Icon: Brain },
+  {
+    id: "review",
+    label: "Review",
+    hint: "Graph and mentor side by side on large screens",
+    Icon: Columns2,
+  },
+  { id: "mentor", label: "Mentor", hint: "Mentor only — the execution machine", Icon: Wrench },
+] as const;
+
+const PANE_STORAGE_KEY = "nykst.workspace.pane";
+
+function isPaneMode(value: string | null): value is PaneMode {
+  return value === "graph" || value === "review" || value === "mentor";
+}
 
 export const Route = createFileRoute("/graph")({
   head: () => ({
@@ -52,6 +72,7 @@ function GraphPage() {
   const [orgSlug, setOrgSlug] = useState("acme");
   const [provider, setProvider] = useState("github");
   const [graphView, setGraphView] = useState<GraphView>("repo");
+  const [paneMode, setPaneMode] = useState<PaneMode>("review");
   const [pathIds, setPathIds] = useState<string[]>([]);
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const [dossier, setDossier] = useState<GraphNode | null>(null);
@@ -105,6 +126,21 @@ function GraphPage() {
       setReanalyzeError(error instanceof Error ? error.message : "Analysis failed.");
     } finally {
       setReanalyzing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = window.localStorage.getItem(PANE_STORAGE_KEY);
+    if (isPaneMode(saved)) setPaneMode(saved);
+  }, []);
+
+  const choosePaneMode = (mode: PaneMode) => {
+    setPaneMode(mode);
+    try {
+      window.localStorage.setItem(PANE_STORAGE_KEY, mode);
+    } catch {
+      // A blocked storage sandbox should not block the layout toggle.
     }
   };
 
@@ -324,7 +360,7 @@ function GraphPage() {
           </Link>
         </div>
 
-        <div className="col-span-2 row-start-2 flex justify-center sm:col-span-1 sm:col-start-2 sm:row-start-1">
+        <div className="col-span-2 row-start-2 flex flex-wrap items-center justify-center gap-2 sm:col-span-1 sm:col-start-2 sm:row-start-1">
           <div
             className="border-border bg-surface inline-flex items-center rounded-xl border p-1"
             role="group"
@@ -352,6 +388,35 @@ function GraphPage() {
             >
               System view
             </button>
+          </div>
+
+          <div
+            className="border-border bg-surface inline-flex items-center rounded-xl border p-1"
+            role="group"
+            aria-label="Workspace layout"
+          >
+            {PANE_OPTIONS.map((option) => {
+              const active =
+                option.id === "review" ? paneMode === "review" : paneMode === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={option.hint}
+                  title={option.hint}
+                  onClick={() => choosePaneMode(option.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors sm:px-2.5 ${
+                    active
+                      ? "bg-primary/15 text-primary"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <option.Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="hidden md:inline">{option.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -424,7 +489,11 @@ function GraphPage() {
           visible={(n) => canView(role, n)}
         />
 
-        <section className="flex min-h-[calc(100vh-150px)] min-w-0 flex-1 flex-col overflow-y-auto p-3 sm:p-5 md:min-h-0">
+        <section
+          className={`min-w-0 flex-1 flex-col overflow-y-auto p-3 sm:p-5 md:min-h-0 ${
+            paneMode === "mentor" ? "hidden" : "flex min-h-[calc(100vh-150px)]"
+          }`}
+        >
           <div className="flex items-center justify-between gap-4">
             <div>
               <span className="text-primary text-[10px] tracking-[0.28em] uppercase font-mono">
@@ -570,6 +639,13 @@ function GraphPage() {
         <MentorPanel
           node={inspected}
           role={role}
+          className={
+            paneMode === "graph"
+              ? "hidden"
+              : paneMode === "review"
+                ? "border-border hidden lg:flex lg:w-[328px] lg:border-l"
+                : "border-border min-h-[calc(100vh-150px)] w-full lg:mx-auto lg:min-h-0 lg:max-w-[720px] lg:border-x"
+          }
           related={
             inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
           }

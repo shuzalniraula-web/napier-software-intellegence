@@ -330,6 +330,7 @@ export function MentorPanel({
   onOpen,
   repositoryProblems,
   repositorySnapshot,
+  className,
 }: {
   node: GraphNode;
   role: RoleDef;
@@ -337,6 +338,7 @@ export function MentorPanel({
   onOpen: (n: GraphNode) => void;
   repositoryProblems?: ProblemTrace[];
   repositorySnapshot?: RepositorySnapshot;
+  className?: string;
 }) {
   const voice = voiceOf(role);
   const issues = useMemo(() => {
@@ -387,7 +389,9 @@ export function MentorPanel({
   };
 
   return (
-    <aside className="border-border bg-card/60 hidden w-[328px] shrink-0 flex-col overflow-hidden border-l backdrop-blur lg:flex">
+    <aside
+      className={cn("bg-card/60 flex shrink-0 flex-col overflow-hidden backdrop-blur", className)}
+    >
       <div className="border-border border-b px-5 py-4">
         <div className="flex items-center gap-2">
           <span className="glow-ring bg-primary block size-1.5 rounded-full" />
