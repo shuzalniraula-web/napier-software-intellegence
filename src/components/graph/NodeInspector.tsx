@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { GraphNode } from "@/lib/graph-data";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import { cn } from "@/lib/utils";
-import { askNykstAi, openApiSettings } from "@/lib/ai-client";
 import {
   Code,
   Layers,
   GitBranch,
   History,
   Brain,
-  Send,
   Sparkles,
   X,
   Search,
@@ -21,6 +19,10 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { ArchitecturePanel, ImpactPanel } from "./AnalysisPanels";
+import { CoreAiRail } from "./CoreAiRail";
+import type { CoreAiFileEvidence, CoreAiPillar } from "@/lib/core-ai";
+import { isSafeCoworkSourcePath } from "@/lib/cowork";
+import { useCoreAiMemory } from "@/lib/core-ai-memory";
 
 type TabId = "code" | "architecture" | "dependencies" | "history" | "memory";
 type Props = {
@@ -29,24 +31,7 @@ type Props = {
   onClose: () => void;
   repositorySnapshot?: RepositorySnapshot;
 };
-type Evidence = {
-  path: string;
-  content?: string;
-  sha?: string;
-  legacyVersions: Array<{
-    sha: string;
-    date: string;
-    author: string;
-    message: string;
-    content: string;
-  }>;
-  imports: Array<{ target: string; line: number; resolved: boolean }>;
-  dependents: Array<{ path: string; line: number; commitSha: string }>;
-  commits: Array<Record<string, unknown>>;
-  pullRequests: Array<Record<string, unknown>>;
-  coChange: Array<{ path: string; count: number }>;
-  blindSpots: string[];
-};
+type Evidence = CoreAiFileEvidence;
 
 function text(record: Record<string, unknown>, key: string) {
   const item = record[key];
@@ -104,17 +89,18 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
   const [tab, setTab] = useState<TabId>("code");
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [loadingEvidence, setLoadingEvidence] = useState(false);
-  const [query, setQuery] = useState("");
-  const [answer, setAnswer] = useState("");
-  const [asking, setAsking] = useState(false);
   const [chainTarget, setChainTarget] = useState<string | null>(null);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [legacySha, setLegacySha] = useState<string | null>(null);
-  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiPreferenceLoaded, setAiPreferenceLoaded] = useState(false);
   const [historySearch, setHistorySearch] = useState("");
   const [historyFilter, setHistoryFilter] = useState<"all" | "critical" | "archive">("all");
-  const [historyFocus, setHistoryFocus] = useState<"all" | "commits" | "critical" | "fixes" | "reverts">("all");
+  const [historyFocus, setHistoryFocus] = useState<
+    "all" | "commits" | "critical" | "fixes" | "reverts"
+  >("all");
   const [historyMode, setHistoryMode] = useState<"xray" | "ceo">("xray");
+  const memory = useCoreAiMemory();
   const filePath = selectedPath ?? node?.detail?.path ?? node?.analysisRef?.paths?.[0] ?? "";
   const historyScopePaths = node?.analysisRef?.paths?.length
     ? node.analysisRef.paths
@@ -134,25 +120,60 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
   const live = Boolean(repositorySnapshot && owner && repo);
 
   useEffect(() => {
-    if (!open || !live || !filePath) return;
+    let preferred: boolean | null = null;
+    try {
+      const stored = localStorage.getItem("nykst.core-ai.rail.open");
+      if (stored !== null) preferred = stored === "1";
+    } catch {
+      // Browser storage can be unavailable; the responsive default still works.
+    }
+    setAiOpen(preferred ?? window.matchMedia("(min-width: 1280px)").matches);
+    setAiPreferenceLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!aiPreferenceLoaded) return;
+    try {
+      localStorage.setItem("nykst.core-ai.rail.open", aiOpen ? "1" : "0");
+    } catch {
+      // The rail still works for this session when persistence is unavailable.
+    }
+  }, [aiOpen, aiPreferenceLoaded]);
+
+  useEffect(() => {
+    if (!open || !live || !filePath) {
+      setEvidence(null);
+      setLoadingEvidence(false);
+      return;
+    }
+    const controller = new AbortController();
     setLoadingEvidence(true);
     setEvidence(null);
     setLegacySha(null);
     fetch(
       `/api/integrations/github/file-evidence?owner=${encodeURIComponent(owner!)}&repo=${encodeURIComponent(repo!)}&path=${encodeURIComponent(filePath)}&branch=${encodeURIComponent(repositorySnapshot?.repository?.default_branch ?? "main")}`,
+      { signal: controller.signal },
     )
       .then(async (response) => {
         const payload = (await response.json()) as { evidence?: Evidence; error?: string };
         if (!response.ok || !payload.evidence)
           throw new Error(payload.error ?? "Could not load GitHub file evidence.");
-        setEvidence(payload.evidence);
+        if (!controller.signal.aborted) setEvidence(payload.evidence);
       })
-      .catch(() => setEvidence(null))
-      .finally(() => setLoadingEvidence(false));
+      .catch(() => {
+        if (!controller.signal.aborted) setEvidence(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingEvidence(false);
+      });
+    return () => controller.abort();
   }, [open, live, filePath, owner, repo, repositorySnapshot?.repository?.default_branch]);
 
-  // Open on source truth first so the selected file preview is useful immediately.
+  // A new dossier starts from its own source truth, not the previous node's selected file or answer.
   useEffect(() => {
+    setSelectedPath(null);
+    setLegacySha(null);
+    setChainTarget(null);
     if (open) setTab("code");
   }, [open, node?.id, repositorySnapshot?.analysis?.files]);
 
@@ -169,37 +190,17 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
 
   if (!node) return null;
 
-  const ask = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const question = query.trim();
-    if (!question || asking) return;
-    setAsking(true);
-    setAnswer("Retrieving evidence from GitHub…");
-    const context = JSON.stringify({
-      repository: repositorySnapshot?.repository,
-      selectedNode: node,
-      fileEvidence: evidence,
-      snapshot: repositorySnapshot,
-    });
-    const result = await askNykstAi(
-      `${question}\n\nAnswer only from retrieved evidence. Cite a file path, commit SHA, or PR number for every material claim. If the evidence is missing, say so plainly. Do not infer runtime facts.`,
-      context,
-    );
-    setAnswer(result.ok ? result.answer : result.error);
-    if (!result.ok && result.needsKey) openApiSettings();
-    setAsking(false);
-  };
-
   const renderCode = () => {
     if (!repositorySnapshot)
       return unavailable(
         "Connect GitHub to replace this dossier with authenticated repository evidence.",
       );
     const content = evidence?.content ?? "";
-    const packageFiles = (repositorySnapshot.files ?? []).filter((file) =>
-      /(^|\/)(package\.json|vite\.config\.|tsconfig\.json|\.env|Dockerfile|Makefile)/i.test(
-        file.path ?? "",
-      ),
+    const packageFiles = (repositorySnapshot.files ?? []).filter(
+      (file) =>
+        /(^|\/)(package\.json|vite\.config\.|tsconfig\.json|Dockerfile|Makefile)/i.test(
+          file.path ?? "",
+        ) && isSafeCoworkSourcePath(file.path ?? ""),
     );
     return (
       <div className="space-y-4">
@@ -535,9 +536,10 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
           ? /revert/i.test(commit.message)
           : true,
     );
-    const focusedItems = historyFocus === "critical"
-      ? visibleItems.filter((item) => item.path === filePath || item.count >= 3)
-      : visibleItems;
+    const focusedItems =
+      historyFocus === "critical"
+        ? visibleItems.filter((item) => item.path === filePath || item.count >= 3)
+        : visibleItems;
     const age = selectedLegacy?.date ? new Date(selectedLegacy.date).getFullYear() : "—";
     const openPath = repositorySnapshot?.repository?.html_url
       ? `${repositorySnapshot.repository.html_url}/blob/${selectedLegacy?.sha ?? repositorySnapshot.repository.default_branch ?? "main"}/${filePath}`
@@ -559,24 +561,58 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2 text-[11px] text-muted-foreground">
-              <span className="flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-1 text-emerald-200"><span className="size-1.5 rounded-full bg-emerald-300" /> AI Safety &amp; Health Gate</span>
+              <span className="flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-1 text-emerald-200">
+                <span className="size-1.5 rounded-full bg-emerald-300" /> AI Safety &amp; Health
+                Gate
+              </span>
               <Clock3 className="size-3.5" /> Real GitHub history · read-only
               <div className="flex rounded-lg border border-white/10 p-0.5">
-                {([['xray', 'Developer X-Ray'], ['ceo', 'CEO Command']] as const).map(([value, label]) => (
-                  <button key={value} onClick={() => setHistoryMode(value)} className={cn("rounded-md px-2 py-1 text-[10px] transition", historyMode === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{label}</button>
+                {(
+                  [
+                    ["xray", "Developer X-Ray"],
+                    ["ceo", "CEO Command"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    onClick={() => setHistoryMode(value)}
+                    className={cn(
+                      "rounded-md px-2 py-1 text-[10px] transition",
+                      historyMode === value
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {label}
+                  </button>
                 ))}
               </div>
             </div>
           </div>
           <div className="grid grid-cols-2 divide-x divide-y divide-white/10 sm:grid-cols-4 sm:divide-y-0">
-            <button onClick={() => setHistoryFocus("commits")} className={cn("w-full p-5 text-left transition hover:bg-white/5", historyFocus === "commits" && "bg-primary/10")}>
+            <button
+              onClick={() => setHistoryFocus("commits")}
+              className={cn(
+                "w-full p-5 text-left transition hover:bg-white/5",
+                historyFocus === "commits" && "bg-primary/10",
+              )}
+            >
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
                 Changes here
               </div>
               <div className="mt-2 text-2xl font-semibold">{contextCommits.length}</div>
               <div className="mt-1 text-[11px] text-muted-foreground">matching commits</div>
             </button>
-            <button onClick={() => { setHistoryFocus("critical"); setHistoryFilter("critical"); }} className={cn("w-full p-5 text-left transition hover:bg-white/5", historyFocus === "critical" && "bg-primary/10")}>
+            <button
+              onClick={() => {
+                setHistoryFocus("critical");
+                setHistoryFilter("critical");
+              }}
+              className={cn(
+                "w-full p-5 text-left transition hover:bg-white/5",
+                historyFocus === "critical" && "bg-primary/10",
+              )}
+            >
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
                 Critical scope
               </div>
@@ -586,14 +622,26 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
               </div>
               <div className="mt-1 text-[11px] text-muted-foreground">high-change modules</div>
             </button>
-            <button onClick={() => setHistoryFocus("fixes")} className={cn("w-full p-5 text-left transition hover:bg-white/5", historyFocus === "fixes" && "bg-primary/10")}>
+            <button
+              onClick={() => setHistoryFocus("fixes")}
+              className={cn(
+                "w-full p-5 text-left transition hover:bg-white/5",
+                historyFocus === "fixes" && "bg-primary/10",
+              )}
+            >
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
                 Fix signals
               </div>
               <div className="mt-2 text-2xl font-semibold text-amber-200">{fixes.length}</div>
               <div className="mt-1 text-[11px] text-muted-foreground">fix-like commits</div>
             </button>
-            <button onClick={() => setHistoryFocus("reverts")} className={cn("w-full p-5 text-left transition hover:bg-white/5", historyFocus === "reverts" && "bg-primary/10")}>
+            <button
+              onClick={() => setHistoryFocus("reverts")}
+              className={cn(
+                "w-full p-5 text-left transition hover:bg-white/5",
+                historyFocus === "reverts" && "bg-primary/10",
+              )}
+            >
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
                 Revert signals
               </div>
@@ -606,27 +654,82 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
         {historyMode === "xray" ? (
           <section className="grid gap-2 rounded-2xl border border-border bg-surface p-3 sm:grid-cols-2 xl:grid-cols-5">
             {[
-              ["Live source & truth pins", selectedLegacy?.content ? `${selectedLegacy.content.split("\n").length} lines · ${selectedLegacy.sha?.slice(0, 8)}` : "No archived source loaded"],
-              ["Inputs / outputs", `${evidence?.imports.length ?? 0} imports · ${evidence?.dependents.length ?? 0} direct callers`],
-              ["Downstream blast radius", `${evidence?.coChange.length ?? 0} co-change signals · ${riskCount} high-change modules`],
-              ["Traps & quirks", `${evidence?.blindSpots.length ?? 0} parser blind spots · no invented runtime claims`],
-              ["Safe change recipe", repositorySnapshot ? "Compare history, imports, and snapshots before editing" : "Connect GitHub for verified evidence"],
+              [
+                "Live source & truth pins",
+                selectedLegacy?.content
+                  ? `${selectedLegacy.content.split("\n").length} lines · ${selectedLegacy.sha?.slice(0, 8)}`
+                  : "No archived source loaded",
+              ],
+              [
+                "Inputs / outputs",
+                `${evidence?.imports.length ?? 0} imports · ${evidence?.dependents.length ?? 0} direct callers`,
+              ],
+              [
+                "Downstream blast radius",
+                `${evidence?.coChange.length ?? 0} co-change signals · ${riskCount} high-change modules`,
+              ],
+              [
+                "Traps & quirks",
+                `${evidence?.blindSpots.length ?? 0} parser blind spots · no invented runtime claims`,
+              ],
+              [
+                "Safe change recipe",
+                repositorySnapshot
+                  ? "Compare history, imports, and snapshots before editing"
+                  : "Connect GitHub for verified evidence",
+              ],
             ].map(([title, value]) => (
               <div key={title} className="rounded-xl border border-border/70 bg-background/45 p-3">
-                <div className="text-[9px] font-mono uppercase tracking-widest text-primary">{title}</div>
-                <div className="mt-2 text-[10px] leading-relaxed text-muted-foreground">{value}</div>
+                <div className="text-[9px] font-mono uppercase tracking-widest text-primary">
+                  {title}
+                </div>
+                <div className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+                  {value}
+                </div>
               </div>
             ))}
           </section>
         ) : (
           <section className="rounded-2xl border border-border bg-surface p-4">
-            <div className="mb-3"><h3 className="text-sm font-semibold">System health &amp; engineering bottlenecks</h3><p className="mt-1 text-[11px] text-muted-foreground">A history-derived view of where change repeatedly creates drag.</p></div>
+            <div className="mb-3">
+              <h3 className="text-sm font-semibold">System health &amp; engineering bottlenecks</h3>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                A history-derived view of where change repeatedly creates drag.
+              </p>
+            </div>
             <div className="space-y-2">
               {focusedItems.slice(0, 12).map((item) => {
                 const drag = Math.min(96, 24 + item.count * 14);
-                return <button key={`bottleneck-${item.path}`} onClick={() => { setHistoryMode("xray"); if (item.path !== filePath) setSelectedPath(item.path); }} className="group grid w-full gap-2 rounded-xl border border-border/70 p-3 text-left transition hover:border-primary/60 sm:grid-cols-[minmax(150px,1fr)_minmax(120px,1fr)_auto_auto] sm:items-center"><span className="min-w-0 truncate font-mono text-[11px] text-foreground">{item.path}</span><span className="flex items-center gap-2"><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-background"><span className="block h-full rounded-full bg-primary transition-all group-hover:bg-primary-glow" style={{ width: `${drag}%` }} /></span><span className="text-[10px] text-muted-foreground">Sprint drag {drag}%</span></span><span className="rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-[10px] text-amber-200">{item.count >= 3 ? "Coupled state" : "Observed"}</span><span className="text-[10px] text-primary">Open Code X-Ray →</span></button>;
+                return (
+                  <button
+                    key={`bottleneck-${item.path}`}
+                    onClick={() => {
+                      setHistoryMode("xray");
+                      if (item.path !== filePath) setSelectedPath(item.path);
+                    }}
+                    className="group grid w-full gap-2 rounded-xl border border-border/70 p-3 text-left transition hover:border-primary/60 sm:grid-cols-[minmax(150px,1fr)_minmax(120px,1fr)_auto_auto] sm:items-center"
+                  >
+                    <span className="min-w-0 truncate font-mono text-[11px] text-foreground">
+                      {item.path}
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-background">
+                        <span
+                          className="block h-full rounded-full bg-primary transition-all group-hover:bg-primary-glow"
+                          style={{ width: `${drag}%` }}
+                        />
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">Sprint drag {drag}%</span>
+                    </span>
+                    <span className="rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-[10px] text-amber-200">
+                      {item.count >= 3 ? "Coupled state" : "Observed"}
+                    </span>
+                    <span className="text-[10px] text-primary">Open Code X-Ray →</span>
+                  </button>
+                );
               })}
-              {!focusedItems.length && unavailable("No bottleneck evidence is available for this graph area.")}
+              {!focusedItems.length &&
+                unavailable("No bottleneck evidence is available for this graph area.")}
             </div>
           </section>
         )}
@@ -697,7 +800,13 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
                   </span>
                 </a>
               ))
-            : unavailable(historyFocus === "fixes" ? "No fix-like commits were found for this graph area." : historyFocus === "reverts" ? "No revert commits were found for this graph area." : "No matching commits were found for this graph area.")}
+            : unavailable(
+                historyFocus === "fixes"
+                  ? "No fix-like commits were found for this graph area."
+                  : historyFocus === "reverts"
+                    ? "No revert commits were found for this graph area."
+                    : "No matching commits were found for this graph area.",
+              )}
           {contextPulls.length > 0 && (
             <div className="border-t border-border pt-3">
               <p className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
@@ -903,46 +1012,77 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
     );
   };
 
-  const renderMemory = () => (
-    <div className="space-y-4">
-      <Card title="Ask Nykst">
-        <form onSubmit={ask} className="flex gap-2">
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Ask from retrieved evidence…"
-            className="min-w-0 flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm"
-          />
+  const renderMemory = () => {
+    const currentRepository = repositorySnapshot?.repository?.full_name ?? repoName;
+    const saved = memory.items.filter((item) => item.repository === currentRepository);
+    return (
+      <div className="space-y-4">
+        <Card title="Nykst AI">
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Ask from exact source, compiler analysis, impact, and history. Every answer is saved in
+            the AI memory rail with the evidence it used.
+          </p>
           <button
-            disabled={asking}
-            className="rounded-lg bg-primary px-3 py-2 text-primary-foreground"
+            type="button"
+            onClick={() => setAiOpen(true)}
+            className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
           >
-            <Send className="size-4" />
+            <Sparkles className="size-3.5" /> Open AI workspace
           </button>
-        </form>
-        {answer && <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{answer}</p>}
-      </Card>
-      <Card title="Decisions found">
-        <p className="text-xs text-muted-foreground">
-          Decision extraction from README, AGENTS.md, commit messages, and PR descriptions requires
-          those file contents and sources in the current evidence response. Nykst will not invent
-          decisions.
-        </p>
-      </Card>
-      <Card title="Outcomes">
-        <p className="text-xs text-muted-foreground">
-          History-derived counts are shown in the History tab. Runtime outcomes such as “held in
-          production” require deployment or observability evidence.
-        </p>
-      </Card>
-      <Card title="Failure patterns">
-        <p className="text-xs text-muted-foreground">
-          Repeated reverts and fix-like commits are visible from the selected file’s GitHub history.
-          No evidence means no failure pattern is asserted.
-        </p>
-      </Card>
-    </div>
-  );
+        </Card>
+        <Card title="Saved repository memory">
+          {!memory.ready ? (
+            <p className="text-xs text-muted-foreground">Loading saved answers…</p>
+          ) : saved.length ? (
+            <div className="space-y-2">
+              {saved.slice(0, 6).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setAiOpen(true)}
+                  className="border-border bg-background/60 hover:border-primary/35 block w-full rounded-xl border p-3 text-left transition-colors"
+                >
+                  <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                    <span className="text-primary font-semibold uppercase">{item.pillar}</span>
+                    {item.pinned && <span>Pinned</span>}
+                    <span className="ml-auto">{item.sources.length} sources</span>
+                  </div>
+                  <p className="mt-1.5 line-clamp-2 text-xs font-medium">{item.question}</p>
+                  <p className="text-muted-foreground mt-1 line-clamp-2 text-[11px] leading-relaxed">
+                    {item.answer}
+                  </p>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              No evidence-backed answers have been saved for this repository yet. Ask Nykst to start
+              a persistent, repository-scoped memory.
+            </p>
+          )}
+        </Card>
+        <Card title="Decisions found">
+          <p className="text-xs text-muted-foreground">
+            Decision extraction from README, AGENTS.md, commit messages, and PR descriptions
+            requires those file contents and sources in the current evidence response. Nykst will
+            not invent decisions.
+          </p>
+        </Card>
+        <Card title="Outcomes">
+          <p className="text-xs text-muted-foreground">
+            History-derived counts are shown in the History tab. Runtime outcomes such as “held in
+            production” require deployment or observability evidence.
+          </p>
+        </Card>
+        <Card title="Failure patterns">
+          <p className="text-xs text-muted-foreground">
+            Repeated reverts and fix-like commits are visible from the selected file’s GitHub
+            history. No evidence means no failure pattern is asserted.
+          </p>
+        </Card>
+      </div>
+    );
+  };
 
   const content =
     tab === "code"
@@ -954,11 +1094,18 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
           : tab === "history"
             ? renderHistory()
             : renderMemory();
+  const aiPillar: CoreAiPillar = tab === "dependencies" ? "impact" : tab;
 
   return (
     <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
-      <DialogContent className="border-border bg-card h-[90vh] w-[min(1320px,calc(100vw-2rem))] max-w-[min(1320px,calc(100vw-2rem))] gap-0 overflow-hidden p-0">
-        <div className="flex h-full min-h-0 min-w-0 flex-col sm:flex-row">
+      <DialogContent className="border-border bg-card h-[92vh] w-[min(1480px,calc(100vw-1rem))] max-w-[min(1480px,calc(100vw-1rem))] gap-0 overflow-hidden p-0 [&>button:last-child]:hidden">
+        <DialogTitle className="sr-only">
+          {node.label} · {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}
+        </DialogTitle>
+        <DialogDescription className="sr-only">
+          Repository-backed code analysis, architecture, impact, history, memory, and Nykst AI.
+        </DialogDescription>
+        <div className="relative flex h-full min-h-0 min-w-0 flex-col sm:flex-row">
           <aside className="w-full shrink-0 border-b border-border bg-surface p-3 sm:w-64 sm:border-b-0 sm:border-r sm:p-4">
             <div className="border-b border-border pb-4">
               <span className="text-[10px] font-mono uppercase tracking-widest text-primary">
@@ -988,16 +1135,41 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
             </nav>
           </aside>
           <main className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto bg-background/50 p-4 sm:p-6 lg:p-8">
-            <div className="mb-5 border-b border-border pb-4">
-              <h2 className="text-xl font-semibold">
-                {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}
-              </h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {repoName || "Repository unavailable"} ·{" "}
-                <span className="break-words">
-                  {node.detail?.path ?? "select a file for file-level evidence"}
-                </span>
-              </p>
+            <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+              <div className="min-w-0">
+                <h2 className="text-xl font-semibold">
+                  {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {repoName || "Repository unavailable"} ·{" "}
+                  <span className="break-words">
+                    {node.detail?.path ?? "select a file for file-level evidence"}
+                  </span>
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAiOpen((value) => !value)}
+                  aria-pressed={aiOpen}
+                  className={cn(
+                    "inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors",
+                    aiOpen
+                      ? "border-primary/30 bg-primary/10 text-primary"
+                      : "border-border bg-surface text-foreground hover:border-primary/40 hover:text-primary",
+                  )}
+                >
+                  <Sparkles className="size-3.5" /> Nykst AI
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close dossier"
+                  className="text-muted-foreground hover:text-foreground hover:bg-surface-2 rounded-lg p-2 transition-colors"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
             </div>
             {loadingEvidence && (
               <p className="mb-4 text-xs text-muted-foreground">
@@ -1005,50 +1177,24 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
               </p>
             )}
             <div className="min-w-0 w-full max-w-full">{content}</div>
-            {assistantOpen && (
-              <div className="fixed bottom-5 right-5 z-[70] w-[min(380px,calc(100vw-2rem))] rounded-2xl border border-primary/30 bg-card p-4 shadow-2xl">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-sm font-semibold">
-                    <Sparkles className="size-4 text-primary" /> Nykst assist
-                  </div>
-                  <button onClick={() => setAssistantOpen(false)} aria-label="Close assistant">
-                    <X className="size-4 text-muted-foreground" />
-                  </button>
-                </div>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  Ask about this node, file, legacy version, impact, or evidence.
-                </p>
-                <form onSubmit={ask} className="mt-3 flex gap-2">
-                  <input
-                    autoFocus
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Explain this part…"
-                    className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-xs"
-                  />
-                  <button
-                    disabled={asking}
-                    className="rounded-lg bg-primary px-3 py-2 text-primary-foreground"
-                  >
-                    <Send className="size-3.5" />
-                  </button>
-                </form>
-                {answer && (
-                  <p className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap text-xs leading-relaxed">
-                    {answer}
-                  </p>
-                )}
-              </div>
-            )}
           </main>
-          <button
-            type="button"
-            onClick={() => setAssistantOpen((open) => !open)}
-            aria-label="Open Nykst assist"
-            className="fixed bottom-6 right-6 z-[65] grid size-12 place-items-center rounded-full border border-primary/40 bg-primary text-primary-foreground shadow-xl shadow-primary/20 transition-transform hover:scale-105"
-          >
-            <Sparkles className="size-5" />
-          </button>
+          {aiOpen && (
+            <CoreAiRail
+              node={node}
+              pillar={aiPillar}
+              {...(repositorySnapshot ? { snapshot: repositorySnapshot } : {})}
+              scopePath={filePath}
+              fileEvidence={evidence}
+              evidenceLoading={loadingEvidence}
+              live={live}
+              onClose={() => setAiOpen(false)}
+              onOpenPath={(path) => {
+                setSelectedPath(path);
+                setTab("code");
+              }}
+              memory={memory}
+            />
+          )}
         </div>
       </DialogContent>
     </Dialog>

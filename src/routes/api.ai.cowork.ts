@@ -6,6 +6,7 @@ import { COWORK_MAX_CONTEXT_CHARS, validateCoworkRequest } from "@/lib/cowork";
 import { buildRepositoryGraph, type RepositorySnapshot } from "@/lib/repository-graph";
 import { buildSystemGraph } from "@/lib/system-graph";
 import type { GraphNode } from "@/lib/graph-data";
+import { redactSource } from "@/lib/source-redaction";
 
 const encoder = new TextEncoder();
 const AGENT_SYSTEM = [
@@ -74,18 +75,6 @@ async function readBoundedJson(request: Request): Promise<unknown> {
     offset += chunk.byteLength;
   }
   return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
-}
-
-function redactSource(content: string) {
-  return content
-    .replace(
-      /\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})\b/g,
-      "[REDACTED_SECRET]",
-    )
-    .replace(
-      /(\b(?:api[_-]?key|secret|token|password|private[_-]?key)\b\s*[:=]\s*)(["'`]?)[A-Za-z0-9_./+=:-]{16,}(["'`]*)/gi,
-      "$1[REDACTED_SECRET]",
-    );
 }
 
 async function fetchSourceFiles(

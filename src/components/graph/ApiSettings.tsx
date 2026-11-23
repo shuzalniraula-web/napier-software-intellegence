@@ -13,6 +13,27 @@ const PROVIDERS = [
 
 type ProviderId = (typeof PROVIDERS)[number]["id"];
 
+export function ApiSettingsListener() {
+  const [open, setOpen] = useState(false);
+  const [status, setStatus] = useState<KeyStatus>({
+    configured: false,
+    provider: null,
+    last4: null,
+  });
+
+  useEffect(() => {
+    const handler = () => {
+      void fetchKeyStatus().then(setStatus);
+      setOpen(true);
+    };
+    window.addEventListener("nykst:open-api-settings", handler);
+    return () => window.removeEventListener("nykst:open-api-settings", handler);
+  }, []);
+
+  if (!open) return null;
+  return <ApiSettingsDialog status={status} onStatus={setStatus} onClose={() => setOpen(false)} />;
+}
+
 export function ApiSettingsButton({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<KeyStatus>({

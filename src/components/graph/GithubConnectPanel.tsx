@@ -179,8 +179,7 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
             </p>
             <h3 className="mt-1.5 text-sm font-semibold">Bring the team together</h3>
             <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-              Teammates connect their own GitHub accounts and share up to 100 repositories inside a
-              dedicated company dashboard with role-aware Graph, Issues and Co Work views.
+              Share company workspace
             </p>
           </div>
           <Link

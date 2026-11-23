@@ -1,23 +1,26 @@
 export type AskResult =
-  { ok: true; answer: string; provider: string } | { ok: false; error: string; needsKey: boolean };
+  | { ok: true; answer: string; provider: string; platformFallback: boolean }
+  | { ok: false; error: string; needsKey: boolean };
 
 /** Calls Nykst AI using the signed-in user's own provider key (BYOK). */
 export async function askNykstAi(
   prompt: string,
   context?: string,
-  options?: { mode?: "navigator" | "code" },
+  options?: { mode?: "navigator" | "code"; signal?: AbortSignal },
 ): Promise<AskResult> {
   try {
     const res = await fetch("/api/ai/chat", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ prompt, context: context ?? "", mode: options?.mode ?? "navigator" }),
+      ...(options?.signal ? { signal: options.signal } : {}),
     });
     const data = (await res.json()) as {
       answer?: string;
       provider?: string;
       error?: string;
       needsKey?: boolean;
+      platformFallback?: boolean;
     };
     if (!res.ok || !data.answer) {
       return {
@@ -26,7 +29,12 @@ export async function askNykstAi(
         needsKey: Boolean(data.needsKey) || res.status === 428,
       };
     }
-    return { ok: true, answer: data.answer, provider: data.provider ?? "" };
+    return {
+      ok: true,
+      answer: data.answer,
+      provider: data.provider ?? "",
+      platformFallback: Boolean(data.platformFallback),
+    };
   } catch {
     return { ok: false, error: "Network error while contacting Nykst AI.", needsKey: false };
   }

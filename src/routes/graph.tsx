@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { ApiSettingsListener } from "@/components/graph/ApiSettings";
 import { GraphCanvas } from "@/components/graph/GraphCanvas";
 import { MentorPanel } from "@/components/graph/MentorPanel";
 import { NodeInspector } from "@/components/graph/NodeInspector";
@@ -579,6 +580,7 @@ function GraphPage() {
       </div>
 
       <OnboardingTour />
+      <ApiSettingsListener />
 
       <NodeInspector
         node={activeDossier}

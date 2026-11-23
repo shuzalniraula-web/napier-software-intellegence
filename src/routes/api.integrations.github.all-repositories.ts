@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { githubManageUrl } from "@/lib/integrations/github-flow.server";
 import {
   githubAccessibleRepositories,
   githubError,
-  githubInstallUrl,
   githubIsApp,
   json,
   requireGithubToken,
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/api/integrations/github/all-repositories"
             repositories,
             count: repositories.length,
             perRepository: githubIsApp(),
-            manageUrl: githubInstallUrl(),
+            manageUrl: githubIsApp() ? githubManageUrl(request) : null,
           });
         } catch (error) {
           if (error instanceof Response) return error;

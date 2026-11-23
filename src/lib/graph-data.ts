@@ -1259,7 +1259,7 @@ export function buildOrg(slugName: string): GraphNode {
     id: `org:${slugName}`,
     label: name,
     kind: "org",
-    summary: `${DOMAIN_SPECS.length} core domains derived from ${repos} repositories, ${services} deployed services and ${(services * 1400).toLocaleString()} analyzed files.`,
+    summary: `${DOMAIN_SPECS.length} core domains derived from ${repos} repositories, ${services} deployed services and ${new Intl.NumberFormat("en-US").format(services * 1400)} analyzed files.`,
     owners: ["@platform-core", "@sre"],
     dependencies: [],
     dependents: [],

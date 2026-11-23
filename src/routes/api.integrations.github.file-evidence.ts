@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { isSafeCoworkSourcePath } from "@/lib/cowork";
 import {
   githubError,
   githubFileEvidence,
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/api/integrations/github/file-evidence")({
           const repo = clean(url.searchParams.get("repo"), 100);
           const path = clean(url.searchParams.get("path"), 300);
           const branch = clean(url.searchParams.get("branch"), 100) || "main";
-          if (!owner || !repo || !path || path.includes("..")) {
+          if (!owner || !repo || !path || !isSafeCoworkSourcePath(path)) {
             return json(
               { error: "A safe GitHub repository file path is required." },
               { status: 400 },

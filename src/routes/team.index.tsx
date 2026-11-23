@@ -74,6 +74,7 @@ function TeamWorkspacePage() {
   const [members, setMembers] = useState<Member[]>([]);
   const [sharedRepos, setSharedRepos] = useState<SharedRepository[]>([]);
   const [availableRepos, setAvailableRepos] = useState<AccessibleRepository[]>([]);
+  const [githubManageUrl, setGithubManageUrl] = useState("");
   const [selectedRepos, setSelectedRepos] = useState<Set<string>>(new Set());
   const [workspaceName, setWorkspaceName] = useState("");
   const [inviteToken, setInviteToken] = useState("");
@@ -97,6 +98,7 @@ function TeamWorkspacePage() {
     setMembers([]);
     setSharedRepos([]);
     setAvailableRepos([]);
+    setGithubManageUrl("");
     setSelectedRepos(new Set());
     try {
       const data = await readResponse<{
@@ -126,6 +128,7 @@ function TeamWorkspacePage() {
     const hashToken = new URLSearchParams(window.location.hash.slice(1)).get("invite") ?? "";
     const token = hashToken || sessionStorage.getItem("nykstTeamInvite") || "";
     const githubStatus = new URLSearchParams(window.location.search).get("github");
+    const githubReason = new URLSearchParams(window.location.search).get("reason");
     if (token) setInviteToken(token);
     if (hashToken || githubStatus) window.history.replaceState({}, "", "/team");
     void loadWorkspaces().then(() => {
@@ -137,7 +140,9 @@ function TeamWorkspacePage() {
         );
       else if (githubStatus === "expired") setError("GitHub connection expired. Please try again.");
       else if (githubStatus === "failed")
-        setError("GitHub could not finish connecting. Please try again.");
+        setError(
+          `GitHub could not finish connecting${githubReason ? `: ${githubReason}` : ""}. Please try again.`,
+        );
     });
   }, [loadWorkspaces]);
 
@@ -169,8 +174,8 @@ function TeamWorkspacePage() {
       fetch(`/api/team/workspaces/${active.id}`).then((response) =>
         readResponse<{ members: Member[] }>(response),
       ),
-      fetch("/api/integrations/github/all-repositories").then((response) =>
-        readResponse<{ repositories: AccessibleRepository[] }>(response),
+      fetch("/api/integrations/github/all-repositories?next=%2Fteam").then((response) =>
+        readResponse<{ repositories: AccessibleRepository[]; manageUrl?: string }>(response),
       ),
     ])
       .then(([shared, workspace, accessible]) => {
@@ -178,6 +183,7 @@ function TeamWorkspacePage() {
         setSharedRepos(shared.repositories);
         setMembers(workspace.members);
         setAvailableRepos(accessible.repositories);
+        setGithubManageUrl(accessible.manageUrl ?? "");
       })
       .catch((cause) => {
         if (live)
@@ -779,6 +785,14 @@ function TeamWorkspacePage() {
                           {sharedRepos.length} / 100 added
                         </span>
                       </div>
+                      {githubManageUrl && (
+                        <a
+                          href={githubManageUrl}
+                          className="border-primary/30 text-primary hover:bg-primary/10 mt-3 inline-flex rounded-lg border px-3 py-2 text-xs font-semibold"
+                        >
+                          Choose or update repositories on GitHub
+                        </a>
+                      )}
                       {loadingRepos ? (
                         <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
                           <LoaderCircle className="size-4 animate-spin" /> Loading repositories…

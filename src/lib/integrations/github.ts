@@ -43,22 +43,53 @@ function getConfig() {
   return { clientId, clientSecret };
 }
 
-export function createOauthState() {
-  const value = `${Date.now()}.${randomBytes(24).toString("hex")}`;
+export type GithubFlowPhase = "authorize" | "authorize-after-install" | "install";
+
+function isGithubFlowPhase(value: string | undefined): value is GithubFlowPhase {
+  return value === "authorize" || value === "authorize-after-install" || value === "install";
+}
+
+/**
+ * Creates a short-lived, signed state value. The phase is part of the signed payload so a
+ * callback can distinguish a normal authorization from an installation without trusting query
+ * parameters. The unsigned value is also stored in an HttpOnly cookie and compared on return.
+ */
+export function createOauthState(phase: GithubFlowPhase = "authorize") {
+  const value = `${Date.now()}.${randomBytes(24).toString("hex")}.${phase}`;
   const digest = createHmac("sha256", getConfig().clientSecret).update(value).digest("hex");
   return { value, digest, state: `${value}.${digest}` };
 }
 
-export function verifyOauthState(state: string) {
+function safeStringEqual(received: string, expected: string) {
+  const receivedBytes = Buffer.from(received);
+  const expectedBytes = Buffer.from(expected);
+  return (
+    receivedBytes.length === expectedBytes.length && timingSafeEqual(receivedBytes, expectedBytes)
+  );
+}
+
+/** Returns the signed phase, defaulting old two-part states to a normal authorization. */
+export function oauthStatePhase(state: string): GithubFlowPhase {
+  const separator = state.lastIndexOf(".");
+  if (separator <= 0) return "authorize";
+  const phase = state.slice(0, separator).split(".")[2];
+  return isGithubFlowPhase(phase) ? phase : "authorize";
+}
+
+export function verifyOauthState(state: string, expectedValue?: string) {
   const separator = state.lastIndexOf(".");
   if (separator <= 0) return false;
   const value = state.slice(0, separator);
   const received = state.slice(separator + 1);
-  if (!/^\d+\.[a-f0-9]{48}$/.test(value) || !/^[a-f0-9]{64}$/.test(received)) return false;
+  // Accept states created before flow phases were added so an in-flight link still works.
+  if (!/^\d+\.[a-f0-9]{48}(?:\.(?:authorize|authorize-after-install|install))?$/.test(value))
+    return false;
+  if (!/^[a-f0-9]{64}$/.test(received)) return false;
   const age = Date.now() - Number(value.split(".", 1)[0]);
-  if (!Number.isFinite(age) || age < 0 || age > 10 * 60 * 1000) return false;
+  if (!Number.isFinite(age) || age < 0 || age > 30 * 60 * 1000) return false;
   const expected = createHmac("sha256", getConfig().clientSecret).update(value).digest("hex");
-  return timingSafeEqual(Buffer.from(received, "hex"), Buffer.from(expected, "hex"));
+  if (!safeStringEqual(received, expected)) return false;
+  return expectedValue === undefined || safeStringEqual(value, expectedValue);
 }
 
 export function githubRedirectUri(request: Request) {
@@ -84,9 +115,12 @@ export function githubIsApp() {
 }
 
 /** Where users choose, add or remove the repositories the GitHub App can read. */
-export function githubInstallUrl() {
+export function githubInstallUrl(state?: string) {
   const slug = githubAppSlug();
-  return slug ? `https://github.com/apps/${encodeURIComponent(slug)}/installations/new` : null;
+  if (!slug) return null;
+  const url = new URL(`https://github.com/apps/${encodeURIComponent(slug)}/installations/new`);
+  if (state) url.searchParams.set("state", state);
+  return url.toString();
 }
 
 export function githubAuthorizeUrl(state: string, request: Request) {
@@ -278,30 +312,32 @@ export async function githubFileEvidence(
       }
     }),
   );
-  const legacyVersions = (await Promise.all(
-    commits.slice(0, 8).map(async (commit) => {
-      const sha = typeof commit["sha"] === "string" ? commit["sha"] : "";
-      if (!sha) return null;
-      try {
-        const historical = await githubContent(token, owner, repo, path, sha);
-        const historicalContent =
-          historical.encoding === "base64" && historical.content
-            ? Buffer.from(historical.content.replace(/\n/g, ""), "base64").toString("utf8")
-            : historical.content ?? "";
-        const commitInfo = (commit["commit"] ?? {}) as Record<string, unknown>;
-        const authorInfo = (commitInfo["author"] ?? {}) as Record<string, unknown>;
-        return {
-          sha,
-          date: String(authorInfo["date"] ?? ""),
-          author: String(authorInfo["name"] ?? ""),
-          message: String(commitInfo["message"] ?? ""),
-          content: historicalContent.slice(0, 100_000),
-        };
-      } catch {
-        return null;
-      }
-    }),
-  )).filter((version): version is NonNullable<typeof version> => Boolean(version));
+  const legacyVersions = (
+    await Promise.all(
+      commits.slice(0, 8).map(async (commit) => {
+        const sha = typeof commit["sha"] === "string" ? commit["sha"] : "";
+        if (!sha) return null;
+        try {
+          const historical = await githubContent(token, owner, repo, path, sha);
+          const historicalContent =
+            historical.encoding === "base64" && historical.content
+              ? Buffer.from(historical.content.replace(/\n/g, ""), "base64").toString("utf8")
+              : (historical.content ?? "");
+          const commitInfo = (commit["commit"] ?? {}) as Record<string, unknown>;
+          const authorInfo = (commitInfo["author"] ?? {}) as Record<string, unknown>;
+          return {
+            sha,
+            date: String(authorInfo["date"] ?? ""),
+            author: String(authorInfo["name"] ?? ""),
+            message: String(commitInfo["message"] ?? ""),
+            content: historicalContent.slice(0, 100_000),
+          };
+        } catch {
+          return null;
+        }
+      }),
+    )
+  ).filter((version): version is NonNullable<typeof version> => Boolean(version));
   const coChangeCounts = new Map<string, number>();
   for (const detail of commitDetails) {
     for (const changed of detail.files) {
@@ -513,6 +549,16 @@ async function githubInstallationRepositories(token: string) {
       ...new Map(repositories.map((repository) => [repository.id, repository])).values(),
     ],
   };
+}
+
+/** Installations visible to the authorized GitHub App user. */
+export async function githubUserInstallations(token: string) {
+  if (!githubIsApp()) return [];
+  const { installations = [] } = await githubFetch<{ installations?: GithubInstallation[] }>(
+    token,
+    "/user/installations?per_page=100",
+  );
+  return installations;
 }
 
 export async function githubOrganizations(token: string) {
@@ -838,4 +884,6 @@ export { GithubOrg, GithubRepo };
 // Keep the user's GitHub connection across reloads and normal return visits.
 // GitHub can still invalidate the token; in that case the UI will ask to reconnect.
 export const githubCookieOptions = ["HttpOnly", "Secure", "SameSite=Lax", "Max-Age=31536000"];
-export const oauthCookieOptions = ["HttpOnly", "Secure", "SameSite=Lax", "Max-Age=600"];
+// Installation may include a repository picker, SSO, or an organization approval. Keep the
+// signed return state long enough for that flow without making it reusable indefinitely.
+export const oauthCookieOptions = ["HttpOnly", "Secure", "SameSite=Lax", "Max-Age=1800"];
