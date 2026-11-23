@@ -94,7 +94,7 @@ export type CoreAiEvidenceBundle = {
   verifiedFileCount: number;
   repository: string;
   ref: string;
-  liveSha?: string;
+  blobSha?: string;
 };
 
 const CORE_AGENT: CoworkAgentProfile = {
@@ -234,7 +234,7 @@ export function buildCoreAiEvidence(args: {
     fileEvidence && isSafeCoworkSourcePath(fileEvidence.path) ? fileEvidence : null;
 
   if (safeFileEvidence) {
-    const exactUrl = fileUrl(repositoryUrl, safeFileEvidence.sha ?? ref, safeFileEvidence.path);
+    const exactUrl = fileUrl(repositoryUrl, ref, safeFileEvidence.path);
     rawSources.push({
       id: "",
       kind: "file",
@@ -407,6 +407,24 @@ export function buildCoreAiEvidence(args: {
     };
     context = JSON.stringify(payload);
   }
+  if (context.length > COWORK_MAX_CONTEXT_CHARS) {
+    context = JSON.stringify({
+      live_repository: payload["live_repository"],
+      selected_scope: payload["selected_scope"],
+      evidence_sources: sources.slice(0, 12).map((source) => ({
+        id: source.id,
+        kind: source.kind,
+        label: source.label,
+        strength: source.strength,
+        path: source.path ?? null,
+        sha: source.sha ?? null,
+        pull_request: source.pullRequest ?? null,
+        url: source.url ?? null,
+      })),
+      evidence_boundaries: payload["evidence_boundaries"],
+      note: "Detailed evidence was omitted to keep the request within the safe size limit.",
+    });
+  }
 
   return {
     context: redactSource(context),
@@ -415,7 +433,7 @@ export function buildCoreAiEvidence(args: {
     verifiedFileCount,
     repository,
     ref,
-    ...(safeFileEvidence?.sha ? { liveSha: safeFileEvidence.sha } : {}),
+    ...(safeFileEvidence?.sha ? { blobSha: safeFileEvidence.sha } : {}),
   };
 }
 
@@ -424,13 +442,7 @@ export function extractGroundedCitations(answer: string, sources: CoreAiSource[]
   const citedIds = new Set(
     [...answer.matchAll(/\[(S\d+)\]/gi)].map((match) => match[1]!.toUpperCase()),
   );
-  const selected = sources.filter((source) => {
-    if (citedIds.has(source.id.toUpperCase())) return true;
-    if (source.path && answer.includes(source.path)) return true;
-    if (source.sha && answer.includes(source.sha.slice(0, 7))) return true;
-    if (source.pullRequest && answer.includes(`#${source.pullRequest}`)) return true;
-    return false;
-  });
+  const selected = sources.filter((source) => citedIds.has(source.id.toUpperCase()));
   return selected.map((source) => {
     const match = source.path
       ? answer.match(new RegExp(`${source.path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:(\\d+)`))

@@ -75,7 +75,10 @@ export function isSafeCoworkSourcePath(path: string) {
   return (
     SAFE_PATH.test(path) &&
     !path.split("/").some((part) => part.startsWith(".env")) &&
-    !/(^|\/)(?:secrets?|credentials?)(?:\/|\.|$)|\.(?:pem|key)$/i.test(path)
+    !/(^|\/)(?:secrets?|credentials?)(?:\/|\.|$)|\.(?:pem|key)$/i.test(path) &&
+    !/(^|\/)(?:\.npmrc|\.netrc|\.pypirc|id_rsa|id_dsa|id_ecdsa|id_ed25519|service-account\.json)$/i.test(
+      path,
+    )
   );
 }
 

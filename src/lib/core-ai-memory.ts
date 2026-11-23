@@ -145,19 +145,23 @@ export function normalizeCoreAiMemory(value: unknown): CoreAiMemoryItem[] {
   return items.sort((left, right) => right.createdAt - left.createdAt).slice(0, MAX_ITEMS);
 }
 
-function readMemory() {
+function storageKey(repository: string) {
+  return `${STORAGE_KEY}:${repository || "anonymous"}`;
+}
+
+function readMemory(repository: string) {
   if (typeof window === "undefined") return [];
   try {
-    return normalizeCoreAiMemory(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]"));
+    return normalizeCoreAiMemory(JSON.parse(localStorage.getItem(storageKey(repository)) ?? "[]"));
   } catch {
     return [];
   }
 }
 
-function writeMemory(items: CoreAiMemoryItem[]) {
+function writeMemory(items: CoreAiMemoryItem[], repository: string) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, MAX_ITEMS)));
+    localStorage.setItem(storageKey(repository), JSON.stringify(items.slice(0, MAX_ITEMS)));
   } catch {
     // The current answer remains usable when browser storage is unavailable.
   }
@@ -169,63 +173,69 @@ function newMemoryId() {
   return `memory_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
-/** Persistent, repository-aware AI findings kept in this browser. */
-export function useCoreAiMemory() {
+/** Persistent AI findings kept in this browser, partitioned by repository. */
+export function useCoreAiMemory(repository: string) {
   const [items, setItems] = useState<CoreAiMemoryItem[]>([]);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setItems(readMemory());
+    setItems(readMemory(repository));
     setReady(true);
-  }, []);
-
-  const add = useCallback((item: Omit<CoreAiMemoryItem, "id" | "createdAt" | "pinned">) => {
-    const entry: CoreAiMemoryItem = {
-      ...item,
-      id: newMemoryId(),
-      createdAt: Date.now(),
-      pinned: false,
+    const handler = (event: StorageEvent) => {
+      if (event.key === storageKey(repository)) setItems(readMemory(repository));
     };
-    setItems((current) => {
-      const next = normalizeCoreAiMemory([entry, ...current]);
-      writeMemory(next);
-      return next;
-    });
-    return entry.id;
-  }, []);
+    window.addEventListener("storage", handler);
+    return () => window.removeEventListener("storage", handler);
+  }, [repository]);
 
-  const remove = useCallback((id: string) => {
-    setItems((current) => {
-      const next = current.filter((item) => item.id !== id);
-      writeMemory(next);
-      return next;
-    });
-  }, []);
+  const add = useCallback(
+    (item: Omit<CoreAiMemoryItem, "id" | "createdAt" | "pinned">) => {
+      const entry: CoreAiMemoryItem = {
+        ...item,
+        id: newMemoryId(),
+        createdAt: Date.now(),
+        pinned: false,
+      };
+      setItems((current) => {
+        const next = normalizeCoreAiMemory([entry, ...current]);
+        writeMemory(next, repository);
+        return next;
+      });
+      return entry.id;
+    },
+    [repository],
+  );
 
-  const togglePinned = useCallback((id: string) => {
-    setItems((current) => {
-      const next = current.map((item) =>
-        item.id === id ? { ...item, pinned: !item.pinned } : item,
-      );
-      writeMemory(next);
-      return next;
-    });
-  }, []);
+  const remove = useCallback(
+    (id: string) => {
+      setItems((current) => {
+        const next = current.filter((item) => item.id !== id);
+        writeMemory(next, repository);
+        return next;
+      });
+    },
+    [repository],
+  );
+
+  const togglePinned = useCallback(
+    (id: string) => {
+      setItems((current) => {
+        const next = current.map((item) =>
+          item.id === id ? { ...item, pinned: !item.pinned } : item,
+        );
+        writeMemory(next, repository);
+        return next;
+      });
+    },
+    [repository],
+  );
 
   const clear = useCallback(() => {
     setItems([]);
-    writeMemory([]);
-  }, []);
+    writeMemory([], repository);
+  }, [repository]);
 
-  const clearRepository = useCallback((repository: string) => {
-    setItems((current) => {
-      const next = current.filter((item) => item.repository !== repository);
-      writeMemory(next);
-      return next;
-    });
-  }, []);
-
-  return { items, ready, add, remove, togglePinned, clear, clearRepository };
+  return { items, ready, add, remove, togglePinned, clear };
 }
 
 export type CoreAiMemoryController = ReturnType<typeof useCoreAiMemory>;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Eye, EyeOff, KeyRound, Loader2, ShieldCheck, Trash2 } from "lucide-react";
 import { fetchKeyStatus, type KeyStatus } from "@/lib/ai-client";
 import { cn } from "@/lib/utils";
@@ -23,15 +24,20 @@ export function ApiSettingsListener() {
 
   useEffect(() => {
     const handler = () => {
-      void fetchKeyStatus().then(setStatus);
-      setOpen(true);
+      void fetchKeyStatus().then((next) => {
+        setStatus(next);
+        setOpen(true);
+      });
     };
     window.addEventListener("nykst:open-api-settings", handler);
     return () => window.removeEventListener("nykst:open-api-settings", handler);
   }, []);
 
   if (!open) return null;
-  return <ApiSettingsDialog status={status} onStatus={setStatus} onClose={() => setOpen(false)} />;
+  return createPortal(
+    <ApiSettingsDialog status={status} onStatus={setStatus} onClose={() => setOpen(false)} />,
+    document.body,
+  );
 }
 
 export function ApiSettingsButton({ className }: { className?: string }) {
@@ -134,17 +140,37 @@ function ApiSettingsDialog({
 
   const remove = async () => {
     setBusy("remove");
-    await fetch("/api/ai/key", { method: "DELETE" });
-    onStatus({ configured: false, provider: null, last4: null });
-    window.dispatchEvent(new Event("nykst:api-key-updated"));
-    setMessage({ tone: "ok", text: "Connected provider removed." });
-    setBusy(null);
+    try {
+      const res = await fetch("/api/ai/key", { method: "DELETE" });
+      if (!res.ok) {
+        setMessage({ tone: "error", text: "The provider could not be removed. Please try again." });
+        return;
+      }
+      onStatus({ configured: false, provider: null, last4: null });
+      window.dispatchEvent(new Event("nykst:api-key-updated"));
+      setMessage({ tone: "ok", text: "Connected provider removed." });
+    } catch {
+      setMessage({ tone: "error", text: "Network error. Please try again." });
+    } finally {
+      setBusy(null);
+    }
   };
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [onClose]);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Connect an AI provider"
     >
       <div
         onClick={(event) => event.stopPropagation()}

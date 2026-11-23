@@ -82,7 +82,51 @@ describe("Core 5 AI evidence", () => {
     expect(result.context).toContain("src/app.ts");
     expect(result.context).toContain("1: export function start()");
     expect(result.context).not.toContain("Retry storm during partner degradation");
-    expect(result.sources[0]?.url).toContain("/blob/abc1234/");
+    expect(result.sources[0]?.url).toContain("/blob/main/");
+    expect(result.context.length).toBeLessThanOrEqual(COWORK_MAX_CONTEXT_CHARS);
+  });
+
+  test("keeps oversized evidence metadata within the request budget", () => {
+    const large: CoreAiFileEvidence = {
+      ...fileEvidence,
+      content: "export const value = 1;\n".repeat(2_000),
+      imports: Array.from({ length: 80 }, (_, index) => ({
+        target: `./module-${index}`,
+        line: index + 1,
+        resolved: true,
+      })),
+      dependents: Array.from({ length: 80 }, (_, index) => ({
+        path: `src/dependent-${index}.ts`,
+        line: index + 1,
+        commitSha: "abc1234",
+      })),
+      commits: Array.from({ length: 12 }, (_, index) => ({
+        sha: `commit${index}`,
+        message: "x".repeat(2_000),
+      })),
+      pullRequests: Array.from({ length: 8 }, (_, index) => ({
+        number: index + 1,
+        title: "y".repeat(500),
+      })),
+      coChange: Array.from({ length: 20 }, (_, index) => ({
+        path: `src/co-${index}.ts`,
+        count: index + 1,
+      })),
+      blindSpots: Array.from({ length: 20 }, () => "z".repeat(1_000)),
+      legacyVersions: Array.from({ length: 8 }, (_, index) => ({
+        sha: `legacy${index}`,
+        date: "2026-01-01",
+        author: "author",
+        message: "m".repeat(1_000),
+        content: "",
+      })),
+    };
+    const result = buildCoreAiEvidence({
+      node,
+      snapshot,
+      fileEvidence: large,
+      question: "Explain everything",
+    });
     expect(result.context.length).toBeLessThanOrEqual(COWORK_MAX_CONTEXT_CHARS);
   });
 
@@ -212,5 +256,12 @@ describe("source redaction", () => {
     expect(redactSource("const key = 'sk-123456789012345678901234567890'")).not.toContain(
       "sk-123456789012345678901234567890",
     );
+    expect(redactSource("AIzaSyD-1234567890123456789012345678901234")).toContain(
+      "[REDACTED_SECRET]",
+    );
+    expect(redactSource("github_pat_123456789012345678901234567890123456")).toContain(
+      "[REDACTED_SECRET]",
+    );
+    expect(redactSource('{"apiKey": "abcdefghijklmnopqrstuvwx"}')).toContain("[REDACTED_SECRET]");
   });
 });

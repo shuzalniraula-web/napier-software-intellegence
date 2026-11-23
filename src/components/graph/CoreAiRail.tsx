@@ -264,7 +264,6 @@ export function CoreAiRail({
   const [error, setError] = useState<string | null>(null);
   const [memorySearch, setMemorySearch] = useState("");
   const [memoryFilter, setMemoryFilter] = useState<"all" | "pinned">("all");
-  const [memoryScope, setMemoryScope] = useState<"current" | "all">("current");
   const repository = snapshot?.repository?.full_name ?? "";
   const meta = CORE_AI_PILLAR_META[pillar];
   const filePath = scopePath;
@@ -288,7 +287,6 @@ export function CoreAiRail({
     const search = memorySearch.trim().toLowerCase();
     return memory.items
       .filter((item) => {
-        if (memoryScope === "current" && repository && item.repository !== repository) return false;
         if (memoryFilter === "pinned" && !item.pinned) return false;
         if (!search) return true;
         return `${item.question} ${item.answer} ${item.nodeLabel} ${item.repository} ${item.filePath ?? ""}`
@@ -299,7 +297,7 @@ export function CoreAiRail({
         (left, right) =>
           Number(right.pinned) - Number(left.pinned) || right.createdAt - left.createdAt,
       );
-  }, [memory.items, memoryFilter, memoryScope, memorySearch, repository]);
+  }, [memory.items, memoryFilter, memorySearch]);
 
   const suggestions = useMemo(
     () => [
@@ -374,7 +372,7 @@ export function CoreAiRail({
         citedSourceIds: cited.map((source) => source.id),
         exactSourceCount: bundle.exactSourceCount,
         verifiedFileCount: bundle.verifiedFileCount,
-        evidenceRef: bundle.liveSha ?? bundle.ref,
+        evidenceRef: bundle.ref,
       };
       setAnswer(next);
       setQuery("");
@@ -435,7 +433,7 @@ export function CoreAiRail({
               <span
                 className={cn("size-1 rounded-full", live ? "bg-emerald-300" : "bg-amber-300")}
               />
-              {live ? "grounded" : "no evidence"}
+              {live ? "repo connected" : "no evidence"}
             </span>
           </div>
           <p className="text-muted-foreground mt-0.5 truncate text-[10px]" title={repository}>
@@ -544,6 +542,15 @@ export function CoreAiRail({
                       </span>
                     </div>
                   )}
+                  {answer.citedSourceIds.length === 0 && (
+                    <div className="border-amber-400/25 bg-amber-400/5 mt-3 flex items-start gap-2 rounded-xl border px-3 py-2 text-[10px] leading-relaxed text-amber-200">
+                      <TriangleAlert className="mt-0.5 size-3 shrink-0" />
+                      <span>
+                        No resolved source citations. Treat this answer as unverified until you open
+                        the supplied evidence.
+                      </span>
+                    </div>
+                  )}
                   <div className="border-border mt-4 border-t pt-3">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-muted-foreground text-[9px] font-semibold tracking-[0.16em] uppercase">
@@ -554,7 +561,7 @@ export function CoreAiRail({
                       </span>
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {answer.sources.slice(0, 12).map((source) => (
+                      {answer.sources.map((source) => (
                         <EvidenceChip key={source.id} source={source} onOpenPath={onOpenPath} />
                       ))}
                     </div>
@@ -657,24 +664,6 @@ export function CoreAiRail({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex rounded-lg border border-border bg-background p-0.5">
-                {(["current", "all"] as const).map((scope) => (
-                  <button
-                    key={scope}
-                    type="button"
-                    onClick={() => setMemoryScope(scope)}
-                    aria-pressed={memoryScope === scope}
-                    className={cn(
-                      "rounded-md px-2 py-1 text-[9px] font-medium transition-colors",
-                      memoryScope === scope
-                        ? "bg-secondary text-foreground"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {scope === "current" ? "This repo" : "All repos"}
-                  </button>
-                ))}
-              </div>
-              <div className="flex rounded-lg border border-border bg-background p-0.5">
                 {(["all", "pinned"] as const).map((filter) => (
                   <button
                     key={filter}
@@ -692,28 +681,23 @@ export function CoreAiRail({
                   </button>
                 ))}
               </div>
-            </div>
-            {memory.items.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  const currentOnly = memoryScope === "current" && Boolean(repository);
-                  if (
-                    window.confirm(
-                      currentOnly
-                        ? `Clear saved AI memory for ${repository}?`
-                        : "Clear all saved AI memory for this browser?",
+              {memory.items.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `Clear saved AI memory for ${repository || "this repository"}?`,
+                      )
                     )
-                  ) {
-                    if (currentOnly) memory.clearRepository(repository);
-                    else memory.clear();
-                  }
-                }}
-                className="text-muted-foreground hover:text-destructive text-[9px] transition-colors"
-              >
-                {memoryScope === "current" && repository ? "Clear this repository" : "Clear all"}
-              </button>
-            )}
+                      memory.clear();
+                  }}
+                  className="text-muted-foreground hover:text-destructive text-[9px] transition-colors"
+                >
+                  Clear repository memory
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
@@ -788,9 +772,7 @@ export function CoreAiRail({
                     ? "No saved answers match"
                     : memoryFilter === "pinned"
                       ? "No pinned answers yet"
-                      : memoryScope === "current" && repository
-                        ? "No memory for this repository yet"
-                        : "Your AI memory is empty"}
+                      : "No memory for this repository yet"}
                 </h3>
                 <p className="text-muted-foreground mt-1.5 text-[10px] leading-relaxed">
                   Answers are saved automatically with their repository evidence. Pin the findings

@@ -108,8 +108,9 @@ async function fetchSourceFiles(
           file.encoding === "base64" && file.content
             ? Buffer.from(file.content.replace(/\n/g, ""), "base64").toString("utf8")
             : (file.content ?? "");
-        const truncated = decoded.length > 8_000;
-        const numbered = decoded
+        const redacted = redactSource(decoded);
+        const truncated = redacted.length > 8_000;
+        const numbered = redacted
           .slice(0, 8_000)
           .split("\n")
           .map((line, index) => `${index + 1}: ${line}`)
@@ -117,7 +118,7 @@ async function fetchSourceFiles(
         content.push({
           path,
           sha: file.sha,
-          text: redactSource(numbered),
+          text: numbered,
           truncated,
         });
       } catch {

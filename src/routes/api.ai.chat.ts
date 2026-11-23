@@ -21,10 +21,59 @@ const CODE_SYSTEM = [
   "Return concise code with no markdown fences unless the user explicitly asks for explanation.",
 ].join(" ");
 
+async function readBoundedJson(request: Request): Promise<unknown> {
+  const maxBytes = 150_000;
+  const declaredLength = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes)
+    throw new Error("The AI request is too large.");
+  if (!request.body) throw new Error("Invalid AI request.");
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let byteLength = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      byteLength += value.byteLength;
+      if (byteLength > maxBytes) {
+        await reader.cancel();
+        throw new Error("The AI request is too large.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(byteLength);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+}
+
 export const Route = createFileRoute("/api/ai/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const origin = request.headers.get("origin");
+        if (origin) {
+          try {
+            if (new URL(origin).origin !== new URL(request.url).origin)
+              return Response.json(
+                { error: "Cross-origin AI requests are not allowed." },
+                { status: 403 },
+              );
+          } catch {
+            return Response.json({ error: "The request origin is invalid." }, { status: 403 });
+          }
+        } else if (request.headers.get("sec-fetch-site") === "cross-site") {
+          return Response.json(
+            { error: "Cross-origin AI requests are not allowed." },
+            { status: 403 },
+          );
+        }
         const userId = await currentUserId(request);
         if (!userId)
           return Response.json(
@@ -44,11 +93,16 @@ export const Route = createFileRoute("/api/ai/chat")({
           );
 
         try {
-          const body = (await request.json()) as Record<string, unknown>;
+          const body = (await readBoundedJson(request)) as Record<string, unknown>;
           const prompt = typeof body["prompt"] === "string" ? body["prompt"].trim() : "";
           const context = typeof body["context"] === "string" ? body["context"] : "";
           const mode = body["mode"] === "code" ? "code" : "navigator";
           if (!prompt) return Response.json({ error: "Ask a question first." }, { status: 400 });
+          if (prompt.length > 12_000 || context.length > 40_000)
+            return Response.json(
+              { error: "The AI request exceeds the safe size limit." },
+              { status: 400 },
+            );
 
           const answer = await chatWithUserKey(
             key,

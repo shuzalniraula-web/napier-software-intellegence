@@ -100,7 +100,7 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
     "all" | "commits" | "critical" | "fixes" | "reverts"
   >("all");
   const [historyMode, setHistoryMode] = useState<"xray" | "ceo">("xray");
-  const memory = useCoreAiMemory();
+  const memory = useCoreAiMemory(node?.repo ?? repositorySnapshot?.repository?.full_name ?? "");
   const filePath = selectedPath ?? node?.detail?.path ?? node?.analysisRef?.paths?.[0] ?? "";
   const historyScopePaths = node?.analysisRef?.paths?.length
     ? node.analysisRef.paths
@@ -151,7 +151,7 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
     setEvidence(null);
     setLegacySha(null);
     fetch(
-      `/api/integrations/github/file-evidence?owner=${encodeURIComponent(owner!)}&repo=${encodeURIComponent(repo!)}&path=${encodeURIComponent(filePath)}&branch=${encodeURIComponent(repositorySnapshot?.repository?.default_branch ?? "main")}`,
+      `/api/integrations/github/file-evidence?owner=${encodeURIComponent(owner!)}&repo=${encodeURIComponent(repo!)}&path=${encodeURIComponent(filePath)}&branch=${encodeURIComponent(repositorySnapshot?.analysis?.ref ?? repositorySnapshot?.repository?.default_branch ?? "main")}`,
       { signal: controller.signal },
     )
       .then(async (response) => {
@@ -167,13 +167,25 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
         if (!controller.signal.aborted) setLoadingEvidence(false);
       });
     return () => controller.abort();
-  }, [open, live, filePath, owner, repo, repositorySnapshot?.repository?.default_branch]);
+  }, [
+    open,
+    live,
+    filePath,
+    owner,
+    repo,
+    repositorySnapshot?.analysis?.ref,
+    repositorySnapshot?.repository?.default_branch,
+  ]);
 
   // A new dossier starts from its own source truth, not the previous node's selected file or answer.
   useEffect(() => {
     setSelectedPath(null);
     setLegacySha(null);
     setChainTarget(null);
+    setHistorySearch("");
+    setHistoryFilter("all");
+    setHistoryFocus("all");
+    setHistoryMode("xray");
     if (open) setTab("code");
   }, [open, node?.id, repositorySnapshot?.analysis?.files]);
 
