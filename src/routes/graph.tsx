@@ -17,7 +17,7 @@ import {
   type RepositorySnapshot,
 } from "@/lib/repository-graph";
 import { buildSystemGraph } from "@/lib/system-graph";
-import { X, Brain, Columns2, Wrench } from "lucide-react";
+import { X, Brain, ChevronDown, Columns2, Wrench } from "lucide-react";
 
 type IngestionSnapshot = {
   repository_full_name: string;
@@ -87,6 +87,7 @@ function GraphPage() {
   const [connectorMessage, setConnectorMessage] = useState<string | null>(null);
   const [reanalyzing, setReanalyzing] = useState(false);
   const [reanalyzeError, setReanalyzeError] = useState<string | null>(null);
+  const [intelOpen, setIntelOpen] = useState(false);
 
   const activePathIds = graphView === "system" ? systemPathIds : pathIds;
   const setActivePathIds = graphView === "system" ? setSystemPathIds : setPathIds;
@@ -223,6 +224,9 @@ function GraphPage() {
   const problems = useMemo(
     () => (snapshot ? traceRepositoryProblems(snapshot.payload) : []),
     [snapshot],
+  );
+  const [repositoryOwner = "", repositoryName = ""] = (snapshot?.repository_full_name ?? "").split(
+    "/",
   );
 
   const path = useMemo(() => {
@@ -546,14 +550,23 @@ function GraphPage() {
           {snapshot && (
             <div className="border-primary/25 bg-primary/5 mt-4 rounded-xl border px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
+                <div className="min-w-0">
                   <p className="text-primary text-[10px] font-mono tracking-[0.2em] uppercase">
-                    Live repository intelligence
+                    Organization
                   </p>
-                  <p className="mt-1 text-sm font-semibold">{snapshot.repository_full_name}</p>
+                  <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <p className="truncate text-sm font-semibold">
+                      {repositoryOwner || snapshot.repository_full_name}
+                    </p>
+                    {repositoryName && (
+                      <span className="text-muted-foreground truncate font-mono text-[11px]">
+                        {repositoryName}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground font-mono text-[10px]">
+                  <span className="text-muted-foreground hidden font-mono text-[10px] sm:inline">
                     analyzed {new Date(snapshot.created_at).toLocaleString()}
                   </span>
                   <button
@@ -563,52 +576,81 @@ function GraphPage() {
                   >
                     {reanalyzing ? "Analyzing…" : "Re-analyze"}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setIntelOpen((value) => !value)}
+                    aria-expanded={intelOpen}
+                    aria-label={
+                      intelOpen ? "Hide repository intelligence" : "Show repository intelligence"
+                    }
+                    title={intelOpen ? "Hide repository details" : "Show repository details"}
+                    className="border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded-lg border p-1.5 transition-colors"
+                  >
+                    <ChevronDown
+                      className={`size-3.5 transition-transform duration-200 ${intelOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
                 </div>
               </div>
+
               {reanalyzeError && <p className="mt-2 text-[11px] text-red-400">{reanalyzeError}</p>}
-              {snapshot.payload.analysis ? (
-                <p className="text-muted-foreground mt-2 text-[11px]">
-                  Parsed {snapshot.payload.analysis.stats.analyzedFiles.toLocaleString("en-US")}{" "}
-                  source files with the TypeScript compiler ·{" "}
-                  {snapshot.payload.analysis.stats.internalEdges.toLocaleString("en-US")} import
-                  edges · {snapshot.payload.analysis.services.length} external services ·{" "}
-                  {snapshot.payload.analysis.resources.length} data resources
-                  {snapshot.payload.analysis.stats.unresolvedImports
-                    ? ` · ${snapshot.payload.analysis.stats.unresolvedImports} unresolved imports`
-                    : ""}
-                </p>
-              ) : (
-                <p className="mt-2 text-[11px] text-amber-400">
-                  This snapshot predates the code analysis engine — the map below only reflects
-                  folder names. Re-analyze to get real dependencies and impact.
+
+              {!intelOpen && (
+                <p className="text-muted-foreground mt-1.5 truncate font-mono text-[10px]">
+                  {snapshot.payload.files?.length ?? 0} files ·{" "}
+                  {snapshot.payload.commits?.length ?? 0} commits ·{" "}
+                  {snapshot.payload.pull_requests?.length ?? 0} pull requests · {problems.length}{" "}
+                  traceable problems
                 </p>
               )}
-              <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
-                <span>{snapshot.payload.files?.length ?? 0} files</span>
-                <span>{snapshot.payload.commits?.length ?? 0} commits</span>
-                <span>{snapshot.payload.branches?.length ?? 0} branches</span>
-                <span>{snapshot.payload.pull_requests?.length ?? 0} pull requests</span>
-                <span>{snapshot.payload.issues?.length ?? 0} issues</span>
-                <span>{snapshot.payload.contributors?.length ?? 0} contributors</span>
-              </div>
-              {problems.length > 0 && (
-                <div className="border-border/70 mt-3 border-t pt-3">
-                  <p className="text-primary text-[10px] font-mono tracking-[0.2em] uppercase">
-                    Traceable code problems
-                  </p>
-                  <div className="mt-2 space-y-1.5">
-                    {problems.slice(0, 5).map((problem) => (
-                      <div
-                        key={problem.id}
-                        className="flex items-start justify-between gap-3 text-[11px]"
-                      >
-                        <span className="min-w-0 truncate">{problem.title}</span>
-                        <span className="text-muted-foreground shrink-0 font-mono">
-                          {problem.likelyFiles.length} related files
-                        </span>
-                      </div>
-                    ))}
+
+              {intelOpen && (
+                <div className="animate-rise">
+                  {snapshot.payload.analysis ? (
+                    <p className="text-muted-foreground mt-2 text-[11px]">
+                      Parsed {snapshot.payload.analysis.stats.analyzedFiles.toLocaleString("en-US")}{" "}
+                      source files with the TypeScript compiler ·{" "}
+                      {snapshot.payload.analysis.stats.internalEdges.toLocaleString("en-US")} import
+                      edges · {snapshot.payload.analysis.services.length} external services ·{" "}
+                      {snapshot.payload.analysis.resources.length} data resources
+                      {snapshot.payload.analysis.stats.unresolvedImports
+                        ? ` · ${snapshot.payload.analysis.stats.unresolvedImports} unresolved imports`
+                        : ""}
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-[11px] text-amber-400">
+                      This snapshot predates the code analysis engine — the map below only reflects
+                      folder names. Re-analyze to get real dependencies and impact.
+                    </p>
+                  )}
+                  <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+                    <span>{snapshot.payload.files?.length ?? 0} files</span>
+                    <span>{snapshot.payload.commits?.length ?? 0} commits</span>
+                    <span>{snapshot.payload.branches?.length ?? 0} branches</span>
+                    <span>{snapshot.payload.pull_requests?.length ?? 0} pull requests</span>
+                    <span>{snapshot.payload.issues?.length ?? 0} issues</span>
+                    <span>{snapshot.payload.contributors?.length ?? 0} contributors</span>
                   </div>
+                  {problems.length > 0 && (
+                    <div className="border-border/70 mt-3 border-t pt-3">
+                      <p className="text-primary text-[10px] font-mono tracking-[0.2em] uppercase">
+                        Traceable code problems
+                      </p>
+                      <div className="mt-2 space-y-1.5">
+                        {problems.slice(0, 5).map((problem) => (
+                          <div
+                            key={problem.id}
+                            className="flex items-start justify-between gap-3 text-[11px]"
+                          >
+                            <span className="min-w-0 truncate">{problem.title}</span>
+                            <span className="text-muted-foreground shrink-0 font-mono">
+                              {problem.likelyFiles.length} related files
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
