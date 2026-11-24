@@ -388,7 +388,7 @@ export function MentorPanel({
   const TAB_LABEL: Record<string, string> = {
     brief: "Issues",
     ask: "Co Work",
-    code: "Virtual code",
+    code: "Virtual Coding",
   };
 
   return (
