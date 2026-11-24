@@ -14,9 +14,50 @@ export type CoworkAgentProfile = {
   pillars: CoworkPillarId[];
 };
 
-export const COWORK_MAX_AGENTS = 5;
+/**
+ * Agent fan-out is user-driven: there is no product-imposed agent count limit.
+ * The practical bound is the request body size enforced by each API route.
+ */
 export const COWORK_MAX_TASK_CHARS = 1400;
 export const COWORK_MAX_CONTEXT_CHARS = 36_000;
+
+/** How many provider calls Co Work allows in flight at once. */
+export const COWORK_AGENT_CONCURRENCY = 6;
+
+/** Longest wall-clock budget a single Co Work run may take. */
+export const COWORK_RUN_DEADLINE_CEILING_MS = 300_000;
+
+/**
+ * A short run finishes quickly; a large roster needs proportionally longer.
+ * The budget grows with agent count but is capped, so an unbounded roster can
+ * never hold a Worker connection open indefinitely.
+ */
+export function coworkRunDeadlineMs(agentCount: number, baseMs = 90_000) {
+  const extra = Math.max(0, agentCount - 4) * 12_000;
+  return Math.min(COWORK_RUN_DEADLINE_CEILING_MS, baseMs + extra);
+}
+
+/**
+ * Runs an async worker over items with a bounded number of in-flight tasks.
+ * Used so an unlimited agent roster executes in waves instead of opening a
+ * provider call for every agent simultaneously.
+ */
+export async function runWithConcurrency<T>(
+  items: T[],
+  limit: number,
+  worker: (item: T, index: number) => Promise<void>,
+): Promise<void> {
+  const lanes = Math.max(1, Math.min(limit, items.length));
+  let cursor = 0;
+  await Promise.all(
+    Array.from({ length: lanes }, async () => {
+      while (cursor < items.length) {
+        const index = cursor++;
+        await worker(items[index]!, index);
+      }
+    }),
+  );
+}
 
 export const DEFAULT_COWORK_AGENTS: CoworkAgentProfile[] = [
   {
@@ -93,8 +134,8 @@ export function validateCoworkRequest(input: unknown): ValidationResult {
     return { ok: false, error: "A connected repository and selected graph node are required." };
 
   const rawAgents = input["agents"];
-  if (!Array.isArray(rawAgents) || rawAgents.length < 1 || rawAgents.length > COWORK_MAX_AGENTS)
-    return { ok: false, error: `Choose between 1 and ${COWORK_MAX_AGENTS} agents.` };
+  if (!Array.isArray(rawAgents) || rawAgents.length < 1)
+    return { ok: false, error: "Choose at least one agent." };
 
   const agents: CoworkAgentProfile[] = [];
   const seenIds = new Set<string>();
@@ -199,7 +240,7 @@ export function normalizeCoworkProfiles(input: unknown): CoworkAgentProfile[] {
     return DEFAULT_COWORK_AGENTS.map((agent) => ({ ...agent, pillars: [...agent.pillars] }));
   const profiles: CoworkAgentProfile[] = [];
   const ids = new Set<string>();
-  for (const value of input.slice(0, COWORK_MAX_AGENTS)) {
+  for (const value of input) {
     if (!isRecord(value)) continue;
     const id = cleanText(value["id"], 48);
     const name = cleanText(value["name"], 48);

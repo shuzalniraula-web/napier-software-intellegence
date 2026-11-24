@@ -2,7 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { chatWithUserKey, currentUserId, loadUserKey, AiKeyError } from "@/lib/byok.server";
 import { githubContent, githubToken } from "@/lib/integrations/github";
 import { buildCoworkContext } from "@/lib/cowork-context";
-import { COWORK_MAX_CONTEXT_CHARS, validateCoworkRequest } from "@/lib/cowork";
+import {
+  COWORK_AGENT_CONCURRENCY,
+  COWORK_MAX_CONTEXT_CHARS,
+  coworkRunDeadlineMs,
+  runWithConcurrency,
+  validateCoworkRequest,
+} from "@/lib/cowork";
 import { buildRepositoryGraph, type RepositorySnapshot } from "@/lib/repository-graph";
 import { buildSystemGraph } from "@/lib/system-graph";
 import type { GraphNode } from "@/lib/graph-data";
@@ -46,7 +52,9 @@ function findGraphNode(root: GraphNode, id: string): GraphNode | null {
 }
 
 async function readBoundedJson(request: Request): Promise<unknown> {
-  const maxBytes = 150_000;
+  // Users choose how many agents to run, so the body guard is sized for a large
+  // agent roster (each agent carries only id, name, task and pillars).
+  const maxBytes = 4_000_000;
   const declaredLength = Number(request.headers.get("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > maxBytes)
     throw new Error("Co Work request is too large.");
@@ -275,7 +283,12 @@ export const Route = createFileRoute("/api/ai/cowork")({
         const onRequestAbort = () => runController.abort(request.signal.reason);
         if (request.signal.aborted) onRequestAbort();
         else request.signal.addEventListener("abort", onRequestAbort, { once: true });
-        const signal = AbortSignal.any([runController.signal, AbortSignal.timeout(90_000)]);
+        // Large rosters take longer, but the budget is capped so a run cannot hold the
+        // Worker connection open indefinitely.
+        const signal = AbortSignal.any([
+          runController.signal,
+          AbortSignal.timeout(coworkRunDeadlineMs(input.agents.length)),
+        ]);
         const token = githubToken(request) ?? null;
         const [owner, repo] = input.repositoryFullName.split("/");
         const branch = snapshot.repository?.default_branch ?? "main";
@@ -325,48 +338,55 @@ export const Route = createFileRoute("/api/ai/cowork")({
                   unavailable: sourceFiles.unavailable,
                 });
 
-                const reports = await Promise.all(
-                  input.agents.map(async (agent) => {
-                    send({ type: "agent_started", id: agent.id });
-                    try {
-                      const answer = await chatWithUserKey(
-                        personalKey,
-                        AGENT_SYSTEM,
-                        agentPrompt(
-                          input.question,
-                          context.scope,
-                          agent,
-                          context.pillarContexts,
-                          sourceFiles,
-                        ),
-                        signal,
-                      );
-                      send({
-                        type: "agent_result",
-                        id: agent.id,
-                        ok: true,
-                        answer,
-                        provider: personalKey.provider,
-                      });
-                      return { id: agent.id, name: agent.name, ok: true as const, answer };
-                    } catch (error) {
-                      const message =
-                        error instanceof AiKeyError
-                          ? error.message
-                          : signal.aborted
-                            ? "This agent request was stopped or timed out."
-                            : "This agent could not complete its provider request.";
-                      send({
-                        type: "agent_result",
-                        id: agent.id,
-                        ok: false,
-                        error: message,
-                        provider: personalKey.provider,
-                      });
-                      return { id: agent.id, name: agent.name, ok: false as const, error: message };
-                    }
-                  }),
-                );
+                // Agents work in bounded waves, so an unlimited roster never opens a provider
+                // call for every agent at once. Results are collected in completion order.
+                const reports: Array<{
+                  id: string;
+                  name: string;
+                  ok: boolean;
+                  answer?: string;
+                  error?: string;
+                }> = [];
+                await runWithConcurrency(input.agents, COWORK_AGENT_CONCURRENCY, async (agent) => {
+                  send({ type: "agent_started", id: agent.id });
+                  try {
+                    const answer = await chatWithUserKey(
+                      personalKey,
+                      AGENT_SYSTEM,
+                      agentPrompt(
+                        input.question,
+                        context.scope,
+                        agent,
+                        context.pillarContexts,
+                        sourceFiles,
+                      ),
+                      signal,
+                    );
+                    send({
+                      type: "agent_result",
+                      id: agent.id,
+                      ok: true,
+                      answer,
+                      provider: personalKey.provider,
+                    });
+                    reports.push({ id: agent.id, name: agent.name, ok: true, answer });
+                  } catch (error) {
+                    const message =
+                      error instanceof AiKeyError
+                        ? error.message
+                        : signal.aborted
+                          ? "This agent request was stopped or timed out."
+                          : "This agent could not complete its provider request.";
+                    send({
+                      type: "agent_result",
+                      id: agent.id,
+                      ok: false,
+                      error: message,
+                      provider: personalKey.provider,
+                    });
+                    reports.push({ id: agent.id, name: agent.name, ok: false, error: message });
+                  }
+                });
 
                 const successful = reports.filter(
                   (report): report is typeof report & { ok: true; answer: string } => report.ok,

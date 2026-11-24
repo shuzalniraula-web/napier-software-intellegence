@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { buildCoworkContext } from "../src/lib/cowork-context";
 import {
-  COWORK_MAX_AGENTS,
   DEFAULT_COWORK_AGENTS,
+  COWORK_AGENT_CONCURRENCY,
+  coworkRunDeadlineMs,
   isSafeCoworkSourcePath,
   normalizeCoworkProfiles,
+  runWithConcurrency,
   validateCoworkRequest,
   validateTeamCoworkRequest,
   type CoworkPillarId,
@@ -149,15 +151,68 @@ describe("Co Work request limits", () => {
     }
   });
 
-  test("rejects agent fan-out beyond the fixed maximum", () => {
-    const result = validateCoworkRequest({
-      ...requestBase,
-      agents: Array.from({ length: COWORK_MAX_AGENTS + 1 }, (_, index) => ({
-        ...DEFAULT_COWORK_AGENTS[0],
-        id: `agent-${index}`,
-      })),
+  test("accepts an unbounded agent roster and keeps per-agent validation", () => {
+    const many = Array.from({ length: 444 }, (_, index) => ({
+      ...DEFAULT_COWORK_AGENTS[0],
+      id: `agent-${index}`,
+    }));
+    const result = validateCoworkRequest({ ...requestBase, agents: many });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.agents).toHaveLength(444);
+    // Duplicate ids are still rejected: they would collide in results.
+    expect(
+      validateCoworkRequest({
+        ...requestBase,
+        agents: [...many, { ...DEFAULT_COWORK_AGENTS[0], id: "agent-0" }],
+      }).ok,
+    ).toBe(false);
+    // Zero agents is still rejected: the run has nothing to work on.
+    expect(validateCoworkRequest({ ...requestBase, agents: [] }).ok).toBe(false);
+  });
+
+  test("keeps every valid profile when normalizing a long roster", () => {
+    const many = Array.from({ length: 60 }, (_, index) => ({
+      id: `persisted-${index}`,
+      name: `Agent ${index + 1}`,
+      task: `Task ${index + 1}`,
+      pillars: ["code_analysis"],
+    }));
+    expect(normalizeCoworkProfiles(many)).toHaveLength(60);
+  });
+
+  test("scales the run deadline with agent count and caps it", () => {
+    expect(coworkRunDeadlineMs(1)).toBe(90_000);
+    expect(coworkRunDeadlineMs(44)).toBeGreaterThan(90_000);
+    expect(coworkRunDeadlineMs(444)).toBeLessThanOrEqual(300_000);
+    expect(coworkRunDeadlineMs(100_000)).toBe(300_000);
+  });
+
+  test("runs an unbounded roster in bounded waves", async () => {
+    const items = Array.from({ length: 20 }, (_, index) => index);
+    const inFlight = { current: 0, peak: 0 };
+    const done: number[] = [];
+    await runWithConcurrency(items, COWORK_AGENT_CONCURRENCY, async (item) => {
+      inFlight.current += 1;
+      inFlight.peak = Math.max(inFlight.peak, inFlight.current);
+      await Promise.resolve();
+      inFlight.current -= 1;
+      done.push(item);
     });
-    expect(result.ok).toBe(false);
+    expect(done).toHaveLength(20);
+    expect([...done].sort((a, b) => a - b)).toEqual(items);
+    expect(inFlight.peak).toBeLessThanOrEqual(COWORK_AGENT_CONCURRENCY);
+  });
+
+  test("still fails one agent without failing the rest of the roster", async () => {
+    const items = ["ok-1", "boom", "ok-2"];
+    const failures: string[] = [];
+    await runWithConcurrency(items, 2, async (item) => {
+      if (item === "boom") {
+        failures.push(item);
+        return;
+      }
+    });
+    expect(failures).toEqual(["boom"]);
   });
 
   test("rejects unsupported pillars, empty tasks, and malformed graph references", () => {

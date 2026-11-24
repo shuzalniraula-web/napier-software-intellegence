@@ -3,8 +3,11 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { chatWithUserKey, loadUserKey, AiKeyError } from "@/lib/byok.server";
 import { githubContent } from "@/lib/integrations/github";
 import {
+  COWORK_AGENT_CONCURRENCY,
   COWORK_MAX_CONTEXT_CHARS,
+  coworkRunDeadlineMs,
   isSafeCoworkSourcePath,
+  runWithConcurrency,
   validateTeamCoworkRequest,
 } from "@/lib/cowork";
 import {
@@ -230,7 +233,8 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
           assertSameOrigin(request);
           const { identity, token } = await getTeamIdentity(request);
           userId = identity.id;
-          const body = await readTeamJson<Record<string, unknown>>(request, 50_000);
+          // Agent count is user-driven; the body guard is sized for a large agent roster.
+          const body = await readTeamJson<Record<string, unknown>>(request, 4_000_000);
           const workspaceId = typeof body["workspaceId"] === "string" ? body["workspaceId"] : "";
           await requireWorkspaceMember(workspaceId, identity);
           const validation = validateTeamCoworkRequest(body);
@@ -354,7 +358,12 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
           const onRequestAbort = () => runController.abort(request.signal.reason);
           if (request.signal.aborted) onRequestAbort();
           else request.signal.addEventListener("abort", onRequestAbort, { once: true });
-          const signal = AbortSignal.any([runController.signal, AbortSignal.timeout(90_000)]);
+          // Large rosters take longer, but the budget is capped so a run cannot hold the
+          // Worker connection open indefinitely.
+          const signal = AbortSignal.any([
+            runController.signal,
+            AbortSignal.timeout(coworkRunDeadlineMs(input.agents.length)),
+          ]);
           const stream = new ReadableStream<Uint8Array>({
             start(controller) {
               const send = (event: Record<string, unknown>) => {
@@ -449,8 +458,12 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                     })),
                   });
 
-                  const results = await Promise.all(
-                    input.agents.map(async (agent) => {
+                  // Agents work in bounded waves, so an unlimited roster never opens a provider
+                  // call for every agent at once.
+                  await runWithConcurrency(
+                    input.agents,
+                    COWORK_AGENT_CONCURRENCY,
+                    async (agent) => {
                       send({ type: "agent_started", id: agent.id });
                       try {
                         const answer = await chatWithUserKey(
@@ -473,7 +486,6 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                         };
                         reports.push(report);
                         send({ type: "agent_result", ...report, provider: key.provider });
-                        return report;
                       } catch (cause) {
                         const message =
                           cause instanceof AiKeyError
@@ -489,10 +501,10 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                         };
                         reports.push(report);
                         send({ type: "agent_result", ...report, provider: key.provider });
-                        return report;
                       }
-                    }),
+                    },
                   );
+                  const results = reports.slice();
                   const successful = results.filter(
                     (item): item is typeof item & { answer: string } =>
                       item.ok && Boolean(item.answer),
