@@ -20,7 +20,6 @@ import {
 } from "@/lib/ai-client";
 import {
   COWORK_PILLARS,
-  COWORK_MAX_AGENTS,
   DEFAULT_COWORK_AGENTS,
   normalizeCoworkProfiles,
   type CoworkAgentProfile,
@@ -157,7 +156,6 @@ export function WorkspaceCowork({
     if (pillars.length) updateProfile(id, { pillars });
   }
   function addAgent() {
-    if (profiles.length >= COWORK_MAX_AGENTS) return;
     setProfiles((current) => [
       ...current,
       {
@@ -393,11 +391,10 @@ export function WorkspaceCowork({
             <button
               type="button"
               onClick={addAgent}
-              disabled={profiles.length >= COWORK_MAX_AGENTS}
-              className="inline-flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground hover:border-primary/50 hover:text-foreground disabled:opacity-40"
+              className="inline-flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground hover:border-primary/50 hover:text-foreground"
             >
               <Plus className="size-3.5" />
-              Add agent {profiles.length >= COWORK_MAX_AGENTS ? "(limit reached)" : ""}
+              Add agent
             </button>
           </div>
         </details>

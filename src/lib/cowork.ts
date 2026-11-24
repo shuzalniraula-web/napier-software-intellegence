@@ -14,7 +14,8 @@ export type CoworkAgentProfile = {
   pillars: CoworkPillarId[];
 };
 
-export const COWORK_MAX_AGENTS = 5;
+/** No product-level agent-count cap; practical limits come from the selected model/provider. */
+export const COWORK_MAX_AGENTS = Number.MAX_SAFE_INTEGER;
 export const COWORK_MAX_TASK_CHARS = 1400;
 export const COWORK_MAX_CONTEXT_CHARS = 36_000;
 
@@ -90,8 +91,8 @@ export function validateCoworkRequest(input: unknown): ValidationResult {
     return { ok: false, error: "A connected repository and selected graph node are required." };
 
   const rawAgents = input["agents"];
-  if (!Array.isArray(rawAgents) || rawAgents.length < 1 || rawAgents.length > COWORK_MAX_AGENTS)
-    return { ok: false, error: `Choose between 1 and ${COWORK_MAX_AGENTS} agents.` };
+  if (!Array.isArray(rawAgents) || rawAgents.length < 1)
+    return { ok: false, error: "Choose at least one agent." };
 
   const agents: CoworkAgentProfile[] = [];
   const seenIds = new Set<string>();
@@ -196,7 +197,7 @@ export function normalizeCoworkProfiles(input: unknown): CoworkAgentProfile[] {
     return DEFAULT_COWORK_AGENTS.map((agent) => ({ ...agent, pillars: [...agent.pillars] }));
   const profiles: CoworkAgentProfile[] = [];
   const ids = new Set<string>();
-  for (const value of input.slice(0, COWORK_MAX_AGENTS)) {
+  for (const value of input) {
     if (!isRecord(value)) continue;
     const id = cleanText(value["id"], 48);
     const name = cleanText(value["name"], 48);

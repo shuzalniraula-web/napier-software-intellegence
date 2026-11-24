@@ -16,7 +16,6 @@ import type { GraphNode } from "@/lib/graph-data";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import {
   COWORK_PILLARS,
-  COWORK_MAX_AGENTS,
   COWORK_MAX_TASK_CHARS,
   DEFAULT_COWORK_AGENTS,
   normalizeCoworkProfiles,
@@ -122,7 +121,7 @@ export function CoworkAgents({
   useEffect(() => {
     if (profilesReady) {
       try {
-        localStorage.setItem(PROFILE_KEY, JSON.stringify(profiles.slice(0, COWORK_MAX_AGENTS)));
+        localStorage.setItem(PROFILE_KEY, JSON.stringify(profiles));
       } catch {
         setError(
           "Agent profiles could not be saved in this browser. The current settings still work for this session.",
@@ -168,7 +167,6 @@ export function CoworkAgents({
   };
 
   const addAgent = () => {
-    if (profiles.length >= COWORK_MAX_AGENTS) return;
     const next = profiles.length + 1;
     const agent: CoworkAgentProfile = {
       id: newAgentId(),
@@ -622,20 +620,15 @@ export function CoworkAgents({
               <div>
                 <h3 className="text-xs font-semibold">Agents</h3>
                 <p className="text-muted-foreground mt-0.5 text-[10px]">
-                  {profiles.length} of {COWORK_MAX_AGENTS}
+                  {profiles.length} agents · add as many as needed
                 </p>
               </div>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={addAgent}
-                  disabled={profiles.length >= COWORK_MAX_AGENTS}
-                  aria-label={
-                    profiles.length >= COWORK_MAX_AGENTS ? "Maximum of five agents" : "Add agent"
-                  }
-                  title={
-                    profiles.length >= COWORK_MAX_AGENTS ? "Maximum of five agents" : "Add agent"
-                  }
+                  aria-label="Add agent"
+                  title="Add agent"
                   className="text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded-md p-1.5 transition-colors disabled:opacity-35"
                 >
                   <Plus className="size-4" />
