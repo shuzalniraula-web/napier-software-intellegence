@@ -620,14 +620,13 @@ export function CoworkAgents({
               <div>
                 <h3 className="text-xs font-semibold">Agents</h3>
                 <p className="text-muted-foreground mt-0.5 text-[10px]">
-                  {profiles.length} working on your task
+                  {profiles.length} agents · add as many as needed
                 </p>
               </div>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={addAgent}
-                  disabled={false}
                   aria-label="Add agent"
                   title="Add agent"
                   className="text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded-md p-1.5 transition-colors disabled:opacity-35"

@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ApiSettingsListener } from "@/components/graph/ApiSettings";
 import { GraphCanvas } from "@/components/graph/GraphCanvas";
 import { MentorPanel } from "@/components/graph/MentorPanel";
 import { NodeInspector } from "@/components/graph/NodeInspector";
@@ -8,6 +7,7 @@ import { BeforeYouAct } from "@/components/graph/BeforeYouAct";
 import { ConnectAiTools } from "@/components/graph/ConnectAiTools";
 import { ConnectorsPanel } from "@/components/graph/ConnectorsPanel";
 import { OnboardingTour } from "@/components/graph/OnboardingTour";
+import { ApiSettingsListener } from "@/components/graph/ApiSettings";
 import { TreePanel } from "@/components/graph/TreePanel";
 import { canView, useRole } from "@/lib/access";
 import { childKindLabel, childrenOf, getOrg, kindLabel, type GraphNode } from "@/lib/graph-data";
@@ -17,7 +17,7 @@ import {
   type RepositorySnapshot,
 } from "@/lib/repository-graph";
 import { buildSystemGraph } from "@/lib/system-graph";
-import { X, Brain, ChevronDown, Columns2, Wrench } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 
 type IngestionSnapshot = {
   repository_full_name: string;
@@ -26,26 +26,7 @@ type IngestionSnapshot = {
 };
 
 type GraphView = "repo" | "system";
-
-/** Graph is the brain; the mentor is the execution machine. Review shows both. */
-type PaneMode = "graph" | "review" | "mentor";
-
-const PANE_OPTIONS = [
-  { id: "graph", label: "Graph", hint: "Graph only — the brain", Icon: Brain },
-  {
-    id: "review",
-    label: "Review",
-    hint: "Graph and mentor side by side on large screens",
-    Icon: Columns2,
-  },
-  { id: "mentor", label: "Mentor", hint: "Mentor only — the execution machine", Icon: Wrench },
-] as const;
-
-const PANE_STORAGE_KEY = "nykst.workspace.pane";
-
-function isPaneMode(value: string | null): value is PaneMode {
-  return value === "graph" || value === "review" || value === "mentor";
-}
+type WorkspaceMode = "graph" | "overview" | "mentor";
 
 export const Route = createFileRoute("/graph")({
   head: () => ({
@@ -72,7 +53,7 @@ function GraphPage() {
   const [orgSlug, setOrgSlug] = useState("acme");
   const [provider, setProvider] = useState("github");
   const [graphView, setGraphView] = useState<GraphView>("repo");
-  const [paneMode, setPaneMode] = useState<PaneMode>("review");
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("overview");
   const [pathIds, setPathIds] = useState<string[]>([]);
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const [dossier, setDossier] = useState<GraphNode | null>(null);
@@ -127,21 +108,6 @@ function GraphPage() {
       setReanalyzeError(error instanceof Error ? error.message : "Analysis failed.");
     } finally {
       setReanalyzing(false);
-    }
-  };
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const saved = window.localStorage.getItem(PANE_STORAGE_KEY);
-    if (isPaneMode(saved)) setPaneMode(saved);
-  }, []);
-
-  const choosePaneMode = (mode: PaneMode) => {
-    setPaneMode(mode);
-    try {
-      window.localStorage.setItem(PANE_STORAGE_KEY, mode);
-    } catch {
-      // A blocked storage sandbox should not block the layout toggle.
     }
   };
 
@@ -360,67 +326,57 @@ function GraphPage() {
           </Link>
           <Link to="/" className="flex items-center gap-2.5">
             <span className="glow-ring bg-primary block size-2 rounded-full" />
-            <span className="text-[13px] font-semibold tracking-[0.24em] uppercase">Nykst</span>
+            <span className="text-[13px] font-semibold tracking-[0.24em]">Nykst</span>
           </Link>
         </div>
 
-        <div className="col-span-2 row-start-2 flex flex-wrap items-center justify-center gap-2 sm:col-span-1 sm:col-start-2 sm:row-start-1">
-          <div
-            className="border-border bg-surface inline-flex items-center rounded-xl border p-1"
-            role="group"
-            aria-label="Graph view"
-          >
-            <button
-              type="button"
-              aria-pressed={graphView === "repo"}
-              onClick={() => selectView("repo")}
-              className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors ${graphView === "repo" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+        <div className="col-span-2 row-start-2 flex justify-center sm:col-span-1 sm:col-start-2 sm:row-start-1">
+          <div className="flex flex-wrap justify-center gap-2">
+            <div
+              className="border-border bg-surface inline-flex items-center rounded-xl border p-1"
+              role="group"
+              aria-label="Graph source view"
             >
-              Repo view
-            </button>
-            <button
-              type="button"
-              aria-pressed={graphView === "system"}
-              onClick={() => selectView("system")}
-              disabled={!systemAvailable}
-              title={
-                systemAvailable
-                  ? "View route and import-derived system areas"
-                  : systemUnavailableReason
-              }
-              className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${graphView === "system" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+              <button
+                type="button"
+                aria-pressed={graphView === "repo"}
+                onClick={() => selectView("repo")}
+                className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors ${graphView === "repo" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                Repo view
+              </button>
+              <button
+                type="button"
+                aria-pressed={graphView === "system"}
+                onClick={() => selectView("system")}
+                disabled={!systemAvailable}
+                title={
+                  systemAvailable
+                    ? "View route and import-derived system areas"
+                    : systemUnavailableReason
+                }
+                className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${graphView === "system" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                System view
+              </button>
+            </div>
+            <div
+              className="border-border bg-surface inline-flex items-center rounded-xl border p-1"
+              role="group"
+              aria-label="Workspace view"
             >
-              System view
-            </button>
-          </div>
-
-          <div
-            className="border-border bg-surface inline-flex items-center rounded-xl border p-1"
-            role="group"
-            aria-label="Workspace layout"
-          >
-            {PANE_OPTIONS.map((option) => {
-              const active =
-                option.id === "review" ? paneMode === "review" : paneMode === option.id;
-              return (
+              {(["graph", "overview", "mentor"] as const).map((mode) => (
                 <button
-                  key={option.id}
+                  key={mode}
                   type="button"
-                  aria-pressed={active}
-                  aria-label={option.hint}
-                  title={option.hint}
-                  onClick={() => choosePaneMode(option.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors sm:px-2.5 ${
-                    active
-                      ? "bg-primary/15 text-primary"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
+                  aria-pressed={workspaceMode === mode}
+                  onClick={() => setWorkspaceMode(mode)}
+                  className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold capitalize transition-colors ${workspaceMode === mode ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
                 >
-                  <option.Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="hidden md:inline">{option.label}</span>
+                  {mode}
                 </button>
-              );
-            })}
+              ))}
+            </div>
           </div>
         </div>
 
@@ -485,216 +441,216 @@ function GraphPage() {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
-        <TreePanel
-          root={root}
-          openIds={openIds}
-          activeId={inspected.id}
-          onSelect={jumpTo}
-          visible={(n) => canView(role, n)}
-        />
+        {workspaceMode !== "mentor" && (
+          <>
+            <TreePanel
+              root={root}
+              openIds={openIds}
+              activeId={inspected.id}
+              onSelect={jumpTo}
+              visible={(n) => canView(role, n)}
+            />
 
-        <section
-          className={`min-w-0 flex-1 flex-col overflow-y-auto p-3 sm:p-5 md:min-h-0 ${
-            paneMode === "mentor" ? "hidden" : "flex min-h-[calc(100vh-150px)]"
-          }`}
-        >
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <span className="text-primary text-[10px] tracking-[0.28em] uppercase font-mono">
-                {centerCaption}
-              </span>
-              <h1 className="text-2xl font-bold tracking-tight mt-0.5">{center.label}</h1>
-            </div>
-          </div>
-
-          {center.summary && (
-            <p className="text-muted-foreground mt-1.5 max-w-2xl text-[12px] leading-relaxed">
-              {center.summary}
-            </p>
-          )}
-
-          {graphView === "system" && path.length === 1 && snapshot?.payload.analysis && (
-            <p className="text-muted-foreground mt-2 max-w-3xl text-[11px] leading-relaxed">
-              Source ref {snapshot.payload.analysis.ref.slice(0, 8)} · areas come from actual
-              route/API files, internal imports, detected services and data resources. This is a
-              repository code map, not runtime or cross-repository topology.
-            </p>
-          )}
-
-          {center.metrics && (
-            <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5">
-              {center.metrics.map((m) => (
-                <div key={m.label} className="flex items-baseline gap-1.5">
-                  <span className="text-sm font-semibold">{m.value}</span>
-                  <span className="text-muted-foreground text-[10px] tracking-wide uppercase">
-                    {m.label}
+            <section className="flex min-h-[calc(100vh-150px)] min-w-0 flex-1 flex-col overflow-y-auto p-3 sm:p-5 md:min-h-0">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <span className="text-primary text-[10px] tracking-[0.28em] uppercase font-mono">
+                    {centerCaption}
                   </span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {!snapshot && (
-            <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-[12px]">
-              <p className="font-semibold text-amber-400">Sample data</p>
-              <p className="text-muted-foreground mt-1">
-                This is a generated example organization, not a real system. Connect GitHub from the{" "}
-                <Link to="/" className="text-primary underline">
-                  dashboard
-                </Link>{" "}
-                to map your own repository.
-              </p>
-            </div>
-          )}
-
-          {snapshot && (
-            <div className="border-primary/25 bg-primary/5 mt-4 rounded-xl border px-4 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-primary text-[10px] font-mono tracking-[0.2em] uppercase">
-                    Organization
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                    <p className="truncate text-sm font-semibold">
-                      {repositoryOwner || snapshot.repository_full_name}
-                    </p>
-                    {repositoryName && (
-                      <span className="text-muted-foreground truncate font-mono text-[11px]">
-                        {repositoryName}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground hidden font-mono text-[10px] sm:inline">
-                    analyzed {new Date(snapshot.created_at).toLocaleString()}
-                  </span>
-                  <button
-                    onClick={reanalyze}
-                    disabled={reanalyzing}
-                    className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 rounded-lg border px-3 py-1 text-[11px] font-semibold disabled:opacity-60"
-                  >
-                    {reanalyzing ? "Analyzing…" : "Re-analyze"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIntelOpen((value) => !value)}
-                    aria-expanded={intelOpen}
-                    aria-label={
-                      intelOpen ? "Hide repository intelligence" : "Show repository intelligence"
-                    }
-                    title={intelOpen ? "Hide repository details" : "Show repository details"}
-                    className="border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded-lg border p-1.5 transition-colors"
-                  >
-                    <ChevronDown
-                      className={`size-3.5 transition-transform duration-200 ${intelOpen ? "rotate-180" : ""}`}
-                    />
-                  </button>
+                  <h1 className="text-2xl font-bold tracking-tight mt-0.5">{center.label}</h1>
                 </div>
               </div>
 
-              {reanalyzeError && <p className="mt-2 text-[11px] text-red-400">{reanalyzeError}</p>}
-
-              {!intelOpen && (
-                <p className="text-muted-foreground mt-1.5 truncate font-mono text-[10px]">
-                  {snapshot.payload.files?.length ?? 0} files ·{" "}
-                  {snapshot.payload.commits?.length ?? 0} commits ·{" "}
-                  {snapshot.payload.pull_requests?.length ?? 0} pull requests · {problems.length}{" "}
-                  traceable problems
+              {center.summary && (
+                <p className="text-muted-foreground mt-1.5 max-w-2xl text-[12px] leading-relaxed">
+                  {center.summary}
                 </p>
               )}
 
-              {intelOpen && (
-                <div className="animate-rise">
-                  {snapshot.payload.analysis ? (
-                    <p className="text-muted-foreground mt-2 text-[11px]">
-                      Parsed {snapshot.payload.analysis.stats.analyzedFiles.toLocaleString("en-US")}{" "}
-                      source files with the TypeScript compiler ·{" "}
-                      {snapshot.payload.analysis.stats.internalEdges.toLocaleString("en-US")} import
-                      edges · {snapshot.payload.analysis.services.length} external services ·{" "}
-                      {snapshot.payload.analysis.resources.length} data resources
-                      {snapshot.payload.analysis.stats.unresolvedImports
-                        ? ` · ${snapshot.payload.analysis.stats.unresolvedImports} unresolved imports`
-                        : ""}
-                    </p>
-                  ) : (
-                    <p className="mt-2 text-[11px] text-amber-400">
-                      This snapshot predates the code analysis engine — the map below only reflects
-                      folder names. Re-analyze to get real dependencies and impact.
+              {graphView === "system" && path.length === 1 && snapshot?.payload.analysis && (
+                <p className="text-muted-foreground mt-2 max-w-3xl text-[11px] leading-relaxed">
+                  Source ref {snapshot.payload.analysis.ref.slice(0, 8)} · areas come from actual
+                  route/API files, internal imports, detected services and data resources. This is a
+                  repository code map, not runtime or cross-repository topology.
+                </p>
+              )}
+
+              {center.metrics && (
+                <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5">
+                  {center.metrics.map((m) => (
+                    <div key={m.label} className="flex items-baseline gap-1.5">
+                      <span className="text-sm font-semibold">{m.value}</span>
+                      <span className="text-muted-foreground text-[10px] tracking-wide uppercase">
+                        {m.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {!snapshot && (
+                <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-[12px]">
+                  <p className="font-semibold text-amber-400">Sample data</p>
+                  <p className="text-muted-foreground mt-1">
+                    This is a generated example organization, not a real system. Connect GitHub from
+                    the{" "}
+                    <Link to="/" className="text-primary underline">
+                      dashboard
+                    </Link>{" "}
+                    to map your own repository.
+                  </p>
+                </div>
+              )}
+
+              {snapshot && (
+                <div className="border-primary/25 bg-primary/5 mt-4 rounded-xl border px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-primary text-[10px] font-mono tracking-[0.2em] uppercase">
+                        Organization
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <p className="truncate text-sm font-semibold">
+                          {repositoryOwner || snapshot.repository_full_name}
+                        </p>
+                        {repositoryName && (
+                          <span className="text-muted-foreground truncate font-mono text-[11px]">
+                            {repositoryName}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-muted-foreground hidden font-mono text-[10px] sm:inline">
+                        analyzed {new Date(snapshot.created_at).toLocaleString()}
+                      </span>
+                      <button
+                        onClick={reanalyze}
+                        disabled={reanalyzing}
+                        className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 rounded-lg border px-3 py-1 text-[11px] font-semibold disabled:opacity-60"
+                      >
+                        {reanalyzing ? "Analyzing…" : "Re-analyze"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIntelOpen((value) => !value)}
+                        aria-expanded={intelOpen}
+                        aria-label={
+                          intelOpen ? "Hide repository intelligence" : "Show repository intelligence"
+                        }
+                        title={intelOpen ? "Hide repository details" : "Show repository details"}
+                        className="border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded-lg border p-1.5 transition-colors"
+                      >
+                        <ChevronDown
+                          className={`size-3.5 transition-transform duration-200 ${intelOpen ? "rotate-180" : ""}`}
+                        />
+                      </button>
+                    </div>
+                  </div>
+
+                  {reanalyzeError && (
+                    <p className="mt-2 text-[11px] text-red-400">{reanalyzeError}</p>
+                  )}
+
+                  {!intelOpen && (
+                    <p className="text-muted-foreground mt-1.5 truncate font-mono text-[10px]">
+                      {snapshot.payload.files?.length ?? 0} files ·{" "}
+                      {snapshot.payload.commits?.length ?? 0} commits ·{" "}
+                      {snapshot.payload.pull_requests?.length ?? 0} pull requests ·{" "}
+                      {problems.length} traceable problems
                     </p>
                   )}
-                  <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
-                    <span>{snapshot.payload.files?.length ?? 0} files</span>
-                    <span>{snapshot.payload.commits?.length ?? 0} commits</span>
-                    <span>{snapshot.payload.branches?.length ?? 0} branches</span>
-                    <span>{snapshot.payload.pull_requests?.length ?? 0} pull requests</span>
-                    <span>{snapshot.payload.issues?.length ?? 0} issues</span>
-                    <span>{snapshot.payload.contributors?.length ?? 0} contributors</span>
-                  </div>
-                  {problems.length > 0 && (
-                    <div className="border-border/70 mt-3 border-t pt-3">
-                      <p className="text-primary text-[10px] font-mono tracking-[0.2em] uppercase">
-                        Traceable code problems
-                      </p>
-                      <div className="mt-2 space-y-1.5">
-                        {problems.slice(0, 5).map((problem) => (
-                          <div
-                            key={problem.id}
-                            className="flex items-start justify-between gap-3 text-[11px]"
-                          >
-                            <span className="min-w-0 truncate">{problem.title}</span>
-                            <span className="text-muted-foreground shrink-0 font-mono">
-                              {problem.likelyFiles.length} related files
-                            </span>
-                          </div>
-                        ))}
+
+                  {intelOpen && (
+                    <div className="animate-rise">
+                      {snapshot.payload.analysis ? (
+                        <p className="text-muted-foreground mt-2 text-[11px]">
+                          Parsed{" "}
+                          {snapshot.payload.analysis.stats.analyzedFiles.toLocaleString("en-US")}{" "}
+                          source files with the TypeScript compiler ·{" "}
+                          {snapshot.payload.analysis.stats.internalEdges.toLocaleString("en-US")}{" "}
+                          import edges · {snapshot.payload.analysis.services.length} external
+                          services · {snapshot.payload.analysis.resources.length} data resources
+                          {snapshot.payload.analysis.stats.unresolvedImports
+                            ? ` · ${snapshot.payload.analysis.stats.unresolvedImports} unresolved imports`
+                            : ""}
+                        </p>
+                      ) : (
+                        <p className="mt-2 text-[11px] text-amber-400">
+                          This snapshot predates the code analysis engine — the map below only
+                          reflects folder names. Re-analyze to get real dependencies and impact.
+                        </p>
+                      )}
+                      <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+                        <span>{snapshot.payload.files?.length ?? 0} files</span>
+                        <span>{snapshot.payload.commits?.length ?? 0} commits</span>
+                        <span>{snapshot.payload.branches?.length ?? 0} branches</span>
+                        <span>{snapshot.payload.pull_requests?.length ?? 0} pull requests</span>
+                        <span>{snapshot.payload.issues?.length ?? 0} issues</span>
+                        <span>{snapshot.payload.contributors?.length ?? 0} contributors</span>
                       </div>
+                      {problems.length > 0 && (
+                        <div className="border-border/70 mt-3 border-t pt-3">
+                          <p className="text-primary text-[10px] font-mono tracking-[0.2em] uppercase">
+                            Traceable code problems
+                          </p>
+                          <div className="mt-2 space-y-1.5">
+                            {problems.slice(0, 5).map((problem) => (
+                              <div
+                                key={problem.id}
+                                className="flex items-start justify-between gap-3 text-[11px]"
+                              >
+                                <span className="min-w-0 truncate">{problem.title}</span>
+                                <span className="text-muted-foreground shrink-0 font-mono">
+                                  {problem.likelyFiles.length} related files
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
               )}
-            </div>
-          )}
 
-          <div className="relative mt-5 min-h-[390px] flex-1 sm:min-h-[520px]">
-            <GraphCanvas
-              key={`${center.id}-${role.id}`}
-              center={center}
-              nodes={centerChildren}
-              childKind={childKind}
-              onSelect={drill}
-              onInspect={setActiveDossier}
-              selectedId={activeSelected?.id}
-              technical={true}
-            />
-          </div>
+              <div className="relative mt-5 min-h-[390px] flex-1 sm:min-h-[520px]">
+                <GraphCanvas
+                  key={`${center.id}-${role.id}`}
+                  center={center}
+                  nodes={centerChildren}
+                  childKind={childKind}
+                  onSelect={drill}
+                  onInspect={setActiveDossier}
+                  selectedId={activeSelected?.id}
+                  technical={true}
+                />
+              </div>
 
-          <div className="mt-4 flex flex-col items-start gap-2 border-t border-border pt-4 text-xs text-muted-foreground font-mono sm:flex-row sm:items-center sm:justify-between">
-            <span>
-              {demoMode ? "Nykst Demo · " : "Software Navigator · "}
-              {childCollectionLabel} ({centerChildren.length})
-            </span>
-            <span>Choose a node or tree item to drill deeper</span>
-          </div>
-        </section>
+              <div className="mt-4 flex flex-col items-start gap-2 border-t border-border pt-4 text-xs text-muted-foreground font-mono sm:flex-row sm:items-center sm:justify-between">
+                <span>
+                  {demoMode ? "Nykst Demo · " : "Software Navigator · "}
+                  {childCollectionLabel} ({centerChildren.length})
+                </span>
+                <span>Choose a node or tree item to drill deeper</span>
+              </div>
+            </section>
+          </>
+        )}
 
-        <MentorPanel
-          node={inspected}
-          role={role}
-          className={
-            paneMode === "graph"
-              ? "hidden"
-              : paneMode === "review"
-                ? "border-border hidden lg:flex lg:w-[328px] lg:border-l"
-                : "border-border min-h-[calc(100vh-150px)] w-full lg:mx-auto lg:min-h-0 lg:max-w-[720px] lg:border-x"
-          }
-          related={
-            inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
-          }
-          onOpen={drill}
-          {...(snapshot ? { repositoryProblems: problems } : {})}
-          {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
-        />
+        {workspaceMode !== "graph" && (
+          <MentorPanel
+            node={inspected}
+            role={role}
+            related={
+              inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
+            }
+            onOpen={drill}
+            expanded={workspaceMode === "mentor"}
+            {...(snapshot ? { repositoryProblems: problems } : {})}
+            {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
+          />
+        )}
       </div>
 
       <OnboardingTour />

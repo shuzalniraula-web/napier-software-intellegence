@@ -331,6 +331,8 @@ export function MentorPanel({
   repositoryProblems,
   repositorySnapshot,
   className,
+  activeWorkspaceTab,
+  expanded = false,
 }: {
   node: GraphNode;
   role: RoleDef;
@@ -339,6 +341,8 @@ export function MentorPanel({
   repositoryProblems?: ProblemTrace[];
   repositorySnapshot?: RepositorySnapshot;
   className?: string;
+  activeWorkspaceTab?: "brief" | "ask" | "code";
+  expanded?: boolean;
 }) {
   const voice = voiceOf(role);
   const issues = useMemo(() => {
@@ -361,6 +365,7 @@ export function MentorPanel({
   }, [node, repositoryProblems]);
   const canCode = voice === "technical";
   const [tab, setTab] = useState<"brief" | "ask" | "code">("brief");
+  const visibleTab = activeWorkspaceTab ?? tab;
   const [openCard, setOpenCard] = useState<string | null>("problems");
   const [menu, setMenu] = useState(false);
   const [thread, setThread] = useState<{ q: string; a: string; evidence: Evidence[] }[]>([]);
@@ -385,43 +390,61 @@ export function MentorPanel({
   const TAB_LABEL: Record<string, string> = {
     brief: "Issues",
     ask: "Co Work",
-    code: "Virtual code",
+    code: "Virtual Coding",
   };
 
   return (
     <aside
-      className={cn("bg-card/60 flex shrink-0 flex-col overflow-hidden backdrop-blur", className)}
+      className={cn(
+        "bg-card/60 min-h-0 shrink-0 flex-col overflow-hidden backdrop-blur",
+        // Two call styles coexist after the merge: pane-mode callers pass an
+        // explicit className (they get flex + their layout), while the
+        // workspace layout passes expanded and uses the side rail defaults.
+        className
+          ? cn("flex", className)
+          : expanded
+            ? "flex w-full flex-1 border-l-0"
+            : "hidden w-[328px] border-l lg:flex",
+      )}
     >
       <div className="border-border border-b px-5 py-4">
         <div className="flex items-center gap-2">
           <span className="glow-ring bg-primary block size-1.5 rounded-full" />
           <span className="text-primary text-[10px] tracking-[0.28em] uppercase">
-            {VOICE_LABEL[voice]}
+            {expanded
+              ? visibleTab === "brief"
+                ? "Issues"
+                : visibleTab === "ask"
+                  ? "Co Work"
+                  : "Virtual Coding"
+              : VOICE_LABEL[voice]}
           </span>
         </div>
         <h2 className="mt-1.5 truncate text-base font-semibold">{node.label}</h2>
         <p className="text-muted-foreground text-[11px]">
-          {kindLabel[node.kind]} · speaking to you as {role.name.toLowerCase()}
+          {kindLabel[node.kind]} · {role.name}
         </p>
 
-        <div className="border-border bg-surface mt-3 flex rounded-lg border p-0.5 text-[11px]">
-          {tabs.map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={cn(
-                "flex-1 rounded-md px-2 py-1 transition-colors",
-                tab === t ? "bg-secondary text-foreground" : "text-muted-foreground",
-              )}
-            >
-              {TAB_LABEL[t]}
-            </button>
-          ))}
-        </div>
+        {!activeWorkspaceTab && (
+          <div className="border-border bg-surface mt-3 flex rounded-lg border p-0.5 text-[11px]">
+            {tabs.map((t) => (
+              <button
+                key={t}
+                onClick={() => setTab(t)}
+                className={cn(
+                  "flex-1 rounded-md px-2 py-1 transition-colors",
+                  visibleTab === t ? "bg-secondary text-foreground" : "text-muted-foreground",
+                )}
+              >
+                {TAB_LABEL[t]}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-5">
-        {tab === "brief" && (
+        {visibleTab === "brief" && (
           <>
             <p className="text-muted-foreground text-[11px] leading-relaxed">
               Tracked signals for this {kindLabel[node.kind].toLowerCase()}. Click a box for the
@@ -586,9 +609,16 @@ export function MentorPanel({
           </>
         )}
 
-        {tab === "code" && <VirtualCodeLab node={node} />}
+        {visibleTab === "code" &&
+          (canCode ? (
+            <VirtualCodeLab node={node} />
+          ) : (
+            <p className="text-muted-foreground rounded-xl border border-border bg-surface p-4 text-sm">
+              Virtual Coding is available to engineering roles.
+            </p>
+          ))}
 
-        <div className={cn(tab === "ask" ? "space-y-4" : "hidden")}>
+        <div className={cn(visibleTab === "ask" ? "space-y-4" : "hidden")}>
           <div className="border-border bg-surface flex items-center gap-2 rounded-lg border px-2.5 py-1.5">
             <span className="text-muted-foreground min-w-0 flex-1 truncate text-[11px]">
               {memory.active ? memory.active.title : "New chat"}

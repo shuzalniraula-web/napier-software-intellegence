@@ -88,7 +88,7 @@ function McpGuidePage() {
       <header className="border-border bg-card/80 sticky top-0 z-20 flex items-center justify-between border-b px-4 py-3 backdrop-blur sm:px-6">
         <Link to="/" className="flex items-center gap-2.5">
           <span className="glow-ring bg-primary size-2 rounded-full" />
-          <span className="text-[13px] font-semibold tracking-[0.24em] uppercase">Nykst</span>
+          <span className="text-[13px] font-semibold tracking-[0.24em]">Nykst</span>
         </Link>
         <nav className="flex items-center gap-4 text-xs">
           <Link to="/graph" className="text-muted-foreground hover:text-foreground">
@@ -264,7 +264,7 @@ function McpGuidePage() {
               <dt className="font-medium">Error 401, or “token” in the message</dt>
               <dd className="text-muted-foreground mt-1 leading-relaxed">
                 Nykst tells you what is wrong: no token sent, the token is still the placeholder
-                YOUR_NYKST_TOKEN, it doesn't start with nyk_, or it was revoked. Create a new token
+                YOUR_Nykst_TOKEN, it doesn't start with nyk_, or it was revoked. Create a new token
                 in step 2 and paste it in place of the placeholder.
               </dd>
             </div>

@@ -197,7 +197,7 @@ function describeTokenProblem(request: Request) {
       missing: true,
       message: `No Nykst access token was sent. Add the header "Authorization: Bearer nyk_…". Create a token at ${guide}`,
     };
-  if (/YOUR_NYKST_TOKEN|<your-token>|TOKEN/i.test(token) && !token.startsWith(TOKEN_PREFIX))
+  if (/YOUR_Nykst_TOKEN|<your-token>|TOKEN/i.test(token) && !token.startsWith(TOKEN_PREFIX))
     return {
       missing: false,
       message: `The token is still a placeholder. Replace it with a real token from ${guide}`,

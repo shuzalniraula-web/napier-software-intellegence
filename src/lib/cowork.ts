@@ -18,6 +18,7 @@ export type CoworkAgentProfile = {
  * Agent fan-out is user-driven: there is no product-imposed agent count limit.
  * The practical bound is the request body size enforced by each API route.
  */
+export const COWORK_MAX_AGENTS = Number.MAX_SAFE_INTEGER;
 export const COWORK_MAX_TASK_CHARS = 1400;
 export const COWORK_MAX_CONTEXT_CHARS = 36_000;
 
