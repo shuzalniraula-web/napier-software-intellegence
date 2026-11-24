@@ -413,7 +413,7 @@ export function CoreAiRail({
   return (
     <aside
       className="border-border bg-card absolute inset-y-0 right-0 z-30 flex h-full w-full max-w-[380px] shrink-0 flex-col border-l shadow-2xl shadow-black/25 xl:static xl:w-[360px] xl:max-w-none xl:shadow-none"
-      aria-label="Nykst AI workspace"
+      aria-label="Ask Nykst workspace"
     >
       <header className="border-border flex items-center gap-3 border-b px-4 py-3.5">
         <div className="border-primary/20 bg-primary/10 text-primary grid size-8 shrink-0 place-items-center rounded-lg border">
@@ -421,7 +421,7 @@ export function CoreAiRail({
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold">Nykst AI</h2>
+            <h2 className="text-sm font-semibold">Ask Nykst</h2>
             <span
               className={cn(
                 "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[8px] font-medium tracking-wide uppercase",

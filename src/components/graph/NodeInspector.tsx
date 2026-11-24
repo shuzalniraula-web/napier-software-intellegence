@@ -1029,7 +1029,7 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
     const saved = memory.items.filter((item) => item.repository === currentRepository);
     return (
       <div className="space-y-4">
-        <Card title="Nykst AI">
+        <Card title="Ask Nykst">
           <p className="text-xs leading-relaxed text-muted-foreground">
             Ask from exact source, compiler analysis, impact, and history. Every answer is saved in
             the AI memory rail with the evidence it used.
@@ -1039,7 +1039,7 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
             onClick={() => setAiOpen(true)}
             className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
           >
-            <Sparkles className="size-3.5" /> Open AI workspace
+            <Sparkles className="size-3.5" /> Ask Nykst
           </button>
         </Card>
         <Card title="Saved repository memory">
@@ -1171,7 +1171,7 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
                       : "border-border bg-surface text-foreground hover:border-primary/40 hover:text-primary",
                   )}
                 >
-                  <Sparkles className="size-3.5" /> Nykst AI
+                  <Sparkles className="size-3.5" /> Ask Nykst
                 </button>
                 <button
                   type="button"
