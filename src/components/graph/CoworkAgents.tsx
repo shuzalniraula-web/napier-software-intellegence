@@ -446,7 +446,7 @@ export function CoworkAgents({
             <KeyRound className="size-3" />
             {keyStatus.configured
               ? `${keyStatus.provider ?? "Provider"} ····${keyStatus.last4 ?? ""}`
-              : "Connect API"}
+              : "AI Providers"}
           </button>
         </div>
         <p className="text-muted-foreground mt-1.5 text-[10px] leading-relaxed">

@@ -1,50 +1,31 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { githubToken, githubUser } from "@/lib/integrations/github";
+import {
+  PROVIDER_CATALOG,
+  buildChatRequest,
+  buildListRequest,
+  getProvider,
+  parseChatResponse,
+  parseModelList,
+  resolveProviderId,
+  type ProviderDefinition,
+  type ProviderProtocol,
+} from "@/lib/providers";
 
-export type AiProvider = "openai" | "anthropic" | "gemini" | "deepseek" | "custom";
+/** Any catalog id, plus the legacy ids written before the catalog existed. */
+export type AiProvider = string;
 
-type ProviderDefinition = {
-  id: AiProvider;
-  label: string;
-  hint: string;
-  model: string;
-  baseUrl?: string;
-};
+export const AI_PROVIDERS: ProviderDefinition[] = PROVIDER_CATALOG;
 
-export const AI_PROVIDERS: ProviderDefinition[] = [
-  {
-    id: "openai",
-    label: "OpenAI",
-    hint: "sk-...",
-    model: "gpt-4o-mini",
-    baseUrl: "https://api.openai.com/v1",
-  },
-  { id: "anthropic", label: "Anthropic", hint: "sk-ant-...", model: "claude-3-5-haiku-latest" },
-  {
-    id: "gemini",
-    label: "Google Gemini",
-    hint: "AIza...",
-    model: "gemini-3.5-flash-lite",
-    baseUrl: "https://generativelanguage.googleapis.com",
-  },
-  {
-    id: "deepseek",
-    label: "DeepSeek",
-    hint: "sk-...",
-    model: "deepseek-chat",
-    baseUrl: "https://api.deepseek.com/v1",
-  },
-  {
-    id: "custom",
-    label: "Custom / Kimi",
-    hint: "Provider API key",
-    model: "provider-model",
-    baseUrl: "",
-  },
-];
+export function isAiProvider(value: unknown): value is string {
+  return typeof value === "string" && resolveProviderId(value) !== null;
+}
 
-export function isAiProvider(value: unknown): value is AiProvider {
-  return AI_PROVIDERS.some((provider) => provider.id === value);
+export function definitionFor(provider: AiProvider): ProviderDefinition {
+  const id = resolveProviderId(provider);
+  const definition = id ? getProvider(id) : null;
+  if (!definition) throw new AiKeyError("Choose a supported AI provider.", 400);
+  return definition;
 }
 
 function encryptionKey(): Buffer {
@@ -79,7 +60,10 @@ export async function currentUserId(request: Request): Promise<string | null> {
 }
 
 export type StoredKey = {
-  provider: AiProvider;
+  provider: string;
+  protocol: ProviderProtocol;
+  /** True when the browser, not the Worker, has to reach this endpoint. */
+  local: boolean;
   last4: string;
   apiKey: string;
   apiBaseUrl: string | null;
@@ -90,7 +74,9 @@ export function platformGeminiKey(): StoredKey | null {
   const apiKey = process.env["GEMINI_API_KEY"]?.trim();
   if (!apiKey) return null;
   return {
-    provider: "gemini",
+    provider: "google-gemini",
+    protocol: "gemini",
+    local: false,
     last4: apiKey.slice(-4),
     apiKey,
     apiBaseUrl: "https://generativelanguage.googleapis.com",
@@ -98,54 +84,66 @@ export function platformGeminiKey(): StoredKey | null {
   };
 }
 
-function providerDefinition(provider: AiProvider) {
-  return AI_PROVIDERS.find((item) => item.id === provider)!;
-}
+const PRIVATE_HOST =
+  /^(?:localhost|.*\.localhost|.*\.local|.*\.internal|.*\.test|.*\.example)$/i;
 
-function safeBaseUrl(value: unknown, provider: AiProvider): string | null {
-  const raw = typeof value === "string" ? value.trim().replace(/\/$/, "") : "";
-  const defaultUrl = providerDefinition(provider).baseUrl ?? "";
-  if (!raw) return defaultUrl || null;
-  try {
-    const url = new URL(raw);
-    const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
-    if (
-      url.protocol !== "https:" ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash ||
-      (url.port && url.port !== "443") ||
-      !hostname ||
-      hostname === "localhost" ||
-      hostname.endsWith(".localhost") ||
-      hostname.endsWith(".local") ||
-      hostname.endsWith(".internal") ||
-      hostname.endsWith(".test") ||
-      hostname.endsWith(".example") ||
-      /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname) ||
-      hostname.includes(":")
-    )
-      throw new Error("Unsafe provider endpoint");
-    return url.toString().replace(/\/$/, "");
-  } catch {
-    throw new AiKeyError("Enter a valid HTTPS provider endpoint.", 400);
+function isPrivateHost(hostname: string): boolean {
+  if (PRIVATE_HOST.test(hostname)) return true;
+  // IPv4 literals in the loopback, link-local and private ranges.
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname)) {
+    const [a, b] = hostname.split(".").map(Number);
+    return a === 127 || a === 10 || a === 0 || (a === 172 && b! >= 16 && b! <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
   }
+  // IPv6 literals and anything with a port are refused for hosted providers.
+  return hostname.includes(":");
 }
 
-function safeModel(value: unknown, provider: AiProvider): string {
+/**
+ * Validates a provider endpoint.
+ *
+ * Hosted providers are called by the Worker, which can only reach the public
+ * internet over TLS, so anything private is refused outright. Local runtimes are
+ * called from the user's own browser, so loopback and LAN addresses are exactly
+ * what we want there — and they are never fetched server-side.
+ */
+export function resolveBaseUrl(provider: AiProvider, value: unknown): string {
+  const definition = definitionFor(provider);
+  const raw = typeof value === "string" ? value.trim().replace(/\/+$/, "") : "";
+  const candidate = raw || definition.baseUrl;
+  if (!candidate) throw new AiKeyError("Enter a provider endpoint.", 400);
+
+  let url: URL;
+  try {
+    url = new URL(candidate);
+  } catch {
+    throw new AiKeyError("Enter a valid provider endpoint.", 400);
+  }
+  if (url.username || url.password || url.search || url.hash)
+    throw new AiKeyError(
+      "The endpoint must not contain credentials, a query string, or a fragment.",
+      400,
+    );
+
+  if (definition.local) {
+    if (url.protocol !== "https:" && url.protocol !== "http:")
+      throw new AiKeyError("Local endpoints must start with http:// or https://.", 400);
+    return url.toString().replace(/\/+$/, "");
+  }
+
+  if (url.protocol !== "https:")
+    throw new AiKeyError("Hosted providers must use an https:// endpoint.", 400);
+  const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
+  if (!hostname || isPrivateHost(hostname) || (url.port && url.port !== "443"))
+    throw new AiKeyError("Enter a valid public HTTPS provider endpoint.", 400);
+  return url.toString().replace(/\/+$/, "");
+}
+
+function safeModel(provider: AiProvider, value: unknown): string {
+  const definition = definitionFor(provider);
   const model = typeof value === "string" ? value.trim() : "";
-  if (model.length > 120 || /[\r\n]/.test(model))
+  if (model.length > 200 || /[\r\n]/.test(model))
     throw new AiKeyError("Enter a valid model name.", 400);
-  if (
-    provider === "gemini" &&
-    (!model ||
-      model === "gemini-2.0-flash" ||
-      model === "gemini-1.5-flash" ||
-      model === "gemini-2.5-flash-lite")
-  )
-    return providerDefinition(provider).model;
-  return model || providerDefinition(provider).model;
+  return model || definition.defaultModel;
 }
 
 export async function loadUserKey(userId: string): Promise<StoredKey | null> {
@@ -157,13 +155,16 @@ export async function loadUserKey(userId: string): Promise<StoredKey | null> {
     .eq("provider_user_id", userId)
     .maybeSingle();
   if (error || !data || !isAiProvider(data.ai_provider)) return null;
+  const definition = definitionFor(data.ai_provider);
   try {
     return {
-      provider: data.ai_provider,
+      provider: definition.id,
+      protocol: definition.protocol,
+      local: definition.local,
       last4: data.key_last4,
       apiKey: decryptKey(data.key_ciphertext),
-      apiBaseUrl: data.api_base_url ?? providerDefinition(data.ai_provider).baseUrl ?? null,
-      model: safeModel(data.model_name, data.ai_provider),
+      apiBaseUrl: data.api_base_url ?? (definition.baseUrl || null),
+      model: safeModel(definition.id, data.model_name),
     };
   } catch {
     return null;
@@ -178,15 +179,19 @@ export async function saveUserKey(
   model?: unknown,
 ) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const baseUrl = safeBaseUrl(apiBaseUrl, provider);
-  const modelName = safeModel(model, provider);
+  const definition = definitionFor(provider);
+  const baseUrl = resolveBaseUrl(definition.id, apiBaseUrl);
+  const modelName = safeModel(definition.id, model);
+  const key = apiKey.trim();
   const { error } = await supabaseAdmin.from("user_ai_keys").upsert(
     {
       provider_user_id: userId,
       auth_provider: "github",
-      ai_provider: provider,
-      key_ciphertext: encryptKey(apiKey),
-      key_last4: apiKey.slice(-4),
+      ai_provider: definition.id,
+      // Local runtimes need no key; the column is NOT NULL, so store a sealed
+      // empty value rather than a placeholder that could be mistaken for one.
+      key_ciphertext: encryptKey(key),
+      key_last4: key ? key.slice(-4) : "local",
       api_base_url: baseUrl,
       model_name: modelName,
       updated_at: new Date().toISOString(),
@@ -215,7 +220,7 @@ export class AiKeyError extends Error {
 
 function friendly(status: number, providerMessage?: string): string {
   if (status === 401 || status === 403)
-    return "Your API key was rejected by the provider. Update it in Connect API.";
+    return "Your API key was rejected by the provider. Update it in API settings.";
   if (status === 429)
     return "Your provider account is rate limited or out of quota. Check your plan, then retry.";
   if (status === 400 || status === 404)
@@ -229,103 +234,47 @@ function friendly(status: number, providerMessage?: string): string {
 async function providerErrorMessage(response: Response) {
   try {
     const data = (await response.clone().json()) as {
-      error?: { message?: string };
+      error?: { message?: string } | string;
       message?: string;
     };
+    if (typeof data.error === "string") return data.error;
     return data.error?.message || data.message;
   } catch {
     return undefined;
   }
 }
 
-function textFromCompatibleResponse(data: Record<string, unknown>): string {
-  const choices = data["choices"] as
-    { message?: { content?: unknown }; text?: unknown }[] | undefined;
-  const content = choices?.[0]?.message?.content ?? choices?.[0]?.text;
-  if (typeof content === "string") return content.trim();
-  if (Array.isArray(content))
-    return content
-      .map((part) => {
-        if (typeof part === "string") return part;
-        if (part && typeof part === "object" && "text" in part)
-          return typeof part.text === "string" ? part.text : "";
-        return "";
-      })
-      .join("")
-      .trim();
-  return "";
+/** Extra routing headers some aggregators expect. */
+function routingHeaders(baseUrl: string, protocol: ProviderProtocol): Record<string, string> {
+  if (protocol === "openai" && baseUrl.includes("openrouter.ai"))
+    return {
+      "HTTP-Referer": "https://nykst-software-intellegence.shuzalniraula.workers.dev",
+      "X-OpenRouter-Title": "Nykst",
+    };
+  return {};
 }
 
-function openAiBase(key: { provider: AiProvider; apiBaseUrl: string | null }): string {
-  const validatedBaseUrl = safeBaseUrl(key.apiBaseUrl, key.provider);
-  return (
-    validatedBaseUrl ||
-    (key.provider === "deepseek" ? "https://api.deepseek.com/v1" : "https://api.openai.com/v1")
-  );
-}
-
-async function providerRequest(
-  key: { provider: AiProvider; apiKey: string; apiBaseUrl: string | null; model: string },
+async function sendChat(
+  key: StoredKey,
   system: string,
   prompt: string,
   signal?: AbortSignal,
-) {
-  if (key.provider === "anthropic") {
-    return fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      redirect: "error",
-      headers: {
-        "x-api-key": key.apiKey,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-      },
-      ...(signal ? { signal } : {}),
-      body: JSON.stringify({
-        model: key.model,
-        max_tokens: 900,
-        system,
-        messages: [{ role: "user", content: prompt }],
-      }),
-    });
-  }
-  if (key.provider === "gemini") {
-    const endpoint = `${safeBaseUrl(key.apiBaseUrl, key.provider) || "https://generativelanguage.googleapis.com"}/v1beta/models/${encodeURIComponent(key.model)}:generateContent`;
-    return fetch(endpoint, {
-      method: "POST",
-      redirect: "error",
-      headers: { "content-type": "application/json", "x-goog-api-key": key.apiKey },
-      ...(signal ? { signal } : {}),
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { maxOutputTokens: 900 },
-      }),
-    });
-  }
-  const baseUrl = openAiBase(key);
-  const openRouterHeaders = baseUrl.includes("openrouter.ai")
-    ? {
-        "HTTP-Referer": "https://nykst-software-intellegence.vercel.app",
-        "X-OpenRouter-Title": "Nykst",
-      }
-    : {};
-  return fetch(`${baseUrl}/chat/completions`, {
+): Promise<Response> {
+  const baseUrl = key.apiBaseUrl || definitionFor(key.provider).baseUrl;
+  const request = buildChatRequest({
+    baseUrl,
+    protocol: key.protocol,
+    model: key.model,
+    system,
+    prompt,
+    apiKey: key.apiKey,
+  });
+  return fetch(request.url, {
     method: "POST",
     redirect: "error",
-    headers: {
-      Authorization: `Bearer ${key.apiKey}`,
-      "content-type": "application/json",
-      ...openRouterHeaders,
-    },
+    headers: { ...request.headers, ...routingHeaders(baseUrl, key.protocol) },
     ...(signal ? { signal } : {}),
-    body: JSON.stringify({
-      model: key.model,
-      max_tokens: 900,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: prompt },
-      ],
-    }),
+    body: JSON.stringify(request.body),
   });
 }
 
@@ -335,50 +284,79 @@ export async function testProviderKey(
   apiBaseUrl?: unknown,
   model?: unknown,
 ): Promise<void> {
-  const baseUrl = safeBaseUrl(apiBaseUrl, provider);
-  const modelName = safeModel(model, provider);
+  const definition = definitionFor(provider);
+  if (definition.local)
+    throw new AiKeyError(
+      "Local endpoints are tested from your browser, not from Nykst's servers.",
+      400,
+    );
+
+  const baseUrl = resolveBaseUrl(definition.id, apiBaseUrl);
+  const modelName = safeModel(definition.id, model);
+  const listed = buildListRequest({ baseUrl, protocol: definition.protocol, apiKey });
+
   let response: Response;
   try {
-    if (provider === "gemini") {
-      response = await fetch(
-        `${baseUrl || "https://generativelanguage.googleapis.com"}/v1beta/models/${encodeURIComponent(modelName)}:generateContent`,
-        {
-          method: "POST",
-          redirect: "error",
-          headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "ping" }] }] }),
-        },
-      );
-    } else if (provider === "anthropic") {
-      response = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        redirect: "error",
-        headers: {
-          "x-api-key": apiKey,
-          "anthropic-version": "2023-06-01",
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          model: modelName,
-          max_tokens: 8,
-          messages: [{ role: "user", content: "ping" }],
-        }),
-      });
-    } else {
-      const base = baseUrl || "https://api.openai.com/v1";
-      response = await fetch(`${base}/models`, {
-        redirect: "error",
-        headers: { Authorization: `Bearer ${apiKey}` },
-      });
-    }
+    response = await fetch(listed.url, {
+      redirect: "error",
+      headers: { ...listed.headers, ...routingHeaders(baseUrl, definition.protocol) },
+    });
   } catch {
     throw new AiKeyError("Could not reach the provider. Check the endpoint and try again.", 502);
+  }
+
+  // Not every provider exposes a model list; fall back to a minimal real call
+  // so an otherwise valid key is not reported as broken.
+  if (response.status === 404 || response.status === 405) {
+    const probe = await sendChat(
+      {
+        provider: definition.id,
+        protocol: definition.protocol,
+        local: false,
+        last4: apiKey.slice(-4),
+        apiKey,
+        apiBaseUrl: baseUrl,
+        model: modelName,
+      },
+      "Reply with the single word: ok",
+      "ping",
+    );
+    if (!probe.ok)
+      throw new AiKeyError(friendly(probe.status, await providerErrorMessage(probe)), probe.status);
+    return;
+  }
+
+  if (!response.ok)
+    throw new AiKeyError(
+      friendly(response.status, await providerErrorMessage(response)),
+      response.status,
+    );
+}
+
+/** Lists the models an endpoint serves, used by the settings dialog. */
+export async function listProviderModels(
+  provider: AiProvider,
+  apiKey: string,
+  apiBaseUrl?: unknown,
+): Promise<string[]> {
+  const definition = definitionFor(provider);
+  const baseUrl = resolveBaseUrl(definition.id, apiBaseUrl);
+  const listed = buildListRequest({ baseUrl, protocol: definition.protocol, apiKey });
+  let response: Response;
+  try {
+    response = await fetch(listed.url, {
+      redirect: "error",
+      headers: { ...listed.headers, ...routingHeaders(baseUrl, definition.protocol) },
+    });
+  } catch {
+    throw new AiKeyError("Could not reach the provider to list its models.", 502);
   }
   if (!response.ok)
     throw new AiKeyError(
       friendly(response.status, await providerErrorMessage(response)),
       response.status,
     );
+  return parseModelList(definition.protocol, await response.json());
 }
 
 export async function chatWithUserKey(
@@ -387,9 +365,17 @@ export async function chatWithUserKey(
   prompt: string,
   signal?: AbortSignal,
 ): Promise<string> {
+  // Safety net for every route: a loopback or LAN endpoint can only be
+  // reached from the user's own browser, never from the Worker.
+  if (key.local)
+    throw new AiKeyError(
+      "This provider runs on your own machine, so server-side AI runs cannot reach it. Switch to a hosted provider in API settings.",
+      409,
+    );
+
   let response: Response;
   try {
-    response = await providerRequest(key, system, prompt, signal);
+    response = await sendChat(key, system, prompt, signal);
   } catch (error) {
     if (signal?.aborted) throw error;
     throw new AiKeyError("Could not reach your AI provider. Please try again.", 502);
@@ -399,25 +385,6 @@ export async function chatWithUserKey(
       friendly(response.status, await providerErrorMessage(response)),
       response.status,
     );
-  const data = (await response.json()) as Record<string, unknown>;
-  if (key.provider === "anthropic") {
-    const content = data["content"] as { text?: string }[] | undefined;
-    return (
-      content
-        ?.map((part) => part.text ?? "")
-        .join("")
-        .trim() || "No answer returned."
-    );
-  }
-  if (key.provider === "gemini") {
-    const candidates = data["candidates"] as
-      { content?: { parts?: { text?: string }[] } }[] | undefined;
-    return (
-      candidates?.[0]?.content?.parts
-        ?.map((part) => part.text ?? "")
-        .join("")
-        .trim() || "No answer returned."
-    );
-  }
-  return textFromCompatibleResponse(data) || "No answer returned.";
+  const data = (await response.json()) as unknown;
+  return parseChatResponse(key.protocol, data) || "No answer returned.";
 }

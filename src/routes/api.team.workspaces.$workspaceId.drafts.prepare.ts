@@ -144,7 +144,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/p
           if (!key)
             return Response.json(
               {
-                error: "Add your own provider key in Connect API before generating a preview.",
+                error: "Add your own provider key in AI Providers before generating a preview.",
                 needsKey: true,
               },
               { status: 428 },

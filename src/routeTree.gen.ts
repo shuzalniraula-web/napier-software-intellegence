@@ -32,6 +32,7 @@ import { Route as TeamWorkspaceIdRouteImport } from './routes/team.$workspaceId'
 import { Route as ApiAiChatRouteImport } from './routes/api.ai.chat'
 import { Route as ApiAiCoworkRouteImport } from './routes/api.ai.cowork'
 import { Route as ApiAiKeyRouteImport } from './routes/api.ai.key'
+import { Route as ApiAiModelsRouteImport } from './routes/api.ai.models'
 import { Route as ApiAiTeamCoworkRouteImport } from './routes/api.ai.team-cowork'
 import { Route as ApiAiTestRouteImport } from './routes/api.ai.test'
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
@@ -179,6 +180,11 @@ const ApiAiCoworkRoute = ApiAiCoworkRouteImport.update({
 const ApiAiKeyRoute = ApiAiKeyRouteImport.update({
   id: '/api/ai/key',
   path: '/api/ai/key',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiModelsRoute = ApiAiModelsRouteImport.update({
+  id: '/api/ai/models',
+  path: '/api/ai/models',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAiTeamCoworkRoute = ApiAiTeamCoworkRouteImport.update({
@@ -398,6 +404,7 @@ export interface FileRoutesByFullPath {
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/cowork': typeof ApiAiCoworkRoute
   '/api/ai/key': typeof ApiAiKeyRoute
+  '/api/ai/models': typeof ApiAiModelsRoute
   '/api/ai/team-cowork': typeof ApiAiTeamCoworkRoute
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
@@ -455,6 +462,7 @@ export interface FileRoutesByTo {
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/cowork': typeof ApiAiCoworkRoute
   '/api/ai/key': typeof ApiAiKeyRoute
+  '/api/ai/models': typeof ApiAiModelsRoute
   '/api/ai/team-cowork': typeof ApiAiTeamCoworkRoute
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
@@ -514,6 +522,7 @@ export interface FileRoutesById {
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/cowork': typeof ApiAiCoworkRoute
   '/api/ai/key': typeof ApiAiKeyRoute
+  '/api/ai/models': typeof ApiAiModelsRoute
   '/api/ai/team-cowork': typeof ApiAiTeamCoworkRoute
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
@@ -574,6 +583,7 @@ export interface FileRouteTypes {
     | '/api/ai/chat'
     | '/api/ai/cowork'
     | '/api/ai/key'
+    | '/api/ai/models'
     | '/api/ai/team-cowork'
     | '/api/ai/test'
     | '/api/integrations/connectors'
@@ -631,6 +641,7 @@ export interface FileRouteTypes {
     | '/api/ai/chat'
     | '/api/ai/cowork'
     | '/api/ai/key'
+    | '/api/ai/models'
     | '/api/ai/team-cowork'
     | '/api/ai/test'
     | '/api/integrations/connectors'
@@ -689,6 +700,7 @@ export interface FileRouteTypes {
     | '/api/ai/chat'
     | '/api/ai/cowork'
     | '/api/ai/key'
+    | '/api/ai/models'
     | '/api/ai/team-cowork'
     | '/api/ai/test'
     | '/api/integrations/connectors'
@@ -746,6 +758,7 @@ export interface RootRouteChildren {
   ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAiCoworkRoute: typeof ApiAiCoworkRoute
   ApiAiKeyRoute: typeof ApiAiKeyRoute
+  ApiAiModelsRoute: typeof ApiAiModelsRoute
   ApiAiTeamCoworkRoute: typeof ApiAiTeamCoworkRoute
   ApiAiTestRoute: typeof ApiAiTestRoute
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
@@ -932,6 +945,13 @@ declare module '@tanstack/react-router' {
       path: '/api/ai/key'
       fullPath: '/api/ai/key'
       preLoaderRoute: typeof ApiAiKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/models': {
+      id: '/api/ai/models'
+      path: '/api/ai/models'
+      fullPath: '/api/ai/models'
+      preLoaderRoute: typeof ApiAiModelsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ai/team-cowork': {
@@ -1274,6 +1294,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiChatRoute: ApiAiChatRoute,
   ApiAiCoworkRoute: ApiAiCoworkRoute,
   ApiAiKeyRoute: ApiAiKeyRoute,
+  ApiAiModelsRoute: ApiAiModelsRoute,
   ApiAiTeamCoworkRoute: ApiAiTeamCoworkRoute,
   ApiAiTestRoute: ApiAiTestRoute,
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,

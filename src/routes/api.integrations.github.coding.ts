@@ -72,7 +72,7 @@ export const Route = createFileRoute("/api/integrations/github/coding")({
             if (!key)
               return json(
                 {
-                  error: "Add your provider key in Connect API before generating a change.",
+                  error: "Add your provider key in AI Providers before generating a change.",
                   needsKey: true,
                 },
                 { status: 428 },

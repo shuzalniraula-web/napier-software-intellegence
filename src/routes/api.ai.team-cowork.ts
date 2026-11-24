@@ -252,7 +252,7 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
           if (!key)
             return Response.json(
               {
-                error: "Add your own provider key in Connect API before running team Co Work.",
+                error: "Add your own provider key in AI Providers before running team Co Work.",
                 needsKey: true,
               },
               { status: 428 },

@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getProvider } from "@/lib/providers";
 import {
   currentUserId,
+  definitionFor,
   deleteUserKey,
   isAiProvider,
   loadUserKey,
@@ -23,10 +25,18 @@ export const Route = createFileRoute("/api/ai/key")({
         const userId = await currentUserId(request);
         if (!userId) return unauthorized();
         const key = await loadUserKey(userId);
+        const definition = key ? getProvider(key.provider) : null;
         return Response.json({
           configured: Boolean(key),
           provider: key?.provider ?? null,
-          last4: key?.last4 ?? null,
+          label: definition?.label ?? null,
+          // A local runtime is saved with a sealed empty key, so report no key
+          // rather than a fake suffix the UI would render as "ends in local".
+          last4: key && key.apiKey ? key.last4 : null,
+          baseUrl: key?.apiBaseUrl ?? null,
+          model: key?.model ?? null,
+          local: key?.local ?? false,
+          protocol: key?.protocol ?? null,
         });
       },
       POST: async ({ request }) => {
@@ -41,12 +51,22 @@ export const Route = createFileRoute("/api/ai/key")({
           const model = typeof body["model"] === "string" ? body["model"].trim() : "";
           if (!isAiProvider(provider))
             return Response.json({ error: "Choose a supported AI provider." }, { status: 400 });
-          if (apiKey.length < 12)
+
+          const definition = definitionFor(provider);
+          if (!definition.keyOptional && apiKey.length < 12)
             return Response.json({ error: "That key looks incomplete." }, { status: 400 });
 
-          await testProviderKey(provider, apiKey, apiBaseUrl, model);
-          await saveUserKey(userId, provider, apiKey, apiBaseUrl, model);
-          return Response.json({ ok: true, provider, last4: apiKey.slice(-4) });
+          // The Worker cannot reach a laptop's loopback or LAN address, so a
+          // local runtime is verified in the browser before it is saved here.
+          if (!definition.local)
+            await testProviderKey(definition.id, apiKey, apiBaseUrl, model);
+
+          await saveUserKey(userId, definition.id, apiKey, apiBaseUrl, model);
+          return Response.json({
+            ok: true,
+            provider: definition.id,
+            last4: apiKey ? apiKey.slice(-4) : null,
+          });
         } catch (error) {
           const status = error instanceof AiKeyError ? error.status : 400;
           const message =
