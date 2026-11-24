@@ -16,7 +16,7 @@ import {
   type RepositorySnapshot,
 } from "@/lib/repository-graph";
 import { buildSystemGraph } from "@/lib/system-graph";
-import { X } from "lucide-react";
+import { PanelRight, PanelRightClose, X } from "lucide-react";
 
 type IngestionSnapshot = {
   repository_full_name: string;
@@ -62,6 +62,7 @@ function GraphPage() {
   const [beforeYouActOpen, setBeforeYouActOpen] = useState(false);
   const [aiToolsOpen, setAiToolsOpen] = useState(false);
   const [connectorsOpen, setConnectorsOpen] = useState(false);
+  const [mentorOpen, setMentorOpen] = useState(false);
   const [connectorMessage, setConnectorMessage] = useState<string | null>(null);
   const [reanalyzing, setReanalyzing] = useState(false);
   const [reanalyzeError, setReanalyzeError] = useState<string | null>(null);
@@ -566,16 +567,39 @@ function GraphPage() {
           </div>
         </section>
 
-        <MentorPanel
-          node={inspected}
-          role={role}
-          related={
-            inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
-          }
-          onOpen={drill}
-          {...(snapshot ? { repositoryProblems: problems } : {})}
-          {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
-        />
+        <div className="border-border bg-surface/40 flex shrink-0 items-center justify-center border-t px-3 py-2 md:h-full md:w-10 md:border-l md:border-t-0 md:px-0 md:py-0">
+          <button
+            type="button"
+            aria-expanded={mentorOpen}
+            aria-controls="engineering-mentor-panel"
+            onClick={() => setMentorOpen((open) => !open)}
+            className="border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition-colors md:h-36 md:w-8 md:flex-col md:justify-center md:px-1.5 md:py-3"
+            title={mentorOpen ? "Hide Engineering Mentor" : "Open Engineering Mentor"}
+          >
+            {mentorOpen ? (
+              <PanelRightClose className="size-4" />
+            ) : (
+              <PanelRight className="size-4" />
+            )}
+            <span className="md:[writing-mode:vertical-rl] md:rotate-180">
+              {mentorOpen ? "Hide mentor" : "Mentor"}
+            </span>
+          </button>
+        </div>
+        {mentorOpen && (
+          <div id="engineering-mentor-panel" className="min-h-0 md:h-full">
+            <MentorPanel
+              node={inspected}
+              role={role}
+              related={
+                inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
+              }
+              onOpen={drill}
+              {...(snapshot ? { repositoryProblems: problems } : {})}
+              {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
+            />
+          </div>
+        )}
       </div>
 
       <OnboardingTour />
