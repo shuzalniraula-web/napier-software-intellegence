@@ -5,6 +5,7 @@ import { analyzeRepository, MAX_SOURCE_BYTES, wantsContent } from "@/lib/analysi
 import { buildRepositoryHistory } from "@/lib/analysis/history.server";
 import { isSourcePath } from "@/lib/analysis/resolve";
 import { fetchRepositoryTarball } from "@/lib/analysis/tarball.server";
+import { withGithubRateLimitRetry } from "@/lib/integrations/github-rate-limit";
 
 const GITHUB_API = "https://api.github.com";
 const GITHUB_AUTHORIZE = "https://github.com/login/oauth/authorize";
@@ -171,16 +172,18 @@ async function readJson(response: Response): Promise<unknown> {
 }
 
 async function githubFetch<T>(token: string, path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${GITHUB_API}${path}`, {
-    ...init,
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${token}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": GITHUB_USER_AGENT,
-      ...(init?.headers || {}),
-    },
-  });
+  const response = await withGithubRateLimitRetry(() =>
+    fetch(`${GITHUB_API}${path}`, {
+      ...init,
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${token}`,
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": GITHUB_USER_AGENT,
+        ...(init?.headers || {}),
+      },
+    }),
+  );
   const data = (await readJson(response)) as T & { message?: string };
   if (response.status === 403 && data.message === "Resource not accessible by integration")
     throw new Error(

@@ -1,9 +1,15 @@
 import type { HistoryCommit, HistoryPullRequest, RepoHistory } from "./types";
+import {
+  GithubRateLimitError,
+  withGithubRateLimitRetry,
+} from "@/lib/integrations/github-rate-limit";
 
 const API = "https://api.github.com";
 const COMMIT_DETAIL_LIMIT = 80;
 const PULL_REQUEST_LIMIT = 40;
-const CONCURRENCY = 8;
+// Gentler pacing avoids GitHub's secondary (abuse-detection) limit. Output is
+// identical; only the number of concurrent requests changes.
+const CONCURRENCY = 3;
 
 type Json = Record<string, unknown>;
 
@@ -12,14 +18,16 @@ function str(value: unknown) {
 }
 
 async function get<T>(token: string, path: string): Promise<T> {
-  const response = await fetch(`${API}${path}`, {
-    headers: {
-      Accept: "application/vnd.github+json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "nykst-software-intelligence",
-    },
-  });
+  const response = await withGithubRateLimitRetry(() =>
+    fetch(`${API}${path}`, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "nykst-software-intelligence",
+      },
+    }),
+  );
   if (!response.ok) throw new Error(`GitHub ${path} returned ${response.status}`);
   return (await response.json()) as T;
 }
@@ -32,7 +40,10 @@ async function pool<T, R>(items: T[], worker: (item: T) => Promise<R>): Promise<
       const index = cursor++;
       try {
         results[index] = await worker(items[index]!);
-      } catch {
+      } catch (error) {
+        // Rate limits must reach the user as an actionable message instead of
+        // silently turning into an empty history.
+        if (error instanceof GithubRateLimitError) throw error;
         results[index] = null;
       }
     }

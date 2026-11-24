@@ -2,6 +2,7 @@
  * Streams a GitHub repository tarball and keeps only the files the analysis engine
  * asks for. One request replaces thousands of per-file contents API calls.
  */
+import { withGithubRateLimitRetry } from "@/lib/integrations/github-rate-limit";
 
 const BLOCK = 512;
 const MAX_ARCHIVE_BYTES = 600 * 1024 * 1024;
@@ -109,17 +110,19 @@ export async function fetchRepositoryTarball(
   ref: string,
   wants: (path: string, size: number) => boolean,
 ): Promise<TarballResult> {
-  const response = await fetch(
-    `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/tarball/${encodeURIComponent(ref)}`,
-    {
-      headers: {
-        Accept: "application/vnd.github+json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "nykst-software-intelligence",
+  const response = await withGithubRateLimitRetry(() =>
+    fetch(
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/tarball/${encodeURIComponent(ref)}`,
+      {
+        headers: {
+          Accept: "application/vnd.github+json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          "X-GitHub-Api-Version": "2022-11-28",
+          "User-Agent": "nykst-software-intelligence",
+        },
+        redirect: "follow",
       },
-      redirect: "follow",
-    },
+    ),
   );
   if (!response.ok || !response.body)
     throw new Error(`GitHub tarball download failed with status ${response.status}.`);
