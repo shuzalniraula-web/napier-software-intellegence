@@ -10,6 +10,20 @@ import {
 } from "@/lib/integrations/github";
 import { AiKeyError, chatWithUserKey, currentUserId, loadUserKey } from "@/lib/byok.server";
 
+function isPublishablePath(path: string) {
+  return (
+    path.length > 0 &&
+    path.length <= 300 &&
+    !path.startsWith("/") &&
+    !path.includes("..") &&
+    !/(^|\/)\.env/i.test(path) &&
+    !/(^|\/)(?:secrets?|credentials?|id_rsa|id_ed25519|service-account\.json)(?:\/|\.|$)/i.test(
+      path,
+    ) &&
+    !/\.(?:pem|key|npmrc|netrc)$/i.test(path)
+  );
+}
+
 const SYSTEM = `You are Nykst Memory's safe code-change engine. Return only the complete proposed replacement file between the exact markers BEGIN_FILE and END_FILE. Do not include markdown fences, commentary, or any other file. Preserve existing behavior unless the requested change requires it. Never invent APIs or dependencies.`;
 
 function diffLines(before: string, after: string, path: string) {
@@ -59,8 +73,42 @@ export const Route = createFileRoute("/api/integrations/github/coding")({
           const repo = clean(body["repo"], 100);
           const path = clean(body["path"], 300);
           const base = clean(body["base"], 100) || "main";
-          if (!owner || !repo || !path || path.includes(".."))
+          if (!owner || !repo || !path || !isPublishablePath(path))
             return json({ error: "A safe repository file path is required." }, { status: 400 });
+
+          // Key-free preview: the user already generated or wrote the reviewed
+          // file, so no provider call is needed to prepare a real PR.
+          if (action === "prepare-known") {
+            const after = typeof body["after"] === "string" ? body["after"] : "";
+            if (!after.trim())
+              return json({ error: "Write or generate the file content first." }, { status: 400 });
+            if (after.length > 220_000)
+              return json(
+                { error: "The proposed file is too large to review safely." },
+                { status: 413 },
+              );
+            if (!isPublishablePath(path))
+              return json({ error: "That file path cannot be published safely." }, { status: 400 });
+            const file = await githubContent(token, owner, repo, path, base);
+            if (file.type !== "file" || !file.content)
+              return json({ error: "GitHub did not return a text file." }, { status: 400 });
+            const before = Buffer.from(file.content.replace(/\n/g, ""), "base64").toString("utf8");
+            if (before.length > 220_000)
+              return json({ error: "This file is too large for a safe review." }, { status: 413 });
+            return json({
+              owner,
+              repo,
+              path,
+              base,
+              baseSha: file.sha,
+              before,
+              after,
+              diff: diffLines(before, after, path),
+              testStatus: "not_run",
+              testMessage:
+                "No tests were run by Nykst. Configure repository CI to validate this change before merge.",
+            });
+          }
 
           if (action === "prepare") {
             const prompt = clean(body["prompt"], 4000);

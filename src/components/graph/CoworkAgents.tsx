@@ -145,8 +145,10 @@ export function CoworkAgents({
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  // Co Work always runs: without a provider it uses deterministic pillar
+  // evidence; with one connected it uses model-reasoning agents.
   const canRun = Boolean(
-    realRepository && keyStatus.configured && question.trim() && run?.status !== "running",
+    realRepository && question.trim() && run?.status !== "running",
   );
   const evidenceSummary = useMemo(() => {
     const files = snapshot?.analysis?.files.length ?? snapshot?.files?.length ?? 0;
@@ -194,11 +196,6 @@ export function CoworkAgents({
       setError(
         "Connect and ingest a real GitHub repository before running evidence-grounded agents. Demo graph data is not used as repository evidence.",
       );
-      return;
-    }
-    if (!keyStatus.configured) {
-      setError("Connect your own AI provider key to run Co Work.");
-      openApiSettings();
       return;
     }
     const badProfile = profiles.find(
@@ -270,6 +267,95 @@ export function CoworkAgents({
         ],
       });
     };
+
+    // No provider key: still run every agent, but on deterministic five-pillar
+    // evidence from the connected repository instead of model reasoning.
+    if (!keyStatus.configured) {
+      try {
+        const res = await fetch("/api/ai/change-review", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            action: "brief",
+            repositoryFullName: realRepository,
+            nodeId: node.id,
+            relatedNodeIds: related.slice(0, 30).map((item) => item.id),
+            objective: task,
+          }),
+        });
+        const data = (await res.json()) as {
+          error?: string;
+          scope?: string;
+          pillarContexts?: Partial<Record<CoworkPillarId, string>>;
+          sourcePaths?: string[];
+        };
+        if (!res.ok) throw new Error(data.error ?? "Offline Co Work could not load evidence.");
+        const pillarContexts = data.pillarContexts ?? {};
+        finalSources = (data.sourcePaths ?? []).map((path) => ({ path }));
+        const reports = profiles.map((profile) => ({
+          id: profile.id,
+          name: profile.name,
+          status: "complete" as const,
+          answer: [
+            `Offline evidence report — ${profile.name}. No AI provider is connected, so this report contains only what the connected repository proves.`,
+            `Agent task: ${profile.task}`,
+            "",
+            ...profile.pillars.map((pillar) => {
+              const label = COWORK_PILLARS.find((item) => item.id === pillar)?.label ?? pillar;
+              return `## ${label}\n${pillarContexts[pillar] ?? "No evidence is available for this pillar."}`;
+            }),
+          ].join("\n"),
+        }));
+        for (const report of reports) answers.set(report.id, report);
+        finalSynthesis = [
+          "Offline coordination complete: deterministic evidence from the connected graph snapshot.",
+          `Scope: ${data.scope ?? node.label}`,
+          `Source files in scope: ${finalSources.slice(0, 6).map((source) => source.path).join(", ") || "none"}`,
+          "No model was used and no claim was generated beyond the supplied evidence. Connect AI Providers to let the same agents reason over this context with a model.",
+        ].join("\n");
+        setRun((current) =>
+          current
+            ? {
+                ...current,
+                agents: current.agents.map((agent) => {
+                  const report = reports.find((item) => item.id === agent.id);
+                  return report ? { ...agent, status: "complete", answer: report.answer } : agent;
+                }),
+                sources: finalSources,
+                synthesisStatus: "complete",
+                synthesis: finalSynthesis,
+                status: "complete",
+                provider: "Deterministic pillar analysis (no API key)",
+              }
+            : current,
+        );
+        persistTranscript("complete");
+      } catch (offlineError) {
+        const message =
+          offlineError instanceof Error
+            ? offlineError.message
+            : "Offline Co Work could not complete this run.";
+        setError(message);
+        setRun((current) =>
+          current
+            ? {
+                ...current,
+                status: "failed",
+                error: message,
+                agents: current.agents.map((agent) => ({
+                  ...agent,
+                  status: "failed",
+                  error: message,
+                })),
+              }
+            : current,
+        );
+      } finally {
+        if (abortRef.current === controller) abortRef.current = null;
+      }
+      return;
+    }
 
     try {
       await runCoworkRequest(
@@ -764,11 +850,11 @@ export function CoworkAgents({
           disabled={!canRun}
           className="bg-primary text-primary-foreground flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-semibold disabled:opacity-40"
           title={
-            !keyStatus.configured
-              ? "Connect your own API key first"
-              : !realRepository
-                ? "Connect and ingest a real GitHub repository first"
-                : "Run selected Co Work agents"
+            !realRepository
+              ? "Connect and ingest a real GitHub repository first"
+              : keyStatus.configured
+                ? "Run selected Co Work agents with your provider"
+                : "Run agents on deterministic pillar evidence (no key needed)"
           }
         >
           {run?.status === "running" ? (

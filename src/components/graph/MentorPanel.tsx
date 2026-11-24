@@ -611,7 +611,10 @@ export function MentorPanel({
 
         {visibleTab === "code" &&
           (canCode ? (
-            <VirtualCodeLab node={node} />
+            <VirtualCodeLab
+              node={node}
+              {...(repositorySnapshot ? { snapshot: repositorySnapshot } : {})}
+            />
           ) : (
             <p className="text-muted-foreground rounded-xl border border-border bg-surface p-4 text-sm">
               Virtual Coding is available to engineering roles.

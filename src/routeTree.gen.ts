@@ -29,6 +29,7 @@ import { Route as ApiPreRegistrationRouteImport } from './routes/api.pre-registr
 import { Route as ApiSubscriptionRouteImport } from './routes/api.subscription'
 import { Route as TeamIndexRouteImport } from './routes/team.index'
 import { Route as TeamWorkspaceIdRouteImport } from './routes/team.$workspaceId'
+import { Route as ApiAiChangeReviewRouteImport } from './routes/api.ai.change-review'
 import { Route as ApiAiChatRouteImport } from './routes/api.ai.chat'
 import { Route as ApiAiCoworkRouteImport } from './routes/api.ai.cowork'
 import { Route as ApiAiKeyRouteImport } from './routes/api.ai.key'
@@ -166,6 +167,11 @@ const TeamWorkspaceIdRoute = TeamWorkspaceIdRouteImport.update({
   id: '/$workspaceId',
   path: '/$workspaceId',
   getParentRoute: () => TeamRoute,
+} as any)
+const ApiAiChangeReviewRoute = ApiAiChangeReviewRouteImport.update({
+  id: '/api/ai/change-review',
+  path: '/api/ai/change-review',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAiChatRoute = ApiAiChatRouteImport.update({
   id: '/api/ai/chat',
@@ -401,6 +407,7 @@ export interface FileRoutesByFullPath {
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team/': typeof TeamIndexRoute
+  '/api/ai/change-review': typeof ApiAiChangeReviewRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/cowork': typeof ApiAiCoworkRoute
   '/api/ai/key': typeof ApiAiKeyRoute
@@ -459,6 +466,7 @@ export interface FileRoutesByTo {
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team': typeof TeamIndexRoute
+  '/api/ai/change-review': typeof ApiAiChangeReviewRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/cowork': typeof ApiAiCoworkRoute
   '/api/ai/key': typeof ApiAiKeyRoute
@@ -519,6 +527,7 @@ export interface FileRoutesById {
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team/': typeof TeamIndexRoute
+  '/api/ai/change-review': typeof ApiAiChangeReviewRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/cowork': typeof ApiAiCoworkRoute
   '/api/ai/key': typeof ApiAiKeyRoute
@@ -580,6 +589,7 @@ export interface FileRouteTypes {
     | '/api/subscription'
     | '/team/$workspaceId'
     | '/team/'
+    | '/api/ai/change-review'
     | '/api/ai/chat'
     | '/api/ai/cowork'
     | '/api/ai/key'
@@ -638,6 +648,7 @@ export interface FileRouteTypes {
     | '/api/subscription'
     | '/team/$workspaceId'
     | '/team'
+    | '/api/ai/change-review'
     | '/api/ai/chat'
     | '/api/ai/cowork'
     | '/api/ai/key'
@@ -697,6 +708,7 @@ export interface FileRouteTypes {
     | '/api/subscription'
     | '/team/$workspaceId'
     | '/team/'
+    | '/api/ai/change-review'
     | '/api/ai/chat'
     | '/api/ai/cowork'
     | '/api/ai/key'
@@ -755,6 +767,7 @@ export interface RootRouteChildren {
   ApiMcpTokensRoute: typeof ApiMcpTokensRoute
   ApiPreRegistrationRoute: typeof ApiPreRegistrationRoute
   ApiSubscriptionRoute: typeof ApiSubscriptionRouteWithChildren
+  ApiAiChangeReviewRoute: typeof ApiAiChangeReviewRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAiCoworkRoute: typeof ApiAiCoworkRoute
   ApiAiKeyRoute: typeof ApiAiKeyRoute
@@ -925,6 +938,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/team/$workspaceId'
       preLoaderRoute: typeof TeamWorkspaceIdRouteImport
       parentRoute: typeof TeamRoute
+    }
+    '/api/ai/change-review': {
+      id: '/api/ai/change-review'
+      path: '/api/ai/change-review'
+      fullPath: '/api/ai/change-review'
+      preLoaderRoute: typeof ApiAiChangeReviewRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/ai/chat': {
       id: '/api/ai/chat'
@@ -1291,6 +1311,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMcpTokensRoute: ApiMcpTokensRoute,
   ApiPreRegistrationRoute: ApiPreRegistrationRoute,
   ApiSubscriptionRoute: ApiSubscriptionRouteWithChildren,
+  ApiAiChangeReviewRoute: ApiAiChangeReviewRoute,
   ApiAiChatRoute: ApiAiChatRoute,
   ApiAiCoworkRoute: ApiAiCoworkRoute,
   ApiAiKeyRoute: ApiAiKeyRoute,
