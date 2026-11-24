@@ -12,6 +12,9 @@ const GITHUB_AUTHORIZE = "https://github.com/login/oauth/authorize";
 const GITHUB_TOKEN = "https://github.com/login/oauth/access_token";
 // GitHub rejects requests without a User-Agent. Node adds one by default; Workers do not.
 export const GITHUB_USER_AGENT = "nykst-software-intelligence";
+// 2 pages × 100 items per resource keeps the whole mapping run comfortably
+// under Cloudflare's 50-subrequest-per-invocation limit on the Free plan.
+const MAPPING_MAX_PAGES = 2;
 
 type GithubUser = { id: number; login: string; name?: string | null; avatar_url?: string };
 type GithubOrg = { id: number; login: string; avatar_url?: string };
@@ -599,9 +602,11 @@ export async function githubAccessibleRepositories(token: string) {
   return [...new Map(repositories.map((repository) => [repository.id, repository])).values()];
 }
 
-async function paginate<T>(token: string, path: string): Promise<T[]> {
+async function paginate<T>(token: string, path: string, maxPages = 10): Promise<T[]> {
   const result: T[] = [];
-  for (let page = 1; page <= 10; page += 1) {
+  // Cloudflare's Free plan allows only 50 subrequests per Worker invocation;
+  // repository mapping passes a smaller cap so the whole pipeline stays under it.
+  for (let page = 1; page <= maxPages; page += 1) {
     const separator = path.includes("?") ? "&" : "?";
     const batch = await githubFetch<T[]>(token, `${path}${separator}page=${page}&per_page=100`);
     result.push(...batch);
@@ -627,11 +632,11 @@ export async function ingestGithubRepository(token: string, owner: string, repo:
         sha: item.sha,
       })),
     ),
-    paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/commits`),
-    paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/branches`),
-    paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/pulls?state=all`),
-    paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/issues?state=all`),
-    paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/contributors`),
+    paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/commits`, MAPPING_MAX_PAGES),
+    paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/branches`, MAPPING_MAX_PAGES),
+    paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/pulls?state=all`, MAPPING_MAX_PAGES),
+    paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/issues?state=all`, MAPPING_MAX_PAGES),
+    paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/contributors`, MAPPING_MAX_PAGES),
   ]);
   const [source, history] = await Promise.all([
     analyzeRepositorySource(token, owner, repo, repository.default_branch),

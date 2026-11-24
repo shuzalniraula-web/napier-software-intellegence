@@ -5,8 +5,11 @@ import {
 } from "@/lib/integrations/github-rate-limit";
 
 const API = "https://api.github.com";
-const COMMIT_DETAIL_LIMIT = 80;
-const PULL_REQUEST_LIMIT = 40;
+// Bounded to keep a single mapping invocation under Cloudflare's Free-plan
+// 50-subrequest limit (10 commit details + 6 PR file lists = 16 calls).
+// The payload shape is unchanged; `limitations` records the reduced coverage.
+const COMMIT_DETAIL_LIMIT = 10;
+const PULL_REQUEST_LIMIT = 6;
 // Gentler pacing avoids GitHub's secondary (abuse-detection) limit. Output is
 // identical; only the number of concurrent requests changes.
 const CONCURRENCY = 3;
