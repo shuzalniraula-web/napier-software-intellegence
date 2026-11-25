@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 type Status = {
-  configured: { slack: boolean; jira: boolean };
+  configured: { slack: boolean; jira: boolean; gmail: boolean };
   slack: { label: string; channel: string } | null;
   jira: { label: string; url: string } | null;
+  gmail: { label: string } | null;
 };
 type Issue = { key: string; summary: string; status: string };
 type Analysis = { key: string; summary: string; lines: string[]; commented: boolean };
@@ -80,7 +81,7 @@ export function ConnectorsPanel({
     }
   };
 
-  const disconnect = (kind: "slack" | "jira") =>
+  const disconnect = (kind: "slack" | "jira" | "gmail") =>
     run(`disconnect-${kind}`, async () => {
       await api(`/api/integrations/connectors?kind=${kind}`, { method: "DELETE" });
       if (kind === "jira") {
@@ -293,6 +294,33 @@ export function ConnectorsPanel({
                     )}
                   </div>
                 )}
+              </section>
+              <section className="border-border space-y-3 rounded-xl border p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold">Gmail</h3>
+                    <p className="text-muted-foreground text-xs">
+                      {status.gmail
+                        ? `Connected as ${status.gmail.label}. Read-only email evidence appears in the company graph.`
+                        : "Bring read-only Gmail evidence into the team workspace graph."}
+                    </p>
+                  </div>
+                  {status.gmail ? (
+                    <button
+                      className={quiet}
+                      disabled={busy !== null}
+                      onClick={() => void disconnect("gmail")}
+                    >
+                      Disconnect
+                    </button>
+                  ) : status.configured.gmail ? (
+                    <a className={button} href="/api/integrations/gmail/start">
+                      Connect Gmail
+                    </a>
+                  ) : (
+                    <span className="text-muted-foreground text-xs">Not set up on this server</span>
+                  )}
+                </div>
               </section>
             </>
           )}

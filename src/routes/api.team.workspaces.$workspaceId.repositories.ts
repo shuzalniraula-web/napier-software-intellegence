@@ -71,7 +71,13 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/reposito
           } else {
             // Legacy fallback for clients that still call the server pipeline.
             const payload = await ingestGithubRepository(token, owner!, repo!);
-            ingestionId = await saveIngestion(github, payload);
+            const ingestUser = github ?? {
+              id: Number.parseInt(identity.id, 10) || 0,
+              login: identity.login,
+              name: null,
+              avatar_url: "",
+            };
+            ingestionId = await saveIngestion(ingestUser, payload);
             repository = payload.repository.full_name;
           }
           const { error: linkError } = await supabaseAdmin

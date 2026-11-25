@@ -9,6 +9,7 @@ import {
   ExternalLink,
   GitBranch,
   LoaderCircle,
+  Mail,
   Plus,
   Search,
   Trash2,
@@ -215,6 +216,11 @@ function TeamWorkspacePage() {
   function connectGitHub() {
     if (inviteToken) sessionStorage.setItem("nykstTeamInvite", inviteToken);
     window.location.assign("/api/integrations/github/start?next=%2Fteam");
+  }
+
+  function connectGoogle() {
+    if (inviteToken) sessionStorage.setItem("nykstTeamInvite", inviteToken);
+    window.location.assign("/api/integrations/google/start?next=%2Fteam");
   }
 
   async function createWorkspace(event: React.FormEvent) {
@@ -489,10 +495,10 @@ function TeamWorkspacePage() {
           </div>
         ) : !user ? (
           <section className="max-w-xl rounded-2xl border border-border bg-card p-6 sm:p-8">
-            <h2 className="text-lg font-semibold">Connect your GitHub account</h2>
+            <h2 className="text-lg font-semibold">Connect your account</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Use your own GitHub account to create or join a workspace. You choose the repositories
-              to share; teammates cannot see anything until you add it.
+              Join a workspace with your GitHub or Gmail account, then choose which repositories to
+              share. Teammates cannot see anything until you add it.
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               <button
@@ -500,6 +506,12 @@ function TeamWorkspacePage() {
                 className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
               >
                 <GitBranch className="size-4" /> Connect GitHub
+              </button>
+              <button
+                onClick={connectGoogle}
+                className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold hover:border-primary/40"
+              >
+                <Mail className="size-4" /> Continue with Gmail
               </button>
               <a
                 href={CLOUDFLARE_PAGES_URL}

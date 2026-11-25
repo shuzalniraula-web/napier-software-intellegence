@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { decryptKey, encryptKey } from "@/lib/byok.server";
 
-export type ConnectorKind = "slack" | "jira";
+export type ConnectorKind = "slack" | "jira" | "gmail";
 
 export interface Connection {
   kind: ConnectorKind;
@@ -146,5 +146,6 @@ export function configured() {
       process.env["SLACK_SIGNING_SECRET"],
     ),
     jira: Boolean(process.env["JIRA_CLIENT_ID"] && process.env["JIRA_CLIENT_SECRET"]),
+    gmail: Boolean(process.env["GOOGLE_CLIENT_ID"] && process.env["GOOGLE_CLIENT_SECRET"]),
   };
 }

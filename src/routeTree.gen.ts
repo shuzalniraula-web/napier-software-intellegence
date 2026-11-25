@@ -53,6 +53,10 @@ import { Route as ApiIntegrationsGithubPersonalRepositoriesRouteImport } from '.
 import { Route as ApiIntegrationsGithubRepositoriesRouteImport } from './routes/api.integrations.github.repositories'
 import { Route as ApiIntegrationsGithubSaveRouteImport } from './routes/api.integrations.github.save'
 import { Route as ApiIntegrationsGithubStartRouteImport } from './routes/api.integrations.github.start'
+import { Route as ApiIntegrationsGmailCallbackRouteImport } from './routes/api.integrations.gmail.callback'
+import { Route as ApiIntegrationsGmailStartRouteImport } from './routes/api.integrations.gmail.start'
+import { Route as ApiIntegrationsGoogleCallbackRouteImport } from './routes/api.integrations.google.callback'
+import { Route as ApiIntegrationsGoogleStartRouteImport } from './routes/api.integrations.google.start'
 import { Route as ApiIntegrationsJiraCallbackRouteImport } from './routes/api.integrations.jira.callback'
 import { Route as ApiIntegrationsJiraIssuesRouteImport } from './routes/api.integrations.jira.issues'
 import { Route as ApiIntegrationsJiraStartRouteImport } from './routes/api.integrations.jira.start'
@@ -65,6 +69,7 @@ import { Route as ApiTeamWorkspacesWorkspaceIdRouteImport } from './routes/api.t
 import { Route as ApiTeamWorkspacesWorkspaceIdContextRouteImport } from './routes/api.team.workspaces.$workspaceId.context'
 import { Route as ApiTeamWorkspacesWorkspaceIdCoworkRunsRouteImport } from './routes/api.team.workspaces.$workspaceId.cowork-runs'
 import { Route as ApiTeamWorkspacesWorkspaceIdDraftsRouteImport } from './routes/api.team.workspaces.$workspaceId.drafts'
+import { Route as ApiTeamWorkspacesWorkspaceIdGmailRouteImport } from './routes/api.team.workspaces.$workspaceId.gmail'
 import { Route as ApiTeamWorkspacesWorkspaceIdIssuesRouteImport } from './routes/api.team.workspaces.$workspaceId.issues'
 import { Route as ApiTeamWorkspacesWorkspaceIdRepositoriesRouteImport } from './routes/api.team.workspaces.$workspaceId.repositories'
 import { Route as ApiTeamWorkspacesWorkspaceIdSnapshotRouteImport } from './routes/api.team.workspaces.$workspaceId.snapshot'
@@ -305,6 +310,30 @@ const ApiIntegrationsGithubStartRoute =
     path: '/api/integrations/github/start',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiIntegrationsGmailCallbackRoute =
+  ApiIntegrationsGmailCallbackRouteImport.update({
+    id: '/api/integrations/gmail/callback',
+    path: '/api/integrations/gmail/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiIntegrationsGmailStartRoute =
+  ApiIntegrationsGmailStartRouteImport.update({
+    id: '/api/integrations/gmail/start',
+    path: '/api/integrations/gmail/start',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiIntegrationsGoogleCallbackRoute =
+  ApiIntegrationsGoogleCallbackRouteImport.update({
+    id: '/api/integrations/google/callback',
+    path: '/api/integrations/google/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiIntegrationsGoogleStartRoute =
+  ApiIntegrationsGoogleStartRouteImport.update({
+    id: '/api/integrations/google/start',
+    path: '/api/integrations/google/start',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiIntegrationsJiraCallbackRoute =
   ApiIntegrationsJiraCallbackRouteImport.update({
     id: '/api/integrations/jira/callback',
@@ -374,6 +403,12 @@ const ApiTeamWorkspacesWorkspaceIdDraftsRoute =
   ApiTeamWorkspacesWorkspaceIdDraftsRouteImport.update({
     id: '/drafts',
     path: '/drafts',
+    getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
+  } as any)
+const ApiTeamWorkspacesWorkspaceIdGmailRoute =
+  ApiTeamWorkspacesWorkspaceIdGmailRouteImport.update({
+    id: '/gmail',
+    path: '/gmail',
     getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
   } as any)
 const ApiTeamWorkspacesWorkspaceIdIssuesRoute =
@@ -452,6 +487,10 @@ export interface FileRoutesByFullPath {
   '/api/integrations/github/repositories': typeof ApiIntegrationsGithubRepositoriesRoute
   '/api/integrations/github/save': typeof ApiIntegrationsGithubSaveRoute
   '/api/integrations/github/start': typeof ApiIntegrationsGithubStartRoute
+  '/api/integrations/gmail/callback': typeof ApiIntegrationsGmailCallbackRoute
+  '/api/integrations/gmail/start': typeof ApiIntegrationsGmailStartRoute
+  '/api/integrations/google/callback': typeof ApiIntegrationsGoogleCallbackRoute
+  '/api/integrations/google/start': typeof ApiIntegrationsGoogleStartRoute
   '/api/integrations/jira/callback': typeof ApiIntegrationsJiraCallbackRoute
   '/api/integrations/jira/issues': typeof ApiIntegrationsJiraIssuesRoute
   '/api/integrations/jira/start': typeof ApiIntegrationsJiraStartRoute
@@ -464,6 +503,7 @@ export interface FileRoutesByFullPath {
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
+  '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
   '/api/team/workspaces/$workspaceId/repositories': typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
   '/api/team/workspaces/$workspaceId/snapshot': typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
@@ -514,6 +554,10 @@ export interface FileRoutesByTo {
   '/api/integrations/github/repositories': typeof ApiIntegrationsGithubRepositoriesRoute
   '/api/integrations/github/save': typeof ApiIntegrationsGithubSaveRoute
   '/api/integrations/github/start': typeof ApiIntegrationsGithubStartRoute
+  '/api/integrations/gmail/callback': typeof ApiIntegrationsGmailCallbackRoute
+  '/api/integrations/gmail/start': typeof ApiIntegrationsGmailStartRoute
+  '/api/integrations/google/callback': typeof ApiIntegrationsGoogleCallbackRoute
+  '/api/integrations/google/start': typeof ApiIntegrationsGoogleStartRoute
   '/api/integrations/jira/callback': typeof ApiIntegrationsJiraCallbackRoute
   '/api/integrations/jira/issues': typeof ApiIntegrationsJiraIssuesRoute
   '/api/integrations/jira/start': typeof ApiIntegrationsJiraStartRoute
@@ -526,6 +570,7 @@ export interface FileRoutesByTo {
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
+  '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
   '/api/team/workspaces/$workspaceId/repositories': typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
   '/api/team/workspaces/$workspaceId/snapshot': typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
@@ -578,6 +623,10 @@ export interface FileRoutesById {
   '/api/integrations/github/repositories': typeof ApiIntegrationsGithubRepositoriesRoute
   '/api/integrations/github/save': typeof ApiIntegrationsGithubSaveRoute
   '/api/integrations/github/start': typeof ApiIntegrationsGithubStartRoute
+  '/api/integrations/gmail/callback': typeof ApiIntegrationsGmailCallbackRoute
+  '/api/integrations/gmail/start': typeof ApiIntegrationsGmailStartRoute
+  '/api/integrations/google/callback': typeof ApiIntegrationsGoogleCallbackRoute
+  '/api/integrations/google/start': typeof ApiIntegrationsGoogleStartRoute
   '/api/integrations/jira/callback': typeof ApiIntegrationsJiraCallbackRoute
   '/api/integrations/jira/issues': typeof ApiIntegrationsJiraIssuesRoute
   '/api/integrations/jira/start': typeof ApiIntegrationsJiraStartRoute
@@ -590,6 +639,7 @@ export interface FileRoutesById {
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
+  '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
   '/api/team/workspaces/$workspaceId/repositories': typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
   '/api/team/workspaces/$workspaceId/snapshot': typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
@@ -643,6 +693,10 @@ export interface FileRouteTypes {
     | '/api/integrations/github/repositories'
     | '/api/integrations/github/save'
     | '/api/integrations/github/start'
+    | '/api/integrations/gmail/callback'
+    | '/api/integrations/gmail/start'
+    | '/api/integrations/google/callback'
+    | '/api/integrations/google/start'
     | '/api/integrations/jira/callback'
     | '/api/integrations/jira/issues'
     | '/api/integrations/jira/start'
@@ -655,6 +709,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/context'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
     | '/api/team/workspaces/$workspaceId/drafts'
+    | '/api/team/workspaces/$workspaceId/gmail'
     | '/api/team/workspaces/$workspaceId/issues'
     | '/api/team/workspaces/$workspaceId/repositories'
     | '/api/team/workspaces/$workspaceId/snapshot'
@@ -705,6 +760,10 @@ export interface FileRouteTypes {
     | '/api/integrations/github/repositories'
     | '/api/integrations/github/save'
     | '/api/integrations/github/start'
+    | '/api/integrations/gmail/callback'
+    | '/api/integrations/gmail/start'
+    | '/api/integrations/google/callback'
+    | '/api/integrations/google/start'
     | '/api/integrations/jira/callback'
     | '/api/integrations/jira/issues'
     | '/api/integrations/jira/start'
@@ -717,6 +776,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/context'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
     | '/api/team/workspaces/$workspaceId/drafts'
+    | '/api/team/workspaces/$workspaceId/gmail'
     | '/api/team/workspaces/$workspaceId/issues'
     | '/api/team/workspaces/$workspaceId/repositories'
     | '/api/team/workspaces/$workspaceId/snapshot'
@@ -768,6 +828,10 @@ export interface FileRouteTypes {
     | '/api/integrations/github/repositories'
     | '/api/integrations/github/save'
     | '/api/integrations/github/start'
+    | '/api/integrations/gmail/callback'
+    | '/api/integrations/gmail/start'
+    | '/api/integrations/google/callback'
+    | '/api/integrations/google/start'
     | '/api/integrations/jira/callback'
     | '/api/integrations/jira/issues'
     | '/api/integrations/jira/start'
@@ -780,6 +844,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/context'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
     | '/api/team/workspaces/$workspaceId/drafts'
+    | '/api/team/workspaces/$workspaceId/gmail'
     | '/api/team/workspaces/$workspaceId/issues'
     | '/api/team/workspaces/$workspaceId/repositories'
     | '/api/team/workspaces/$workspaceId/snapshot'
@@ -829,6 +894,10 @@ export interface RootRouteChildren {
   ApiIntegrationsGithubRepositoriesRoute: typeof ApiIntegrationsGithubRepositoriesRoute
   ApiIntegrationsGithubSaveRoute: typeof ApiIntegrationsGithubSaveRoute
   ApiIntegrationsGithubStartRoute: typeof ApiIntegrationsGithubStartRoute
+  ApiIntegrationsGmailCallbackRoute: typeof ApiIntegrationsGmailCallbackRoute
+  ApiIntegrationsGmailStartRoute: typeof ApiIntegrationsGmailStartRoute
+  ApiIntegrationsGoogleCallbackRoute: typeof ApiIntegrationsGoogleCallbackRoute
+  ApiIntegrationsGoogleStartRoute: typeof ApiIntegrationsGoogleStartRoute
   ApiIntegrationsJiraCallbackRoute: typeof ApiIntegrationsJiraCallbackRoute
   ApiIntegrationsJiraIssuesRoute: typeof ApiIntegrationsJiraIssuesRoute
   ApiIntegrationsJiraStartRoute: typeof ApiIntegrationsJiraStartRoute
@@ -1149,6 +1218,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIntegrationsGithubStartRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/integrations/gmail/callback': {
+      id: '/api/integrations/gmail/callback'
+      path: '/api/integrations/gmail/callback'
+      fullPath: '/api/integrations/gmail/callback'
+      preLoaderRoute: typeof ApiIntegrationsGmailCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/integrations/gmail/start': {
+      id: '/api/integrations/gmail/start'
+      path: '/api/integrations/gmail/start'
+      fullPath: '/api/integrations/gmail/start'
+      preLoaderRoute: typeof ApiIntegrationsGmailStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/integrations/google/callback': {
+      id: '/api/integrations/google/callback'
+      path: '/api/integrations/google/callback'
+      fullPath: '/api/integrations/google/callback'
+      preLoaderRoute: typeof ApiIntegrationsGoogleCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/integrations/google/start': {
+      id: '/api/integrations/google/start'
+      path: '/api/integrations/google/start'
+      fullPath: '/api/integrations/google/start'
+      preLoaderRoute: typeof ApiIntegrationsGoogleStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/integrations/jira/callback': {
       id: '/api/integrations/jira/callback'
       path: '/api/integrations/jira/callback'
@@ -1233,6 +1330,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteImport
       parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
     }
+    '/api/team/workspaces/$workspaceId/gmail': {
+      id: '/api/team/workspaces/$workspaceId/gmail'
+      path: '/gmail'
+      fullPath: '/api/team/workspaces/$workspaceId/gmail'
+      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdGmailRouteImport
+      parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
+    }
     '/api/team/workspaces/$workspaceId/issues': {
       id: '/api/team/workspaces/$workspaceId/issues'
       path: '/issues'
@@ -1314,6 +1418,7 @@ interface ApiTeamWorkspacesWorkspaceIdRouteChildren {
   ApiTeamWorkspacesWorkspaceIdContextRoute: typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute: typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
   ApiTeamWorkspacesWorkspaceIdDraftsRoute: typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
+  ApiTeamWorkspacesWorkspaceIdGmailRoute: typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
   ApiTeamWorkspacesWorkspaceIdIssuesRoute: typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
   ApiTeamWorkspacesWorkspaceIdRepositoriesRoute: typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
   ApiTeamWorkspacesWorkspaceIdSnapshotRoute: typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
@@ -1328,6 +1433,8 @@ const ApiTeamWorkspacesWorkspaceIdRouteChildren: ApiTeamWorkspacesWorkspaceIdRou
       ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute,
     ApiTeamWorkspacesWorkspaceIdDraftsRoute:
       ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren,
+    ApiTeamWorkspacesWorkspaceIdGmailRoute:
+      ApiTeamWorkspacesWorkspaceIdGmailRoute,
     ApiTeamWorkspacesWorkspaceIdIssuesRoute:
       ApiTeamWorkspacesWorkspaceIdIssuesRoute,
     ApiTeamWorkspacesWorkspaceIdRepositoriesRoute:
@@ -1402,6 +1509,10 @@ const rootRouteChildren: RootRouteChildren = {
     ApiIntegrationsGithubRepositoriesRoute,
   ApiIntegrationsGithubSaveRoute: ApiIntegrationsGithubSaveRoute,
   ApiIntegrationsGithubStartRoute: ApiIntegrationsGithubStartRoute,
+  ApiIntegrationsGmailCallbackRoute: ApiIntegrationsGmailCallbackRoute,
+  ApiIntegrationsGmailStartRoute: ApiIntegrationsGmailStartRoute,
+  ApiIntegrationsGoogleCallbackRoute: ApiIntegrationsGoogleCallbackRoute,
+  ApiIntegrationsGoogleStartRoute: ApiIntegrationsGoogleStartRoute,
   ApiIntegrationsJiraCallbackRoute: ApiIntegrationsJiraCallbackRoute,
   ApiIntegrationsJiraIssuesRoute: ApiIntegrationsJiraIssuesRoute,
   ApiIntegrationsJiraStartRoute: ApiIntegrationsJiraStartRoute,

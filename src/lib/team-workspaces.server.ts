@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { githubUser, json, requireGithubToken } from "@/lib/integrations/github";
+import { googleIdentity } from "@/lib/integrations/google.server";
 import {
   isTeamRole,
   TEAM_ROLE_LABELS,
@@ -48,13 +49,30 @@ export function apiError(error: unknown) {
 }
 
 export async function getTeamIdentity(request: Request) {
-  const token = requireGithubToken(request);
-  const user = await githubUser(token);
-  return {
-    token,
-    github: user,
-    identity: { id: String(user.id), login: user.login } satisfies TeamIdentity,
-  };
+  const githubToken = (() => {
+    try {
+      return requireGithubToken(request);
+    } catch {
+      return null;
+    }
+  })();
+  if (githubToken) {
+    const user = await githubUser(githubToken);
+    return {
+      token: githubToken,
+      github: user,
+      identity: { id: String(user.id), login: user.login } satisfies TeamIdentity,
+    };
+  }
+  // Google identities are namespaced so they coexist with numeric GitHub ids
+  // in the existing text identity columns.
+  const google = await googleIdentity(request);
+  if (!google)
+    throw new Response(JSON.stringify({ error: "Connect GitHub or Google first." }), {
+      status: 401,
+      headers: { "content-type": "application/json" },
+    });
+  return { token: google.token, github: null, identity: google.identity satisfies TeamIdentity };
 }
 
 export function assertSameOrigin(request: Request) {
