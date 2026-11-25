@@ -20,7 +20,7 @@ export type CoworkAgentProfile = {
  */
 export const COWORK_MAX_AGENTS = Number.MAX_SAFE_INTEGER;
 export const COWORK_MAX_TASK_CHARS = 1400;
-export const COWORK_MAX_CONTEXT_CHARS = 36_000;
+export const COWORK_MAX_CONTEXT_CHARS = 90_000;
 
 /** How many provider calls Co Work allows in flight at once. */
 export const COWORK_AGENT_CONCURRENCY = 6;
@@ -211,8 +211,16 @@ export function validateTeamCoworkRequest(input: unknown): TeamValidationResult 
   const question = cleanText(input["question"], 4000);
   if (!question) return { ok: false, error: "Write a task for the agents first." };
   const rawRepositories = input["repositoryNames"];
-  if (!Array.isArray(rawRepositories) || rawRepositories.length < 1 || rawRepositories.length > 20)
-    return { ok: false, error: "Choose between 1 and 20 shared repositories for this run." };
+  const MAX_TEAM_COWORK_REPOSITORIES = 100;
+  if (
+    !Array.isArray(rawRepositories) ||
+    rawRepositories.length < 1 ||
+    rawRepositories.length > MAX_TEAM_COWORK_REPOSITORIES
+  )
+    return {
+      ok: false,
+      error: `Choose between 1 and ${MAX_TEAM_COWORK_REPOSITORIES} shared repositories for this run.`,
+    };
   const repositoryNames: string[] = [];
   for (const value of rawRepositories) {
     const name = cleanText(value, 220);

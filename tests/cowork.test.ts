@@ -238,19 +238,19 @@ describe("Co Work request limits", () => {
     expect(isSafeCoworkSourcePath("src/secrets.ts")).toBe(false);
   });
 
-  test("accepts 20 unique repositories and rejects more or duplicated repositories", () => {
-    const repositoryNames = Array.from({ length: 20 }, (_, index) => `octo/repo-${index}`);
+  test("accepts 100 unique repositories and rejects more or duplicated repositories", () => {
+    const repositoryNames = Array.from({ length: 100 }, (_, index) => `octo/repo-${index}`);
     const result = validateTeamCoworkRequest({
       question: "Find API contracts shared across these repositories",
       repositoryNames,
       agents: DEFAULT_COWORK_AGENTS,
     });
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.value.repositoryNames).toHaveLength(20);
+    if (result.ok) expect(result.value.repositoryNames).toHaveLength(100);
     expect(
       validateTeamCoworkRequest({
         question: "Review this workspace",
-        repositoryNames: [...repositoryNames, "octo/repo-20"],
+        repositoryNames: [...repositoryNames, "octo/repo-100"],
         agents: DEFAULT_COWORK_AGENTS,
       }).ok,
     ).toBe(false);

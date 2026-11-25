@@ -41,7 +41,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts")
             )
             .eq("workspace_id", params.workspaceId)
             .order("created_at", { ascending: false })
-            .limit(40);
+            .limit(200);
           if (error) throw new Error("Could not load shared code drafts.");
           return json({ drafts: data ?? [] });
         } catch (error) {

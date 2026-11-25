@@ -115,8 +115,8 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/p
           if (!REPOSITORY_NAME.test(repository) || !isSafeCoworkSourcePath(path))
             throw new Error("Choose a safe target file in a linked repository.");
           if (!prompt) throw new Error("Describe the proposed change first.");
-          if (!Array.isArray(rawNames) || rawNames.length < 1 || rawNames.length > 20)
-            throw new Error("Select between 1 and 20 shared repositories for the preview context.");
+          if (!Array.isArray(rawNames) || rawNames.length < 1 || rawNames.length > 100)
+            throw new Error("Select between 1 and 100 shared repositories for the preview context.");
           const repositoryNames = [
             ...new Set(
               rawNames.filter(
@@ -133,7 +133,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/p
             .select("repository_full_name")
             .eq("workspace_id", params.workspaceId)
             .in("repository_full_name", repositoryNames)
-            .limit(20);
+            .limit(100);
           if (
             linkError ||
             new Set((links ?? []).map((item) => item.repository_full_name)).size !==
@@ -179,7 +179,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/p
               "This file appears to contain credential-like data. Choose a safer source file.",
             );
           const before = rawBefore;
-          const context = JSON.stringify(summaries).slice(0, 18_000);
+          const context = JSON.stringify(summaries).slice(0, 40_000);
           const answer = await chatWithUserKey(
             key,
             SYSTEM,

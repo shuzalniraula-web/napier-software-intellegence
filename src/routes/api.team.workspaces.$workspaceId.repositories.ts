@@ -10,7 +10,7 @@ import {
 } from "@/lib/team-workspaces.server";
 import { teamCapabilities } from "@/lib/team-roles";
 
-const MAX_REPOSITORIES = 100;
+const MAX_REPOSITORIES = 1000;
 const REPOSITORY_NAME = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 
 export const Route = createFileRoute("/api/team/workspaces/$workspaceId/repositories")({
@@ -38,7 +38,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/reposito
         try {
           const { token, github, identity } = await getTeamIdentity(request);
           await requireWorkspaceCapability(params.workspaceId, identity, "canManageRepositories");
-          const body = await readTeamJson<{ repository?: string }>(request);
+          const body = await readTeamJson<{ repository?: string; ingestionId?: string }>(request);
           const fullName = body.repository?.trim() ?? "";
           if (!REPOSITORY_NAME.test(fullName)) throw new Error("Choose a valid GitHub repository.");
           const [owner, repo] = fullName.split("/");
@@ -54,10 +54,26 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/reposito
           if (!alreadyLinked && (linked?.length ?? 0) >= MAX_REPOSITORIES)
             throw new Error(`A workspace can contain up to ${MAX_REPOSITORIES} repositories.`);
 
-          // GitHub itself validates that this contributor's token can read this exact repository.
-          const payload = await ingestGithubRepository(token, owner!, repo!);
-          const ingestionId = await saveIngestion(github, payload);
-          const repository = payload.repository.full_name;
+          // Preferred path: the browser mapped the archive, so the Worker only
+          // validates and links the resulting ingestion (no CPU-heavy parsing).
+          let ingestionId = body.ingestionId?.trim() ?? "";
+          let repository = fullName;
+          if (ingestionId) {
+            const { data: saved, error: savedError } = await supabaseAdmin
+              .from("repository_ingestions")
+              .select("id, repository_full_name")
+              .eq("id", ingestionId)
+              .eq("provider", "github")
+              .eq("provider_user_id", String(identity.id))
+              .maybeSingle();
+            if (savedError || !saved || saved.repository_full_name !== fullName)
+              throw new Error("That analysis is not in your account. Map the repository again.");
+          } else {
+            // Legacy fallback for clients that still call the server pipeline.
+            const payload = await ingestGithubRepository(token, owner!, repo!);
+            ingestionId = await saveIngestion(github, payload);
+            repository = payload.repository.full_name;
+          }
           const { error: linkError } = await supabaseAdmin
             .from("team_workspace_repositories")
             .upsert(
@@ -72,7 +88,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/reposito
               { onConflict: "workspace_id,repository_full_name" },
             );
           if (linkError?.code === "23514")
-            throw new Error("A workspace can contain up to 100 repositories.");
+            throw new Error("A workspace can contain up to 1000 repositories.");
           if (linkError)
             throw new Error("Repository was analyzed but could not be shared to the workspace.");
           return json({ repository, contributor: identity.login, ingestionId }, { status: 201 });

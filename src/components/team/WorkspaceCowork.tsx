@@ -102,7 +102,7 @@ export function WorkspaceCowork({
   }, [profiles, profilesLoaded]);
   useEffect(() => {
     const repositoryNames = repositorySignature ? repositorySignature.split("\n") : [];
-    setSelectedRepos(new Set(repositoryNames.slice(0, 20)));
+    setSelectedRepos(new Set(repositoryNames));
   }, [workspaceId, repositorySignature]);
   useEffect(() => {
     let live = true;
@@ -256,10 +256,10 @@ export function WorkspaceCowork({
             <div>
               <p className="text-sm font-medium">Repositories for this run</p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
-                Select up to 20. The full workspace remains available in Graph and Issues.
+                Select every workspace repository (up to 100) for a company-wide reading.
               </p>
             </div>
-            <span className="text-xs text-muted-foreground">{selectedRepos.size} / 20</span>
+            <span className="text-xs text-muted-foreground">{selectedRepos.size} / 100</span>
           </div>
           {repositories.length ? (
             <div className="mt-3 grid max-h-52 gap-1 overflow-y-auto sm:grid-cols-2">
@@ -273,13 +273,13 @@ export function WorkspaceCowork({
                     <input
                       type="checkbox"
                       checked={checked}
-                      disabled={!checked && selectedRepos.size >= 20}
+                      disabled={!checked && selectedRepos.size >= 100}
                       onChange={() =>
                         setSelectedRepos((current) => {
                           const next = new Set(current);
                           if (next.has(repo.repository_full_name))
                             next.delete(repo.repository_full_name);
-                          else if (next.size < 20) next.add(repo.repository_full_name);
+                          else if (next.size < 100) next.add(repo.repository_full_name);
                           return next;
                         })
                       }

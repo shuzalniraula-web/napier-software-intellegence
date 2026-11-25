@@ -22,6 +22,7 @@ import {
   teamCapabilities,
   type TeamRole,
 } from "@/lib/team-roles";
+import { mapRepositoryInBrowser } from "@/lib/browser-ingest";
 
 type Workspace = {
   id: string;
@@ -206,8 +207,8 @@ function TeamWorkspacePage() {
         !shared.has(repo.full_name.toLowerCase()),
     );
   }, [availableRepos, search, sharedRepos]);
-  const visibleRepos = filteredRepos.slice(0, 100);
-  const remainingSlots = Math.max(0, 100 - sharedRepos.length);
+  const visibleRepos = filteredRepos.slice(0, 1000);
+  const remainingSlots = Math.max(0, 1000 - sharedRepos.length);
   const actualCapabilities = active ? teamCapabilities(active.role) : null;
   const activeCapabilities = teamCapabilities(active?.role ?? "member");
 
@@ -311,13 +312,19 @@ function TeamWorkspacePage() {
     let completed = 0;
     const failures: string[] = [];
     for (const fullName of queue) {
-      setShareProgress(`Analyzing ${completed + 1} of ${queue.length}: ${fullName}`);
+      setShareProgress(`Mapping ${completed + 1} of ${queue.length} in your browser: ${fullName}`);
       try {
+        const [owner, name] = fullName.split("/");
+        if (!owner || !name) throw new Error("Invalid repository name.");
+        const mapped = await mapRepositoryInBrowser(owner, name, (stage) => {
+          if (stage === "extract" || stage === "analyze")
+            setShareProgress(`${stage === "extract" ? "Reading" : "Analyzing"} ${fullName} in your browser…`);
+        });
         await readResponse(
           await fetch(`/api/team/workspaces/${active.id}/repositories`, {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ repository: fullName }),
+            body: JSON.stringify({ repository: fullName, ingestionId: mapped.ingestionId }),
           }),
         );
       } catch (cause) {
@@ -598,7 +605,7 @@ function TeamWorkspacePage() {
                           <h2 className="mt-1 text-xl font-semibold">{active.name}</h2>
                           <p className="mt-1 text-xs text-muted-foreground">
                             {members.length} {members.length === 1 ? "member" : "members"} ·{" "}
-                            {sharedRepos.length} / 100 repositories
+                            {sharedRepos.length} / 1000 repositories
                           </p>
                         </div>
                         {managementRoute && (
@@ -782,7 +789,7 @@ function TeamWorkspacePage() {
                           </p>
                         </div>
                         <span className="text-xs text-muted-foreground">
-                          {sharedRepos.length} / 100 added
+                          {sharedRepos.length} / 1000 added
                         </span>
                       </div>
                       {githubManageUrl && (
@@ -877,7 +884,7 @@ function TeamWorkspacePage() {
                                 <button
                                   onClick={() => void shareSelected()}
                                   disabled={
-                                    !selectedRepos.size || sharing || sharedRepos.length >= 100
+                                    !selectedRepos.size || sharing || sharedRepos.length >= 1000
                                   }
                                   className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                                 >

@@ -126,6 +126,11 @@ function summarize(row: ContextRow) {
   };
 }
 
+/** Gives every connected repository a fair share of the shared context budget. */
+function perRepoBudget(total: number, count: number) {
+  return Math.max(200, Math.floor(total / Math.max(1, count)));
+}
+
 function evidenceForPillars(
   summaries: ReturnType<typeof summarize>[],
   issues: Record<string, unknown>[],
@@ -138,13 +143,19 @@ function evidenceForPillars(
           .slice(0, 18)
           .map((item) => string(object(item)["path"]))
           .filter(Boolean)
-          .join(", ")}\nStats: ${JSON.stringify(repo.stats ?? {})}`,
+          .join(", ")}\nStats: ${JSON.stringify(repo.stats ?? {})}`.slice(
+          0,
+          perRepoBudget(30_000, summaries.length),
+        ),
     )
     .join("\n\n");
   const architecture = summaries
     .map(
       (repo) =>
-        `${repo.name}\nPackages: ${compactList(repo.packages)}\nServices: ${repo.services.map((item) => `${item.name} (${item.type})`).join(", ")}\nResources: ${repo.resources.map((item) => `${item.service ? `${item.service}:` : ""}${item.name} [${item.kind}]`).join(", ")}\nDependency cycles: ${JSON.stringify(repo.cycles).slice(0, 800)}`,
+        `${repo.name}\nPackages: ${compactList(repo.packages)}\nServices: ${repo.services.map((item) => `${item.name} (${item.type})`).join(", ")}\nResources: ${repo.resources.map((item) => `${item.service ? `${item.service}:` : ""}${item.name} [${item.kind}]`).join(", ")}\nDependency cycles: ${JSON.stringify(repo.cycles).slice(0, 800)}`.slice(
+          0,
+          perRepoBudget(20_000, summaries.length),
+        ),
     )
     .join("\n\n");
   const selectedNames = new Set(summaries.map((repo) => repo.name));
@@ -154,7 +165,7 @@ function evidenceForPillars(
   const impact = relevantIssues
     .map(
       (issue) =>
-        `${issue["repository_full_name"]} #${issue["issue_number"]} (${issue["state"]}) ${issue["title"]}: ${string(issue["body"]).slice(0, 450)}`,
+        `${issue["repository_full_name"]} #${issue["issue_number"]} (${issue["state"]}) ${issue["title"]}: ${string(issue["body"]).slice(0, Math.max(120, perRepoBudget(18_000, relevantIssues.length)))}`,
     )
     .join("\n");
   const history = summaries
@@ -170,7 +181,7 @@ function evidenceForPillars(
             const p = object(item);
             return `#${p["number"]} ${string(p["title"])} (${string(p["state"])})`;
           })
-          .join(" | ")}`,
+          .join(" | ")}`.slice(0, perRepoBudget(16_000, summaries.length)),
     )
     .join("\n\n");
   const memory = priorRuns
@@ -184,19 +195,19 @@ function evidenceForPillars(
   return {
     code_analysis: (
       code || "No saved file analysis is available for the selected repositories."
-    ).slice(0, 12_000),
+    ).slice(0, 30_000),
     architecture: (
       architecture || "No saved architecture analysis is available for the selected repositories."
-    ).slice(0, 7_000),
+    ).slice(0, 20_000),
     impact: (
       impact || "No recent issue evidence was available in the selected repository snapshots."
-    ).slice(0, 7_000),
+    ).slice(0, 18_000),
     history: (
       history || "No recent commit or pull request history was available in the selected snapshots."
-    ).slice(0, 6_000),
+    ).slice(0, 16_000),
     memory: (
       memory || "No earlier shared Co Work findings are available for these repositories."
-    ).slice(0, 3_000),
+    ).slice(0, 6_000),
   };
 }
 
@@ -263,7 +274,7 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
             .select("repository_full_name, ingestion_id")
             .eq("workspace_id", workspaceId)
             .in("repository_full_name", input.repositoryNames)
-            .limit(20);
+            .limit(100);
           if (linkError) throw new Error("Could not check shared repository access.");
           const linkedNames = new Set((links ?? []).map((row) => row.repository_full_name));
           if (input.repositoryNames.some((name) => !linkedNames.has(name)))

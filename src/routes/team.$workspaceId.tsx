@@ -20,6 +20,7 @@ import { WorkspaceVirtualCoding } from "@/components/team/WorkspaceVirtualCoding
 import {
   getTeamPerspective,
   normalizeTeamPerspectiveId,
+  perspectiveForRole,
   TEAM_PERSPECTIVES,
   type TeamPerspectiveId,
 } from "@/lib/team-perspectives";
@@ -99,6 +100,13 @@ function TeamWorkspaceDashboardPage() {
       setWorkspace(detail.workspace);
       setMembers(detail.members);
       setRepositories(repositoryResult.repositories);
+      let stored: string | null = null;
+      try {
+        stored = localStorage.getItem(`nykst.team.perspective.v1:${workspaceId}`);
+      } catch {
+        /* browser storage may be disabled */
+      }
+      if (!stored) setPerspectiveId(perspectiveForRole(detail.workspace.role));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load this company workspace.");
     } finally {
@@ -376,6 +384,7 @@ function TeamWorkspaceDashboardPage() {
                     workspaceId={workspaceId}
                     workspaceName={workspace.name}
                     repositories={repositories}
+                    members={members}
                     perspective={perspective}
                   />
                 )}

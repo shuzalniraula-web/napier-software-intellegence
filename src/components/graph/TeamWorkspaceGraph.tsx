@@ -15,6 +15,14 @@ type WorkspaceRepo = {
   added_at: string;
   updated_at: string;
 };
+type WorkspaceMember = {
+  github_user_id: string;
+  github_login: string;
+  role: string;
+  team_name?: string | null;
+  technical_lead?: boolean;
+  joined_at?: string;
+};
 type View = "repo" | "system";
 type WorkspaceContextRow = {
   repository_full_name: string;
@@ -57,11 +65,13 @@ export function TeamWorkspaceGraph({
   workspaceId,
   workspaceName,
   repositories,
+  members = [],
   perspective,
 }: {
   workspaceId: string;
   workspaceName: string;
   repositories: WorkspaceRepo[];
+  members?: WorkspaceMember[];
   perspective: TeamPerspective;
 }) {
   const [view, setView] = useState<View>(perspective.graphView);
@@ -172,6 +182,37 @@ export function TeamWorkspaceGraph({
       .sort((a, b) => a.repository_full_name.localeCompare(b.repository_full_name));
     const repoNodes = sortedRepos.map(makeRepoNode);
     const totalFeatureCount = repoNodes.reduce((total, node) => total + childrenOf(node).length, 0);
+    const memberNodes: GraphNode[] = members.map((member) => {
+      const owned = repositories.filter(
+        (repo) => repo.contributor_github_user_id === member.github_user_id,
+      );
+      return {
+        id: `workspace:${workspaceId}:member:${encodeURIComponent(member.github_user_id)}`,
+        kind: "capability",
+        label: `@${member.github_login}`,
+        summary: `${member.role.replace(/_/g, " ")}${member.team_name ? ` · ${member.team_name}` : ""}${member.technical_lead ? " · technical lead" : ""} · ${owned.length} connected ${owned.length === 1 ? "repository" : "repositories"}`,
+        owners: [`@${member.github_login}`],
+        dependencies: owned.map((repo) => repo.repository_full_name),
+        dependents: [],
+        blast: { ...emptyBlast, services: owned.length, teams: member.team_name ? 1 : 0 },
+        ...(owned[0] ? { repo: owned[0].repository_full_name } : {}),
+        expandable: false,
+      };
+    });
+    const peopleGroup: GraphNode | null = memberNodes.length
+      ? {
+          id: `workspace:${workspaceId}:people`,
+          kind: "domain",
+          label: "People & ownership",
+          summary: `${memberNodes.length} member${memberNodes.length === 1 ? "" : "s"} connecting their work into this system.`,
+          owners: [],
+          dependencies: [],
+          dependents: [],
+          blast: { ...emptyBlast, teams: memberNodes.length },
+          expandable: true,
+          children: memberNodes,
+        }
+      : null;
     const grouping = new Map<string, WorkspaceRepo[]>();
     for (const repo of repositories) {
       const key = repo.repository_full_name.split("/")[0] || "GitHub";
@@ -311,7 +352,7 @@ export function TeamWorkspaceGraph({
           children: sharedResources,
         }
       : null;
-    const systemChildren = [components, serviceGroup, resourceGroup].filter(
+    const systemChildren = [components, serviceGroup, resourceGroup, peopleGroup].filter(
       (node): node is GraphNode => Boolean(node),
     );
     return {
@@ -320,16 +361,19 @@ export function TeamWorkspaceGraph({
       label: view === "system" ? `${workspaceName} system` : workspaceName,
       summary:
         view === "system"
-          ? `${repositories.length} repositories · ${contextRows.length} analyzed snapshots · ${sharedServices.length + sharedResources.length} evidence-backed shared connections.`
-          : `${repositories.length} shared ${repositories.length === 1 ? "repository" : "repositories"} grouped by GitHub owner.`,
+          ? `${repositories.length} repositories · ${members.length} people · ${contextRows.length} analyzed snapshots · ${sharedServices.length + sharedResources.length} evidence-backed shared connections.`
+          : `${repositories.length} shared ${repositories.length === 1 ? "repository" : "repositories"} · ${members.length} people grouped by GitHub owner.`,
       owners: [],
       dependencies: [],
       dependents: [],
-      blast: { ...emptyBlast, services: repositories.length, modules: totalFeatureCount },
+      blast: { ...emptyBlast, services: repositories.length, teams: members.length, modules: totalFeatureCount },
       expandable: true,
-      children: view === "system" ? systemChildren : ownerGroups,
+      children:
+        view === "system"
+          ? [...systemChildren]
+          : [...ownerGroups, ...(peopleGroup ? [peopleGroup] : [])],
     };
-  }, [contextRows, repositories, view, workspaceId, workspaceName]);
+  }, [contextRows, repositories, members, view, workspaceId, workspaceName]);
 
   const graphRoot = detailRoot ?? portfolioRoot;
   const center = path.at(-1) ?? graphRoot;

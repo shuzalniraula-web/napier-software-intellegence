@@ -93,7 +93,7 @@ export function WorkspaceVirtualCoding({
   useEffect(() => {
     const names = availableSignature ? availableSignature.split("\n") : [];
     setTargetRepo(names[0] ?? "");
-    setRepositoryNames(new Set(names.slice(0, 20)));
+    setRepositoryNames(new Set(names));
     setPreview(null);
     setSelectedDraft(null);
   }, [workspaceId, availableSignature]);
@@ -155,7 +155,7 @@ export function WorkspaceVirtualCoding({
     setRepositoryNames((current) => {
       const next = new Set(current);
       if (next.has(name)) next.delete(name);
-      else if (next.size < 20) next.add(name);
+      else if (next.size < 100) next.add(name);
       return next;
     });
   }
@@ -336,7 +336,7 @@ export function WorkspaceVirtualCoding({
           </div>
           <details className="rounded-xl border border-border bg-background/40">
             <summary className="cursor-pointer px-3.5 py-3 text-xs font-medium">
-              Use up to 20 shared repositories as context ({repositoryNames.size} selected)
+              Use the whole workspace as context ({repositoryNames.size} selected)
             </summary>
             <div className="grid max-h-48 gap-1 overflow-y-auto border-t border-border p-2 sm:grid-cols-2">
               {available.map((repo) => (
@@ -348,7 +348,7 @@ export function WorkspaceVirtualCoding({
                     type="checkbox"
                     checked={repositoryNames.has(repo.repository_full_name)}
                     disabled={
-                      !repositoryNames.has(repo.repository_full_name) && repositoryNames.size >= 20
+                      !repositoryNames.has(repo.repository_full_name) && repositoryNames.size >= 100
                     }
                     onChange={() => toggleRepository(repo.repository_full_name)}
                     className="accent-primary"
