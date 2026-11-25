@@ -75,8 +75,7 @@ export function verifyGoogleState(state: string) {
 }
 
 export function googleRedirectUri(request: Request, path: string) {
-  const configuredUri = process.env["GOOGLE_REDIRECT_URI"]?.trim();
-  if (configuredUri && path.endsWith("/callback")) return configuredUri;
+  // Derived per callback so Google sign-in and Gmail never share a redirect URI.
   return new URL(path, request.url).toString();
 }
 

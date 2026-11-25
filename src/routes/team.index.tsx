@@ -9,6 +9,7 @@ import {
   ExternalLink,
   GitBranch,
   LoaderCircle,
+  Layers3,
   Mail,
   Plus,
   Search,
@@ -66,6 +67,76 @@ async function readResponse<T>(response: Response): Promise<T> {
 }
 
 export const Route = createFileRoute("/team/")({ component: TeamWorkspacePage });
+
+function CompanyMapVisual() {
+  const nodes = [
+    { x: 86, y: 66, label: "CEO", color: "var(--primary)" },
+    { x: 424, y: 66, label: "CTO", color: "var(--node-capability)" },
+    { x: 70, y: 258, label: "Architect", color: "var(--node-service)" },
+    { x: 446, y: 258, label: "Engineer", color: "var(--node-module)" },
+    { x: 148, y: 168, label: "acme/api", color: "var(--node-file)" },
+    { x: 372, y: 168, label: "acme/web", color: "var(--node-file)" },
+  ];
+  return (
+    <div className="relative mx-auto w-full max-w-lg">
+      <svg
+        viewBox="0 0 520 340"
+        className="w-full drop-shadow-[0_25px_60px_rgba(0,0,0,0.45)]"
+        role="img"
+        aria-label="One company graph connecting roles and repositories"
+      >
+        <circle cx="260" cy="170" r="92" fill="var(--primary)" fillOpacity="0.05" />
+        <circle
+          cx="260"
+          cy="170"
+          r="72"
+          fill="none"
+          stroke="var(--primary)"
+          strokeOpacity="0.35"
+          className="animate-halo"
+        />
+        {nodes.map((node) => (
+          <g key={node.label}>
+            <line
+              x1="260"
+              y1="170"
+              x2={node.x}
+              y2={node.y}
+              stroke="var(--primary)"
+              strokeOpacity="0.28"
+              strokeWidth="1"
+              className="edge-flow"
+            />
+            <circle cx={node.x} cy={node.y} r="9" fill={node.color} fillOpacity="0.18" />
+            <circle cx={node.x} cy={node.y} r="3.5" fill={node.color} />
+            <text
+              x={node.x}
+              y={node.y + 24}
+              textAnchor="middle"
+              className="fill-muted-foreground font-mono"
+              fontSize="11"
+            >
+              {node.label}
+            </text>
+          </g>
+        ))}
+        <circle cx="260" cy="170" r="34" fill="var(--card)" stroke="var(--primary)" strokeWidth="1.5" />
+        <text
+          x="260"
+          y="166"
+          textAnchor="middle"
+          className="fill-foreground font-semibold"
+          fontSize="12"
+        >
+          ONE
+        </text>
+        <text x="260" y="182" textAnchor="middle" className="fill-primary font-mono" fontSize="10">
+          GRAPH
+        </text>
+      </svg>
+    </div>
+  );
+}
 
 function TeamWorkspacePage() {
   const { workspaceId: requestedWorkspaceId } = TeamLayoutRoute.useSearch();
@@ -459,19 +530,77 @@ function TeamWorkspacePage() {
         </div>
       </header>
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6 sm:py-10">
-        <section className="max-w-3xl">
-          <p className="text-xs font-medium uppercase tracking-[0.16em] text-primary">
-            Shared company workspace
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-            {managementRoute ? "Workspace settings" : "Create or join a company workspace"}
-          </h1>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            {managementRoute
-              ? "Manage shared repositories and team roles here, then return to the dedicated company dashboard."
-              : "Create or join a workspace first. Then open its dedicated dashboard to switch company perspectives and explore the shared Graph, Issues, Co Work, and Virtual Coding."}
-          </p>
-        </section>
+        {managementRoute ? (
+          <section className="max-w-3xl">
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-primary">
+              Shared company workspace
+            </p>
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+              Workspace settings
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Manage shared repositories and team roles here, then return to the dedicated company
+              dashboard.
+            </p>
+          </section>
+        ) : (
+          <section className="border-border bg-card/60 animate-rise relative overflow-hidden rounded-3xl border px-5 py-10 shadow-sm sm:px-10 sm:py-14">
+            <div aria-hidden="true" className="bg-grid pointer-events-none absolute inset-0 opacity-30" />
+            <div aria-hidden="true" className="aurora -top-24 -left-24 size-72 bg-primary/10" />
+            <div className="relative grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+              <div>
+                <p className="text-primary text-xs font-semibold tracking-[0.24em] uppercase">
+                  Nykst Team OS
+                </p>
+                <h1 className="text-gradient mt-4 text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl lg:text-6xl">
+                  One company.
+                  <br />
+                  One living graph.
+                </h1>
+                <p className="text-muted-foreground mt-5 max-w-xl text-sm leading-relaxed sm:text-base">
+                  Everyone connects their own work — repositories, services, decisions. Nykst folds
+                  it into one system map that understands the whole company, then adapts to the lens
+                  of every role. This is the operating system for your team.
+                </p>
+                <div className="mt-7 flex flex-wrap gap-3">
+                  {user ? (
+                    workspaces[0] ? (
+                      <Link
+                        to="/team/$workspaceId"
+                        params={{ workspaceId: workspaces[0].id }}
+                        search={{ workspaceId: undefined }}
+                        className="bg-primary text-primary-foreground lift hover:lift-hover inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold"
+                      >
+                        <Layers3 className="size-4" /> Open your workspace
+                      </Link>
+                    ) : null
+                  ) : (
+                    <>
+                      <button
+                        onClick={connectGitHub}
+                        className="bg-primary text-primary-foreground lift hover:lift-hover inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold"
+                      >
+                        <GitBranch className="size-4" /> Connect GitHub
+                      </button>
+                      <button
+                        onClick={connectGoogle}
+                        className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-5 py-3 text-sm font-semibold hover:border-primary/40"
+                      >
+                        <Mail className="size-4" /> Continue with Gmail
+                      </button>
+                    </>
+                  )}
+                </div>
+                <div className="text-muted-foreground mt-7 flex flex-wrap gap-x-6 gap-y-2 text-[11px]">
+                  <span>Unlimited teammates</span>
+                  <span>One shared graph</span>
+                  <span>Role-aware by design</span>
+                </div>
+              </div>
+              <CompanyMapVisual />
+            </div>
+          </section>
+        )}
 
         {error && (
           <div
