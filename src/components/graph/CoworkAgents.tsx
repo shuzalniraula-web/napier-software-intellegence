@@ -714,7 +714,7 @@ export function CoworkAgents({
               <div>
                 <h3 className="text-xs font-semibold">Agents</h3>
                 <p className="text-muted-foreground mt-0.5 text-[10px]">
-                  {profiles.length} agents · add as many as needed
+                  {profiles.length} agents · no limit — add as many as you need
                 </p>
               </div>
               <div className="flex items-center gap-1">

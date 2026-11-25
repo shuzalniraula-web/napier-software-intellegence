@@ -22,20 +22,30 @@ export const COWORK_MAX_AGENTS = Number.MAX_SAFE_INTEGER;
 export const COWORK_MAX_TASK_CHARS = 1400;
 export const COWORK_MAX_CONTEXT_CHARS = 90_000;
 
-/** How many provider calls Co Work allows in flight at once. */
+/**
+ * Baseline parallelism. Large rosters scale up to keep a 1000-agent run
+ * practical; small rosters stay gentle on the user's provider quota.
+ */
 export const COWORK_AGENT_CONCURRENCY = 6;
+export const COWORK_MAX_CONCURRENCY = 32;
+
+export function coworkConcurrency(agentCount: number) {
+  return Math.max(
+    1,
+    Math.min(COWORK_MAX_CONCURRENCY, Math.max(COWORK_AGENT_CONCURRENCY, Math.ceil(agentCount / 8))),
+  );
+}
 
 /** Longest wall-clock budget a single Co Work run may take. */
-export const COWORK_RUN_DEADLINE_CEILING_MS = 300_000;
+export const COWORK_RUN_DEADLINE_CEILING_MS = 1_800_000;
 
 /**
- * A short run finishes quickly; a large roster needs proportionally longer.
- * The budget grows with agent count but is capped, so an unbounded roster can
- * never hold a Worker connection open indefinitely.
+ * Every agent gets its own time budget. There is no magic "four agents"
+ * threshold and no roster cap — a 1000-agent run simply gets a longer budget.
  */
 export function coworkRunDeadlineMs(agentCount: number, baseMs = 90_000) {
-  const extra = Math.max(0, agentCount - 4) * 12_000;
-  return Math.min(COWORK_RUN_DEADLINE_CEILING_MS, baseMs + extra);
+  const perAgentMs = Math.max(0, agentCount) * 6_000;
+  return Math.min(COWORK_RUN_DEADLINE_CEILING_MS, baseMs + perAgentMs);
 }
 
 /**

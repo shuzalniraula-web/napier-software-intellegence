@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { chatWithUserKey, loadUserKey, AiKeyError } from "@/lib/byok.server";
 import { githubContent } from "@/lib/integrations/github";
 import {
-  COWORK_AGENT_CONCURRENCY,
+  coworkConcurrency,
   COWORK_MAX_CONTEXT_CHARS,
   coworkRunDeadlineMs,
   isSafeCoworkSourcePath,
@@ -245,7 +245,7 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
           const { identity, token } = await getTeamIdentity(request);
           userId = identity.id;
           // Agent count is user-driven; the body guard is sized for a large agent roster.
-          const body = await readTeamJson<Record<string, unknown>>(request, 4_000_000);
+          const body = await readTeamJson<Record<string, unknown>>(request, 8_000_000);
           const workspaceId = typeof body["workspaceId"] === "string" ? body["workspaceId"] : "";
           await requireWorkspaceMember(workspaceId, identity);
           const validation = validateTeamCoworkRequest(body);
@@ -473,7 +473,7 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                   // call for every agent at once.
                   await runWithConcurrency(
                     input.agents,
-                    COWORK_AGENT_CONCURRENCY,
+                    coworkConcurrency(input.agents.length),
                     async (agent) => {
                       send({ type: "agent_started", id: agent.id });
                       try {

@@ -2,8 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { buildCoworkContext } from "../src/lib/cowork-context";
 import {
   DEFAULT_COWORK_AGENTS,
+  coworkConcurrency,
   COWORK_AGENT_CONCURRENCY,
   coworkRunDeadlineMs,
+  COWORK_RUN_DEADLINE_CEILING_MS,
   isSafeCoworkSourcePath,
   normalizeCoworkProfiles,
   runWithConcurrency,
@@ -180,11 +182,12 @@ describe("Co Work request limits", () => {
     expect(normalizeCoworkProfiles(many)).toHaveLength(60);
   });
 
-  test("scales the run deadline with agent count and caps it", () => {
-    expect(coworkRunDeadlineMs(1)).toBe(90_000);
-    expect(coworkRunDeadlineMs(44)).toBeGreaterThan(90_000);
-    expect(coworkRunDeadlineMs(444)).toBeLessThanOrEqual(300_000);
-    expect(coworkRunDeadlineMs(100_000)).toBe(300_000);
+  test("scales the run deadline with every agent and caps only at the safety ceiling", () => {
+    expect(coworkRunDeadlineMs(1)).toBe(96_000);
+    expect(coworkRunDeadlineMs(4)).toBe(114_000);
+    expect(coworkRunDeadlineMs(44)).toBeGreaterThan(coworkRunDeadlineMs(4));
+    expect(coworkRunDeadlineMs(444)).toBeGreaterThan(coworkRunDeadlineMs(44));
+    expect(coworkRunDeadlineMs(100_000)).toBe(COWORK_RUN_DEADLINE_CEILING_MS);
   });
 
   test("runs an unbounded roster in bounded waves", async () => {
@@ -270,6 +273,23 @@ describe("Co Work request limits", () => {
     expect(profiles).toHaveLength(1);
     expect(profiles[0]).not.toHaveProperty("apiKey");
     expect(profiles[0]?.task).toBe(DEFAULT_COWORK_AGENTS[0]?.task);
+  });
+
+  test("unlimited rosters: 1000 agents validate, scale concurrency and get a real time budget", () => {
+    const agents = Array.from({ length: 1000 }, (_, index) => ({
+      id: `agent-${index}`,
+      name: `Agent ${index}`,
+      task: "Inspect the selected scope and report evidence.",
+      pillars: ["code_analysis"] as CoworkPillarId[],
+    }));
+    const result = validateCoworkRequest({
+      ...requestBase,
+      agents,
+    });
+    expect(result.ok).toBe(true);
+    expect(coworkConcurrency(agents.length)).toBeGreaterThan(COWORK_AGENT_CONCURRENCY);
+    expect(coworkRunDeadlineMs(agents.length)).toBeGreaterThan(coworkRunDeadlineMs(4));
+    expect(coworkRunDeadlineMs(1)).toBeLessThan(coworkRunDeadlineMs(4));
   });
 });
 

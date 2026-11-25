@@ -3,7 +3,7 @@ import { chatWithUserKey, currentUserId, loadUserKey, AiKeyError } from "@/lib/b
 import { githubContent, githubToken } from "@/lib/integrations/github";
 import { buildCoworkContext } from "@/lib/cowork-context";
 import {
-  COWORK_AGENT_CONCURRENCY,
+  coworkConcurrency,
   COWORK_MAX_CONTEXT_CHARS,
   coworkRunDeadlineMs,
   runWithConcurrency,
@@ -54,7 +54,7 @@ function findGraphNode(root: GraphNode, id: string): GraphNode | null {
 async function readBoundedJson(request: Request): Promise<unknown> {
   // Users choose how many agents to run, so the body guard is sized for a large
   // agent roster (each agent carries only id, name, task and pillars).
-  const maxBytes = 4_000_000;
+  const maxBytes = 8_000_000;
   const declaredLength = Number(request.headers.get("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > maxBytes)
     throw new Error("Co Work request is too large.");
@@ -347,7 +347,7 @@ export const Route = createFileRoute("/api/ai/cowork")({
                   answer?: string;
                   error?: string;
                 }> = [];
-                await runWithConcurrency(input.agents, COWORK_AGENT_CONCURRENCY, async (agent) => {
+                await runWithConcurrency(input.agents, coworkConcurrency(input.agents.length), async (agent) => {
                   send({ type: "agent_started", id: agent.id });
                   try {
                     const answer = await chatWithUserKey(
