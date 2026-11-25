@@ -550,10 +550,13 @@ export function CoworkAgents({
       )}
 
       {run && (
-        <section className="border-border bg-card/70 space-y-3 rounded-xl border p-3">
-          <div className="flex items-start justify-between gap-2">
+        <section className="border-border bg-card/70 animate-rise space-y-3 rounded-xl border p-3 shadow-sm backdrop-blur-sm">
+          <div className="flex items-start justify-between gap-2 border-b border-border/60 pb-2.5">
             <div className="min-w-0">
-              <p className="text-primary text-[10px] font-mono uppercase tracking-[0.2em]">
+              <p className="text-primary flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.2em]">
+                <span
+                  className={`size-1.5 rounded-full ${run.status === "running" ? "bg-primary animate-pulse" : "bg-muted-foreground/50"}`}
+                />
                 Run {runCount} · {run.status === "running" ? "in progress" : run.status}
               </p>
               <p className="mt-1 break-words text-xs font-medium">{run.question}</p>
@@ -562,7 +565,7 @@ export function CoworkAgents({
               <button
                 type="button"
                 onClick={cancel}
-                className="text-muted-foreground hover:text-foreground shrink-0 rounded-md border border-border px-2 py-1 text-[10px]"
+                className="text-muted-foreground hover:text-foreground hover:bg-surface-2 min-h-7 shrink-0 rounded-md border border-border px-2 py-1 text-[10px] transition-colors"
               >
                 Stop
               </button>
@@ -583,10 +586,15 @@ export function CoworkAgents({
             </p>
           )}
           <div className="space-y-2">
-            {run.agents.map((agent) => (
+            {run.agents.map((agent, index) => (
               <article
                 key={agent.id}
-                className="border-border bg-surface min-w-0 rounded-lg border p-2.5"
+                style={{ animationDelay: `${Math.min(index * 70, 420)}ms` }}
+                className={`animate-rise border-border min-w-0 rounded-lg border p-2.5 transition-[border-color,box-shadow,background-color] duration-200 ${
+                  agent.status === "running"
+                    ? "bg-primary/5 border-primary/30 shadow-[0_0_0_1px_color-mix(in_oklab,var(--primary)_18%,transparent)]"
+                    : "bg-surface"
+                }`}
               >
                 <div className="flex items-center gap-2">
                   {agent.status === "running" ? (
@@ -617,7 +625,7 @@ export function CoworkAgents({
             ))}
           </div>
           {run.synthesisStatus !== "skipped" && (
-            <article className="border-primary/30 bg-primary/5 min-w-0 rounded-lg border p-2.5">
+            <article className="border-primary/30 bg-primary/5 animate-rise min-w-0 rounded-lg border p-2.5 shadow-sm">
               <div className="flex items-center gap-2">
                 {run.synthesisStatus === "running" ? (
                   <Loader2 className="text-primary size-3.5 animate-spin" />
@@ -666,7 +674,7 @@ export function CoworkAgents({
               type="button"
               key={suggestion}
               onClick={() => setQuestion(suggestion)}
-              className="border-border bg-surface hover:bg-surface-2 rounded-full border px-2.5 py-1 text-[10px] transition-colors"
+              className="border-border bg-surface hover:border-primary/30 hover:bg-surface-2 rounded-full border px-2.5 py-1 text-[10px] shadow-sm transition-[transform,border-color,background-color] duration-150 hover:-translate-y-px"
             >
               {suggestion}
             </button>

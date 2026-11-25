@@ -314,8 +314,8 @@ function GraphPage() {
 
   return (
     <main className="graph-shell bg-background flex min-h-screen flex-col overflow-hidden lg:h-screen">
-      <header className="border-border grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:px-5 sm:py-3">
-        <div className="col-start-1 row-start-1 flex items-center gap-2.5">
+      <header className="border-border bg-background/95 relative z-20 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-3 backdrop-blur-xl sm:px-5">
+        <div className="order-1 mr-auto flex items-center gap-2.5">
           <Link
             to="/"
             className="border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground inline-flex size-8 items-center justify-center rounded-lg border transition-colors"
@@ -330,18 +330,17 @@ function GraphPage() {
           </Link>
         </div>
 
-        <div className="col-span-2 row-start-2 flex justify-center sm:col-span-1 sm:col-start-2 sm:row-start-1">
-          <div className="flex flex-wrap justify-center gap-2">
-            <div
-              className="border-border bg-surface inline-flex items-center rounded-xl border p-1"
-              role="group"
-              aria-label="Graph source view"
-            >
+        <div className="order-3 flex w-full flex-wrap items-center justify-center gap-2">
+          <div
+            className="border-border bg-surface/90 inline-flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur"
+            role="group"
+            aria-label="Graph source view"
+          >
               <button
                 type="button"
                 aria-pressed={graphView === "repo"}
                 onClick={() => selectView("repo")}
-                className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors ${graphView === "repo" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                className={`min-h-8 rounded-lg px-3 py-1.5 text-[11px] font-semibold ring-1 ring-transparent transition-[background-color,color,box-shadow] duration-150 ${graphView === "repo" ? "bg-primary/15 text-primary ring-primary/20" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"}`}
               >
                 Repo view
               </button>
@@ -355,13 +354,13 @@ function GraphPage() {
                     ? "View route and import-derived system areas"
                     : systemUnavailableReason
                 }
-                className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${graphView === "system" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                className={`min-h-8 rounded-lg px-3 py-1.5 text-[11px] font-semibold ring-1 ring-transparent transition-[background-color,color,box-shadow] duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${graphView === "system" ? "bg-primary/15 text-primary ring-primary/20" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"}`}
               >
                 System view
               </button>
             </div>
             <div
-              className="border-border bg-surface inline-flex items-center rounded-xl border p-1"
+              className="border-border bg-surface/90 inline-flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur"
               role="group"
               aria-label="Workspace view"
             >
@@ -371,16 +370,15 @@ function GraphPage() {
                   type="button"
                   aria-pressed={workspaceMode === mode}
                   onClick={() => setWorkspaceMode(mode)}
-                  className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold capitalize transition-colors ${workspaceMode === mode ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                  className={`min-h-8 rounded-lg px-3 py-1.5 text-[11px] font-semibold capitalize ring-1 ring-transparent transition-[background-color,color,box-shadow] duration-150 ${workspaceMode === mode ? "bg-primary/15 text-primary ring-primary/20" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"}`}
                 >
                   {mode}
                 </button>
               ))}
             </div>
-          </div>
         </div>
 
-        <nav className="col-span-2 row-start-3 flex w-full min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 text-sm sm:col-span-3 sm:row-start-2 sm:gap-2.5">
+        <nav className="order-4 flex w-full min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 text-sm sm:gap-2.5">
           {path.map((node, i) => (
             <span key={node.id} className="flex shrink-0 items-center gap-1.5">
               {i > 0 && <span className="text-muted-foreground/60 px-1 text-xs">/</span>}
@@ -411,17 +409,17 @@ function GraphPage() {
           ))}
         </nav>
 
-        <div className="col-start-2 row-start-1 flex min-w-0 max-w-full items-center justify-self-end gap-2 overflow-x-auto sm:col-start-3 sm:gap-2.5">
+        <div className="order-2 flex min-w-0 flex-wrap items-center justify-end gap-2">
           <button
             onClick={() => setBeforeYouActOpen(true)}
-            className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 flex shrink-0 items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors"
+            className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
           >
             Before You Act <span aria-hidden="true">→</span>
           </button>
           {snapshot && (
             <button
               onClick={() => setConnectorsOpen(true)}
-              className="border-border bg-surface text-foreground hover:bg-surface-2 inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors"
+              className="border-border bg-surface text-foreground hover:bg-surface-2 inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
             >
               Connectors
             </button>
@@ -429,7 +427,7 @@ function GraphPage() {
           {snapshot && (
             <button
               onClick={() => setAiToolsOpen(true)}
-              className="border-border bg-surface text-foreground hover:bg-surface-2 inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors"
+              className="border-border bg-surface text-foreground hover:bg-surface-2 inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
             >
               Connect AI tools
             </button>
