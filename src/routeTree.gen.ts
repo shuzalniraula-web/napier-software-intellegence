@@ -41,14 +41,17 @@ import { Route as ApiSubscriptionAdminRouteImport } from './routes/api.subscript
 import { Route as ApiTeamWorkspacesRouteImport } from './routes/api.team.workspaces'
 import { Route as ApiWebhooksGithubRouteImport } from './routes/api.webhooks.github'
 import { Route as ApiIntegrationsGithubAllRepositoriesRouteImport } from './routes/api.integrations.github.all-repositories'
+import { Route as ApiIntegrationsGithubArchiveRouteImport } from './routes/api.integrations.github.archive'
 import { Route as ApiIntegrationsGithubCallbackRouteImport } from './routes/api.integrations.github.callback'
 import { Route as ApiIntegrationsGithubCodingRouteImport } from './routes/api.integrations.github.coding'
 import { Route as ApiIntegrationsGithubFileEvidenceRouteImport } from './routes/api.integrations.github.file-evidence'
 import { Route as ApiIntegrationsGithubIngestRouteImport } from './routes/api.integrations.github.ingest'
 import { Route as ApiIntegrationsGithubLatestRouteImport } from './routes/api.integrations.github.latest'
+import { Route as ApiIntegrationsGithubMetadataRouteImport } from './routes/api.integrations.github.metadata'
 import { Route as ApiIntegrationsGithubOrganizationsRouteImport } from './routes/api.integrations.github.organizations'
 import { Route as ApiIntegrationsGithubPersonalRepositoriesRouteImport } from './routes/api.integrations.github.personal-repositories'
 import { Route as ApiIntegrationsGithubRepositoriesRouteImport } from './routes/api.integrations.github.repositories'
+import { Route as ApiIntegrationsGithubSaveRouteImport } from './routes/api.integrations.github.save'
 import { Route as ApiIntegrationsGithubStartRouteImport } from './routes/api.integrations.github.start'
 import { Route as ApiIntegrationsJiraCallbackRouteImport } from './routes/api.integrations.jira.callback'
 import { Route as ApiIntegrationsJiraIssuesRouteImport } from './routes/api.integrations.jira.issues'
@@ -230,6 +233,12 @@ const ApiIntegrationsGithubAllRepositoriesRoute =
     path: '/api/integrations/github/all-repositories',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiIntegrationsGithubArchiveRoute =
+  ApiIntegrationsGithubArchiveRouteImport.update({
+    id: '/api/integrations/github/archive',
+    path: '/api/integrations/github/archive',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiIntegrationsGithubCallbackRoute =
   ApiIntegrationsGithubCallbackRouteImport.update({
     id: '/api/integrations/github/callback',
@@ -260,6 +269,12 @@ const ApiIntegrationsGithubLatestRoute =
     path: '/api/integrations/github/latest',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiIntegrationsGithubMetadataRoute =
+  ApiIntegrationsGithubMetadataRouteImport.update({
+    id: '/api/integrations/github/metadata',
+    path: '/api/integrations/github/metadata',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiIntegrationsGithubOrganizationsRoute =
   ApiIntegrationsGithubOrganizationsRouteImport.update({
     id: '/api/integrations/github/organizations',
@@ -276,6 +291,12 @@ const ApiIntegrationsGithubRepositoriesRoute =
   ApiIntegrationsGithubRepositoriesRouteImport.update({
     id: '/api/integrations/github/repositories',
     path: '/api/integrations/github/repositories',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiIntegrationsGithubSaveRoute =
+  ApiIntegrationsGithubSaveRouteImport.update({
+    id: '/api/integrations/github/save',
+    path: '/api/integrations/github/save',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiIntegrationsGithubStartRoute =
@@ -419,14 +440,17 @@ export interface FileRoutesByFullPath {
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/api/integrations/github/all-repositories': typeof ApiIntegrationsGithubAllRepositoriesRoute
+  '/api/integrations/github/archive': typeof ApiIntegrationsGithubArchiveRoute
   '/api/integrations/github/callback': typeof ApiIntegrationsGithubCallbackRoute
   '/api/integrations/github/coding': typeof ApiIntegrationsGithubCodingRoute
   '/api/integrations/github/file-evidence': typeof ApiIntegrationsGithubFileEvidenceRoute
   '/api/integrations/github/ingest': typeof ApiIntegrationsGithubIngestRoute
   '/api/integrations/github/latest': typeof ApiIntegrationsGithubLatestRoute
+  '/api/integrations/github/metadata': typeof ApiIntegrationsGithubMetadataRoute
   '/api/integrations/github/organizations': typeof ApiIntegrationsGithubOrganizationsRoute
   '/api/integrations/github/personal-repositories': typeof ApiIntegrationsGithubPersonalRepositoriesRoute
   '/api/integrations/github/repositories': typeof ApiIntegrationsGithubRepositoriesRoute
+  '/api/integrations/github/save': typeof ApiIntegrationsGithubSaveRoute
   '/api/integrations/github/start': typeof ApiIntegrationsGithubStartRoute
   '/api/integrations/jira/callback': typeof ApiIntegrationsJiraCallbackRoute
   '/api/integrations/jira/issues': typeof ApiIntegrationsJiraIssuesRoute
@@ -478,14 +502,17 @@ export interface FileRoutesByTo {
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/api/integrations/github/all-repositories': typeof ApiIntegrationsGithubAllRepositoriesRoute
+  '/api/integrations/github/archive': typeof ApiIntegrationsGithubArchiveRoute
   '/api/integrations/github/callback': typeof ApiIntegrationsGithubCallbackRoute
   '/api/integrations/github/coding': typeof ApiIntegrationsGithubCodingRoute
   '/api/integrations/github/file-evidence': typeof ApiIntegrationsGithubFileEvidenceRoute
   '/api/integrations/github/ingest': typeof ApiIntegrationsGithubIngestRoute
   '/api/integrations/github/latest': typeof ApiIntegrationsGithubLatestRoute
+  '/api/integrations/github/metadata': typeof ApiIntegrationsGithubMetadataRoute
   '/api/integrations/github/organizations': typeof ApiIntegrationsGithubOrganizationsRoute
   '/api/integrations/github/personal-repositories': typeof ApiIntegrationsGithubPersonalRepositoriesRoute
   '/api/integrations/github/repositories': typeof ApiIntegrationsGithubRepositoriesRoute
+  '/api/integrations/github/save': typeof ApiIntegrationsGithubSaveRoute
   '/api/integrations/github/start': typeof ApiIntegrationsGithubStartRoute
   '/api/integrations/jira/callback': typeof ApiIntegrationsJiraCallbackRoute
   '/api/integrations/jira/issues': typeof ApiIntegrationsJiraIssuesRoute
@@ -539,14 +566,17 @@ export interface FileRoutesById {
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/api/integrations/github/all-repositories': typeof ApiIntegrationsGithubAllRepositoriesRoute
+  '/api/integrations/github/archive': typeof ApiIntegrationsGithubArchiveRoute
   '/api/integrations/github/callback': typeof ApiIntegrationsGithubCallbackRoute
   '/api/integrations/github/coding': typeof ApiIntegrationsGithubCodingRoute
   '/api/integrations/github/file-evidence': typeof ApiIntegrationsGithubFileEvidenceRoute
   '/api/integrations/github/ingest': typeof ApiIntegrationsGithubIngestRoute
   '/api/integrations/github/latest': typeof ApiIntegrationsGithubLatestRoute
+  '/api/integrations/github/metadata': typeof ApiIntegrationsGithubMetadataRoute
   '/api/integrations/github/organizations': typeof ApiIntegrationsGithubOrganizationsRoute
   '/api/integrations/github/personal-repositories': typeof ApiIntegrationsGithubPersonalRepositoriesRoute
   '/api/integrations/github/repositories': typeof ApiIntegrationsGithubRepositoriesRoute
+  '/api/integrations/github/save': typeof ApiIntegrationsGithubSaveRoute
   '/api/integrations/github/start': typeof ApiIntegrationsGithubStartRoute
   '/api/integrations/jira/callback': typeof ApiIntegrationsJiraCallbackRoute
   '/api/integrations/jira/issues': typeof ApiIntegrationsJiraIssuesRoute
@@ -601,14 +631,17 @@ export interface FileRouteTypes {
     | '/api/team/workspaces'
     | '/api/webhooks/github'
     | '/api/integrations/github/all-repositories'
+    | '/api/integrations/github/archive'
     | '/api/integrations/github/callback'
     | '/api/integrations/github/coding'
     | '/api/integrations/github/file-evidence'
     | '/api/integrations/github/ingest'
     | '/api/integrations/github/latest'
+    | '/api/integrations/github/metadata'
     | '/api/integrations/github/organizations'
     | '/api/integrations/github/personal-repositories'
     | '/api/integrations/github/repositories'
+    | '/api/integrations/github/save'
     | '/api/integrations/github/start'
     | '/api/integrations/jira/callback'
     | '/api/integrations/jira/issues'
@@ -660,14 +693,17 @@ export interface FileRouteTypes {
     | '/api/team/workspaces'
     | '/api/webhooks/github'
     | '/api/integrations/github/all-repositories'
+    | '/api/integrations/github/archive'
     | '/api/integrations/github/callback'
     | '/api/integrations/github/coding'
     | '/api/integrations/github/file-evidence'
     | '/api/integrations/github/ingest'
     | '/api/integrations/github/latest'
+    | '/api/integrations/github/metadata'
     | '/api/integrations/github/organizations'
     | '/api/integrations/github/personal-repositories'
     | '/api/integrations/github/repositories'
+    | '/api/integrations/github/save'
     | '/api/integrations/github/start'
     | '/api/integrations/jira/callback'
     | '/api/integrations/jira/issues'
@@ -720,14 +756,17 @@ export interface FileRouteTypes {
     | '/api/team/workspaces'
     | '/api/webhooks/github'
     | '/api/integrations/github/all-repositories'
+    | '/api/integrations/github/archive'
     | '/api/integrations/github/callback'
     | '/api/integrations/github/coding'
     | '/api/integrations/github/file-evidence'
     | '/api/integrations/github/ingest'
     | '/api/integrations/github/latest'
+    | '/api/integrations/github/metadata'
     | '/api/integrations/github/organizations'
     | '/api/integrations/github/personal-repositories'
     | '/api/integrations/github/repositories'
+    | '/api/integrations/github/save'
     | '/api/integrations/github/start'
     | '/api/integrations/jira/callback'
     | '/api/integrations/jira/issues'
@@ -778,14 +817,17 @@ export interface RootRouteChildren {
   ApiTeamWorkspacesRoute: typeof ApiTeamWorkspacesRouteWithChildren
   ApiWebhooksGithubRoute: typeof ApiWebhooksGithubRoute
   ApiIntegrationsGithubAllRepositoriesRoute: typeof ApiIntegrationsGithubAllRepositoriesRoute
+  ApiIntegrationsGithubArchiveRoute: typeof ApiIntegrationsGithubArchiveRoute
   ApiIntegrationsGithubCallbackRoute: typeof ApiIntegrationsGithubCallbackRoute
   ApiIntegrationsGithubCodingRoute: typeof ApiIntegrationsGithubCodingRoute
   ApiIntegrationsGithubFileEvidenceRoute: typeof ApiIntegrationsGithubFileEvidenceRoute
   ApiIntegrationsGithubIngestRoute: typeof ApiIntegrationsGithubIngestRoute
   ApiIntegrationsGithubLatestRoute: typeof ApiIntegrationsGithubLatestRoute
+  ApiIntegrationsGithubMetadataRoute: typeof ApiIntegrationsGithubMetadataRoute
   ApiIntegrationsGithubOrganizationsRoute: typeof ApiIntegrationsGithubOrganizationsRoute
   ApiIntegrationsGithubPersonalRepositoriesRoute: typeof ApiIntegrationsGithubPersonalRepositoriesRoute
   ApiIntegrationsGithubRepositoriesRoute: typeof ApiIntegrationsGithubRepositoriesRoute
+  ApiIntegrationsGithubSaveRoute: typeof ApiIntegrationsGithubSaveRoute
   ApiIntegrationsGithubStartRoute: typeof ApiIntegrationsGithubStartRoute
   ApiIntegrationsJiraCallbackRoute: typeof ApiIntegrationsJiraCallbackRoute
   ApiIntegrationsJiraIssuesRoute: typeof ApiIntegrationsJiraIssuesRoute
@@ -1023,6 +1065,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIntegrationsGithubAllRepositoriesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/integrations/github/archive': {
+      id: '/api/integrations/github/archive'
+      path: '/api/integrations/github/archive'
+      fullPath: '/api/integrations/github/archive'
+      preLoaderRoute: typeof ApiIntegrationsGithubArchiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/integrations/github/callback': {
       id: '/api/integrations/github/callback'
       path: '/api/integrations/github/callback'
@@ -1058,6 +1107,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIntegrationsGithubLatestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/integrations/github/metadata': {
+      id: '/api/integrations/github/metadata'
+      path: '/api/integrations/github/metadata'
+      fullPath: '/api/integrations/github/metadata'
+      preLoaderRoute: typeof ApiIntegrationsGithubMetadataRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/integrations/github/organizations': {
       id: '/api/integrations/github/organizations'
       path: '/api/integrations/github/organizations'
@@ -1077,6 +1133,13 @@ declare module '@tanstack/react-router' {
       path: '/api/integrations/github/repositories'
       fullPath: '/api/integrations/github/repositories'
       preLoaderRoute: typeof ApiIntegrationsGithubRepositoriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/integrations/github/save': {
+      id: '/api/integrations/github/save'
+      path: '/api/integrations/github/save'
+      fullPath: '/api/integrations/github/save'
+      preLoaderRoute: typeof ApiIntegrationsGithubSaveRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/integrations/github/start': {
@@ -1323,18 +1386,21 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWebhooksGithubRoute: ApiWebhooksGithubRoute,
   ApiIntegrationsGithubAllRepositoriesRoute:
     ApiIntegrationsGithubAllRepositoriesRoute,
+  ApiIntegrationsGithubArchiveRoute: ApiIntegrationsGithubArchiveRoute,
   ApiIntegrationsGithubCallbackRoute: ApiIntegrationsGithubCallbackRoute,
   ApiIntegrationsGithubCodingRoute: ApiIntegrationsGithubCodingRoute,
   ApiIntegrationsGithubFileEvidenceRoute:
     ApiIntegrationsGithubFileEvidenceRoute,
   ApiIntegrationsGithubIngestRoute: ApiIntegrationsGithubIngestRoute,
   ApiIntegrationsGithubLatestRoute: ApiIntegrationsGithubLatestRoute,
+  ApiIntegrationsGithubMetadataRoute: ApiIntegrationsGithubMetadataRoute,
   ApiIntegrationsGithubOrganizationsRoute:
     ApiIntegrationsGithubOrganizationsRoute,
   ApiIntegrationsGithubPersonalRepositoriesRoute:
     ApiIntegrationsGithubPersonalRepositoriesRoute,
   ApiIntegrationsGithubRepositoriesRoute:
     ApiIntegrationsGithubRepositoriesRoute,
+  ApiIntegrationsGithubSaveRoute: ApiIntegrationsGithubSaveRoute,
   ApiIntegrationsGithubStartRoute: ApiIntegrationsGithubStartRoute,
   ApiIntegrationsJiraCallbackRoute: ApiIntegrationsJiraCallbackRoute,
   ApiIntegrationsJiraIssuesRoute: ApiIntegrationsJiraIssuesRoute,

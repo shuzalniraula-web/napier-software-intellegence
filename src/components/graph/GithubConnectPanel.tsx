@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ConnectionProgress } from "@/components/graph/ConnectionProgress";
+import { mapRepositoryInBrowser } from "@/lib/browser-ingest";
 
 type Organization = { id: number; login: string; avatar_url?: string };
 type Repository = {
@@ -125,19 +126,27 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
     setMappingComplete(false);
     setMessage("");
     try {
-      const response = await fetch("/api/integrations/github/ingest", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ owner: selected.owner.login, repo: selected.name }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
+      const data = await mapRepositoryInBrowser(
+        selected.owner.login,
+        selected.name,
+        (stage) => {
+          if (stage === "extract") setMessage("Reading repository archive in your browser…");
+          else if (stage === "analyze") setMessage("Analyzing source and dependencies in your browser…");
+        },
+      );
       localStorage.setItem("nykst.org", workspace === PERSONAL ? selected.owner.login : workspace);
       localStorage.setItem("nykst.provider", "github");
       localStorage.setItem("nykst.repository", selected.full_name);
       setMappingComplete(true);
+      const summary = (data.summary ?? {}) as {
+        file_count?: number;
+        commit_count?: number;
+        pull_request_count?: number;
+        issue_count?: number;
+        contributor_count?: number;
+      };
       setMessage(
-        `System map foundation ready: ${data.summary.file_count} files, ${data.summary.commit_count} commits, ${data.summary.pull_request_count} pull requests, ${data.summary.issue_count} issues, and ${data.summary.contributor_count} contributors indexed.`,
+        `System map foundation ready: ${summary.file_count ?? 0} files, ${summary.commit_count ?? 0} commits, ${summary.pull_request_count ?? 0} pull requests, ${summary.issue_count ?? 0} issues, and ${summary.contributor_count ?? 0} contributors indexed.`,
       );
     } catch (error) {
       setMapping(false);

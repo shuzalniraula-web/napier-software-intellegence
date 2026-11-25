@@ -5,6 +5,16 @@
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { copyFileSync, mkdirSync } from "node:fs";
+
+// Repository mapping parses source in the browser. Serve the same TypeScript
+// compiler the Worker uses as a plain UMD script, so the Worker does zero parsing.
+const vendorDir = new URL("./public/vendor/", import.meta.url);
+mkdirSync(vendorDir, { recursive: true });
+copyFileSync(
+  new URL("./node_modules/typescript/lib/typescript.js", import.meta.url),
+  new URL("./public/vendor/typescript.js", import.meta.url),
+);
 
 export default defineConfig({
   tanstackStart: {

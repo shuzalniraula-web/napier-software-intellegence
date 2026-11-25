@@ -4,6 +4,7 @@ import type { Json } from "@/integrations/supabase/types";
 import { analyzeRepository, MAX_SOURCE_BYTES, wantsContent } from "@/lib/analysis/engine.server";
 import { buildRepositoryHistory } from "@/lib/analysis/history.server";
 import { isSourcePath } from "@/lib/analysis/resolve";
+import { buildValidationProfileFromInventory } from "@/lib/analysis/validation";
 import { fetchRepositoryTarball } from "@/lib/analysis/tarball.server";
 import { withGithubRateLimitRetry } from "@/lib/integrations/github-rate-limit";
 
@@ -615,7 +616,11 @@ async function paginate<T>(token: string, path: string, maxPages = 10): Promise<
   return result;
 }
 
-export async function ingestGithubRepository(token: string, owner: string, repo: string) {
+/**
+ * Metadata only — no archive, no AST parsing. Used by the browser-driven
+ * mapping pipeline so the Worker stays far below its CPU limit.
+ */
+export async function fetchGithubMetadata(token: string, owner: string, repo: string) {
   const repository = await githubFetch<GithubRepo>(
     token,
     `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
@@ -638,21 +643,8 @@ export async function ingestGithubRepository(token: string, owner: string, repo:
     paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/issues?state=all`, MAPPING_MAX_PAGES),
     paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/contributors`, MAPPING_MAX_PAGES),
   ]);
-  const [source, history] = await Promise.all([
-    analyzeRepositorySource(token, owner, repo, repository.default_branch),
-    buildRepositoryHistory(token, owner, repo, commits, pullRequests),
-  ]);
-  const { analysis, dependency_graph } = source;
-  const validation_profile = await buildValidationProfile(
-    token,
-    owner,
-    repo,
-    repository.default_branch,
-    files,
-    source.packageJson,
-  );
+  const history = await buildRepositoryHistory(token, owner, repo, commits, pullRequests);
   return {
-    provider: "github",
     repository: {
       id: repository.id,
       name: repository.name,
@@ -669,9 +661,6 @@ export async function ingestGithubRepository(token: string, owner: string, repo:
     pull_requests: pullRequests,
     issues,
     contributors,
-    dependency_graph,
-    validation_profile,
-    analysis,
     history,
     summary: {
       file_count: files.length,
@@ -681,6 +670,32 @@ export async function ingestGithubRepository(token: string, owner: string, repo:
       issue_count: issues.length,
       contributor_count: contributors.length,
     },
+  };
+}
+
+/** Legacy server-side pipeline (still used by team workspace repos). */
+export async function ingestGithubRepository(token: string, owner: string, repo: string) {
+  const metadata = await fetchGithubMetadata(token, owner, repo);
+  const source = await analyzeRepositorySource(
+    token,
+    owner,
+    repo,
+    metadata.repository.default_branch,
+  );
+  const validation_profile = await buildValidationProfile(
+    token,
+    owner,
+    repo,
+    metadata.repository.default_branch,
+    metadata.files,
+    source.packageJson,
+  );
+  return {
+    provider: "github",
+    ...metadata,
+    dependency_graph: source.dependency_graph,
+    validation_profile,
+    analysis: source.analysis,
   };
 }
 
@@ -760,73 +775,7 @@ async function buildValidationProfile(
     (paths.has("package.json")
       ? await readRepositoryText(token, owner, repo, branch, "package.json")
       : null);
-  let packageScripts: Record<string, string> = {};
-  let keyLibraries: string[] = [];
-  let packageManager: "npm" | "pnpm" | "yarn" | "bun" | null = null;
-  if (packageJson) {
-    try {
-      const parsed = JSON.parse(packageJson) as {
-        scripts?: Record<string, string>;
-        packageManager?: string;
-      };
-      packageScripts = parsed.scripts ?? {};
-      const packageRecord = parsed as {
-        dependencies?: Record<string, string>;
-        devDependencies?: Record<string, string>;
-      };
-      keyLibraries = [
-        ...Object.keys(packageRecord.dependencies ?? {}),
-        ...Object.keys(packageRecord.devDependencies ?? {}),
-      ].slice(0, 40);
-      packageManager = parsed.packageManager?.startsWith("pnpm")
-        ? "pnpm"
-        : parsed.packageManager?.startsWith("yarn")
-          ? "yarn"
-          : parsed.packageManager?.startsWith("bun")
-            ? "bun"
-            : "npm";
-    } catch {
-      // Keep the profile conservative when package.json is malformed.
-    }
-  }
-  if (!packageManager)
-    packageManager = paths.has("pnpm-lock.yaml")
-      ? "pnpm"
-      : paths.has("yarn.lock")
-        ? "yarn"
-        : paths.has("bun.lockb")
-          ? "bun"
-          : paths.has("package.json")
-            ? "npm"
-            : null;
-  const run = (script: string) =>
-    packageManager === "pnpm"
-      ? `pnpm ${script}`
-      : packageManager === "yarn"
-        ? `yarn ${script}`
-        : packageManager === "bun"
-          ? `bun ${script}`
-          : `npm run ${script}`;
-  return {
-    generated_at: new Date().toISOString(),
-    package_manager: packageManager,
-    install_command: packageManager ? `${packageManager} install --frozen-lockfile` : null,
-    commands: [
-      ...(packageScripts["typecheck"] ? [run("typecheck")] : []),
-      ...(packageScripts["lint"] ? [run("lint")] : []),
-      ...(packageScripts["test"] ? [run("test")] : []),
-      ...(packageScripts["build"] ? [run("build")] : []),
-    ],
-    source: packageJson ? "package.json" : "repository file inventory",
-    can_execute: Boolean(
-      packageManager &&
-      (packageScripts["test"] ||
-        packageScripts["build"] ||
-        packageScripts["typecheck"] ||
-        packageScripts["lint"]),
-    ),
-    key_libraries: keyLibraries,
-  };
+  return buildValidationProfileFromInventory(paths, packageJson);
 }
 
 export async function saveIngestion(

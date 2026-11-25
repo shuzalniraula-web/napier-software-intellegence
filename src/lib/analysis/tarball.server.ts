@@ -1,6 +1,9 @@
 /**
  * Streams a GitHub repository tarball and keeps only the files the analysis engine
  * asks for. One request replaces thousands of per-file contents API calls.
+ *
+ * The byte-level parser is pure Web-platform code, so the Worker and the browser
+ * can share it. The Worker only streams bytes — all parsing happens client-side.
  */
 import { withGithubRateLimitRetry } from "@/lib/integrations/github-rate-limit";
 
@@ -103,31 +106,20 @@ function paxRecords(bytes: Uint8Array) {
   return records;
 }
 
-export async function fetchRepositoryTarball(
-  token: string,
-  owner: string,
-  repo: string,
-  ref: string,
+/**
+ * Parses a gzipped tar stream. Works identically in a Worker and in a browser;
+ * `wants` applies the exact same file filter on both sides.
+ */
+export async function parseTarballStream(
+  body: ReadableStream<Uint8Array>,
   wants: (path: string, size: number) => boolean,
+  maxBytes = MAX_ARCHIVE_BYTES,
 ): Promise<TarballResult> {
-  const response = await withGithubRateLimitRetry(() =>
-    fetch(
-      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/tarball/${encodeURIComponent(ref)}`,
-      {
-        headers: {
-          Accept: "application/vnd.github+json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          "X-GitHub-Api-Version": "2022-11-28",
-          "User-Agent": "nykst-software-intelligence",
-        },
-        redirect: "follow",
-      },
-    ),
-  );
-  if (!response.ok || !response.body)
-    throw new Error(`GitHub tarball download failed with status ${response.status}.`);
-
-  const reader = response.body.pipeThrough(new DecompressionStream("gzip")).getReader();
+  const gzip = new DecompressionStream("gzip") as unknown as ReadableWritablePair<
+    Uint8Array,
+    Uint8Array
+  >;
+  const reader = body.pipeThrough(gzip).getReader();
   const queue = new ByteQueue();
   let finished = false;
   let total = 0;
@@ -137,7 +129,7 @@ export async function fetchRepositoryTarball(
       if (done) finished = true;
       else if (value) {
         total += value.length;
-        if (total > MAX_ARCHIVE_BYTES) {
+        if (total > maxBytes) {
           await reader.cancel();
           throw new Error("Repository archive exceeds the 600 MB analysis limit.");
         }
@@ -204,4 +196,30 @@ export async function fetchRepositoryTarball(
   }
   if (!finished) await reader.cancel().catch(() => undefined);
   return result;
+}
+
+export async function fetchRepositoryTarball(
+  token: string,
+  owner: string,
+  repo: string,
+  ref: string,
+  wants: (path: string, size: number) => boolean,
+): Promise<TarballResult> {
+  const response = await withGithubRateLimitRetry(() =>
+    fetch(
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/tarball/${encodeURIComponent(ref)}`,
+      {
+        headers: {
+          Accept: "application/vnd.github+json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          "X-GitHub-Api-Version": "2022-11-28",
+          "User-Agent": "nykst-software-intelligence",
+        },
+        redirect: "follow",
+      },
+    ),
+  );
+  if (!response.ok || !response.body)
+    throw new Error(`GitHub tarball download failed with status ${response.status}.`);
+  return parseTarballStream(response.body, wants);
 }

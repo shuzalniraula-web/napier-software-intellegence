@@ -5,7 +5,7 @@ import {
   serviceForHost,
   serviceForPackage,
 } from "./catalog";
-import { loadParser, parseJsonc, parseSource, type ParsedSource } from "./parse.server";
+import { loadParser, parseJsonc, parseSource, type ParsedSource } from "./parse";
 import {
   dirname,
   ImportResolver,
