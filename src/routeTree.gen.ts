@@ -38,6 +38,7 @@ import { Route as ApiAiTeamCoworkRouteImport } from './routes/api.ai.team-cowork
 import { Route as ApiAiTestRouteImport } from './routes/api.ai.test'
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
 import { Route as ApiSubscriptionAdminRouteImport } from './routes/api.subscription.admin'
+import { Route as ApiTeamContextForRepoRouteImport } from './routes/api.team.context-for-repo'
 import { Route as ApiTeamWorkspacesRouteImport } from './routes/api.team.workspaces'
 import { Route as ApiWebhooksGithubRouteImport } from './routes/api.webhooks.github'
 import { Route as ApiIntegrationsGithubAllRepositoriesRouteImport } from './routes/api.integrations.github.all-repositories'
@@ -221,6 +222,11 @@ const ApiSubscriptionAdminRoute = ApiSubscriptionAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
   getParentRoute: () => ApiSubscriptionRoute,
+} as any)
+const ApiTeamContextForRepoRoute = ApiTeamContextForRepoRouteImport.update({
+  id: '/api/team/context-for-repo',
+  path: '/api/team/context-for-repo',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTeamWorkspacesRoute = ApiTeamWorkspacesRouteImport.update({
   id: '/api/team/workspaces',
@@ -472,6 +478,7 @@ export interface FileRoutesByFullPath {
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
+  '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/api/integrations/github/all-repositories': typeof ApiIntegrationsGithubAllRepositoriesRoute
@@ -539,6 +546,7 @@ export interface FileRoutesByTo {
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
+  '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/api/integrations/github/all-repositories': typeof ApiIntegrationsGithubAllRepositoriesRoute
@@ -608,6 +616,7 @@ export interface FileRoutesById {
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
+  '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/api/integrations/github/all-repositories': typeof ApiIntegrationsGithubAllRepositoriesRoute
@@ -678,6 +687,7 @@ export interface FileRouteTypes {
     | '/api/ai/test'
     | '/api/integrations/connectors'
     | '/api/subscription/admin'
+    | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/webhooks/github'
     | '/api/integrations/github/all-repositories'
@@ -745,6 +755,7 @@ export interface FileRouteTypes {
     | '/api/ai/test'
     | '/api/integrations/connectors'
     | '/api/subscription/admin'
+    | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/webhooks/github'
     | '/api/integrations/github/all-repositories'
@@ -813,6 +824,7 @@ export interface FileRouteTypes {
     | '/api/ai/test'
     | '/api/integrations/connectors'
     | '/api/subscription/admin'
+    | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/webhooks/github'
     | '/api/integrations/github/all-repositories'
@@ -879,6 +891,7 @@ export interface RootRouteChildren {
   ApiAiTeamCoworkRoute: typeof ApiAiTeamCoworkRoute
   ApiAiTestRoute: typeof ApiAiTestRoute
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
+  ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
   ApiTeamWorkspacesRoute: typeof ApiTeamWorkspacesRouteWithChildren
   ApiWebhooksGithubRoute: typeof ApiWebhooksGithubRoute
   ApiIntegrationsGithubAllRepositoriesRoute: typeof ApiIntegrationsGithubAllRepositoriesRoute
@@ -1112,6 +1125,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/subscription/admin'
       preLoaderRoute: typeof ApiSubscriptionAdminRouteImport
       parentRoute: typeof ApiSubscriptionRoute
+    }
+    '/api/team/context-for-repo': {
+      id: '/api/team/context-for-repo'
+      path: '/api/team/context-for-repo'
+      fullPath: '/api/team/context-for-repo'
+      preLoaderRoute: typeof ApiTeamContextForRepoRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/team/workspaces': {
       id: '/api/team/workspaces'
@@ -1489,6 +1509,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiTeamCoworkRoute: ApiAiTeamCoworkRoute,
   ApiAiTestRoute: ApiAiTestRoute,
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,
+  ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,
   ApiTeamWorkspacesRoute: ApiTeamWorkspacesRouteWithChildren,
   ApiWebhooksGithubRoute: ApiWebhooksGithubRoute,
   ApiIntegrationsGithubAllRepositoriesRoute:

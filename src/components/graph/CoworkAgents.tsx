@@ -75,6 +75,9 @@ export function CoworkAgents({
   node,
   related,
   snapshot,
+  teamBrief,
+  teamRepositoryNames,
+  teamWorkspaceId,
   memoryTurns,
   thread,
   onOpen,
@@ -83,6 +86,9 @@ export function CoworkAgents({
   node: GraphNode;
   related: GraphNode[];
   snapshot?: RepositorySnapshot;
+  teamBrief?: string;
+  teamRepositoryNames?: string[];
+  teamWorkspaceId?: string;
   memoryTurns: { q: string; a: string }[];
   thread: ChatTurn[];
   onOpen: (node: GraphNode) => void;
@@ -101,6 +107,7 @@ export function CoworkAgents({
     last4: null,
   });
   const [runCount, setRunCount] = useState(0);
+  const [teamMode, setTeamMode] = useState(Boolean(teamWorkspaceId && teamRepositoryNames?.length));
   const abortRef = useRef<AbortController | null>(null);
   const realRepository = snapshot?.repository?.full_name ?? "";
   const [owner, repo] = realRepository.split("/");
@@ -312,6 +319,9 @@ export function CoworkAgents({
           "Offline coordination complete: deterministic evidence from the connected graph snapshot.",
           `Scope: ${data.scope ?? node.label}`,
           `Source files in scope: ${finalSources.slice(0, 6).map((source) => source.path).join(", ") || "none"}`,
+          ...(teamBrief
+            ? [`WHOLE-TEAM CONTEXT (no model used):\n${teamBrief.slice(0, 2_000)}`]
+            : []),
           "No model was used and no claim was generated beyond the supplied evidence. Connect AI Providers to let the same agents reason over this context with a model.",
         ].join("\n");
         setRun((current) =>
@@ -351,6 +361,88 @@ export function CoworkAgents({
               }
             : current,
         );
+      } finally {
+        if (abortRef.current === controller) abortRef.current = null;
+      }
+      return;
+    }
+
+    // Whole-team mode: agents reason over every connected repository in the
+    // workspace, so cross-repo consequences are visible before they break.
+    if (teamMode && teamWorkspaceId && teamRepositoryNames?.length) {
+      try {
+        await runCoworkRequest(
+          {
+            workspaceId: teamWorkspaceId,
+            repositoryNames: teamRepositoryNames.slice(0, 100),
+            question: task,
+            agents: profiles,
+            perspectiveId: "staff_architect",
+          },
+          (frame) => {
+            if (frame.type === "agent_started" && typeof frame.id === "string") {
+              setRun((current) =>
+                current
+                  ? {
+                      ...current,
+                      agents: current.agents.map((agent) =>
+                        agent.id === frame.id ? { ...agent, status: "running" } : agent,
+                      ),
+                    }
+                  : current,
+              );
+            } else if (frame.type === "agent_result" && typeof frame.id === "string") {
+              const answer = typeof frame.answer === "string" ? frame.answer : undefined;
+              const agentError = typeof frame.error === "string" ? frame.error : undefined;
+              const status = frame.ok === true && answer ? "complete" : "failed";
+              answers.set(frame.id, {
+                name: profiles.find((profile) => profile.id === frame.id)?.name ?? "Agent",
+                status,
+                ...(answer ? { answer } : {}),
+                ...(agentError ? { error: agentError } : {}),
+              });
+              setRun((current) =>
+                current
+                  ? {
+                      ...current,
+                      agents: current.agents.map((agent) =>
+                        agent.id === frame.id
+                          ? { ...agent, status, ...(answer ? { answer } : {}), ...(agentError ? { error: agentError } : {}) }
+                          : agent,
+                      ),
+                    }
+                  : current,
+              );
+            } else if (frame.type === "synthesis_result") {
+              finalSynthesis = typeof frame.answer === "string" ? frame.answer : "";
+              finalSynthesisError = typeof frame.error === "string" ? frame.error : "";
+              setRun((current) =>
+                current
+                  ? {
+                      ...current,
+                      synthesisStatus: finalSynthesis ? "complete" : "failed",
+                      ...(finalSynthesis ? { synthesis: finalSynthesis } : {}),
+                    }
+                  : current,
+              );
+            } else if (frame.type === "run_error" && typeof frame.error === "string") {
+              setError(frame.error);
+            }
+          },
+          controller.signal,
+          "/api/ai/team-cowork",
+        );
+        persistTranscript("complete");
+        setRun((current) =>
+          current
+            ? { ...current, status: [...answers.values()].some((report) => report.status === "complete") ? "complete" : "failed" }
+            : current,
+        );
+      } catch (runError) {
+        const message = runError instanceof Error ? runError.message : "Team Co Work could not complete.";
+        persistTranscript("interrupted");
+        setError(message);
+        setRun((current) => (current ? { ...current, status: "failed", error: message } : current));
       } finally {
         if (abortRef.current === controller) abortRef.current = null;
       }
@@ -658,6 +750,26 @@ export function CoworkAgents({
             cited evidence before acting.
           </p>
         </section>
+      )}
+
+      {teamWorkspaceId && teamRepositoryNames && teamRepositoryNames.length > 1 && (
+        <button
+          type="button"
+          onClick={() => setTeamMode((current) => !current)}
+          aria-pressed={teamMode}
+          className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-[11px] transition-colors ${
+            teamMode
+              ? "border-primary/40 bg-primary/10 text-primary"
+              : "border-border bg-surface text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <span className="font-semibold">
+            {teamMode ? "Whole-team context: ON" : "Single-repo context"}
+          </span>
+          <span className="opacity-80">
+            {teamRepositoryNames.length} repos · {teamMode ? "agents see the whole company graph" : "this repo only"}
+          </span>
+        </button>
       )}
 
       <div className="space-y-2">

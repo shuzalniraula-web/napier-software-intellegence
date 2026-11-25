@@ -90,7 +90,7 @@ describe("deterministic change review (no API key)", () => {
       "memory",
     ]);
     expect(review.prerequisites.every((p) => p.findings.length > 0)).toBe(true);
-    expect(review.checks).toHaveLength(5);
+    expect(review.checks).toHaveLength(6);
     expect(review.checks.every((c) => c.passed)).toBe(true);
     expect(review.score).toBeGreaterThan(60);
     expect(review.limits.join(" ")).toContain("did not compile");

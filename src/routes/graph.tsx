@@ -17,7 +17,12 @@ import {
   type RepositorySnapshot,
 } from "@/lib/repository-graph";
 import { buildSystemGraph } from "@/lib/system-graph";
-import { ChevronDown, X } from "lucide-react";
+import {
+  teamContextBrief,
+  toTeamSnapshots,
+  type TeamInfo,
+} from "@/lib/team-context";
+import { ChevronDown, Layers3, X } from "lucide-react";
 
 type IngestionSnapshot = {
   repository_full_name: string;
@@ -61,6 +66,7 @@ function GraphPage() {
   const [systemSelected, setSystemSelected] = useState<GraphNode | null>(null);
   const [systemDossier, setSystemDossier] = useState<GraphNode | null>(null);
   const [snapshot, setSnapshot] = useState<IngestionSnapshot | null>(null);
+  const [teams, setTeams] = useState<TeamInfo[]>([]);
   const [demoMode, setDemoMode] = useState(false);
   const [beforeYouActOpen, setBeforeYouActOpen] = useState(false);
   const [aiToolsOpen, setAiToolsOpen] = useState(false);
@@ -76,6 +82,14 @@ function GraphPage() {
   const setActiveSelected = graphView === "system" ? setSystemSelected : setSelected;
   const activeDossier = graphView === "system" ? systemDossier : dossier;
   const setActiveDossier = graphView === "system" ? setSystemDossier : setDossier;
+  const teamSnapshots = useMemo(
+    () => toTeamSnapshots(teams, snapshot?.repository_full_name ?? ""),
+    [teams, snapshot?.repository_full_name],
+  );
+  const teamBrief = useMemo(
+    () => teamContextBrief(teams, snapshot?.repository_full_name ?? ""),
+    [teams, snapshot?.repository_full_name],
+  );
 
   const reanalyze = async () => {
     const [owner, repo] = (snapshot?.repository_full_name ?? "").split("/");
@@ -151,6 +165,24 @@ function GraphPage() {
       active = false;
     };
   }, []);
+
+  // Dual context: when this repository belongs to a team, load the team's
+  // shared context so agents and Virtual Coding can reason beyond this repo.
+  useEffect(() => {
+    const repository = snapshot?.repository_full_name;
+    if (!repository || demoMode) {
+      setTeams([]);
+      return;
+    }
+    let active = true;
+    fetch(`/api/team/context-for-repo?repository=${encodeURIComponent(repository)}`)
+      .then(async (response) => (response.ok ? ((await response.json()) as { teams?: TeamInfo[] }) : { teams: [] }))
+      .then((data) => active && setTeams(data.teams ?? []))
+      .catch(() => active && setTeams([]));
+    return () => {
+      active = false;
+    };
+  }, [snapshot?.repository_full_name, demoMode]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -438,6 +470,31 @@ function GraphPage() {
         </div>
       </header>
 
+      {teams.length > 0 && (
+        <div className="border-border bg-primary/5 flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-2 text-[11px] sm:px-5">
+          <span className="text-primary inline-flex items-center gap-1.5 font-semibold">
+            <Layers3 className="size-3.5" /> Team nervous system · dual context active
+          </span>
+          {teams.map((team) => (
+            <span key={team.workspaceId} className="text-muted-foreground flex items-center gap-1.5">
+              {team.name} · {team.repositories.length} repos · {team.role.replace(/_/g, " ")}
+              {team.teamLead ? " · team head" : ""}
+              <Link
+                to="/team/$workspaceId"
+                params={{ workspaceId: team.workspaceId }}
+                search={{ workspaceId: undefined }}
+                className="text-primary hover:underline"
+              >
+                Open team graph →
+              </Link>
+            </span>
+          ))}
+          <span className="text-muted-foreground ml-auto">
+            {teamSnapshots.length} team repo(s) in every review
+          </span>
+        </div>
+      )}
+
       <div className="flex min-h-0 flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
         {workspaceMode !== "mentor" && (
           <>
@@ -647,6 +704,16 @@ function GraphPage() {
             expanded={workspaceMode === "mentor"}
             {...(snapshot ? { repositoryProblems: problems } : {})}
             {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
+            {...(teamSnapshots.length ? { teamSnapshots } : {})}
+            {...(teamBrief ? { teamBrief } : {})}
+            {...(teams[0] ? { teamWorkspaceId: teams[0].workspaceId } : {})}
+            {...(teams[0]?.repositories.length
+              ? {
+                  teamRepositoryNames: teams[0].repositories.map(
+                    (repo) => repo.repository_full_name,
+                  ),
+                }
+              : {})}
           />
         )}
       </div>

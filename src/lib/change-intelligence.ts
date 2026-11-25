@@ -1,6 +1,7 @@
 import type { GraphNode } from "@/lib/graph-data";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import { COWORK_PILLARS, isSafeCoworkSourcePath, type CoworkPillarId } from "@/lib/cowork";
+import { teamImpactForPaths } from "@/lib/team-context";
 import { runVirtualCheck } from "@/lib/virtual-code";
 
 /**
@@ -49,6 +50,7 @@ export type ChangeInput = {
   path?: string | undefined;
   related?: GraphNode[] | undefined;
   objective?: string | undefined;
+  teamSnapshots?: RepositorySnapshot[] | undefined;
 };
 
 type IssueLike = {
@@ -136,6 +138,9 @@ export function reviewChange(input: ChangeInput): ChangeReview {
       ? requested
       : (seeds[0] ??
         `${node.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.ts`);
+
+  // Dual context: the repository being edited plus the whole team's repos.
+  const teamImpact = teamImpactForPaths(input.teamSnapshots ?? [], [...seeds, path]);
 
   const inScope = (candidate: string) =>
     samePath(candidate, path) || seeds.some((seed) => samePath(candidate, seed));
@@ -308,6 +313,20 @@ export function reviewChange(input: ChangeInput): ChangeReview {
     }
   }
 
+  for (const importer of teamImpact.importers.slice(0, 6)) {
+    parts.push(
+      part(
+        `${importer.repository}: ${importer.path}`,
+        "file",
+        78 - teamImpact.importers.length * 2,
+        `Another repository in the team imports this scope directly; a change here can break that repository.`,
+      ),
+    );
+  }
+  for (const service of teamImpact.services.slice(0, 4)) {
+    parts.push(part(`${service} (team service)`, "service", 88, "Shared across the connected team repositories."));
+  }
+
   const checks: SafetyCheck[] = [
     {
       label: "Dependencies checked before writing",
@@ -330,6 +349,13 @@ export function reviewChange(input: ChangeInput): ChangeReview {
         importers.length <= 12 &&
         !parts.some((item) => item.health < 40),
       detail: `${importers.length} direct importer(s); blast ${node.blast.level}; lowest part health ${Math.min(...parts.map((item) => item.health))}/100.`,
+    },
+    {
+      label: "Team blast radius understood",
+      passed: teamImpact.importers.length <= 4,
+      detail: input.teamSnapshots?.length
+        ? `${input.teamSnapshots.length} team repo(s) checked; ${teamImpact.importers.length} cross-repo importer(s), ${teamImpact.services.length} shared service(s).`
+        : "No team context connected — only this repository was checked.",
     },
     {
       label: "History reviewed",
@@ -356,6 +382,10 @@ export function reviewChange(input: ChangeInput): ChangeReview {
     reasons.push(`Line ${finding.line}: ${finding.title} (advisory) — ${finding.why}`);
   for (const issue of highSeverityIssues)
     reasons.push(`Production-severity issue #${issue.number ?? "?"}: ${issue.title ?? ""}`);
+  for (const importer of teamImpact.importers.slice(0, 5))
+    reasons.push(
+      `Cross-repo impact: ${importer.repository} imports ${importer.path}; include that repository in your tests.`,
+    );
 
   const lowest = Math.min(...parts.map((item) => item.health));
   const breaking =

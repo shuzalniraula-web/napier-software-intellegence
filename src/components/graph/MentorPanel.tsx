@@ -330,6 +330,10 @@ export function MentorPanel({
   onOpen,
   repositoryProblems,
   repositorySnapshot,
+  teamSnapshots,
+  teamBrief,
+  teamRepositoryNames,
+  teamWorkspaceId,
   className,
   activeWorkspaceTab,
   expanded = false,
@@ -340,6 +344,10 @@ export function MentorPanel({
   onOpen: (n: GraphNode) => void;
   repositoryProblems?: ProblemTrace[];
   repositorySnapshot?: RepositorySnapshot;
+  teamSnapshots?: RepositorySnapshot[];
+  teamBrief?: string;
+  teamRepositoryNames?: string[];
+  teamWorkspaceId?: string;
   className?: string;
   activeWorkspaceTab?: "brief" | "ask" | "code";
   expanded?: boolean;
@@ -614,6 +622,8 @@ export function MentorPanel({
             <VirtualCodeLab
               node={node}
               {...(repositorySnapshot ? { snapshot: repositorySnapshot } : {})}
+              {...(teamSnapshots?.length ? { teamSnapshots } : {})}
+              {...(teamBrief ? { teamBrief } : {})}
             />
           ) : (
             <p className="text-muted-foreground rounded-xl border border-border bg-surface p-4 text-sm">
@@ -700,6 +710,9 @@ export function MentorPanel({
             node={node}
             related={related}
             {...(repositorySnapshot ? { snapshot: repositorySnapshot } : {})}
+            {...(teamBrief ? { teamBrief } : {})}
+            {...(teamRepositoryNames?.length ? { teamRepositoryNames } : {})}
+            {...(teamWorkspaceId ? { teamWorkspaceId } : {})}
             memoryTurns={thread.slice(-6).map(({ q, a }) => ({ q, a }))}
             thread={thread}
             onOpen={onOpen}

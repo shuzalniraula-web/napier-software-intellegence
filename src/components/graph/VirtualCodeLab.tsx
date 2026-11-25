@@ -37,9 +37,13 @@ type PillarBrief = { text: string; scope: string; sourcePaths: string[] };
 export function VirtualCodeLab({
   node,
   snapshot,
+  teamSnapshots = [],
+  teamBrief,
 }: {
   node: GraphNode;
   snapshot?: RepositorySnapshot;
+  teamSnapshots?: RepositorySnapshot[];
+  teamBrief?: string;
 }) {
   const repositoryFullName = snapshot?.repository?.full_name ?? node.repo ?? null;
   const branch = snapshot?.repository?.default_branch || "main";
@@ -114,6 +118,20 @@ export function VirtualCodeLab({
       setDeployResult(null);
       setDeployError(null);
       let next: ChangeReview;
+      if (teamSnapshots.length > 0) {
+        // Dual-context review: this repository plus the whole team's repos.
+        next = reviewChange({
+          code: source,
+          node,
+          snapshot: snapshot ?? null,
+          path: preferredPath || targetPath || undefined,
+          related: childrenOf(node).slice(0, 10),
+          teamSnapshots,
+        });
+        setReviewing(false);
+        setReview(next);
+        return;
+      }
       if (repositoryFullName) {
         try {
           const res = await fetch("/api/ai/change-review", {
@@ -156,7 +174,7 @@ export function VirtualCodeLab({
       setReview(next);
       setReviewing(false);
     },
-    [repositoryFullName, node, snapshot, relatedIds, targetPath, prompt],
+    [repositoryFullName, node, snapshot, relatedIds, targetPath, prompt, teamSnapshots],
   );
 
   useEffect(() => {
@@ -200,17 +218,21 @@ export function VirtualCodeLab({
     setShowPrompt(false);
     setTab("code");
     const localFallback = generateCode(text, node);
-    const pillarContext =
+    const pillarContext = [
       brief?.text ??
-      [
-        `Selected graph node: ${node.label}`,
-        `Scope: ${context.scope}`,
-        `Node summary: ${node.summary}`,
-        "Five-pillar evidence: unavailable — graph structure only.",
-      ].join("\n");
+        [
+          `Selected graph node: ${node.label}`,
+          `Scope: ${context.scope}`,
+          `Node summary: ${node.summary}`,
+          "Five-pillar evidence: unavailable — graph structure only.",
+        ].join("\n"),
+      ...(teamBrief
+        ? [`SECOND CONTEXT — THE WHOLE TEAM (use it to avoid breaking other repositories):\n${teamBrief}`]
+        : []),
+    ].join("\n\n");
     try {
       const result = await askNykstAi(
-        `Create a reviewable TypeScript code suggestion for this request: ${text}. Before writing, check the five pillars in the supplied context: code analysis, architecture, impact, history and memory. Preserve exports, use only declared dependencies, never read secrets at module scope, and never write an unbounded loop. Return only the proposed code, with no markdown fences. Do not claim that it was applied.`,
+        `Create a reviewable TypeScript code suggestion for this request: ${text}. Before writing, check the five pillars in the supplied repository context AND the supplied whole-team context: code analysis, architecture, impact, history and memory. Verify that this change cannot break any other repository in the team. Preserve exports, use only declared dependencies, never read secrets at module scope, and never write an unbounded loop. Return only the proposed code, with no markdown fences. Do not claim that it was applied.`,
         `${pillarContext}\nExisting local draft:\n${localFallback}`,
         { mode: "code" },
       );
@@ -807,6 +829,11 @@ export function VirtualCodeLab({
                 <span className="text-muted-foreground">
                   Target: {repositoryFullName ?? "not connected"}
                 </span>
+                {teamSnapshots.length > 0 && (
+                  <span className="text-primary">
+                    Team context: {teamSnapshots.length} repo(s) checked
+                  </span>
+                )}
               </div>
 
               <section>
