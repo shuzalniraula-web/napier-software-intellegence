@@ -378,7 +378,7 @@ function TeamWorkspaceDashboardPage() {
               </section>
             )}
             {!loading && !error && workspace && (
-              <>
+              <div key={tab} className="animate-page-in">
                 {tab === "graph" && (
                   <TeamWorkspaceGraph
                     workspaceId={workspaceId}
@@ -401,7 +401,7 @@ function TeamWorkspaceDashboardPage() {
                 {tab === "coding" && canUseVirtualCoding && (
                   <WorkspaceVirtualCoding workspaceId={workspaceId} repositories={repositories} />
                 )}
-              </>
+              </div>
             )}
           </div>
         </div>

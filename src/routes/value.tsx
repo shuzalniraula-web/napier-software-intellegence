@@ -149,10 +149,11 @@ function ValuePage() {
         </header>
 
         <div className="mt-10 space-y-3">
-          {VALUE_SECTIONS.map((section) => (
+          {VALUE_SECTIONS.map((section, index) => (
             <details
               key={section.heading}
-              className="group rounded-2xl border border-border bg-card/75 shadow-sm backdrop-blur"
+              style={{ animationDelay: `${Math.min(index * 50, 250)}ms` }}
+              className="animate-rise group rounded-2xl border border-border bg-card/75 shadow-sm backdrop-blur transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg"
             >
               <summary className="flex cursor-pointer list-none items-center gap-4 rounded-2xl p-4 text-left transition-colors hover:bg-card sm:p-5 [&::-webkit-details-marker]:hidden">
                 <span className="min-w-0 flex-1 text-sm font-semibold sm:text-base">

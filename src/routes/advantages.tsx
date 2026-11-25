@@ -6,7 +6,7 @@ export const Route = createFileRoute("/advantages")({
     <PublicInfoPage
       eyebrow="Advantages of using Nykst"
       title="Understanding compounds."
-      intro=""
+      intro="One shared model of the software, available to every engineer and every agent — so understanding compounds instead of being rebuilt for each task."
       stackedSections
       sections={[
         {

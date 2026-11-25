@@ -42,7 +42,8 @@ export function PublicInfoPage({
             {sections.map((section, index) => (
               <article
                 key={section.title}
-                className="border-border bg-card/75 rounded-2xl border p-6 shadow-sm backdrop-blur"
+                style={{ animationDelay: `${Math.min(index * 60, 300)}ms` }}
+                className="animate-rise border-border bg-card/75 rounded-2xl border p-6 shadow-sm backdrop-blur transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-xl"
               >
                 <span className="text-primary font-mono text-[10px]">0{index + 1}</span>
                 <h2 className="mt-3 text-lg font-semibold">{section.title}</h2>

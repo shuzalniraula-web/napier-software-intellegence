@@ -132,21 +132,21 @@ function SubscribePage() {
             depth that compounds over time.
           </p>
           <div className="mt-8 grid gap-3 sm:grid-cols-3">
-            <div className="border-border bg-card/70 rounded-xl border p-4">
+            <div className="animate-rise border-border bg-card/70 rounded-xl border p-4 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg">
               <ShieldCheck className="text-primary size-4" />
               <p className="mt-3 text-xs font-semibold">Persistent memory</p>
               <p className="text-muted-foreground mt-1 text-[11px]">
                 Your architecture memory keeps updating.
               </p>
             </div>
-            <div className="border-border bg-card/70 rounded-xl border p-4">
+            <div className="animate-rise border-border bg-card/70 rounded-xl border p-4 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg" style={{ animationDelay: "60ms" }}>
               <Clock3 className="text-primary size-4" />
               <p className="mt-3 text-xs font-semibold">Historical reasoning</p>
               <p className="text-muted-foreground mt-1 text-[11px]">
                 Decisions, incidents, and what changed.
               </p>
             </div>
-            <div className="border-border bg-card/70 rounded-xl border p-4">
+            <div className="animate-rise border-border bg-card/70 rounded-xl border p-4 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg" style={{ animationDelay: "120ms" }}>
               <Crown className="text-primary size-4" />
               <p className="mt-3 text-xs font-semibold">System-wide context</p>
               <p className="text-muted-foreground mt-1 text-[11px]">

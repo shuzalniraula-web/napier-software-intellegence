@@ -451,7 +451,7 @@ function GraphPage() {
               visible={(n) => canView(role, n)}
             />
 
-            <section className="flex min-h-[calc(100vh-150px)] min-w-0 flex-1 flex-col overflow-y-auto p-3 sm:p-5 md:min-h-0">
+            <section key={`${workspaceMode}-${center.id}`} className="animate-page-in flex min-h-[calc(100vh-150px)] min-w-0 flex-1 flex-col overflow-y-auto p-3 sm:p-5 md:min-h-0">
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <span className="text-primary text-[10px] tracking-[0.28em] uppercase font-mono">

@@ -6,7 +6,7 @@ export const Route = createFileRoute("/about")({
     <PublicInfoPage
       eyebrow="About Nykst"
       title="Nykst is an operating system for companies."
-      intro=""
+      intro="An operating layer that keeps a company's software understandable as it changes — so teams can move quickly without losing sight of the whole system."
       stackedSections
       sections={[
         {
