@@ -1,4 +1,5 @@
 import type { RepositorySnapshot } from "@/lib/repository-graph";
+import { contractBrief, contractsForSnapshot } from "@/lib/contracts";
 
 /**
  * Team context bridges: a single-repo view can carry the rest of the team's
@@ -114,6 +115,13 @@ export function teamContextBrief(teams: TeamInfo[], exclude: string) {
       lines.push(
         `- ${row.repository_full_name}: ${stats["sourceFiles"] ?? "?"} source files, ${stats["internalEdges"] ?? "?"} internal edges, services: ${services.join(", ") || "none detected"}`,
       );
+      const snapshot = toTeamSnapshots([team], exclude).find(
+        (item) => item.repository?.full_name === row.repository_full_name,
+      );
+      const brief = snapshot
+        ? contractBrief(contractsForSnapshot(snapshot).slice(0, 6))
+        : "";
+      if (brief) lines.push(brief);
     }
   }
   return lines.join("\n");

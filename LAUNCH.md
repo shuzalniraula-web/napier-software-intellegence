@@ -44,6 +44,17 @@ The key metric is **median time from repo_loaded to risk_caught**.
 Events are anonymous session-keyed (`nykst.activation.session` in localStorage);
 no repository content or key material is sent.
 
+## Consequence ledger (learning loop)
+
+- Every **Before You Change** review records a `change_reviewed` prediction with verdict,
+  score, repo, path and reasons (anonymous session-keyed).
+- GitHub webhooks at `/api/webhooks/github` (requires `GITHUB_WEBHOOK_SECRET`) also insert
+  `change_outcome` events with the observed signal severity.
+- `/api/admin/activation` joins predictions to the first same-repo outcome in 72h and
+  reports prediction accuracy on the **Consequence ledger** card in `/admin/activation`.
+- Contract nodes (exports, services, data, env vars) are extracted from the saved analysis
+  and cross-repo consumers are reported inside the change review.
+
 ## Design-partner first run
 
 1. Connect GitHub on `/` and map one repository (browser does the parsing).

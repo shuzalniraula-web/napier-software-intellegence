@@ -133,7 +133,11 @@ export function VirtualCodeLab({
         setReview(next);
         track("change_reviewed", {
           verdict: next.verdict,
+          score: next.score,
+          repository: repositoryFullName,
+          path: next.path,
           teamRepos: teamSnapshots.length,
+          reasons: next.reasons.slice(0, 8),
         });
         if (next.verdict !== "safe")
           track("risk_caught", {
@@ -185,7 +189,11 @@ export function VirtualCodeLab({
       setReview(next);
       track("change_reviewed", {
         verdict: next.verdict,
+        score: next.score,
+        repository: repositoryFullName,
+        path: next.path,
         teamRepos: teamSnapshots.length,
+        reasons: next.reasons.slice(0, 8),
       });
       if (next.verdict !== "safe")
         track("risk_caught", {
@@ -864,6 +872,40 @@ export function VirtualCodeLab({
                   </span>
                 )}
               </div>
+
+              {(review.contracts?.touched.length || review.simulation?.commands.length) && (
+                <section className="border-border bg-surface/60 rounded-xl border p-3">
+                  <h3 className="text-muted-foreground mb-2 text-[10px] tracking-[0.24em] uppercase">
+                    Contracts & simulation gate
+                  </h3>
+                  {review.contracts?.touched.length ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {review.contracts.touched.slice(0, 8).map((contract) => (
+                        <span
+                          key={contract.id}
+                          className="border-border bg-surface rounded-full border px-2 py-1 font-mono text-[10px]"
+                        >
+                          {contract.kind}: {contract.name}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground text-[10px]">No registered contract is touched.</p>
+                  )}
+                  {review.simulation?.commands.length ? (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {review.simulation.commands.slice(0, 6).map((command) => (
+                        <code key={command} className="bg-surface-2 rounded px-1.5 py-0.5 text-[10px]">
+                          {command}
+                        </code>
+                      ))}
+                    </div>
+                  ) : null}
+                  <p className="text-muted-foreground mt-2 text-[10px] leading-relaxed">
+                    {review.simulation?.note}
+                  </p>
+                </section>
+              )}
 
               <section>
                 <h3 className="text-muted-foreground mb-2 text-[10px] tracking-[0.24em] uppercase">

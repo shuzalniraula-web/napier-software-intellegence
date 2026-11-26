@@ -1,6 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { githubUser, json, requireGithubToken } from "@/lib/integrations/github";
+import {
+  joinOutcomes,
+  ledgerAccuracy,
+  type OutcomeProps,
+  type PredictionProps,
+} from "@/lib/consequence-ledger";
 
 type EventRow = {
   session_id: string;
@@ -92,6 +98,20 @@ export const Route = createFileRoute("/api/admin/activation")({
           if (start) timeToRisk.push(firstRiskBySession.get(sessionId)! - Date.parse(start.created_at));
         }
 
+        const predictions = events
+          .filter((event) => event.event === "change_reviewed")
+          .map((event) => ({
+            at: event.created_at,
+            props: event.props as unknown as PredictionProps,
+          }));
+        const outcomes = events
+          .filter((event) => event.event === "change_outcome")
+          .map((event) => ({
+            at: event.created_at,
+            props: event.props as unknown as OutcomeProps,
+          }));
+        const joined = joinOutcomes(predictions, outcomes);
+
         return json({
           totalEvents: events.length,
           uniqueSessions: new Set(events.map((event) => event.session_id)).size,
@@ -101,6 +121,15 @@ export const Route = createFileRoute("/api/admin/activation")({
             sessions: sessions[event]?.size ?? 0,
           })),
           medianTimeToRiskMs: median(timeToRisk),
+          ledger: ledgerAccuracy(joined),
+          ledgerRecords: joined.slice(0, 15).map((entry) => ({
+            at: entry.at,
+            verdict: entry.prediction.verdict ?? "unknown",
+            repository: entry.prediction.repository ?? "unknown",
+            actual: entry.outcome
+              ? `${entry.outcome.eventType ?? "signal"} · ${entry.outcome.severity ?? "unknown"}`
+              : "pending",
+          })),
           recent: events.slice(0, 25).map((event) => ({
             event: event.event,
             session: event.session_id.slice(0, 8),

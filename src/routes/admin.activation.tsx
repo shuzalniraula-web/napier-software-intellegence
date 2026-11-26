@@ -6,6 +6,14 @@ type ActivationData = {
   uniqueSessions: number;
   funnel: { event: string; count: number; sessions: number }[];
   medianTimeToRiskMs: number | null;
+  ledger?: {
+    recorded: number;
+    resolved: number;
+    correct: number;
+    accuracy: number | null;
+    breaks: number;
+  };
+  ledgerRecords?: { at: string; verdict: string; repository: string; actual: string }[];
   recent: { event: string; session: string; path: string | null; props: Record<string, unknown>; at: string }[];
 };
 
@@ -61,6 +69,35 @@ function ActivationPage() {
                 </p>
               </div>
             </div>
+            {data.ledger && (
+              <section className="border-border bg-card rounded-xl border p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-sm font-semibold">Consequence ledger</h2>
+                  <span className="text-muted-foreground text-[11px]">
+                    {data.ledger.recorded} prediction(s) · {data.ledger.resolved} outcome(s) ·{" "}
+                    {data.ledger.accuracy === null ? "—" : `${data.ledger.accuracy}% accurate`}
+                  </span>
+                </div>
+                <p className="text-muted-foreground mt-1 text-[11px]">
+                  Predicted risk is matched with the first GitHub signal for the same repository in
+                  the following 72 hours. {data.ledger.breaks} confirmed break(s).
+                </p>
+                {data.ledgerRecords && data.ledgerRecords.length > 0 && (
+                  <div className="mt-3 space-y-1.5">
+                    {data.ledgerRecords.map((record, index) => (
+                      <div
+                        key={`${record.at}-${index}`}
+                        className="flex flex-wrap gap-2 border-t border-border pt-1.5 text-[11px] first:border-0 first:pt-0"
+                      >
+                        <span className="font-mono">{record.verdict}</span>
+                        <span className="text-muted-foreground">{record.repository}</span>
+                        <span className="text-muted-foreground ml-auto">actual: {record.actual}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
             <section className="border-border bg-card rounded-xl border p-4">
               <h2 className="text-sm font-semibold">Funnel</h2>
               <div className="mt-3 space-y-2">

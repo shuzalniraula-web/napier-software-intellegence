@@ -2,6 +2,7 @@ import type { GraphNode } from "@/lib/graph-data";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import { COWORK_PILLARS, isSafeCoworkSourcePath, type CoworkPillarId } from "@/lib/cowork";
 import { teamImpactForPaths } from "@/lib/team-context";
+import { contractBrief, contractImpact, type Contract } from "@/lib/contracts";
 import { runVirtualCheck } from "@/lib/virtual-code";
 
 /**
@@ -41,6 +42,8 @@ export type ChangeReview = {
   score: number;
   reasons: string[];
   limits: string[];
+  contracts?: { touched: Contract[]; crossRepo: { contract: string; consumer: string }[] } | undefined;
+  simulation?: { commands: string[]; executed: false; note: string } | undefined;
 };
 
 export type ChangeInput = {
@@ -327,6 +330,20 @@ export function reviewChange(input: ChangeInput): ChangeReview {
     parts.push(part(`${service} (team service)`, "service", 88, "Shared across the connected team repositories."));
   }
 
+  // Contract registry: interfaces this change touches and who consumes them.
+  const contractResult = contractImpact(
+    [snapshot, ...(input.teamSnapshots ?? [])].filter(
+      (item): item is RepositorySnapshot => Boolean(item),
+    ),
+    [...seeds, path],
+    snapshot?.repository?.full_name,
+  );
+  const validationCommands = Array.isArray(snapshot?.validation_profile?.commands)
+    ? (snapshot!.validation_profile!.commands as unknown[]).filter(
+        (command): command is string => typeof command === "string",
+      )
+    : [];
+
   const checks: SafetyCheck[] = [
     {
       label: "Dependencies checked before writing",
@@ -349,6 +366,13 @@ export function reviewChange(input: ChangeInput): ChangeReview {
         importers.length <= 12 &&
         !parts.some((item) => item.health < 40),
       detail: `${importers.length} direct importer(s); blast ${node.blast.level}; lowest part health ${Math.min(...parts.map((item) => item.health))}/100.`,
+    },
+    {
+      label: "Contract boundaries reviewed",
+      passed: contractResult.crossRepo.length <= 2,
+      detail: contractResult.touched.length
+        ? `${contractResult.touched.length} contract(s) touched; ${contractResult.crossRepo.length} cross-repo consumer(s).`
+        : "No registered contract is touched by this change.",
     },
     {
       label: "Team blast radius understood",
@@ -386,6 +410,9 @@ export function reviewChange(input: ChangeInput): ChangeReview {
     reasons.push(
       `Cross-repo impact: ${importer.repository} imports ${importer.path}; include that repository in your tests.`,
     );
+
+  for (const consumer of contractResult.crossRepo.slice(0, 5))
+    reasons.push(`Contract ${consumer.contract} is consumed by ${consumer.consumer}.`);
 
   const lowest = Math.min(...parts.map((item) => item.health));
   const breaking =
@@ -442,6 +469,16 @@ export function reviewChange(input: ChangeInput): ChangeReview {
     deployable: verdict === "safe",
     score,
     reasons,
+    contracts: contractResult.touched.length
+      ? { touched: contractResult.touched, crossRepo: contractResult.crossRepo }
+      : undefined,
+    simulation: {
+      commands: validationCommands,
+      executed: false as const,
+      note: validationCommands.length
+        ? "Derived from the repository's validation profile. Nykst does not execute tests; repository CI is authoritative."
+        : "No validation command is configured in the saved repository profile.",
+    },
     limits: [
       "Evidence-based prediction from the graph snapshot and static checks only — Nykst did not compile, test, or deploy this code.",
       "Repository CI is authoritative: run its tests before merging the produced pull request.",

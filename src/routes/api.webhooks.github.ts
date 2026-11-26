@@ -28,6 +28,32 @@ export const Route = createFileRoute("/api/webhooks/github")({
           console.error("[production-signals] insert failed", error.message);
           return Response.json({ error: "Could not persist webhook signal." }, { status: 500 });
         }
+        // Consequence ledger: record the observed outcome so predictions can
+        // later be scored against what actually happened after merge/deploy.
+        if (signal.repository_full_name) {
+          const events = (
+            supabaseAdmin as unknown as {
+              from(name: string): {
+                insert(row: Record<string, unknown>): Promise<{ error: { message: string } | null }>;
+              };
+            }
+          ).from("nykst_activation_events");
+          const { error: ledgerError } = await events.insert({
+            session_id: `webhook-${signal.fingerprint.slice(0, 40)}`,
+            github_user_id: null,
+            event: "change_outcome",
+            props: {
+              repository: signal.repository_full_name,
+              eventType: signal.event_type,
+              severity: signal.severity,
+              summary: signal.summary.slice(0, 400),
+              deliveryId: signal.delivery_id,
+            },
+            path: "/api/webhooks/github",
+            created_at: signal.occurred_at,
+          });
+          if (ledgerError) console.error("[consequence-ledger] insert failed", ledgerError.message);
+        }
         return Response.json({ accepted: true, deliveryId: signal.delivery_id });
       },
     },
