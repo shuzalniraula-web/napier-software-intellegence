@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { GithubConnectPanel } from "@/components/graph/GithubConnectPanel";
-import { PreRegisterForm } from "@/components/graph/PreRegisterForm";
 import { ApiSettingsButton } from "@/components/graph/ApiSettings";
 import { cn } from "@/lib/utils";
 import { Menu, X } from "lucide-react";
@@ -29,7 +28,6 @@ export const Route = createFileRoute("/")({
 });
 
 function Landing() {
-  const [preRegister, setPreRegister] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [githubConnected, setGithubConnected] = useState(false);
   const [githubNotice, setGithubNotice] = useState<string | null>(null);
@@ -74,7 +72,6 @@ function Landing() {
 
   return (
     <main className="relative min-h-screen overflow-hidden">
-      {preRegister && <PreRegisterForm onClose={() => setPreRegister(false)} />}
       {menuOpen && (
         <div className="fixed inset-0 z-50 bg-black/35 backdrop-blur-sm" onClick={() => setMenuOpen(false)}>
           <aside className="bg-card border-border animate-rise absolute top-0 right-0 flex h-full w-[min(360px,88vw)] flex-col border-l p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
@@ -162,20 +159,6 @@ function Landing() {
           analyzes the code and renders a living graph — from core domains and services down to a
           single file. No folder browsing. No guesswork.
         </p>
-
-        {/* Keep the primary pre-access action centered in the landing flow. */}
-        <div
-          className="animate-rise mt-7 flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4"
-          style={{ animationDelay: "200ms" }}
-        >
-          <button
-            onClick={() => setPreRegister(true)}
-            className="bg-primary text-primary-foreground hover:bg-primary-glow lift hover:lift-hover w-full rounded-xl px-6 py-3.5 text-sm font-semibold shadow-lg shadow-primary/20 sm:w-auto"
-          >
-            Pre-register for early access
-          </button>
-
-        </div>
 
         <div
           className="animate-rise border-border bg-card/70 mt-10 max-w-3xl rounded-2xl border p-4 backdrop-blur sm:mt-14 sm:p-6"
