@@ -60,7 +60,7 @@ type SharedRepositoryDetail = {
 type WorkspaceTab = "graph" | "issues" | "cowork" | "coding";
 
 const TOOL_ITEMS = [
-  { id: "graph", label: "Graph", icon: GitBranch },
+  { id: "graph", label: "System Model", icon: GitBranch },
   { id: "issues", label: "Issues", icon: GitPullRequest },
   { id: "cowork", label: "Co Work", icon: UsersRound },
   { id: "coding", label: "Virtual Coding", icon: Code2 },
@@ -402,7 +402,8 @@ function TeamWorkspaceDashboardPage() {
                 <div>
                   <p className="text-sm font-semibold">Your company dashboard is ready</p>
                   <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">
-                    Add repositories to populate the company Graph, Issues feed and cross-repository
+                    Add repositories to populate the company system model, Issues feed and
+                    cross-repository
                     Co Work.
                   </p>
                 </div>

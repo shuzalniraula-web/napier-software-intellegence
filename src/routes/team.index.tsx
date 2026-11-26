@@ -557,7 +557,7 @@ function TeamWorkspacePage() {
                 <h1 className="text-gradient mt-4 text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl lg:text-6xl">
                   One company.
                   <br />
-                  One living graph.
+                  One living system.
                 </h1>
                 <p className="text-muted-foreground mt-5 max-w-xl text-sm leading-relaxed sm:text-base">
                   Everyone connects their own work — repositories, services, decisions. Nykst folds
@@ -1055,7 +1055,7 @@ function TeamWorkspacePage() {
                         !activeCapabilities.canManageRepositories) && (
                         <p className="mt-4 rounded-xl border border-border bg-background/50 px-3 py-2.5 text-xs text-muted-foreground">
                           Repository sharing is managed by the workspace owner, engineering manager,
-                          or team lead. You can still open the shared Graph, Issues, and Co Work
+                          or team lead. You can still open the shared system model, Issues, and Co Work
                           views.
                         </p>
                       )}
