@@ -48,7 +48,11 @@ export const Route = createFileRoute("/api/analytics/event")({
             props,
             path: typeof body.path === "string" ? body.path.slice(0, 240) : null,
           });
-          if (insertError) return json({ ok: false }, { status: 400 });
+          if (insertError)
+            return json(
+              { error: "Apply 20261126130000_activation_events.sql first." },
+              { status: 503 },
+            );
           return json({ ok: true });
         } catch {
           return json({ ok: false }, { status: 400 });
