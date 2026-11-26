@@ -181,21 +181,6 @@ function Landing() {
           )}
 
           <GithubConnectPanel connected={githubConnected} onConnect={connect} />
-
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-medium">Demo account</p>
-              <p className="text-muted-foreground text-[11px]">
-                Explore a realistic Nykst system model without connecting GitHub.
-              </p>
-            </div>
-            <button
-              onClick={() => window.location.assign("/graph?demo=1")}
-              className="border-primary/40 text-primary hover:bg-primary/10 shrink-0 rounded-lg border px-4 py-2 text-xs font-semibold"
-            >
-              Explore demo →
-            </button>
-          </div>
         </div>
 
         <div id="ai-agents" className="mt-24 flex flex-wrap items-center justify-between gap-5">
