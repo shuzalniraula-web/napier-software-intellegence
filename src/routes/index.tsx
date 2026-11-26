@@ -146,7 +146,7 @@ function Landing() {
       </header>
 
       <section className="relative mx-auto max-w-6xl px-4 pt-10 pb-16 sm:px-6 sm:pt-16 sm:pb-24">
-        <div className="grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+        <div className="grid gap-8 md:grid-cols-[1.1fr_0.9fr] md:items-center lg:gap-10">
           <div>
             <p className="animate-rise text-primary text-xs tracking-[0.3em] uppercase font-mono">
               The operating system for your company's software
