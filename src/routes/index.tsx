@@ -172,10 +172,7 @@ function Landing() {
           </div>
         </div>
 
-        <div
-          className="animate-rise border-border bg-card/70 mt-10 max-w-3xl rounded-2xl border p-4 backdrop-blur sm:mt-14 sm:p-6"
-          style={{ animationDelay: "240ms", boxShadow: "var(--shadow-panel)" }}
-        >
+        <div className="animate-rise mt-10 max-w-3xl sm:mt-14" style={{ animationDelay: "240ms" }}>
           <h2 className="text-sm font-medium">Choose how you want to work</h2>
           {githubNotice && (
             <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-300">
@@ -185,29 +182,23 @@ function Landing() {
 
           <GithubConnectPanel connected={githubConnected} onConnect={connect} />
 
-          <div className="border-border bg-surface/70 mt-3 rounded-xl border px-4 py-3">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <span className="block text-sm font-medium">Demo account</span>
-                <span className="text-muted-foreground block text-[11px]">
-                  Explore a realistic Nykst thesis graph without connecting GitHub.
-                </span>
-              </div>
-              <button
-                onClick={() => window.location.assign("/graph?demo=1")}
-                className="border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 shrink-0 rounded-lg border px-4 py-2 text-xs font-semibold transition-colors"
-              >
-                Explore demo graph →
-              </button>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium">Demo account</p>
+              <p className="text-muted-foreground text-[11px]">
+                Explore a realistic Nykst system model without connecting GitHub.
+              </p>
             </div>
+            <button
+              onClick={() => window.location.assign("/graph?demo=1")}
+              className="border-primary/40 text-primary hover:bg-primary/10 shrink-0 rounded-lg border px-4 py-2 text-xs font-semibold"
+            >
+              Explore demo →
+            </button>
           </div>
         </div>
 
-        <div
-          id="ai-agents"
-          className="border-border bg-card/70 mt-24 flex flex-wrap items-center justify-between gap-5 rounded-2xl border p-6 backdrop-blur"
-          style={{ boxShadow: "var(--shadow-panel)" }}
-        >
+        <div id="ai-agents" className="mt-24 flex flex-wrap items-center justify-between gap-5">
           <div className="max-w-lg">
             <h2 className="text-sm font-medium">Nykst inside your AI coding agent</h2>
             <p className="text-muted-foreground mt-1.5 text-sm leading-relaxed">

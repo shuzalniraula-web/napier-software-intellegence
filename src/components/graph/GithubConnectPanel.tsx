@@ -171,7 +171,6 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
         >
           Connect GitHub
         </button>
-        <span className="text-muted-foreground text-xs">or</span>
         <Link
           to="/team"
           search={{ workspaceId: undefined }}
