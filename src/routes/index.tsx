@@ -177,18 +177,6 @@ function Landing() {
           style={{ animationDelay: "240ms", boxShadow: "var(--shadow-panel)" }}
         >
           <h2 className="text-sm font-medium">Choose how you want to work</h2>
-          <p className="text-muted-foreground mt-1 text-xs">
-            Use the existing single-repository flow, or connect teammates and share up to 1000
-            repositories in one company workspace.
-          </p>
-
-          <div className="border-primary/30 bg-secondary/40 mt-5 rounded-xl border px-4 py-3">
-            <span className="block text-sm font-medium">GitHub</span>
-            <span className="text-muted-foreground block text-[11px]">
-              Connect securely to choose an organization and repository.
-            </span>
-          </div>
-
           {githubNotice && (
             <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-300">
               {githubNotice}
