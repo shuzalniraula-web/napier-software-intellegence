@@ -181,12 +181,20 @@ function Landing() {
           )}
 
           <GithubConnectPanel connected={githubConnected} onConnect={connect} />
-          <a
-            href="/graph?demo=1"
-            className="text-primary hover:text-primary-glow mt-4 inline-block text-xs font-medium"
-          >
-            Explore demo →
-          </a>
+          <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-muted-foreground text-xs">
+              Just looking? See a living system in action — no GitHub needed.
+            </span>
+            <a
+              href="/graph?demo=1"
+              className="group text-primary hover:text-primary-glow inline-flex items-center gap-1 text-xs font-semibold"
+            >
+              Explore demo
+              <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">
+                →
+              </span>
+            </a>
+          </div>
         </div>
 
         <div id="ai-agents" className="mt-24 flex flex-wrap items-center justify-between gap-5">
