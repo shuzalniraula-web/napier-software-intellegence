@@ -181,6 +181,12 @@ function Landing() {
           )}
 
           <GithubConnectPanel connected={githubConnected} onConnect={connect} />
+          <a
+            href="/graph?demo=1"
+            className="text-primary hover:text-primary-glow mt-4 inline-block text-xs font-medium"
+          >
+            Explore demo →
+          </a>
         </div>
 
         <div id="ai-agents" className="mt-24 flex flex-wrap items-center justify-between gap-5">
