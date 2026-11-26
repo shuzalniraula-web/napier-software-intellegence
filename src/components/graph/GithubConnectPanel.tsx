@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ConnectionProgress } from "@/components/graph/ConnectionProgress";
 import { mapRepositoryInBrowser } from "@/lib/browser-ingest";
+import { track } from "@/lib/analytics";
 
 type Organization = { id: number; login: string; avatar_url?: string };
 type Repository = {
@@ -137,6 +138,7 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
       localStorage.setItem("nykst.org", workspace === PERSONAL ? selected.owner.login : workspace);
       localStorage.setItem("nykst.provider", "github");
       localStorage.setItem("nykst.repository", selected.full_name);
+      track("repo_loaded", { repo: selected.full_name, source: "single" });
       setMappingComplete(true);
       const summary = (data.summary ?? {}) as {
         file_count?: number;

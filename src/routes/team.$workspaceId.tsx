@@ -25,6 +25,7 @@ import {
   type TeamPerspectiveId,
 } from "@/lib/team-perspectives";
 import { TEAM_ROLE_LABELS, teamCapabilities, type TeamRole } from "@/lib/team-roles";
+import { track, trackOnce } from "@/lib/analytics";
 
 type Workspace = {
   id: string;
@@ -116,6 +117,11 @@ function TeamWorkspaceDashboardPage() {
       setWorkspace(detail.workspace);
       setMembers(detail.members);
       setRepositories(repositoryResult.repositories);
+      trackOnce(`workspace-${workspaceId}`, "workspace_opened", {
+        workspaceId,
+        repoCount: repositoryResult.repositories.length,
+        memberCount: detail.members.length,
+      });
       let stored: string | null = null;
       try {
         stored = localStorage.getItem(`nykst.team.perspective.v1:${workspaceId}`);

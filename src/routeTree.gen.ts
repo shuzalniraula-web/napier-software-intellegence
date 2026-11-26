@@ -21,6 +21,7 @@ import { Route as SubscribeRouteImport } from './routes/subscribe'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as ValueRouteImport } from './routes/value'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known.$'
+import { Route as AdminActivationRouteImport } from './routes/admin.activation'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as ApiDiagnosisRouteImport } from './routes/api.diagnosis'
 import { Route as ApiMcpRouteImport } from './routes/api.mcp'
@@ -29,6 +30,7 @@ import { Route as ApiPreRegistrationRouteImport } from './routes/api.pre-registr
 import { Route as ApiSubscriptionRouteImport } from './routes/api.subscription'
 import { Route as TeamIndexRouteImport } from './routes/team.index'
 import { Route as TeamWorkspaceIdRouteImport } from './routes/team.$workspaceId'
+import { Route as ApiAdminActivationRouteImport } from './routes/api.admin.activation'
 import { Route as ApiAiChangeReviewRouteImport } from './routes/api.ai.change-review'
 import { Route as ApiAiChatRouteImport } from './routes/api.ai.chat'
 import { Route as ApiAiCoworkRouteImport } from './routes/api.ai.cowork'
@@ -36,6 +38,7 @@ import { Route as ApiAiKeyRouteImport } from './routes/api.ai.key'
 import { Route as ApiAiModelsRouteImport } from './routes/api.ai.models'
 import { Route as ApiAiTeamCoworkRouteImport } from './routes/api.ai.team-cowork'
 import { Route as ApiAiTestRouteImport } from './routes/api.ai.test'
+import { Route as ApiAnalyticsEventRouteImport } from './routes/api.analytics.event'
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
 import { Route as ApiSubscriptionAdminRouteImport } from './routes/api.subscription.admin'
 import { Route as ApiTeamContextForRepoRouteImport } from './routes/api.team.context-for-repo'
@@ -138,6 +141,11 @@ const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
   path: '/.well-known/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminActivationRoute = AdminActivationRouteImport.update({
+  id: '/admin/activation',
+  path: '/admin/activation',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   id: '/admin/payments',
   path: '/admin/payments',
@@ -178,6 +186,11 @@ const TeamWorkspaceIdRoute = TeamWorkspaceIdRouteImport.update({
   path: '/$workspaceId',
   getParentRoute: () => TeamRoute,
 } as any)
+const ApiAdminActivationRoute = ApiAdminActivationRouteImport.update({
+  id: '/api/admin/activation',
+  path: '/api/admin/activation',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAiChangeReviewRoute = ApiAiChangeReviewRouteImport.update({
   id: '/api/ai/change-review',
   path: '/api/ai/change-review',
@@ -211,6 +224,11 @@ const ApiAiTeamCoworkRoute = ApiAiTeamCoworkRouteImport.update({
 const ApiAiTestRoute = ApiAiTestRouteImport.update({
   id: '/api/ai/test',
   path: '/api/ai/test',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAnalyticsEventRoute = ApiAnalyticsEventRouteImport.update({
+  id: '/api/analytics/event',
+  path: '/api/analytics/event',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiIntegrationsConnectorsRoute =
@@ -468,6 +486,7 @@ export interface FileRoutesByFullPath {
   '/team': typeof TeamRouteWithChildren
   '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
+  '/admin/activation': typeof AdminActivationRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
   '/api/mcp': typeof ApiMcpRoute
@@ -476,6 +495,7 @@ export interface FileRoutesByFullPath {
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team/': typeof TeamIndexRoute
+  '/api/admin/activation': typeof ApiAdminActivationRoute
   '/api/ai/change-review': typeof ApiAiChangeReviewRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/cowork': typeof ApiAiCoworkRoute
@@ -483,6 +503,7 @@ export interface FileRoutesByFullPath {
   '/api/ai/models': typeof ApiAiModelsRoute
   '/api/ai/team-cowork': typeof ApiAiTeamCoworkRoute
   '/api/ai/test': typeof ApiAiTestRoute
+  '/api/analytics/event': typeof ApiAnalyticsEventRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
@@ -537,6 +558,7 @@ export interface FileRoutesByTo {
   '/subscribe': typeof SubscribeRoute
   '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
+  '/admin/activation': typeof AdminActivationRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
   '/api/mcp': typeof ApiMcpRoute
@@ -545,6 +567,7 @@ export interface FileRoutesByTo {
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team': typeof TeamIndexRoute
+  '/api/admin/activation': typeof ApiAdminActivationRoute
   '/api/ai/change-review': typeof ApiAiChangeReviewRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/cowork': typeof ApiAiCoworkRoute
@@ -552,6 +575,7 @@ export interface FileRoutesByTo {
   '/api/ai/models': typeof ApiAiModelsRoute
   '/api/ai/team-cowork': typeof ApiAiTeamCoworkRoute
   '/api/ai/test': typeof ApiAiTestRoute
+  '/api/analytics/event': typeof ApiAnalyticsEventRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
@@ -608,6 +632,7 @@ export interface FileRoutesById {
   '/team': typeof TeamRouteWithChildren
   '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
+  '/admin/activation': typeof AdminActivationRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
   '/api/mcp': typeof ApiMcpRoute
@@ -616,6 +641,7 @@ export interface FileRoutesById {
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team/': typeof TeamIndexRoute
+  '/api/admin/activation': typeof ApiAdminActivationRoute
   '/api/ai/change-review': typeof ApiAiChangeReviewRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/cowork': typeof ApiAiCoworkRoute
@@ -623,6 +649,7 @@ export interface FileRoutesById {
   '/api/ai/models': typeof ApiAiModelsRoute
   '/api/ai/team-cowork': typeof ApiAiTeamCoworkRoute
   '/api/ai/test': typeof ApiAiTestRoute
+  '/api/analytics/event': typeof ApiAnalyticsEventRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
@@ -680,6 +707,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/value'
     | '/.well-known/$'
+    | '/admin/activation'
     | '/admin/payments'
     | '/api/diagnosis'
     | '/api/mcp'
@@ -688,6 +716,7 @@ export interface FileRouteTypes {
     | '/api/subscription'
     | '/team/$workspaceId'
     | '/team/'
+    | '/api/admin/activation'
     | '/api/ai/change-review'
     | '/api/ai/chat'
     | '/api/ai/cowork'
@@ -695,6 +724,7 @@ export interface FileRouteTypes {
     | '/api/ai/models'
     | '/api/ai/team-cowork'
     | '/api/ai/test'
+    | '/api/analytics/event'
     | '/api/integrations/connectors'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
@@ -749,6 +779,7 @@ export interface FileRouteTypes {
     | '/subscribe'
     | '/value'
     | '/.well-known/$'
+    | '/admin/activation'
     | '/admin/payments'
     | '/api/diagnosis'
     | '/api/mcp'
@@ -757,6 +788,7 @@ export interface FileRouteTypes {
     | '/api/subscription'
     | '/team/$workspaceId'
     | '/team'
+    | '/api/admin/activation'
     | '/api/ai/change-review'
     | '/api/ai/chat'
     | '/api/ai/cowork'
@@ -764,6 +796,7 @@ export interface FileRouteTypes {
     | '/api/ai/models'
     | '/api/ai/team-cowork'
     | '/api/ai/test'
+    | '/api/analytics/event'
     | '/api/integrations/connectors'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
@@ -819,6 +852,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/value'
     | '/.well-known/$'
+    | '/admin/activation'
     | '/admin/payments'
     | '/api/diagnosis'
     | '/api/mcp'
@@ -827,6 +861,7 @@ export interface FileRouteTypes {
     | '/api/subscription'
     | '/team/$workspaceId'
     | '/team/'
+    | '/api/admin/activation'
     | '/api/ai/change-review'
     | '/api/ai/chat'
     | '/api/ai/cowork'
@@ -834,6 +869,7 @@ export interface FileRouteTypes {
     | '/api/ai/models'
     | '/api/ai/team-cowork'
     | '/api/ai/test'
+    | '/api/analytics/event'
     | '/api/integrations/connectors'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
@@ -890,12 +926,14 @@ export interface RootRouteChildren {
   TeamRoute: typeof TeamRouteWithChildren
   ValueRoute: typeof ValueRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
+  AdminActivationRoute: typeof AdminActivationRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   ApiDiagnosisRoute: typeof ApiDiagnosisRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiMcpTokensRoute: typeof ApiMcpTokensRoute
   ApiPreRegistrationRoute: typeof ApiPreRegistrationRoute
   ApiSubscriptionRoute: typeof ApiSubscriptionRouteWithChildren
+  ApiAdminActivationRoute: typeof ApiAdminActivationRoute
   ApiAiChangeReviewRoute: typeof ApiAiChangeReviewRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAiCoworkRoute: typeof ApiAiCoworkRoute
@@ -903,6 +941,7 @@ export interface RootRouteChildren {
   ApiAiModelsRoute: typeof ApiAiModelsRoute
   ApiAiTeamCoworkRoute: typeof ApiAiTeamCoworkRoute
   ApiAiTestRoute: typeof ApiAiTestRoute
+  ApiAnalyticsEventRoute: typeof ApiAnalyticsEventRoute
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
   ApiTeamWorkspacesRoute: typeof ApiTeamWorkspacesRouteWithChildren
@@ -1020,6 +1059,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotwellKnownSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/activation': {
+      id: '/admin/activation'
+      path: '/admin/activation'
+      fullPath: '/admin/activation'
+      preLoaderRoute: typeof AdminActivationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/payments': {
       id: '/admin/payments'
       path: '/admin/payments'
@@ -1076,6 +1122,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeamWorkspaceIdRouteImport
       parentRoute: typeof TeamRoute
     }
+    '/api/admin/activation': {
+      id: '/api/admin/activation'
+      path: '/api/admin/activation'
+      fullPath: '/api/admin/activation'
+      preLoaderRoute: typeof ApiAdminActivationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ai/change-review': {
       id: '/api/ai/change-review'
       path: '/api/ai/change-review'
@@ -1123,6 +1176,13 @@ declare module '@tanstack/react-router' {
       path: '/api/ai/test'
       fullPath: '/api/ai/test'
       preLoaderRoute: typeof ApiAiTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/analytics/event': {
+      id: '/api/analytics/event'
+      path: '/api/analytics/event'
+      fullPath: '/api/analytics/event'
+      preLoaderRoute: typeof ApiAnalyticsEventRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/integrations/connectors': {
@@ -1518,12 +1578,14 @@ const rootRouteChildren: RootRouteChildren = {
   TeamRoute: TeamRouteWithChildren,
   ValueRoute: ValueRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
+  AdminActivationRoute: AdminActivationRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   ApiDiagnosisRoute: ApiDiagnosisRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiMcpTokensRoute: ApiMcpTokensRoute,
   ApiPreRegistrationRoute: ApiPreRegistrationRoute,
   ApiSubscriptionRoute: ApiSubscriptionRouteWithChildren,
+  ApiAdminActivationRoute: ApiAdminActivationRoute,
   ApiAiChangeReviewRoute: ApiAiChangeReviewRoute,
   ApiAiChatRoute: ApiAiChatRoute,
   ApiAiCoworkRoute: ApiAiCoworkRoute,
@@ -1531,6 +1593,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiModelsRoute: ApiAiModelsRoute,
   ApiAiTeamCoworkRoute: ApiAiTeamCoworkRoute,
   ApiAiTestRoute: ApiAiTestRoute,
+  ApiAnalyticsEventRoute: ApiAnalyticsEventRoute,
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,
   ApiTeamWorkspacesRoute: ApiTeamWorkspacesRouteWithChildren,

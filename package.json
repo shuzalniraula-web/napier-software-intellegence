@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "bun test ./tests"
+    "test": "bun test ./tests",
+    "verify:live": "node scripts/verify-live.mjs",
+    "ship": "npm run build && npx wrangler deploy && npm run verify:live"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

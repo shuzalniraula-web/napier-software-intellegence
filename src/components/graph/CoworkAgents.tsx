@@ -30,6 +30,7 @@ import {
   type KeyStatus,
 } from "@/lib/ai-client";
 import { cn } from "@/lib/utils";
+import { track, trackOnce } from "@/lib/analytics";
 
 const PROFILE_KEY = "nykst.cowork.agents.v1";
 
@@ -217,6 +218,7 @@ export function CoworkAgents({
 
     setError(null);
     setQuestion("");
+    track("agent_run_started", { agents: profiles.length, team: Boolean(teamMode && teamWorkspaceId) });
     const initialAgents: AgentState[] = profiles.map((profile) => ({
       id: profile.id,
       name: profile.name,
@@ -392,6 +394,10 @@ export function CoworkAgents({
                   : current,
               );
             } else if (frame.type === "agent_result" && typeof frame.id === "string") {
+              trackOnce(`agent-report-${runCount}`, "agent_report_ready", {
+                agent: String(frame.id),
+                team: true,
+              });
               const answer = typeof frame.answer === "string" ? frame.answer : undefined;
               const agentError = typeof frame.error === "string" ? frame.error : undefined;
               const status = frame.ok === true && answer ? "complete" : "failed";
@@ -497,6 +503,10 @@ export function CoworkAgents({
               current ? { ...current, sources, unavailableSources: unavailable } : current,
             );
           } else if (frame.type === "agent_result" && typeof frame.id === "string") {
+            trackOnce(`agent-report-${runCount}`, "agent_report_ready", {
+              agent: String(frame.id),
+              team: false,
+            });
             const answer = typeof frame.answer === "string" ? frame.answer : undefined;
             const agentError = typeof frame.error === "string" ? frame.error : undefined;
             const name = profiles.find((profile) => profile.id === frame.id)?.name ?? "Agent";

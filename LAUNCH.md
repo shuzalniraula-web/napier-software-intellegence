@@ -1,0 +1,53 @@
+# Nykst launch runbook
+
+## One deploy path
+
+```bash
+npm run ship     # build → wrangler deploy → verify live matches local
+npm run verify:live
+```
+
+`verify:live` fails if the live bundle hash differs from `.output/public` or if a
+feature string is missing. If a second deployment process overwrites the Worker,
+run `npm run ship` again and re-verify. **Never judge live state by deploy output alone.**
+
+## Supabase migrations (SQL editor, in order)
+
+1. `20261118090000_team_workspaces.sql` and the related team migration series (already live).
+2. `20261125110000_team_workspace_repository_limit_1000.sql` — 1000 repos per workspace.
+3. `20261125120000_google_gmail_support.sql` — Gmail connector + workspace Gmail RPC.
+4. `20261126120000_company_shared_repository.sql` — explicit repo collaborators (optional; app falls back to membership).
+5. `20261126130000_activation_events.sql` — activation funnel table (required for admin metrics).
+
+## Cloudflare secrets
+
+Set in dashboard → Workers → Settings → Variables and secrets:
+`SUPABASE_SERVICE_ROLE_KEY`, `GITHUB_CLIENT_SECRET`, `NYKST_BYOK_SECRET`,
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `NYKST_ADMIN_GITHUB_ID`.
+Check with `npx wrangler secret list` (names only).
+
+## Google OAuth
+
+Authorized redirect URIs in Google Cloud Console:
+- `https://nykst-software-intellegence.shuzalniraula.workers.dev/api/integrations/google/callback`
+- `https://nykst-software-intellegence.shuzalniraula.workers.dev/api/integrations/gmail/callback`
+
+## Activation dashboard
+
+`/admin/activation` — only the GitHub account whose numeric id equals
+`NYKST_ADMIN_GITHUB_ID` can read `/api/admin/activation`.
+
+Funnel: `app_opened → repo_loaded → workspace_opened → repo_shared →
+agent_run_started → agent_report_ready → before_change_opened → risk_caught`.
+The key metric is **median time from repo_loaded to risk_caught**.
+
+Events are anonymous session-keyed (`nykst.activation.session` in localStorage);
+no repository content or key material is sent.
+
+## Design-partner first run
+
+1. Connect GitHub on `/` and map one repository (browser does the parsing).
+2. Open `/graph`, drill into a node, open **Before You Act**.
+3. Run Co Work; write code in Virtual Coding and open **Before You Change**.
+4. Create a workspace on `/team`, invite 5–10 people, share the same repo.
+5. Confirm **Company Shared** mode appears with the collaborator roster.

@@ -12,6 +12,7 @@ import {
   type VirtualRun,
 } from "@/lib/virtual-code";
 import { cn } from "@/lib/utils";
+import { track } from "@/lib/analytics";
 import {
   CheckCircle2,
   CircleAlert,
@@ -130,6 +131,12 @@ export function VirtualCodeLab({
         });
         setReviewing(false);
         setReview(next);
+        if (next.verdict !== "safe")
+          track("risk_caught", {
+            verdict: next.verdict,
+            path: next.path,
+            teamRepos: teamSnapshots.length,
+          });
         return;
       }
       if (repositoryFullName) {
@@ -390,7 +397,10 @@ export function VirtualCodeLab({
           Write
         </button>
         <button
-          onClick={() => setShowReview(true)}
+          onClick={() => {
+            track("before_change_opened", { path: review?.path });
+            setShowReview(true);
+          }}
           disabled={!review || reviewing}
           className="border-border bg-surface hover:bg-surface-2 flex items-center gap-1.5 rounded-md border px-3 py-1 text-[11px] font-medium transition-colors disabled:opacity-50"
         >

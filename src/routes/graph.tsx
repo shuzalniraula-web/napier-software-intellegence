@@ -17,11 +17,8 @@ import {
   type RepositorySnapshot,
 } from "@/lib/repository-graph";
 import { buildSystemGraph } from "@/lib/system-graph";
-import {
-  teamContextBrief,
-  toTeamSnapshots,
-  type TeamInfo,
-} from "@/lib/team-context";
+import { teamContextBrief, toTeamSnapshots, type TeamInfo } from "@/lib/team-context";
+import { trackOnce } from "@/lib/analytics";
 import { ChevronDown, Layers3, X } from "lucide-react";
 
 type IngestionSnapshot = {
@@ -158,7 +155,13 @@ function GraphPage() {
         const payload = (await response.json()) as { ingestion?: IngestionSnapshot | null };
         return payload.ingestion ?? null;
       })
-      .then((ingestion) => active && setSnapshot(ingestion))
+      .then((ingestion) => {
+        if (!active) return;
+        setSnapshot(ingestion);
+        trackOnce(`repo-${ingestion?.repository_full_name ?? "none"}`, "repo_loaded", {
+          hasSnapshot: Boolean(ingestion),
+        });
+      })
       .catch(() => active && setSnapshot(null));
 
     return () => {

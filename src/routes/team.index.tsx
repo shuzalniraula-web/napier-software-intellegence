@@ -25,6 +25,7 @@ import {
   type TeamRole,
 } from "@/lib/team-roles";
 import { mapRepositoryInBrowser } from "@/lib/browser-ingest";
+import { track } from "@/lib/analytics";
 
 type Workspace = {
   id: string;
@@ -404,6 +405,7 @@ function TeamWorkspacePage() {
             body: JSON.stringify({ repository: fullName, ingestionId: mapped.ingestionId }),
           }),
         );
+        track("repo_shared", { repo: fullName, workspaceId: active.id });
       } catch (cause) {
         failures.push(`${fullName}: ${cause instanceof Error ? cause.message : "failed"}`);
       }
