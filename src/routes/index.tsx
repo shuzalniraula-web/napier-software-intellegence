@@ -8,17 +8,17 @@ import { Menu, X } from "lucide-react";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Nykst — System Navigator for Software Organizations" },
+      { title: "Nykst — Know your whole system before you change it" },
       {
         name: "description",
         content:
-          "Nykst is the definitive system navigator for software organizations. Experience living software graphs, persistent memory, and autonomous reasoning.",
+          "Nykst turns your repositories into one living map of your company's software. See dependencies, history and what a change could break before you deploy.",
       },
-      { property: "og:title", content: "Nykst — System Navigator for Software Organizations" },
+      { property: "og:title", content: "Nykst — Know your whole system before you change it" },
       {
         property: "og:description",
         content:
-          "Connect GitHub and let Nykst derive your engineering system from the code and collaboration history.",
+          "One graph for your whole company. Connect GitHub, explore any service or file, and review changes with AI agents grounded in evidence.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -143,13 +143,13 @@ function Landing() {
 
       <section className="relative mx-auto max-w-6xl px-4 pt-10 pb-16 sm:px-6 sm:pt-16 sm:pb-24">
         <p className="animate-rise text-primary text-xs tracking-[0.3em] uppercase font-mono">
-          System Intelligence & Organizational Navigation
+          One graph for your whole company
         </p>
         <h1
           className="animate-rise text-gradient mt-5 max-w-4xl text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl md:text-6xl"
           style={{ animationDelay: "80ms" }}
         >
-          The system navigator for your software organization.
+          Know your whole system before you change it.
         </h1>
         <p
           className="animate-rise text-muted-foreground mt-5 max-w-2xl text-sm leading-relaxed sm:mt-6 sm:text-base"
