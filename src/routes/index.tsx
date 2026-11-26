@@ -8,17 +8,20 @@ import { Menu, X } from "lucide-react";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Nykst — Know your whole system before you change it" },
+      { title: "Nykst — The Operating System for Your Company's Software" },
       {
         name: "description",
         content:
-          "Nykst turns your repositories into one living map of your company's software. See dependencies, history and what a change could break before you deploy.",
+          "Nykst builds one living system model of your company's software so you can see what a change will break before it ships. AI agents work from that same evidence.",
       },
-      { property: "og:title", content: "Nykst — Know your whole system before you change it" },
+      {
+        property: "og:title",
+        content: "Nykst — The Operating System for Your Company's Software",
+      },
       {
         property: "og:description",
         content:
-          "One graph for your whole company. Connect GitHub, explore any service or file, and review changes with AI agents grounded in evidence.",
+          "One living system model for your whole company. Connect GitHub, see what breaks before you ship, and review changes with AI agents grounded in evidence.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -143,22 +146,22 @@ function Landing() {
 
       <section className="relative mx-auto max-w-6xl px-4 pt-10 pb-16 sm:px-6 sm:pt-16 sm:pb-24">
         <p className="animate-rise text-primary text-xs tracking-[0.3em] uppercase font-mono">
-          One graph for your whole company
+          The operating system for your company's software
         </p>
         <h1
           className="animate-rise text-gradient mt-5 max-w-4xl text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl md:text-6xl"
           style={{ animationDelay: "80ms" }}
         >
-          Know your whole system before you change it.
+          Know the consequences before you change anything.
         </h1>
         <p
           className="animate-rise text-muted-foreground mt-5 max-w-2xl text-sm leading-relaxed sm:mt-6 sm:text-base"
           style={{ animationDelay: "160ms" }}
         >
-          Connect one repository — or bring your whole team. Nykst turns your code into one living
-          map of the company's software: domains, services, files, dependencies and history. See what
-          a change could break before you make it, and let AI agents work from that same evidence.
-          No folder browsing. No guesswork.
+          Connect one repository — or bring your whole team. Nykst builds one living system model
+          of your company's software: every service, dependency, decision and production signal. See
+          what a change could break, let AI agents work from that same context, and ship with
+          confidence. No folder browsing. No guesswork.
         </p>
 
         <div
