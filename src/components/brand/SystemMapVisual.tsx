@@ -90,7 +90,10 @@ export function SystemMapVisual() {
           </g>
         ))}
         {nodes.map((node, index) => {
-          const description = FEATURES[node.label];
+          const description = FEATURES[node.label] ?? {
+            feature: node.label,
+            description: "Evidence from the living system model.",
+          };
           const isActive = active === node.label;
           return (
             <g
