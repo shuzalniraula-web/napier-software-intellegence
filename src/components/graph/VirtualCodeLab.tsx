@@ -743,10 +743,12 @@ export function VirtualCodeLab({
           className={cn(
             "border-border border-t px-4 py-3",
             review?.verdict === "safe"
-              ? "bg-[color-mix(in_oklab,var(--node-file)_12%,transparent)]"
-              : review?.verdict === "risk" || review?.verdict === "breaking" || !review
-                ? "bg-[color-mix(in_oklab,var(--primary)_10%,transparent)]"
-                : "bg-[color-mix(in_oklab,var(--node-module)_10%,transparent)]",
+              ? "bg-[color-mix(in_oklab,var(--positive)_10%,transparent)]"
+              : review?.verdict === "risk"
+                ? "bg-[color-mix(in_oklab,var(--attention)_10%,transparent)] animate-risk-pulse"
+                : review?.verdict === "breaking"
+                  ? "bg-[color-mix(in_oklab,var(--break)_12%,transparent)] animate-risk-pulse"
+                  : "bg-[color-mix(in_oklab,var(--primary)_10%,transparent)]",
           )}
         >
           <div className="flex items-center gap-2.5">
@@ -755,7 +757,10 @@ export function VirtualCodeLab({
             ) : review?.verdict === "safe" ? (
               <ShieldCheck className="size-5 shrink-0" style={{ color: "var(--node-file)" }} />
             ) : (
-              <CircleAlert className="size-5 shrink-0" style={{ color: "var(--primary)" }} />
+              <CircleAlert
+                className="size-5 shrink-0"
+                style={{ color: review?.verdict === "breaking" ? "var(--break)" : "var(--attention)" }}
+              />
             )}
             <div className="min-w-0 flex-1">
               <div className="text-[12px] font-semibold">
@@ -857,7 +862,17 @@ export function VirtualCodeLab({
 
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
               <div className="border-border bg-surface flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border px-4 py-3 text-[11px]">
-                <span className="font-semibold capitalize" style={{ color: "var(--primary)" }}>
+                <span
+                  className="font-semibold capitalize"
+                  style={{
+                    color:
+                      review.verdict === "safe"
+                        ? "var(--positive)"
+                        : review.verdict === "risk"
+                          ? "var(--attention)"
+                          : "var(--break)",
+                  }}
+                >
                   {review.verdict}
                 </span>
                 <span>Safety score: {review.score}/100</span>

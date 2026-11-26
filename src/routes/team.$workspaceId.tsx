@@ -371,7 +371,7 @@ function TeamWorkspaceDashboardPage() {
           <div className="mx-auto max-w-[1600px] space-y-4 px-3 py-4 sm:px-5 sm:py-5 lg:px-8 lg:py-7">
             {loading && (
               <div className="flex items-center gap-2 rounded-xl border border-border bg-card/50 px-4 py-8 text-sm text-muted-foreground">
-                <LoaderCircle className="size-4 animate-spin" /> Loading your company workspace…
+                <LoaderCircle className="size-4 animate-spin" /> Connecting to your system…
               </div>
             )}
             {!loading && error && (

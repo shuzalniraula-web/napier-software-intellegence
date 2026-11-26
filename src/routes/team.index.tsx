@@ -622,7 +622,7 @@ function TeamWorkspacePage() {
         )}
         {loading ? (
           <div className="flex items-center gap-2 py-10 text-sm text-muted-foreground">
-            <LoaderCircle className="size-4 animate-spin" /> Loading workspaces…
+            <LoaderCircle className="size-4 animate-spin" /> Reading your workspace…
           </div>
         ) : !user ? (
           <section className="max-w-xl rounded-2xl border border-border bg-card p-6 sm:p-8">

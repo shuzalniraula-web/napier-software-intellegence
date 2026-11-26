@@ -39,6 +39,10 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-grid: var(--grid);
+  --color-data: var(--data);
+  --color-attention: var(--attention);
+  --color-break: var(--break);
+  --color-positive: var(--positive);
   --color-node-domain: var(--node-domain);
   --color-node-capability: var(--node-capability);
   --color-node-service: var(--node-service);
@@ -65,6 +69,12 @@
   --primary: oklch(0.8 0.17 158);
   --primary-foreground: oklch(0.13 0.02 250);
   --primary-glow: oklch(0.86 0.15 160);
+
+  /* Semantic roles: one signal per meaning, so the interface reads at a glance. */
+  --positive: oklch(0.8 0.17 158);
+  --data: oklch(0.82 0.1 215);
+  --attention: oklch(0.84 0.13 78);
+  --break: oklch(0.68 0.2 25);
 
   --secondary: oklch(0.235 0.024 262);
   --secondary-foreground: oklch(0.95 0.002 250);
@@ -149,6 +159,25 @@
   ::selection {
     background: color-mix(in oklab, var(--primary) 35%, transparent);
     color: var(--foreground);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--border) 85%, transparent) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--border) 85%, transparent);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
   }
 
   h1,
@@ -410,6 +439,31 @@
   to {
     background-position-x: -200%;
   }
+}
+
+@keyframes nykst-signal {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+@utility signal-flow {
+  stroke-dasharray: 3 7;
+  animation: nykst-signal 2.6s linear infinite;
+}
+
+@keyframes nykst-risk-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--attention) 0%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--attention) 13%, transparent);
+  }
+}
+
+@utility animate-risk-pulse {
+  animation: nykst-risk-pulse 2.8s ease-in-out infinite;
 }
 
 @utility skeleton {

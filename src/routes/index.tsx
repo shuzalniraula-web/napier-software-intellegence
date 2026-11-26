@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { GithubConnectPanel } from "@/components/graph/GithubConnectPanel";
 import { ApiSettingsButton } from "@/components/graph/ApiSettings";
+import { SystemMapVisual } from "@/components/brand/SystemMapVisual";
 import { cn } from "@/lib/utils";
 import { Menu, X } from "lucide-react";
 
@@ -145,24 +146,31 @@ function Landing() {
       </header>
 
       <section className="relative mx-auto max-w-6xl px-4 pt-10 pb-16 sm:px-6 sm:pt-16 sm:pb-24">
-        <p className="animate-rise text-primary text-xs tracking-[0.3em] uppercase font-mono">
-          The operating system for your company's software
-        </p>
-        <h1
-          className="animate-rise text-gradient mt-5 max-w-4xl text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl md:text-6xl"
-          style={{ animationDelay: "80ms" }}
-        >
-          Know the consequences before you change anything.
-        </h1>
-        <p
-          className="animate-rise text-muted-foreground mt-5 max-w-2xl text-sm leading-relaxed sm:mt-6 sm:text-base"
-          style={{ animationDelay: "160ms" }}
-        >
-          Connect one repository — or bring your whole team. Nykst builds one living system model
-          of your company's software: every service, dependency, decision and production signal. See
-          what a change could break, let AI agents work from that same context, and ship with
-          confidence. No folder browsing. No guesswork.
-        </p>
+        <div className="grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+          <div>
+            <p className="animate-rise text-primary text-xs tracking-[0.3em] uppercase font-mono">
+              The operating system for your company's software
+            </p>
+            <h1
+              className="animate-rise text-gradient mt-5 max-w-4xl text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl md:text-6xl"
+              style={{ animationDelay: "80ms" }}
+            >
+              Know the consequences before you change anything.
+            </h1>
+            <p
+              className="animate-rise text-muted-foreground mt-5 max-w-2xl text-sm leading-relaxed sm:mt-6 sm:text-base"
+              style={{ animationDelay: "160ms" }}
+            >
+              Connect one repository — or bring your whole team. Nykst builds one living system model
+              of your company's software: every service, dependency, decision and production signal.
+              See what a change could break, let AI agents work from that same context, and ship with
+              confidence. No folder browsing. No guesswork.
+            </p>
+          </div>
+          <div className="animate-rise" style={{ animationDelay: "180ms" }}>
+            <SystemMapVisual />
+          </div>
+        </div>
 
         <div
           className="animate-rise border-border bg-card/70 mt-10 max-w-3xl rounded-2xl border p-4 backdrop-blur sm:mt-14 sm:p-6"
@@ -170,7 +178,7 @@ function Landing() {
         >
           <h2 className="text-sm font-medium">Choose how you want to work</h2>
           <p className="text-muted-foreground mt-1 text-xs">
-            Use the existing single-repository flow, or connect teammates and share up to 100
+            Use the existing single-repository flow, or connect teammates and share up to 1000
             repositories in one company workspace.
           </p>
 
