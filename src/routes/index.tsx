@@ -152,7 +152,7 @@ function Landing() {
               The operating system for your company's software
             </p>
             <h1
-              className="animate-rise text-gradient mt-5 max-w-4xl text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl md:text-6xl"
+              className="animate-rise text-gradient mt-5 max-w-4xl text-4xl leading-[1.08] font-semibold tracking-tight lg:text-5xl xl:text-6xl"
               style={{ animationDelay: "80ms" }}
             >
               Know the consequences before you change anything.
