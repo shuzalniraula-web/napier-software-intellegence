@@ -1,168 +1,93 @@
-import { useState } from "react";
-
-type Facet = {
-  label: string;
-  x: number;
-  y: number;
-  anchor: "start" | "middle" | "end";
-  labelX: number;
-  labelY: number;
-  color: string;
-  feature: string;
-  description: string;
-};
-
-const FACETS: Facet[] = [
-  {
-    label: "CONTEXT",
-    x: 240,
-    y: 42,
-    anchor: "middle",
-    labelX: 240,
-    labelY: 24,
-    color: "var(--primary)",
-    feature: "One living context",
-    description: "Every repository, service, module and file in one system model.",
-  },
-  {
-    label: "DEPENDENCIES",
-    x: 342,
-    y: 101,
-    anchor: "start",
-    labelX: 356,
-    labelY: 104,
-    color: "var(--data)",
-    feature: "Dependency truth",
-    description: "Import edges and cross-repo consumers, resolved from code, not guesses.",
-  },
-  {
-    label: "MEMORY",
-    x: 342,
-    y: 219,
-    anchor: "start",
-    labelX: 356,
-    labelY: 222,
-    color: "var(--node-capability)",
-    feature: "Institutional memory",
-    description: "Commits, issues and decisions tied to the code they changed.",
-  },
-  {
-    label: "CONSEQUENCES",
-    x: 240,
-    y: 278,
-    anchor: "middle",
-    labelX: 240,
-    labelY: 298,
-    color: "var(--attention)",
-    feature: "Consequence prediction",
-    description: "See what a change could break before a single line is written.",
-  },
-  {
-    label: "HISTORY",
-    x: 138,
-    y: 219,
-    anchor: "end",
-    labelX: 124,
-    labelY: 222,
-    color: "var(--primary)",
-    feature: "Legacy history",
-    description: "Why the system looks like it does, carried forward as evidence.",
-  },
-  {
-    label: "INTENT",
-    x: 138,
-    y: 101,
-    anchor: "end",
-    labelX: 124,
-    labelY: 104,
-    color: "var(--node-service)",
-    feature: "Role-aware intent",
-    description: "CEO to engineer — the same system, seen through the right lens.",
-  },
-];
-
+﻿/**
+ * Nykst's visual signature: a living model of a company's software.
+ * Structure, not decoration ΓÇö thin edges, real node roles, one flowing signal.
+ */
 export function SystemMapVisual() {
-  const [active, setActive] = useState<Facet | null>(null);
-
+  const nodes = [
+    { x: 82, y: 58, label: "CONTEXT", color: "var(--primary)", r: 5 },
+    { x: 378, y: 58, label: "DEPENDENCIES", color: "var(--data)", r: 5 },
+    { x: 48, y: 134, label: "MEMORY", color: "var(--node-capability)", r: 4 },
+    { x: 412, y: 134, label: "CONSEQUENCES", color: "var(--break)", r: 4 },
+    { x: 82, y: 208, label: "HISTORY", color: "var(--attention)", r: 5 },
+    { x: 378, y: 208, label: "INTENT", color: "var(--node-service)", r: 5 },
+  ];
+  const edges = [
+    [230, 132, 82, 58],
+    [230, 132, 378, 58],
+    [230, 132, 48, 134],
+    [230, 132, 412, 134],
+    [230, 132, 82, 208],
+    [230, 132, 378, 208],
+    [82, 58, 48, 134],
+    [378, 58, 412, 134],
+    [48, 134, 82, 208],
+    [412, 134, 378, 208],
+  ];
   return (
     <div className="relative mx-auto w-full max-w-md" aria-hidden="true">
-      <svg viewBox="0 0 480 320" className="w-full overflow-visible">
-        <circle cx="240" cy="160" r="126" fill="var(--primary)" fillOpacity="0.04" />
+      <svg viewBox="0 0 460 260" className="w-full overflow-visible">
+        <circle cx="230" cy="132" r="86" fill="var(--primary)" fillOpacity="0.035" />
         <circle
-          cx="240"
-          cy="160"
-          r="118"
-          fill="none"
-          stroke="var(--border)"
-          strokeOpacity="0.8"
-          strokeWidth="1"
-        />
-        <circle
-          cx="240"
-          cy="160"
-          r="118"
+          cx="230"
+          cy="132"
+          r="64"
           fill="none"
           stroke="var(--primary)"
-          strokeOpacity="0.38"
-          strokeWidth="1"
-          className="signal-flow"
-        />
-        <circle
-          cx="240"
-          cy="160"
-          r="86"
-          fill="none"
-          stroke="var(--primary)"
-          strokeOpacity="0.14"
+          strokeOpacity="0.2"
           className="animate-halo"
         />
-
-        {FACETS.map((facet) => (
-          <g
-            key={facet.label}
-            tabIndex={0}
-            aria-label={`${facet.label}: ${facet.feature}`}
-            onMouseEnter={() => setActive(facet)}
-            onMouseLeave={() => setActive(null)}
-            onFocus={() => setActive(facet)}
-            onBlur={() => setActive(null)}
-            className="cursor-help outline-none"
-          >
+        {edges.map(([x1, y1, x2, y2], index) => (
+          <g key={index}>
             <line
-              x1="240"
-              y1="160"
-              x2={facet.x}
-              y2={facet.y}
-              stroke={facet.color}
-              strokeOpacity={active === facet ? 0.5 : 0.16}
+              x1={x1}
+              y1={y1}
+              x2={x2}
+              y2={y2}
+              stroke="var(--border)"
+              strokeOpacity="0.7"
               strokeWidth="1"
             />
-            <circle
-              cx={facet.x}
-              cy={facet.y}
-              r={active === facet ? 13 : 10}
-              fill={facet.color}
-              fillOpacity={active === facet ? 0.18 : 0.08}
+            <line
+              x1={x1}
+              y1={y1}
+              x2={x2}
+              y2={y2}
+              stroke="var(--primary)"
+              strokeOpacity="0.5"
+              strokeWidth="1"
+              className="signal-flow"
             />
-            <circle cx={facet.x} cy={facet.y} r={active === facet ? 4.5 : 3.5} fill={facet.color} />
-            <text
-              x={facet.labelX}
-              y={facet.labelY}
-              textAnchor={facet.anchor}
-              className="fill-muted-foreground font-mono"
-              fontSize="8"
-              letterSpacing="1.1"
-            >
-              {facet.label}
-            </text>
-            <circle cx={facet.x} cy={facet.y} r="22" fill="transparent" />
           </g>
         ))}
-
-        <circle cx="240" cy="160" r="30" fill="var(--card)" stroke="var(--primary)" strokeWidth="1.3" />
+        {nodes.map((node, index) => (
+          <g key={index}>
+            <circle cx={node.x} cy={node.y} r={node.r * 2.4} fill={node.color} fillOpacity="0.1" />
+            <circle cx={node.x} cy={node.y} r={node.r} fill={node.color} />
+            {node.label && (
+              <text
+                x={node.x}
+                y={node.y + 20}
+                textAnchor="middle"
+                className="fill-muted-foreground font-mono"
+                fontSize="8"
+                letterSpacing="1.6"
+              >
+                {node.label}
+              </text>
+            )}
+          </g>
+        ))}
+        <circle
+          cx="230"
+          cy="132"
+          r="27"
+          fill="var(--card)"
+          stroke="var(--primary)"
+          strokeWidth="1.4"
+        />
         <text
-          x="240"
-          y="158"
+          x="230"
+          y="130"
           textAnchor="middle"
           className="fill-foreground font-semibold"
           fontSize="9"
@@ -171,33 +96,19 @@ export function SystemMapVisual() {
           NYKST
         </text>
         <text
-          x="240"
-          y="172"
+          x="230"
+          y="144"
           textAnchor="middle"
           className="fill-primary font-mono"
-          fontSize="6.5"
-          letterSpacing="1.4"
+          fontSize="7"
+          letterSpacing="1.5"
         >
           SYSTEM
         </text>
       </svg>
-
-      <div className="border-border bg-surface/60 mt-2 min-h-[58px] rounded-xl border px-3 py-2 text-center">
-        {active ? (
-          <div key={active.label} className="animate-rise">
-            <p className="text-[11px] font-semibold" style={{ color: active.color }}>
-              {active.feature}
-            </p>
-            <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
-              {active.description}
-            </p>
-          </div>
-        ) : (
-          <p className="text-muted-foreground text-[10px]">
-            Hover a node to see what Nykst knows.
-          </p>
-        )}
-      </div>
+      <p className="text-muted-foreground mt-1 text-center font-mono text-[9px] tracking-[0.22em] uppercase">
+        One living system model
+      </p>
     </div>
   );
 }
