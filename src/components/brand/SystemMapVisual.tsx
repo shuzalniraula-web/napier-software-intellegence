@@ -1,93 +1,83 @@
 /**
- * Nykst's visual signature: a living model of a company's software.
- * Structure, not decoration — thin edges, real node roles, one flowing signal.
+ * Nykst's visual signature: a quiet, living model of a company's software.
+ * One hue family, one flowing signal, generous space. Structure, not decoration.
  */
 export function SystemMapVisual() {
-  const nodes = [
-    { x: 82, y: 58, label: "CONTEXT", color: "var(--primary)", r: 5 },
-    { x: 378, y: 58, label: "DEPENDENCIES", color: "var(--data)", r: 5 },
-    { x: 48, y: 134, label: "MEMORY", color: "var(--node-capability)", r: 4 },
-    { x: 412, y: 134, label: "CONSEQUENCES", color: "var(--break)", r: 4 },
-    { x: 82, y: 208, label: "HISTORY", color: "var(--attention)", r: 5 },
-    { x: 378, y: 208, label: "INTENT", color: "var(--node-service)", r: 5 },
+  const facets = [
+    { x: 100, y: 68, label: "CONTEXT", side: "left" as const, color: "var(--primary)" },
+    { x: 370, y: 68, label: "DEPENDENCIES", side: "right" as const, color: "var(--data)" },
+    { x: 70, y: 150, label: "MEMORY", side: "left" as const, color: "var(--primary)" },
+    { x: 400, y: 150, label: "CONSEQUENCES", side: "right" as const, color: "var(--attention)" },
+    { x: 100, y: 232, label: "HISTORY", side: "left" as const, color: "var(--primary)" },
+    { x: 370, y: 232, label: "INTENT", side: "right" as const, color: "var(--primary)" },
   ];
-  const edges = [
-    [230, 132, 82, 58],
-    [230, 132, 378, 58],
-    [230, 132, 48, 134],
-    [230, 132, 412, 134],
-    [230, 132, 82, 208],
-    [230, 132, 378, 208],
-    [82, 58, 48, 134],
-    [378, 58, 412, 134],
-    [48, 134, 82, 208],
-    [412, 134, 378, 208],
-  ];
+
   return (
     <div className="relative mx-auto w-full max-w-md" aria-hidden="true">
-      <svg viewBox="0 0 460 260" className="w-full overflow-visible">
-        <circle cx="230" cy="132" r="86" fill="var(--primary)" fillOpacity="0.035" />
-        <circle
-          cx="230"
-          cy="132"
-          r="64"
+      <svg viewBox="0 0 480 300" className="w-full overflow-visible">
+        <defs>
+          <radialGradient id="nykst-core-glow">
+            <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        <ellipse cx="240" cy="150" rx="150" ry="96" fill="url(#nykst-core-glow)" />
+
+        {/* Faint structure: one orbit, one signal travelling around it. */}
+        <ellipse
+          cx="240"
+          cy="150"
+          rx="165"
+          ry="88"
+          fill="none"
+          stroke="var(--border)"
+          strokeOpacity="0.75"
+          strokeWidth="1"
+        />
+        <ellipse
+          cx="240"
+          cy="150"
+          rx="165"
+          ry="88"
           fill="none"
           stroke="var(--primary)"
-          strokeOpacity="0.2"
-          className="animate-halo"
+          strokeOpacity="0.32"
+          strokeWidth="1"
+          className="signal-flow"
         />
-        {edges.map(([x1, y1, x2, y2], index) => (
-          <g key={index}>
+
+        {facets.map((facet) => (
+          <g key={facet.label}>
             <line
-              x1={x1}
-              y1={y1}
-              x2={x2}
-              y2={y2}
+              x1="240"
+              y1="150"
+              x2={facet.x}
+              y2={facet.y}
               stroke="var(--border)"
-              strokeOpacity="0.7"
+              strokeOpacity="0.55"
               strokeWidth="1"
             />
-            <line
-              x1={x1}
-              y1={y1}
-              x2={x2}
-              y2={y2}
-              stroke="var(--primary)"
-              strokeOpacity="0.5"
-              strokeWidth="1"
-              className="signal-flow"
-            />
+            <circle cx={facet.x} cy={facet.y} r="9" fill={facet.color} fillOpacity="0.08" />
+            <circle cx={facet.x} cy={facet.y} r="3.2" fill={facet.color} />
+            <text
+              x={facet.side === "left" ? facet.x - 11 : facet.x + 11}
+              y={facet.y + 2.8}
+              textAnchor={facet.side === "left" ? "end" : "start"}
+              className="fill-muted-foreground font-mono"
+              fontSize="7"
+              letterSpacing="1.2"
+            >
+              {facet.label}
+            </text>
           </g>
         ))}
-        {nodes.map((node, index) => (
-          <g key={index}>
-            <circle cx={node.x} cy={node.y} r={node.r * 2.4} fill={node.color} fillOpacity="0.1" />
-            <circle cx={node.x} cy={node.y} r={node.r} fill={node.color} />
-            {node.label && (
-              <text
-                x={node.x}
-                y={node.y + 20}
-                textAnchor="middle"
-                className="fill-muted-foreground font-mono"
-                fontSize="8"
-                letterSpacing="1.6"
-              >
-                {node.label}
-              </text>
-            )}
-          </g>
-        ))}
-        <circle
-          cx="230"
-          cy="132"
-          r="27"
-          fill="var(--card)"
-          stroke="var(--primary)"
-          strokeWidth="1.4"
-        />
+
+        <circle cx="240" cy="150" r="30" fill="var(--card)" stroke="var(--primary)" strokeWidth="1.2" />
+        <circle cx="240" cy="150" r="36" fill="none" stroke="var(--primary)" strokeOpacity="0.18" />
         <text
-          x="230"
-          y="130"
+          x="240"
+          y="148"
           textAnchor="middle"
           className="fill-foreground font-semibold"
           fontSize="9"
@@ -96,14 +86,14 @@ export function SystemMapVisual() {
           NYKST
         </text>
         <text
-          x="230"
-          y="144"
+          x="240"
+          y="162"
           textAnchor="middle"
           className="fill-primary font-mono"
-          fontSize="7"
-          letterSpacing="1.5"
+          fontSize="6.5"
+          letterSpacing="1.4"
         >
-          SYSTEM
+          LIVING SYSTEM
         </text>
       </svg>
       <p className="text-muted-foreground mt-1 text-center font-mono text-[9px] tracking-[0.22em] uppercase">
