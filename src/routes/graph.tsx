@@ -8,6 +8,7 @@ import { ConnectAiTools } from "@/components/graph/ConnectAiTools";
 import { ConnectorsPanel } from "@/components/graph/ConnectorsPanel";
 import { OnboardingTour } from "@/components/graph/OnboardingTour";
 import { ApiSettingsListener } from "@/components/graph/ApiSettings";
+import { FirstRunGuide } from "@/components/graph/FirstRunGuide";
 import { TreePanel } from "@/components/graph/TreePanel";
 import { canView, useRole } from "@/lib/access";
 import { childKindLabel, childrenOf, getOrg, kindLabel, type GraphNode } from "@/lib/graph-data";
@@ -723,6 +724,7 @@ function GraphPage() {
 
       <OnboardingTour />
       <ApiSettingsListener />
+      <FirstRunGuide hasSnapshot={Boolean(snapshot)} />
 
       <NodeInspector
         node={activeDossier}

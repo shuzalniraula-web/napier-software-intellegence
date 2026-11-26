@@ -1,6 +1,7 @@
 /** Lightweight first-party activation tracking. No PII, no third-party scripts. */
 
 const SESSION_KEY = "nykst.activation.session";
+const STEPS_KEY = "nykst.activation.steps";
 const sent = new Set<string>();
 
 function sessionId() {
@@ -25,10 +26,36 @@ export type ActivationEvent =
   | "agent_run_started"
   | "agent_report_ready"
   | "before_change_opened"
+  | "change_reviewed"
+  | "deploy_clicked"
   | "risk_caught";
+
+/** Events that count as completed first-run steps. */
+export function completedSteps(): Set<string> {
+  if (typeof localStorage === "undefined") return new Set();
+  try {
+    return new Set(JSON.parse(localStorage.getItem(STEPS_KEY) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+
+function markStep(event: ActivationEvent) {
+  if (typeof localStorage === "undefined") return;
+  try {
+    const steps = completedSteps();
+    steps.add(event);
+    localStorage.setItem(STEPS_KEY, JSON.stringify([...steps]));
+  } catch {
+    /* ignore storage failures */
+  }
+  if (typeof window !== "undefined")
+    window.dispatchEvent(new CustomEvent("nykst:activation", { detail: { event } }));
+}
 
 export function track(event: ActivationEvent, props: Record<string, unknown> = {}) {
   if (typeof window === "undefined") return;
+  markStep(event);
   try {
     const body = JSON.stringify({
       event,

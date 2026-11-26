@@ -19,6 +19,8 @@ const FUNNEL = [
   "agent_run_started",
   "agent_report_ready",
   "before_change_opened",
+  "change_reviewed",
+  "deploy_clicked",
   "risk_caught",
 ];
 

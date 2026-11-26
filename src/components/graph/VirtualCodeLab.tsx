@@ -131,6 +131,10 @@ export function VirtualCodeLab({
         });
         setReviewing(false);
         setReview(next);
+        track("change_reviewed", {
+          verdict: next.verdict,
+          teamRepos: teamSnapshots.length,
+        });
         if (next.verdict !== "safe")
           track("risk_caught", {
             verdict: next.verdict,
@@ -179,6 +183,16 @@ export function VirtualCodeLab({
         });
       }
       setReview(next);
+      track("change_reviewed", {
+        verdict: next.verdict,
+        teamRepos: teamSnapshots.length,
+      });
+      if (next.verdict !== "safe")
+        track("risk_caught", {
+          verdict: next.verdict,
+          path: next.path,
+          teamRepos: teamSnapshots.length,
+        });
       setReviewing(false);
     },
     [repositoryFullName, node, snapshot, relatedIds, targetPath, prompt, teamSnapshots],
@@ -309,6 +323,11 @@ export function VirtualCodeLab({
 
   const deploy = async () => {
     if (!review?.deployable || !repositoryFullName || !code.trim()) return;
+    track("deploy_clicked", {
+      verdict: review.verdict,
+      path: review.path,
+      teamRepos: teamSnapshots.length,
+    });
     const [owner, repo] = repositoryFullName.split("/");
     if (!owner || !repo) return;
     setDeploying(true);
