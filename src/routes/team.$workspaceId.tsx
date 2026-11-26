@@ -42,6 +42,20 @@ type SharedRepository = {
   updated_at: string;
 };
 type Member = { github_user_id: string; github_login: string; role: string; joined_at: string };
+type SharedCollaborator = {
+  github_user_id: string;
+  github_login: string;
+  role: string;
+  team_name?: string | null;
+  technical_lead?: boolean;
+  source: "explicit" | "workspace";
+};
+type SharedRepositoryDetail = {
+  repository: string;
+  owner: string;
+  ingestionId: string | null;
+  collaborators: SharedCollaborator[];
+};
 type WorkspaceTab = "graph" | "issues" | "cowork" | "coding";
 
 const TOOL_ITEMS = [
@@ -70,6 +84,8 @@ function TeamWorkspaceDashboardPage() {
   const [error, setError] = useState("");
   const [tab, setTab] = useState<WorkspaceTab>("graph");
   const [perspectiveId, setPerspectiveId] = useState<TeamPerspectiveId>("cto");
+  const [sharedMode, setSharedMode] = useState(false);
+  const [sharedDetail, setSharedDetail] = useState<SharedRepositoryDetail | null>(null);
   const [perspectiveLoaded, setPerspectiveLoaded] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteUrl, setInviteUrl] = useState("");
@@ -124,6 +140,28 @@ function TeamWorkspaceDashboardPage() {
     if (tab === "coding" && workspace && !teamCapabilities(workspace.role).canUseVirtualCoding)
       setTab("graph");
   }, [tab, workspace]);
+
+  useEffect(() => {
+    setSharedMode(repositories.length === 1);
+  }, [repositories.length]);
+
+  useEffect(() => {
+    const repository = repositories[0]?.repository_full_name;
+    if (!sharedMode || !repository) {
+      setSharedDetail(null);
+      return;
+    }
+    let active = true;
+    fetch(
+      `/api/team/workspaces/${encodeURIComponent(workspaceId)}/shared-repository?repository=${encodeURIComponent(repository)}`,
+    )
+      .then(async (response) => (response.ok ? ((await response.json()) as SharedRepositoryDetail) : null))
+      .then((detail) => active && setSharedDetail(detail))
+      .catch(() => active && setSharedDetail(null));
+    return () => {
+      active = false;
+    };
+  }, [sharedMode, repositories, workspaceId]);
 
   useEffect(() => {
     setPerspectiveLoaded(false);
@@ -374,6 +412,100 @@ function TeamWorkspaceDashboardPage() {
                   <p className="text-xs text-muted-foreground">
                     Ask a workspace manager to add repositories.
                   </p>
+                )}
+              </section>
+            )}
+            {!loading && !error && workspace && repositories.length > 0 && (
+              <section className="border-border bg-card/70 animate-rise space-y-4 rounded-2xl border p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-primary text-[10px] font-mono uppercase tracking-[0.2em]">
+                      Company shared
+                    </p>
+                    <h2 className="mt-1 text-base font-semibold">
+                      One codebase. One graph. The whole team.
+                    </h2>
+                    <p className="text-muted-foreground mt-1 max-w-2xl text-xs leading-relaxed">
+                      Small teams share a single repository. Everyone here can understand the same
+                      graph, ask the agents and prepare changes with the whole company in context.
+                    </p>
+                  </div>
+                  <div className="border-border bg-surface inline-flex rounded-lg border p-1 text-[11px]">
+                    <button
+                      type="button"
+                      aria-pressed={sharedMode}
+                      onClick={() => setSharedMode(true)}
+                      className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${sharedMode ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      Shared repo
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={!sharedMode}
+                      onClick={() => setSharedMode(false)}
+                      className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${!sharedMode ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      Company graph · {repositories.length}
+                    </button>
+                  </div>
+                </div>
+                {sharedMode && sharedDetail && (
+                  <>
+                    <div className="border-border flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-surface/60 px-3 py-2">
+                      <span className="flex items-center gap-2 text-xs font-medium">
+                        <GitBranch className="text-primary size-3.5" /> {sharedDetail.repository}
+                      </span>
+                      <span className="text-muted-foreground text-[10px]">
+                        shared by @{sharedDetail.owner} · {sharedDetail.collaborators.length} collaborator(s)
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {sharedDetail.collaborators.map((collaborator) => (
+                        <div
+                          key={collaborator.github_user_id}
+                          className="border-border bg-surface flex items-center gap-2 rounded-full border px-2 py-1"
+                        >
+                          <span className="bg-primary/10 text-primary grid size-6 place-items-center rounded-full text-[9px] font-semibold">
+                            {collaborator.github_login.slice(0, 2).toUpperCase()}
+                          </span>
+                          <span className="text-[11px]">@{collaborator.github_login}</span>
+                          <span className="text-muted-foreground text-[9px] capitalize">
+                            {collaborator.role.replace(/_/g, " ")}
+                            {collaborator.technical_lead ? " · tech lead" : ""}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Link
+                        to="/graph"
+                        className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold"
+                      >
+                        <GitBranch className="size-3.5" /> Open the graph
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setTab("cowork")}
+                        className="border-border bg-surface hover:bg-surface-2 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium"
+                      >
+                        <UsersRound className="size-3.5" /> Ask the agents
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTab("coding")}
+                        className="border-border bg-surface hover:bg-surface-2 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium"
+                      >
+                        <Code2 className="size-3.5" /> Virtual Coding
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTab("issues")}
+                        className="border-border bg-surface hover:bg-surface-2 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium"
+                      >
+                        <GitPullRequest className="size-3.5" /> Issues
+                      </button>
+                    </div>
+                  </>
                 )}
               </section>
             )}
