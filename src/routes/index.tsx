@@ -155,9 +155,10 @@ function Landing() {
           className="animate-rise text-muted-foreground mt-5 max-w-2xl text-sm leading-relaxed sm:mt-6 sm:text-base"
           style={{ animationDelay: "160ms" }}
         >
-          Start with one repository or bring the whole team into one shared workspace. Nykst
-          analyzes the code and renders a living graph — from core domains and services down to a
-          single file. No folder browsing. No guesswork.
+          Connect one repository — or bring your whole team. Nykst turns your code into one living
+          map of the company's software: domains, services, files, dependencies and history. See what
+          a change could break before you make it, and let AI agents work from that same evidence.
+          No folder browsing. No guesswork.
         </p>
 
         <div
