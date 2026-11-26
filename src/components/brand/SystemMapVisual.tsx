@@ -4,22 +4,24 @@
  */
 export function SystemMapVisual() {
   const nodes = [
-    { x: 78, y: 60, label: "SERVICES", color: "var(--primary)", r: 6 },
-    { x: 386, y: 58, label: "DEPENDENCIES", color: "var(--data)", r: 5 },
-    { x: 66, y: 206, label: "HISTORY", color: "var(--attention)", r: 5 },
-    { x: 398, y: 204, label: "CONTRACTS", color: "var(--data)", r: 5 },
-    { x: 140, y: 132, label: "", color: "var(--primary)", r: 3.5 },
-    { x: 322, y: 126, label: "", color: "var(--primary)", r: 3.5 },
+    { x: 82, y: 58, label: "CONTEXT", color: "var(--primary)", r: 5 },
+    { x: 378, y: 58, label: "DEPENDENCIES", color: "var(--data)", r: 5 },
+    { x: 48, y: 134, label: "MEMORY", color: "var(--node-capability)", r: 4 },
+    { x: 412, y: 134, label: "CONSEQUENCES", color: "var(--break)", r: 4 },
+    { x: 82, y: 208, label: "HISTORY", color: "var(--attention)", r: 5 },
+    { x: 378, y: 208, label: "INTENT", color: "var(--node-service)", r: 5 },
   ];
   const edges = [
-    [230, 132, 78, 60],
-    [230, 132, 386, 58],
-    [230, 132, 66, 206],
-    [230, 132, 398, 204],
-    [78, 60, 140, 132],
-    [386, 58, 322, 126],
-    [140, 132, 230, 132],
-    [230, 132, 322, 126],
+    [230, 132, 82, 58],
+    [230, 132, 378, 58],
+    [230, 132, 48, 134],
+    [230, 132, 412, 134],
+    [230, 132, 82, 208],
+    [230, 132, 378, 208],
+    [82, 58, 48, 134],
+    [378, 58, 412, 134],
+    [48, 134, 82, 208],
+    [412, 134, 378, 208],
   ];
   return (
     <div className="relative mx-auto w-full max-w-md" aria-hidden="true">
