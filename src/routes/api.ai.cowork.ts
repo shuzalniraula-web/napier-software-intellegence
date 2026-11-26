@@ -13,6 +13,11 @@ import { buildRepositoryGraph, type RepositorySnapshot } from "@/lib/repository-
 import { buildSystemGraph } from "@/lib/system-graph";
 import type { GraphNode } from "@/lib/graph-data";
 import { redactSource } from "@/lib/source-redaction";
+import {
+  batchedPrompt,
+  economySynthesis,
+  parseBatchedReports,
+} from "@/lib/cowork-batched";
 
 const encoder = new TextEncoder();
 const AGENT_SYSTEM = [
@@ -92,10 +97,14 @@ async function fetchSourceFiles(
   branch: string,
   paths: string[],
   signal: AbortSignal,
+  options: { maxFiles?: number; maxChars?: number } = {},
 ) {
+  const maxFiles = options.maxFiles ?? 3;
+  const maxChars = options.maxChars ?? 8_000;
+  const selected = paths.slice(0, maxFiles);
   const content: { path: string; sha: string; text: string; truncated: boolean }[] = [];
   const unavailable: { path: string; reason: string }[] = [];
-  if (!paths.length) return { content, unavailable };
+  if (!selected.length) return { content, unavailable };
   if (!token) {
     return {
       content,
@@ -104,7 +113,7 @@ async function fetchSourceFiles(
   }
 
   await Promise.all(
-    paths.map(async (path) => {
+    selected.map(async (path) => {
       if (signal.aborted) return;
       try {
         const file = await githubContent(token, owner, repo, path, branch, signal);
@@ -117,9 +126,9 @@ async function fetchSourceFiles(
             ? Buffer.from(file.content.replace(/\n/g, ""), "base64").toString("utf8")
             : (file.content ?? "");
         const redacted = redactSource(decoded);
-        const truncated = redacted.length > 8_000;
+        const truncated = redacted.length > maxChars;
         const numbered = redacted
-          .slice(0, 8_000)
+          .slice(0, maxChars)
           .split("\n")
           .map((line, index) => `${index + 1}: ${line}`)
           .join("\n");
@@ -137,8 +146,8 @@ async function fetchSourceFiles(
       }
     }),
   );
-  content.sort((a, b) => paths.indexOf(a.path) - paths.indexOf(b.path));
-  unavailable.sort((a, b) => paths.indexOf(a.path) - paths.indexOf(b.path));
+  content.sort((a, b) => selected.indexOf(a.path) - selected.indexOf(b.path));
+  unavailable.sort((a, b) => selected.indexOf(a.path) - selected.indexOf(b.path));
   return { content, unavailable };
 }
 
@@ -266,6 +275,17 @@ export const Route = createFileRoute("/api/ai/cowork")({
         if (contextChars > COWORK_MAX_CONTEXT_CHARS)
           return jsonError("The selected node's evidence exceeds the Co Work context limit.", 413);
 
+        // Economy mode shrinks each pillar and fetches one short source file.
+        const economy = input.mode === "economy";
+        const pillarContexts: Partial<Record<string, string>> = economy
+          ? Object.fromEntries(
+              Object.entries(context.pillarContexts).map(([key, value]) => [
+                key,
+                typeof value === "string" ? value.slice(0, 6_000) : value,
+              ]),
+            )
+          : context.pillarContexts;
+
         const personalKey = await loadUserKey(userId);
         if (!personalKey)
           return Response.json(
@@ -315,6 +335,7 @@ export const Route = createFileRoute("/api/ai/cowork")({
                         branch,
                         context.sourcePaths,
                         signal,
+                        economy ? { maxFiles: 1, maxChars: 2_000 } : {},
                       )
                     : {
                         content: [] as {
@@ -347,6 +368,66 @@ export const Route = createFileRoute("/api/ai/cowork")({
                   answer?: string;
                   error?: string;
                 }> = [];
+                const batched = economy && input.agents.length >= 2;
+                if (batched) {
+                  // ONE provider call for the whole roster. The evidence and
+                  // five-pillar brain are paid for once, not once per agent.
+                  for (const agent of input.agents) send({ type: "agent_started", id: agent.id });
+                  try {
+                    const combined = await chatWithUserKey(
+                      personalKey,
+                      AGENT_SYSTEM,
+                      batchedPrompt({
+                        question: input.question,
+                        scope: context.scope,
+                        agents: input.agents,
+                        pillarContexts,
+                        sourceFiles: sourceFiles.content.map((file) => ({
+                          path: file.path,
+                          text: file.text,
+                        })),
+                      }),
+                      signal,
+                    );
+                    const parsed = parseBatchedReports(combined, input.agents);
+                    for (const agent of input.agents) {
+                      const text = parsed.get(agent.id);
+                      if (text) {
+                        send({
+                          type: "agent_result",
+                          id: agent.id,
+                          ok: true,
+                          answer: text,
+                          provider: personalKey.provider,
+                        });
+                        reports.push({ id: agent.id, name: agent.name, ok: true, answer: text });
+                      } else {
+                        const message = "This agent's report was missing from the batched response.";
+                        send({ type: "agent_result", id: agent.id, ok: false, error: message });
+                        reports.push({ id: agent.id, name: agent.name, ok: false, error: message });
+                      }
+                    }
+                    send({ type: "synthesis_started" });
+                    send({
+                      type: "synthesis_result",
+                      ok: true,
+                      answer: economySynthesis(input.agents, parsed),
+                      provider: personalKey.provider,
+                    });
+                  } catch (error) {
+                    const message =
+                      error instanceof AiKeyError
+                        ? error.message
+                        : signal.aborted
+                          ? "The batched run was stopped or timed out."
+                          : "The batched provider call failed.";
+                    for (const agent of input.agents) {
+                      send({ type: "agent_result", id: agent.id, ok: false, error: message });
+                      reports.push({ id: agent.id, name: agent.name, ok: false, error: message });
+                    }
+                    send({ type: "synthesis_result", ok: false, error: message });
+                  }
+                } else {
                 await runWithConcurrency(input.agents, coworkConcurrency(input.agents.length), async (agent) => {
                   send({ type: "agent_started", id: agent.id });
                   try {
@@ -357,7 +438,7 @@ export const Route = createFileRoute("/api/ai/cowork")({
                         input.question,
                         context.scope,
                         agent,
-                        context.pillarContexts,
+                        pillarContexts,
                         sourceFiles,
                       ),
                       signal,
@@ -438,6 +519,7 @@ export const Route = createFileRoute("/api/ai/cowork")({
                       ? "One agent completed; a cross-agent synthesis needs at least two reports."
                       : "No agent produced a report to synthesize.",
                   });
+                }
                 }
                 send({ type: "run_complete" });
               } catch {

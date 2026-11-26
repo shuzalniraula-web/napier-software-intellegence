@@ -109,6 +109,7 @@ export function CoworkAgents({
   });
   const [runCount, setRunCount] = useState(0);
   const [teamMode, setTeamMode] = useState(Boolean(teamWorkspaceId && teamRepositoryNames?.length));
+  const [runMode, setRunMode] = useState<"economy" | "deep">("economy");
   const abortRef = useRef<AbortController | null>(null);
   const realRepository = snapshot?.repository?.full_name ?? "";
   const [owner, repo] = realRepository.split("/");
@@ -162,6 +163,14 @@ export function CoworkAgents({
     const files = snapshot?.analysis?.files.length ?? snapshot?.files?.length ?? 0;
     return `${realRepository || "No repository connected"} · ${files.toLocaleString()} indexed file paths`;
   }, [realRepository, snapshot]);
+  const estimatedTokens = useMemo(() => {
+    const files = snapshot?.analysis?.files?.length ?? snapshot?.files?.length ?? 0;
+    const chars =
+      runMode === "economy"
+        ? files * 150 + profiles.length * 450
+        : files * 600 + profiles.length * 3_200;
+    return Math.max(200, Math.round(chars / 4));
+  }, [snapshot, profiles.length, runMode]);
 
   const updateProfile = (id: string, update: Partial<CoworkAgentProfile>) => {
     setProfiles((current) =>
@@ -379,6 +388,7 @@ export function CoworkAgents({
             repositoryNames: teamRepositoryNames.slice(0, 100),
             question: task,
             agents: profiles,
+            mode: runMode,
             perspectiveId: "staff_architect",
           },
           (frame) => {
@@ -466,6 +476,7 @@ export function CoworkAgents({
             ? memoryTurns.slice(-6)
             : [],
           agents: profiles,
+          mode: runMode,
         },
         (frame) => {
           if (frame.type === "agent_started" && typeof frame.id === "string") {
@@ -761,6 +772,39 @@ export function CoworkAgents({
           </p>
         </section>
       )}
+
+      <div className="border-border bg-surface/60 rounded-lg border p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold">Token mode</span>
+          <span className="text-muted-foreground text-[10px]">
+            ≈{estimatedTokens.toLocaleString()} input tokens ·{" "}
+            {runMode === "economy" ? "1 batched provider call" : `${profiles.length} provider call(s)`}
+          </span>
+        </div>
+        <div className="mt-2 inline-flex rounded-lg border border-border bg-background p-0.5 text-[10px]">
+          <button
+            type="button"
+            aria-pressed={runMode === "economy"}
+            onClick={() => setRunMode("economy")}
+            className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${runMode === "economy" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            Economy
+          </button>
+          <button
+            type="button"
+            aria-pressed={runMode === "deep"}
+            onClick={() => setRunMode("deep")}
+            className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${runMode === "deep" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            Deep
+          </button>
+        </div>
+        <p className="text-muted-foreground mt-1.5 text-[10px] leading-relaxed">
+          {runMode === "economy"
+            ? "The graph's five pillars and contracts are sent once; all agents answer in one call."
+            : "Each agent gets its own evidence and provider call — maximum depth, higher cost."}
+        </p>
+      </div>
 
       {teamWorkspaceId && teamRepositoryNames && teamRepositoryNames.length > 1 && (
         <button

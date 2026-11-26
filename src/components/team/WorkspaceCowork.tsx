@@ -76,6 +76,7 @@ export function WorkspaceCowork({
   const [sourceCount, setSourceCount] = useState(0);
   const [history, setHistory] = useState<RunSummary[]>([]);
   const [historyError, setHistoryError] = useState("");
+  const [runMode, setRunMode] = useState<"economy" | "deep">("economy");
   const [savedRun, setSavedRun] = useState<SavedRun | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const repositorySignature = repositories
@@ -184,6 +185,7 @@ export function WorkspaceCowork({
           repositoryNames: selectedList,
           question: task,
           agents: profiles,
+          mode: runMode,
           perspectiveId: perspective.id,
         },
         (event: CoworkStreamEvent) => {
@@ -298,6 +300,34 @@ export function WorkspaceCowork({
               Share repositories with the workspace first.
             </p>
           )}
+        </div>
+        <div className="border-border bg-surface/60 mt-4 rounded-lg border p-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-medium">Token mode</span>
+            <span className="text-muted-foreground text-[11px]">
+              {runMode === "economy"
+                ? "1 batched call · shared brain context"
+                : `${profiles.length} provider call(s)`}
+            </span>
+          </div>
+          <div className="mt-2 inline-flex rounded-lg border border-border bg-background p-0.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setRunMode("economy")}
+              aria-pressed={runMode === "economy"}
+              className={`rounded-md px-2.5 py-1 font-semibold ${runMode === "economy" ? "bg-primary/15 text-primary" : "text-muted-foreground"}`}
+            >
+              Economy
+            </button>
+            <button
+              type="button"
+              onClick={() => setRunMode("deep")}
+              aria-pressed={runMode === "deep"}
+              className={`rounded-md px-2.5 py-1 font-semibold ${runMode === "deep" ? "bg-primary/15 text-primary" : "text-muted-foreground"}`}
+            >
+              Deep
+            </button>
+          </div>
         </div>
         <div className="mt-4">
           <label htmlFor="workspace-cowork-task" className="text-sm font-medium">

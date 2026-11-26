@@ -10,6 +10,7 @@ import {
   runWithConcurrency,
   validateTeamCoworkRequest,
 } from "@/lib/cowork";
+import { batchedPrompt, economySynthesis, parseBatchedReports } from "@/lib/cowork-batched";
 import {
   assertSameOrigin,
   getTeamIdentity,
@@ -327,6 +328,12 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
               },
               { status: 413 },
             );
+          const economy = input.mode === "economy";
+          const sharedPillars: Record<string, string> = economy
+            ? Object.fromEntries(
+                Object.entries(pillarContexts).map(([key, value]) => [key, value.slice(0, 6_000)]),
+              )
+            : pillarContexts;
 
           runId = crypto.randomUUID();
           const lock = await supabaseAdmin.rpc("team_workspace_claim_cowork_lock", {
@@ -469,6 +476,74 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                     })),
                   });
 
+                  const results = reports.slice();
+                  const batched = economy && input.agents.length >= 2;
+                  if (batched) {
+                    // ONE call for the whole team roster; shared evidence is paid once.
+                    for (const agent of input.agents) send({ type: "agent_started", id: agent.id });
+                    try {
+                      const combined = await chatWithUserKey(
+                        key,
+                        `${AGENT_SYSTEM} Apply the ${perspective.name} perspective: ${perspective.coWorkFocus}`,
+                        batchedPrompt({
+                          question: input.question,
+                          scope: `Workspace: ${input.repositoryNames.join(", ")}`,
+                          agents: input.agents,
+                          pillarContexts: sharedPillars,
+                          sourceFiles: sourceEvidence.map((file) => ({
+                            path: `${file.repository}:${file.path}`,
+                            text: file.text,
+                          })),
+                          extra: `${perspective.name}: ${perspective.coWorkFocus}`,
+                        }),
+                        signal,
+                      );
+                      const parsed = parseBatchedReports(combined, input.agents);
+                      for (const agent of input.agents) {
+                        const answer = parsed.get(agent.id);
+                        if (answer) {
+                          const report: AgentReport = { id: agent.id, name: agent.name, ok: true, answer };
+                          reports.push(report);
+                          send({ type: "agent_result", ...report, provider: key.provider });
+                        } else {
+                          const report: AgentReport = {
+                            id: agent.id,
+                            name: agent.name,
+                            ok: false,
+                            error: "This agent's report was missing from the batched response.",
+                          };
+                          reports.push(report);
+                          send({ type: "agent_result", ...report, provider: key.provider });
+                        }
+                      }
+                      send({ type: "synthesis_started" });
+                      synthesis = economySynthesis(input.agents, parsed);
+                      send({
+                        type: "synthesis_result",
+                        ok: true,
+                        answer: synthesis,
+                        provider: key.provider,
+                      });
+                    } catch (cause) {
+                      const message =
+                        cause instanceof AiKeyError
+                          ? cause.message
+                          : signal.aborted
+                            ? "The batched team run was stopped."
+                            : "The batched provider call failed.";
+                      for (const agent of input.agents) {
+                        const report: AgentReport = {
+                          id: agent.id,
+                          name: agent.name,
+                          ok: false,
+                          error: message,
+                        };
+                        reports.push(report);
+                        send({ type: "agent_result", ...report, provider: key.provider });
+                      }
+                      send({ type: "synthesis_result", ok: false, error: message });
+                    }
+                  } else {
                   // Agents work in bounded waves, so an unlimited roster never opens a provider
                   // call for every agent at once.
                   await runWithConcurrency(
@@ -515,12 +590,11 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                       }
                     },
                   );
-                  const results = reports.slice();
-                  const successful = results.filter(
+                  const successfulDeep = results.filter(
                     (item): item is typeof item & { answer: string } =>
                       item.ok && Boolean(item.answer),
                   );
-                  if (successful.length >= 2 && !signal.aborted) {
+                  if (successfulDeep.length >= 2 && !signal.aborted) {
                     send({ type: "synthesis_started" });
                     try {
                       synthesis = await chatWithUserKey(
@@ -532,7 +606,7 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                             name: perspective.name,
                             focus: perspective.coWorkFocus,
                           },
-                          specialist_reports: successful.map(({ name, answer }) => ({
+                          specialist_reports: successfulDeep.map(({ name, answer }) => ({
                             name,
                             report: answer.slice(0, 7000),
                           })),
@@ -558,11 +632,16 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                       type: "synthesis_result",
                       ok: false,
                       skipped: true,
-                      error: successful.length
+                      error: successfulDeep.length
                         ? "A synthesis needs at least two completed reports."
                         : "No agent produced a report to synthesize.",
                     });
                   }
+                  }
+                  const successful = results.filter(
+                    (item): item is typeof item & { answer: string } =>
+                      item.ok && Boolean(item.answer),
+                  );
                   const reportText = [
                     `## Role perspective\n${perspective.name}: ${perspective.coWorkFocus}`,
                     `## Task\n${input.question}`,
