@@ -35,6 +35,8 @@ const required = [
   "Live health",
   "Learning loop",
   "Blocked by the safety guard",
+  "Operating policy",
+  "Minimum guard score",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";

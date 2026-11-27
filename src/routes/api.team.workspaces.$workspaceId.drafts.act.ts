@@ -4,6 +4,8 @@ import { reviewChange } from "@/lib/change-intelligence";
 import { buildRepositoryGraph, type RepositorySnapshot } from "@/lib/repository-graph";
 import { githubCommit, githubContent, json } from "@/lib/integrations/github";
 import { isSafeCoworkSourcePath } from "@/lib/cowork";
+import { evaluatePolicy } from "@/lib/workspace-policy";
+import { loadWorkspacePolicy } from "@/lib/workspace-policy.server";
 import {
   apiError,
   containsSecretMaterial,
@@ -65,6 +67,14 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
           } as unknown as RepositorySnapshot;
           const root = buildRepositoryGraph(snapshot);
           const review = reviewChange({ code: after, node: root, snapshot, path });
+          const policy = await loadWorkspacePolicy(params.workspaceId);
+          const policyVerdict = evaluatePolicy(policy, {
+            path,
+            score: review.score,
+            verdict: review.verdict,
+            highBlast: review.parts.some((part) => part.health < 45),
+          });
+          const allReasons = [...review.reasons, ...policyVerdict.reasons];
 
           const predict = async (ref: string) => {
             try {
@@ -82,7 +92,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
                   path,
                   verdict: review.verdict,
                   score: review.score,
-                  reasons: review.reasons.slice(0, 8),
+                  reasons: allReasons.slice(0, 8),
                   ref,
                   source: "artifact",
                 },
@@ -94,7 +104,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
             }
           };
 
-          if (!review.deployable) {
+          if (!review.deployable || policyVerdict.blocked) {
             const ref = crypto.randomUUID();
             await predict(ref);
             return json({
@@ -104,7 +114,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
                 verdict: review.verdict,
                 score: review.score,
                 deployable: false,
-                reasons: review.reasons.slice(0, 8),
+                reasons: allReasons.slice(0, 8),
                 limits: review.limits.slice(0, 4),
               },
             });
@@ -137,8 +147,11 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
               diff,
               created_by_github_user_id: identity.id,
               created_by_github_login: identity.login,
-              review_status: review.verdict === "safe" ? "reviewed" : "changes_requested",
-              review_note: `Nykst guard: ${review.verdict} · score ${review.score}. CI is authoritative; no file was changed.`.slice(0, 2000),
+              review_status:
+                review.verdict === "safe" && !policyVerdict.requiresReview
+                  ? "reviewed"
+                  : "changes_requested",
+              review_note: `Nykst guard: ${review.verdict} · score ${review.score}.${policyVerdict.owner ? ` Owner: ${policyVerdict.owner}.` : ""}${policyVerdict.requiresReview ? " Owner review required." : ""} CI is authoritative; no file was changed.`.slice(0, 2000),
               reviewed_by_github_user_id: identity.id,
               reviewed_by_github_login: identity.login,
             })

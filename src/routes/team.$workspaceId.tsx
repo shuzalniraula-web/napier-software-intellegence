@@ -11,6 +11,7 @@ import {
   Layers3,
   LoaderCircle,
   Settings2,
+  ShieldCheck,
   UsersRound,
   X,
 } from "lucide-react";
@@ -18,6 +19,7 @@ import { TeamWorkspaceGraph } from "@/components/graph/TeamWorkspaceGraph";
 import { WorkspaceSignals, type Feed as SignalFeed } from "@/components/team/WorkspaceSignals";
 import { WorkspaceCowork } from "@/components/team/WorkspaceCowork";
 import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
+import { WorkspacePolicy } from "@/components/team/WorkspacePolicy";
 import { WorkspaceVirtualCoding } from "@/components/team/WorkspaceVirtualCoding";
 import {
   getTeamPerspective,
@@ -60,7 +62,7 @@ type SharedRepositoryDetail = {
   ingestionId: string | null;
   collaborators: SharedCollaborator[];
 };
-type WorkspaceTab = "graph" | "signals" | "issues" | "cowork" | "coding";
+type WorkspaceTab = "graph" | "signals" | "issues" | "cowork" | "coding" | "policy";
 
 const TOOL_ITEMS = [
   { id: "graph", label: "System Model", icon: GitBranch },
@@ -68,6 +70,7 @@ const TOOL_ITEMS = [
   { id: "issues", label: "Issues", icon: GitPullRequest },
   { id: "cowork", label: "Co Work", icon: UsersRound },
   { id: "coding", label: "Virtual Coding", icon: Code2 },
+  { id: "policy", label: "Operating Policy", icon: ShieldCheck },
 ] as const;
 
 async function readResponse<T>(response: Response): Promise<T> {
@@ -559,6 +562,7 @@ function TeamWorkspaceDashboardPage() {
                 {tab === "coding" && canUseVirtualCoding && (
                   <WorkspaceVirtualCoding workspaceId={workspaceId} repositories={repositories} />
                 )}
+                {tab === "policy" && <WorkspacePolicy workspaceId={workspaceId} />}
               </div>
             )}
           </div>
