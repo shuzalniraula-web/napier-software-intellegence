@@ -19,6 +19,7 @@ const required = [
   "Files in this",
   "Decisions found",
   "observed change",
+  "One question, one cited answer",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";

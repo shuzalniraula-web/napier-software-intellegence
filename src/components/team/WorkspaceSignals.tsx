@@ -14,6 +14,20 @@ type Signal = {
   occurred_at: string;
 };
 
+type AnswerEvidence = MemoryResult & { id: string };
+
+type AnswerResponse = {
+  answer: string;
+  citations: string[];
+  evidence: AnswerEvidence[];
+  provider: string;
+  platformFallback: boolean;
+  deterministic: boolean;
+  elapsedMs: number;
+  saved: boolean;
+  fallbackReason?: string;
+};
+
 type MemoryResult = {
   source: string;
   title: string;
@@ -64,6 +78,8 @@ export function WorkspaceSignals({
   const [filter, setFilter] = useState<(typeof SOURCES)[number]>("All");
   const [search, setSearch] = useState("");
   const [memory, setMemory] = useState<MemoryResult[] | null>(null);
+  const [answer, setAnswer] = useState<AnswerResponse | null>(null);
+  const [answering, setAnswering] = useState(false);
   const [searching, setSearching] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -130,6 +146,49 @@ export function WorkspaceSignals({
     }
   };
 
+  const askAnswer = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!search.trim()) return;
+    setAnswering(true);
+    setError("");
+    setAnswer(null);
+    try {
+      const response = await fetch(
+        `/api/team/workspaces/${encodeURIComponent(workspaceId)}/answer`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ question: search.trim() }),
+        },
+      );
+      const data = (await response.json()) as AnswerResponse & { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "Could not answer that question.");
+      setAnswer(data);
+      setMemory(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not answer that question.");
+    } finally {
+      setAnswering(false);
+    }
+  };
+
+  const renderAnswer = (text: string, citations: string[]) =>
+    text.split(/(\[S\d+\])/gi).map((part, index) => {
+      const match = /^\[(S\d+)\]$/i.exec(part);
+      if (!match) return <span key={index}>{part}</span>;
+      const id = match[1]!.toUpperCase();
+      if (!citations.includes(id)) return <span key={index}>{part}</span>;
+      return (
+        <span
+          key={index}
+          title={`Evidence ${id}`}
+          className="border-primary/25 bg-primary/10 text-primary mx-0.5 rounded border px-1 font-mono text-[10px] font-semibold"
+        >
+          {id}
+        </span>
+      );
+    });
+
   const visible = feed?.signals.filter(
     (signal) => filter === "All" || signal.source === filter,
   ) ?? [];
@@ -167,12 +226,12 @@ export function WorkspaceSignals({
 
       {error && <p className="text-destructive text-xs">{error}</p>}
 
-      <form onSubmit={(event) => void askMemory(event)} className="border-border bg-card/60 rounded-xl border p-3">
+      <form onSubmit={(event) => void askAnswer(event)} className="border-border bg-card/60 rounded-xl border p-3">
         <label htmlFor="memory-search" className="text-xs font-semibold">
           Understand anything
         </label>
         <p className="text-muted-foreground mt-0.5 text-[11px]">
-          Ask "why is this code like this?" — answers come with evidence from every connected source.
+          One question, one cited answer from GitHub, Gmail, Jira and past decisions — in under two minutes.
         </p>
         <div className="mt-2 flex gap-2">
           <div className="relative min-w-0 flex-1">
@@ -187,10 +246,18 @@ export function WorkspaceSignals({
           </div>
           <button
             type="submit"
-            disabled={searching || !search.trim()}
+            disabled={answering || !search.trim()}
             className="bg-primary text-primary-foreground hover:bg-primary-glow shrink-0 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50"
           >
-            {searching ? "Searching…" : "Ask"}
+            {answering ? "Answering…" : "Answer"}
+          </button>
+          <button
+            type="button"
+            onClick={(event) => void askMemory(event)}
+            disabled={searching || !search.trim()}
+            className="border-border bg-surface hover:bg-surface-2 shrink-0 rounded-lg border px-3 py-2 text-xs font-medium disabled:opacity-50"
+          >
+            {searching ? "Searching…" : "Evidence"}
           </button>
         </div>
         {memory && (
@@ -216,6 +283,43 @@ export function WorkspaceSignals({
           </div>
         )}
       </form>
+
+      {answer && (
+        <section className="border-primary/25 bg-primary/5 rounded-xl border p-3.5">
+          <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
+            <span className="text-primary font-mono font-semibold uppercase">Answer</span>
+            <span>· {answer.provider}</span>
+            <span>· {(answer.elapsedMs / 1000).toFixed(1)}s</span>
+            <span className="ml-auto">{answer.saved ? "Saved to company memory" : "Not saved"}</span>
+          </div>
+          <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-wrap">
+            {renderAnswer(answer.answer, answer.citations)}
+          </p>
+          {answer.fallbackReason && (
+            <p className="text-muted-foreground mt-2 text-[10px]">{answer.fallbackReason}</p>
+          )}
+          {answer.citations.length > 0 && (
+            <div className="mt-3 space-y-1.5 border-t border-border pt-3">
+              {answer.evidence
+                .filter((item) => answer.citations.includes(item.id))
+                .map((item) => (
+                  <div key={item.id} className="border-border bg-background/60 rounded-lg border p-2.5">
+                    <div className="flex flex-wrap items-center gap-2 text-[10px]">
+                      <span className="text-primary font-mono font-semibold">{item.id}</span>
+                      <span className="text-primary font-mono uppercase">{item.source}</span>
+                      {item.repository && <span className="text-muted-foreground font-mono">{item.repository}</span>}
+                      {item.path && <span className="text-muted-foreground font-mono">{item.path}</span>}
+                      {item.actor && <span className="text-muted-foreground">@{item.actor}</span>}
+                      <span className="text-muted-foreground ml-auto">{timeAgo(item.at)}</span>
+                    </div>
+                    <p className="mt-1 text-xs font-medium">{item.title}</p>
+                    <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">{item.detail}</p>
+                  </div>
+                ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {feed && (
         <>

@@ -70,6 +70,7 @@ import { Route as ApiIntegrationsSlackNotifyRouteImport } from './routes/api.int
 import { Route as ApiIntegrationsSlackStartRouteImport } from './routes/api.integrations.slack.start'
 import { Route as ApiTeamInvitesTokenRouteImport } from './routes/api.team.invites.$token'
 import { Route as ApiTeamWorkspacesWorkspaceIdRouteImport } from './routes/api.team.workspaces.$workspaceId'
+import { Route as ApiTeamWorkspacesWorkspaceIdAnswerRouteImport } from './routes/api.team.workspaces.$workspaceId.answer'
 import { Route as ApiTeamWorkspacesWorkspaceIdContextRouteImport } from './routes/api.team.workspaces.$workspaceId.context'
 import { Route as ApiTeamWorkspacesWorkspaceIdCoworkRunsRouteImport } from './routes/api.team.workspaces.$workspaceId.cowork-runs'
 import { Route as ApiTeamWorkspacesWorkspaceIdDraftsRouteImport } from './routes/api.team.workspaces.$workspaceId.drafts'
@@ -415,6 +416,12 @@ const ApiTeamWorkspacesWorkspaceIdRoute =
     path: '/$workspaceId',
     getParentRoute: () => ApiTeamWorkspacesRoute,
   } as any)
+const ApiTeamWorkspacesWorkspaceIdAnswerRoute =
+  ApiTeamWorkspacesWorkspaceIdAnswerRouteImport.update({
+    id: '/answer',
+    path: '/answer',
+    getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
+  } as any)
 const ApiTeamWorkspacesWorkspaceIdContextRoute =
   ApiTeamWorkspacesWorkspaceIdContextRouteImport.update({
     id: '/context',
@@ -556,6 +563,7 @@ export interface FileRoutesByFullPath {
   '/api/integrations/slack/start': typeof ApiIntegrationsSlackStartRoute
   '/api/team/invites/$token': typeof ApiTeamInvitesTokenRoute
   '/api/team/workspaces/$workspaceId': typeof ApiTeamWorkspacesWorkspaceIdRouteWithChildren
+  '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
@@ -631,6 +639,7 @@ export interface FileRoutesByTo {
   '/api/integrations/slack/start': typeof ApiIntegrationsSlackStartRoute
   '/api/team/invites/$token': typeof ApiTeamInvitesTokenRoute
   '/api/team/workspaces/$workspaceId': typeof ApiTeamWorkspacesWorkspaceIdRouteWithChildren
+  '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
@@ -708,6 +717,7 @@ export interface FileRoutesById {
   '/api/integrations/slack/start': typeof ApiIntegrationsSlackStartRoute
   '/api/team/invites/$token': typeof ApiTeamInvitesTokenRoute
   '/api/team/workspaces/$workspaceId': typeof ApiTeamWorkspacesWorkspaceIdRouteWithChildren
+  '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
@@ -786,6 +796,7 @@ export interface FileRouteTypes {
     | '/api/integrations/slack/start'
     | '/api/team/invites/$token'
     | '/api/team/workspaces/$workspaceId'
+    | '/api/team/workspaces/$workspaceId/answer'
     | '/api/team/workspaces/$workspaceId/context'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
     | '/api/team/workspaces/$workspaceId/drafts'
@@ -861,6 +872,7 @@ export interface FileRouteTypes {
     | '/api/integrations/slack/start'
     | '/api/team/invites/$token'
     | '/api/team/workspaces/$workspaceId'
+    | '/api/team/workspaces/$workspaceId/answer'
     | '/api/team/workspaces/$workspaceId/context'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
     | '/api/team/workspaces/$workspaceId/drafts'
@@ -937,6 +949,7 @@ export interface FileRouteTypes {
     | '/api/integrations/slack/start'
     | '/api/team/invites/$token'
     | '/api/team/workspaces/$workspaceId'
+    | '/api/team/workspaces/$workspaceId/answer'
     | '/api/team/workspaces/$workspaceId/context'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
     | '/api/team/workspaces/$workspaceId/drafts'
@@ -1441,6 +1454,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdRouteImport
       parentRoute: typeof ApiTeamWorkspacesRoute
     }
+    '/api/team/workspaces/$workspaceId/answer': {
+      id: '/api/team/workspaces/$workspaceId/answer'
+      path: '/answer'
+      fullPath: '/api/team/workspaces/$workspaceId/answer'
+      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdAnswerRouteImport
+      parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
+    }
     '/api/team/workspaces/$workspaceId/context': {
       id: '/api/team/workspaces/$workspaceId/context'
       path: '/context'
@@ -1590,6 +1610,7 @@ const ApiTeamWorkspacesWorkspaceIdSignalsRouteWithChildren =
   )
 
 interface ApiTeamWorkspacesWorkspaceIdRouteChildren {
+  ApiTeamWorkspacesWorkspaceIdAnswerRoute: typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   ApiTeamWorkspacesWorkspaceIdContextRoute: typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute: typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
   ApiTeamWorkspacesWorkspaceIdDraftsRoute: typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
@@ -1605,6 +1626,8 @@ interface ApiTeamWorkspacesWorkspaceIdRouteChildren {
 
 const ApiTeamWorkspacesWorkspaceIdRouteChildren: ApiTeamWorkspacesWorkspaceIdRouteChildren =
   {
+    ApiTeamWorkspacesWorkspaceIdAnswerRoute:
+      ApiTeamWorkspacesWorkspaceIdAnswerRoute,
     ApiTeamWorkspacesWorkspaceIdContextRoute:
       ApiTeamWorkspacesWorkspaceIdContextRoute,
     ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute:
