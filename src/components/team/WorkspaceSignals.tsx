@@ -38,6 +38,14 @@ type BriefResponse = {
   generatedAt: string;
 };
 
+type KnowledgeGap = {
+  question: string;
+  asked: number;
+  lastAt: string;
+  reason: string;
+  suggestedTitle: string;
+};
+
 type AnswerEvidence = MemoryResult & { id: string };
 
 type AnswerResponse = {
@@ -104,6 +112,7 @@ export function WorkspaceSignals({
   const [memory, setMemory] = useState<MemoryResult[] | null>(null);
   const [answer, setAnswer] = useState<AnswerResponse | null>(null);
   const [brief, setBrief] = useState<BriefResponse | null>(null);
+  const [gaps, setGaps] = useState<KnowledgeGap[]>([]);
   const [answering, setAnswering] = useState(false);
   const [searching, setSearching] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -136,11 +145,25 @@ export function WorkspaceSignals({
     }
   }, [workspaceId]);
 
+  const loadGaps = useCallback(async () => {
+    try {
+      const response = await fetch(
+        `/api/team/workspaces/${encodeURIComponent(workspaceId)}/knowledge-gaps`,
+      );
+      if (!response.ok) return;
+      const data = (await response.json()) as { gaps?: KnowledgeGap[] };
+      setGaps(data.gaps ?? []);
+    } catch {
+      // Knowledge gaps are ambient value — never block the feed.
+    }
+  }, [workspaceId]);
+
   useEffect(() => {
     if (initialFeed) setFeed(initialFeed);
     else void load();
     void loadBrief();
-  }, [load, loadBrief, initialFeed]);
+    void loadGaps();
+  }, [load, loadBrief, loadGaps, initialFeed]);
 
   const sync = async () => {
     setLoading(true);
@@ -271,6 +294,32 @@ export function WorkspaceSignals({
       </div>
 
       {error && <p className="text-destructive text-xs">{error}</p>}
+
+      {gaps.length > 0 && (
+        <section className="border-border bg-card/60 rounded-xl border p-3">
+          <p className="text-primary font-mono text-[10px] font-semibold uppercase tracking-[0.18em]">
+            Knowledge gaps
+          </p>
+          <p className="text-muted-foreground mt-1 text-[10px]">
+            Asked repeatedly, but no decision or saved answer covers it yet.
+          </p>
+          <div className="mt-2 space-y-1.5">
+            {gaps.slice(0, 3).map((gap) => (
+              <div key={gap.question} className="border-border bg-background/60 flex flex-wrap items-center gap-2 rounded-lg border p-2.5">
+                <span className="min-w-0 flex-1 text-[11px] font-medium">{gap.question}</span>
+                <span className="text-muted-foreground text-[10px]">asked {gap.asked}×</span>
+                <button
+                  type="button"
+                  onClick={() => setSearch(gap.question)}
+                  className="text-primary text-[10px]"
+                >
+                  Answer now →
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <form onSubmit={(event) => void askAnswer(event)} className="border-border bg-card/60 rounded-xl border p-3">
         <label htmlFor="memory-search" className="text-xs font-semibold">

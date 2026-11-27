@@ -37,6 +37,8 @@ const required = [
   "Blocked by the safety guard",
   "Operating policy",
   "Minimum guard score",
+  "Knowledge gaps",
+  "nykst_latest_artifact",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";

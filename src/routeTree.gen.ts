@@ -79,6 +79,7 @@ import { Route as ApiTeamWorkspacesWorkspaceIdCoworkRunsRouteImport } from './ro
 import { Route as ApiTeamWorkspacesWorkspaceIdDraftsRouteImport } from './routes/api.team.workspaces.$workspaceId.drafts'
 import { Route as ApiTeamWorkspacesWorkspaceIdGmailRouteImport } from './routes/api.team.workspaces.$workspaceId.gmail'
 import { Route as ApiTeamWorkspacesWorkspaceIdIssuesRouteImport } from './routes/api.team.workspaces.$workspaceId.issues'
+import { Route as ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRouteImport } from './routes/api.team.workspaces.$workspaceId.knowledge-gaps'
 import { Route as ApiTeamWorkspacesWorkspaceIdMemorySearchRouteImport } from './routes/api.team.workspaces.$workspaceId.memory-search'
 import { Route as ApiTeamWorkspacesWorkspaceIdPhase2RouteImport } from './routes/api.team.workspaces.$workspaceId.phase2'
 import { Route as ApiTeamWorkspacesWorkspaceIdPolicyRouteImport } from './routes/api.team.workspaces.$workspaceId.policy'
@@ -477,6 +478,12 @@ const ApiTeamWorkspacesWorkspaceIdIssuesRoute =
     path: '/issues',
     getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
   } as any)
+const ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute =
+  ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRouteImport.update({
+    id: '/knowledge-gaps',
+    path: '/knowledge-gaps',
+    getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
+  } as any)
 const ApiTeamWorkspacesWorkspaceIdMemorySearchRoute =
   ApiTeamWorkspacesWorkspaceIdMemorySearchRouteImport.update({
     id: '/memory-search',
@@ -621,6 +628,7 @@ export interface FileRoutesByFullPath {
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
+  '/api/team/workspaces/$workspaceId/knowledge-gaps': typeof ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute
   '/api/team/workspaces/$workspaceId/memory-search': typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRoute
   '/api/team/workspaces/$workspaceId/phase2': typeof ApiTeamWorkspacesWorkspaceIdPhase2Route
   '/api/team/workspaces/$workspaceId/policy': typeof ApiTeamWorkspacesWorkspaceIdPolicyRoute
@@ -704,6 +712,7 @@ export interface FileRoutesByTo {
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
+  '/api/team/workspaces/$workspaceId/knowledge-gaps': typeof ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute
   '/api/team/workspaces/$workspaceId/memory-search': typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRoute
   '/api/team/workspaces/$workspaceId/phase2': typeof ApiTeamWorkspacesWorkspaceIdPhase2Route
   '/api/team/workspaces/$workspaceId/policy': typeof ApiTeamWorkspacesWorkspaceIdPolicyRoute
@@ -789,6 +798,7 @@ export interface FileRoutesById {
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
+  '/api/team/workspaces/$workspaceId/knowledge-gaps': typeof ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute
   '/api/team/workspaces/$workspaceId/memory-search': typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRoute
   '/api/team/workspaces/$workspaceId/phase2': typeof ApiTeamWorkspacesWorkspaceIdPhase2Route
   '/api/team/workspaces/$workspaceId/policy': typeof ApiTeamWorkspacesWorkspaceIdPolicyRoute
@@ -875,6 +885,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/drafts'
     | '/api/team/workspaces/$workspaceId/gmail'
     | '/api/team/workspaces/$workspaceId/issues'
+    | '/api/team/workspaces/$workspaceId/knowledge-gaps'
     | '/api/team/workspaces/$workspaceId/memory-search'
     | '/api/team/workspaces/$workspaceId/phase2'
     | '/api/team/workspaces/$workspaceId/policy'
@@ -958,6 +969,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/drafts'
     | '/api/team/workspaces/$workspaceId/gmail'
     | '/api/team/workspaces/$workspaceId/issues'
+    | '/api/team/workspaces/$workspaceId/knowledge-gaps'
     | '/api/team/workspaces/$workspaceId/memory-search'
     | '/api/team/workspaces/$workspaceId/phase2'
     | '/api/team/workspaces/$workspaceId/policy'
@@ -1042,6 +1054,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/drafts'
     | '/api/team/workspaces/$workspaceId/gmail'
     | '/api/team/workspaces/$workspaceId/issues'
+    | '/api/team/workspaces/$workspaceId/knowledge-gaps'
     | '/api/team/workspaces/$workspaceId/memory-search'
     | '/api/team/workspaces/$workspaceId/phase2'
     | '/api/team/workspaces/$workspaceId/policy'
@@ -1609,6 +1622,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdIssuesRouteImport
       parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
     }
+    '/api/team/workspaces/$workspaceId/knowledge-gaps': {
+      id: '/api/team/workspaces/$workspaceId/knowledge-gaps'
+      path: '/knowledge-gaps'
+      fullPath: '/api/team/workspaces/$workspaceId/knowledge-gaps'
+      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRouteImport
+      parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
+    }
     '/api/team/workspaces/$workspaceId/memory-search': {
       id: '/api/team/workspaces/$workspaceId/memory-search'
       path: '/memory-search'
@@ -1765,6 +1785,7 @@ interface ApiTeamWorkspacesWorkspaceIdRouteChildren {
   ApiTeamWorkspacesWorkspaceIdDraftsRoute: typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   ApiTeamWorkspacesWorkspaceIdGmailRoute: typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
   ApiTeamWorkspacesWorkspaceIdIssuesRoute: typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
+  ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute: typeof ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute
   ApiTeamWorkspacesWorkspaceIdMemorySearchRoute: typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRoute
   ApiTeamWorkspacesWorkspaceIdPhase2Route: typeof ApiTeamWorkspacesWorkspaceIdPhase2Route
   ApiTeamWorkspacesWorkspaceIdPolicyRoute: typeof ApiTeamWorkspacesWorkspaceIdPolicyRoute
@@ -1793,6 +1814,8 @@ const ApiTeamWorkspacesWorkspaceIdRouteChildren: ApiTeamWorkspacesWorkspaceIdRou
       ApiTeamWorkspacesWorkspaceIdGmailRoute,
     ApiTeamWorkspacesWorkspaceIdIssuesRoute:
       ApiTeamWorkspacesWorkspaceIdIssuesRoute,
+    ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute:
+      ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute,
     ApiTeamWorkspacesWorkspaceIdMemorySearchRoute:
       ApiTeamWorkspacesWorkspaceIdMemorySearchRoute,
     ApiTeamWorkspacesWorkspaceIdPhase2Route:

@@ -121,8 +121,69 @@ async function listRepositories(userId: string) {
 
 /* --------------------------------- tools --------------------------------- */
 
+const ARTIFACT_TOOL = {
+  name: "nykst_latest_artifact",
+  title: "Latest guarded artifact",
+  description:
+    "Returns the most recent reviewed or review-required artifact from this user's Nykst workspace, with its guard verdict, score, owner and the CI-authoritative limit. Use it before acting on a change so the agent works from the same evidence as the team.",
+  inputSchema: {
+    type: "object",
+    properties: { workspaceId: { type: "string" } },
+    annotations: { readOnlyHint: true },
+  },
+};
+
+async function latestArtifact(userId: string, workspaceId?: string) {
+  const members = await supabaseAdmin
+    .from("team_workspace_members")
+    .select("workspace_id")
+    .eq("github_user_id", userId)
+    .order("joined_at", { ascending: false })
+    .limit(100);
+  if (members.error) throw new Error(`Could not load your workspaces: ${members.error.message}`);
+  const ids = (members.data ?? []).map((row) => String(row.workspace_id));
+  const target = workspaceId ? ids.find((id) => id === workspaceId) : ids[0];
+  if (!target) throw new Error("No Nykst workspace is available to this token.");
+
+  const { data, error } = await supabaseAdmin
+    .from("team_workspace_code_drafts")
+    .select(
+      "id, workspace_id, repository_full_name, path, prompt, review_status, review_note, reviewed_by_github_login, created_at, updated_at",
+    )
+    .eq("workspace_id", target)
+    .in("review_status", ["reviewed", "changes_requested"])
+    .order("created_at", { ascending: false })
+    .limit(5);
+  if (error) throw new Error(`Could not load artifacts: ${error.message}`);
+  const artifacts = (data ?? []).map((draft) => {
+    const match = /Nykst guard: (\w+) · score (\d+)/.exec(draft.review_note ?? "");
+    return {
+      id: draft.id,
+      repository: draft.repository_full_name,
+      path: draft.path,
+      prompt: String(draft.prompt).slice(0, 300),
+      reviewStatus: draft.review_status,
+      verdict: match?.[1] ?? null,
+      score: match?.[2] ? Number(match[2]) : null,
+      reviewNote: draft.review_note,
+      reviewedBy: draft.reviewed_by_github_login,
+      createdAt: draft.created_at,
+    };
+  });
+  return {
+    workspaceId: target,
+    artifacts,
+    guarded: artifacts.length > 0,
+    limits: ["CI is authoritative. Nykst did not run tests or deploy this change."],
+  };
+}
+
 async function callTool(userId: string, name: string, args: Record<string, unknown>) {
   if (name === "list_repositories") return { repositories: await listRepositories(userId) };
+  if (name === "nykst_latest_artifact") {
+    const workspaceId = str(args["workspaceId"]) || undefined;
+    return latestArtifact(userId, workspaceId);
+  }
   const snapshot = await loadSnapshot(userId, str(args["repository"]) || undefined);
   return runAnalysisTool(snapshot, name, args);
 }
@@ -156,13 +217,13 @@ async function handleMessage(userId: string, message: RpcRequest) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
         instructions:
-          "Nykst holds a compiler-based map of the user's repository. Before changing code, call get_impact with the files you plan to edit and check the listed dependents, entry points and tests. Use find_usages for database tables, external services and environment variables.",
+          "Nykst holds a compiler-based map of the user's repository. Before changing code, call get_impact with the files you plan to edit and check the listed dependents, entry points and tests. Use find_usages for database tables, external services and environment variables. Call nykst_latest_artifact first to see the team's latest guarded change and its verdict.",
       });
     }
     case "ping":
       return rpcResult(id, {});
     case "tools/list":
-      return rpcResult(id, { tools: TOOLS });
+      return rpcResult(id, { tools: [...TOOLS, ARTIFACT_TOOL] });
     case "tools/call": {
       const name = str(params["name"]);
       const args = (params["arguments"] ?? {}) as Record<string, unknown>;

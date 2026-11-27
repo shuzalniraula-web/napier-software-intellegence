@@ -6,6 +6,8 @@ import { githubCommit, githubContent, json } from "@/lib/integrations/github";
 import { isSafeCoworkSourcePath } from "@/lib/cowork";
 import { evaluatePolicy } from "@/lib/workspace-policy";
 import { loadWorkspacePolicy } from "@/lib/workspace-policy.server";
+import { loadWorkspaceLedger } from "@/lib/workspace-ledger.server";
+import { effectiveBudget, tunePolicy } from "@/lib/self-tuning-policy";
 import {
   apiError,
   containsSecretMaterial,
@@ -68,13 +70,23 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
           const root = buildRepositoryGraph(snapshot);
           const review = reviewChange({ code: after, node: root, snapshot, path });
           const policy = await loadWorkspacePolicy(params.workspaceId);
-          const policyVerdict = evaluatePolicy(policy, {
-            path,
-            score: review.score,
-            verdict: review.verdict,
-            highBlast: review.parts.some((part) => part.health < 45),
-          });
-          const allReasons = [...review.reasons, ...policyVerdict.reasons];
+          const ledger = await loadWorkspaceLedger(params.workspaceId).catch(() => null);
+          const tuned = tunePolicy(ledger?.risk.areas ?? [], policy.maxRiskScore);
+          const budget = effectiveBudget(tuned, path, policy.maxRiskScore);
+          const policyVerdict = evaluatePolicy(
+            { ...policy, maxRiskScore: budget.score },
+            {
+              path,
+              score: review.score,
+              verdict: review.verdict,
+              highBlast: review.parts.some((part) => part.health < 45),
+            },
+          );
+          const allReasons = [
+            ...review.reasons,
+            ...(budget.source === "learned" ? [budget.reason] : []),
+            ...policyVerdict.reasons,
+          ];
 
           const predict = async (ref: string) => {
             try {
@@ -151,7 +163,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
                 review.verdict === "safe" && !policyVerdict.requiresReview
                   ? "reviewed"
                   : "changes_requested",
-              review_note: `Nykst guard: ${review.verdict} · score ${review.score}.${policyVerdict.owner ? ` Owner: ${policyVerdict.owner}.` : ""}${policyVerdict.requiresReview ? " Owner review required." : ""} CI is authoritative; no file was changed.`.slice(0, 2000),
+              review_note: `Nykst guard: ${review.verdict} · score ${review.score} · budget ${budget.score} (${budget.source}).${policyVerdict.owner ? ` Owner: ${policyVerdict.owner}.` : ""}${policyVerdict.requiresReview ? " Owner review required." : ""} CI is authoritative; no file was changed.`.slice(0, 2000),
               reviewed_by_github_user_id: identity.id,
               reviewed_by_github_login: identity.login,
             })
