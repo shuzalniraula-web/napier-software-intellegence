@@ -50,28 +50,28 @@ export function LivingModelPanel({
   }, [snapshot, teamRepos]);
 
   return (
-    <section className="border-border bg-card/55 relative overflow-hidden rounded-2xl border px-4 py-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="flex items-center gap-2 border-border pr-3 sm:border-r">
-          <span className="bg-primary animate-halo size-2 rounded-full" />
+    <section className="border-border bg-card/55 relative overflow-hidden rounded-xl border px-3 py-1.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div className="flex items-center gap-1.5 border-border pr-2 sm:border-r">
+          <span className="bg-primary animate-halo size-1.5 rounded-full" />
           <div>
-            <p className="text-primary font-mono text-[9px] tracking-[0.2em] uppercase">
+            <p className="text-primary font-mono text-[8px] tracking-[0.18em] uppercase">
               Nykst system
             </p>
-            <p className="text-[11px] font-semibold">Living model</p>
+            <p className="text-[10px] font-semibold leading-tight">Living model</p>
           </div>
         </div>
         {facets.map((facet) => (
           <div
             key={facet.label}
-            className="border-border bg-surface/80 flex items-center gap-1.5 rounded-full border px-2.5 py-1"
+            className="border-border bg-surface/80 flex items-center gap-1 rounded-full border px-2 py-0.5"
           >
             <span
-              className="size-1.5 shrink-0 rounded-full"
+              className="size-1 shrink-0 rounded-full"
               style={{ background: facet.color }}
             />
-            <span className="text-[11px] font-medium">{facet.label}</span>
-            <span className="text-muted-foreground text-[10px]">{facet.value}</span>
+            <span className="text-[10px] font-medium">{facet.label}</span>
+            <span className="text-muted-foreground text-[9px]">{facet.value}</span>
           </div>
         ))}
       </div>

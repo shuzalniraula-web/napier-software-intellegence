@@ -351,7 +351,7 @@ function GraphPage() {
 
   return (
     <main className="graph-shell bg-background flex min-h-screen flex-col overflow-hidden lg:h-screen">
-      <header className="border-border bg-background/95 relative z-20 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-3 backdrop-blur-xl sm:px-5">
+      <header className="border-border bg-background/95 relative z-20 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 backdrop-blur-xl sm:px-5">
         <div className="order-1 mr-auto flex items-center gap-2.5">
           <Link
             to="/"
@@ -367,7 +367,7 @@ function GraphPage() {
           </Link>
         </div>
 
-        <div className="order-3 flex w-full flex-wrap items-center justify-center gap-2">
+        <div className="order-2 flex flex-wrap items-center justify-center gap-2">
           <div
             className="border-border bg-surface/90 inline-flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur"
             role="group"
@@ -415,7 +415,7 @@ function GraphPage() {
             </div>
         </div>
 
-        <nav className="order-4 flex w-full min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 text-sm sm:gap-2.5">
+        <nav className="order-4 flex w-full min-w-0 items-center gap-1 overflow-x-auto text-xs sm:gap-2">
           {path.map((node, i) => (
             <span key={node.id} className="flex shrink-0 items-center gap-1.5">
               {i > 0 && <span className="text-muted-foreground/60 px-1 text-xs">/</span>}
@@ -434,7 +434,7 @@ function GraphPage() {
                   setActivePathIds(nextPath);
                   setActiveSelected(null);
                 }}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
                   i === path.length - 1
                     ? "bg-secondary text-foreground"
                     : "text-muted-foreground hover:text-foreground"
@@ -446,7 +446,7 @@ function GraphPage() {
           ))}
         </nav>
 
-        <div className="order-2 flex min-w-0 flex-wrap items-center justify-end gap-2">
+        <div className="order-3 flex min-w-0 flex-wrap items-center justify-end gap-2">
           <button
             onClick={() => setBeforeYouActOpen(true)}
             className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
@@ -500,7 +500,7 @@ function GraphPage() {
         </div>
       )}
 
-      <div className="border-border bg-background/70 border-b px-3 py-2.5 sm:px-5">
+      <div className="border-border bg-background/70 border-b px-3 py-1.5 sm:px-5">
         <LivingModelPanel
           snapshot={snapshot?.payload ?? null}
           teamRepos={teams.reduce((total, team) => total + team.repositories.length, 0)}
@@ -518,7 +518,7 @@ function GraphPage() {
               visible={(n) => canView(role, n)}
             />
 
-            <section key={`${workspaceMode}-${center.id}`} className="animate-page-in flex min-h-[calc(100vh-150px)] min-w-0 flex-1 flex-col overflow-y-auto p-3 sm:p-5 md:min-h-0">
+            <section key={`${workspaceMode}-${center.id}`} className="animate-page-in flex min-h-[calc(100vh-150px)] min-w-0 flex-1 flex-col overflow-y-auto p-2 sm:p-3 md:min-h-0">
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <span className="text-primary text-[10px] tracking-[0.28em] uppercase font-mono">
@@ -556,7 +556,7 @@ function GraphPage() {
               )}
 
               {!snapshot && (
-                <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-[12px]">
+                <div className="mt-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[12px]">
                   <p className="font-semibold text-amber-400">Sample data</p>
                   <p className="text-muted-foreground mt-1">
                     This is a generated example organization, not a real system. Connect GitHub from
@@ -570,7 +570,7 @@ function GraphPage() {
               )}
 
               {snapshot && (
-                <div className="border-primary/25 bg-primary/5 mt-4 rounded-xl border px-4 py-3">
+                <div className="border-primary/25 bg-primary/5 mt-2 rounded-xl border px-3 py-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-primary text-[10px] font-mono tracking-[0.2em] uppercase">
@@ -681,7 +681,7 @@ function GraphPage() {
                 </div>
               )}
 
-              <div className="relative mt-5 min-h-[390px] flex-1 sm:min-h-[520px]">
+              <div className="relative mt-2 min-h-[340px] flex-1 sm:min-h-[440px]">
                 <GraphCanvas
                   key={`${center.id}-${role.id}`}
                   center={center}
@@ -694,7 +694,7 @@ function GraphPage() {
                 />
               </div>
 
-              <div className="mt-4 flex flex-col items-start gap-2 border-t border-border pt-4 text-xs text-muted-foreground font-mono sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-2 flex flex-col items-start gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground font-mono sm:flex-row sm:items-center sm:justify-between">
                 <span>
                   {demoMode ? "Nykst Demo · " : "Software Navigator · "}
                   {childCollectionLabel} ({centerChildren.length})
