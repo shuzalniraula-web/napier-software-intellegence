@@ -27,6 +27,7 @@ const required = [
   "Copy work file",
   "Ask a follow-up",
   "Save as draft",
+  "Full work file",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";
