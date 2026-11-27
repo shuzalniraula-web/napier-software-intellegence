@@ -9,7 +9,6 @@ import { ConnectorsPanel } from "@/components/graph/ConnectorsPanel";
 import { OnboardingTour } from "@/components/graph/OnboardingTour";
 import { ApiSettingsListener } from "@/components/graph/ApiSettings";
 import { FirstRunGuide } from "@/components/graph/FirstRunGuide";
-import { LivingModelPanel } from "@/components/graph/LivingModelPanel";
 import { TreePanel } from "@/components/graph/TreePanel";
 import { canView, useRole } from "@/lib/access";
 import { childKindLabel, childrenOf, getOrg, kindLabel, type GraphNode } from "@/lib/graph-data";
@@ -499,13 +498,6 @@ function GraphPage() {
           </span>
         </div>
       )}
-
-      <div className="border-border bg-background/70 border-b px-3 py-1.5 sm:px-5">
-        <LivingModelPanel
-          snapshot={snapshot?.payload ?? null}
-          teamRepos={teams.reduce((total, team) => total + team.repositories.length, 0)}
-        />
-      </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
         {workspaceMode !== "mentor" && (
