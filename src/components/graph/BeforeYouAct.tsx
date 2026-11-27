@@ -64,13 +64,13 @@ export function BeforeYouAct({
       className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label="Before You Act"
+      aria-label="Check before changing"
     >
       <div className="border-border bg-background flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border shadow-2xl">
         <header className="border-border flex items-center justify-between gap-4 border-b px-6 py-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.24em] text-primary">
-              <span className="glow-ring bg-primary size-1.5 rounded-full" /> Before You Act
+              <span className="glow-ring bg-primary size-1.5 rounded-full" /> Check before changing
             </div>
             <h2 className="mt-1 truncate text-lg font-semibold">
               Understand the consequence before touching {node.label}.
@@ -105,7 +105,7 @@ export function BeforeYouAct({
             onClick={analyze}
             className="bg-primary text-primary-foreground self-end rounded-xl px-5 py-3 text-sm font-semibold transition-transform active:scale-[0.97]"
           >
-            Build context envelope <ArrowRight className="ml-1 inline size-4" />
+            Show me what this touches <ArrowRight className="ml-1 inline size-4" />
           </button>
         </div>
 
@@ -161,7 +161,7 @@ function EnvelopeBody({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-primary text-[10px] font-mono uppercase tracking-[0.18em]">
-              Action under consideration
+              What you are considering
             </p>
             <h3 className="mt-1 text-xl font-semibold">{envelope.intent}</h3>
             <p className="text-muted-foreground mt-2 text-sm">
@@ -182,7 +182,7 @@ function EnvelopeBody({
       <div className="grid gap-4 lg:grid-cols-2">
         <EnvelopeSection
           icon={Link2}
-          title="What is connected"
+          title="What this connects to"
           subtitle="The structural neighborhood Nykst sees before you edit"
         >
           <div className="flex flex-wrap gap-2">
@@ -202,7 +202,7 @@ function EnvelopeBody({
         </EnvelopeSection>
         <EnvelopeSection
           icon={AlertTriangle}
-          title="Inspect before acting"
+          title="Look at this first"
           subtitle="The questions most likely to prevent an avoidable break"
         >
           <div className="space-y-2">
@@ -233,7 +233,7 @@ function EnvelopeBody({
         </EnvelopeSection>
         <EnvelopeSection
           icon={History}
-          title="What changed around it"
+          title="Past changes here"
           subtitle="Historical records that overlap the action"
         >
           <div className="space-y-2">
@@ -262,7 +262,7 @@ function EnvelopeBody({
         </EnvelopeSection>
         <EnvelopeSection
           icon={ChevronRight}
-          title="What tends to move with it"
+          title="What else moves with it"
           subtitle="Repeated or inferred coupling—not a generic dependency list"
         >
           <div className="space-y-2">
@@ -319,7 +319,7 @@ function EnvelopeBody({
       </section>
       <section className="border-border rounded-xl border p-4">
         <p className="text-muted-foreground text-[10px] font-mono uppercase tracking-[0.18em]">
-          Evidence supporting this envelope
+          Evidence behind this
         </p>
         <div className="mt-3 grid gap-2 md:grid-cols-2">
           {envelope.evidence.map((item, index) => (

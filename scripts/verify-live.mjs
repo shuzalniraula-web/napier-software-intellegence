@@ -19,9 +19,11 @@ const required = [
   "Files in this",
   "observed change",
   "One question, one cited answer",
-  "Your briefing",
   "Institutional memory",
   "Evidence timeline",
+  "Open on GitHub",
+  "Issues touching this code",
+  "Real issues and pull requests",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";

@@ -9,7 +9,8 @@ import { ConnectorsPanel } from "@/components/graph/ConnectorsPanel";
 import { OnboardingTour } from "@/components/graph/OnboardingTour";
 import { ApiSettingsListener } from "@/components/graph/ApiSettings";
 import { FirstRunGuide } from "@/components/graph/FirstRunGuide";
-import { RepoIntentBrief } from "@/components/graph/RepoIntentBrief";
+import { useCoreAiMemory } from "@/lib/core-ai-memory";
+import { rankIssues } from "@/lib/issue-priority";
 import { TreePanel } from "@/components/graph/TreePanel";
 import { canView, useRole } from "@/lib/access";
 import { childKindLabel, childrenOf, getOrg, kindLabel, type GraphNode } from "@/lib/graph-data";
@@ -240,6 +241,17 @@ function GraphPage() {
   );
   const [repositoryOwner = "", repositoryName = ""] = (snapshot?.repository_full_name ?? "").split(
     "/",
+  );
+  const repoMemory = useCoreAiMemory(snapshot?.repository_full_name ?? "");
+  // Relevance is silent: code problems simply appear in the order the user is
+  // most likely to care about, based on questions they already asked.
+  const orderedProblems = useMemo(
+    () =>
+      rankIssues(
+        problems,
+        repoMemory.items.map((item) => ({ question: item.question })),
+      ),
+    [problems, repoMemory.items],
   );
 
   const path = useMemo(() => {
@@ -473,7 +485,7 @@ function GraphPage() {
             onClick={() => setBeforeYouActOpen(true)}
             className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
           >
-            Before You Act <span aria-hidden="true">→</span>
+            Check before changing <span aria-hidden="true">→</span>
           </button>
           {snapshot && (
             <button
@@ -520,14 +532,6 @@ function GraphPage() {
             {teamSnapshots.length} team repo(s) in every review
           </span>
         </div>
-      )}
-
-      {snapshot && (
-        <RepoIntentBrief
-          repository={snapshot.repository_full_name}
-          snapshot={snapshot.payload}
-          teamRole={teams[0]?.role}
-        />
       )}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
@@ -679,21 +683,34 @@ function GraphPage() {
                         <span>{snapshot.payload.issues?.length ?? 0} issues</span>
                         <span>{snapshot.payload.contributors?.length ?? 0} contributors</span>
                       </div>
-                      {problems.length > 0 && (
+                      {orderedProblems.length > 0 && (
                         <div className="border-border/70 mt-3 border-t pt-3">
                           <p className="text-primary text-[10px] font-mono tracking-[0.2em] uppercase">
-                            Traceable code problems
+                            Issues touching this code
                           </p>
-                          <div className="mt-2 space-y-1.5">
-                            {problems.slice(0, 5).map((problem) => (
-                              <div
-                                key={problem.id}
-                                className="flex items-start justify-between gap-3 text-[11px]"
-                              >
-                                <span className="min-w-0 truncate">{problem.title}</span>
-                                <span className="text-muted-foreground shrink-0 font-mono">
-                                  {problem.likelyFiles.length} related files
-                                </span>
+                          <div className="mt-2 space-y-2">
+                            {orderedProblems.slice(0, 5).map((problem) => (
+                              <div key={problem.id} className="text-[11px]">
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  {problem.url ? (
+                                    <a
+                                      href={problem.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="min-w-0 truncate hover:text-primary"
+                                    >
+                                      {problem.title}
+                                    </a>
+                                  ) : (
+                                    <span className="min-w-0 truncate">{problem.title}</span>
+                                  )}
+                                  <span className="text-muted-foreground shrink-0">
+                                    {problem.state}
+                                  </span>
+                                </div>
+                                <p className="text-muted-foreground mt-0.5">
+                                  {problem.evidence} {problem.likelyFiles.length > 0 && `· possible files: ${problem.likelyFiles.slice(0, 2).join(", ")}`}
+                                </p>
                               </div>
                             ))}
                           </div>
@@ -737,7 +754,7 @@ function GraphPage() {
             }
             onOpen={drill}
             expanded={workspaceMode === "mentor"}
-            {...(snapshot ? { repositoryProblems: problems } : {})}
+            {...(snapshot ? { repositoryProblems: orderedProblems } : {})}
             {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
             {...(teamSnapshots.length ? { teamSnapshots } : {})}
             {...(teamBrief ? { teamBrief } : {})}

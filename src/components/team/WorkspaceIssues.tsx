@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { CircleAlert, ExternalLink, LoaderCircle, RefreshCw, Search } from "lucide-react";
-import type { TeamPerspective } from "@/lib/team-perspectives";
+import { issuePriority } from "@/lib/issue-priority";
 
 type WorkspaceIssue = {
   repository_full_name: string;
@@ -20,23 +20,23 @@ type WorkspaceIssue = {
 
 async function readResponse<T>(response: Response): Promise<T> {
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "Could not load workspace issues.");
+  if (!response.ok) throw new Error(data.error || "Could not load issues.");
   return data as T;
 }
+
 function labelNames(value: unknown) {
   if (!Array.isArray(value)) return [];
   return value
     .map((item) => (typeof item === "string" ? item : ((item as { name?: string })?.name ?? "")))
     .filter(Boolean);
 }
+
 function safeGithubUrl(issue: WorkspaceIssue) {
   try {
     const url = new URL(issue.url);
     const [owner, repo] = issue.repository_full_name.split("/");
     const prefix = `/${owner}/${repo}/${issue.is_pull_request ? "pull" : "issues"}/${issue.issue_number}`;
-    return url.protocol === "https:" &&
-      url.hostname === "github.com" &&
-      url.pathname.startsWith(prefix)
+    return url.protocol === "https:" && url.hostname === "github.com" && url.pathname.startsWith(prefix)
       ? url.href
       : "";
   } catch {
@@ -44,27 +44,17 @@ function safeGithubUrl(issue: WorkspaceIssue) {
   }
 }
 
-export function WorkspaceIssues({
-  workspaceId,
-  perspective,
-}: {
-  workspaceId: string;
-  perspective: TeamPerspective;
-}) {
+export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
   const [issues, setIssues] = useState<WorkspaceIssue[]>([]);
+  const [topics, setTopics] = useState<string[]>([]);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [stateFilter, setStateFilter] = useState("open");
-  const [typeFilter, setTypeFilter] = useState(perspective.issueType);
+  const [openOnly, setOpenOnly] = useState(true);
   const [repoFilter, setRepoFilter] = useState("all");
-
-  useEffect(() => {
-    setTypeFilter(perspective.issueType);
-  }, [perspective.id, perspective.issueType]);
 
   async function load(reset: boolean) {
     if (reset) setLoading(true);
@@ -85,7 +75,7 @@ export function WorkspaceIssues({
       setOffset(data.nextOffset);
       setHasMore(data.hasMore);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load workspace issues.");
+      setError(cause instanceof Error ? cause.message : "Could not load issues.");
     } finally {
       setLoading(false);
       setLoadingMore(false);
@@ -96,7 +86,11 @@ export function WorkspaceIssues({
     setIssues([]);
     setOffset(0);
     void load(true);
-    // `load` is intentionally invoked only when the selected workspace changes.
+    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/brief`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { topics?: string[] } | null) => setTopics(data?.topics ?? []))
+      .catch(() => setTopics([]));
+    // Reload only when the workspace changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId]);
 
@@ -104,30 +98,32 @@ export function WorkspaceIssues({
     () => [...new Set(issues.map((issue) => issue.repository_full_name))].sort(),
     [issues],
   );
+
   const visible = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return issues.filter((issue) => {
-      const matchesState = stateFilter === "all" || issue.state.toLowerCase() === stateFilter;
-      const matchesType =
-        typeFilter === "all" ||
-        (typeFilter === "issues" && !issue.is_pull_request) ||
-        (typeFilter === "pull_requests" && issue.is_pull_request);
-      const matchesRepo = repoFilter === "all" || issue.repository_full_name === repoFilter;
-      const matchesText =
-        !query ||
-        `${issue.repository_full_name} ${issue.issue_number} ${issue.title} ${issue.body} ${issue.author_login}`
-          .toLowerCase()
-          .includes(query);
-      return matchesState && matchesType && matchesRepo && matchesText;
-    });
-  }, [issues, repoFilter, search, stateFilter, typeFilter]);
+    return issues
+      .filter((issue) => {
+        if (openOnly && issue.state.toLowerCase() !== "open") return false;
+        if (repoFilter !== "all" && issue.repository_full_name !== repoFilter) return false;
+        return (
+          !query ||
+          `${issue.repository_full_name} ${issue.issue_number} ${issue.title} ${issue.body} ${issue.author_login}`
+            .toLowerCase()
+            .includes(query)
+        );
+      })
+      // Relevance is silent: no badges, no scores — just a better order.
+      .sort((a, b) => issuePriority(b, topics) - issuePriority(a, topics));
+  }, [issues, openOnly, repoFilter, search, topics]);
 
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card/60">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
         <div>
           <h2 className="text-base font-semibold">Issues</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{perspective.issueFocus}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Real issues and pull requests from your connected repositories.
+          </p>
         </div>
         <button
           onClick={() => void load(true)}
@@ -137,38 +133,29 @@ export function WorkspaceIssues({
           <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
         </button>
       </header>
+
       <div className="flex flex-wrap gap-2 border-b border-border p-4 sm:px-5">
         <label className="relative min-w-[180px] flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search issues and repositories"
+            placeholder="Search issues"
             className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-sm outline-none focus:border-primary"
           />
         </label>
-        <select
-          value={typeFilter}
-          onChange={(event) =>
-            setTypeFilter(event.target.value as "all" | "issues" | "pull_requests")
-          }
-          aria-label="Work item type"
-          className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
+        <button
+          type="button"
+          onClick={() => setOpenOnly((value) => !value)}
+          aria-pressed={openOnly}
+          className={`rounded-lg border px-3 py-2 text-sm transition-colors ${
+            openOnly
+              ? "border-primary/40 bg-primary/10 text-primary"
+              : "border-border bg-background text-muted-foreground"
+          }`}
         >
-          <option value="all">Issues + pull requests</option>
-          <option value="issues">Issues</option>
-          <option value="pull_requests">Pull requests</option>
-        </select>
-        <select
-          value={stateFilter}
-          onChange={(event) => setStateFilter(event.target.value)}
-          aria-label="Issue state"
-          className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-        >
-          <option value="open">Open</option>
-          <option value="closed">Closed</option>
-          <option value="all">All states</option>
-        </select>
+          {openOnly ? "Open only" : "All states"}
+        </button>
         <select
           value={repoFilter}
           onChange={(event) => setRepoFilter(event.target.value)}
@@ -183,42 +170,36 @@ export function WorkspaceIssues({
           ))}
         </select>
       </div>
+
       {error && (
-        <p
-          role="alert"
-          className="border-b border-destructive/20 bg-destructive/5 px-5 py-3 text-sm text-destructive"
-        >
+        <p role="alert" className="border-b border-destructive/20 bg-destructive/5 px-5 py-3 text-sm text-destructive">
           {error}
         </p>
       )}
+
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-          <LoaderCircle className="size-4 animate-spin" /> Loading shared issues…
+          <LoaderCircle className="size-4 animate-spin" /> Loading issues…
         </div>
       ) : visible.length ? (
         <div className="divide-y divide-border/70">
           {visible.map((issue) => {
             const href = safeGithubUrl(issue);
             const labels = labelNames(issue.labels);
+            const context = labels.length
+              ? `Labelled ${labels.slice(0, 3).join(", ")} · opened by @${issue.author_login || "unknown"}`
+              : `Opened by @${issue.author_login || "unknown"}`;
             return (
-              <article
-                key={`${issue.repository_full_name}:${issue.issue_id}`}
-                className="px-4 py-4 sm:px-5"
-              >
+              <article key={`${issue.repository_full_name}:${issue.issue_id}`} className="px-4 py-3.5 sm:px-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-[10px] text-muted-foreground">
                       {issue.repository_full_name} ·{" "}
                       {issue.is_pull_request ? "Pull request" : "Issue"} #{issue.issue_number}
                     </p>
                     <h3 className="mt-1 text-sm font-medium leading-snug">
                       {href ? (
-                        <a
-                          href={href}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="hover:text-primary"
-                        >
+                        <a href={href} target="_blank" rel="noreferrer" className="hover:text-primary">
                           {issue.title} <ExternalLink className="ml-1 inline size-3.5" />
                         </a>
                       ) : (
@@ -227,34 +208,21 @@ export function WorkspaceIssues({
                     </h3>
                   </div>
                   <span
-                    className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${issue.state === "open" ? "bg-emerald-500/10 text-emerald-600" : "bg-muted text-muted-foreground"}`}
+                    className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${
+                      issue.state === "open"
+                        ? "bg-emerald-500/10 text-emerald-600"
+                        : "bg-muted text-muted-foreground"
+                    }`}
                   >
                     {issue.state}
                   </span>
                 </div>
-                {issue.body && (
-                  <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
-                    {issue.body}
-                  </p>
+                <p className="mt-1.5 text-[11px] text-muted-foreground">{context}</p>
+                {href && (
+                  <a href={href} target="_blank" rel="noreferrer" className="text-primary mt-2 inline-block text-[11px]">
+                    Open on GitHub →
+                  </a>
                 )}
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {labels.slice(0, 6).map((label) => (
-                    <span
-                      key={label}
-                      className="rounded-full border border-border bg-background px-2 py-0.5 text-[10px] text-muted-foreground"
-                    >
-                      {label}
-                    </span>
-                  ))}
-                  {issue.author_login && (
-                    <span className="text-[10px] text-muted-foreground">
-                      by @{issue.author_login}
-                    </span>
-                  )}
-                  <span className="ml-auto text-[10px] text-muted-foreground">
-                    Snapshot {new Date(issue.snapshot_created_at).toLocaleDateString()}
-                  </span>
-                </div>
               </article>
             );
           })}
@@ -263,17 +231,16 @@ export function WorkspaceIssues({
         <div className="grid min-h-52 place-items-center px-6 text-center">
           <div>
             <CircleAlert className="mx-auto size-5 text-muted-foreground" />
-            <p className="mt-2 text-sm font-medium">No matching GitHub issues</p>
+            <p className="mt-2 text-sm font-medium">No matching issues</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              This list contains real issues from saved repository snapshots only.
+              Connect a repository and sync it to bring in real GitHub work.
             </p>
           </div>
         </div>
       )}
+
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-[11px] text-muted-foreground sm:px-5">
-        <span>
-          {visible.length} shown · snapshots may lag GitHub · up to 1,000 records per repository
-        </span>
+        <span>{visible.length} from saved GitHub snapshots</span>
         {hasMore && (
           <button
             onClick={() => void load(false)}

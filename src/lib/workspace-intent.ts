@@ -58,6 +58,11 @@ function terms(query: string) {
   ];
 }
 
+/** Topics a user has actually asked about — the basis of silent prioritisation. */
+export function intentTopics(questions: { question: string }[]) {
+  return [...new Set(questions.slice(0, 20).flatMap((item) => terms(item.question)))].slice(0, 8);
+}
+
 const EXEC_LENSES = new Set(["ceo", "cto", "chief_engineer", "vp_engineering", "engineering_director"]);
 
 function severityScore(severity: string) {

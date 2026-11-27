@@ -40,20 +40,10 @@ const BUSINESS_MEANING: Record<string, string> = {
   "Ownership unclear — no CODEOWNERS entry": "No accountable team — incidents here have no owner.",
 };
 
-function issuesOf(n: GraphNode): (IssueLike & { severity: string })[] {
-  const s = score(`${n.id}#issues`);
-  const count = 2 + Math.floor(s * 4);
-  return Array.from({ length: count }, (_, i) => {
-    const offset = Math.floor(score(`${n.id}#issue-kind-${i}-${i * 7 + 3}`) * ISSUE_KINDS.length);
-    const k = ISSUE_KINDS[(offset + i) % ISSUE_KINDS.length]!;
-    return {
-      id: `${n.id}-issue-${i}`,
-      title: k[0],
-      area: k[1],
-      severity: k[2] as string,
-      owner: n.owners[i % n.owners.length] ?? n.owners[0]!,
-    };
-  });
+function issuesOf(_n: GraphNode): (IssueLike & { severity: string })[] {
+  // Synthetic issue classes were removed. Without a connected repository the
+  // tracker is simply empty — Nykst does not invent problems.
+  return [];
 }
 
 const sevTone: Record<string, string> = {
@@ -124,18 +114,8 @@ function incidentsOf(node: GraphNode, snapshot?: RepositorySnapshot) {
         minutes: undefined,
       }));
   }
-  const count = 1 + Math.floor(score(`${node.id}#inc`) * 3);
-  return Array.from({ length: count }, (_, i) => {
-    const p =
-      INCIDENT_PATTERNS[Math.floor(score(`${node.id}#inc-${i}`) * INCIDENT_PATTERNS.length)]!;
-    const days = 8 + Math.floor(score(`${node.id}#inc-age-${i}`) * 300);
-    return {
-      id: `${node.id}-inc-${i}`,
-      pattern: p,
-      when: `${days}d ago`,
-      minutes: 12 + Math.floor(score(`${node.id}#inc-min-${i}`) * 180),
-    };
-  });
+  // No snapshot means no real incidents. Never invent them.
+  return [];
 }
 
 /* ---------------- role voice ---------------- */
@@ -189,26 +169,18 @@ function trackersFor(
   return [
     {
       id: "problems",
-      title: "Open problems",
+      title: "Open issues",
       count: `${open.length}`,
       tone: open.length ? "var(--primary)" : "var(--node-file)",
       headline: open.length
-        ? voice === "executive"
-          ? (BUSINESS_MEANING[open[0]!.title] ?? open[0]!.title)
-          : `Highest severity: ${open[0]!.title} (${open[0]!.severity})`
+        ? `${open[0]!.title} · ${open[0]!.area}`
         : "Nothing open in this area.",
-      detail: open
-        .slice(0, 4)
-        .map((i) =>
-          voice === "executive"
-            ? `${BUSINESS_MEANING[i.title] ?? i.title} — ${i.owner}`
-            : `${i.title} · ${i.area} · ${i.severity} · ${i.owner}`,
-        ),
+      detail: open.slice(0, 4).map((i) => `${i.title} · ${i.area}`),
       evidence: [...nodeEv, ...fileEv.slice(0, 2)],
     },
     {
       id: "errors",
-      title: "Error & failure paths",
+      title: "Failures to check",
       count: `${errorPaths.length}`,
       tone: "var(--node-capability)",
       headline: errorPaths.length
@@ -221,7 +193,7 @@ function trackersFor(
     },
     {
       id: "blast",
-      title: "Blast radius",
+      title: "What this touches",
       count: b.level,
       tone: sevTone[b.level === "Moderate" ? "Medium" : b.level] ?? "var(--node-module)",
       headline:
@@ -240,7 +212,7 @@ function trackersFor(
     },
     {
       id: "incidents",
-      title: "Past incident patterns",
+      title: "Closed issues here",
       count: `${incidents.length}`,
       tone: "var(--node-service)",
       headline: incidents.length
@@ -257,7 +229,7 @@ function trackersFor(
     },
     {
       id: "ownership",
-      title: "Ownership & exposure",
+      title: "People involved",
       count: `${node.owners.length}`,
       tone: "var(--node-domain)",
       headline: security.length
@@ -544,9 +516,7 @@ export function MentorPanel({
                           <div className="min-w-0">
                             <div className="text-[13px] leading-snug font-medium">{i.title}</div>
                             <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
-                              {voice === "executive"
-                                ? (BUSINESS_MEANING[i.title] ?? i.area)
-                                : `${i.area} · ${i.severity} · ${i.owner}`}
+                              {voice === "executive" ? i.area : `${i.area} · ${i.owner}`}
                             </p>
                           </div>
                         </div>

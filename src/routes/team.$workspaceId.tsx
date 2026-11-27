@@ -540,7 +540,7 @@ function TeamWorkspaceDashboardPage() {
                   <WorkspaceSignals workspaceId={workspaceId} initialFeed={signalFeed} />
                 )}
                 {tab === "issues" && (
-                  <WorkspaceIssues workspaceId={workspaceId} perspective={perspective} />
+                  <WorkspaceIssues workspaceId={workspaceId} />
                 )}
                 {tab === "cowork" && (
                   <WorkspaceCowork

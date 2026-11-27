@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, RefreshCw, Search } from "lucide-react";
 
 type Signal = {
@@ -224,9 +224,20 @@ export function WorkspaceSignals({
       );
     });
 
-  const visible = feed?.signals.filter(
-    (signal) => filter === "All" || signal.source === filter,
-  ) ?? [];
+  // Relevance stays silent: important signals simply move up the feed.
+  const orderedVisible = useMemo(() => {
+    const list =
+      feed?.signals.filter((signal) => filter === "All" || signal.source === filter) ?? [];
+    if (!brief?.items.length) return list;
+    const rank = new Map(
+      brief.items.map((item, index) => [`${item.title}|${item.source}|${item.at}`, index]),
+    );
+    return [...list].sort((a, b) => {
+      const left = rank.get(`${a.title}|${a.source}|${a.occurred_at}`) ?? 999;
+      const right = rank.get(`${b.title}|${b.source}|${b.occurred_at}`) ?? 999;
+      return left - right;
+    });
+  }, [feed, filter, brief]);
 
   return (
     <div className="space-y-4">
@@ -260,64 +271,6 @@ export function WorkspaceSignals({
       </div>
 
       {error && <p className="text-destructive text-xs">{error}</p>}
-
-      {brief && (
-        <section className="border-border bg-card/60 rounded-xl border p-3.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-primary font-mono text-[10px] font-semibold uppercase tracking-[0.18em]">
-              Your briefing
-            </span>
-            <span className="text-muted-foreground text-[10px]">
-              · {brief.perspective} · reading {brief.questionsRead} past questions and{" "}
-              {brief.signalsRead} live signals
-            </span>
-            <button
-              type="button"
-              onClick={() => void loadBrief()}
-              className="text-muted-foreground hover:text-foreground ml-auto rounded p-1 transition-colors"
-              aria-label="Refresh briefing"
-            >
-              <RefreshCw className="size-3.5" />
-            </button>
-          </div>
-          {brief.items.length ? (
-            <div className="mt-3 space-y-2">
-              {brief.items.map((item) => (
-                <div key={item.id} className="border-border bg-background/60 rounded-lg border p-3">
-                  <div className="flex flex-wrap items-center gap-2 text-[10px]">
-                    <span className="text-primary font-mono font-semibold">{item.id}</span>
-                    <span
-                      className="font-mono uppercase"
-                      style={{ color: SOURCE_COLOR[item.source] ?? "var(--muted-foreground)" }}
-                    >
-                      {item.source}
-                    </span>
-                    {item.repository && (
-                      <span className="text-muted-foreground font-mono">{item.repository}</span>
-                    )}
-                    {item.path && (
-                      <span className="text-muted-foreground font-mono">{item.path}</span>
-                    )}
-                    <span className="text-muted-foreground ml-auto">{timeAgo(item.at)}</span>
-                  </div>
-                  <p className="mt-1.5 text-xs font-medium">{item.title}</p>
-                  {item.detail && (
-                    <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
-                      {item.detail}
-                    </p>
-                  )}
-                  <p className="text-muted-foreground mt-1.5 text-[10px]">↳ {item.why}</p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-muted-foreground mt-2 text-[11px]">
-              Nothing needs your attention right now. Connect more sources and sync them so Nykst
-              can learn what matters to you.
-            </p>
-          )}
-        </section>
-      )}
 
       <form onSubmit={(event) => void askAnswer(event)} className="border-border bg-card/60 rounded-xl border p-3">
         <label htmlFor="memory-search" className="text-xs font-semibold">
@@ -435,7 +388,7 @@ export function WorkspaceSignals({
           </div>
 
           <div className="border-border bg-card/60 rounded-2xl border p-4">
-            {visible.length === 0 ? (
+            {orderedVisible.length === 0 ? (
               <div className="text-center">
                 <Activity className="text-muted-foreground/50 mx-auto size-7" />
                 <p className="text-muted-foreground mt-2 text-xs">
@@ -444,7 +397,7 @@ export function WorkspaceSignals({
               </div>
             ) : (
               <ul className="space-y-1">
-                {visible.map((signal) => (
+                {orderedVisible.map((signal) => (
                   <li
                     key={signal.id}
                     className="border-border/70 flex flex-wrap items-start gap-x-3 gap-y-1 border-b py-3 text-xs last:border-0"
