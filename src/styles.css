@@ -118,6 +118,23 @@
     color-scheme: dark;
     scroll-behavior: smooth;
     scroll-padding-top: 5rem;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Instant touch response: no 300 ms delay, no double-tap zoom, no grey flash. */
+  button,
+  a[href],
+  summary,
+  [role="button"],
+  [role="tab"],
+  [data-press-physics] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  [class*="overflow-y-auto"],
+  [class*="overflow-auto"] {
+    overscroll-behavior: contain;
   }
 
   body {

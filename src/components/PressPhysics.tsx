@@ -10,6 +10,7 @@ import {
   pointerSpeed,
   resolveSpring,
   springStep,
+  type SpringConfig,
   type SpringState,
 } from "@/lib/press-physics";
 
@@ -47,6 +48,10 @@ type ActivePress = {
   mass: number;
   /** True while the finger/mouse is held down. */
   holding: boolean;
+  /** Resolved coefficients — computed once per phase, not per simulation step. */
+  config: SpringConfig;
+  /** Last value written to the element, so we skip redundant style writes. */
+  lastScale: number;
   /** Inline scale captured before we touched the element, restored on settle. */
   baseScale: string;
 };
@@ -98,19 +103,22 @@ export function PressPhysics() {
       const mass = massFromArea(area);
       const compression = compressionRatio({ area, speed });
 
+      const firstScale = 1 - compression * 0.35;
       const press: ActivePress = {
         element,
         state: { x: 0, v: 0 },
         target: -compression,
         mass,
         holding: true,
+        config: resolveSpring(PRESS_TUNING, mass),
+        lastScale: firstScale,
         baseScale: element.style.scale,
       };
       active.add(press);
 
       // Apply the first frame immediately so the response is felt at 0 ms.
       element.style.willChange = "scale";
-      element.style.scale = String(1 - compression * 0.35);
+      element.style.scale = String(firstScale);
       start();
     };
 
@@ -120,6 +128,7 @@ export function PressPhysics() {
         press.holding = false;
         // Resume from the compressed position with the spring pulling home.
         press.target = 0;
+        press.config = resolveSpring(RELEASE_TUNING, press.mass);
       }
     };
 
@@ -170,14 +179,16 @@ export function PressPhysics() {
       while (accumulator >= FIXED_DT) {
         accumulator -= FIXED_DT;
         for (const press of active) {
-          const tuning = press.holding ? PRESS_TUNING : RELEASE_TUNING;
-          const config = resolveSpring(tuning, press.mass);
-          press.state = springStep(press.state, press.target, config, FIXED_DT);
+          press.state = springStep(press.state, press.target, press.config, FIXED_DT);
         }
       }
 
       for (const press of [...active]) {
-        press.element.style.scale = String(1 + press.state.x);
+        const value = 1 + press.state.x;
+        if (Math.abs(value - press.lastScale) > 0.0002) {
+          press.element.style.scale = String(value);
+          press.lastScale = value;
+        }
 
         if (!press.holding && isSettled(press.state)) {
           // Restore whatever scale the element had before the press.
