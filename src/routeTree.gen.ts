@@ -75,6 +75,7 @@ import { Route as ApiTeamWorkspacesWorkspaceIdCoworkRunsRouteImport } from './ro
 import { Route as ApiTeamWorkspacesWorkspaceIdDraftsRouteImport } from './routes/api.team.workspaces.$workspaceId.drafts'
 import { Route as ApiTeamWorkspacesWorkspaceIdGmailRouteImport } from './routes/api.team.workspaces.$workspaceId.gmail'
 import { Route as ApiTeamWorkspacesWorkspaceIdIssuesRouteImport } from './routes/api.team.workspaces.$workspaceId.issues'
+import { Route as ApiTeamWorkspacesWorkspaceIdMemorySearchRouteImport } from './routes/api.team.workspaces.$workspaceId.memory-search'
 import { Route as ApiTeamWorkspacesWorkspaceIdRepositoriesRouteImport } from './routes/api.team.workspaces.$workspaceId.repositories'
 import { Route as ApiTeamWorkspacesWorkspaceIdSharedRepositoryRouteImport } from './routes/api.team.workspaces.$workspaceId.shared-repository'
 import { Route as ApiTeamWorkspacesWorkspaceIdSignalsRouteImport } from './routes/api.team.workspaces.$workspaceId.signals'
@@ -444,6 +445,12 @@ const ApiTeamWorkspacesWorkspaceIdIssuesRoute =
     path: '/issues',
     getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
   } as any)
+const ApiTeamWorkspacesWorkspaceIdMemorySearchRoute =
+  ApiTeamWorkspacesWorkspaceIdMemorySearchRouteImport.update({
+    id: '/memory-search',
+    path: '/memory-search',
+    getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
+  } as any)
 const ApiTeamWorkspacesWorkspaceIdRepositoriesRoute =
   ApiTeamWorkspacesWorkspaceIdRepositoriesRouteImport.update({
     id: '/repositories',
@@ -554,6 +561,7 @@ export interface FileRoutesByFullPath {
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
+  '/api/team/workspaces/$workspaceId/memory-search': typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRoute
   '/api/team/workspaces/$workspaceId/repositories': typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
   '/api/team/workspaces/$workspaceId/shared-repository': typeof ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute
   '/api/team/workspaces/$workspaceId/signals': typeof ApiTeamWorkspacesWorkspaceIdSignalsRouteWithChildren
@@ -628,6 +636,7 @@ export interface FileRoutesByTo {
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
+  '/api/team/workspaces/$workspaceId/memory-search': typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRoute
   '/api/team/workspaces/$workspaceId/repositories': typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
   '/api/team/workspaces/$workspaceId/shared-repository': typeof ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute
   '/api/team/workspaces/$workspaceId/signals': typeof ApiTeamWorkspacesWorkspaceIdSignalsRouteWithChildren
@@ -704,6 +713,7 @@ export interface FileRoutesById {
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
+  '/api/team/workspaces/$workspaceId/memory-search': typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRoute
   '/api/team/workspaces/$workspaceId/repositories': typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
   '/api/team/workspaces/$workspaceId/shared-repository': typeof ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute
   '/api/team/workspaces/$workspaceId/signals': typeof ApiTeamWorkspacesWorkspaceIdSignalsRouteWithChildren
@@ -781,6 +791,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/drafts'
     | '/api/team/workspaces/$workspaceId/gmail'
     | '/api/team/workspaces/$workspaceId/issues'
+    | '/api/team/workspaces/$workspaceId/memory-search'
     | '/api/team/workspaces/$workspaceId/repositories'
     | '/api/team/workspaces/$workspaceId/shared-repository'
     | '/api/team/workspaces/$workspaceId/signals'
@@ -855,6 +866,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/drafts'
     | '/api/team/workspaces/$workspaceId/gmail'
     | '/api/team/workspaces/$workspaceId/issues'
+    | '/api/team/workspaces/$workspaceId/memory-search'
     | '/api/team/workspaces/$workspaceId/repositories'
     | '/api/team/workspaces/$workspaceId/shared-repository'
     | '/api/team/workspaces/$workspaceId/signals'
@@ -930,6 +942,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/drafts'
     | '/api/team/workspaces/$workspaceId/gmail'
     | '/api/team/workspaces/$workspaceId/issues'
+    | '/api/team/workspaces/$workspaceId/memory-search'
     | '/api/team/workspaces/$workspaceId/repositories'
     | '/api/team/workspaces/$workspaceId/shared-repository'
     | '/api/team/workspaces/$workspaceId/signals'
@@ -1463,6 +1476,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdIssuesRouteImport
       parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
     }
+    '/api/team/workspaces/$workspaceId/memory-search': {
+      id: '/api/team/workspaces/$workspaceId/memory-search'
+      path: '/memory-search'
+      fullPath: '/api/team/workspaces/$workspaceId/memory-search'
+      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRouteImport
+      parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
+    }
     '/api/team/workspaces/$workspaceId/repositories': {
       id: '/api/team/workspaces/$workspaceId/repositories'
       path: '/repositories'
@@ -1575,6 +1595,7 @@ interface ApiTeamWorkspacesWorkspaceIdRouteChildren {
   ApiTeamWorkspacesWorkspaceIdDraftsRoute: typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   ApiTeamWorkspacesWorkspaceIdGmailRoute: typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
   ApiTeamWorkspacesWorkspaceIdIssuesRoute: typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
+  ApiTeamWorkspacesWorkspaceIdMemorySearchRoute: typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRoute
   ApiTeamWorkspacesWorkspaceIdRepositoriesRoute: typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
   ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute: typeof ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute
   ApiTeamWorkspacesWorkspaceIdSignalsRoute: typeof ApiTeamWorkspacesWorkspaceIdSignalsRouteWithChildren
@@ -1594,6 +1615,8 @@ const ApiTeamWorkspacesWorkspaceIdRouteChildren: ApiTeamWorkspacesWorkspaceIdRou
       ApiTeamWorkspacesWorkspaceIdGmailRoute,
     ApiTeamWorkspacesWorkspaceIdIssuesRoute:
       ApiTeamWorkspacesWorkspaceIdIssuesRoute,
+    ApiTeamWorkspacesWorkspaceIdMemorySearchRoute:
+      ApiTeamWorkspacesWorkspaceIdMemorySearchRoute,
     ApiTeamWorkspacesWorkspaceIdRepositoriesRoute:
       ApiTeamWorkspacesWorkspaceIdRepositoriesRoute,
     ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute:

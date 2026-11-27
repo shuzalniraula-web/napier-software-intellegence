@@ -19,6 +19,7 @@ import {
 } from "@/lib/repository-graph";
 import { buildSystemGraph } from "@/lib/system-graph";
 import { teamContextBrief, toTeamSnapshots, type TeamInfo } from "@/lib/team-context";
+import { perspectiveForRole, type TeamPerspectiveId } from "@/lib/team-perspectives";
 import { trackOnce } from "@/lib/analytics";
 import { ChevronDown, Layers3, X } from "lucide-react";
 
@@ -732,6 +733,9 @@ function GraphPage() {
             {...(teamSnapshots.length ? { teamSnapshots } : {})}
             {...(teamBrief ? { teamBrief } : {})}
             {...(teams[0] ? { teamWorkspaceId: teams[0].workspaceId } : {})}
+            {...(teams[0]
+              ? { perspectiveId: perspectiveForRole(teams[0].role) as TeamPerspectiveId }
+              : {})}
             {...(teams[0]?.repositories.length
               ? {
                   teamRepositoryNames: teams[0].repositories.map(

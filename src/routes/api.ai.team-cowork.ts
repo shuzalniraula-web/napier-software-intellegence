@@ -11,6 +11,7 @@ import {
   validateTeamCoworkRequest,
 } from "@/lib/cowork";
 import { batchedPrompt, economySynthesis, parseBatchedReports } from "@/lib/cowork-batched";
+import { loadWorkspaceSignals } from "@/lib/workspace-signals.server";
 import {
   assertSameOrigin,
   getTeamIdentity,
@@ -316,6 +317,17 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
             (issueResult.data ?? []) as unknown as Record<string, unknown>[],
             (historyResult.data ?? []) as unknown as Record<string, unknown>[],
           );
+          // One request brings Gmail/Jira/deploy/GitHub signals into the
+          // agents' context — the same brain the graph and Signals tab use.
+          const signalFeed = await loadWorkspaceSignals(workspaceId, null, 120).catch(() => ({
+            signals: [],
+          }));
+          if (signalFeed.signals.length) {
+            const lines = signalFeed.signals.slice(0, 40).map((signal) =>
+              `- [${signal.source}${signal.repository_full_name ? ` ${signal.repository_full_name}` : ""}] ${signal.title}: ${signal.summary}`.slice(0, 220),
+            );
+            pillarContexts.memory = `${pillarContexts.memory ?? ""}\n\nWORKSPACE SIGNALS:\n${lines.join("\n")}`.slice(0, 12_000);
+          }
           const contextSize = Object.values(pillarContexts).reduce(
             (sum, value) => sum + value.length,
             0,

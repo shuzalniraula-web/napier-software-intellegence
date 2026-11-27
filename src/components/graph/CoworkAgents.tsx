@@ -79,6 +79,7 @@ export function CoworkAgents({
   teamBrief,
   teamRepositoryNames,
   teamWorkspaceId,
+  perspectiveId,
   memoryTurns,
   thread,
   onOpen,
@@ -90,6 +91,7 @@ export function CoworkAgents({
   teamBrief?: string;
   teamRepositoryNames?: string[];
   teamWorkspaceId?: string;
+  perspectiveId?: string;
   memoryTurns: { q: string; a: string }[];
   thread: ChatTurn[];
   onOpen: (node: GraphNode) => void;
@@ -389,7 +391,7 @@ export function CoworkAgents({
             question: task,
             agents: profiles,
             mode: runMode,
-            perspectiveId: "staff_architect",
+            perspectiveId: perspectiveId ?? "staff_architect",
           },
           (frame) => {
             if (frame.type === "agent_started" && typeof frame.id === "string") {

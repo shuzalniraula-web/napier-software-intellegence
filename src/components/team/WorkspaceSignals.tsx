@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity, RefreshCw } from "lucide-react";
+import { Activity, RefreshCw, Search } from "lucide-react";
 
 type Signal = {
   id: string;
@@ -12,6 +12,17 @@ type Signal = {
   title: string;
   summary: string;
   occurred_at: string;
+};
+
+type MemoryResult = {
+  source: string;
+  title: string;
+  detail: string;
+  repository: string | null;
+  path: string | null;
+  actor: string | null;
+  at: string;
+  strength: "direct" | "supporting";
 };
 
 export type Feed = {
@@ -51,6 +62,9 @@ export function WorkspaceSignals({
 }) {
   const [feed, setFeed] = useState<Feed | null>(initialFeed ?? null);
   const [filter, setFilter] = useState<(typeof SOURCES)[number]>("All");
+  const [search, setSearch] = useState("");
+  const [memory, setMemory] = useState<MemoryResult[] | null>(null);
+  const [searching, setSearching] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -94,6 +108,28 @@ export function WorkspaceSignals({
     }
   };
 
+  const askMemory = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!search.trim()) return;
+    setSearching(true);
+    setError("");
+    try {
+      const response = await fetch(
+        `/api/team/workspaces/${encodeURIComponent(workspaceId)}/memory-search?q=${encodeURIComponent(search.trim())}`,
+      );
+      const data = (await response.json()) as {
+        results?: MemoryResult[];
+        error?: string;
+      };
+      if (!response.ok) throw new Error(data.error ?? "Could not search company memory.");
+      setMemory(data.results ?? []);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not search company memory.");
+    } finally {
+      setSearching(false);
+    }
+  };
+
   const visible = feed?.signals.filter(
     (signal) => filter === "All" || signal.source === filter,
   ) ?? [];
@@ -130,6 +166,56 @@ export function WorkspaceSignals({
       </div>
 
       {error && <p className="text-destructive text-xs">{error}</p>}
+
+      <form onSubmit={(event) => void askMemory(event)} className="border-border bg-card/60 rounded-xl border p-3">
+        <label htmlFor="memory-search" className="text-xs font-semibold">
+          Understand anything
+        </label>
+        <p className="text-muted-foreground mt-0.5 text-[11px]">
+          Ask "why is this code like this?" — answers come with evidence from every connected source.
+        </p>
+        <div className="mt-2 flex gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="text-muted-foreground absolute top-1/2 left-3 size-3.5 -translate-y-1/2" />
+            <input
+              id="memory-search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="e.g. why does checkout retry payments?"
+              className="border-border bg-background w-full rounded-lg border py-2 pr-3 pl-9 text-xs outline-none focus:border-primary"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={searching || !search.trim()}
+            className="bg-primary text-primary-foreground hover:bg-primary-glow shrink-0 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50"
+          >
+            {searching ? "Searching…" : "Ask"}
+          </button>
+        </div>
+        {memory && (
+          <div className="mt-3 space-y-1.5 border-t border-border pt-3">
+            {memory.length === 0 && (
+              <p className="text-muted-foreground text-[11px]">
+                No evidence matched yet. Connect more sources and sync them.
+              </p>
+            )}
+            {memory.map((item, index) => (
+              <div key={`${item.at}-${index}`} className="border-border bg-background/60 rounded-lg border p-2.5">
+                <div className="flex flex-wrap items-center gap-2 text-[10px]">
+                  <span className="text-primary font-mono uppercase">{item.source}</span>
+                  {item.repository && <span className="text-muted-foreground font-mono">{item.repository}</span>}
+                  {item.path && <span className="text-muted-foreground font-mono">{item.path}</span>}
+                  {item.actor && <span className="text-muted-foreground">@{item.actor}</span>}
+                  <span className="text-muted-foreground ml-auto">{timeAgo(item.at)}</span>
+                </div>
+                <p className="mt-1 text-xs font-medium">{item.title}</p>
+                <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">{item.detail}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </form>
 
       {feed && (
         <>

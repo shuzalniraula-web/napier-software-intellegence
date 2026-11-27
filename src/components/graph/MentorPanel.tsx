@@ -334,6 +334,7 @@ export function MentorPanel({
   teamBrief,
   teamRepositoryNames,
   teamWorkspaceId,
+  perspectiveId,
   className,
   activeWorkspaceTab,
   expanded = false,
@@ -348,6 +349,7 @@ export function MentorPanel({
   teamBrief?: string;
   teamRepositoryNames?: string[];
   teamWorkspaceId?: string;
+  perspectiveId?: string;
   className?: string;
   activeWorkspaceTab?: "brief" | "ask" | "code";
   expanded?: boolean;
@@ -713,6 +715,7 @@ export function MentorPanel({
             {...(teamBrief ? { teamBrief } : {})}
             {...(teamRepositoryNames?.length ? { teamRepositoryNames } : {})}
             {...(teamWorkspaceId ? { teamWorkspaceId } : {})}
+            {...(perspectiveId ? { perspectiveId } : {})}
             memoryTurns={thread.slice(-6).map(({ q, a }) => ({ q, a }))}
             thread={thread}
             onOpen={onOpen}

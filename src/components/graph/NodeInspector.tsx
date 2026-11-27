@@ -23,6 +23,7 @@ import { CoreAiRail } from "./CoreAiRail";
 import type { CoreAiFileEvidence, CoreAiPillar } from "@/lib/core-ai";
 import { isSafeCoworkSourcePath } from "@/lib/cowork";
 import { useCoreAiMemory } from "@/lib/core-ai-memory";
+import { buildBeforeYouActEnvelope } from "@/lib/before-you-act";
 
 type TabId = "code" | "architecture" | "dependencies" | "history" | "memory";
 type Props = {
@@ -1027,8 +1028,54 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
   const renderMemory = () => {
     const currentRepository = repositorySnapshot?.repository?.full_name ?? repoName;
     const saved = memory.items.filter((item) => item.repository === currentRepository);
+    const why =
+      node && repositorySnapshot
+        ? buildBeforeYouActEnvelope(node, repositorySnapshot, "Explain why this code exists")
+        : null;
     return (
       <div className="space-y-4">
+        <Card title="Why this exists">
+          {why ? (
+            <div className="space-y-3">
+              <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-[10px]">
+                <span className="text-primary font-mono uppercase">{why.confidence} evidence</span>
+                {node.owners.length > 0 && <span>· owners: {node.owners.join(", ")}</span>}
+              </div>
+              {why.origin.length > 0 ? (
+                <ul className="space-y-1.5">
+                  {why.origin.slice(0, 4).map((item) => (
+                    <li key={item.title} className="border-border bg-background/60 rounded-lg border p-2.5">
+                      <p className="text-xs font-medium">{item.title}</p>
+                      <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+                        {item.detail}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-muted-foreground text-[11px]">
+                  No origin record was found in the connected history. Treat this code as unexplained
+                  until proven otherwise.
+                </p>
+              )}
+              {why.historicalChanges.length > 0 && (
+                <p className="text-muted-foreground text-[10px]">
+                  {why.historicalChanges.length} historical change(s) and {why.coChanged.length}{" "}
+                  co-change pattern(s) support this explanation.
+                </p>
+              )}
+              {why.evidence.slice(0, 5).map((item, index) => (
+                <p key={index} className="text-muted-foreground font-mono text-[10px]">
+                  {item.source} · {item.label}
+                </p>
+              ))}
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-[11px]">
+              Connect a repository to see the evidence behind this code.
+            </p>
+          )}
+        </Card>
         <Card title="Ask Nykst">
           <p className="text-xs leading-relaxed text-muted-foreground">
             Ask from exact source, compiler analysis, impact, and history. Every answer is saved in
