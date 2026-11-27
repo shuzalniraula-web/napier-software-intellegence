@@ -122,10 +122,24 @@ export function scopeSnapshotToNode(
             ),
             stats: {
               ...analysis.stats,
+              treeFiles: files.length,
               analyzedFiles: files.length,
               sourceFiles: files.length,
               internalEdges,
               loc: files.reduce((total, file) => total + (file.loc ?? 0), 0),
+              externalPackages: new Set(
+                files.flatMap((file) =>
+                  file.imports
+                    .filter((entry) => entry.kind === "external" && entry.target)
+                    .map((entry) => entry.target as string),
+                ),
+              ).size,
+              unresolvedImports: files.reduce(
+                (total, file) => total + file.imports.filter((entry) => entry.kind === "unresolved").length,
+                0,
+              ),
+              skippedFiles: 0,
+              durationMs: 0,
             },
             limitations: [
               ...(analysis.limitations ?? []),
