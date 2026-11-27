@@ -27,7 +27,11 @@ import {
 } from "@/lib/cowork";
 import type { TeamPerspective } from "@/lib/team-perspectives";
 import { ArtifactStage } from "@/components/graph/ArtifactStage";
-import type { AgentWorkArtifact } from "@/lib/agent-work";
+import {
+  buildAgentWorkArtifact,
+  plainEnglish,
+  type AgentWorkArtifact,
+} from "@/lib/agent-work";
 
 type WorkspaceRepo = {
   repository_full_name: string;
@@ -183,6 +187,87 @@ export function WorkspaceCowork({
     setAgentRuns(Object.fromEntries(profiles.map((profile) => [profile.id, { status: "queued" }])));
     const controller = new AbortController();
     abortRef.current = controller;
+
+    // No provider key: every agent still runs on the workspace's real evidence.
+    if (!keyStatus?.configured) {
+      try {
+        const response = await fetch(
+          `/api/team/workspaces/${encodeURIComponent(workspaceId)}/cowork-offline`,
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              workspaceId,
+              repositoryNames: selectedList,
+              question: task,
+              agents: profiles,
+            }),
+          },
+        );
+        const data = (await response.json()) as {
+          error?: string;
+          pillarContexts?: Partial<Record<CoworkPillarId, string>>;
+          sourcePaths?: string[];
+          repositories?: string[];
+        };
+        if (!response.ok) throw new Error(data.error ?? "Offline Co Work could not load evidence.");
+        const pillarContexts = data.pillarContexts ?? {};
+        const reports = profiles.map((profile) => {
+          const answer = [
+            `${profile.name} reviewed the selected repositories. No AI provider is connected, so this report contains only what the connected evidence proves.`,
+            `Task: ${profile.task}`,
+            "",
+            ...profile.pillars.map((pillar) => {
+              const label = COWORK_PILLARS.find((item) => item.id === pillar)?.label ?? pillar;
+              return `${label}: ${pillarContexts[pillar] ?? "No evidence is available for this pillar."}`;
+            }),
+          ].join("\n");
+          return {
+            profile,
+            answer,
+            plainAnswer: plainEnglish(answer, 1800),
+            work: buildAgentWorkArtifact({
+              agentId: profile.id,
+              agentName: profile.name,
+              pillars: profile.pillars,
+              answer,
+              pillarContexts,
+              sourcePaths: data.sourcePaths ?? [],
+              repository: data.repositories?.[0] ?? selectedList[0] ?? null,
+            }),
+          };
+        });
+        setAgentRuns(
+          Object.fromEntries(
+            reports.map((report) => [
+              report.profile.id,
+              {
+                status: "complete" as const,
+                name: report.profile.name,
+                answer: report.answer,
+                plainAnswer: report.plainAnswer,
+                work: report.work,
+              },
+            ]),
+          ),
+        );
+        setSynthesis(
+          `Offline coordination complete: ${reports.length} agent report(s) from connected evidence. No model was used.`,
+        );
+        setSourceCount((data.sourcePaths ?? []).length);
+        abortRef.current = null;
+        setRunning(false);
+        return;
+      } catch (cause) {
+        if (!controller.signal.aborted)
+          setStreamError(cause instanceof Error ? cause.message : "Offline Co Work could not start.");
+        abortRef.current = null;
+        setRunning(false);
+        return;
+      }
+    }
+
     try {
       await runCoworkRequest(
         {
@@ -451,10 +536,10 @@ export function WorkspaceCowork({
             ) : (
               <button
                 onClick={openApiSettings}
-                className="inline-flex items-center gap-1.5 text-primary hover:underline"
+                className="inline-flex items-center gap-1.5 hover:underline"
               >
                 <Settings2 className="size-3.5" />
-                Add your provider key to run agents
+                Runs offline on connected evidence · add a key for model reasoning
               </button>
             )}
           </div>
@@ -477,8 +562,7 @@ export function WorkspaceCowork({
                 profiles.some(
                   (agent) => !agent.name.trim() || !agent.task.trim() || !agent.pillars.length,
                 ) ||
-                keyLoading ||
-                !keyStatus?.configured
+                keyLoading
               }
               className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
             >

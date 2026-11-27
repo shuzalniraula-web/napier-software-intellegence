@@ -73,6 +73,7 @@ import { Route as ApiTeamWorkspacesWorkspaceIdRouteImport } from './routes/api.t
 import { Route as ApiTeamWorkspacesWorkspaceIdAnswerRouteImport } from './routes/api.team.workspaces.$workspaceId.answer'
 import { Route as ApiTeamWorkspacesWorkspaceIdBriefRouteImport } from './routes/api.team.workspaces.$workspaceId.brief'
 import { Route as ApiTeamWorkspacesWorkspaceIdContextRouteImport } from './routes/api.team.workspaces.$workspaceId.context'
+import { Route as ApiTeamWorkspacesWorkspaceIdCoworkOfflineRouteImport } from './routes/api.team.workspaces.$workspaceId.cowork-offline'
 import { Route as ApiTeamWorkspacesWorkspaceIdCoworkRunsRouteImport } from './routes/api.team.workspaces.$workspaceId.cowork-runs'
 import { Route as ApiTeamWorkspacesWorkspaceIdDraftsRouteImport } from './routes/api.team.workspaces.$workspaceId.drafts'
 import { Route as ApiTeamWorkspacesWorkspaceIdGmailRouteImport } from './routes/api.team.workspaces.$workspaceId.gmail'
@@ -436,6 +437,12 @@ const ApiTeamWorkspacesWorkspaceIdContextRoute =
     path: '/context',
     getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
   } as any)
+const ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute =
+  ApiTeamWorkspacesWorkspaceIdCoworkOfflineRouteImport.update({
+    id: '/cowork-offline',
+    path: '/cowork-offline',
+    getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
+  } as any)
 const ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute =
   ApiTeamWorkspacesWorkspaceIdCoworkRunsRouteImport.update({
     id: '/cowork-runs',
@@ -580,6 +587,7 @@ export interface FileRoutesByFullPath {
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   '/api/team/workspaces/$workspaceId/brief': typeof ApiTeamWorkspacesWorkspaceIdBriefRoute
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
+  '/api/team/workspaces/$workspaceId/cowork-offline': typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
@@ -658,6 +666,7 @@ export interface FileRoutesByTo {
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   '/api/team/workspaces/$workspaceId/brief': typeof ApiTeamWorkspacesWorkspaceIdBriefRoute
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
+  '/api/team/workspaces/$workspaceId/cowork-offline': typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
@@ -738,6 +747,7 @@ export interface FileRoutesById {
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   '/api/team/workspaces/$workspaceId/brief': typeof ApiTeamWorkspacesWorkspaceIdBriefRoute
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
+  '/api/team/workspaces/$workspaceId/cowork-offline': typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
@@ -819,6 +829,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/answer'
     | '/api/team/workspaces/$workspaceId/brief'
     | '/api/team/workspaces/$workspaceId/context'
+    | '/api/team/workspaces/$workspaceId/cowork-offline'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
     | '/api/team/workspaces/$workspaceId/drafts'
     | '/api/team/workspaces/$workspaceId/gmail'
@@ -897,6 +908,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/answer'
     | '/api/team/workspaces/$workspaceId/brief'
     | '/api/team/workspaces/$workspaceId/context'
+    | '/api/team/workspaces/$workspaceId/cowork-offline'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
     | '/api/team/workspaces/$workspaceId/drafts'
     | '/api/team/workspaces/$workspaceId/gmail'
@@ -976,6 +988,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/answer'
     | '/api/team/workspaces/$workspaceId/brief'
     | '/api/team/workspaces/$workspaceId/context'
+    | '/api/team/workspaces/$workspaceId/cowork-offline'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
     | '/api/team/workspaces/$workspaceId/drafts'
     | '/api/team/workspaces/$workspaceId/gmail'
@@ -1501,6 +1514,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdContextRouteImport
       parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
     }
+    '/api/team/workspaces/$workspaceId/cowork-offline': {
+      id: '/api/team/workspaces/$workspaceId/cowork-offline'
+      path: '/cowork-offline'
+      fullPath: '/api/team/workspaces/$workspaceId/cowork-offline'
+      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRouteImport
+      parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
+    }
     '/api/team/workspaces/$workspaceId/cowork-runs': {
       id: '/api/team/workspaces/$workspaceId/cowork-runs'
       path: '/cowork-runs'
@@ -1656,6 +1676,7 @@ interface ApiTeamWorkspacesWorkspaceIdRouteChildren {
   ApiTeamWorkspacesWorkspaceIdAnswerRoute: typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   ApiTeamWorkspacesWorkspaceIdBriefRoute: typeof ApiTeamWorkspacesWorkspaceIdBriefRoute
   ApiTeamWorkspacesWorkspaceIdContextRoute: typeof ApiTeamWorkspacesWorkspaceIdContextRoute
+  ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute: typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute
   ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute: typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
   ApiTeamWorkspacesWorkspaceIdDraftsRoute: typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   ApiTeamWorkspacesWorkspaceIdGmailRoute: typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
@@ -1676,6 +1697,8 @@ const ApiTeamWorkspacesWorkspaceIdRouteChildren: ApiTeamWorkspacesWorkspaceIdRou
       ApiTeamWorkspacesWorkspaceIdBriefRoute,
     ApiTeamWorkspacesWorkspaceIdContextRoute:
       ApiTeamWorkspacesWorkspaceIdContextRoute,
+    ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute:
+      ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute,
     ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute:
       ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute,
     ApiTeamWorkspacesWorkspaceIdDraftsRoute:
