@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, GitBranch, Layers3, LoaderCircle } from "lucide-react";
-import { GraphCanvas } from "@/components/graph/GraphCanvas";
+import { GraphCanvas, type NodeSignal } from "@/components/graph/GraphCanvas";
+import { nodePaths } from "@/lib/node-evidence";
+import { pathMatches } from "@/lib/part-health";
+import { calibrationForPaths } from "@/lib/calibrated-risk";
+import type { Phase2Snapshot } from "@/lib/phase2";
 import { TreePanel } from "@/components/graph/TreePanel";
 import { childrenOf, type GraphNode, type NodeKind } from "@/lib/graph-data";
 import { buildRepositoryGraph, type RepositorySnapshot } from "@/lib/repository-graph";
@@ -79,6 +83,7 @@ export function TeamWorkspaceGraph({
   members = [],
   signals = [],
   perspective,
+  phase2 = null,
 }: {
   workspaceId: string;
   workspaceName: string;
@@ -86,6 +91,7 @@ export function TeamWorkspaceGraph({
   members?: WorkspaceMember[];
   signals?: WorkspaceSignalLite[];
   perspective: TeamPerspective;
+  phase2?: Phase2Snapshot | null;
 }) {
   const [view, setView] = useState<View>(perspective.graphView);
   const [focusedRepo, setFocusedRepo] = useState<string | null>(null);
@@ -426,6 +432,30 @@ export function TeamWorkspaceGraph({
   const graphRoot = detailRoot ?? portfolioRoot;
   const center = path.at(-1) ?? graphRoot;
   const nodes = childrenOf(center);
+  const nodeSignals = useMemo(() => {
+    const map: Record<string, NodeSignal> = {};
+    for (const candidate of [graphRoot, ...nodes]) {
+      const paths = nodePaths(candidate);
+      const matches =
+        phase2?.health.filter((part) =>
+          paths.some((pathValue) => pathMatches(pathValue, part.path)),
+        ) ?? [];
+      const weakest = matches.reduce(
+        (low: (typeof matches)[number] | null, part) =>
+          !low || part.score < low.score ? part : low,
+        null,
+      );
+      const calibration = calibrationForPaths(phase2?.risk ?? null, paths);
+      if (!weakest && !calibration) continue;
+      map[candidate.id] = {
+        ...(weakest ? { score: weakest.score, label: weakest.label } : {}),
+        ...(calibration
+          ? { accuracy: calibration.accuracy, calibration: calibration.calibration }
+          : {}),
+      };
+    }
+    return map;
+  }, [phase2, graphRoot, nodes]);
   const childKind = (nodes[0]?.kind ?? "module") as NodeKind;
   const openIds = new Set([graphRoot.id, ...path.map((node) => node.id)]);
 
@@ -584,6 +614,7 @@ export function TeamWorkspaceGraph({
                 onInspect={setInspected}
                 selectedId={selectedId}
                 technical={false}
+                nodeSignals={nodeSignals}
               />
             ) : (
               <div className="grid h-full place-items-center px-6 text-center text-sm text-muted-foreground">
@@ -605,6 +636,16 @@ export function TeamWorkspaceGraph({
                   </button>
                 </div>
                 <p className="text-xs leading-relaxed text-muted-foreground">{inspected.summary}</p>
+                {nodeSignals[inspected.id]?.score !== undefined && (
+                  <p className="mt-2 text-[10px] text-muted-foreground">
+                    Live health <strong>{nodeSignals[inspected.id]!.score}/100</strong> ·{" "}
+                    {nodeSignals[inspected.id]!.label}
+                    {nodeSignals[inspected.id]!.accuracy === undefined ||
+                    nodeSignals[inspected.id]!.accuracy === null
+                      ? ""
+                      : ` · risk accuracy ${nodeSignals[inspected.id]!.accuracy}%`}
+                  </p>
+                )}
                 {focusedSnapshot?.history && inspected.analysisRef?.paths?.length ? (
                   <div className="mt-4 border-t border-border pt-3">
                     <h4 className="text-xs font-semibold">History in this area</h4>

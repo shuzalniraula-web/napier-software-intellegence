@@ -19,6 +19,20 @@ interface Props {
   onInspect: (node: GraphNode) => void;
   selectedId?: string | undefined;
   technical?: boolean;
+  nodeSignals?: Record<string, NodeSignal> | undefined;
+}
+
+export type NodeSignal = {
+  score?: number;
+  label?: string;
+  accuracy?: number | null;
+  calibration?: string;
+};
+
+function healthColor(score: number) {
+  if (score >= 80) return "var(--node-file)";
+  if (score >= 50) return "var(--attention)";
+  return "var(--break)";
 }
 
 /** Above this many children the ring layout overlaps, so switch to a grid. */
@@ -108,6 +122,7 @@ export function GraphCanvas({
   onInspect,
   selectedId,
   technical = true,
+  nodeSignals,
 }: Props) {
   const children = nodes;
   const [mounted, setMounted] = useState(false);
@@ -283,6 +298,24 @@ export function GraphCanvas({
               >
                 {truncate(p.node.label, dense ? 17 : 20)}
               </text>
+              {nodeSignals?.[p.node.id]?.score !== undefined && (
+                <circle
+                  cx={w / 2 - 40}
+                  cy={-4}
+                  r={3.5}
+                  fill={healthColor(nodeSignals[p.node.id]!.score!)}
+                  className="cursor-pointer"
+                  onClick={() => onSelect(p.node)}
+                >
+                  <title>
+                    {`Health ${nodeSignals[p.node.id]!.score} · ${nodeSignals[p.node.id]!.label ?? ""}${
+                      nodeSignals[p.node.id]!.accuracy === undefined || nodeSignals[p.node.id]!.accuracy === null
+                        ? ""
+                        : ` · ${nodeSignals[p.node.id]!.accuracy}% predicted accurately`
+                    }`}
+                  </title>
+                </circle>
+              )}
               <text
                 x={-w / 2 + 32}
                 y={14}

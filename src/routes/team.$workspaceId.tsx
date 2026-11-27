@@ -28,6 +28,7 @@ import {
 } from "@/lib/team-perspectives";
 import { TEAM_ROLE_LABELS, teamCapabilities, type TeamRole } from "@/lib/team-roles";
 import { track, trackOnce } from "@/lib/analytics";
+import type { Phase2Snapshot } from "@/lib/phase2";
 
 type Workspace = {
   id: string;
@@ -91,6 +92,7 @@ function TeamWorkspaceDashboardPage() {
   const [sharedMode, setSharedMode] = useState(false);
   const [sharedDetail, setSharedDetail] = useState<SharedRepositoryDetail | null>(null);
   const [signalFeed, setSignalFeed] = useState<SignalFeed | null>(null);
+  const [phase2, setPhase2] = useState<Phase2Snapshot | null>(null);
   const [perspectiveLoaded, setPerspectiveLoaded] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteUrl, setInviteUrl] = useState("");
@@ -103,7 +105,7 @@ function TeamWorkspaceDashboardPage() {
     setLoading(true);
     setError("");
     try {
-      const [memberships, detail, repositoryResult, signalResult] = await Promise.all([
+      const [memberships, detail, repositoryResult, signalResult, phase2Result] = await Promise.all([
         fetch("/api/team/workspaces").then((response) =>
           readResponse<{ workspaces: Workspace[] } & { user: { id: string; login: string } }>(
             response,
@@ -118,6 +120,9 @@ function TeamWorkspaceDashboardPage() {
         fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/signals`)
           .then((response) => (response.ok ? (response.json() as Promise<SignalFeed>) : null))
           .catch(() => null),
+        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/phase2`)
+          .then((response) => (response.ok ? (response.json() as Promise<Phase2Snapshot>) : null))
+          .catch(() => null),
       ]);
       const listed = memberships.workspaces.find((item) => item.id === workspaceId);
       if (!listed) throw new Error("This workspace is not available to your GitHub account.");
@@ -125,6 +130,7 @@ function TeamWorkspaceDashboardPage() {
       setMembers(detail.members);
       setRepositories(repositoryResult.repositories);
       setSignalFeed(signalResult);
+      setPhase2(phase2Result);
       trackOnce(`workspace-${workspaceId}`, "workspace_opened", {
         workspaceId,
         repoCount: repositoryResult.repositories.length,
@@ -534,6 +540,7 @@ function TeamWorkspaceDashboardPage() {
                     members={members}
                     perspective={perspective}
                     signals={signalFeed?.signals ?? []}
+                    phase2={phase2}
                   />
                 )}
                 {tab === "signals" && (

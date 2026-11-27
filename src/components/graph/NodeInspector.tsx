@@ -26,6 +26,8 @@ import { useCoreAiMemory } from "@/lib/core-ai-memory";
 import { buildBeforeYouActEnvelope } from "@/lib/before-you-act";
 import { nodePaths, scopeSnapshotToNode } from "@/lib/node-evidence";
 import { buildNodeMemory } from "@/lib/node-memory";
+import type { PartHealth } from "@/lib/part-health";
+import type { CalibratedArea } from "@/lib/calibrated-risk";
 
 type TabId = "code" | "architecture" | "dependencies" | "history" | "memory";
 type Props = {
@@ -33,6 +35,8 @@ type Props = {
   open: boolean;
   onClose: () => void;
   repositorySnapshot?: RepositorySnapshot;
+  health?: PartHealth | null;
+  calibration?: CalibratedArea | null;
 };
 type Evidence = CoreAiFileEvidence;
 
@@ -88,7 +92,7 @@ function dependencyHops(snapshot: RepositorySnapshot, target: string) {
   return grouped;
 }
 
-export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props) {
+export function NodeInspector({ node, open, onClose, repositorySnapshot, health, calibration }: Props) {
   const [tab, setTab] = useState<TabId>("code");
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [loadingEvidence, setLoadingEvidence] = useState(false);
@@ -1357,6 +1361,35 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
               <p className="mb-4 text-xs text-muted-foreground">
                 Fetching exact GitHub file evidence…
               </p>
+            )}
+            {(health || calibration) && (
+              <Card title="Live state">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+                  {health && (
+                    <>
+                      <span>
+                        Health <strong>{health.score}/100</strong> · {health.label}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {health.signals} signals · {health.critical} critical · {health.errors} errors
+                      </span>
+                    </>
+                  )}
+                  {calibration && (
+                    <span className="text-muted-foreground">
+                      Risk accuracy{" "}
+                      <strong>{calibration.accuracy === null ? "unresolved" : `${calibration.accuracy}%`}</strong>{" "}
+                      across {calibration.reviews} review(s) · {calibration.calibration}
+                    </span>
+                  )}
+                </div>
+                {calibration && (
+                  <p className="text-muted-foreground text-[10px]">
+                    Outcomes do not carry a code path, so accuracy is matched to the prediction&apos;s
+                    path within the same repository.
+                  </p>
+                )}
+              </Card>
             )}
             <div className="min-w-0 w-full max-w-full">{content}</div>
           </main>

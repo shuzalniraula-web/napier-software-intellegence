@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { GraphCanvas } from "@/components/graph/GraphCanvas";
+import { GraphCanvas, type NodeSignal } from "@/components/graph/GraphCanvas";
 import { MentorPanel } from "@/components/graph/MentorPanel";
 import { NodeInspector } from "@/components/graph/NodeInspector";
 import { BeforeYouAct } from "@/components/graph/BeforeYouAct";
@@ -24,6 +24,10 @@ import { teamContextBrief, toTeamSnapshots, type TeamInfo } from "@/lib/team-con
 import { perspectiveForRole, type TeamPerspectiveId } from "@/lib/team-perspectives";
 import { trackOnce } from "@/lib/analytics";
 import { ChevronDown, Layers3, X } from "lucide-react";
+import { nodePaths } from "@/lib/node-evidence";
+import { pathMatches, type PartHealth } from "@/lib/part-health";
+import { calibrationForPaths } from "@/lib/calibrated-risk";
+import type { Phase2Snapshot } from "@/lib/phase2";
 
 type IngestionSnapshot = {
   repository_full_name: string;
@@ -68,6 +72,7 @@ function GraphPage() {
   const [systemDossier, setSystemDossier] = useState<GraphNode | null>(null);
   const [snapshot, setSnapshot] = useState<IngestionSnapshot | null>(null);
   const [teams, setTeams] = useState<TeamInfo[]>([]);
+  const [phase2, setPhase2] = useState<Phase2Snapshot | null>(null);
   const [demoMode, setDemoMode] = useState(false);
   const [snapshotLoading, setSnapshotLoading] = useState(true);
   const [beforeYouActOpen, setBeforeYouActOpen] = useState(false);
@@ -200,6 +205,23 @@ function GraphPage() {
     };
   }, [snapshot?.repository_full_name, demoMode]);
 
+  // Phase 2 completion: live health and calibrated risk from the workspace.
+  useEffect(() => {
+    const workspaceId = teams[0]?.workspaceId;
+    if (!workspaceId || demoMode) {
+      setPhase2(null);
+      return;
+    }
+    let active = true;
+    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/phase2`)
+      .then(async (response) => (response.ok ? ((await response.json()) as Phase2Snapshot) : null))
+      .then((data) => active && setPhase2(data))
+      .catch(() => active && setPhase2(null));
+    return () => {
+      active = false;
+    };
+  }, [teams, demoMode]);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const onPopState = () => {
@@ -272,6 +294,43 @@ function GraphPage() {
     () => allChildren.filter((n) => canView(role, n)),
     [allChildren, role],
   );
+  const nodeSignals = useMemo(() => {
+    const visible = [
+      ...new Map(
+        [root, ...allChildren, ...(center.children ?? []), ...(systemRoot?.children ?? [])].map(
+          (item) => [item.id, item],
+        ),
+      ).values(),
+    ];
+    const map: Record<string, NodeSignal> = {};
+    for (const candidate of visible) {
+      const paths = nodePaths(candidate);
+      const matches = phase2?.health.filter((part) =>
+        paths.some((pathValue) => pathMatches(pathValue, part.path)),
+      ) ?? [];
+      const weakest = matches.reduce<PartHealth | null>(
+        (low, part) => (!low || part.score < low.score ? part : low),
+        null,
+      );
+      const calibration = calibrationForPaths(phase2?.risk ?? null, paths);
+      if (!weakest && !calibration) continue;
+      map[candidate.id] = {
+        ...(weakest ? { score: weakest.score, label: weakest.label } : {}),
+        ...(calibration
+          ? { accuracy: calibration.accuracy, calibration: calibration.calibration }
+          : {}),
+      };
+    }
+    return map;
+  }, [phase2, root, allChildren, center, systemRoot]);
+
+  const dossierPaths = activeDossier ? nodePaths(activeDossier) : [];
+  const dossierHealth =
+    phase2?.health
+      .filter((part) => dossierPaths.some((pathValue) => pathMatches(pathValue, part.path)))
+      .sort((a, b) => a.score - b.score)[0] ?? null;
+  const dossierCalibration = calibrationForPaths(phase2?.risk ?? null, dossierPaths);
+
   const openIds = useMemo(() => new Set(path.map((n) => n.id)), [path]);
 
   const drill = (node: GraphNode) => {
@@ -742,6 +801,7 @@ function GraphPage() {
                   onInspect={setActiveDossier}
                   selectedId={activeSelected?.id}
                   technical={true}
+                  nodeSignals={nodeSignals}
                 />
               </div>
 
@@ -793,6 +853,8 @@ function GraphPage() {
         open={activeDossier !== null}
         onClose={() => setActiveDossier(null)}
         {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
+        {...(dossierHealth ? { health: dossierHealth } : {})}
+        {...(dossierCalibration ? { calibration: dossierCalibration } : {})}
       />
       <ConnectAiTools open={aiToolsOpen} onClose={() => setAiToolsOpen(false)} />
       <ConnectorsPanel

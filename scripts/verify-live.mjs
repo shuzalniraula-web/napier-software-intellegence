@@ -31,6 +31,8 @@ const required = [
   "Runs offline on connected evidence",
   "Disconnect GitHub",
   "Map a repository",
+  "Live state",
+  "Live health",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";
