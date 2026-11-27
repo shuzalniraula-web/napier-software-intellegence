@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizeGithubWebhook, verifyGithubWebhookSignature } from "@/lib/production-signals";
+import { insertWorkspaceSignal, workspacesForRepository } from "@/lib/workspace-signals.server";
 
 export const Route = createFileRoute("/api/webhooks/github")({
   server: {
@@ -28,6 +29,28 @@ export const Route = createFileRoute("/api/webhooks/github")({
           console.error("[production-signals] insert failed", error.message);
           return Response.json({ error: "Could not persist webhook signal." }, { status: 500 });
         }
+        // One webhook becomes one signal per workspace that shares the repo.
+        if (signal.repository_full_name) {
+          const workspaceIds = await workspacesForRepository(signal.repository_full_name);
+          await Promise.all(
+            workspaceIds.map((workspaceId) =>
+              insertWorkspaceSignal({
+                workspace_id: workspaceId,
+                source: "github",
+                source_id: signal.delivery_id,
+                repository_full_name: signal.repository_full_name,
+                path: null,
+                actor: null,
+                severity: signal.severity,
+                title: signal.title,
+                summary: signal.summary,
+                occurred_at: signal.occurred_at,
+                payload: { event_type: signal.event_type },
+              }),
+            ),
+          );
+        }
+
         // Consequence ledger: record the observed outcome so predictions can
         // later be scored against what actually happened after merge/deploy.
         if (signal.repository_full_name) {

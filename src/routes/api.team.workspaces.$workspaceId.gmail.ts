@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getConnection } from "@/lib/connectors/store.server";
+import { insertWorkspaceSignal } from "@/lib/workspace-signals.server";
 import { gmailMessages, type GmailMessage } from "@/lib/integrations/google.server";
 import {
   apiError,
@@ -33,8 +34,23 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/gmail")(
             const token = connection?.secrets["access_token"];
             if (!token) continue;
             const messages = await gmailMessages(token, 6).catch(() => []);
-            for (const message of messages)
-              evidence.push({ ...message, contributor: member.github_login });
+            for (const message of messages) {
+              const entry = { ...message, contributor: member.github_login };
+              evidence.push(entry);
+              await insertWorkspaceSignal({
+                workspace_id: params.workspaceId,
+                source: "gmail",
+                source_id: message.id,
+                repository_full_name: null,
+                path: null,
+                actor: member.github_login,
+                severity: "info",
+                title: message.subject.slice(0, 180),
+                summary: `${message.from} · ${message.snippet}`.slice(0, 400),
+                occurred_at: message.date || new Date().toISOString(),
+                payload: { from: message.from, contributor: member.github_login },
+              });
+            }
           }
           return Response.json({
             messages: evidence.slice(0, 40),

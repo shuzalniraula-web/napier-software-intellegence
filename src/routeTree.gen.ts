@@ -77,6 +77,7 @@ import { Route as ApiTeamWorkspacesWorkspaceIdGmailRouteImport } from './routes/
 import { Route as ApiTeamWorkspacesWorkspaceIdIssuesRouteImport } from './routes/api.team.workspaces.$workspaceId.issues'
 import { Route as ApiTeamWorkspacesWorkspaceIdRepositoriesRouteImport } from './routes/api.team.workspaces.$workspaceId.repositories'
 import { Route as ApiTeamWorkspacesWorkspaceIdSharedRepositoryRouteImport } from './routes/api.team.workspaces.$workspaceId.shared-repository'
+import { Route as ApiTeamWorkspacesWorkspaceIdSignalsRouteImport } from './routes/api.team.workspaces.$workspaceId.signals'
 import { Route as ApiTeamWorkspacesWorkspaceIdSnapshotRouteImport } from './routes/api.team.workspaces.$workspaceId.snapshot'
 import { Route as ApiTeamWorkspacesWorkspaceIdDraftsPrepareRouteImport } from './routes/api.team.workspaces.$workspaceId.drafts.prepare'
 import { Route as ApiTeamWorkspacesWorkspaceIdMembersGithubUserIdRouteImport } from './routes/api.team.workspaces.$workspaceId.members.$githubUserId'
@@ -454,6 +455,12 @@ const ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute =
     path: '/shared-repository',
     getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
   } as any)
+const ApiTeamWorkspacesWorkspaceIdSignalsRoute =
+  ApiTeamWorkspacesWorkspaceIdSignalsRouteImport.update({
+    id: '/signals',
+    path: '/signals',
+    getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
+  } as any)
 const ApiTeamWorkspacesWorkspaceIdSnapshotRoute =
   ApiTeamWorkspacesWorkspaceIdSnapshotRouteImport.update({
     id: '/snapshot',
@@ -542,6 +549,7 @@ export interface FileRoutesByFullPath {
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
   '/api/team/workspaces/$workspaceId/repositories': typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
   '/api/team/workspaces/$workspaceId/shared-repository': typeof ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute
+  '/api/team/workspaces/$workspaceId/signals': typeof ApiTeamWorkspacesWorkspaceIdSignalsRoute
   '/api/team/workspaces/$workspaceId/snapshot': typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
   '/api/team/workspaces/$workspaceId/drafts/prepare': typeof ApiTeamWorkspacesWorkspaceIdDraftsPrepareRoute
   '/api/team/workspaces/$workspaceId/members/$githubUserId': typeof ApiTeamWorkspacesWorkspaceIdMembersGithubUserIdRoute
@@ -614,6 +622,7 @@ export interface FileRoutesByTo {
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
   '/api/team/workspaces/$workspaceId/repositories': typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
   '/api/team/workspaces/$workspaceId/shared-repository': typeof ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute
+  '/api/team/workspaces/$workspaceId/signals': typeof ApiTeamWorkspacesWorkspaceIdSignalsRoute
   '/api/team/workspaces/$workspaceId/snapshot': typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
   '/api/team/workspaces/$workspaceId/drafts/prepare': typeof ApiTeamWorkspacesWorkspaceIdDraftsPrepareRoute
   '/api/team/workspaces/$workspaceId/members/$githubUserId': typeof ApiTeamWorkspacesWorkspaceIdMembersGithubUserIdRoute
@@ -688,6 +697,7 @@ export interface FileRoutesById {
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
   '/api/team/workspaces/$workspaceId/repositories': typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
   '/api/team/workspaces/$workspaceId/shared-repository': typeof ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute
+  '/api/team/workspaces/$workspaceId/signals': typeof ApiTeamWorkspacesWorkspaceIdSignalsRoute
   '/api/team/workspaces/$workspaceId/snapshot': typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
   '/api/team/workspaces/$workspaceId/drafts/prepare': typeof ApiTeamWorkspacesWorkspaceIdDraftsPrepareRoute
   '/api/team/workspaces/$workspaceId/members/$githubUserId': typeof ApiTeamWorkspacesWorkspaceIdMembersGithubUserIdRoute
@@ -763,6 +773,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/issues'
     | '/api/team/workspaces/$workspaceId/repositories'
     | '/api/team/workspaces/$workspaceId/shared-repository'
+    | '/api/team/workspaces/$workspaceId/signals'
     | '/api/team/workspaces/$workspaceId/snapshot'
     | '/api/team/workspaces/$workspaceId/drafts/prepare'
     | '/api/team/workspaces/$workspaceId/members/$githubUserId'
@@ -835,6 +846,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/issues'
     | '/api/team/workspaces/$workspaceId/repositories'
     | '/api/team/workspaces/$workspaceId/shared-repository'
+    | '/api/team/workspaces/$workspaceId/signals'
     | '/api/team/workspaces/$workspaceId/snapshot'
     | '/api/team/workspaces/$workspaceId/drafts/prepare'
     | '/api/team/workspaces/$workspaceId/members/$githubUserId'
@@ -908,6 +920,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/issues'
     | '/api/team/workspaces/$workspaceId/repositories'
     | '/api/team/workspaces/$workspaceId/shared-repository'
+    | '/api/team/workspaces/$workspaceId/signals'
     | '/api/team/workspaces/$workspaceId/snapshot'
     | '/api/team/workspaces/$workspaceId/drafts/prepare'
     | '/api/team/workspaces/$workspaceId/members/$githubUserId'
@@ -1451,6 +1464,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdSharedRepositoryRouteImport
       parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
     }
+    '/api/team/workspaces/$workspaceId/signals': {
+      id: '/api/team/workspaces/$workspaceId/signals'
+      path: '/signals'
+      fullPath: '/api/team/workspaces/$workspaceId/signals'
+      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdSignalsRouteImport
+      parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
+    }
     '/api/team/workspaces/$workspaceId/snapshot': {
       id: '/api/team/workspaces/$workspaceId/snapshot'
       path: '/snapshot'
@@ -1522,6 +1542,7 @@ interface ApiTeamWorkspacesWorkspaceIdRouteChildren {
   ApiTeamWorkspacesWorkspaceIdIssuesRoute: typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
   ApiTeamWorkspacesWorkspaceIdRepositoriesRoute: typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
   ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute: typeof ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute
+  ApiTeamWorkspacesWorkspaceIdSignalsRoute: typeof ApiTeamWorkspacesWorkspaceIdSignalsRoute
   ApiTeamWorkspacesWorkspaceIdSnapshotRoute: typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
   ApiTeamWorkspacesWorkspaceIdMembersGithubUserIdRoute: typeof ApiTeamWorkspacesWorkspaceIdMembersGithubUserIdRoute
 }
@@ -1542,6 +1563,8 @@ const ApiTeamWorkspacesWorkspaceIdRouteChildren: ApiTeamWorkspacesWorkspaceIdRou
       ApiTeamWorkspacesWorkspaceIdRepositoriesRoute,
     ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute:
       ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute,
+    ApiTeamWorkspacesWorkspaceIdSignalsRoute:
+      ApiTeamWorkspacesWorkspaceIdSignalsRoute,
     ApiTeamWorkspacesWorkspaceIdSnapshotRoute:
       ApiTeamWorkspacesWorkspaceIdSnapshotRoute,
     ApiTeamWorkspacesWorkspaceIdMembersGithubUserIdRoute:

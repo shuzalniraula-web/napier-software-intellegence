@@ -18,6 +18,7 @@ run `npm run ship` again and re-verify. **Never judge live state by deploy outpu
 3. `20261125120000_google_gmail_support.sql` — Gmail connector + workspace Gmail RPC.
 4. `20261126120000_company_shared_repository.sql` — explicit repo collaborators (optional; app falls back to membership).
 5. `20261126130000_activation_events.sql` — activation funnel table (required for admin metrics).
+6. `20261127100000_workspace_signals.sql` — unified workspace signal bus + one-request feed (Phase 1).
 
 ## Cloudflare secrets
 

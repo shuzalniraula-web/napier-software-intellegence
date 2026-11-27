@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
+  Activity,
   ArrowLeft,
   Building2,
   Check,
@@ -14,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { TeamWorkspaceGraph } from "@/components/graph/TeamWorkspaceGraph";
+import { WorkspaceSignals } from "@/components/team/WorkspaceSignals";
 import { WorkspaceCowork } from "@/components/team/WorkspaceCowork";
 import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
 import { WorkspaceVirtualCoding } from "@/components/team/WorkspaceVirtualCoding";
@@ -57,10 +59,11 @@ type SharedRepositoryDetail = {
   ingestionId: string | null;
   collaborators: SharedCollaborator[];
 };
-type WorkspaceTab = "graph" | "issues" | "cowork" | "coding";
+type WorkspaceTab = "graph" | "signals" | "issues" | "cowork" | "coding";
 
 const TOOL_ITEMS = [
   { id: "graph", label: "System Model", icon: GitBranch },
+  { id: "signals", label: "Signals", icon: Activity },
   { id: "issues", label: "Issues", icon: GitPullRequest },
   { id: "cowork", label: "Co Work", icon: UsersRound },
   { id: "coding", label: "Virtual Coding", icon: Code2 },
@@ -527,6 +530,7 @@ function TeamWorkspaceDashboardPage() {
                     perspective={perspective}
                   />
                 )}
+                {tab === "signals" && <WorkspaceSignals workspaceId={workspaceId} />}
                 {tab === "issues" && (
                   <WorkspaceIssues workspaceId={workspaceId} perspective={perspective} />
                 )}
