@@ -214,7 +214,7 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
   const renderCode = () => {
     if (!repositorySnapshot)
       return unavailable(
-        "Connect GitHub to replace this dossier with authenticated repository evidence.",
+        "Map a repository to replace this dossier with authenticated repository evidence.",
       );
     const content = evidence?.content ?? "";
     const packageFiles = (repositorySnapshot.files ?? []).filter(
@@ -732,7 +732,7 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
                 "Safe change recipe",
                 repositorySnapshot
                   ? "Compare history, imports, and snapshots before editing"
-                  : "Connect GitHub for verified evidence",
+                  : "Map a repository for verified evidence",
               ],
             ].map(([title, value]) => (
               <div key={title} className="rounded-xl border border-border/70 bg-background/45 p-3">
@@ -946,7 +946,7 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
               unavailable(
                 evidence
                   ? "No modules match this filter."
-                  : "Connect GitHub or select a file node to populate the evidence vault.",
+                  : "Map a repository or select a file node to populate the evidence vault.",
               )}
           </section>
 

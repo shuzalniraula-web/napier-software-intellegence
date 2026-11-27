@@ -4,6 +4,10 @@ import { GithubConnectPanel } from "@/components/graph/GithubConnectPanel";
 import { ApiSettingsButton } from "@/components/graph/ApiSettings";
 import { SystemMapVisual } from "@/components/brand/SystemMapVisual";
 import { cn } from "@/lib/utils";
+import {
+  githubConnectedLocally,
+  rememberGithubConnected,
+} from "@/lib/github-connection";
 import { Menu, X } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -40,7 +44,11 @@ function Landing() {
     let active = true;
     const params = new URLSearchParams(window.location.search);
     const githubResult = params.get("github");
-    if (githubResult === "connected") setGithubConnected(true);
+    if (githubConnectedLocally()) setGithubConnected(true);
+    if (githubResult === "connected") {
+      rememberGithubConnected();
+      setGithubConnected(true);
+    }
     if (githubResult === "requested")
       setGithubNotice(
         "Access requested. An owner of that organization has to approve Nykst on GitHub first.",
@@ -55,9 +63,24 @@ function Landing() {
     if (githubResult) window.history.replaceState(null, "", window.location.pathname);
     void fetch("/api/integrations/github/organizations")
       .then((response) => {
-        if (active && response.ok) setGithubConnected(true);
+        if (!active) return;
+        if (response.ok) {
+          rememberGithubConnected();
+          setGithubConnected(true);
+        } else if (githubConnectedLocally()) {
+          setGithubNotice(
+            "We couldn't verify GitHub right now. Your saved repositories are still here — retry in a moment.",
+          );
+        }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) {
+            if (githubConnectedLocally())
+            setGithubNotice(
+              "We couldn't verify GitHub right now. Your saved repositories are still here.",
+            );
+        }
+      });
     return () => {
       active = false;
     };

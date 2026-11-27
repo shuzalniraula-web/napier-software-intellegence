@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ConnectionProgress } from "@/components/graph/ConnectionProgress";
 import { mapRepositoryInBrowser } from "@/lib/browser-ingest";
 import { track } from "@/lib/analytics";
+import { forgetGithubConnection } from "@/lib/github-connection";
 
 type Organization = { id: number; login: string; avatar_url?: string };
 type Repository = {
@@ -88,7 +89,7 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
             : repositoriesResult.status === "rejected" && repositoriesResult.reason instanceof Error
               ? repositoriesResult.reason.message
               : "No accessible repositories were returned.";
-        setMessage(`${reason} Reconnect GitHub and approve repository access, then try again.`);
+        setMessage(`${reason} Choose repositories on GitHub or add more access, then try again.`);
       }
       setLoading(false);
     });
@@ -160,6 +161,15 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
 
   function finishMapping() {
     window.location.assign("/graph");
+  }
+
+  async function disconnect() {
+    try {
+      await fetch("/api/integrations/github/disconnect", { method: "POST" });
+    } finally {
+      forgetGithubConnection();
+      window.location.assign("/");
+    }
   }
 
   if (!connected)
@@ -249,6 +259,13 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
               : "Choose repositories on GitHub"}
           </a>
         )}
+        <button
+          type="button"
+          onClick={() => void disconnect()}
+          className="text-muted-foreground hover:text-destructive w-full py-1 text-center text-[10px]"
+        >
+          Disconnect GitHub
+        </button>
       </div>
       <Link
         to="/team"

@@ -48,6 +48,7 @@ import { Route as ApiIntegrationsGithubAllRepositoriesRouteImport } from './rout
 import { Route as ApiIntegrationsGithubArchiveRouteImport } from './routes/api.integrations.github.archive'
 import { Route as ApiIntegrationsGithubCallbackRouteImport } from './routes/api.integrations.github.callback'
 import { Route as ApiIntegrationsGithubCodingRouteImport } from './routes/api.integrations.github.coding'
+import { Route as ApiIntegrationsGithubDisconnectRouteImport } from './routes/api.integrations.github.disconnect'
 import { Route as ApiIntegrationsGithubFileEvidenceRouteImport } from './routes/api.integrations.github.file-evidence'
 import { Route as ApiIntegrationsGithubIngestRouteImport } from './routes/api.integrations.github.ingest'
 import { Route as ApiIntegrationsGithubLatestRouteImport } from './routes/api.integrations.github.latest'
@@ -286,6 +287,12 @@ const ApiIntegrationsGithubCodingRoute =
   ApiIntegrationsGithubCodingRouteImport.update({
     id: '/api/integrations/github/coding',
     path: '/api/integrations/github/coding',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiIntegrationsGithubDisconnectRoute =
+  ApiIntegrationsGithubDisconnectRouteImport.update({
+    id: '/api/integrations/github/disconnect',
+    path: '/api/integrations/github/disconnect',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiIntegrationsGithubFileEvidenceRoute =
@@ -562,6 +569,7 @@ export interface FileRoutesByFullPath {
   '/api/integrations/github/archive': typeof ApiIntegrationsGithubArchiveRoute
   '/api/integrations/github/callback': typeof ApiIntegrationsGithubCallbackRoute
   '/api/integrations/github/coding': typeof ApiIntegrationsGithubCodingRoute
+  '/api/integrations/github/disconnect': typeof ApiIntegrationsGithubDisconnectRoute
   '/api/integrations/github/file-evidence': typeof ApiIntegrationsGithubFileEvidenceRoute
   '/api/integrations/github/ingest': typeof ApiIntegrationsGithubIngestRoute
   '/api/integrations/github/latest': typeof ApiIntegrationsGithubLatestRoute
@@ -641,6 +649,7 @@ export interface FileRoutesByTo {
   '/api/integrations/github/archive': typeof ApiIntegrationsGithubArchiveRoute
   '/api/integrations/github/callback': typeof ApiIntegrationsGithubCallbackRoute
   '/api/integrations/github/coding': typeof ApiIntegrationsGithubCodingRoute
+  '/api/integrations/github/disconnect': typeof ApiIntegrationsGithubDisconnectRoute
   '/api/integrations/github/file-evidence': typeof ApiIntegrationsGithubFileEvidenceRoute
   '/api/integrations/github/ingest': typeof ApiIntegrationsGithubIngestRoute
   '/api/integrations/github/latest': typeof ApiIntegrationsGithubLatestRoute
@@ -722,6 +731,7 @@ export interface FileRoutesById {
   '/api/integrations/github/archive': typeof ApiIntegrationsGithubArchiveRoute
   '/api/integrations/github/callback': typeof ApiIntegrationsGithubCallbackRoute
   '/api/integrations/github/coding': typeof ApiIntegrationsGithubCodingRoute
+  '/api/integrations/github/disconnect': typeof ApiIntegrationsGithubDisconnectRoute
   '/api/integrations/github/file-evidence': typeof ApiIntegrationsGithubFileEvidenceRoute
   '/api/integrations/github/ingest': typeof ApiIntegrationsGithubIngestRoute
   '/api/integrations/github/latest': typeof ApiIntegrationsGithubLatestRoute
@@ -804,6 +814,7 @@ export interface FileRouteTypes {
     | '/api/integrations/github/archive'
     | '/api/integrations/github/callback'
     | '/api/integrations/github/coding'
+    | '/api/integrations/github/disconnect'
     | '/api/integrations/github/file-evidence'
     | '/api/integrations/github/ingest'
     | '/api/integrations/github/latest'
@@ -883,6 +894,7 @@ export interface FileRouteTypes {
     | '/api/integrations/github/archive'
     | '/api/integrations/github/callback'
     | '/api/integrations/github/coding'
+    | '/api/integrations/github/disconnect'
     | '/api/integrations/github/file-evidence'
     | '/api/integrations/github/ingest'
     | '/api/integrations/github/latest'
@@ -963,6 +975,7 @@ export interface FileRouteTypes {
     | '/api/integrations/github/archive'
     | '/api/integrations/github/callback'
     | '/api/integrations/github/coding'
+    | '/api/integrations/github/disconnect'
     | '/api/integrations/github/file-evidence'
     | '/api/integrations/github/ingest'
     | '/api/integrations/github/latest'
@@ -1041,6 +1054,7 @@ export interface RootRouteChildren {
   ApiIntegrationsGithubArchiveRoute: typeof ApiIntegrationsGithubArchiveRoute
   ApiIntegrationsGithubCallbackRoute: typeof ApiIntegrationsGithubCallbackRoute
   ApiIntegrationsGithubCodingRoute: typeof ApiIntegrationsGithubCodingRoute
+  ApiIntegrationsGithubDisconnectRoute: typeof ApiIntegrationsGithubDisconnectRoute
   ApiIntegrationsGithubFileEvidenceRoute: typeof ApiIntegrationsGithubFileEvidenceRoute
   ApiIntegrationsGithubIngestRoute: typeof ApiIntegrationsGithubIngestRoute
   ApiIntegrationsGithubLatestRoute: typeof ApiIntegrationsGithubLatestRoute
@@ -1337,6 +1351,13 @@ declare module '@tanstack/react-router' {
       path: '/api/integrations/github/coding'
       fullPath: '/api/integrations/github/coding'
       preLoaderRoute: typeof ApiIntegrationsGithubCodingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/integrations/github/disconnect': {
+      id: '/api/integrations/github/disconnect'
+      path: '/api/integrations/github/disconnect'
+      fullPath: '/api/integrations/github/disconnect'
+      preLoaderRoute: typeof ApiIntegrationsGithubDisconnectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/integrations/github/file-evidence': {
@@ -1776,6 +1797,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIntegrationsGithubArchiveRoute: ApiIntegrationsGithubArchiveRoute,
   ApiIntegrationsGithubCallbackRoute: ApiIntegrationsGithubCallbackRoute,
   ApiIntegrationsGithubCodingRoute: ApiIntegrationsGithubCodingRoute,
+  ApiIntegrationsGithubDisconnectRoute: ApiIntegrationsGithubDisconnectRoute,
   ApiIntegrationsGithubFileEvidenceRoute:
     ApiIntegrationsGithubFileEvidenceRoute,
   ApiIntegrationsGithubIngestRoute: ApiIntegrationsGithubIngestRoute,

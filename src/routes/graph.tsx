@@ -335,7 +335,7 @@ function GraphPage() {
   const childKind = (centerChildren[0]?.kind ?? "file") as GraphNode["kind"];
   const inspected = activeSelected ?? center;
   const systemUnavailableReason = !snapshot
-    ? "Connect GitHub to create a code-derived System view."
+    ? "Map a repository to create a code-derived System view."
     : "Re-analyze this repository to create a compiler-backed System view.";
   const selectView = (nextView: GraphView) => {
     if (nextView === graphView || (nextView === "system" && !systemAvailable)) return;
@@ -389,6 +389,17 @@ function GraphPage() {
         <div className="order-1 mr-auto flex items-center gap-2.5">
           <Link
             to="/"
+            onClick={() => {
+              try {
+                localStorage.setItem("nykst.tour.done", "1");
+              } catch {
+                // The tour is decorative; storage is not required to navigate.
+              }
+              setActiveDossier(null);
+              setAiToolsOpen(false);
+              setConnectorsOpen(false);
+              setBeforeYouActOpen(false);
+            }}
             className="border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground inline-flex size-8 items-center justify-center rounded-lg border transition-colors"
             aria-label="Return to opening dashboard"
             title="Return to opening dashboard"
@@ -586,8 +597,8 @@ function GraphPage() {
                 <div className="mt-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[12px]">
                   <p className="font-semibold text-amber-400">Sample data</p>
                   <p className="text-muted-foreground mt-1">
-                    This is a generated example organization, not a real system. Connect GitHub from
-                    the{" "}
+                    This is a generated example organization, not a real system. Map a repository
+                    from the{" "}
                     <Link to="/" className="text-primary underline">
                       dashboard
                     </Link>{" "}

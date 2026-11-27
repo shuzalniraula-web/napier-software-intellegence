@@ -42,7 +42,7 @@ export function FirstRunGuide({ hasSnapshot }: { hasSnapshot: boolean }) {
         to="/"
         className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold"
       >
-        Connect a repo <ArrowRight className="size-3" />
+        Map a repository <ArrowRight className="size-3" />
       </Link>
     ) : !steps.has("workspace_opened") ? (
       <Link

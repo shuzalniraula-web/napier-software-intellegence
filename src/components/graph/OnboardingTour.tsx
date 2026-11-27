@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const STEPS = [
@@ -47,11 +48,21 @@ export function OnboardingTour() {
   const step = STEPS[i]!;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-6 backdrop-blur-sm sm:items-center">
+    <div className="fixed right-3 bottom-3 z-30 w-[min(360px,calc(100vw-1.5rem))] sm:right-4 sm:bottom-4">
       <div
-        className="border-border bg-card w-full max-w-md rounded-2xl border p-6"
+        className="border-border bg-card rounded-2xl border p-4 shadow-2xl"
         style={{ boxShadow: "var(--shadow-panel)" }}
       >
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={finish}
+            aria-label="Close guide"
+            className="text-muted-foreground hover:text-foreground -mt-1 -mr-1 rounded p-1"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
         <div className="text-primary text-[10px] tracking-[0.28em] uppercase">
           Getting started · {i + 1} / {STEPS.length}
         </div>
