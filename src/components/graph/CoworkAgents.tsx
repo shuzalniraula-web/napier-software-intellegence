@@ -31,7 +31,7 @@ import {
 } from "@/lib/ai-client";
 import { cn } from "@/lib/utils";
 import { track, trackOnce } from "@/lib/analytics";
-import { AgentWorkFile } from "./AgentWorkFile";
+import { ArtifactStage } from "./ArtifactStage";
 import {
   buildAgentWorkArtifact,
   plainEnglish,
@@ -357,6 +357,7 @@ export function CoworkAgents({
               answer,
               pillarContexts,
               sourcePaths: data.sourcePaths ?? [],
+              repository: realRepository,
             }),
           };
         });
@@ -759,48 +760,15 @@ export function CoworkAgents({
               reviewed.
             </p>
           )}
-          <div className="space-y-2">
-            {run.agents.map((agent, index) => (
-              <article
-                key={agent.id}
-                style={{ animationDelay: `${Math.min(index * 70, 420)}ms` }}
-                className={`animate-rise border-border min-w-0 rounded-lg border p-2.5 transition-[border-color,box-shadow,background-color] duration-200 ${
-                  agent.status === "running"
-                    ? "bg-primary/5 border-primary/30 shadow-[0_0_0_1px_color-mix(in_oklab,var(--primary)_18%,transparent)]"
-                    : "bg-surface"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  {agent.status === "running" ? (
-                    <Loader2 className="text-primary size-3.5 animate-spin" />
-                  ) : agent.status === "complete" ? (
-                    <CheckCircle2 className="text-primary size-3.5" />
-                  ) : agent.status === "failed" ? (
-                    <AlertCircle className="text-destructive size-3.5" />
-                  ) : (
-                    <Circle className="text-muted-foreground size-3.5" />
-                  )}
-                  <span className="min-w-0 flex-1 truncate text-[11px] font-semibold">
-                    {agent.name}
-                  </span>
-                  <span className="text-muted-foreground text-[9px] uppercase">
-                    {statusLabel(agent.status)}
-                  </span>
-                </div>
-                {(agent.plainAnswer ?? agent.answer) && (
-                  <p className="mt-2 whitespace-pre-wrap break-words text-[11px] leading-relaxed">
-                    {agent.plainAnswer ?? agent.answer}
-                  </p>
-                )}
-                {agent.work && agent.answer && (
-                  <AgentWorkFile artifact={agent.work} answer={agent.answer} />
-                )}
-                {agent.error && (
-                  <p className="text-destructive mt-2 text-[10px] leading-relaxed">{agent.error}</p>
-                )}
-              </article>
-            ))}
-          </div>
+          <ArtifactStage
+            agents={run.agents.map((agent) => ({
+              ...agent,
+              task: profiles.find((profile) => profile.id === agent.id)?.task,
+            }))}
+            question={run.question}
+            onFollowUp={(next) => setQuestion(next.slice(0, COWORK_MAX_TASK_CHARS))}
+            {...(teamWorkspaceId ? { teamWorkspaceId } : {})}
+          />
           {run.synthesisStatus !== "skipped" && (
             <article className="border-primary/30 bg-primary/5 animate-rise min-w-0 rounded-lg border p-2.5 shadow-sm">
               <div className="flex items-center gap-2">

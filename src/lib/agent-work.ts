@@ -16,6 +16,8 @@ export type AgentWorkArtifact = {
   unavailable: string[];
   code: string[];
   changedFiles: string[];
+  repository: string | null;
+  targetPath: string | null;
   note: string;
 };
 
@@ -97,6 +99,7 @@ export function buildAgentWorkArtifact(args: {
   pillarContexts?: Partial<Record<string, string>> | undefined;
   sourcePaths?: unknown;
   unavailable?: unknown;
+  repository?: string | null;
 }): AgentWorkArtifact {
   const evidence = args.pillars
     .map((pillar) => {
@@ -111,9 +114,12 @@ export function buildAgentWorkArtifact(args: {
     .slice(0, 5);
 
   const code = codeBlocks(args.answer);
+  const firstSource = sourcePaths(args.sourcePaths)[0] ?? "";
   return {
     agentId: args.agentId,
     agentName: args.agentName,
+    repository: args.repository ?? null,
+    targetPath: firstSource.replace(/^[^/]+\/[^/]+:/, "") || null,
     pillars: args.pillars.map((pillar) => PILLAR_LABELS[pillar] ?? pillar),
     evidence,
     sources: sourcePaths(args.sourcePaths),

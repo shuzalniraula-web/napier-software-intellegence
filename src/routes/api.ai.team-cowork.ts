@@ -542,6 +542,7 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                               sourcePaths: sourceEvidence.map(
                                 (file) => `${file.repository}:${file.path}`,
                               ),
+                              repository: input.repositoryNames[0] ?? null,
                             }),
                           };
                           reports.push(report);
@@ -620,6 +621,7 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                             sourcePaths: sourceEvidence.map(
                               (file) => `${file.repository}:${file.path}`,
                             ),
+                            repository: input.repositoryNames[0] ?? null,
                           }),
                         };
                         reports.push(report);

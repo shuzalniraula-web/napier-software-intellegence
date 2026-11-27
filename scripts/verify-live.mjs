@@ -25,6 +25,8 @@ const required = [
   "Issues touching this code",
   "Real issues and pull requests",
   "Copy work file",
+  "Ask a follow-up",
+  "Save as draft",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";

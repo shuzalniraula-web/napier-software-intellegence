@@ -26,7 +26,7 @@ import {
   type CoworkPillarId,
 } from "@/lib/cowork";
 import type { TeamPerspective } from "@/lib/team-perspectives";
-import { AgentWorkFile } from "@/components/graph/AgentWorkFile";
+import { ArtifactStage } from "@/components/graph/ArtifactStage";
 import type { AgentWorkArtifact } from "@/lib/agent-work";
 
 type WorkspaceRepo = {
@@ -515,43 +515,24 @@ export function WorkspaceCowork({
               {streamError}
             </p>
           )}
-          <div className="mt-3 space-y-2">
-            {profiles.map((profile) => {
+          <ArtifactStage
+            agents={profiles.map((profile) => {
               const result = agentRuns[profile.id];
-              if (!result) return null;
-              return (
-                <article
-                  key={profile.id}
-                  className="rounded-xl border border-border bg-background/50 p-3"
-                >
-                  <div className="flex items-center gap-2 text-xs font-medium">
-                    {result.status === "complete" ? (
-                      <CheckCircle2 className="size-3.5 text-emerald-600" />
-                    ) : result.status === "error" ? (
-                      <AlertCircle className="size-3.5 text-destructive" />
-                    ) : (
-                      <LoaderCircle
-                        className={`size-3.5 ${result.status === "running" ? "animate-spin" : "text-muted-foreground"}`}
-                      />
-                    )}
-                    {result.name ?? profile.name}
-                    <span className="ml-auto text-[10px] text-muted-foreground">
-                      {result.status}
-                    </span>
-                  </div>
-                  {(result.plainAnswer ?? result.answer) && (
-                    <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
-                      {result.plainAnswer ?? result.answer}
-                    </p>
-                  )}
-                  {result.work && result.answer && (
-                    <AgentWorkFile artifact={result.work} answer={result.answer} />
-                  )}
-                  {result.error && <p className="mt-2 text-xs text-destructive">{result.error}</p>}
-                </article>
-              );
+              return {
+                id: profile.id,
+                name: result?.name ?? profile.name,
+                task: profile.task,
+                status: result?.status ?? "queued",
+                answer: result?.answer,
+                plainAnswer: result?.plainAnswer,
+                work: result?.work,
+                error: result?.error,
+              };
             })}
-          </div>
+            question={task}
+            onFollowUp={(next) => setTask(next)}
+            teamWorkspaceId={workspaceId}
+          />
           {synthesis && (
             <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
               <p className="text-xs font-semibold">Team summary</p>

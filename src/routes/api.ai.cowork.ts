@@ -330,6 +330,7 @@ export const Route = createFileRoute("/api/ai/cowork")({
                   pillarContexts,
                   sourcePaths: context.sourcePaths,
                   unavailable: [],
+                  repository: input.repositoryFullName,
                 });
               try {
                 send({
