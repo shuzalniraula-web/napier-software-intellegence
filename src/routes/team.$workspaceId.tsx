@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { TeamWorkspaceGraph } from "@/components/graph/TeamWorkspaceGraph";
-import { WorkspaceSignals } from "@/components/team/WorkspaceSignals";
+import { WorkspaceSignals, type Feed as SignalFeed } from "@/components/team/WorkspaceSignals";
 import { WorkspaceCowork } from "@/components/team/WorkspaceCowork";
 import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
 import { WorkspaceVirtualCoding } from "@/components/team/WorkspaceVirtualCoding";
@@ -90,6 +90,7 @@ function TeamWorkspaceDashboardPage() {
   const [perspectiveId, setPerspectiveId] = useState<TeamPerspectiveId>("cto");
   const [sharedMode, setSharedMode] = useState(false);
   const [sharedDetail, setSharedDetail] = useState<SharedRepositoryDetail | null>(null);
+  const [signalFeed, setSignalFeed] = useState<SignalFeed | null>(null);
   const [perspectiveLoaded, setPerspectiveLoaded] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteUrl, setInviteUrl] = useState("");
@@ -102,7 +103,7 @@ function TeamWorkspaceDashboardPage() {
     setLoading(true);
     setError("");
     try {
-      const [memberships, detail, repositoryResult] = await Promise.all([
+      const [memberships, detail, repositoryResult, signalResult] = await Promise.all([
         fetch("/api/team/workspaces").then((response) =>
           readResponse<{ workspaces: Workspace[] } & { user: { id: string; login: string } }>(
             response,
@@ -114,12 +115,16 @@ function TeamWorkspaceDashboardPage() {
         fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/repositories`).then(
           (response) => readResponse<{ repositories: SharedRepository[] }>(response),
         ),
+        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/signals`)
+          .then((response) => (response.ok ? (response.json() as Promise<SignalFeed>) : null))
+          .catch(() => null),
       ]);
       const listed = memberships.workspaces.find((item) => item.id === workspaceId);
       if (!listed) throw new Error("This workspace is not available to your GitHub account.");
       setWorkspace(detail.workspace);
       setMembers(detail.members);
       setRepositories(repositoryResult.repositories);
+      setSignalFeed(signalResult);
       trackOnce(`workspace-${workspaceId}`, "workspace_opened", {
         workspaceId,
         repoCount: repositoryResult.repositories.length,
@@ -528,9 +533,12 @@ function TeamWorkspaceDashboardPage() {
                     repositories={repositories}
                     members={members}
                     perspective={perspective}
+                    signals={signalFeed?.signals ?? []}
                   />
                 )}
-                {tab === "signals" && <WorkspaceSignals workspaceId={workspaceId} />}
+                {tab === "signals" && (
+                  <WorkspaceSignals workspaceId={workspaceId} initialFeed={signalFeed} />
+                )}
                 {tab === "issues" && (
                   <WorkspaceIssues workspaceId={workspaceId} perspective={perspective} />
                 )}

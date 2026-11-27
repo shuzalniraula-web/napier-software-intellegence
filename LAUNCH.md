@@ -20,6 +20,8 @@ run `npm run ship` again and re-verify. **Never judge live state by deploy outpu
 5. `20261126130000_activation_events.sql` — activation funnel table (required for admin metrics).
 6. `20261127100000_workspace_signals.sql` — unified workspace signal bus + one-request feed (Phase 1).
 
+Signals sync: `POST /api/team/workspaces/:id/signals/sync` imports a bounded batch of Gmail + Jira signals; GitHub webhooks fan out automatically. Signals appear as "Live signals" nodes in the company graph and attached to their repository nodes.
+
 ## Cloudflare secrets
 
 Set in dashboard → Workers → Settings → Variables and secrets:

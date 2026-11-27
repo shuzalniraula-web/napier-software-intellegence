@@ -14,7 +14,7 @@ type Signal = {
   occurred_at: string;
 };
 
-type Feed = {
+export type Feed = {
   signals: Signal[];
   source: "rpc" | "context";
   counts: Record<string, number>;
@@ -42,8 +42,14 @@ function timeAgo(value: string) {
   return `${Math.round(hours / 24)}d ago`;
 }
 
-export function WorkspaceSignals({ workspaceId }: { workspaceId: string }) {
-  const [feed, setFeed] = useState<Feed | null>(null);
+export function WorkspaceSignals({
+  workspaceId,
+  initialFeed,
+}: {
+  workspaceId: string;
+  initialFeed?: Feed | null;
+}) {
+  const [feed, setFeed] = useState<Feed | null>(initialFeed ?? null);
   const [filter, setFilter] = useState<(typeof SOURCES)[number]>("All");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -64,8 +70,29 @@ export function WorkspaceSignals({ workspaceId }: { workspaceId: string }) {
   }, [workspaceId]);
 
   useEffect(() => {
+    if (initialFeed) {
+      setFeed(initialFeed);
+      return;
+    }
     void load();
-  }, [load]);
+  }, [load, initialFeed]);
+
+  const sync = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(
+        `/api/team/workspaces/${encodeURIComponent(workspaceId)}/signals/sync`,
+        { method: "POST" },
+      );
+      const data = (await response.json()) as { error?: string; imported?: number };
+      if (!response.ok) throw new Error(data.error ?? "Could not sync sources.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not sync sources.");
+      setLoading(false);
+    }
+  };
 
   const visible = feed?.signals.filter(
     (signal) => filter === "All" || signal.source === filter,
@@ -83,13 +110,23 @@ export function WorkspaceSignals({ workspaceId }: { workspaceId: string }) {
             Everything happening across the workspace, in one place.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="border-border bg-surface hover:bg-surface-2 inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium"
-        >
-          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void sync()}
+            disabled={loading}
+            className="bg-primary text-primary-foreground hover:bg-primary-glow rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50"
+          >
+            Sync sources
+          </button>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="border-border bg-surface hover:bg-surface-2 inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium"
+          >
+            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
+          </button>
+        </div>
       </div>
 
       {error && <p className="text-destructive text-xs">{error}</p>}

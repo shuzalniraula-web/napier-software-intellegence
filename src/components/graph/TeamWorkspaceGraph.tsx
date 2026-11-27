@@ -23,6 +23,17 @@ type WorkspaceMember = {
   technical_lead?: boolean;
   joined_at?: string;
 };
+type WorkspaceSignalLite = {
+  id: string;
+  source: string;
+  repository_full_name: string | null;
+  path: string | null;
+  actor: string | null;
+  severity: string;
+  title: string;
+  summary: string;
+  occurred_at: string;
+};
 type View = "repo" | "system";
 type WorkspaceContextRow = {
   repository_full_name: string;
@@ -66,12 +77,14 @@ export function TeamWorkspaceGraph({
   workspaceName,
   repositories,
   members = [],
+  signals = [],
   perspective,
 }: {
   workspaceId: string;
   workspaceName: string;
   repositories: WorkspaceRepo[];
   members?: WorkspaceMember[];
+  signals?: WorkspaceSignalLite[];
   perspective: TeamPerspective;
 }) {
   const [view, setView] = useState<View>(perspective.graphView);
@@ -180,7 +193,42 @@ export function TeamWorkspaceGraph({
     const sortedRepos = repositories
       .slice()
       .sort((a, b) => a.repository_full_name.localeCompare(b.repository_full_name));
-    const repoNodes = sortedRepos.map(makeRepoNode);
+    const toSignalNode = (signal: WorkspaceSignalLite): GraphNode => ({
+      id: `workspace:${workspaceId}:signal:${encodeURIComponent(signal.id)}`,
+      kind: "capability",
+      label: signal.title.slice(0, 46) || signal.source,
+      summary: `${signal.source}${signal.repository_full_name ? ` · ${signal.repository_full_name}` : ""}${signal.actor ? ` · @${signal.actor}` : ""} · ${signal.summary.slice(0, 90)}`,
+      owners: signal.actor ? [`@${signal.actor}`] : [],
+      dependencies: [],
+      dependents: [],
+      blast: { ...emptyBlast, files: 1 },
+      ...(signal.repository_full_name ? { repo: signal.repository_full_name } : {}),
+      expandable: false,
+    });
+    const withSignals = (node: GraphNode): GraphNode => {
+      const matching = signals
+        .filter((signal) => signal.repository_full_name === node.repo)
+        .slice(0, 4)
+        .map(toSignalNode);
+      if (!matching.length) return node;
+      return { ...node, children: [...childrenOf(node), ...matching] };
+    };
+    const repoNodes = sortedRepos.map(makeRepoNode).map(withSignals);
+    const signalNodes = signals.slice(0, 24).map(toSignalNode);
+    const signalGroup: GraphNode | null = signalNodes.length
+      ? {
+          id: `workspace:${workspaceId}:signals`,
+          kind: "domain",
+          label: "Live signals",
+          summary: `${signals.length} signal${signals.length === 1 ? "" : "s"} across the workspace.`,
+          owners: [],
+          dependencies: [],
+          dependents: [],
+          blast: { ...emptyBlast, services: signals.length },
+          expandable: true,
+          children: signalNodes,
+        }
+      : null;
     const totalFeatureCount = repoNodes.reduce((total, node) => total + childrenOf(node).length, 0);
     const memberNodes: GraphNode[] = members.map((member) => {
       const owned = repositories.filter(
@@ -233,7 +281,7 @@ export function TeamWorkspaceGraph({
         children: groupRepos
           .slice()
           .sort((a, b) => a.repository_full_name.localeCompare(b.repository_full_name))
-          .map(makeRepoNode),
+          .map((repo) => withSignals(makeRepoNode(repo))),
       }));
     const serviceRepos = new Map<string, { label: string; repos: Set<string> }>();
     const resourceRepos = new Map<string, { label: string; repos: Set<string> }>();
@@ -352,7 +400,7 @@ export function TeamWorkspaceGraph({
           children: sharedResources,
         }
       : null;
-    const systemChildren = [components, serviceGroup, resourceGroup, peopleGroup].filter(
+    const systemChildren = [components, serviceGroup, resourceGroup, peopleGroup, signalGroup].filter(
       (node): node is GraphNode => Boolean(node),
     );
     return {
@@ -371,9 +419,9 @@ export function TeamWorkspaceGraph({
       children:
         view === "system"
           ? [...systemChildren]
-          : [...ownerGroups, ...(peopleGroup ? [peopleGroup] : [])],
+          : [...ownerGroups, ...(peopleGroup ? [peopleGroup] : []), ...(signalGroup ? [signalGroup] : [])],
     };
-  }, [contextRows, repositories, members, view, workspaceId, workspaceName]);
+  }, [contextRows, repositories, members, signals, view, workspaceId, workspaceName]);
 
   const graphRoot = detailRoot ?? portfolioRoot;
   const center = path.at(-1) ?? graphRoot;
