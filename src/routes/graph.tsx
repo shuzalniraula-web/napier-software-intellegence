@@ -66,6 +66,7 @@ function GraphPage() {
   const [snapshot, setSnapshot] = useState<IngestionSnapshot | null>(null);
   const [teams, setTeams] = useState<TeamInfo[]>([]);
   const [demoMode, setDemoMode] = useState(false);
+  const [snapshotLoading, setSnapshotLoading] = useState(true);
   const [beforeYouActOpen, setBeforeYouActOpen] = useState(false);
   const [aiToolsOpen, setAiToolsOpen] = useState(false);
   const [connectorsOpen, setConnectorsOpen] = useState(false);
@@ -138,6 +139,7 @@ function GraphPage() {
     }
     const isDemo = params.get("demo") === "1";
     setDemoMode(isDemo);
+    setSnapshotLoading(false);
     if (isDemo) {
       setOrgSlug("acme");
       setProvider("demo");
@@ -146,6 +148,7 @@ function GraphPage() {
     }
 
     let active = true;
+    setSnapshotLoading(true);
     const stored = localStorage.getItem("nykst.org");
     const p = localStorage.getItem("nykst.provider");
     if (stored) setOrgSlug(stored);
@@ -159,11 +162,17 @@ function GraphPage() {
       .then((ingestion) => {
         if (!active) return;
         setSnapshot(ingestion);
+        setSnapshotLoading(false);
         trackOnce(`repo-${ingestion?.repository_full_name ?? "none"}`, "repo_loaded", {
           hasSnapshot: Boolean(ingestion),
         });
       })
-      .catch(() => active && setSnapshot(null));
+      .catch(() => {
+        if (active) {
+          setSnapshot(null);
+          setSnapshotLoading(false);
+        }
+      });
 
     return () => {
       active = false;
@@ -347,6 +356,18 @@ function GraphPage() {
       : center.analysisRef
         ? "Contents"
         : childKindLabel[center.kind];
+
+  // Never paint the fallback demo graph while a real repository is loading —
+  // that flash reads as a watermark and destroys trust on first connect.
+  if (!demoMode && snapshotLoading)
+    return (
+      <main className="graph-shell bg-background flex min-h-screen flex-col items-center justify-center gap-3">
+        <span className="bg-primary animate-halo size-2 rounded-full" />
+        <p className="text-muted-foreground font-mono text-[10px] tracking-[0.24em] uppercase">
+          Opening your system…
+        </p>
+      </main>
+    );
 
   return (
     <main className="graph-shell bg-background flex min-h-screen flex-col overflow-hidden lg:h-screen">
