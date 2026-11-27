@@ -31,6 +31,7 @@ import {
   type CoreAiSource,
 } from "@/lib/core-ai";
 import type { CoreAiMemoryController, CoreAiMemoryItem } from "@/lib/core-ai-memory";
+import { nodePaths, scopeSnapshotToNode } from "@/lib/node-evidence";
 import { cn } from "@/lib/utils";
 
 type AnswerState = {
@@ -268,6 +269,11 @@ export function CoreAiRail({
   const meta = CORE_AI_PILLAR_META[pillar];
   const filePath = scopePath;
   const matchingEvidence = fileEvidence?.path === scopePath ? fileEvidence : null;
+  // The rail only ever reasons over this node's own paths.
+  const scopedSnapshot = useMemo(
+    () => (snapshot ? scopeSnapshotToNode(snapshot, node) : null),
+    [snapshot, node],
+  );
   const scopeKey = `${node.id}:${repository}:${scopePath}:${pillar}`;
   const scopeKeyRef = useRef(scopeKey);
   const requestRef = useRef<AbortController | null>(null);
@@ -285,7 +291,14 @@ export function CoreAiRail({
 
   const visibleMemory = useMemo(() => {
     const search = memorySearch.trim().toLowerCase();
-    return memory.items
+    const scoped = nodePaths(node);
+    const nodeAnswers = memory.items.filter(
+      (item) => item.nodeId === node.id || (!!item.filePath && scoped.includes(item.filePath)),
+    );
+    const pool = nodeAnswers.length
+      ? nodeAnswers
+      : memory.items.filter((item) => item.repository === repository);
+    return pool
       .filter((item) => {
         if (memoryFilter === "pinned" && !item.pinned) return false;
         if (!search) return true;
@@ -297,7 +310,7 @@ export function CoreAiRail({
         (left, right) =>
           Number(right.pinned) - Number(left.pinned) || right.createdAt - left.createdAt,
       );
-  }, [memory.items, memoryFilter, memorySearch]);
+  }, [memory.items, memoryFilter, memorySearch, node, repository]);
 
   const suggestions = useMemo(
     () => [
@@ -324,10 +337,14 @@ export function CoreAiRail({
     try {
       bundle = buildCoreAiEvidence({
         node,
-        snapshot,
+        snapshot: scopedSnapshot ?? snapshot,
         ...(matchingEvidence ? { fileEvidence: matchingEvidence } : {}),
         question,
         pillar,
+        memoryTurns: memory.items
+          .filter((item) => item.nodeId === node.id)
+          .slice(-6)
+          .map((item) => ({ q: item.question, a: item.answer })),
       });
     } catch {
       setError(

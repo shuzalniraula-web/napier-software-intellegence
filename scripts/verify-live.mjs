@@ -11,7 +11,15 @@ if (!localEntry) {
   process.exit(1);
 }
 
-const required = ["AI Providers", "Before You Change", "Company shared", "Team nervous system"];
+const required = [
+  "AI Providers",
+  "Before You Change",
+  "Company shared",
+  "Team nervous system",
+  "Files in this",
+  "Decisions found",
+  "observed change",
+];
 const deadline = Date.now() + 120_000;
 let last = "";
 

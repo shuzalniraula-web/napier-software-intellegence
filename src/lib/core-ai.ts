@@ -202,6 +202,7 @@ export function buildCoreAiEvidence(args: {
   fileEvidence?: CoreAiFileEvidence | null;
   question: string;
   pillar?: CoreAiPillar;
+  memoryTurns?: { q: string; a: string }[];
 }): CoreAiEvidenceBundle {
   const snapshot = args.snapshot;
   const repository = snapshot?.repository?.full_name ?? "";
@@ -224,7 +225,7 @@ export function buildCoreAiEvidence(args: {
     snapshot,
     question: args.question,
     agents: [{ ...CORE_AGENT, pillars: [coworkPillar] }],
-    memoryTurns: [],
+    memoryTurns: args.memoryTurns ?? [],
   });
   const ref = snapshot.analysis?.ref ?? snapshot.repository?.default_branch ?? "main";
   const repositoryUrl = snapshot.repository?.html_url;

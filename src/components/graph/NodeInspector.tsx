@@ -24,6 +24,7 @@ import type { CoreAiFileEvidence, CoreAiPillar } from "@/lib/core-ai";
 import { isSafeCoworkSourcePath } from "@/lib/cowork";
 import { useCoreAiMemory } from "@/lib/core-ai-memory";
 import { buildBeforeYouActEnvelope } from "@/lib/before-you-act";
+import { nodePaths, scopeSnapshotToNode } from "@/lib/node-evidence";
 
 type TabId = "code" | "architecture" | "dependencies" | "history" | "memory";
 type Props = {
@@ -119,6 +120,12 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
   const repoName = node?.repo ?? repositorySnapshot?.repository?.full_name ?? "";
   const [owner, repo] = repoName.split("/");
   const live = Boolean(repositorySnapshot && owner && repo);
+  // All five pillars read a snapshot narrowed to this node's own analyzed
+  // paths. Repository-wide facts are never presented as local to the node.
+  const scopedSnapshot = useMemo(
+    () => (repositorySnapshot && node ? scopeSnapshotToNode(repositorySnapshot, node) : null),
+    [repositorySnapshot, node],
+  );
 
   useEffect(() => {
     let preferred: boolean | null = null;
@@ -231,6 +238,25 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
             unavailable("No file content was returned by GitHub.")
           )}
         </Card>
+        {(node.analysisRef?.paths.length ?? 0) > 1 && (
+          <Card title={`Files in this ${historyScopeLabel} (${node.analysisRef?.paths.length})`}>
+            <div className="grid gap-1 text-xs font-mono">
+              {node.analysisRef?.paths.slice(0, 40).map((path) => (
+                <button
+                  key={path}
+                  type="button"
+                  onClick={() => setSelectedPath(path)}
+                  className={cn(
+                    "truncate rounded px-2 py-1 text-left transition-colors hover:bg-secondary",
+                    path === filePath && "bg-primary/10 text-primary",
+                  )}
+                >
+                  {path}
+                </button>
+              ))}
+            </div>
+          </Card>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <Card title="Export">
             <p className="text-xs text-muted-foreground">
@@ -302,14 +328,15 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
     if (analyzed)
       return (
         <ArchitecturePanel
-          snapshot={repositorySnapshot}
+          snapshot={scopedSnapshot ?? repositorySnapshot}
           onNavigate={(path) => {
             setSelectedPath(path);
             setTab("code");
           }}
         />
       );
-    const files = repositorySnapshot.files ?? [];
+    const architectureSnapshot = scopedSnapshot ?? repositorySnapshot;
+    const files = architectureSnapshot.files ?? [];
     const folders = [
       ...new Set(files.map((file) => file.path?.split("/").slice(0, -1).join("/")).filter(Boolean)),
     ].slice(0, 80) as string[];
@@ -331,19 +358,19 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
             <div>
               Build / validation{" "}
               <strong>
-                {repositorySnapshot.validation_profile?.commands?.join(", ") || "Unavailable"}
+                {architectureSnapshot.validation_profile?.commands?.join(", ") || "Unavailable"}
               </strong>
             </div>
             <div>
               Package manager{" "}
               <strong>
-                {repositorySnapshot.validation_profile?.package_manager ?? "Unavailable"}
+                {architectureSnapshot.validation_profile?.package_manager ?? "Unavailable"}
               </strong>
             </div>
             <div>
               Key libraries{" "}
               <strong>
-                {repositorySnapshot.validation_profile?.key_libraries?.join(", ") || "Unavailable"}
+                {architectureSnapshot.validation_profile?.key_libraries?.join(", ") || "Unavailable"}
               </strong>
             </div>
             <div>
@@ -367,8 +394,7 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
               >
                 <span className="font-mono">{folder}</span>{" "}
                 <span className="text-muted-foreground">
-                  · {files.filter((file) => file.path?.startsWith(`${folder}/`)).length} files ·
-                  responsibility inferred from folder name
+                  · {files.filter((file) => file.path?.startsWith(`${folder}/`)).length} files
                 </span>
               </button>
             ))}
@@ -395,7 +421,7 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
         </Card>
         <Card title="Dependency direction">
           <div className="space-y-1 text-xs font-mono">
-            {(repositorySnapshot.dependency_graph?.edges ?? [])
+            {(architectureSnapshot.dependency_graph?.edges ?? [])
               .filter((edge) => edge.kind === "internal")
               .slice(0, 80)
               .map((edge, index) => (
@@ -403,7 +429,7 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
                   {edge.from} → {edge.to}
                 </div>
               ))}
-            {!(repositorySnapshot.dependency_graph?.edges ?? []).some(
+            {!(architectureSnapshot.dependency_graph?.edges ?? []).some(
               (edge) => edge.kind === "internal",
             ) && (
               <span className="text-muted-foreground">
@@ -420,9 +446,14 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
     if (!repositorySnapshot)
       return unavailable("Dependencies are unavailable until GitHub is connected.");
     if (analyzed && node.analysisRef)
+      // ImpactPanel seeds on this node's own paths; it needs the full import
+      // graph to trace dependents outside the node.
       return <ImpactPanel snapshot={repositorySnapshot} node={node} />;
-    if (analyzed) return unavailable("This node is not part of the analyzed source tree.");
-    const hops = dependencyHops(repositorySnapshot, filePath);
+    if (analyzed)
+      return unavailable(
+        "This node has no analyzed source paths. Connect a repository ingested with the compiler engine for impact evidence.",
+      );
+    const hops = dependencyHops(scopedSnapshot ?? repositorySnapshot, filePath);
     const directLines = new Map((evidence?.dependents ?? []).map((item) => [item.path, item.line]));
     return (
       <div className="space-y-4">
@@ -498,17 +529,31 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
     const fixes = (evidence?.commits ?? []).filter((commit) =>
       /fix|bug|patch/i.test(text(commit, "message")),
     );
+    // Count real commits per path from this node's scoped history, never the
+    // single fetched file's snapshot count reused across every path.
+    const pathChanges = new Map<string, { count: number; message: string; at: string }>();
+    for (const commit of scopedSnapshot?.history?.commits ?? []) {
+      for (const path of commit.files) {
+        const entry = pathChanges.get(path);
+        if (entry) entry.count += 1;
+        else pathChanges.set(path, { count: 1, message: commit.message, at: commit.date });
+      }
+    }
     const historyItems = [
-      ...historyScopePaths.map((path) => ({
-        path,
-        label: path === filePath ? `Selected ${historyScopeLabel}` : "Inside selected area",
-        count: legacy.length,
-        message:
-          path === filePath
-            ? selectedLegacy?.message || "GitHub-backed historical snapshots"
-            : "Changed inside the selected graph area",
-        kind: "archive" as const,
-      })),
+      ...historyScopePaths.map((path) => {
+        const change = pathChanges.get(path);
+        return {
+          path,
+          label: path === filePath ? `Selected ${historyScopeLabel}` : `Inside selected ${historyScopeLabel}`,
+          count: change?.count ?? 0,
+          message:
+            change?.message ??
+            (path === filePath && selectedLegacy?.message
+              ? selectedLegacy.message
+              : "No commit touched this path in the captured GitHub history."),
+          kind: "archive" as const,
+        };
+      }),
       ...(evidence?.coChange ?? []).slice(0, 12).map((item) => ({
         path: item.path,
         label: "Changed with it",
@@ -528,14 +573,14 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
     const riskCount = historyItems.filter(
       (item) => item.path === filePath || item.count >= 3,
     ).length;
-    const contextCommits = (repositorySnapshot?.history?.commits ?? [])
+    const contextCommits = (scopedSnapshot?.history?.commits ?? [])
       .filter(
         (commit) =>
           historyScopePaths.length === 0 ||
           commit.files.some((path) => historyScopePaths.includes(path)),
       )
       .slice(0, 40);
-    const contextPulls = (repositorySnapshot?.history?.pullRequests ?? [])
+    const contextPulls = (scopedSnapshot?.history?.pullRequests ?? [])
       .filter(
         (pull) =>
           historyScopePaths.length === 0 ||
@@ -554,6 +599,7 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
         ? visibleItems.filter((item) => item.path === filePath || item.count >= 3)
         : visibleItems;
     const age = selectedLegacy?.date ? new Date(selectedLegacy.date).getFullYear() : "—";
+    const maxChangeCount = Math.max(1, ...historyItems.map((item) => item.count));
     const openPath = repositorySnapshot?.repository?.html_url
       ? `${repositorySnapshot.repository.html_url}/blob/${selectedLegacy?.sha ?? repositorySnapshot.repository.default_branch ?? "main"}/${filePath}`
       : undefined;
@@ -574,10 +620,6 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2 text-[11px] text-muted-foreground">
-              <span className="flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-1 text-emerald-200">
-                <span className="size-1.5 rounded-full bg-emerald-300" /> AI Safety &amp; Health
-                Gate
-              </span>
               <Clock3 className="size-3.5" /> Real GitHub history · read-only
               <div className="flex rounded-lg border border-white/10 p-0.5">
                 {(
@@ -705,14 +747,14 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
         ) : (
           <section className="rounded-2xl border border-border bg-surface p-4">
             <div className="mb-3">
-              <h3 className="text-sm font-semibold">System health &amp; engineering bottlenecks</h3>
+              <h3 className="text-sm font-semibold">Change concentration in this {historyScopeLabel}</h3>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                A history-derived view of where change repeatedly creates drag.
+                Observed commit counts per path in the captured GitHub history.
               </p>
             </div>
             <div className="space-y-2">
               {focusedItems.slice(0, 12).map((item) => {
-                const drag = Math.min(96, 24 + item.count * 14);
+                const share = Math.round((item.count / maxChangeCount) * 100);
                 return (
                   <button
                     key={`bottleneck-${item.path}`}
@@ -729,10 +771,12 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
                       <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-background">
                         <span
                           className="block h-full rounded-full bg-primary transition-all group-hover:bg-primary-glow"
-                          style={{ width: `${drag}%` }}
+                          style={{ width: `${share}%` }}
                         />
                       </span>
-                      <span className="text-[10px] text-muted-foreground">Sprint drag {drag}%</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {item.count} observed change{item.count === 1 ? "" : "s"}
+                      </span>
                     </span>
                     <span className="rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-[10px] text-amber-200">
                       {item.count >= 3 ? "Coupled state" : "Observed"}
@@ -1027,11 +1071,31 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
 
   const renderMemory = () => {
     const currentRepository = repositorySnapshot?.repository?.full_name ?? repoName;
-    const saved = memory.items.filter((item) => item.repository === currentRepository);
+    const scopedPaths = nodePaths(node);
+    const nodeAnswers = memory.items.filter(
+      (item) => item.nodeId === node.id || (!!item.filePath && scopedPaths.includes(item.filePath)),
+    );
+    const saved = (nodeAnswers.length ? nodeAnswers : memory.items).filter(
+      (item) => item.repository === currentRepository,
+    );
     const why =
       node && repositorySnapshot
-        ? buildBeforeYouActEnvelope(node, repositorySnapshot, "Explain why this code exists")
+        ? buildBeforeYouActEnvelope(
+            node,
+            scopedSnapshot ?? repositorySnapshot,
+            "Explain why this code exists",
+          )
         : null;
+    const scopedHistory = scopedSnapshot?.history;
+    const decisions = (scopedHistory?.pullRequests ?? []).filter((pull) =>
+      /\badr\b|decid|decision|design|\brfc\b/i.test(pull.title),
+    );
+    const outcomes = (scopedHistory?.pullRequests ?? []).filter(
+      (pull) => pull.state === "merged" || Boolean(pull.mergedAt),
+    );
+    const failureCommits = (scopedHistory?.commits ?? []).filter((commit) =>
+      /revert|fix|bug|patch/i.test(commit.message),
+    );
     return (
       <div className="space-y-4">
         <Card title="Why this exists">
@@ -1120,24 +1184,60 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
             </p>
           )}
         </Card>
-        <Card title="Decisions found">
-          <p className="text-xs text-muted-foreground">
-            Decision extraction from README, AGENTS.md, commit messages, and PR descriptions
-            requires those file contents and sources in the current evidence response. Nykst will
-            not invent decisions.
-          </p>
+        <Card title={`Decisions found (${decisions.length})`}>
+          {decisions.length ? (
+            <div className="space-y-1.5">
+              {decisions.slice(0, 6).map((pull) => (
+                <div key={pull.number} className="border-border bg-background/60 rounded-lg border p-2.5">
+                  <p className="text-xs font-medium">{pull.title}</p>
+                  <p className="text-muted-foreground mt-1 font-mono text-[10px]">
+                    PR #{pull.number} · {pull.author} · {pull.mergedAt ?? pull.state}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-xs">
+              No decision pull requests were found in this area&apos;s captured history.
+            </p>
+          )}
         </Card>
-        <Card title="Outcomes">
-          <p className="text-xs text-muted-foreground">
-            History-derived counts are shown in the History tab. Runtime outcomes such as “held in
-            production” require deployment or observability evidence.
-          </p>
+        <Card title={`Outcomes (${outcomes.length})`}>
+          {outcomes.length ? (
+            <div className="space-y-1.5">
+              {outcomes.slice(0, 6).map((pull) => (
+                <div key={pull.number} className="border-border bg-background/60 rounded-lg border p-2.5">
+                  <p className="text-xs font-medium">{pull.title}</p>
+                  <p className="text-muted-foreground mt-1 font-mono text-[10px]">
+                    Merged {pull.mergedAt ? new Date(pull.mergedAt).toLocaleDateString() : pull.state} ·
+                    PR #{pull.number}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-xs">
+              No merged pull requests were found in this area&apos;s captured history.
+            </p>
+          )}
         </Card>
-        <Card title="Failure patterns">
-          <p className="text-xs text-muted-foreground">
-            Repeated reverts and fix-like commits are visible from the selected file’s GitHub
-            history. No evidence means no failure pattern is asserted.
-          </p>
+        <Card title={`Failure patterns (${failureCommits.length})`}>
+          {failureCommits.length ? (
+            <div className="space-y-1.5">
+              {failureCommits.slice(0, 6).map((commit) => (
+                <div key={commit.sha} className="border-border bg-background/60 rounded-lg border p-2.5">
+                  <p className="text-xs font-medium">{commit.message}</p>
+                  <p className="text-muted-foreground mt-1 font-mono text-[10px]">
+                    {commit.sha.slice(0, 7)} · {commit.author} · {commit.date}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-xs">
+              No fix or revert commits were found in this area&apos;s captured history.
+            </p>
+          )}
         </Card>
       </div>
     );
