@@ -24,6 +24,7 @@ const required = [
   "Open on GitHub",
   "Issues touching this code",
   "Real issues and pull requests",
+  "Copy work file",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";

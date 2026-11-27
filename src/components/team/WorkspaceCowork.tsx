@@ -26,6 +26,8 @@ import {
   type CoworkPillarId,
 } from "@/lib/cowork";
 import type { TeamPerspective } from "@/lib/team-perspectives";
+import { AgentWorkFile } from "@/components/graph/AgentWorkFile";
+import type { AgentWorkArtifact } from "@/lib/agent-work";
 
 type WorkspaceRepo = {
   repository_full_name: string;
@@ -34,7 +36,10 @@ type WorkspaceRepo = {
 };
 type AgentRun = {
   status: "queued" | "running" | "complete" | "error";
-  answer?: string;
+  name?: string | undefined;
+  answer?: string | undefined;
+  plainAnswer?: string | undefined;
+  work?: AgentWorkArtifact | undefined;
   error?: string;
 };
 type RunSummary = {
@@ -194,13 +199,22 @@ export function WorkspaceCowork({
               ...current,
               [event.id as string]: { status: "running" },
             }));
-          if (event.type === "agent_result" && typeof event.id === "string")
+          if (event.type === "agent_result" && typeof event.id === "string") {
+            const answer = String(event.answer ?? "");
             setAgentRuns((current) => ({
               ...current,
               [event.id as string]: event.ok
-                ? { status: "complete", answer: String(event.answer ?? "") }
+                ? {
+                    status: "complete",
+                    name: typeof event["name"] === "string" ? event["name"] : undefined,
+                    answer,
+                    plainAnswer:
+                      typeof event["plainAnswer"] === "string" ? event["plainAnswer"] : undefined,
+                    work: event["work"] as AgentWorkArtifact | undefined,
+                  }
                 : { status: "error", error: String(event.error ?? "Agent could not complete.") },
             }));
+          }
           if (event.type === "synthesis_result" && event.ok)
             setSynthesis(String(event.answer ?? ""));
           if (event.type === "source_evidence_ready")
@@ -520,15 +534,18 @@ export function WorkspaceCowork({
                         className={`size-3.5 ${result.status === "running" ? "animate-spin" : "text-muted-foreground"}`}
                       />
                     )}
-                    {profile.name}
+                    {result.name ?? profile.name}
                     <span className="ml-auto text-[10px] text-muted-foreground">
                       {result.status}
                     </span>
                   </div>
-                  {result.answer && (
+                  {(result.plainAnswer ?? result.answer) && (
                     <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
-                      {result.answer}
+                      {result.plainAnswer ?? result.answer}
                     </p>
+                  )}
+                  {result.work && result.answer && (
+                    <AgentWorkFile artifact={result.work} answer={result.answer} />
                   )}
                   {result.error && <p className="mt-2 text-xs text-destructive">{result.error}</p>}
                 </article>

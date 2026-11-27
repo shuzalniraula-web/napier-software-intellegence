@@ -31,6 +31,13 @@ import {
 } from "@/lib/ai-client";
 import { cn } from "@/lib/utils";
 import { track, trackOnce } from "@/lib/analytics";
+import { AgentWorkFile } from "./AgentWorkFile";
+import {
+  buildAgentWorkArtifact,
+  plainEnglish,
+  workFileText,
+  type AgentWorkArtifact,
+} from "@/lib/agent-work";
 
 const PROFILE_KEY = "nykst.cowork.agents.v1";
 
@@ -45,6 +52,8 @@ type AgentState = {
   name: string;
   status: "queued" | "running" | "complete" | "failed";
   answer?: string;
+  plainAnswer?: string | undefined;
+  work?: AgentWorkArtifact | undefined;
   error?: string;
 };
 type SourceRef = { path: string; sha?: string; truncated?: boolean };
@@ -251,7 +260,14 @@ export function CoworkAgents({
     let finalSynthesisError = "";
     const answers = new Map<
       string,
-      { name: string; status: "complete" | "failed"; answer?: string; error?: string }
+      {
+        name: string;
+        status: "complete" | "failed";
+        answer?: string;
+        plainAnswer?: string | undefined;
+        work?: AgentWorkArtifact | undefined;
+        error?: string;
+      }
     >();
     let finalSources: SourceRef[] = [];
     let transcriptPersisted = false;
@@ -265,9 +281,14 @@ export function CoworkAgents({
       const completed = reports.filter((report) => report.status === "complete").length;
       const transcript = [
         `Co Work · ${realRepository} · ${node.label} · ${completed}/${profiles.length} agents completed · ${outcome}`,
-        ...reports.map(
-          (report) =>
-            `\n[${report.status.toUpperCase()}] ${report.name}\n${report.answer ?? report.error ?? "No report returned."}`,
+        ...reports.map((report) =>
+          [
+            `\n[${report.status.toUpperCase()}] ${report.name}`,
+            report.plainAnswer ?? report.answer ?? report.error ?? "No report returned.",
+            report.work && report.answer ? workFileText(report.work, report.answer) : "",
+          ]
+            .filter(Boolean)
+            .join("\n"),
         ),
         ...(finalSynthesis
           ? [`\n[COORDINATOR SYNTHESIS]\n${finalSynthesis}`]
@@ -313,20 +334,32 @@ export function CoworkAgents({
         if (!res.ok) throw new Error(data.error ?? "Offline Co Work could not load evidence.");
         const pillarContexts = data.pillarContexts ?? {};
         finalSources = (data.sourcePaths ?? []).map((path) => ({ path }));
-        const reports = profiles.map((profile) => ({
-          id: profile.id,
-          name: profile.name,
-          status: "complete" as const,
-          answer: [
-            `Offline evidence report — ${profile.name}. No AI provider is connected, so this report contains only what the connected repository proves.`,
-            `Agent task: ${profile.task}`,
+        const reports = profiles.map((profile) => {
+          const answer = [
+            `${profile.name} reviewed the connected repository. No AI provider is connected, so this report contains only what the repository proves.`,
+            `Task: ${profile.task}`,
             "",
             ...profile.pillars.map((pillar) => {
               const label = COWORK_PILLARS.find((item) => item.id === pillar)?.label ?? pillar;
-              return `## ${label}\n${pillarContexts[pillar] ?? "No evidence is available for this pillar."}`;
+              return `${label}: ${pillarContexts[pillar] ?? "No evidence is available for this pillar."}`;
             }),
-          ].join("\n"),
-        }));
+          ].join("\n");
+          return {
+            id: profile.id,
+            name: profile.name,
+            status: "complete" as const,
+            answer,
+            plainAnswer: plainEnglish(answer, 1600),
+            work: buildAgentWorkArtifact({
+              agentId: profile.id,
+              agentName: profile.name,
+              pillars: profile.pillars,
+              answer,
+              pillarContexts,
+              sourcePaths: data.sourcePaths ?? [],
+            }),
+          };
+        });
         for (const report of reports) answers.set(report.id, report);
         finalSynthesis = [
           "Offline coordination complete: deterministic evidence from the connected graph snapshot.",
@@ -343,7 +376,15 @@ export function CoworkAgents({
                 ...current,
                 agents: current.agents.map((agent) => {
                   const report = reports.find((item) => item.id === agent.id);
-                  return report ? { ...agent, status: "complete", answer: report.answer } : agent;
+                  return report
+                    ? {
+                        ...agent,
+                        status: "complete",
+                        answer: report.answer,
+                        plainAnswer: report.plainAnswer,
+                        work: report.work,
+                      }
+                    : agent;
                 }),
                 sources: finalSources,
                 synthesisStatus: "complete",
@@ -412,11 +453,18 @@ export function CoworkAgents({
               });
               const answer = typeof frame.answer === "string" ? frame.answer : undefined;
               const agentError = typeof frame.error === "string" ? frame.error : undefined;
+              const agentName =
+                typeof frame["name"] === "string"
+                  ? frame["name"]
+                  : (profiles.find((profile) => profile.id === frame.id)?.name ?? "Agent");
+              const plainAnswer =
+                typeof frame["plainAnswer"] === "string" ? frame["plainAnswer"] : undefined;
+              const work = frame["work"] as AgentWorkArtifact | undefined;
               const status = frame.ok === true && answer ? "complete" : "failed";
               answers.set(frame.id, {
-                name: profiles.find((profile) => profile.id === frame.id)?.name ?? "Agent",
+                name: agentName,
                 status,
-                ...(answer ? { answer } : {}),
+                ...(answer ? { answer, plainAnswer, work } : {}),
                 ...(agentError ? { error: agentError } : {}),
               });
               setRun((current) =>
@@ -425,7 +473,12 @@ export function CoworkAgents({
                       ...current,
                       agents: current.agents.map((agent) =>
                         agent.id === frame.id
-                          ? { ...agent, status, ...(answer ? { answer } : {}), ...(agentError ? { error: agentError } : {}) }
+                          ? {
+                              ...agent,
+                              status,
+                              ...(answer ? { answer, plainAnswer, work } : {}),
+                              ...(agentError ? { error: agentError } : {}),
+                            }
                           : agent,
                       ),
                     }
@@ -522,12 +575,18 @@ export function CoworkAgents({
             });
             const answer = typeof frame.answer === "string" ? frame.answer : undefined;
             const agentError = typeof frame.error === "string" ? frame.error : undefined;
-            const name = profiles.find((profile) => profile.id === frame.id)?.name ?? "Agent";
+            const name =
+              typeof frame["name"] === "string"
+                ? frame["name"]
+                : (profiles.find((profile) => profile.id === frame.id)?.name ?? "Agent");
+            const plainAnswer =
+              typeof frame["plainAnswer"] === "string" ? frame["plainAnswer"] : undefined;
+            const work = frame["work"] as AgentWorkArtifact | undefined;
             const status = frame.ok === true && answer ? "complete" : "failed";
             answers.set(frame.id, {
               name,
               status,
-              ...(answer ? { answer } : {}),
+              ...(answer ? { answer, plainAnswer, work } : {}),
               ...(agentError ? { error: agentError } : {}),
             });
             setRun((current) =>
@@ -541,7 +600,7 @@ export function CoworkAgents({
                         ? {
                             ...agent,
                             status,
-                            ...(answer ? { answer } : {}),
+                            ...(answer ? { answer, plainAnswer, work } : {}),
                             ...(agentError ? { error: agentError } : {}),
                           }
                         : agent,
@@ -728,10 +787,13 @@ export function CoworkAgents({
                     {statusLabel(agent.status)}
                   </span>
                 </div>
-                {agent.answer && (
+                {(agent.plainAnswer ?? agent.answer) && (
                   <p className="mt-2 whitespace-pre-wrap break-words text-[11px] leading-relaxed">
-                    {agent.answer}
+                    {agent.plainAnswer ?? agent.answer}
                   </p>
+                )}
+                {agent.work && agent.answer && (
+                  <AgentWorkFile artifact={agent.work} answer={agent.answer} />
                 )}
                 {agent.error && (
                   <p className="text-destructive mt-2 text-[10px] leading-relaxed">{agent.error}</p>

@@ -18,6 +18,7 @@ import {
   economySynthesis,
   parseBatchedReports,
 } from "@/lib/cowork-batched";
+import { buildAgentWorkArtifact, plainEnglish } from "@/lib/agent-work";
 
 const encoder = new TextEncoder();
 const AGENT_SYSTEM = [
@@ -320,6 +321,16 @@ export const Route = createFileRoute("/api/ai/cowork")({
                 controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
             };
             const run = async () => {
+              const workFor = (agent: (typeof input.agents)[number], answer: string) =>
+                buildAgentWorkArtifact({
+                  agentId: agent.id,
+                  agentName: agent.name,
+                  pillars: agent.pillars,
+                  answer,
+                  pillarContexts,
+                  sourcePaths: context.sourcePaths,
+                  unavailable: [],
+                });
               try {
                 send({
                   type: "run_started",
@@ -396,8 +407,11 @@ export const Route = createFileRoute("/api/ai/cowork")({
                         send({
                           type: "agent_result",
                           id: agent.id,
+                          name: agent.name,
                           ok: true,
                           answer: text,
+                          plainAnswer: plainEnglish(text),
+                          work: workFor(agent, text),
                           provider: personalKey.provider,
                         });
                         reports.push({ id: agent.id, name: agent.name, ok: true, answer: text });
@@ -446,8 +460,11 @@ export const Route = createFileRoute("/api/ai/cowork")({
                     send({
                       type: "agent_result",
                       id: agent.id,
+                      name: agent.name,
                       ok: true,
                       answer,
+                      plainAnswer: plainEnglish(answer),
+                      work: workFor(agent, answer),
                       provider: personalKey.provider,
                     });
                     reports.push({ id: agent.id, name: agent.name, ok: true, answer });

@@ -11,6 +11,12 @@ import {
   validateTeamCoworkRequest,
 } from "@/lib/cowork";
 import { batchedPrompt, economySynthesis, parseBatchedReports } from "@/lib/cowork-batched";
+import {
+  buildAgentWorkArtifact,
+  plainEnglish,
+  workFileText,
+  type AgentWorkArtifact,
+} from "@/lib/agent-work";
 import { loadWorkspaceSignals } from "@/lib/workspace-signals.server";
 import {
   assertSameOrigin,
@@ -38,7 +44,15 @@ const SYNTHESIS_SYSTEM = [
 const REPO_NAME = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 
 type ContextRow = Awaited<ReturnType<typeof loadWorkspaceContext>>[number];
-type AgentReport = { id: string; name: string; ok: boolean; answer?: string; error?: string };
+type AgentReport = {
+  id: string;
+  name: string;
+  ok: boolean;
+  answer?: string;
+  error?: string;
+  plainAnswer?: string;
+  work?: AgentWorkArtifact;
+};
 
 function object(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -488,7 +502,6 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                     })),
                   });
 
-                  const results = reports.slice();
                   const batched = economy && input.agents.length >= 2;
                   if (batched) {
                     // ONE call for the whole team roster; shared evidence is paid once.
@@ -514,7 +527,23 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                       for (const agent of input.agents) {
                         const answer = parsed.get(agent.id);
                         if (answer) {
-                          const report: AgentReport = { id: agent.id, name: agent.name, ok: true, answer };
+                          const report: AgentReport = {
+                            id: agent.id,
+                            name: agent.name,
+                            ok: true,
+                            answer,
+                            plainAnswer: plainEnglish(answer),
+                            work: buildAgentWorkArtifact({
+                              agentId: agent.id,
+                              agentName: agent.name,
+                              pillars: agent.pillars,
+                              answer,
+                              pillarContexts: sharedPillars,
+                              sourcePaths: sourceEvidence.map(
+                                (file) => `${file.repository}:${file.path}`,
+                              ),
+                            }),
+                          };
                           reports.push(report);
                           send({ type: "agent_result", ...report, provider: key.provider });
                         } else {
@@ -581,6 +610,17 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                           name: agent.name,
                           ok: true,
                           answer,
+                          plainAnswer: plainEnglish(answer),
+                          work: buildAgentWorkArtifact({
+                            agentId: agent.id,
+                            agentName: agent.name,
+                            pillars: agent.pillars,
+                            answer,
+                            pillarContexts,
+                            sourcePaths: sourceEvidence.map(
+                              (file) => `${file.repository}:${file.path}`,
+                            ),
+                          }),
                         };
                         reports.push(report);
                         send({ type: "agent_result", ...report, provider: key.provider });
@@ -602,7 +642,7 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                       }
                     },
                   );
-                  const successfulDeep = results.filter(
+                  const successfulDeep = reports.filter(
                     (item): item is typeof item & { answer: string } =>
                       item.ok && Boolean(item.answer),
                   );
@@ -650,16 +690,21 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                     });
                   }
                   }
-                  const successful = results.filter(
+                  const successful = reports.filter(
                     (item): item is typeof item & { answer: string } =>
                       item.ok && Boolean(item.answer),
                   );
                   const reportText = [
                     `## Role perspective\n${perspective.name}: ${perspective.coWorkFocus}`,
                     `## Task\n${input.question}`,
-                    ...results.map(
-                      (item) =>
-                        `## ${item.name}\n${item.ok ? string(item.answer).slice(0, 7000) : item.error}`,
+                    ...reports.map((item) =>
+                      [
+                        `## ${item.name}`,
+                        item.ok ? string(item.answer).slice(0, 7000) : item.error,
+                        item.work ? workFileText(item.work, string(item.answer)) : "",
+                      ]
+                        .filter(Boolean)
+                        .join("\n"),
                     ),
                     synthesis ? `## Team summary\n${synthesis.slice(0, 7000)}` : "",
                   ]
@@ -667,7 +712,7 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                     .join("\n\n")
                     .slice(0, 49_000);
                   const status = signal.aborted
-                    ? results.some((item) => item.ok)
+                    ? reports.some((item) => item.ok)
                       ? "partial"
                       : "cancelled"
                     : successful.length === input.agents.length
