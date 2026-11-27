@@ -1,7 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { calibrateRisk } from "@/lib/calibrated-risk";
-import { joinOutcomes, type OutcomeProps, type PredictionProps } from "@/lib/consequence-ledger";
+import {
+  joinOutcomes,
+  outcomeBreak,
+  type OutcomeProps,
+  type PredictionProps,
+} from "@/lib/consequence-ledger";
 import { json } from "@/lib/integrations/github";
 import { computePartHealth, type HealthSignal } from "@/lib/part-health";
 import {
@@ -105,11 +110,27 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/phase2")
           const outcomes = scopedEvents
             .filter((row) => row.event === "change_outcome")
             .map((row) => ({ at: row.created_at, props: object(row.props) as unknown as OutcomeProps }));
-          const risk = calibrateRisk(joinOutcomes(predictions, outcomes), healthSignals);
+          const joined = joinOutcomes(predictions, outcomes);
+          const risk = calibrateRisk(joined, healthSignals);
+          const learning = {
+            predictions: predictions.length,
+            outcomes: outcomes.length,
+            resolved: joined.filter((entry) => outcomeBreak(entry.outcome) !== null).length,
+            caught: joined.filter(
+              (entry) =>
+                (entry.prediction.verdict === "risk" || entry.prediction.verdict === "breaking") &&
+                outcomeBreak(entry.outcome) === true,
+            ).length,
+            lastOutcomeAt: outcomes.reduce(
+              (latest, outcome) => (outcome.at > latest ? outcome.at : latest),
+              "",
+            ) || null,
+          };
 
           return json({
             health,
             risk,
+            learning,
             repositories: [...repositories],
             signalSource,
             generatedAt: new Date().toISOString(),

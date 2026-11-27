@@ -101,12 +101,20 @@ function ArtifactDetail({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+  const [guard, setGuard] = useState<{
+    verdict: string;
+    score: number;
+    deployable: boolean;
+    reasons: string[];
+    limits: string[];
+  } | null>(null);
 
   useEffect(() => {
     setCode(artifact?.code[0] ?? "");
     setTargetPath(artifact?.targetPath ?? "");
     setSaved(false);
     setError("");
+    setGuard(null);
   }, [artifact]);
 
   const copy = async (value: string, key: string) => {
@@ -126,7 +134,7 @@ function ArtifactDetail({
     setError("");
     try {
       const response = await fetch(
-        `/api/team/workspaces/${encodeURIComponent(teamWorkspaceId)}/drafts/from-artifact`,
+        `/api/team/workspaces/${encodeURIComponent(teamWorkspaceId)}/drafts/act`,
         {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -138,8 +146,23 @@ function ArtifactDetail({
           }),
         },
       );
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(data.error ?? "Could not save this artifact.");
+      const data = (await response.json()) as {
+        error?: string;
+        blocked?: boolean;
+        review?: {
+          verdict: string;
+          score: number;
+          deployable: boolean;
+          reasons: string[];
+          limits: string[];
+        };
+      };
+      if (!response.ok) throw new Error(data.error ?? "Could not act on this artifact.");
+      if (data.review) setGuard(data.review);
+      if (data.blocked) {
+        setError("Blocked by the safety guard. Fix the issues below before saving.");
+        return;
+      }
       setSaved(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save this artifact.");
@@ -244,6 +267,24 @@ function ArtifactDetail({
             {saved && <span className="text-emerald-500 text-[10px]">Open the Coding tab to review it.</span>}
             {error && <span className="text-destructive text-[10px]">{error}</span>}
           </div>
+          {guard && (
+            <div
+              className={`rounded-lg border p-2.5 text-[10px] leading-relaxed ${
+                guard.deployable
+                  ? "border-primary/25 bg-primary/5 text-muted-foreground"
+                  : "border-destructive/30 bg-destructive/5 text-destructive"
+              }`}
+            >
+              <p>
+                <strong className="uppercase">{guard.verdict}</strong> · guard score {guard.score}/100
+                {guard.deployable ? " · saved for review" : " · blocked"}
+              </p>
+              {guard.reasons.slice(0, 2).map((reason, index) => (
+                <p key={index} className="mt-1">• {reason}</p>
+              ))}
+              <p className="text-muted-foreground mt-1">CI is authoritative. Nykst never claims a test or deploy ran.</p>
+            </div>
+          )}
         </div>
       )}
 

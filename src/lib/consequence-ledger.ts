@@ -7,6 +7,8 @@ export type PredictionProps = {
   score?: number;
   teamRepos?: number;
   reasons?: string[];
+  /** Stable artifact/draft/PR reference used to resolve the right outcome. */
+  ref?: string;
 };
 
 export type OutcomeProps = {
@@ -15,6 +17,7 @@ export type OutcomeProps = {
   severity?: string;
   summary?: string;
   deliveryId?: string;
+  ref?: string;
 };
 
 export type LedgerEntry = {
@@ -37,7 +40,7 @@ export function outcomeBreak(outcome: OutcomeProps | null): boolean | null {
   return null;
 }
 
-/** Joins predictions to the first matching outcome inside a time window. */
+/** Joins predictions to the closest matching outcome inside a time window. */
 export function joinOutcomes(
   predictions: Array<{ at: string; props: PredictionProps }>,
   outcomes: Array<{ at: string; props: OutcomeProps }>,
@@ -45,7 +48,7 @@ export function joinOutcomes(
 ): LedgerEntry[] {
   return predictions.map((prediction) => {
     const start = Date.parse(prediction.at);
-    const match = outcomes.find((outcome) => {
+    const candidates = outcomes.filter((outcome) => {
       const time = Date.parse(outcome.at) - start;
       return (
         time >= 0 &&
@@ -53,6 +56,20 @@ export function joinOutcomes(
         outcome.props.repository === prediction.props.repository
       );
     });
+    const sameRef = candidates.filter(
+      (outcome) =>
+        Boolean(prediction.props.ref) &&
+        outcome.props.ref === prediction.props.ref,
+    );
+    const pool = sameRef.length ? sameRef : candidates;
+    const match = pool.reduce<(typeof pool)[number] | undefined>(
+      (best, outcome) =>
+        !best ||
+        Math.abs(Date.parse(outcome.at) - start) < Math.abs(Date.parse(best.at) - start)
+          ? outcome
+          : best,
+      undefined,
+    );
     return { at: prediction.at, prediction: prediction.props, outcome: match?.props ?? null };
   });
 }

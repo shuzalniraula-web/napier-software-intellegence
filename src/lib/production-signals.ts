@@ -63,6 +63,29 @@ function summarize(event: string, payload: Record<string, unknown>) {
   return `GitHub delivered a ${event} event for ${repository}.`;
 }
 
+/** CI conclusions are the authoritative outcome signal for a change. */
+function ciOutcome(event: string, payload: Record<string, unknown>) {
+  const repository = repositoryName(payload) ?? "the repository";
+  if (event === "workflow_run" || event === "check_run") {
+    const run = asObject(event === "workflow_run" ? payload["workflow_run"] : payload["check_run"]);
+    const conclusion = text(run["conclusion"] ?? run["status"], "").toLowerCase();
+    const name = text(run["name"], event.replace(/_/g, " "));
+    if (/(fail|error|timed_out|cancelled)/.test(conclusion))
+      return { severity: "error" as const, summary: `${name} failed (${conclusion}) in ${repository}.` };
+    if (/(success|passed|completed)/.test(conclusion))
+      return { severity: "info" as const, summary: `${name} passed in ${repository}.` };
+  }
+  if (event === "deployment_status") {
+    const status = asObject(payload["deployment_status"]);
+    const state = text(status["state"], "").toLowerCase();
+    if (/(fail|error)/.test(state))
+      return { severity: "error" as const, summary: `Deployment failed (${state}) in ${repository}.` };
+    if (/(success|active)/.test(state))
+      return { severity: "info" as const, summary: `Deployment succeeded in ${repository}.` };
+  }
+  return null;
+}
+
 export function normalizeGithubWebhook(
   event: string | null,
   deliveryId: string | null,
@@ -75,11 +98,14 @@ export function normalizeGithubWebhook(
   );
   const repository = repositoryName(payload);
   const title = `${eventName.replace(/_/g, " ")} signal${repository ? ` · ${repository}` : ""}`;
-  const summary = summarize(eventName, payload);
+  const outcome = ciOutcome(eventName, payload);
+  const summary = outcome?.summary ?? summarize(eventName, payload);
   const fingerprint = createHash("sha256")
     .update(`${eventName}|${repository ?? ""}|${summary}`)
     .digest("hex");
-  const severity = eventName === "issues" || eventName === "pull_request" ? "warning" : "info";
+  const severity =
+    outcome?.severity ??
+    (eventName === "issues" || eventName === "pull_request" ? "warning" : "info");
   return {
     source: "github",
     event_type: eventName,

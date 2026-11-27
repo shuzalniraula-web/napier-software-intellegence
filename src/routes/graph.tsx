@@ -855,6 +855,7 @@ function GraphPage() {
         {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
         {...(dossierHealth ? { health: dossierHealth } : {})}
         {...(dossierCalibration ? { calibration: dossierCalibration } : {})}
+        {...(phase2?.learning ? { learning: phase2.learning } : {})}
       />
       <ConnectAiTools open={aiToolsOpen} onClose={() => setAiToolsOpen(false)} />
       <ConnectorsPanel

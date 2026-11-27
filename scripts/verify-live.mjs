@@ -33,6 +33,8 @@ const required = [
   "Map a repository",
   "Live state",
   "Live health",
+  "Learning loop",
+  "Blocked by the safety guard",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";

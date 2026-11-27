@@ -37,6 +37,13 @@ type Props = {
   repositorySnapshot?: RepositorySnapshot;
   health?: PartHealth | null;
   calibration?: CalibratedArea | null;
+  learning?: {
+    predictions: number;
+    outcomes: number;
+    resolved: number;
+    caught: number;
+    lastOutcomeAt: string | null;
+  } | null;
 };
 type Evidence = CoreAiFileEvidence;
 
@@ -92,7 +99,15 @@ function dependencyHops(snapshot: RepositorySnapshot, target: string) {
   return grouped;
 }
 
-export function NodeInspector({ node, open, onClose, repositorySnapshot, health, calibration }: Props) {
+export function NodeInspector({
+  node,
+  open,
+  onClose,
+  repositorySnapshot,
+  health,
+  calibration,
+  learning,
+}: Props) {
   const [tab, setTab] = useState<TabId>("code");
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [loadingEvidence, setLoadingEvidence] = useState(false);
@@ -1383,6 +1398,12 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot, health,
                     </span>
                   )}
                 </div>
+                {learning && (
+                  <p className="text-muted-foreground text-[10px]">
+                    Learning loop: {learning.predictions} predictions · {learning.outcomes} outcomes ·{" "}
+                    {learning.resolved} resolved · {learning.caught} risks caught
+                  </p>
+                )}
                 {calibration && (
                   <p className="text-muted-foreground text-[10px]">
                     Outcomes do not carry a code path, so accuracy is matched to the prediction&apos;s

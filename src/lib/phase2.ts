@@ -6,4 +6,11 @@ export type Phase2Snapshot = {
   risk: CalibratedRisk;
   repositories: string[];
   generatedAt: string;
+  learning: {
+    predictions: number;
+    outcomes: number;
+    resolved: number;
+    caught: number;
+    lastOutcomeAt: string | null;
+  };
 };
