@@ -2,6 +2,7 @@ import type { GraphNode } from "@/lib/graph-data";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import { impactBriefing } from "@/lib/analysis/context";
 import { historyFor } from "@/lib/analysis/impact";
+import { buildNodeMemory } from "@/lib/node-memory";
 import { isSafeCoworkSourcePath, type CoworkAgentProfile, type CoworkPillarId } from "./cowork";
 
 export type CoworkContextResult = {
@@ -266,11 +267,36 @@ export function buildCoworkContext(args: {
         limitation: "Path-filtered repository history is not present in this ingestion.",
       };
 
+  const institutional = buildNodeMemory({
+    node,
+    snapshot,
+    answers: memoryTurns.map((turn) => ({
+      question: turn.q,
+      createdAt: Date.now(),
+      pillar: "memory",
+    })),
+  });
   const memory = {
     prior_cowork_turns: memoryTurns.slice(-6).map((turn) => ({
       question: turn.q.slice(0, 600),
       answer: turn.a.slice(0, 1200),
     })),
+    institutional_memory: {
+      depth: institutional.depth,
+      evidence_depth: institutional.score,
+      counts: institutional.counts,
+      people: institutional.people,
+      timeline: institutional.entries.map((entry) => ({
+        kind: entry.kind,
+        title: entry.title,
+        detail: entry.detail,
+        actor: entry.actor,
+        at: entry.at,
+        url: entry.url,
+        strength: entry.strength,
+      })),
+      note: "Institutional memory is derived only from connected repository evidence and prior grounded answers.",
+    },
     repository_memory_paths: (snapshot.files ?? [])
       .map((file) => file.path)
       .filter((path): path is string => Boolean(path && DOC_PATH.test(path)))

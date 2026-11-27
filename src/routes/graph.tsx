@@ -9,6 +9,7 @@ import { ConnectorsPanel } from "@/components/graph/ConnectorsPanel";
 import { OnboardingTour } from "@/components/graph/OnboardingTour";
 import { ApiSettingsListener } from "@/components/graph/ApiSettings";
 import { FirstRunGuide } from "@/components/graph/FirstRunGuide";
+import { RepoIntentBrief } from "@/components/graph/RepoIntentBrief";
 import { TreePanel } from "@/components/graph/TreePanel";
 import { canView, useRole } from "@/lib/access";
 import { childKindLabel, childrenOf, getOrg, kindLabel, type GraphNode } from "@/lib/graph-data";
@@ -519,6 +520,14 @@ function GraphPage() {
             {teamSnapshots.length} team repo(s) in every review
           </span>
         </div>
+      )}
+
+      {snapshot && (
+        <RepoIntentBrief
+          repository={snapshot.repository_full_name}
+          snapshot={snapshot.payload}
+          teamRole={teams[0]?.role}
+        />
       )}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">

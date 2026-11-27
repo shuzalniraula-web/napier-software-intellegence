@@ -25,6 +25,7 @@ import { isSafeCoworkSourcePath } from "@/lib/cowork";
 import { useCoreAiMemory } from "@/lib/core-ai-memory";
 import { buildBeforeYouActEnvelope } from "@/lib/before-you-act";
 import { nodePaths, scopeSnapshotToNode } from "@/lib/node-evidence";
+import { buildNodeMemory } from "@/lib/node-memory";
 
 type TabId = "code" | "architecture" | "dependencies" | "history" | "memory";
 type Props = {
@@ -1086,18 +1087,98 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
             "Explain why this code exists",
           )
         : null;
-    const scopedHistory = scopedSnapshot?.history;
-    const decisions = (scopedHistory?.pullRequests ?? []).filter((pull) =>
-      /\badr\b|decid|decision|design|\brfc\b/i.test(pull.title),
-    );
-    const outcomes = (scopedHistory?.pullRequests ?? []).filter(
-      (pull) => pull.state === "merged" || Boolean(pull.mergedAt),
-    );
-    const failureCommits = (scopedHistory?.commits ?? []).filter((commit) =>
-      /revert|fix|bug|patch/i.test(commit.message),
-    );
+    const institutional = buildNodeMemory({
+      node,
+      snapshot: repositorySnapshot ?? null,
+      answers: saved.map((item) => ({
+        question: item.question,
+        createdAt: item.createdAt,
+        pillar: item.pillar,
+      })),
+    });
     return (
       <div className="space-y-4">
+        <Card title="Institutional memory">
+          <div className="flex flex-wrap items-center gap-2 text-[10px]">
+            <span className="text-primary font-mono font-semibold uppercase">
+              {institutional.depth}
+            </span>
+            <span className="text-muted-foreground">
+              · {institutional.score}/100 evidence depth
+            </span>
+            {node.owners.length > 0 && (
+              <span className="text-muted-foreground">· owners: {node.owners.join(", ")}</span>
+            )}
+          </div>
+          <div className="h-1 overflow-hidden rounded-full bg-background">
+            <div
+              className="bg-primary h-full rounded-full"
+              style={{ width: `${institutional.score}%` }}
+            />
+          </div>
+          <div className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px]">
+            <span>{institutional.counts.commits} commits</span>
+            <span>{institutional.counts.pullRequests} PRs</span>
+            <span>{institutional.counts.issues} issues</span>
+            <span>{institutional.counts.decisions} decisions</span>
+            <span>{institutional.counts.reverts} reverts</span>
+            <span>{institutional.counts.fixes} fixes</span>
+            <span>{institutional.counts.days} days of history</span>
+          </div>
+          {institutional.people.length > 0 && (
+            <div className="border-border flex flex-wrap gap-x-3 gap-y-1 border-t pt-2 text-[10px]">
+              <span className="text-muted-foreground">Shaped by</span>
+              {institutional.people.map((person) => (
+                <span key={person.actor} className="font-mono">
+                  {person.actor} <span className="text-muted-foreground">×{person.count}</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </Card>
+        <Card title="Evidence timeline">
+          {institutional.entries.length ? (
+            <ol className="space-y-1.5">
+              {institutional.entries.map((entry) => {
+                const body = (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2 text-[10px]">
+                      <span className="text-primary font-mono uppercase">{entry.kind}</span>
+                      {entry.actor && <span className="text-muted-foreground">@{entry.actor}</span>}
+                      {entry.at > "1990" && (
+                        <span className="text-muted-foreground ml-auto">{entry.at.slice(0, 10)}</span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs font-medium">{entry.title}</p>
+                    <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">
+                      {entry.detail}
+                    </p>
+                  </>
+                );
+                return (
+                  <li key={entry.id} className="border-border bg-background/60 rounded-lg border p-2.5">
+                    {entry.url ? (
+                      <a
+                        href={entry.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block transition-colors hover:text-primary"
+                      >
+                        {body}
+                      </a>
+                    ) : (
+                      body
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p className="text-muted-foreground text-xs">
+              No repository history was captured for this area.
+            </p>
+          )}
+        </Card>
         <Card title="Why this exists">
           {why ? (
             <div className="space-y-3">
@@ -1140,10 +1221,9 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
             </p>
           )}
         </Card>
-        <Card title="Ask Nykst">
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Ask from exact source, compiler analysis, impact, and history. Every answer is saved in
-            the AI memory rail with the evidence it used.
+        <Card title="Answers with evidence">
+          <p className="text-muted-foreground text-xs leading-relaxed">
+            Every answer stays here with the source, commit, decision and impact that supported it.
           </p>
           <button
             type="button"
@@ -1152,8 +1232,6 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
           >
             <Sparkles className="size-3.5" /> Ask Nykst
           </button>
-        </Card>
-        <Card title="Saved repository memory">
           {!memory.ready ? (
             <p className="text-xs text-muted-foreground">Loading saved answers…</p>
           ) : saved.length ? (
@@ -1181,61 +1259,6 @@ export function NodeInspector({ node, open, onClose, repositorySnapshot }: Props
             <p className="text-xs leading-relaxed text-muted-foreground">
               No evidence-backed answers have been saved for this repository yet. Ask Nykst to start
               a persistent, repository-scoped memory.
-            </p>
-          )}
-        </Card>
-        <Card title={`Decisions found (${decisions.length})`}>
-          {decisions.length ? (
-            <div className="space-y-1.5">
-              {decisions.slice(0, 6).map((pull) => (
-                <div key={pull.number} className="border-border bg-background/60 rounded-lg border p-2.5">
-                  <p className="text-xs font-medium">{pull.title}</p>
-                  <p className="text-muted-foreground mt-1 font-mono text-[10px]">
-                    PR #{pull.number} · {pull.author} · {pull.mergedAt ?? pull.state}
-                  </p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-muted-foreground text-xs">
-              No decision pull requests were found in this area&apos;s captured history.
-            </p>
-          )}
-        </Card>
-        <Card title={`Outcomes (${outcomes.length})`}>
-          {outcomes.length ? (
-            <div className="space-y-1.5">
-              {outcomes.slice(0, 6).map((pull) => (
-                <div key={pull.number} className="border-border bg-background/60 rounded-lg border p-2.5">
-                  <p className="text-xs font-medium">{pull.title}</p>
-                  <p className="text-muted-foreground mt-1 font-mono text-[10px]">
-                    Merged {pull.mergedAt ? new Date(pull.mergedAt).toLocaleDateString() : pull.state} ·
-                    PR #{pull.number}
-                  </p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-muted-foreground text-xs">
-              No merged pull requests were found in this area&apos;s captured history.
-            </p>
-          )}
-        </Card>
-        <Card title={`Failure patterns (${failureCommits.length})`}>
-          {failureCommits.length ? (
-            <div className="space-y-1.5">
-              {failureCommits.slice(0, 6).map((commit) => (
-                <div key={commit.sha} className="border-border bg-background/60 rounded-lg border p-2.5">
-                  <p className="text-xs font-medium">{commit.message}</p>
-                  <p className="text-muted-foreground mt-1 font-mono text-[10px]">
-                    {commit.sha.slice(0, 7)} · {commit.author} · {commit.date}
-                  </p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-muted-foreground text-xs">
-              No fix or revert commits were found in this area&apos;s captured history.
             </p>
           )}
         </Card>

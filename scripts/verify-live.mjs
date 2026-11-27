@@ -17,10 +17,11 @@ const required = [
   "Company shared",
   "Team nervous system",
   "Files in this",
-  "Decisions found",
   "observed change",
   "One question, one cited answer",
   "Your briefing",
+  "Institutional memory",
+  "Evidence timeline",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";
