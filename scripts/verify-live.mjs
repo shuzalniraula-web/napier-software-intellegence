@@ -20,6 +20,7 @@ const required = [
   "Decisions found",
   "observed change",
   "One question, one cited answer",
+  "Your briefing",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";
