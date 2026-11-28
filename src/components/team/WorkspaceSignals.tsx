@@ -301,7 +301,7 @@ export function WorkspaceSignals({
             Knowledge gaps
           </p>
           <p className="text-muted-foreground mt-1 text-[10px]">
-            Asked repeatedly, but no decision or saved answer covers it yet.
+            Asked repeatedly with no saved answer. A proposed decision is saved automatically — answer once to close it.
           </p>
           <div className="mt-2 space-y-1.5">
             {gaps.slice(0, 3).map((gap) => (

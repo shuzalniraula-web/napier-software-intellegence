@@ -39,6 +39,9 @@ const required = [
   "Minimum guard score",
   "Knowledge gaps",
   "nykst_latest_artifact",
+  "Comment on PR",
+  "Post to Slack",
+  "proposed decision is saved",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";

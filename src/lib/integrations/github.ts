@@ -823,6 +823,21 @@ export function requireGithubToken(request: Request) {
     });
   return token;
 }
+/** Posts a guarded artifact summary as a PR/issue comment. */
+export async function githubCreateComment(
+  token: string,
+  owner: string,
+  repo: string,
+  number: number,
+  body: string,
+) {
+  return githubFetch<{ html_url: string; id: number }>(
+    token,
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${number}/comments`,
+    { method: "POST", body: JSON.stringify({ body: body.slice(0, 60_000) }) },
+  );
+}
+
 export function json(data: unknown, init?: ResponseInit) {
   return new Response(JSON.stringify(data), {
     ...init,

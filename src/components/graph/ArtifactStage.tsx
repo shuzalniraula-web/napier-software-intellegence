@@ -108,6 +108,10 @@ function ArtifactDetail({
     reasons: string[];
     limits: string[];
   } | null>(null);
+  const [draftId, setDraftId] = useState("");
+  const [prNumber, setPrNumber] = useState("");
+  const [delivered, setDelivered] = useState("");
+  const [delivering, setDelivering] = useState(false);
 
   useEffect(() => {
     setCode(artifact?.code[0] ?? "");
@@ -115,6 +119,8 @@ function ArtifactDetail({
     setSaved(false);
     setError("");
     setGuard(null);
+    setDraftId("");
+    setDelivered("");
   }, [artifact]);
 
   const copy = async (value: string, key: string) => {
@@ -149,6 +155,7 @@ function ArtifactDetail({
       const data = (await response.json()) as {
         error?: string;
         blocked?: boolean;
+        draft?: { id: string };
         review?: {
           verdict: string;
           score: number;
@@ -163,11 +170,51 @@ function ArtifactDetail({
         setError("Blocked by the safety guard. Fix the issues below before saving.");
         return;
       }
+      if (data.draft?.id) setDraftId(data.draft.id);
       setSaved(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save this artifact.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const deliver = async (mode: "pr" | "slack") => {
+    if (!teamWorkspaceId || !draftId) return;
+    setDelivering(true);
+    setError("");
+    setDelivered("");
+    try {
+      const response = await fetch(
+        `/api/team/workspaces/${encodeURIComponent(teamWorkspaceId)}/deliveries`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            draftId,
+            ...(mode === "pr" ? { pullNumber: Number(prNumber) } : { slack: true }),
+          }),
+        },
+      );
+      const data = (await response.json()) as {
+        error?: string;
+        prCommented?: boolean;
+        slackPosted?: boolean;
+      };
+      if (!response.ok) throw new Error(data.error ?? "Could not deliver this artifact.");
+      setDelivered(
+        mode === "pr"
+          ? data.prCommented
+            ? "Commented on PR"
+            : "Enter a valid PR number"
+          : data.slackPosted
+            ? "Posted to Slack"
+            : "Slack is not connected",
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not deliver this artifact.");
+    } finally {
+      setDelivering(false);
     }
   };
 
@@ -283,6 +330,34 @@ function ArtifactDetail({
                 <p key={index} className="mt-1">• {reason}</p>
               ))}
               <p className="text-muted-foreground mt-1">CI is authoritative. Nykst never claims a test or deploy ran.</p>
+            </div>
+          )}
+          {saved && draftId && teamWorkspaceId && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-2.5">
+              <input
+                value={prNumber}
+                onChange={(event) => setPrNumber(event.target.value.replace(/\D/g, ""))}
+                placeholder="PR number"
+                aria-label="Pull request number"
+                className="border-border bg-background w-24 rounded-lg border px-2 py-1 font-mono text-[10px] outline-none focus:border-primary"
+              />
+              <button
+                type="button"
+                onClick={() => void deliver("pr")}
+                disabled={delivering || !prNumber}
+                className="border-border bg-background/60 rounded-lg border px-2.5 py-1.5 text-[10px] disabled:opacity-50"
+              >
+                Comment on PR
+              </button>
+              <button
+                type="button"
+                onClick={() => void deliver("slack")}
+                disabled={delivering}
+                className="border-border bg-background/60 rounded-lg border px-2.5 py-1.5 text-[10px] disabled:opacity-50"
+              >
+                Post to Slack
+              </button>
+              {delivered && <span className="text-primary text-[10px]">{delivered}</span>}
             </div>
           )}
         </div>
