@@ -16,10 +16,10 @@ type Repository = {
   owner: { login: string };
 };
 
-type Props = { connected: boolean; onConnect: () => void };
+type Props = { connected: boolean; checking?: boolean; onConnect: () => void };
 const PERSONAL = "__personal__";
 
-export function GithubConnectPanel({ connected, onConnect }: Props) {
+export function GithubConnectPanel({ connected, checking = false, onConnect }: Props) {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [repositories, setRepositories] = useState<Repository[]>([]);
   const [allRepositories, setAllRepositories] = useState<Repository[]>([]);
@@ -171,6 +171,11 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
       window.location.assign("/");
     }
   }
+
+  if (!connected && checking)
+    return (
+      <p className="text-muted-foreground mt-6 text-xs">Checking your GitHub connection…</p>
+    );
 
   if (!connected)
     return (

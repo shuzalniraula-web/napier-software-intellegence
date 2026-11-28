@@ -38,6 +38,7 @@ export const Route = createFileRoute("/")({
 function Landing() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [githubConnected, setGithubConnected] = useState(false);
+  const [checkingGithub, setCheckingGithub] = useState(true);
   const [githubNotice, setGithubNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -74,12 +75,13 @@ function Landing() {
         }
       })
       .catch(() => {
-        if (active) {
-            if (githubConnectedLocally())
-            setGithubNotice(
-              "We couldn't verify GitHub right now. Your saved repositories are still here.",
-            );
-        }
+        if (active && githubConnectedLocally())
+          setGithubNotice(
+            "We couldn't verify GitHub right now. Your saved repositories are still here.",
+          );
+      })
+      .finally(() => {
+        if (active) setCheckingGithub(false);
       });
     return () => {
       active = false;
@@ -203,7 +205,11 @@ function Landing() {
             </p>
           )}
 
-          <GithubConnectPanel connected={githubConnected} onConnect={connect} />
+          <GithubConnectPanel
+            connected={githubConnected}
+            checking={checkingGithub}
+            onConnect={connect}
+          />
           <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="text-muted-foreground text-xs">
               Just looking? See a living system in action — no GitHub needed.

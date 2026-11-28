@@ -49,6 +49,7 @@ const required = [
   "semanticSources",
   "Company signal",
   "EEV evaluation",
+  "Checking your GitHub connection",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";
