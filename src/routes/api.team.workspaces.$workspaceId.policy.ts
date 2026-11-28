@@ -8,6 +8,7 @@ import {
   requireWorkspaceMember,
 } from "@/lib/team-workspaces.server";
 import { DEFAULT_POLICY, type WorkspacePolicy } from "@/lib/workspace-policy";
+import { appendDecision } from "@/lib/decision-ledger.server";
 import { loadWorkspacePolicy, saveWorkspacePolicy } from "@/lib/workspace-policy.server";
 
 export const Route = createFileRoute("/api/team/workspaces/$workspaceId/policy")({
@@ -50,6 +51,22 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/policy")
             updatedBy: identity.login,
           };
           await saveWorkspacePolicy(params.workspaceId, policy, identity.login);
+          try {
+            await appendDecision({
+              workspaceId: params.workspaceId,
+              actor: identity.login,
+              eventType: "policy_saved",
+              subject: "workspace-policy",
+              payload: {
+                maxRiskScore: policy.maxRiskScore,
+                requireReviewForHighBlast: policy.requireReviewForHighBlast,
+                protectedPaths: policy.protectedPaths.length,
+                ownerOverrides: Object.keys(policy.ownerOverrides).length,
+              },
+            });
+          } catch {
+            // Ledger migration is optional; never block a policy save.
+          }
           return json({ policy: await loadWorkspacePolicy(params.workspaceId) });
         } catch (error) {
           return apiError(error);

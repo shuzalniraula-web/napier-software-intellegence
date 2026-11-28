@@ -42,6 +42,9 @@ const required = [
   "Comment on PR",
   "Post to Slack",
   "proposed decision is saved",
+  "Company graph",
+  "Decision ledger",
+  "Hash chain verified",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";

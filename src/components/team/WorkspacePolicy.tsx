@@ -2,6 +2,17 @@ import { useEffect, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { DEFAULT_POLICY, type WorkspacePolicy as Policy } from "@/lib/workspace-policy";
 
+type Decision = {
+  id: string;
+  sequence: number;
+  event_type: string;
+  actor_github_login: string;
+  subject: string;
+  payload: Record<string, unknown>;
+  hash: string;
+  created_at: string;
+};
+
 async function read<T>(response: Response): Promise<T> {
   const data = await response.json();
   if (!response.ok) throw new Error(data.error ?? "Could not load policy.");
@@ -17,6 +28,8 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [decisions, setDecisions] = useState<Decision[]>([]);
+  const [ledgerVerified, setLedgerVerified] = useState<boolean | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -35,6 +48,21 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
       })
       .catch(() => active && setError("Could not load the operating policy."))
       .finally(() => active && setLoading(false));
+    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/decisions`)
+      .then((response) =>
+        response.ok
+          ? (response.json() as Promise<{
+              entries: Decision[];
+              verification: { valid: boolean };
+            }>)
+          : null,
+      )
+      .then((data) => {
+        if (!active || !data) return;
+        setDecisions(data.entries);
+        setLedgerVerified(data.verification.valid);
+      })
+      .catch(() => active && setLedgerVerified(null));
     return () => {
       active = false;
     };
@@ -162,6 +190,33 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
         </button>
         {saved && <span className="text-emerald-500 text-xs">Saved across the workspace.</span>}
         {error && <span className="text-destructive text-xs">{error}</span>}
+      </div>
+
+      <div className="border-border border-t pt-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold">Decision ledger</span>
+          <span className="text-muted-foreground text-[10px]">
+            {ledgerVerified === null
+              ? "Not configured — apply the ledger migration."
+              : ledgerVerified
+                ? "Hash chain verified"
+                : "Hash chain broken"}
+          </span>
+        </div>
+        <div className="mt-2 space-y-1">
+          {decisions.slice(0, 6).map((entry) => (
+            <div key={entry.id} className="border-border bg-background/60 rounded-lg border px-2.5 py-2 text-[10px]">
+              <span className="text-primary font-mono uppercase">{entry.event_type}</span>
+              <span className="text-muted-foreground"> · {entry.actor_github_login} · {entry.subject}</span>
+              <span className="text-muted-foreground ml-2 font-mono">{entry.hash.slice(0, 10)}</span>
+            </div>
+          ))}
+          {!decisions.length && (
+            <p className="text-muted-foreground text-[10px]">
+              Guarded changes and policy saves will appear here.
+            </p>
+          )}
+        </div>
       </div>
     </section>
   );

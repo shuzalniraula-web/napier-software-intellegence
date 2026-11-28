@@ -10,6 +10,7 @@ import {
   requireWorkspaceCapability,
 } from "@/lib/team-workspaces.server";
 import { insertWorkspaceSignal } from "@/lib/workspace-signals.server";
+import { appendDecision } from "@/lib/decision-ledger.server";
 
 /** Pushes a guarded artifact to the PR and/or the team's Slack channel. */
 export const Route = createFileRoute("/api/team/workspaces/$workspaceId/deliveries")({
@@ -78,6 +79,17 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/deliveri
             payload: { kind: "delivery", prCommented, slackPosted },
           });
 
+          try {
+            await appendDecision({
+              workspaceId: params.workspaceId,
+              actor: identity.login,
+              eventType: "artifact_delivered",
+              subject: `${draft.path}${prCommented ? ` · PR #${pullNumber}` : ""}`,
+              payload: { draftId: draft.id, prCommented, slackPosted, reviewStatus: draft.review_status },
+            });
+          } catch {
+            // Ledger migration is optional; delivery already succeeded.
+          }
           return json({ prCommented, slackPosted, text });
         } catch (error) {
           return apiError(error);

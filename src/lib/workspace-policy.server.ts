@@ -23,6 +23,19 @@ function client() {
   };
 }
 
+export async function hasWorkspacePolicy(workspaceId: string) {
+  try {
+    const { data } = await client()
+      .from("team_workspace_policies")
+      .select("workspace_id")
+      .eq("workspace_id", workspaceId)
+      .maybeSingle();
+    return Boolean(data);
+  } catch {
+    return false;
+  }
+}
+
 /** Missing migration = safe defaults, never a broken workspace. */
 export async function loadWorkspacePolicy(workspaceId: string): Promise<WorkspacePolicy> {
   try {

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { retuneWorkspacesForRepository } from "@/lib/guard-learning.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizeGithubWebhook, verifyGithubWebhookSignature } from "@/lib/production-signals";
 import { insertWorkspaceSignal, workspacesForRepository } from "@/lib/workspace-signals.server";
@@ -76,6 +77,11 @@ export const Route = createFileRoute("/api/webhooks/github")({
             created_at: signal.occurred_at,
           });
           if (ledgerError) console.error("[consequence-ledger] insert failed", ledgerError.message);
+          void retuneWorkspacesForRepository(signal.repository_full_name)
+            .then((applied) => {
+              if (applied.length) console.info("[guard-learning] retuned", applied.length, "path(s)");
+            })
+            .catch((error) => console.error("[guard-learning] failed", error));
         }
         return Response.json({ accepted: true, deliveryId: signal.delivery_id });
       },

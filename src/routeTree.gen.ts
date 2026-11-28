@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdvantagesRouteImport } from './routes/advantages'
+import { Route as CompanyRouteImport } from './routes/company'
 import { Route as GraphRouteImport } from './routes/graph'
 import { Route as IntelligenceRouteImport } from './routes/intelligence'
 import { Route as LessonsRouteImport } from './routes/lessons'
@@ -39,6 +40,8 @@ import { Route as ApiAiModelsRouteImport } from './routes/api.ai.models'
 import { Route as ApiAiTeamCoworkRouteImport } from './routes/api.ai.team-cowork'
 import { Route as ApiAiTestRouteImport } from './routes/api.ai.test'
 import { Route as ApiAnalyticsEventRouteImport } from './routes/api.analytics.event'
+import { Route as ApiCompanyGraphRouteImport } from './routes/api.company.graph'
+import { Route as ApiCompanyPolicyRouteImport } from './routes/api.company.policy'
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
 import { Route as ApiSubscriptionAdminRouteImport } from './routes/api.subscription.admin'
 import { Route as ApiTeamContextForRepoRouteImport } from './routes/api.team.context-for-repo'
@@ -76,6 +79,7 @@ import { Route as ApiTeamWorkspacesWorkspaceIdBriefRouteImport } from './routes/
 import { Route as ApiTeamWorkspacesWorkspaceIdContextRouteImport } from './routes/api.team.workspaces.$workspaceId.context'
 import { Route as ApiTeamWorkspacesWorkspaceIdCoworkOfflineRouteImport } from './routes/api.team.workspaces.$workspaceId.cowork-offline'
 import { Route as ApiTeamWorkspacesWorkspaceIdCoworkRunsRouteImport } from './routes/api.team.workspaces.$workspaceId.cowork-runs'
+import { Route as ApiTeamWorkspacesWorkspaceIdDecisionsRouteImport } from './routes/api.team.workspaces.$workspaceId.decisions'
 import { Route as ApiTeamWorkspacesWorkspaceIdDeliveriesRouteImport } from './routes/api.team.workspaces.$workspaceId.deliveries'
 import { Route as ApiTeamWorkspacesWorkspaceIdDraftsRouteImport } from './routes/api.team.workspaces.$workspaceId.drafts'
 import { Route as ApiTeamWorkspacesWorkspaceIdGmailRouteImport } from './routes/api.team.workspaces.$workspaceId.gmail'
@@ -107,6 +111,11 @@ const AboutRoute = AboutRouteImport.update({
 const AdvantagesRoute = AdvantagesRouteImport.update({
   id: '/advantages',
   path: '/advantages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompanyRoute = CompanyRouteImport.update({
+  id: '/company',
+  path: '/company',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GraphRoute = GraphRouteImport.update({
@@ -242,6 +251,16 @@ const ApiAiTestRoute = ApiAiTestRouteImport.update({
 const ApiAnalyticsEventRoute = ApiAnalyticsEventRouteImport.update({
   id: '/api/analytics/event',
   path: '/api/analytics/event',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCompanyGraphRoute = ApiCompanyGraphRouteImport.update({
+  id: '/api/company/graph',
+  path: '/api/company/graph',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCompanyPolicyRoute = ApiCompanyPolicyRouteImport.update({
+  id: '/api/company/policy',
+  path: '/api/company/policy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiIntegrationsConnectorsRoute =
@@ -461,6 +480,12 @@ const ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute =
     path: '/cowork-runs',
     getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
   } as any)
+const ApiTeamWorkspacesWorkspaceIdDecisionsRoute =
+  ApiTeamWorkspacesWorkspaceIdDecisionsRouteImport.update({
+    id: '/decisions',
+    path: '/decisions',
+    getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
+  } as any)
 const ApiTeamWorkspacesWorkspaceIdDeliveriesRoute =
   ApiTeamWorkspacesWorkspaceIdDeliveriesRouteImport.update({
     id: '/deliveries',
@@ -568,6 +593,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/advantages': typeof AdvantagesRoute
+  '/company': typeof CompanyRoute
   '/graph': typeof GraphRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
@@ -595,6 +621,8 @@ export interface FileRoutesByFullPath {
   '/api/ai/team-cowork': typeof ApiAiTeamCoworkRoute
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
+  '/api/company/graph': typeof ApiCompanyGraphRoute
+  '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
@@ -632,6 +660,7 @@ export interface FileRoutesByFullPath {
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   '/api/team/workspaces/$workspaceId/cowork-offline': typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
+  '/api/team/workspaces/$workspaceId/decisions': typeof ApiTeamWorkspacesWorkspaceIdDecisionsRoute
   '/api/team/workspaces/$workspaceId/deliveries': typeof ApiTeamWorkspacesWorkspaceIdDeliveriesRoute
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
@@ -654,6 +683,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/advantages': typeof AdvantagesRoute
+  '/company': typeof CompanyRoute
   '/graph': typeof GraphRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
@@ -680,6 +710,8 @@ export interface FileRoutesByTo {
   '/api/ai/team-cowork': typeof ApiAiTeamCoworkRoute
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
+  '/api/company/graph': typeof ApiCompanyGraphRoute
+  '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
@@ -717,6 +749,7 @@ export interface FileRoutesByTo {
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   '/api/team/workspaces/$workspaceId/cowork-offline': typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
+  '/api/team/workspaces/$workspaceId/decisions': typeof ApiTeamWorkspacesWorkspaceIdDecisionsRoute
   '/api/team/workspaces/$workspaceId/deliveries': typeof ApiTeamWorkspacesWorkspaceIdDeliveriesRoute
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
@@ -740,6 +773,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/advantages': typeof AdvantagesRoute
+  '/company': typeof CompanyRoute
   '/graph': typeof GraphRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
@@ -767,6 +801,8 @@ export interface FileRoutesById {
   '/api/ai/team-cowork': typeof ApiAiTeamCoworkRoute
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
+  '/api/company/graph': typeof ApiCompanyGraphRoute
+  '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
@@ -804,6 +840,7 @@ export interface FileRoutesById {
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   '/api/team/workspaces/$workspaceId/cowork-offline': typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
+  '/api/team/workspaces/$workspaceId/decisions': typeof ApiTeamWorkspacesWorkspaceIdDecisionsRoute
   '/api/team/workspaces/$workspaceId/deliveries': typeof ApiTeamWorkspacesWorkspaceIdDeliveriesRoute
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
@@ -828,6 +865,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/advantages'
+    | '/company'
     | '/graph'
     | '/intelligence'
     | '/lessons'
@@ -855,6 +893,8 @@ export interface FileRouteTypes {
     | '/api/ai/team-cowork'
     | '/api/ai/test'
     | '/api/analytics/event'
+    | '/api/company/graph'
+    | '/api/company/policy'
     | '/api/integrations/connectors'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
@@ -892,6 +932,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/context'
     | '/api/team/workspaces/$workspaceId/cowork-offline'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
+    | '/api/team/workspaces/$workspaceId/decisions'
     | '/api/team/workspaces/$workspaceId/deliveries'
     | '/api/team/workspaces/$workspaceId/drafts'
     | '/api/team/workspaces/$workspaceId/gmail'
@@ -914,6 +955,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/advantages'
+    | '/company'
     | '/graph'
     | '/intelligence'
     | '/lessons'
@@ -940,6 +982,8 @@ export interface FileRouteTypes {
     | '/api/ai/team-cowork'
     | '/api/ai/test'
     | '/api/analytics/event'
+    | '/api/company/graph'
+    | '/api/company/policy'
     | '/api/integrations/connectors'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
@@ -977,6 +1021,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/context'
     | '/api/team/workspaces/$workspaceId/cowork-offline'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
+    | '/api/team/workspaces/$workspaceId/decisions'
     | '/api/team/workspaces/$workspaceId/deliveries'
     | '/api/team/workspaces/$workspaceId/drafts'
     | '/api/team/workspaces/$workspaceId/gmail'
@@ -999,6 +1044,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/advantages'
+    | '/company'
     | '/graph'
     | '/intelligence'
     | '/lessons'
@@ -1026,6 +1072,8 @@ export interface FileRouteTypes {
     | '/api/ai/team-cowork'
     | '/api/ai/test'
     | '/api/analytics/event'
+    | '/api/company/graph'
+    | '/api/company/policy'
     | '/api/integrations/connectors'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
@@ -1063,6 +1111,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/context'
     | '/api/team/workspaces/$workspaceId/cowork-offline'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
+    | '/api/team/workspaces/$workspaceId/decisions'
     | '/api/team/workspaces/$workspaceId/deliveries'
     | '/api/team/workspaces/$workspaceId/drafts'
     | '/api/team/workspaces/$workspaceId/gmail'
@@ -1086,6 +1135,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
   AdvantagesRoute: typeof AdvantagesRoute
+  CompanyRoute: typeof CompanyRoute
   GraphRoute: typeof GraphRoute
   IntelligenceRoute: typeof IntelligenceRoute
   LessonsRoute: typeof LessonsRoute
@@ -1111,6 +1161,8 @@ export interface RootRouteChildren {
   ApiAiTeamCoworkRoute: typeof ApiAiTeamCoworkRoute
   ApiAiTestRoute: typeof ApiAiTestRoute
   ApiAnalyticsEventRoute: typeof ApiAnalyticsEventRoute
+  ApiCompanyGraphRoute: typeof ApiCompanyGraphRoute
+  ApiCompanyPolicyRoute: typeof ApiCompanyPolicyRoute
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
   ApiTeamWorkspacesRoute: typeof ApiTeamWorkspacesRouteWithChildren
@@ -1164,6 +1216,13 @@ declare module '@tanstack/react-router' {
       path: '/advantages'
       fullPath: '/advantages'
       preLoaderRoute: typeof AdvantagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/company': {
+      id: '/company'
+      path: '/company'
+      fullPath: '/company'
+      preLoaderRoute: typeof CompanyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/graph': {
@@ -1353,6 +1412,20 @@ declare module '@tanstack/react-router' {
       path: '/api/analytics/event'
       fullPath: '/api/analytics/event'
       preLoaderRoute: typeof ApiAnalyticsEventRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/company/graph': {
+      id: '/api/company/graph'
+      path: '/api/company/graph'
+      fullPath: '/api/company/graph'
+      preLoaderRoute: typeof ApiCompanyGraphRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/company/policy': {
+      id: '/api/company/policy'
+      path: '/api/company/policy'
+      fullPath: '/api/company/policy'
+      preLoaderRoute: typeof ApiCompanyPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/integrations/connectors': {
@@ -1614,6 +1687,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRouteImport
       parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
     }
+    '/api/team/workspaces/$workspaceId/decisions': {
+      id: '/api/team/workspaces/$workspaceId/decisions'
+      path: '/decisions'
+      fullPath: '/api/team/workspaces/$workspaceId/decisions'
+      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdDecisionsRouteImport
+      parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
+    }
     '/api/team/workspaces/$workspaceId/deliveries': {
       id: '/api/team/workspaces/$workspaceId/deliveries'
       path: '/deliveries'
@@ -1802,6 +1882,7 @@ interface ApiTeamWorkspacesWorkspaceIdRouteChildren {
   ApiTeamWorkspacesWorkspaceIdContextRoute: typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute: typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute
   ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute: typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
+  ApiTeamWorkspacesWorkspaceIdDecisionsRoute: typeof ApiTeamWorkspacesWorkspaceIdDecisionsRoute
   ApiTeamWorkspacesWorkspaceIdDeliveriesRoute: typeof ApiTeamWorkspacesWorkspaceIdDeliveriesRoute
   ApiTeamWorkspacesWorkspaceIdDraftsRoute: typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   ApiTeamWorkspacesWorkspaceIdGmailRoute: typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
@@ -1829,6 +1910,8 @@ const ApiTeamWorkspacesWorkspaceIdRouteChildren: ApiTeamWorkspacesWorkspaceIdRou
       ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute,
     ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute:
       ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute,
+    ApiTeamWorkspacesWorkspaceIdDecisionsRoute:
+      ApiTeamWorkspacesWorkspaceIdDecisionsRoute,
     ApiTeamWorkspacesWorkspaceIdDeliveriesRoute:
       ApiTeamWorkspacesWorkspaceIdDeliveriesRoute,
     ApiTeamWorkspacesWorkspaceIdDraftsRoute:
@@ -1878,6 +1961,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   AdvantagesRoute: AdvantagesRoute,
+  CompanyRoute: CompanyRoute,
   GraphRoute: GraphRoute,
   IntelligenceRoute: IntelligenceRoute,
   LessonsRoute: LessonsRoute,
@@ -1903,6 +1987,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiTeamCoworkRoute: ApiAiTeamCoworkRoute,
   ApiAiTestRoute: ApiAiTestRoute,
   ApiAnalyticsEventRoute: ApiAnalyticsEventRoute,
+  ApiCompanyGraphRoute: ApiCompanyGraphRoute,
+  ApiCompanyPolicyRoute: ApiCompanyPolicyRoute,
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,
   ApiTeamWorkspacesRoute: ApiTeamWorkspacesRouteWithChildren,

@@ -343,6 +343,12 @@ function TeamWorkspaceDashboardPage() {
             >
               <ArrowLeft className="size-3.5" /> All workspaces
             </Link>
+            <Link
+              to="/company"
+              className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+            >
+              <GitBranch className="size-3.5" /> Company graph
+            </Link>
           </div>
         </aside>
 

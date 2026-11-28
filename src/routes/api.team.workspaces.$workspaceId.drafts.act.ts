@@ -7,6 +7,8 @@ import { isSafeCoworkSourcePath } from "@/lib/cowork";
 import { evaluatePolicy } from "@/lib/workspace-policy";
 import { loadWorkspacePolicy } from "@/lib/workspace-policy.server";
 import { loadWorkspaceLedger } from "@/lib/workspace-ledger.server";
+import { loadLearnedBudgets } from "@/lib/guard-learning.server";
+import { appendDecision } from "@/lib/decision-ledger.server";
 import { effectiveBudget, tunePolicy } from "@/lib/self-tuning-policy";
 import {
   apiError,
@@ -70,8 +72,19 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
           const root = buildRepositoryGraph(snapshot);
           const review = reviewChange({ code: after, node: root, snapshot, path });
           const policy = await loadWorkspacePolicy(params.workspaceId);
-          const ledger = await loadWorkspaceLedger(params.workspaceId).catch(() => null);
-          const tuned = tunePolicy(ledger?.risk.areas ?? [], policy.maxRiskScore);
+          const [ledger, learned] = await Promise.all([
+            loadWorkspaceLedger(params.workspaceId).catch(() => null),
+            loadLearnedBudgets(params.workspaceId),
+          ]);
+          const tuned = learned.budgets.length
+            ? {
+                ...learned,
+                budgets: learned.budgets.map((budget) => ({
+                  ...budget,
+                  score: Math.max(20, Math.min(95, policy.maxRiskScore + budget.delta)),
+                })),
+              }
+            : tunePolicy(ledger?.risk.areas ?? [], policy.maxRiskScore);
           const budget = effectiveBudget(tuned, path, policy.maxRiskScore);
           const policyVerdict = evaluatePolicy(
             { ...policy, maxRiskScore: budget.score },
@@ -116,9 +129,33 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
             }
           };
 
+          const record = async (subject: string, payload: Record<string, unknown>) => {
+            try {
+              await appendDecision({
+                workspaceId: params.workspaceId,
+                actor: identity.login,
+                eventType: "change_guarded",
+                subject,
+                payload,
+              });
+            } catch {
+              // The ledger migration is optional; never break the act flow.
+            }
+          };
+
           if (!review.deployable || policyVerdict.blocked) {
             const ref = crypto.randomUUID();
             await predict(ref);
+            await record(path, {
+              repository,
+              ref,
+              verdict: review.verdict,
+              score: review.score,
+              blocked: true,
+              reasons: allReasons.slice(0, 5),
+              budget: budget.score,
+              budgetSource: budget.source,
+            });
             return json({
               blocked: true,
               ref,
@@ -174,6 +211,17 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
           if (error || !data) throw new Error("Could not save the guarded draft.");
 
           await predict(data.id);
+          await record(path, {
+            repository,
+            draftId: data.id,
+            verdict: review.verdict,
+            score: review.score,
+            blocked: false,
+            reviewStatus: data.review_status,
+            budget: budget.score,
+            budgetSource: budget.source,
+            reasons: allReasons.slice(0, 5),
+          });
           return json({
             blocked: false,
             draft: data,
