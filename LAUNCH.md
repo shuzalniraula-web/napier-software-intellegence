@@ -13,7 +13,7 @@ run `npm run ship` again and re-verify. **Never judge live state by deploy outpu
 
 ### Git checks and deploy ownership
 
-**Vercel is not used.** Remove/disconnect the leftover Vercel project so it stops posting a failing check: Vercel dashboard → project `nykst-software-intelligence` → Settings → Git → Disconnect (or delete the project).
+**Vercel is not used and has been disconnected.** It must not post any commit checks. If a red Vercel check ever reappears, remove the project/integration again in the Vercel dashboard.
 
 **Cloudflare Workers Builds is kept.** To make sure its auto-deploy produces the same bundle as local development, configure it with:
 
