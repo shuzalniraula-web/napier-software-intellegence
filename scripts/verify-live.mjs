@@ -48,6 +48,7 @@ const required = [
   "engine.wasm",
   "semanticSources",
   "Company signal",
+  "EEV evaluation",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";

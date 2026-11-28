@@ -50,6 +50,7 @@ After any automatic build, run `npm run verify:live`. If the live entry hash dif
 
 ```bash
 npm run build:engine   # compiles rust-engine → public/engine.wasm (needs Rust + wasm32 target)
+npm run benchmark:engine # measures Rust/WASM vs TypeScript on a 5k-node graph
 python -m unittest discover -s python/tests
 python python/train.py records.json model.json   # offline risk model from exported ledger records
 ```

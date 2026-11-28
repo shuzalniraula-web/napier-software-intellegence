@@ -40,6 +40,7 @@ import { Route as ApiAiModelsRouteImport } from './routes/api.ai.models'
 import { Route as ApiAiTeamCoworkRouteImport } from './routes/api.ai.team-cowork'
 import { Route as ApiAiTestRouteImport } from './routes/api.ai.test'
 import { Route as ApiAnalyticsEventRouteImport } from './routes/api.analytics.event'
+import { Route as ApiCompanyEvaluationRouteImport } from './routes/api.company.evaluation'
 import { Route as ApiCompanyGraphRouteImport } from './routes/api.company.graph'
 import { Route as ApiCompanyMetricsRouteImport } from './routes/api.company.metrics'
 import { Route as ApiCompanyPolicyRouteImport } from './routes/api.company.policy'
@@ -253,6 +254,11 @@ const ApiAiTestRoute = ApiAiTestRouteImport.update({
 const ApiAnalyticsEventRoute = ApiAnalyticsEventRouteImport.update({
   id: '/api/analytics/event',
   path: '/api/analytics/event',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCompanyEvaluationRoute = ApiCompanyEvaluationRouteImport.update({
+  id: '/api/company/evaluation',
+  path: '/api/company/evaluation',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCompanyGraphRoute = ApiCompanyGraphRouteImport.update({
@@ -633,6 +639,7 @@ export interface FileRoutesByFullPath {
   '/api/ai/team-cowork': typeof ApiAiTeamCoworkRoute
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
+  '/api/company/evaluation': typeof ApiCompanyEvaluationRoute
   '/api/company/graph': typeof ApiCompanyGraphRoute
   '/api/company/metrics': typeof ApiCompanyMetricsRoute
   '/api/company/policy': typeof ApiCompanyPolicyRoute
@@ -724,6 +731,7 @@ export interface FileRoutesByTo {
   '/api/ai/team-cowork': typeof ApiAiTeamCoworkRoute
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
+  '/api/company/evaluation': typeof ApiCompanyEvaluationRoute
   '/api/company/graph': typeof ApiCompanyGraphRoute
   '/api/company/metrics': typeof ApiCompanyMetricsRoute
   '/api/company/policy': typeof ApiCompanyPolicyRoute
@@ -817,6 +825,7 @@ export interface FileRoutesById {
   '/api/ai/team-cowork': typeof ApiAiTeamCoworkRoute
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
+  '/api/company/evaluation': typeof ApiCompanyEvaluationRoute
   '/api/company/graph': typeof ApiCompanyGraphRoute
   '/api/company/metrics': typeof ApiCompanyMetricsRoute
   '/api/company/policy': typeof ApiCompanyPolicyRoute
@@ -911,6 +920,7 @@ export interface FileRouteTypes {
     | '/api/ai/team-cowork'
     | '/api/ai/test'
     | '/api/analytics/event'
+    | '/api/company/evaluation'
     | '/api/company/graph'
     | '/api/company/metrics'
     | '/api/company/policy'
@@ -1002,6 +1012,7 @@ export interface FileRouteTypes {
     | '/api/ai/team-cowork'
     | '/api/ai/test'
     | '/api/analytics/event'
+    | '/api/company/evaluation'
     | '/api/company/graph'
     | '/api/company/metrics'
     | '/api/company/policy'
@@ -1094,6 +1105,7 @@ export interface FileRouteTypes {
     | '/api/ai/team-cowork'
     | '/api/ai/test'
     | '/api/analytics/event'
+    | '/api/company/evaluation'
     | '/api/company/graph'
     | '/api/company/metrics'
     | '/api/company/policy'
@@ -1185,6 +1197,7 @@ export interface RootRouteChildren {
   ApiAiTeamCoworkRoute: typeof ApiAiTeamCoworkRoute
   ApiAiTestRoute: typeof ApiAiTestRoute
   ApiAnalyticsEventRoute: typeof ApiAnalyticsEventRoute
+  ApiCompanyEvaluationRoute: typeof ApiCompanyEvaluationRoute
   ApiCompanyGraphRoute: typeof ApiCompanyGraphRoute
   ApiCompanyMetricsRoute: typeof ApiCompanyMetricsRoute
   ApiCompanyPolicyRoute: typeof ApiCompanyPolicyRoute
@@ -1438,6 +1451,13 @@ declare module '@tanstack/react-router' {
       path: '/api/analytics/event'
       fullPath: '/api/analytics/event'
       preLoaderRoute: typeof ApiAnalyticsEventRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/company/evaluation': {
+      id: '/api/company/evaluation'
+      path: '/api/company/evaluation'
+      fullPath: '/api/company/evaluation'
+      preLoaderRoute: typeof ApiCompanyEvaluationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/company/graph': {
@@ -2027,6 +2047,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiTeamCoworkRoute: ApiAiTeamCoworkRoute,
   ApiAiTestRoute: ApiAiTestRoute,
   ApiAnalyticsEventRoute: ApiAnalyticsEventRoute,
+  ApiCompanyEvaluationRoute: ApiCompanyEvaluationRoute,
   ApiCompanyGraphRoute: ApiCompanyGraphRoute,
   ApiCompanyMetricsRoute: ApiCompanyMetricsRoute,
   ApiCompanyPolicyRoute: ApiCompanyPolicyRoute,

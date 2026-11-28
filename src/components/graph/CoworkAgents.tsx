@@ -238,7 +238,11 @@ export function CoworkAgents({
 
     setError(null);
     setQuestion("");
-    track("agent_run_started", { agents: profiles.length, team: Boolean(teamMode && teamWorkspaceId) });
+    track("agent_run_started", {
+      agents: profiles.length,
+      team: Boolean(teamMode && teamWorkspaceId),
+      mode: runMode,
+    });
     const initialAgents: AgentState[] = profiles.map((profile) => ({
       id: profile.id,
       name: profile.name,

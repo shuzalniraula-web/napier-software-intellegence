@@ -7,6 +7,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "build:engine": "node scripts/build-rust.mjs",
+    "benchmark:engine": "node scripts/benchmark-engine.mjs",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",

@@ -10,6 +10,21 @@ type WorkspaceItem = {
   policy: WorkspacePolicy;
   inherited: boolean;
 };
+type Evaluation = {
+  windowDays: number;
+  events: number;
+  changesReviewed: number;
+  outcomes: number;
+  resolved: number;
+  accuracy: number | null;
+  breaks: number;
+  risksCaught: number;
+  medianTimeToRiskMs: number | null;
+  creditsSaved: number;
+  runsMeasured: number;
+  coverage: "measured" | "insufficient";
+  score: number | null;
+};
 type Metrics = {
   source: "clickhouse" | "supabase";
   reviews: number;
@@ -35,6 +50,7 @@ function CompanyPage() {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -49,6 +65,10 @@ function CompanyPage() {
     fetch("/api/company/metrics")
       .then((response) => (response.ok ? (response.json() as Promise<Metrics>) : null))
       .then((data) => active && setMetrics(data))
+      .catch(() => undefined);
+    fetch("/api/company/evaluation")
+      .then((response) => (response.ok ? (response.json() as Promise<Evaluation>) : null))
+      .then((data) => active && setEvaluation(data))
       .catch(() => undefined);
     return () => {
       active = false;
@@ -120,6 +140,30 @@ function CompanyPage() {
               <span><strong className="font-mono">{metrics.breaks}</strong> breaks</span>
               <span><strong className="font-mono">{metrics.events}</strong> events</span>
             </div>
+          </section>
+        )}
+
+        {evaluation && (
+          <section className="border-border bg-card/60 rounded-2xl border p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold">EEV evaluation</span>
+              <span className="text-muted-foreground text-[10px]">
+                {evaluation.windowDays} days · {evaluation.coverage}
+                {evaluation.score !== null ? ` · score ${evaluation.score}/100` : ""}
+              </span>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+              <span><strong className="font-mono">{evaluation.changesReviewed}</strong> reviews</span>
+              <span><strong className="font-mono">{evaluation.accuracy === null ? "—" : `${evaluation.accuracy}%`}</strong> accuracy</span>
+              <span><strong className="font-mono">{evaluation.risksCaught}</strong> risks caught</span>
+              <span><strong className="font-mono">{evaluation.creditsSaved}</strong> calls saved</span>
+            </div>
+            <p className="text-muted-foreground mt-2 text-[10px]">
+              {evaluation.medianTimeToRiskMs === null
+                ? "No timed review yet."
+                : `Median time to risk: ${Math.round(evaluation.medianTimeToRiskMs / 1000)}s`}
+              {" · "}{evaluation.resolved} resolved outcomes · {evaluation.breaks} breaks observed
+            </p>
           </section>
         )}
 
