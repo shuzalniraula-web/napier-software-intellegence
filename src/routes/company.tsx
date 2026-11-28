@@ -10,6 +10,14 @@ type WorkspaceItem = {
   policy: WorkspacePolicy;
   inherited: boolean;
 };
+type Metrics = {
+  source: "clickhouse" | "supabase";
+  reviews: number;
+  outcomes: number;
+  breaks: number;
+  events: number;
+  generatedAt: string;
+};
 type CompanyGraph = {
   owner: string;
   workspaces: WorkspaceItem[];
@@ -26,6 +34,7 @@ function CompanyPage() {
   const [budget, setBudget] = useState(60);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+  const [metrics, setMetrics] = useState<Metrics | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -37,6 +46,10 @@ function CompanyPage() {
         setBudget(data.companyPolicy.maxRiskScore);
       })
       .catch(() => active && setError("Could not load the company graph."));
+    fetch("/api/company/metrics")
+      .then((response) => (response.ok ? (response.json() as Promise<Metrics>) : null))
+      .then((data) => active && setMetrics(data))
+      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -94,6 +107,21 @@ function CompanyPage() {
             Workspaces without their own policy inherit this budget automatically.
           </p>
         </section>
+
+        {metrics && (
+          <section className="border-border bg-card/60 rounded-2xl border p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold">Company signal</span>
+              <span className="text-muted-foreground text-[10px]">via {metrics.source} · last 30 days</span>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-xs">
+              <span><strong className="font-mono">{metrics.reviews}</strong> reviews</span>
+              <span><strong className="font-mono">{metrics.outcomes}</strong> outcomes</span>
+              <span><strong className="font-mono">{metrics.breaks}</strong> breaks</span>
+              <span><strong className="font-mono">{metrics.events}</strong> events</span>
+            </div>
+          </section>
+        )}
 
         {!graph ? (
           <div className="flex items-center gap-2 py-16 text-sm text-muted-foreground">

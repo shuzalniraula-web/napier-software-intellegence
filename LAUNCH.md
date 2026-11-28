@@ -23,6 +23,16 @@ run `npm run ship` again and re-verify. **Never judge live state by deploy outpu
 8. `20261128010000_decision_ledger.sql` — append-only, hash-linked decision ledger.
 9. `20261128020000_company_graph.sql` — company-level policy storage.
 10. `20261128030000_workspace_memory_vectors.sql` — pgvector semantic company memory (optional; keyword fallback works without it).
+11. `20261128040000_worker_jobs.sql` — durable queue for the optional Go learning worker.
+
+## Optional scale services (all have fallbacks)
+
+| Service | Configure | Fallback |
+|---|---|---|
+| Qdrant / Milvus | `QDRANT_URL`, optional `QDRANT_API_KEY` | Supabase pgvector |
+| ClickHouse | `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` + `infra/clickhouse/schema.sql` | Supabase event counts |
+| Go learning worker | `NYKST_DURABLE_WORKER=1`, run `go-worker/` with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NYKST_URL`, `NYKST_INTERNAL_SECRET` | In-Worker fire-and-forget retune |
+| DuckDB | `python -m pip install -r python/requirements.txt` | pure-Python risk model |
 
 ## Rust / Python engines (optional, safe by default)
 

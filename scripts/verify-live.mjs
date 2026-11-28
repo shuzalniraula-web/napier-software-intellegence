@@ -47,6 +47,7 @@ const required = [
   "Hash chain verified",
   "engine.wasm",
   "semanticSources",
+  "Company signal",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";

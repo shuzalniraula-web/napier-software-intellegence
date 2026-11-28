@@ -41,8 +41,10 @@ import { Route as ApiAiTeamCoworkRouteImport } from './routes/api.ai.team-cowork
 import { Route as ApiAiTestRouteImport } from './routes/api.ai.test'
 import { Route as ApiAnalyticsEventRouteImport } from './routes/api.analytics.event'
 import { Route as ApiCompanyGraphRouteImport } from './routes/api.company.graph'
+import { Route as ApiCompanyMetricsRouteImport } from './routes/api.company.metrics'
 import { Route as ApiCompanyPolicyRouteImport } from './routes/api.company.policy'
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
+import { Route as ApiInternalRetuneRouteImport } from './routes/api.internal.retune'
 import { Route as ApiSubscriptionAdminRouteImport } from './routes/api.subscription.admin'
 import { Route as ApiTeamContextForRepoRouteImport } from './routes/api.team.context-for-repo'
 import { Route as ApiTeamWorkspacesRouteImport } from './routes/api.team.workspaces'
@@ -258,6 +260,11 @@ const ApiCompanyGraphRoute = ApiCompanyGraphRouteImport.update({
   path: '/api/company/graph',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCompanyMetricsRoute = ApiCompanyMetricsRouteImport.update({
+  id: '/api/company/metrics',
+  path: '/api/company/metrics',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCompanyPolicyRoute = ApiCompanyPolicyRouteImport.update({
   id: '/api/company/policy',
   path: '/api/company/policy',
@@ -269,6 +276,11 @@ const ApiIntegrationsConnectorsRoute =
     path: '/api/integrations/connectors',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiInternalRetuneRoute = ApiInternalRetuneRouteImport.update({
+  id: '/api/internal/retune',
+  path: '/api/internal/retune',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSubscriptionAdminRoute = ApiSubscriptionAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -622,8 +634,10 @@ export interface FileRoutesByFullPath {
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
   '/api/company/graph': typeof ApiCompanyGraphRoute
+  '/api/company/metrics': typeof ApiCompanyMetricsRoute
   '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
+  '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
@@ -711,8 +725,10 @@ export interface FileRoutesByTo {
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
   '/api/company/graph': typeof ApiCompanyGraphRoute
+  '/api/company/metrics': typeof ApiCompanyMetricsRoute
   '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
+  '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
@@ -802,8 +818,10 @@ export interface FileRoutesById {
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
   '/api/company/graph': typeof ApiCompanyGraphRoute
+  '/api/company/metrics': typeof ApiCompanyMetricsRoute
   '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
+  '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
@@ -894,8 +912,10 @@ export interface FileRouteTypes {
     | '/api/ai/test'
     | '/api/analytics/event'
     | '/api/company/graph'
+    | '/api/company/metrics'
     | '/api/company/policy'
     | '/api/integrations/connectors'
+    | '/api/internal/retune'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
@@ -983,8 +1003,10 @@ export interface FileRouteTypes {
     | '/api/ai/test'
     | '/api/analytics/event'
     | '/api/company/graph'
+    | '/api/company/metrics'
     | '/api/company/policy'
     | '/api/integrations/connectors'
+    | '/api/internal/retune'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
@@ -1073,8 +1095,10 @@ export interface FileRouteTypes {
     | '/api/ai/test'
     | '/api/analytics/event'
     | '/api/company/graph'
+    | '/api/company/metrics'
     | '/api/company/policy'
     | '/api/integrations/connectors'
+    | '/api/internal/retune'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
@@ -1162,8 +1186,10 @@ export interface RootRouteChildren {
   ApiAiTestRoute: typeof ApiAiTestRoute
   ApiAnalyticsEventRoute: typeof ApiAnalyticsEventRoute
   ApiCompanyGraphRoute: typeof ApiCompanyGraphRoute
+  ApiCompanyMetricsRoute: typeof ApiCompanyMetricsRoute
   ApiCompanyPolicyRoute: typeof ApiCompanyPolicyRoute
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
+  ApiInternalRetuneRoute: typeof ApiInternalRetuneRoute
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
   ApiTeamWorkspacesRoute: typeof ApiTeamWorkspacesRouteWithChildren
   ApiWebhooksGithubRoute: typeof ApiWebhooksGithubRoute
@@ -1421,6 +1447,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCompanyGraphRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/company/metrics': {
+      id: '/api/company/metrics'
+      path: '/api/company/metrics'
+      fullPath: '/api/company/metrics'
+      preLoaderRoute: typeof ApiCompanyMetricsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/company/policy': {
       id: '/api/company/policy'
       path: '/api/company/policy'
@@ -1433,6 +1466,13 @@ declare module '@tanstack/react-router' {
       path: '/api/integrations/connectors'
       fullPath: '/api/integrations/connectors'
       preLoaderRoute: typeof ApiIntegrationsConnectorsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/internal/retune': {
+      id: '/api/internal/retune'
+      path: '/api/internal/retune'
+      fullPath: '/api/internal/retune'
+      preLoaderRoute: typeof ApiInternalRetuneRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/subscription/admin': {
@@ -1988,8 +2028,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiTestRoute: ApiAiTestRoute,
   ApiAnalyticsEventRoute: ApiAnalyticsEventRoute,
   ApiCompanyGraphRoute: ApiCompanyGraphRoute,
+  ApiCompanyMetricsRoute: ApiCompanyMetricsRoute,
   ApiCompanyPolicyRoute: ApiCompanyPolicyRoute,
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,
+  ApiInternalRetuneRoute: ApiInternalRetuneRoute,
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,
   ApiTeamWorkspacesRoute: ApiTeamWorkspacesRouteWithChildren,
   ApiWebhooksGithubRoute: ApiWebhooksGithubRoute,

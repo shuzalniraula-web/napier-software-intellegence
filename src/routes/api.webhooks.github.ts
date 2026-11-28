@@ -77,11 +77,37 @@ export const Route = createFileRoute("/api/webhooks/github")({
             created_at: signal.occurred_at,
           });
           if (ledgerError) console.error("[consequence-ledger] insert failed", ledgerError.message);
-          void retuneWorkspacesForRepository(signal.repository_full_name)
-            .then((applied) => {
-              if (applied.length) console.info("[guard-learning] retuned", applied.length, "path(s)");
-            })
-            .catch((error) => console.error("[guard-learning] failed", error));
+          const durable = process.env["NYKST_DURABLE_WORKER"]?.trim() === "1";
+          let enqueued = false;
+          if (durable) {
+            try {
+              const jobs = (
+                supabaseAdmin as unknown as {
+                  from(name: string): {
+                    insert(row: Record<string, unknown>): Promise<{ error: { message: string } | null }>;
+                  };
+                }
+              ).from("nykst_worker_jobs");
+              const { error: jobError } = await jobs.insert({
+                repository: signal.repository_full_name,
+                status: "pending",
+                attempts: 0,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+              });
+              enqueued = !jobError;
+              if (jobError) console.error("[durable-worker] enqueue failed", jobError.message);
+            } catch (error) {
+              console.error("[durable-worker] enqueue failed", error);
+            }
+          }
+          if (!enqueued) {
+            void retuneWorkspacesForRepository(signal.repository_full_name)
+              .then((applied) => {
+                if (applied.length) console.info("[guard-learning] retuned", applied.length, "path(s)");
+              })
+              .catch((error) => console.error("[guard-learning] failed", error));
+          }
         }
         return Response.json({ accepted: true, deliveryId: signal.delivery_id });
       },

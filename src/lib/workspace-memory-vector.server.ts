@@ -2,6 +2,12 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { embedText, vectorLiteral } from "@/lib/semantic-embedding";
 import type { MemoryEvidence } from "@/lib/workspace-memory.server";
 import { loadWorkspaceSignals } from "@/lib/workspace-signals.server";
+import {
+  makeVectorPoint,
+  qdrantEnabled,
+  qdrantSearch,
+  qdrantUpsert,
+} from "@/lib/vector-stores.server";
 
 type VectorRow = {
   id: string;
@@ -58,6 +64,26 @@ export async function indexWorkspaceMemory(workspaceId: string) {
       })),
     ].filter((row) => row.title.trim());
 
+    if (qdrantEnabled()) {
+      try {
+        const points = rows.slice(0, 500).map((row) =>
+          makeVectorPoint(workspaceId, {
+            source: row.source,
+            ref_id: row.ref_id,
+            title: row.title.slice(0, 400),
+            detail: row.detail.slice(0, 2000),
+            repository_full_name: row.repository_full_name,
+            path: row.path,
+            vector: embedText(`${row.title}\n${row.detail}`),
+          }),
+        );
+        const count = await qdrantUpsert(workspaceId, points);
+        if (count) return { indexed: count, error: null };
+      } catch {
+        // Fall through to pgvector.
+      }
+    }
+
     for (const row of rows.slice(0, 500)) {
       const { error } = await vectorClient()
         .from("workspace_memory_vectors")
@@ -90,10 +116,26 @@ export async function semanticMemorySearch(
   limit = 20,
 ): Promise<Array<MemoryEvidence & { similarity: number }>> {
   if (!query.trim()) return [];
+  const vector = embedText(query);
+  if (qdrantEnabled()) {
+    const remote = await qdrantSearch(workspaceId, vector, limit);
+    if (remote.length)
+      return remote.map((item) => ({
+        source: item.source,
+        title: item.title,
+        detail: item.detail,
+        repository: item.repository,
+        path: item.path,
+        actor: null,
+        at: new Date().toISOString(),
+        strength: "direct" as const,
+        similarity: item.similarity,
+      }));
+  }
   try {
     const { data, error } = await vectorClient().rpc("team_workspace_semantic_search", {
       p_workspace_id: workspaceId,
-      p_query: vectorLiteral(embedText(query)),
+      p_query: vectorLiteral(vector),
       p_limit: Math.max(1, Math.min(100, limit)),
     });
     if (error || !data) return [];
