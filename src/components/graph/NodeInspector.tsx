@@ -26,7 +26,12 @@ import { useCoreAiMemory } from "@/lib/core-ai-memory";
 import { buildBeforeYouActEnvelope } from "@/lib/before-you-act";
 import { nodePaths, scopeSnapshotToNode } from "@/lib/node-evidence";
 import { buildNodeMemory } from "@/lib/node-memory";
-import { impactPathsWithRust } from "@/lib/rust-engine";
+import {
+  impactPathsWithRust,
+  indexedImpactWithRust,
+  rustLevelFor,
+} from "@/lib/rust-engine";
+import { levelFor } from "@/lib/analysis/impact";
 import type { PartHealth } from "@/lib/part-health";
 import type { CalibratedArea } from "@/lib/calibrated-risk";
 
@@ -126,6 +131,7 @@ export function NodeInspector({
   const [impactEngine, setImpactEngine] = useState<{
     count: number;
     engine: "rust" | "typescript";
+    level: string;
   } | null>(null);
   const memory = useCoreAiMemory(node?.repo ?? repositorySnapshot?.repository?.full_name ?? "");
   const filePath = selectedPath ?? node?.detail?.path ?? node?.analysisRef?.paths?.[0] ?? "";
@@ -158,17 +164,50 @@ export function NodeInspector({
       return;
     }
     let active = true;
-    const paths = (scopedSnapshot.analysis?.files ?? [])
-      .map((file) => file.path)
-      .filter(Boolean)
-      .slice(0, 2_000);
+    const files = (scopedSnapshot.analysis?.files ?? []).slice(0, 2_000);
+    const paths = files.map((file) => file.path).filter(Boolean);
+    const index = new Map(paths.map((path, i) => [path, i]));
+    const roles = files.map((file) =>
+      file.role === "route" || file.role === "api" ? 1 : file.role === "test" ? 2 : 0,
+    );
     const edges = (scopedSnapshot.dependency_graph?.edges ?? [])
       .filter((edge) => edge.kind === "internal" && edge.from && edge.to)
-      .map((edge) => ({ from: edge.from!, to: edge.to! }))
+      .map((edge) => ({
+        from: index.get(edge.from!),
+        to: index.get(edge.to!),
+        line: 0,
+        typeOnly: false,
+      }))
+      .filter((edge): edge is { from: number; to: number; line: number; typeOnly: boolean } =>
+        typeof edge.from === "number" && typeof edge.to === "number",
+      )
       .slice(0, 10_000);
-    void impactPathsWithRust(paths, edges, nodePaths(node)).then((result) => {
-      if (active) setImpactEngine({ count: result.paths.length, engine: result.engine });
-    });
+    const seeds = nodePaths(node)
+      .map((path) => index.get(path))
+      .filter((value): value is number => typeof value === "number");
+    const levelNames = ["Low", "Moderate", "High", "Critical"];
+
+    void (async () => {
+      const indexed = await indexedImpactWithRust({ edges, roles, seeds, maxDepth: 12 });
+      if (!active) return;
+      if (indexed) {
+        const runtime = indexed.filter((item) => !item.typeOnly && item.role !== 2).length;
+        const entrypoints = [...new Set([...seeds, ...indexed.map((item) => item.pathIndex)])].filter(
+          (i: number) => roles[i] === 1,
+        ).length;
+        const code = (await rustLevelFor(runtime, entrypoints, paths.length)) ?? 0;
+        setImpactEngine({ count: indexed.length, engine: "rust", level: levelNames[code] ?? "Low" });
+        return;
+      }
+      const result = await impactPathsWithRust(
+        paths,
+        edges.map((edge) => ({ from: paths[edge.from]!, to: paths[edge.to]! })),
+        nodePaths(node),
+      );
+      if (!active) return;
+      const level = levelFor(result.paths.length, 0, paths.length);
+      setImpactEngine({ count: result.paths.length, engine: result.engine, level });
+    })();
     return () => {
       active = false;
     };
@@ -1345,7 +1384,7 @@ export function NodeInspector({
                 {impactEngine && (
                   <span className="text-muted-foreground mt-0.5 block text-[9px]">
                     {impactEngine.engine === "rust" ? "Rust" : "TypeScript"} engine ·{" "}
-                    {impactEngine.count} impacted
+                    {impactEngine.count} impacted · {impactEngine.level}
                   </span>
                 )}
               </p>
