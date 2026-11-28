@@ -19,6 +19,19 @@ run `npm run ship` again and re-verify. **Never judge live state by deploy outpu
 4. `20261126120000_company_shared_repository.sql` — explicit repo collaborators (optional; app falls back to membership).
 5. `20261126130000_activation_events.sql` — activation funnel table (required for admin metrics).
 6. `20261127100000_workspace_signals.sql` — unified workspace signal bus + one-request feed (Phase 1).
+7. `20261128000000_workspace_policies.sql` — company risk budget inherited per workspace.
+8. `20261128010000_decision_ledger.sql` — append-only, hash-linked decision ledger.
+9. `20261128020000_company_graph.sql` — company-level policy storage.
+
+## Rust / Python engines (optional, safe by default)
+
+```bash
+npm run build:engine   # compiles rust-engine → public/engine.wasm (needs Rust + wasm32 target)
+python -m unittest discover -s python/tests
+python python/train.py records.json model.json   # offline risk model from exported ledger records
+```
+
+If WASM is missing, `src/lib/rust-engine.ts` falls back to the TypeScript engine automatically. Python never runs in the request path; it exports a model the app can consume later.
 
 Signals sync: `POST /api/team/workspaces/:id/signals/sync` imports a bounded batch of Gmail + Jira signals; GitHub webhooks fan out automatically. Signals appear as "Live signals" nodes in the company graph and attached to their repository nodes.
 

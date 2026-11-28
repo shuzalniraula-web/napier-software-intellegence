@@ -26,6 +26,7 @@ import { useCoreAiMemory } from "@/lib/core-ai-memory";
 import { buildBeforeYouActEnvelope } from "@/lib/before-you-act";
 import { nodePaths, scopeSnapshotToNode } from "@/lib/node-evidence";
 import { buildNodeMemory } from "@/lib/node-memory";
+import { impactPathsWithRust } from "@/lib/rust-engine";
 import type { PartHealth } from "@/lib/part-health";
 import type { CalibratedArea } from "@/lib/calibrated-risk";
 
@@ -122,6 +123,10 @@ export function NodeInspector({
     "all" | "commits" | "critical" | "fixes" | "reverts"
   >("all");
   const [historyMode, setHistoryMode] = useState<"xray" | "ceo">("xray");
+  const [impactEngine, setImpactEngine] = useState<{
+    count: number;
+    engine: "rust" | "typescript";
+  } | null>(null);
   const memory = useCoreAiMemory(node?.repo ?? repositorySnapshot?.repository?.full_name ?? "");
   const filePath = selectedPath ?? node?.detail?.path ?? node?.analysisRef?.paths?.[0] ?? "";
   const historyScopePaths = node?.analysisRef?.paths?.length
@@ -146,6 +151,28 @@ export function NodeInspector({
     () => (repositorySnapshot && node ? scopeSnapshotToNode(repositorySnapshot, node) : null),
     [repositorySnapshot, node],
   );
+
+  useEffect(() => {
+    if (!open || !scopedSnapshot || !node) {
+      setImpactEngine(null);
+      return;
+    }
+    let active = true;
+    const paths = (scopedSnapshot.analysis?.files ?? [])
+      .map((file) => file.path)
+      .filter(Boolean)
+      .slice(0, 2_000);
+    const edges = (scopedSnapshot.dependency_graph?.edges ?? [])
+      .filter((edge) => edge.kind === "internal" && edge.from && edge.to)
+      .map((edge) => ({ from: edge.from!, to: edge.to! }))
+      .slice(0, 10_000);
+    void impactPathsWithRust(paths, edges, nodePaths(node)).then((result) => {
+      if (active) setImpactEngine({ count: result.paths.length, engine: result.engine });
+    });
+    return () => {
+      active = false;
+    };
+  }, [open, scopedSnapshot, node]);
 
   useEffect(() => {
     let preferred: boolean | null = null;
@@ -1315,6 +1342,12 @@ export function NodeInspector({
               <h3 className="mt-1 truncate text-sm font-semibold">{node.label}</h3>
               <p className="mt-1 text-[10px] text-muted-foreground">
                 {live ? "GitHub-grounded" : "No connected evidence"}
+                {impactEngine && (
+                  <span className="text-muted-foreground mt-0.5 block text-[9px]">
+                    {impactEngine.engine === "rust" ? "Rust" : "TypeScript"} engine ·{" "}
+                    {impactEngine.count} impacted
+                  </span>
+                )}
               </p>
             </div>
             <nav className="flex gap-1 overflow-x-auto pt-3 sm:block sm:space-y-1">

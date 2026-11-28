@@ -45,6 +45,7 @@ const required = [
   "Company graph",
   "Decision ledger",
   "Hash chain verified",
+  "engine.wasm",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";
