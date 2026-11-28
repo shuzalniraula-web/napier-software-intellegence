@@ -74,7 +74,9 @@ export function startGithubConnection(request: Request) {
       ? "install"
       : requestedStep === "authorize"
         ? "authorize-after-install"
-        : "authorize";
+        : githubIsApp()
+          ? "install"
+          : "authorize";
     const { value, state } = createOauthState(phase);
     const location =
       phase === "install" ? githubInstallUrl(state) : githubAuthorizeUrl(state, request);
