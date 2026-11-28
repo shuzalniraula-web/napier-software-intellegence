@@ -11,14 +11,17 @@ npm run verify:live
 feature string is missing. If a second deployment process overwrites the Worker,
 run `npm run ship` again and re-verify. **Never judge live state by deploy output alone.**
 
-### Disable automatic deploys
+### Git checks and deploy ownership
 
-Two external GitHub checks must be disabled, otherwise they overwrite the live Worker or show misleading failures:
+**Vercel is not used.** Remove/disconnect the leftover Vercel project so it stops posting a failing check: Vercel dashboard → project `nykst-software-intelligence` → Settings → Git → Disconnect (or delete the project).
 
-1. **Cloudflare Workers Builds** — this auto-deploys on every push and has overwritten the live Worker with a different bundle. In Cloudflare dashboard: **Workers & Pages → nykst-software-intellegence → Settings → Builds → Disconnect Git repository / Disable Builds**. The only deploy path should be `npm run ship`.
-2. **Vercel** — leftover from an earlier setup. Its deployment check fails on every commit but is not part of Nykst's deploy path. In Vercel dashboard: **Settings → Git → Disconnect** (or delete the project). Alternatively, suspend the Vercel GitHub App on the repository.
+**Cloudflare Workers Builds is kept.** To make sure its auto-deploy produces the same bundle as local development, configure it with:
 
-If either check remains, GitHub commits will show a red X and the live site can drift from the verified local build.
+- Build command: `npm run build`
+- Root directory: repository root
+- Wrangler config: `wrangler.jsonc` (Nitro writes `.output/server/wrangler.json`)
+
+After any automatic build, run `npm run verify:live`. If the live entry hash differs from `.output/public`, run `npm run ship` to restore the verified build, then re-check the Workers Builds settings. **Never judge live state by a green check alone.**
 
 ## Supabase migrations (SQL editor, in order)
 
