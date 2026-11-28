@@ -56,6 +56,7 @@ type AnswerResponse = {
   platformFallback: boolean;
   deterministic: boolean;
   elapsedMs: number;
+  semanticSources?: number;
   saved: boolean;
   fallbackReason?: string;
 };
@@ -384,6 +385,9 @@ export function WorkspaceSignals({
           <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
             <span className="text-primary font-mono font-semibold uppercase">Answer</span>
             <span>· {answer.provider}</span>
+            {!!answer.semanticSources && (
+              <span>· {answer.semanticSources} semantic</span>
+            )}
             <span>· {(answer.elapsedMs / 1000).toFixed(1)}s</span>
             <span className="ml-auto">{answer.saved ? "Saved to company memory" : "Not saved"}</span>
           </div>

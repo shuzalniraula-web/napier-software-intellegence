@@ -12,6 +12,10 @@ import {
   rememberAnswer,
 } from "@/lib/workspace-memory.server";
 import {
+  indexWorkspaceMemory,
+  semanticMemorySearch,
+} from "@/lib/workspace-memory-vector.server";
+import {
   answerPrompt,
   deterministicAnswer,
   evidenceWithIds,
@@ -37,11 +41,21 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/answer")
             typeof body.question === "string" ? body.question.trim().slice(0, 400) : "";
           if (!question) return json({ error: "Ask a question first." }, { status: 400 });
 
-          const evidence = evidenceWithIds(
-            await collectWorkspaceMemoryEvidence(params.workspaceId, question, {
+          void indexWorkspaceMemory(params.workspaceId);
+          const [semantic, keyword] = await Promise.all([
+            semanticMemorySearch(params.workspaceId, question, 12),
+            collectWorkspaceMemoryEvidence(params.workspaceId, question, {
               includeRecentFallback: true,
             }),
-          );
+          ]);
+          const seen = new Set<string>();
+          const merged = [...semantic, ...keyword].filter((item) => {
+            const key = `${item.source}|${item.title}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+          const evidence = evidenceWithIds(merged);
 
           const personal = await loadUserKey(identity.id);
           const key = personal ?? platformGeminiKey();
@@ -96,6 +110,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/answer")
             platformFallback: !personal && Boolean(key && !key.local),
             deterministic: provider === "deterministic",
             elapsedMs: Date.now() - started,
+            semanticSources: semantic.length,
             saved,
             ...(fallbackReason ? { fallbackReason } : {}),
           });

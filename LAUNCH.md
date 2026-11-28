@@ -22,6 +22,7 @@ run `npm run ship` again and re-verify. **Never judge live state by deploy outpu
 7. `20261128000000_workspace_policies.sql` — company risk budget inherited per workspace.
 8. `20261128010000_decision_ledger.sql` — append-only, hash-linked decision ledger.
 9. `20261128020000_company_graph.sql` — company-level policy storage.
+10. `20261128030000_workspace_memory_vectors.sql` — pgvector semantic company memory (optional; keyword fallback works without it).
 
 ## Rust / Python engines (optional, safe by default)
 
