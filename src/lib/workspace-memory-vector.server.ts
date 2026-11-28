@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { embedText, vectorLiteral } from "@/lib/semantic-embedding";
+import { vectorLiteral } from "@/lib/semantic-embedding";
+import { embedWithRust } from "@/lib/semantic-engine";
 import type { MemoryEvidence } from "@/lib/workspace-memory.server";
 import { loadWorkspaceSignals } from "@/lib/workspace-signals.server";
 import {
@@ -64,9 +65,16 @@ export async function indexWorkspaceMemory(workspaceId: string) {
       })),
     ].filter((row) => row.title.trim());
 
+    const prepared = await Promise.all(
+      rows.slice(0, 500).map(async (row) => ({
+        ...row,
+        vector: (await embedWithRust(`${row.title}\n${row.detail}`)).vector,
+      })),
+    );
+
     if (qdrantEnabled()) {
       try {
-        const points = rows.slice(0, 500).map((row) =>
+        const points = prepared.map((row) =>
           makeVectorPoint(workspaceId, {
             source: row.source,
             ref_id: row.ref_id,
@@ -74,7 +82,7 @@ export async function indexWorkspaceMemory(workspaceId: string) {
             detail: row.detail.slice(0, 2000),
             repository_full_name: row.repository_full_name,
             path: row.path,
-            vector: embedText(`${row.title}\n${row.detail}`),
+            vector: row.vector,
           }),
         );
         const count = await qdrantUpsert(workspaceId, points);
@@ -84,7 +92,7 @@ export async function indexWorkspaceMemory(workspaceId: string) {
       }
     }
 
-    for (const row of rows.slice(0, 500)) {
+    for (const row of prepared) {
       const { error } = await vectorClient()
         .from("workspace_memory_vectors")
         .upsert(
@@ -96,7 +104,7 @@ export async function indexWorkspaceMemory(workspaceId: string) {
             detail: row.detail.slice(0, 2000),
             repository_full_name: row.repository_full_name,
             path: row.path,
-            embedding: vectorLiteral(embedText(`${row.title}\n${row.detail}`)),
+            embedding: vectorLiteral(row.vector),
             created_at: new Date().toISOString(),
           },
           { onConflict: "workspace_id,source,ref_id" },
@@ -116,7 +124,7 @@ export async function semanticMemorySearch(
   limit = 20,
 ): Promise<Array<MemoryEvidence & { similarity: number }>> {
   if (!query.trim()) return [];
-  const vector = embedText(query);
+  const vector = (await embedWithRust(query)).vector;
   if (qdrantEnabled()) {
     const remote = await qdrantSearch(workspaceId, vector, limit);
     if (remote.length)

@@ -77,6 +77,119 @@ pub unsafe extern "C" fn impact_paths(
     written as u32
 }
 
+const EMBEDDING_DIMENSIONS: usize = 1536;
+
+const SYNONYMS: &[(&str, &str)] = &[
+    ("retry", "backoff repeat"),
+    ("retries", "backoff repeat"),
+    ("bug", "defect fix failure"),
+    ("failure", "error break outage"),
+    ("failed", "error break outage"),
+    ("error", "failure break"),
+    ("deploy", "deployment release ship"),
+    ("deployment", "deploy release ship"),
+    ("decision", "adr choice rationale"),
+    ("decisions", "adr choice rationale"),
+    ("adr", "decision rationale"),
+    ("owner", "ownership responsibility"),
+    ("owners", "ownership responsibility"),
+    ("history", "past changes commits"),
+    ("memory", "context knowledge decision"),
+    ("architecture", "structure modules boundaries"),
+    ("dependency", "depends import coupling"),
+    ("dependencies", "depends import coupling"),
+    ("impact", "blast consequence affected"),
+    ("security", "credential secret auth"),
+    ("payment", "checkout billing charge"),
+    ("checkout", "payment billing charge"),
+];
+
+fn hash_word(word: &str) -> u32 {
+    let mut value: u32 = 2_166_136_261;
+    for byte in word.bytes() {
+        value ^= byte as u32;
+        value = value.wrapping_mul(16_777_619);
+    }
+    value
+}
+
+#[no_mangle]
+pub extern "C" fn embedding_dimensions() -> u32 {
+    EMBEDDING_DIMENSIONS as u32
+}
+
+/// Deterministic keyless embedding. Matches the TypeScript implementation.
+#[no_mangle]
+pub unsafe extern "C" fn embed_text(
+    text_ptr: *const u8,
+    text_len: u32,
+    out_ptr: *mut f64,
+    out_cap: u32,
+) -> u32 {
+    if text_ptr.is_null() || out_ptr.is_null() {
+        return 0;
+    }
+    let bytes = std::slice::from_raw_parts(text_ptr, text_len as usize);
+    let text = match std::str::from_utf8(bytes) {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    let output = std::slice::from_raw_parts_mut(out_ptr, out_cap as usize);
+    let mut vector = vec![0f64; EMBEDDING_DIMENSIONS];
+
+    let lower = text.to_lowercase();
+    let tokens: Vec<&str> = lower
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|token| token.len() > 2)
+        .take(400)
+        .collect();
+
+    for token in tokens {
+        let mut words = vec![token.to_string()];
+        if let Some((_, synonyms)) = SYNONYMS.iter().find(|(key, _)| *key == token) {
+            for word in synonyms.split_whitespace() {
+                words.push(word.to_string());
+            }
+        }
+        for word in words {
+            let primary = (hash_word(&word) as usize) % EMBEDDING_DIMENSIONS;
+            vector[primary] += 2.0;
+            let secondary_word = format!("{}#context", word);
+            let secondary = (hash_word(&secondary_word) as usize) % EMBEDDING_DIMENSIONS;
+            vector[secondary] += 1.0;
+        }
+    }
+
+    let magnitude = vector.iter().map(|value| value * value).sum::<f64>().sqrt();
+    let divisor = if magnitude == 0.0 { 1.0 } else { magnitude };
+    let count = out_cap.min(EMBEDDING_DIMENSIONS as u32) as usize;
+    for index in 0..count {
+        output[index] = ((vector[index] / divisor) * 10_000.0).round() / 10_000.0;
+    }
+    count as u32
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cosine_similarity(a: *const f64, b: *const f64, len: u32) -> f64 {
+    if a.is_null() || b.is_null() {
+        return 0.0;
+    }
+    let left = std::slice::from_raw_parts(a, len as usize);
+    let right = std::slice::from_raw_parts(b, len as usize);
+    let mut dot = 0.0;
+    let mut magnitude_a = 0.0;
+    let mut magnitude_b = 0.0;
+    for index in 0..len as usize {
+        dot += left[index] * right[index];
+        magnitude_a += left[index] * left[index];
+        magnitude_b += right[index] * right[index];
+    }
+    if magnitude_a == 0.0 || magnitude_b == 0.0 {
+        return 0.0;
+    }
+    dot / (magnitude_a.sqrt() * magnitude_b.sqrt())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
