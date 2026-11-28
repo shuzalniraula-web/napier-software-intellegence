@@ -13,6 +13,8 @@ dist
 dist-ssr
 .output
 rust-engine/target/
+__pycache__/
+*.pyc
 .vinxi
 .tanstack/**
 .nitro
