@@ -1,0 +1,13 @@
+{
+  "routes": [
+    { "path": "/", "title": "Nykst Software Intelligence" },
+    { "path": "/admin/payments", "title": "Payment administration" },
+    { "path": "/graph", "title": "Repository graph" },
+    { "path": "/intelligence", "title": "Memory and intelligence" },
+    { "path": "/mcp", "title": "MCP integrations" },
+    { "path": "/register", "title": "Create account" },
+    { "path": "/subscribe", "title": "Plans and billing" },
+    { "path": "/team", "title": "Team workspace setup" },
+    { "path": "/team/:workspaceId", "title": "Company workspace dashboard" }
+  ]
+}

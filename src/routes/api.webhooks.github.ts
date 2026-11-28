@@ -1,0 +1,116 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { retuneWorkspacesForRepository } from "@/lib/guard-learning.server";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { normalizeGithubWebhook, verifyGithubWebhookSignature } from "@/lib/production-signals";
+import { insertWorkspaceSignal, workspacesForRepository } from "@/lib/workspace-signals.server";
+
+export const Route = createFileRoute("/api/webhooks/github")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const rawBody = await request.text();
+        if (!verifyGithubWebhookSignature(rawBody, request.headers.get("x-hub-signature-256")))
+          return Response.json({ error: "Invalid webhook signature." }, { status: 401 });
+        let payload: Record<string, unknown>;
+        try {
+          payload = JSON.parse(rawBody) as Record<string, unknown>;
+        } catch {
+          return Response.json({ error: "Webhook payload must be valid JSON." }, { status: 400 });
+        }
+        const signal = normalizeGithubWebhook(
+          request.headers.get("x-github-event"),
+          request.headers.get("x-github-delivery"),
+          payload,
+        );
+        const { error } = await supabaseAdmin.from("production_signals").upsert(signal, {
+          onConflict: "source,delivery_id",
+          ignoreDuplicates: true,
+        });
+        if (error) {
+          console.error("[production-signals] insert failed", error.message);
+          return Response.json({ error: "Could not persist webhook signal." }, { status: 500 });
+        }
+        // One webhook becomes one signal per workspace that shares the repo.
+        if (signal.repository_full_name) {
+          const workspaceIds = await workspacesForRepository(signal.repository_full_name);
+          await Promise.all(
+            workspaceIds.map((workspaceId) =>
+              insertWorkspaceSignal({
+                workspace_id: workspaceId,
+                source: "github",
+                source_id: signal.delivery_id,
+                repository_full_name: signal.repository_full_name,
+                path: null,
+                actor: null,
+                severity: signal.severity,
+                title: signal.title,
+                summary: signal.summary,
+                occurred_at: signal.occurred_at,
+                payload: { event_type: signal.event_type },
+              }),
+            ),
+          );
+        }
+
+        // Consequence ledger: record the observed outcome so predictions can
+        // later be scored against what actually happened after merge/deploy.
+        if (signal.repository_full_name) {
+          const events = (
+            supabaseAdmin as unknown as {
+              from(name: string): {
+                insert(row: Record<string, unknown>): Promise<{ error: { message: string } | null }>;
+              };
+            }
+          ).from("nykst_activation_events");
+          const { error: ledgerError } = await events.insert({
+            session_id: `webhook-${signal.fingerprint.slice(0, 40)}`,
+            github_user_id: null,
+            event: "change_outcome",
+            props: {
+              repository: signal.repository_full_name,
+              eventType: signal.event_type,
+              severity: signal.severity,
+              summary: signal.summary.slice(0, 400),
+              deliveryId: signal.delivery_id,
+            },
+            path: "/api/webhooks/github",
+            created_at: signal.occurred_at,
+          });
+          if (ledgerError) console.error("[consequence-ledger] insert failed", ledgerError.message);
+          const durable = process.env["NYKST_DURABLE_WORKER"]?.trim() === "1";
+          let enqueued = false;
+          if (durable) {
+            try {
+              const jobs = (
+                supabaseAdmin as unknown as {
+                  from(name: string): {
+                    insert(row: Record<string, unknown>): Promise<{ error: { message: string } | null }>;
+                  };
+                }
+              ).from("nykst_worker_jobs");
+              const { error: jobError } = await jobs.insert({
+                repository: signal.repository_full_name,
+                status: "pending",
+                attempts: 0,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+              });
+              enqueued = !jobError;
+              if (jobError) console.error("[durable-worker] enqueue failed", jobError.message);
+            } catch (error) {
+              console.error("[durable-worker] enqueue failed", error);
+            }
+          }
+          if (!enqueued) {
+            void retuneWorkspacesForRepository(signal.repository_full_name)
+              .then((applied) => {
+                if (applied.length) console.info("[guard-learning] retuned", applied.length, "path(s)");
+              })
+              .catch((error) => console.error("[guard-learning] failed", error));
+          }
+        }
+        return Response.json({ accepted: true, deliveryId: signal.delivery_id });
+      },
+    },
+  },
+});

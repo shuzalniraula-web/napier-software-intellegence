@@ -1,0 +1,18 @@
+// Cloudflare Workers deployment. `npm run build` writes the worker to .output/server
+// and a redirect in .wrangler/deploy, so `npx wrangler deploy` picks this up.
+{
+  "name": "nykst-software-intellegence",
+  "compatibility_date": "2026-09-28",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // Public configuration only. Secrets (SUPABASE_SERVICE_ROLE_KEY, GITHUB_CLIENT_SECRET,
+  // NYKST_BYOK_SECRET, ...) live in the dashboard under Settings → Variables and secrets.
+  "vars": {
+    "SUPABASE_URL": "https://lpfjvufpibnxefqnispk.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_7XzrpmR_BfT53-68YjDYEA_g2e0ulbR",
+    "GITHUB_CLIENT_ID": "Iv23lijw4x7cs78Ekr5i",
+    "GITHUB_APP_SLUG": "nykst-software-intelligence",
+    "GITHUB_REDIRECT_URI": "https://nykst-software-intellegence.shuzalniraula.workers.dev/api/integrations/github/callback",
+    "NYKST_ADMIN_GITHUB_ID": "297429012"
+  }
+}
