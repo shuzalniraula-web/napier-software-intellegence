@@ -95,7 +95,18 @@ function Landing() {
     ["/lessons", "Lessons", "What software organizations learn from their systems."],
   ] as const;
 
-  const connect = () => {
+  const connect = async () => {
+    // Reuse an existing valid connection instead of restarting OAuth.
+    try {
+      const response = await fetch("/api/integrations/github/organizations");
+      if (response.ok) {
+        rememberGithubConnected();
+        setGithubConnected(true);
+        return;
+      }
+    } catch {
+      // Fall through to the GitHub connect flow.
+    }
     window.location.assign("/api/integrations/github/start");
   };
 

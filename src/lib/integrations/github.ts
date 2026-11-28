@@ -165,8 +165,15 @@ export async function exchangeGithubCode(code: string, redirectUri?: string) {
     error?: string;
     error_description?: string;
   };
-  if (!response.ok || !data.access_token)
+  if (!response.ok || !data.access_token) {
+    console.error(
+      "[github-oauth] token exchange failed",
+      response.status,
+      data.error ?? "unknown",
+      data.error_description ?? "",
+    );
     throw new Error(data.error_description || data.error || "GitHub authorization failed");
+  }
   return data.access_token;
 }
 
