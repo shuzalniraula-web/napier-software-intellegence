@@ -64,6 +64,7 @@ import { Route as ApiIntegrationsGithubPersonalRepositoriesRouteImport } from '.
 import { Route as ApiIntegrationsGithubRepositoriesRouteImport } from './routes/api.integrations.github.repositories'
 import { Route as ApiIntegrationsGithubSaveRouteImport } from './routes/api.integrations.github.save'
 import { Route as ApiIntegrationsGithubStartRouteImport } from './routes/api.integrations.github.start'
+import { Route as ApiIntegrationsGithubTokenConnectRouteImport } from './routes/api.integrations.github.token-connect'
 import { Route as ApiIntegrationsGmailCallbackRouteImport } from './routes/api.integrations.gmail.callback'
 import { Route as ApiIntegrationsGmailStartRouteImport } from './routes/api.integrations.gmail.start'
 import { Route as ApiIntegrationsGoogleCallbackRouteImport } from './routes/api.integrations.google.callback'
@@ -391,6 +392,12 @@ const ApiIntegrationsGithubStartRoute =
     path: '/api/integrations/github/start',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiIntegrationsGithubTokenConnectRoute =
+  ApiIntegrationsGithubTokenConnectRouteImport.update({
+    id: '/api/integrations/github/token-connect',
+    path: '/api/integrations/github/token-connect',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiIntegrationsGmailCallbackRoute =
   ApiIntegrationsGmailCallbackRouteImport.update({
     id: '/api/integrations/gmail/callback',
@@ -663,6 +670,7 @@ export interface FileRoutesByFullPath {
   '/api/integrations/github/repositories': typeof ApiIntegrationsGithubRepositoriesRoute
   '/api/integrations/github/save': typeof ApiIntegrationsGithubSaveRoute
   '/api/integrations/github/start': typeof ApiIntegrationsGithubStartRoute
+  '/api/integrations/github/token-connect': typeof ApiIntegrationsGithubTokenConnectRoute
   '/api/integrations/gmail/callback': typeof ApiIntegrationsGmailCallbackRoute
   '/api/integrations/gmail/start': typeof ApiIntegrationsGmailStartRoute
   '/api/integrations/google/callback': typeof ApiIntegrationsGoogleCallbackRoute
@@ -755,6 +763,7 @@ export interface FileRoutesByTo {
   '/api/integrations/github/repositories': typeof ApiIntegrationsGithubRepositoriesRoute
   '/api/integrations/github/save': typeof ApiIntegrationsGithubSaveRoute
   '/api/integrations/github/start': typeof ApiIntegrationsGithubStartRoute
+  '/api/integrations/github/token-connect': typeof ApiIntegrationsGithubTokenConnectRoute
   '/api/integrations/gmail/callback': typeof ApiIntegrationsGmailCallbackRoute
   '/api/integrations/gmail/start': typeof ApiIntegrationsGmailStartRoute
   '/api/integrations/google/callback': typeof ApiIntegrationsGoogleCallbackRoute
@@ -849,6 +858,7 @@ export interface FileRoutesById {
   '/api/integrations/github/repositories': typeof ApiIntegrationsGithubRepositoriesRoute
   '/api/integrations/github/save': typeof ApiIntegrationsGithubSaveRoute
   '/api/integrations/github/start': typeof ApiIntegrationsGithubStartRoute
+  '/api/integrations/github/token-connect': typeof ApiIntegrationsGithubTokenConnectRoute
   '/api/integrations/gmail/callback': typeof ApiIntegrationsGmailCallbackRoute
   '/api/integrations/gmail/start': typeof ApiIntegrationsGmailStartRoute
   '/api/integrations/google/callback': typeof ApiIntegrationsGoogleCallbackRoute
@@ -944,6 +954,7 @@ export interface FileRouteTypes {
     | '/api/integrations/github/repositories'
     | '/api/integrations/github/save'
     | '/api/integrations/github/start'
+    | '/api/integrations/github/token-connect'
     | '/api/integrations/gmail/callback'
     | '/api/integrations/gmail/start'
     | '/api/integrations/google/callback'
@@ -1036,6 +1047,7 @@ export interface FileRouteTypes {
     | '/api/integrations/github/repositories'
     | '/api/integrations/github/save'
     | '/api/integrations/github/start'
+    | '/api/integrations/github/token-connect'
     | '/api/integrations/gmail/callback'
     | '/api/integrations/gmail/start'
     | '/api/integrations/google/callback'
@@ -1129,6 +1141,7 @@ export interface FileRouteTypes {
     | '/api/integrations/github/repositories'
     | '/api/integrations/github/save'
     | '/api/integrations/github/start'
+    | '/api/integrations/github/token-connect'
     | '/api/integrations/gmail/callback'
     | '/api/integrations/gmail/start'
     | '/api/integrations/google/callback'
@@ -1220,6 +1233,7 @@ export interface RootRouteChildren {
   ApiIntegrationsGithubRepositoriesRoute: typeof ApiIntegrationsGithubRepositoriesRoute
   ApiIntegrationsGithubSaveRoute: typeof ApiIntegrationsGithubSaveRoute
   ApiIntegrationsGithubStartRoute: typeof ApiIntegrationsGithubStartRoute
+  ApiIntegrationsGithubTokenConnectRoute: typeof ApiIntegrationsGithubTokenConnectRoute
   ApiIntegrationsGmailCallbackRoute: typeof ApiIntegrationsGmailCallbackRoute
   ApiIntegrationsGmailStartRoute: typeof ApiIntegrationsGmailStartRoute
   ApiIntegrationsGoogleCallbackRoute: typeof ApiIntegrationsGoogleCallbackRoute
@@ -1619,6 +1633,13 @@ declare module '@tanstack/react-router' {
       path: '/api/integrations/github/start'
       fullPath: '/api/integrations/github/start'
       preLoaderRoute: typeof ApiIntegrationsGithubStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/integrations/github/token-connect': {
+      id: '/api/integrations/github/token-connect'
+      path: '/api/integrations/github/token-connect'
+      fullPath: '/api/integrations/github/token-connect'
+      preLoaderRoute: typeof ApiIntegrationsGithubTokenConnectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/integrations/gmail/callback': {
@@ -2075,6 +2096,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiIntegrationsGithubRepositoriesRoute,
   ApiIntegrationsGithubSaveRoute: ApiIntegrationsGithubSaveRoute,
   ApiIntegrationsGithubStartRoute: ApiIntegrationsGithubStartRoute,
+  ApiIntegrationsGithubTokenConnectRoute:
+    ApiIntegrationsGithubTokenConnectRoute,
   ApiIntegrationsGmailCallbackRoute: ApiIntegrationsGmailCallbackRoute,
   ApiIntegrationsGmailStartRoute: ApiIntegrationsGmailStartRoute,
   ApiIntegrationsGoogleCallbackRoute: ApiIntegrationsGoogleCallbackRoute,

@@ -1,5 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { githubError, githubOrganizations, githubToken } from "@/lib/integrations/github";
+import {
+  githubAppMode,
+  githubError,
+  githubOrganizations,
+  githubToken,
+} from "@/lib/integrations/github";
 
 export const Route = createFileRoute("/api/integrations/github/organizations")({
   server: {
@@ -12,7 +17,9 @@ export const Route = createFileRoute("/api/integrations/github/organizations")({
               status: 401,
               headers: { "content-type": "application/json" },
             });
-          return Response.json({ organizations: await githubOrganizations(token) });
+          return Response.json({
+            organizations: await githubOrganizations(token, githubAppMode(request)),
+          });
         } catch (error) {
           return githubError(error);
         }

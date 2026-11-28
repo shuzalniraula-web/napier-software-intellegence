@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  githubAppMode,
   githubError,
   githubUserRepositories,
   json,
@@ -12,7 +13,9 @@ export const Route = createFileRoute("/api/integrations/github/personal-reposito
       GET: async ({ request }) => {
         try {
           const token = requireGithubToken(request);
-          return json({ repositories: await githubUserRepositories(token) });
+          return json({
+            repositories: await githubUserRepositories(token, githubAppMode(request)),
+          });
         } catch (error) {
           if (error instanceof Response) return error;
           return githubError(error);

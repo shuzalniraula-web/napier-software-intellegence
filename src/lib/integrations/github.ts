@@ -128,6 +128,11 @@ export function githubInstallUrl(state?: string) {
   return url.toString();
 }
 
+/** PAT connections bypass GitHub App installation APIs entirely. */
+export function githubAppMode(request: Request) {
+  return githubIsApp() && readCookie(request, "nykst_github_auth") !== "pat";
+}
+
 export function githubAuthorizeUrl(state: string, request: Request) {
   const { clientId } = getConfig();
   const url = new URL(GITHUB_AUTHORIZE);
@@ -568,8 +573,8 @@ export async function githubUserInstallations(token: string) {
   return installations;
 }
 
-export async function githubOrganizations(token: string) {
-  if (githubIsApp()) {
+export async function githubOrganizations(token: string, appMode = githubIsApp()) {
+  if (appMode) {
     const { installations } = await githubInstallationRepositories(token);
     return installations
       .map((installation) => installation.account)
@@ -578,8 +583,8 @@ export async function githubOrganizations(token: string) {
   }
   return githubFetch<GithubOrg[]>(token, "/user/orgs?per_page=100");
 }
-export async function githubRepositories(token: string, org: string) {
-  if (githubIsApp()) {
+export async function githubRepositories(token: string, org: string, appMode = githubIsApp()) {
+  if (appMode) {
     const { repositories } = await githubInstallationRepositories(token);
     return repositories.filter((repository) => repository.owner.login === org);
   }
@@ -589,13 +594,13 @@ export async function githubRepositories(token: string, org: string) {
   );
 }
 
-export async function githubUserRepositories(token: string) {
-  if (githubIsApp()) return (await githubInstallationRepositories(token)).repositories;
+export async function githubUserRepositories(token: string, appMode = githubIsApp()) {
+  if (appMode) return (await githubInstallationRepositories(token)).repositories;
   return paginate<GithubRepo>(token, "/user/repos?affiliation=owner&sort=updated");
 }
 
-export async function githubAccessibleRepositories(token: string) {
-  if (githubIsApp()) return (await githubInstallationRepositories(token)).repositories;
+export async function githubAccessibleRepositories(token: string, appMode = githubIsApp()) {
+  if (appMode) return (await githubInstallationRepositories(token)).repositories;
   const repositories = await paginate<GithubRepo>(
     token,
     "/user/repos?affiliation=owner,collaborator,organization_member&sort=updated",
