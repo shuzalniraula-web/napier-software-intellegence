@@ -12,6 +12,7 @@ public/vendor
 dist
 dist-ssr
 .output
+rust-engine/target/
 .vinxi
 .tanstack/**
 .nitro
