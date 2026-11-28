@@ -66,8 +66,6 @@ Set in dashboard → Workers → Settings → Variables and secrets:
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `NYKST_ADMIN_GITHUB_ID`.
 Check with `npx wrangler secret list` (names only).
 
-If the GitHub App OAuth flow is unavailable, users can connect with a personal access token from the landing page. The token is validated against GitHub and stored only in a Secure HttpOnly cookie; PAT connections bypass GitHub App installation APIs. Classic PAT needs `repo`, `read:org`, `read:user`.
-
 ## Google OAuth
 
 Authorized redirect URIs in Google Cloud Console:

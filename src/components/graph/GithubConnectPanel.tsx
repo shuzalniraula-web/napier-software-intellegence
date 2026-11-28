@@ -3,10 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ConnectionProgress } from "@/components/graph/ConnectionProgress";
 import { mapRepositoryInBrowser } from "@/lib/browser-ingest";
 import { track } from "@/lib/analytics";
-import {
-  forgetGithubConnection,
-  rememberGithubConnected,
-} from "@/lib/github-connection";
+import { forgetGithubConnection } from "@/lib/github-connection";
 
 type Organization = { id: number; login: string; avatar_url?: string };
 type Repository = {
@@ -35,9 +32,6 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
   // Set when access is granted per repository (GitHub App); links to GitHub's picker.
   const [manageUrl, setManageUrl] = useState<string | null>(null);
   const [perRepository, setPerRepository] = useState(false);
-  const [token, setToken] = useState("");
-  const [tokenConnecting, setTokenConnecting] = useState(false);
-  const [tokenError, setTokenError] = useState("");
 
   useEffect(() => {
     if (!connected) return;
@@ -169,27 +163,6 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
     window.location.assign("/graph");
   }
 
-  async function connectWithToken() {
-    if (!token.trim()) return;
-    setTokenConnecting(true);
-    setTokenError("");
-    try {
-      const response = await fetch("/api/integrations/github/token-connect", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ token: token.trim() }),
-      });
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(data.error ?? "Could not connect with that token.");
-      rememberGithubConnected();
-      window.location.reload();
-    } catch (cause) {
-      setTokenError(cause instanceof Error ? cause.message : "Could not connect with that token.");
-    } finally {
-      setTokenConnecting(false);
-    }
-  }
-
   async function disconnect() {
     try {
       await fetch("/api/integrations/github/disconnect", { method: "POST" });
@@ -216,31 +189,6 @@ export function GithubConnectPanel({ connected, onConnect }: Props) {
           >
             Set up a Team Workspace
           </Link>
-        </div>
-        <div className="border-border bg-card/60 max-w-xl space-y-2 rounded-xl border p-3">
-          <p className="text-xs font-medium">Or connect with a GitHub token</p>
-          <p className="text-muted-foreground text-[10px]">
-            Use a personal access token with <code>repo</code>, <code>read:org</code> and{" "}
-            <code>read:user</code>. Stored only in a Secure cookie.
-          </p>
-          <div className="flex gap-2">
-            <input
-              type="password"
-              value={token}
-              onChange={(event) => setToken(event.target.value)}
-              placeholder="ghp_…"
-              className="border-border bg-background min-w-0 flex-1 rounded-lg border px-3 py-2 text-xs outline-none focus:border-primary"
-            />
-            <button
-              type="button"
-              onClick={() => void connectWithToken()}
-              disabled={tokenConnecting || !token.trim()}
-              className="border-border bg-surface hover:bg-surface-2 shrink-0 rounded-lg border px-3 py-2 text-xs font-medium disabled:opacity-50"
-            >
-              {tokenConnecting ? "Connecting…" : "Connect token"}
-            </button>
-          </div>
-          {tokenError && <p className="text-destructive text-[10px]">{tokenError}</p>}
         </div>
       </div>
     );
