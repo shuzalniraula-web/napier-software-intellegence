@@ -1,0 +1,160 @@
+import { useEffect, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { LoaderCircle } from "lucide-react";
+
+type Report = {
+  generatedAt: string;
+  headline: string;
+  repositories: number;
+  workspaces: Array<{
+    id: string;
+    name: string;
+    repositories: number;
+    guard: number;
+    inherited: boolean;
+  }>;
+  policy: { maxRiskScore: number; protectedPaths: string[] };
+  metrics: {
+    source: string;
+    reviews: number;
+    outcomes: number;
+    breaks: number;
+    events: number;
+  } | null;
+  evaluation: {
+    coverage: "measured" | "insufficient";
+    score: number | null;
+    changesReviewed: number;
+    accuracy: number | null;
+    risksCaught: number;
+    creditsSaved: number;
+    medianTimeToRiskMs: number | null;
+    resolved: number;
+    breaks: number;
+  } | null;
+};
+
+export const Route = createFileRoute("/company/report")({
+  component: ReportPage,
+});
+
+function ReportPage() {
+  const [report, setReport] = useState<Report | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/company/report")
+      .then((response) => (response.ok ? (response.json() as Promise<Report>) : null))
+      .then((data) => active && setReport(data))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const copy = async () => {
+    if (!report) return;
+    const text = [
+      "Nykst — company EEV report",
+      report.headline,
+      `Generated ${new Date(report.generatedAt).toLocaleString()}`,
+      `Workspaces: ${report.workspaces.length} · repositories: ${report.repositories}`,
+      `Company guard: ${report.policy.maxRiskScore} · protected paths: ${report.policy.protectedPaths.length}`,
+      report.evaluation
+        ? `Reviews ${report.evaluation.changesReviewed} · accuracy ${report.evaluation.accuracy ?? "—"}% · risks caught ${report.evaluation.risksCaught} · credits saved ${report.evaluation.creditsSaved} · median time to risk ${report.evaluation.medianTimeToRiskMs === null ? "—" : `${Math.round(report.evaluation.medianTimeToRiskMs / 1000)}s`}`
+        : "No evaluation data.",
+      report.metrics
+        ? `Signals via ${report.metrics.source} · ${report.metrics.events} events · ${report.metrics.outcomes} outcomes · ${report.metrics.breaks} breaks`
+        : "No signal metrics.",
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <main className="bg-background min-h-screen px-4 py-8 sm:px-8">
+      <div className="mx-auto max-w-3xl space-y-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <div>
+            <p className="text-primary font-mono text-[10px] tracking-[0.2em] uppercase">Nykst</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight">Company EEV report</h1>
+          </div>
+          <div className="ml-auto flex gap-2">
+            <button
+              type="button"
+              onClick={() => void copy()}
+              className="border-border bg-surface rounded-lg border px-3 py-2 text-xs"
+            >
+              {copied ? "Copied" : "Copy report"}
+            </button>
+            <Link
+              to="/company"
+              className="border-border bg-surface rounded-lg border px-3 py-2 text-xs"
+            >
+              Back
+            </Link>
+          </div>
+        </div>
+
+        {!report ? (
+          <div className="flex items-center gap-2 py-16 text-sm text-muted-foreground">
+            <LoaderCircle className="size-4 animate-spin" /> Building report…
+          </div>
+        ) : (
+          <>
+            <section className="border-border bg-card/60 rounded-2xl border p-5">
+              <p className="text-sm font-medium">{report.headline}</p>
+              <p className="text-muted-foreground mt-1 text-[10px]">
+                Generated {new Date(report.generatedAt).toLocaleString()}
+              </p>
+            </section>
+
+            <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                ["Workspaces", report.workspaces.length],
+                ["Repositories", report.repositories],
+                ["Guard", report.policy.maxRiskScore],
+                ["Protected paths", report.policy.protectedPaths.length],
+              ].map(([label, value]) => (
+                <div key={String(label)} className="border-border bg-card/60 rounded-xl border p-3">
+                  <p className="font-mono text-lg font-semibold">{String(value)}</p>
+                  <p className="text-muted-foreground text-[10px]">{label}</p>
+                </div>
+              ))}
+            </section>
+
+            {report.evaluation && (
+              <section className="border-border bg-card/60 rounded-2xl border p-5">
+                <h2 className="text-sm font-semibold">Measured loop</h2>
+                <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                  <span><strong className="font-mono">{report.evaluation.changesReviewed}</strong> reviews</span>
+                  <span><strong className="font-mono">{report.evaluation.accuracy === null ? "—" : `${report.evaluation.accuracy}%`}</strong> accuracy</span>
+                  <span><strong className="font-mono">{report.evaluation.risksCaught}</strong> risks caught</span>
+                  <span><strong className="font-mono">{report.evaluation.creditsSaved}</strong> calls saved</span>
+                </div>
+              </section>
+            )}
+
+            <section className="border-border bg-card/60 rounded-2xl border p-5">
+              <h2 className="text-sm font-semibold">Workspaces</h2>
+              <div className="mt-3 space-y-2">
+                {report.workspaces.map((workspace) => (
+                  <div key={workspace.id} className="border-border bg-background/60 flex flex-wrap gap-2 rounded-lg border p-2.5 text-[11px]">
+                    <span className="font-medium">{workspace.name}</span>
+                    <span className="text-muted-foreground">{workspace.repositories} repos · guard {workspace.guard}</span>
+                    <span className="text-muted-foreground ml-auto">{workspace.inherited ? "inherited" : "overridden"}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

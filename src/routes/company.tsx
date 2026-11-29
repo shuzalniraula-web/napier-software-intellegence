@@ -100,6 +100,12 @@ function CompanyPage() {
           <p className="text-muted-foreground mt-1 text-xs">
             Every workspace, repository and inherited guard in one place.
           </p>
+          <Link
+            to="/company/report"
+            className="text-primary mt-2 inline-block text-[11px]"
+          >
+            Open EEV report →
+          </Link>
         </div>
 
         <section className="border-border bg-card/60 rounded-2xl border p-4">

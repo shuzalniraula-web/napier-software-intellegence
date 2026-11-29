@@ -86,8 +86,8 @@ afterEach(() => {
 });
 
 describe("GitHub connection start", () => {
-  test("starts app authorization without OAuth scopes", () => {
-    const response = startGithubConnection(
+  test("starts app authorization without OAuth scopes", async () => {
+    const response = await startGithubConnection(
       new Request("https://nykst.example/api/integrations/github/start"),
     );
     const location = new URL(response.headers.get("location") ?? "");
@@ -100,13 +100,13 @@ describe("GitHub connection start", () => {
     expect(responseCookie(response, "nykst_github_oauth_state")).toBeTruthy();
   });
 
-  test("keeps legacy OAuth app scopes when the app slug is not configured", () => {
+  test("keeps legacy OAuth app scopes when the app slug is not configured", async () => {
     const previousClientId = process.env["GITHUB_CLIENT_ID"];
     const previousSlug = process.env["GITHUB_APP_SLUG"];
     process.env["GITHUB_CLIENT_ID"] = "Ov23legacyclientid";
     delete process.env["GITHUB_APP_SLUG"];
     try {
-      const response = startGithubConnection(
+      const response = await startGithubConnection(
         new Request("https://nykst.example/api/integrations/github/start"),
       );
       const location = new URL(response.headers.get("location") ?? "");
@@ -117,8 +117,8 @@ describe("GitHub connection start", () => {
     }
   });
 
-  test("starts installation with signed state and preserves only the team return", () => {
-    const response = startGithubConnection(
+  test("starts installation with signed state and preserves only the team return", async () => {
+    const response = await startGithubConnection(
       new Request("https://nykst.example/api/integrations/github/start?step=install&next=%2Fteam"),
     );
     const location = new URL(response.headers.get("location") ?? "");
@@ -194,7 +194,7 @@ describe("GitHub connection callback", () => {
 
   test("connects a user whose app installation is available", async () => {
     const calls = mockGithubFetch({ installations: true });
-    const start = startGithubConnection(
+    const start = await startGithubConnection(
       new Request("https://nykst.example/api/integrations/github/start"),
     );
     const state = new URL(start.headers.get("location") ?? "").searchParams.get("state") ?? "";
@@ -215,7 +215,7 @@ describe("GitHub connection callback", () => {
 
   test("automatically opens installation when authorization has no installation", async () => {
     mockGithubFetch({ installations: false });
-    const start = startGithubConnection(
+    const start = await startGithubConnection(
       new Request("https://nykst.example/api/integrations/github/start?next=%2Fteam"),
     );
     const state = new URL(start.headers.get("location") ?? "").searchParams.get("state") ?? "";
@@ -236,7 +236,7 @@ describe("GitHub connection callback", () => {
       calls += 1;
       throw new Error("No network call should be made");
     }) as typeof fetch;
-    const start = startGithubConnection(
+    const start = await startGithubConnection(
       new Request("https://nykst.example/api/integrations/github/start?step=install&next=%2Fteam"),
     );
     const state = new URL(start.headers.get("location") ?? "").searchParams.get("state") ?? "";
@@ -271,7 +271,7 @@ describe("GitHub connection callback", () => {
   });
 
   test("keeps organization approval requests in the team flow", async () => {
-    const start = startGithubConnection(
+    const start = await startGithubConnection(
       new Request("https://nykst.example/api/integrations/github/start?step=install&next=%2Fteam"),
     );
     const state = new URL(start.headers.get("location") ?? "").searchParams.get("state") ?? "";
@@ -289,7 +289,7 @@ describe("GitHub connection callback", () => {
       calls += 1;
       throw new Error("No network call should be made");
     }) as typeof fetch;
-    const start = startGithubConnection(
+    const start = await startGithubConnection(
       new Request("https://nykst.example/api/integrations/github/start?next=%2Fteam"),
     );
     const state = new URL(start.headers.get("location") ?? "").searchParams.get("state") ?? "";
@@ -310,7 +310,7 @@ describe("GitHub connection callback", () => {
 
   test("returns a visible failure reason to the team flow", async () => {
     mockGithubFetch({ tokenError: "The code passed is incorrect or expired." });
-    const start = startGithubConnection(
+    const start = await startGithubConnection(
       new Request("https://nykst.example/api/integrations/github/start?next=%2Fteam"),
     );
     const state = new URL(start.headers.get("location") ?? "").searchParams.get("state") ?? "";

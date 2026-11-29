@@ -29,6 +29,7 @@ import { Route as ApiMcpRouteImport } from './routes/api.mcp'
 import { Route as ApiMcpTokensRouteImport } from './routes/api.mcp-tokens'
 import { Route as ApiPreRegistrationRouteImport } from './routes/api.pre-registration'
 import { Route as ApiSubscriptionRouteImport } from './routes/api.subscription'
+import { Route as CompanyReportRouteImport } from './routes/company.report'
 import { Route as TeamIndexRouteImport } from './routes/team.index'
 import { Route as TeamWorkspaceIdRouteImport } from './routes/team.$workspaceId'
 import { Route as ApiAdminActivationRouteImport } from './routes/api.admin.activation'
@@ -44,6 +45,7 @@ import { Route as ApiCompanyEvaluationRouteImport } from './routes/api.company.e
 import { Route as ApiCompanyGraphRouteImport } from './routes/api.company.graph'
 import { Route as ApiCompanyMetricsRouteImport } from './routes/api.company.metrics'
 import { Route as ApiCompanyPolicyRouteImport } from './routes/api.company.policy'
+import { Route as ApiCompanyReportRouteImport } from './routes/api.company.report'
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
 import { Route as ApiInternalRetuneRouteImport } from './routes/api.internal.retune'
 import { Route as ApiSubscriptionAdminRouteImport } from './routes/api.subscription.admin'
@@ -202,6 +204,11 @@ const ApiSubscriptionRoute = ApiSubscriptionRouteImport.update({
   path: '/api/subscription',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CompanyReportRoute = CompanyReportRouteImport.update({
+  id: '/report',
+  path: '/report',
+  getParentRoute: () => CompanyRoute,
+} as any)
 const TeamIndexRoute = TeamIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -275,6 +282,11 @@ const ApiCompanyMetricsRoute = ApiCompanyMetricsRouteImport.update({
 const ApiCompanyPolicyRoute = ApiCompanyPolicyRouteImport.update({
   id: '/api/company/policy',
   path: '/api/company/policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCompanyReportRoute = ApiCompanyReportRouteImport.update({
+  id: '/api/company/report',
+  path: '/api/company/report',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiIntegrationsConnectorsRoute =
@@ -618,7 +630,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/advantages': typeof AdvantagesRoute
-  '/company': typeof CompanyRoute
+  '/company': typeof CompanyRouteWithChildren
   '/graph': typeof GraphRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
@@ -635,6 +647,7 @@ export interface FileRoutesByFullPath {
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
+  '/company/report': typeof CompanyReportRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team/': typeof TeamIndexRoute
   '/api/admin/activation': typeof ApiAdminActivationRoute
@@ -650,6 +663,7 @@ export interface FileRoutesByFullPath {
   '/api/company/graph': typeof ApiCompanyGraphRoute
   '/api/company/metrics': typeof ApiCompanyMetricsRoute
   '/api/company/policy': typeof ApiCompanyPolicyRoute
+  '/api/company/report': typeof ApiCompanyReportRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
@@ -712,7 +726,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/advantages': typeof AdvantagesRoute
-  '/company': typeof CompanyRoute
+  '/company': typeof CompanyRouteWithChildren
   '/graph': typeof GraphRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
@@ -728,6 +742,7 @@ export interface FileRoutesByTo {
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
+  '/company/report': typeof CompanyReportRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team': typeof TeamIndexRoute
   '/api/admin/activation': typeof ApiAdminActivationRoute
@@ -743,6 +758,7 @@ export interface FileRoutesByTo {
   '/api/company/graph': typeof ApiCompanyGraphRoute
   '/api/company/metrics': typeof ApiCompanyMetricsRoute
   '/api/company/policy': typeof ApiCompanyPolicyRoute
+  '/api/company/report': typeof ApiCompanyReportRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
@@ -806,7 +822,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/advantages': typeof AdvantagesRoute
-  '/company': typeof CompanyRoute
+  '/company': typeof CompanyRouteWithChildren
   '/graph': typeof GraphRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
@@ -823,6 +839,7 @@ export interface FileRoutesById {
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
+  '/company/report': typeof CompanyReportRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team/': typeof TeamIndexRoute
   '/api/admin/activation': typeof ApiAdminActivationRoute
@@ -838,6 +855,7 @@ export interface FileRoutesById {
   '/api/company/graph': typeof ApiCompanyGraphRoute
   '/api/company/metrics': typeof ApiCompanyMetricsRoute
   '/api/company/policy': typeof ApiCompanyPolicyRoute
+  '/api/company/report': typeof ApiCompanyReportRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
@@ -919,6 +937,7 @@ export interface FileRouteTypes {
     | '/api/mcp-tokens'
     | '/api/pre-registration'
     | '/api/subscription'
+    | '/company/report'
     | '/team/$workspaceId'
     | '/team/'
     | '/api/admin/activation'
@@ -934,6 +953,7 @@ export interface FileRouteTypes {
     | '/api/company/graph'
     | '/api/company/metrics'
     | '/api/company/policy'
+    | '/api/company/report'
     | '/api/integrations/connectors'
     | '/api/internal/retune'
     | '/api/subscription/admin'
@@ -1012,6 +1032,7 @@ export interface FileRouteTypes {
     | '/api/mcp-tokens'
     | '/api/pre-registration'
     | '/api/subscription'
+    | '/company/report'
     | '/team/$workspaceId'
     | '/team'
     | '/api/admin/activation'
@@ -1027,6 +1048,7 @@ export interface FileRouteTypes {
     | '/api/company/graph'
     | '/api/company/metrics'
     | '/api/company/policy'
+    | '/api/company/report'
     | '/api/integrations/connectors'
     | '/api/internal/retune'
     | '/api/subscription/admin'
@@ -1106,6 +1128,7 @@ export interface FileRouteTypes {
     | '/api/mcp-tokens'
     | '/api/pre-registration'
     | '/api/subscription'
+    | '/company/report'
     | '/team/$workspaceId'
     | '/team/'
     | '/api/admin/activation'
@@ -1121,6 +1144,7 @@ export interface FileRouteTypes {
     | '/api/company/graph'
     | '/api/company/metrics'
     | '/api/company/policy'
+    | '/api/company/report'
     | '/api/integrations/connectors'
     | '/api/internal/retune'
     | '/api/subscription/admin'
@@ -1184,7 +1208,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
   AdvantagesRoute: typeof AdvantagesRoute
-  CompanyRoute: typeof CompanyRoute
+  CompanyRoute: typeof CompanyRouteWithChildren
   GraphRoute: typeof GraphRoute
   IntelligenceRoute: typeof IntelligenceRoute
   LessonsRoute: typeof LessonsRoute
@@ -1214,6 +1238,7 @@ export interface RootRouteChildren {
   ApiCompanyGraphRoute: typeof ApiCompanyGraphRoute
   ApiCompanyMetricsRoute: typeof ApiCompanyMetricsRoute
   ApiCompanyPolicyRoute: typeof ApiCompanyPolicyRoute
+  ApiCompanyReportRoute: typeof ApiCompanyReportRoute
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
   ApiInternalRetuneRoute: typeof ApiInternalRetuneRoute
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
@@ -1390,6 +1415,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSubscriptionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/company/report': {
+      id: '/company/report'
+      path: '/report'
+      fullPath: '/company/report'
+      preLoaderRoute: typeof CompanyReportRouteImport
+      parentRoute: typeof CompanyRoute
+    }
     '/team/': {
       id: '/team/'
       path: '/'
@@ -1493,6 +1525,13 @@ declare module '@tanstack/react-router' {
       path: '/api/company/policy'
       fullPath: '/api/company/policy'
       preLoaderRoute: typeof ApiCompanyPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/company/report': {
+      id: '/api/company/report'
+      path: '/api/company/report'
+      fullPath: '/api/company/report'
+      preLoaderRoute: typeof ApiCompanyReportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/integrations/connectors': {
@@ -1897,6 +1936,17 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface CompanyRouteChildren {
+  CompanyReportRoute: typeof CompanyReportRoute
+}
+
+const CompanyRouteChildren: CompanyRouteChildren = {
+  CompanyReportRoute: CompanyReportRoute,
+}
+
+const CompanyRouteWithChildren =
+  CompanyRoute._addFileChildren(CompanyRouteChildren)
+
 interface TeamRouteChildren {
   TeamWorkspaceIdRoute: typeof TeamWorkspaceIdRoute
   TeamIndexRoute: typeof TeamIndexRoute
@@ -2042,7 +2092,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   AdvantagesRoute: AdvantagesRoute,
-  CompanyRoute: CompanyRoute,
+  CompanyRoute: CompanyRouteWithChildren,
   GraphRoute: GraphRoute,
   IntelligenceRoute: IntelligenceRoute,
   LessonsRoute: LessonsRoute,
@@ -2072,6 +2122,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCompanyGraphRoute: ApiCompanyGraphRoute,
   ApiCompanyMetricsRoute: ApiCompanyMetricsRoute,
   ApiCompanyPolicyRoute: ApiCompanyPolicyRoute,
+  ApiCompanyReportRoute: ApiCompanyReportRoute,
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,
   ApiInternalRetuneRoute: ApiInternalRetuneRoute,
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,

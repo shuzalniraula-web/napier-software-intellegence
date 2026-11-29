@@ -19,6 +19,8 @@ It is programmable workflow infrastructure for engineering teams and companies: 
 - Records every guarded decision in a hash-linked, append-only ledger
 - Inherits one risk budget across all workspaces in a company graph
 - Measures efficiency, economy and value from real events (`GET /api/company/evaluation`)
+- Produces a one-page, evidence-only company EEV report at `/company/report`
+- Enforces the safety guard server-side before any PR can be created
 
 Note: Nykst does **not** claim to run tests or deploy. CI is authoritative.
 

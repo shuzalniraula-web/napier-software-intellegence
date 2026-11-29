@@ -9,6 +9,33 @@ import {
   requireGithubToken,
 } from "@/lib/integrations/github";
 import { AiKeyError, chatWithUserKey, currentUserId, loadUserKey } from "@/lib/byok.server";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { reviewChange } from "@/lib/change-intelligence";
+import { buildRepositoryGraph, type RepositorySnapshot } from "@/lib/repository-graph";
+
+/** Server-side guard — the client can never bypass this check. */
+async function guardPullRequest(args: {
+  userId: string;
+  repository: string;
+  path: string;
+  code: string;
+}) {
+  const { data } = await supabaseAdmin
+    .from("repository_ingestions")
+    .select("repository_full_name, payload")
+    .eq("provider", "github")
+    .eq("provider_user_id", args.userId)
+    .eq("repository_full_name", args.repository)
+    .eq("status", "complete")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!data?.payload)
+    throw new Error("Refresh this repository's map in Nykst before creating a PR.");
+  const snapshot = data.payload as unknown as RepositorySnapshot;
+  const root = buildRepositoryGraph(snapshot);
+  return reviewChange({ code: args.code, node: root, snapshot, path: args.path });
+}
 
 function isPublishablePath(path: string) {
   return (
@@ -182,6 +209,25 @@ export const Route = createFileRoute("/api/integrations/github/coding")({
                 { error: "The proposed file is too large to publish safely." },
                 { status: 413 },
               );
+            const userId = await currentUserId(request);
+            if (!userId)
+              return json({ error: "Connect GitHub first." }, { status: 401 });
+            const review = await guardPullRequest({
+              userId,
+              repository: `${owner}/${repo}`,
+              path,
+              code: after,
+            });
+            if (!review.deployable)
+              return json(
+                {
+                  error: "Blocked by the Nykst safety guard.",
+                  verdict: review.verdict,
+                  score: review.score,
+                  reasons: review.reasons.slice(0, 8),
+                },
+                { status: 403 },
+              );
             const currentSha = await githubBranchSha(token, owner, repo, base);
             if (currentSha !== baseSha)
               return json(
@@ -207,7 +253,7 @@ export const Route = createFileRoute("/api/integrations/github/coding")({
               owner,
               repo,
               title,
-              `${clean(body["description"], 5000)}\n\nGenerated and reviewed in Nykst.\n\nTest status: not run by Nykst; configure repository CI to validate this PR before merge.`,
+              `${clean(body["description"], 5000)}\n\nGenerated and reviewed in Nykst. Guard verdict: ${review.verdict} (${review.score}/100).\n\nTest status: not run by Nykst; configure repository CI to validate this PR before merge.`,
               branch,
               base,
             );
@@ -215,6 +261,7 @@ export const Route = createFileRoute("/api/integrations/github/coding")({
               branch,
               commitSha: commit.commit?.sha ?? null,
               pullRequest: pull,
+              guard: { verdict: review.verdict, score: review.score },
               testStatus: "not_run",
               testMessage: "PR created. Repository CI should run the authoritative tests now.",
             });

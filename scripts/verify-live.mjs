@@ -50,6 +50,8 @@ const required = [
   "Company signal",
   "EEV evaluation",
   "Checking your GitHub connection",
+  "Company EEV report",
+  "Open EEV report",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";
