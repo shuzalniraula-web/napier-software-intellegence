@@ -10,6 +10,15 @@ type Slo = {
   budget: string;
 };
 type Metering = { metric: string; quantity: number; unit: string }[];
+type Billing = {
+  lines: Array<{ metric: string; quantity: number; amount: number }>;
+  subtotal: number;
+  evidence: { coverage: string; valueRatio: number | null };
+};
+type Infrastructure = {
+  services: Record<string, { status: string; backend: string }>;
+  tables: Record<string, boolean>;
+};
 type Report = {
   generatedAt: string;
   headline: string;
@@ -51,6 +60,8 @@ function ReportPage() {
   const [copied, setCopied] = useState(false);
   const [slo, setSlo] = useState<Slo | null>(null);
   const [metering, setMetering] = useState<Metering>([]);
+  const [billing, setBilling] = useState<Billing | null>(null);
+  const [infrastructure, setInfrastructure] = useState<Infrastructure | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -77,6 +88,14 @@ function ReportPage() {
         response.ok ? ((response.json() as Promise<{ totals: Metering }>).then((d) => d.totals)) : null,
       )
       .then((data) => active && setMetering(data ?? []))
+      .catch(() => undefined);
+    fetch(`${base}/billing`)
+      .then((response) => (response.ok ? (response.json() as Promise<Billing>) : null))
+      .then((data) => active && setBilling(data))
+      .catch(() => undefined);
+    fetch("/api/company/infrastructure")
+      .then((response) => (response.ok ? (response.json() as Promise<Infrastructure>) : null))
+      .then((data) => active && setInfrastructure(data))
       .catch(() => undefined);
     return () => {
       active = false;
@@ -197,6 +216,37 @@ function ReportPage() {
                     </span>
                   ))}
                 </div>
+              </section>
+            )}
+
+            {(billing || infrastructure) && (
+              <section className="border-border bg-card/60 rounded-2xl border p-5">
+                <h2 className="text-sm font-semibold">Infrastructure &amp; allocation</h2>
+                <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-xs">
+                  {infrastructure &&
+                    Object.entries(infrastructure.services).map(([name, service]) => (
+                      <span key={name}>
+                        <strong className="font-mono">{service.status}</strong> {name} ·{" "}
+                        {service.backend}
+                      </span>
+                    ))}
+                  {billing && (
+                    <>
+                      <span>
+                        <strong className="font-mono">${billing.subtotal.toFixed(4)}</strong> allocated
+                      </span>
+                      <span>
+                        <strong className="font-mono">
+                          {billing.evidence.valueRatio === null ? "—" : `${billing.evidence.valueRatio}x`}
+                        </strong>{" "}
+                        value ratio
+                      </span>
+                    </>
+                  )}
+                </div>
+                <p className="text-muted-foreground mt-2 text-[10px]">
+                  Allocation only — Nykst does not charge or collect payments.
+                </p>
               </section>
             )}
 

@@ -54,6 +54,7 @@ const required = [
   "Open EEV report",
   "Service level",
   "Viewing only",
+  "Infrastructure & allocation",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";

@@ -78,7 +78,6 @@ export const Route = createFileRoute("/api/webhooks/github")({
           });
           if (ledgerError) console.error("[consequence-ledger] insert failed", ledgerError.message);
           const durable = process.env["NYKST_DURABLE_WORKER"]?.trim() === "1";
-          let enqueued = false;
           if (durable) {
             try {
               const jobs = (
@@ -95,19 +94,18 @@ export const Route = createFileRoute("/api/webhooks/github")({
                 created_at: new Date().toISOString(),
                 updated_at: new Date().toISOString(),
               });
-              enqueued = !jobError;
               if (jobError) console.error("[durable-worker] enqueue failed", jobError.message);
             } catch (error) {
               console.error("[durable-worker] enqueue failed", error);
             }
           }
-          if (!enqueued) {
-            void retuneWorkspacesForRepository(signal.repository_full_name)
-              .then((applied) => {
-                if (applied.length) console.info("[guard-learning] retuned", applied.length, "path(s)");
-              })
-              .catch((error) => console.error("[guard-learning] failed", error));
-          }
+          // Always retune locally so a missing/absent worker cannot stall learning.
+          // The durable queue is an additional reliability layer, not a replacement.
+          void retuneWorkspacesForRepository(signal.repository_full_name)
+            .then((applied) => {
+              if (applied.length) console.info("[guard-learning] retuned", applied.length, "path(s)");
+            })
+            .catch((error) => console.error("[guard-learning] failed", error));
         }
         return Response.json({ accepted: true, deliveryId: signal.delivery_id });
       },

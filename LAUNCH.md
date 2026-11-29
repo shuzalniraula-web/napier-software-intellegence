@@ -54,7 +54,9 @@ After any automatic build, run `npm run verify:live`. If the live entry hash dif
 | Go learning worker | `NYKST_DURABLE_WORKER=1`, run `go-worker/` with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NYKST_URL`, `NYKST_INTERNAL_SECRET` | In-Worker fire-and-forget retune |
 | DuckDB | `python -m pip install -r python/requirements.txt` | pure-Python risk model |
 
-SLO observations and metering are written through `POST /api/internal/observe` (internal secret header). `/company/report` shows p95, availability, error budget and metered totals. Internal endpoints reject unauthenticated requests with `401`.
+SLO observations and metering are written through `POST /api/internal/observe` (internal secret header). `/company/report` shows p95, availability, error budget, metered totals, infrastructure readiness and allocation. Billing is allocation only — Nykst does not charge or collect payments. Internal endpoints reject unauthenticated requests with `401`.
+
+Webhook learning always retunes locally; `NYKST_DURABLE_WORKER=1` additionally enqueues jobs for the Go worker. A missing worker or queue table cannot stall learning.
 
 ## Rust / Python engines (optional, safe by default)
 
