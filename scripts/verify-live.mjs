@@ -52,6 +52,7 @@ const required = [
   "Checking your GitHub connection",
   "Company EEV report",
   "Open EEV report",
+  "Service level",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";

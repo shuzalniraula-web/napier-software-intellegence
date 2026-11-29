@@ -47,6 +47,7 @@ import { Route as ApiCompanyMetricsRouteImport } from './routes/api.company.metr
 import { Route as ApiCompanyPolicyRouteImport } from './routes/api.company.policy'
 import { Route as ApiCompanyReportRouteImport } from './routes/api.company.report'
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
+import { Route as ApiInternalObserveRouteImport } from './routes/api.internal.observe'
 import { Route as ApiInternalRetuneRouteImport } from './routes/api.internal.retune'
 import { Route as ApiSubscriptionAdminRouteImport } from './routes/api.subscription.admin'
 import { Route as ApiTeamContextForRepoRouteImport } from './routes/api.team.context-for-repo'
@@ -92,11 +93,13 @@ import { Route as ApiTeamWorkspacesWorkspaceIdGmailRouteImport } from './routes/
 import { Route as ApiTeamWorkspacesWorkspaceIdIssuesRouteImport } from './routes/api.team.workspaces.$workspaceId.issues'
 import { Route as ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRouteImport } from './routes/api.team.workspaces.$workspaceId.knowledge-gaps'
 import { Route as ApiTeamWorkspacesWorkspaceIdMemorySearchRouteImport } from './routes/api.team.workspaces.$workspaceId.memory-search'
+import { Route as ApiTeamWorkspacesWorkspaceIdMeteringRouteImport } from './routes/api.team.workspaces.$workspaceId.metering'
 import { Route as ApiTeamWorkspacesWorkspaceIdPhase2RouteImport } from './routes/api.team.workspaces.$workspaceId.phase2'
 import { Route as ApiTeamWorkspacesWorkspaceIdPolicyRouteImport } from './routes/api.team.workspaces.$workspaceId.policy'
 import { Route as ApiTeamWorkspacesWorkspaceIdRepositoriesRouteImport } from './routes/api.team.workspaces.$workspaceId.repositories'
 import { Route as ApiTeamWorkspacesWorkspaceIdSharedRepositoryRouteImport } from './routes/api.team.workspaces.$workspaceId.shared-repository'
 import { Route as ApiTeamWorkspacesWorkspaceIdSignalsRouteImport } from './routes/api.team.workspaces.$workspaceId.signals'
+import { Route as ApiTeamWorkspacesWorkspaceIdSloRouteImport } from './routes/api.team.workspaces.$workspaceId.slo'
 import { Route as ApiTeamWorkspacesWorkspaceIdSnapshotRouteImport } from './routes/api.team.workspaces.$workspaceId.snapshot'
 import { Route as ApiTeamWorkspacesWorkspaceIdDraftsActRouteImport } from './routes/api.team.workspaces.$workspaceId.drafts.act'
 import { Route as ApiTeamWorkspacesWorkspaceIdDraftsFromArtifactRouteImport } from './routes/api.team.workspaces.$workspaceId.drafts.from-artifact'
@@ -295,6 +298,11 @@ const ApiIntegrationsConnectorsRoute =
     path: '/api/integrations/connectors',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiInternalObserveRoute = ApiInternalObserveRouteImport.update({
+  id: '/api/internal/observe',
+  path: '/api/internal/observe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiInternalRetuneRoute = ApiInternalRetuneRouteImport.update({
   id: '/api/internal/retune',
   path: '/api/internal/retune',
@@ -559,6 +567,12 @@ const ApiTeamWorkspacesWorkspaceIdMemorySearchRoute =
     path: '/memory-search',
     getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
   } as any)
+const ApiTeamWorkspacesWorkspaceIdMeteringRoute =
+  ApiTeamWorkspacesWorkspaceIdMeteringRouteImport.update({
+    id: '/metering',
+    path: '/metering',
+    getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
+  } as any)
 const ApiTeamWorkspacesWorkspaceIdPhase2Route =
   ApiTeamWorkspacesWorkspaceIdPhase2RouteImport.update({
     id: '/phase2',
@@ -587,6 +601,12 @@ const ApiTeamWorkspacesWorkspaceIdSignalsRoute =
   ApiTeamWorkspacesWorkspaceIdSignalsRouteImport.update({
     id: '/signals',
     path: '/signals',
+    getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
+  } as any)
+const ApiTeamWorkspacesWorkspaceIdSloRoute =
+  ApiTeamWorkspacesWorkspaceIdSloRouteImport.update({
+    id: '/slo',
+    path: '/slo',
     getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
   } as any)
 const ApiTeamWorkspacesWorkspaceIdSnapshotRoute =
@@ -665,6 +685,7 @@ export interface FileRoutesByFullPath {
   '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/company/report': typeof ApiCompanyReportRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
+  '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
@@ -710,11 +731,13 @@ export interface FileRoutesByFullPath {
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
   '/api/team/workspaces/$workspaceId/knowledge-gaps': typeof ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute
   '/api/team/workspaces/$workspaceId/memory-search': typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRoute
+  '/api/team/workspaces/$workspaceId/metering': typeof ApiTeamWorkspacesWorkspaceIdMeteringRoute
   '/api/team/workspaces/$workspaceId/phase2': typeof ApiTeamWorkspacesWorkspaceIdPhase2Route
   '/api/team/workspaces/$workspaceId/policy': typeof ApiTeamWorkspacesWorkspaceIdPolicyRoute
   '/api/team/workspaces/$workspaceId/repositories': typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
   '/api/team/workspaces/$workspaceId/shared-repository': typeof ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute
   '/api/team/workspaces/$workspaceId/signals': typeof ApiTeamWorkspacesWorkspaceIdSignalsRouteWithChildren
+  '/api/team/workspaces/$workspaceId/slo': typeof ApiTeamWorkspacesWorkspaceIdSloRoute
   '/api/team/workspaces/$workspaceId/snapshot': typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
   '/api/team/workspaces/$workspaceId/drafts/act': typeof ApiTeamWorkspacesWorkspaceIdDraftsActRoute
   '/api/team/workspaces/$workspaceId/drafts/from-artifact': typeof ApiTeamWorkspacesWorkspaceIdDraftsFromArtifactRoute
@@ -760,6 +783,7 @@ export interface FileRoutesByTo {
   '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/company/report': typeof ApiCompanyReportRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
+  '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
@@ -805,11 +829,13 @@ export interface FileRoutesByTo {
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
   '/api/team/workspaces/$workspaceId/knowledge-gaps': typeof ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute
   '/api/team/workspaces/$workspaceId/memory-search': typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRoute
+  '/api/team/workspaces/$workspaceId/metering': typeof ApiTeamWorkspacesWorkspaceIdMeteringRoute
   '/api/team/workspaces/$workspaceId/phase2': typeof ApiTeamWorkspacesWorkspaceIdPhase2Route
   '/api/team/workspaces/$workspaceId/policy': typeof ApiTeamWorkspacesWorkspaceIdPolicyRoute
   '/api/team/workspaces/$workspaceId/repositories': typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
   '/api/team/workspaces/$workspaceId/shared-repository': typeof ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute
   '/api/team/workspaces/$workspaceId/signals': typeof ApiTeamWorkspacesWorkspaceIdSignalsRouteWithChildren
+  '/api/team/workspaces/$workspaceId/slo': typeof ApiTeamWorkspacesWorkspaceIdSloRoute
   '/api/team/workspaces/$workspaceId/snapshot': typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
   '/api/team/workspaces/$workspaceId/drafts/act': typeof ApiTeamWorkspacesWorkspaceIdDraftsActRoute
   '/api/team/workspaces/$workspaceId/drafts/from-artifact': typeof ApiTeamWorkspacesWorkspaceIdDraftsFromArtifactRoute
@@ -857,6 +883,7 @@ export interface FileRoutesById {
   '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/company/report': typeof ApiCompanyReportRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
+  '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
@@ -902,11 +929,13 @@ export interface FileRoutesById {
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
   '/api/team/workspaces/$workspaceId/knowledge-gaps': typeof ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute
   '/api/team/workspaces/$workspaceId/memory-search': typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRoute
+  '/api/team/workspaces/$workspaceId/metering': typeof ApiTeamWorkspacesWorkspaceIdMeteringRoute
   '/api/team/workspaces/$workspaceId/phase2': typeof ApiTeamWorkspacesWorkspaceIdPhase2Route
   '/api/team/workspaces/$workspaceId/policy': typeof ApiTeamWorkspacesWorkspaceIdPolicyRoute
   '/api/team/workspaces/$workspaceId/repositories': typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
   '/api/team/workspaces/$workspaceId/shared-repository': typeof ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute
   '/api/team/workspaces/$workspaceId/signals': typeof ApiTeamWorkspacesWorkspaceIdSignalsRouteWithChildren
+  '/api/team/workspaces/$workspaceId/slo': typeof ApiTeamWorkspacesWorkspaceIdSloRoute
   '/api/team/workspaces/$workspaceId/snapshot': typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
   '/api/team/workspaces/$workspaceId/drafts/act': typeof ApiTeamWorkspacesWorkspaceIdDraftsActRoute
   '/api/team/workspaces/$workspaceId/drafts/from-artifact': typeof ApiTeamWorkspacesWorkspaceIdDraftsFromArtifactRoute
@@ -955,6 +984,7 @@ export interface FileRouteTypes {
     | '/api/company/policy'
     | '/api/company/report'
     | '/api/integrations/connectors'
+    | '/api/internal/observe'
     | '/api/internal/retune'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
@@ -1000,11 +1030,13 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/issues'
     | '/api/team/workspaces/$workspaceId/knowledge-gaps'
     | '/api/team/workspaces/$workspaceId/memory-search'
+    | '/api/team/workspaces/$workspaceId/metering'
     | '/api/team/workspaces/$workspaceId/phase2'
     | '/api/team/workspaces/$workspaceId/policy'
     | '/api/team/workspaces/$workspaceId/repositories'
     | '/api/team/workspaces/$workspaceId/shared-repository'
     | '/api/team/workspaces/$workspaceId/signals'
+    | '/api/team/workspaces/$workspaceId/slo'
     | '/api/team/workspaces/$workspaceId/snapshot'
     | '/api/team/workspaces/$workspaceId/drafts/act'
     | '/api/team/workspaces/$workspaceId/drafts/from-artifact'
@@ -1050,6 +1082,7 @@ export interface FileRouteTypes {
     | '/api/company/policy'
     | '/api/company/report'
     | '/api/integrations/connectors'
+    | '/api/internal/observe'
     | '/api/internal/retune'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
@@ -1095,11 +1128,13 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/issues'
     | '/api/team/workspaces/$workspaceId/knowledge-gaps'
     | '/api/team/workspaces/$workspaceId/memory-search'
+    | '/api/team/workspaces/$workspaceId/metering'
     | '/api/team/workspaces/$workspaceId/phase2'
     | '/api/team/workspaces/$workspaceId/policy'
     | '/api/team/workspaces/$workspaceId/repositories'
     | '/api/team/workspaces/$workspaceId/shared-repository'
     | '/api/team/workspaces/$workspaceId/signals'
+    | '/api/team/workspaces/$workspaceId/slo'
     | '/api/team/workspaces/$workspaceId/snapshot'
     | '/api/team/workspaces/$workspaceId/drafts/act'
     | '/api/team/workspaces/$workspaceId/drafts/from-artifact'
@@ -1146,6 +1181,7 @@ export interface FileRouteTypes {
     | '/api/company/policy'
     | '/api/company/report'
     | '/api/integrations/connectors'
+    | '/api/internal/observe'
     | '/api/internal/retune'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
@@ -1191,11 +1227,13 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/issues'
     | '/api/team/workspaces/$workspaceId/knowledge-gaps'
     | '/api/team/workspaces/$workspaceId/memory-search'
+    | '/api/team/workspaces/$workspaceId/metering'
     | '/api/team/workspaces/$workspaceId/phase2'
     | '/api/team/workspaces/$workspaceId/policy'
     | '/api/team/workspaces/$workspaceId/repositories'
     | '/api/team/workspaces/$workspaceId/shared-repository'
     | '/api/team/workspaces/$workspaceId/signals'
+    | '/api/team/workspaces/$workspaceId/slo'
     | '/api/team/workspaces/$workspaceId/snapshot'
     | '/api/team/workspaces/$workspaceId/drafts/act'
     | '/api/team/workspaces/$workspaceId/drafts/from-artifact'
@@ -1240,6 +1278,7 @@ export interface RootRouteChildren {
   ApiCompanyPolicyRoute: typeof ApiCompanyPolicyRoute
   ApiCompanyReportRoute: typeof ApiCompanyReportRoute
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
+  ApiInternalObserveRoute: typeof ApiInternalObserveRoute
   ApiInternalRetuneRoute: typeof ApiInternalRetuneRoute
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
   ApiTeamWorkspacesRoute: typeof ApiTeamWorkspacesRouteWithChildren
@@ -1539,6 +1578,13 @@ declare module '@tanstack/react-router' {
       path: '/api/integrations/connectors'
       fullPath: '/api/integrations/connectors'
       preLoaderRoute: typeof ApiIntegrationsConnectorsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/internal/observe': {
+      id: '/api/internal/observe'
+      path: '/api/internal/observe'
+      fullPath: '/api/internal/observe'
+      preLoaderRoute: typeof ApiInternalObserveRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/internal/retune': {
@@ -1856,6 +1902,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRouteImport
       parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
     }
+    '/api/team/workspaces/$workspaceId/metering': {
+      id: '/api/team/workspaces/$workspaceId/metering'
+      path: '/metering'
+      fullPath: '/api/team/workspaces/$workspaceId/metering'
+      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdMeteringRouteImport
+      parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
+    }
     '/api/team/workspaces/$workspaceId/phase2': {
       id: '/api/team/workspaces/$workspaceId/phase2'
       path: '/phase2'
@@ -1889,6 +1942,13 @@ declare module '@tanstack/react-router' {
       path: '/signals'
       fullPath: '/api/team/workspaces/$workspaceId/signals'
       preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdSignalsRouteImport
+      parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
+    }
+    '/api/team/workspaces/$workspaceId/slo': {
+      id: '/api/team/workspaces/$workspaceId/slo'
+      path: '/slo'
+      fullPath: '/api/team/workspaces/$workspaceId/slo'
+      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdSloRouteImport
       parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
     }
     '/api/team/workspaces/$workspaceId/snapshot': {
@@ -2020,11 +2080,13 @@ interface ApiTeamWorkspacesWorkspaceIdRouteChildren {
   ApiTeamWorkspacesWorkspaceIdIssuesRoute: typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
   ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute: typeof ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute
   ApiTeamWorkspacesWorkspaceIdMemorySearchRoute: typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRoute
+  ApiTeamWorkspacesWorkspaceIdMeteringRoute: typeof ApiTeamWorkspacesWorkspaceIdMeteringRoute
   ApiTeamWorkspacesWorkspaceIdPhase2Route: typeof ApiTeamWorkspacesWorkspaceIdPhase2Route
   ApiTeamWorkspacesWorkspaceIdPolicyRoute: typeof ApiTeamWorkspacesWorkspaceIdPolicyRoute
   ApiTeamWorkspacesWorkspaceIdRepositoriesRoute: typeof ApiTeamWorkspacesWorkspaceIdRepositoriesRoute
   ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute: typeof ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute
   ApiTeamWorkspacesWorkspaceIdSignalsRoute: typeof ApiTeamWorkspacesWorkspaceIdSignalsRouteWithChildren
+  ApiTeamWorkspacesWorkspaceIdSloRoute: typeof ApiTeamWorkspacesWorkspaceIdSloRoute
   ApiTeamWorkspacesWorkspaceIdSnapshotRoute: typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
   ApiTeamWorkspacesWorkspaceIdMembersGithubUserIdRoute: typeof ApiTeamWorkspacesWorkspaceIdMembersGithubUserIdRoute
 }
@@ -2055,6 +2117,8 @@ const ApiTeamWorkspacesWorkspaceIdRouteChildren: ApiTeamWorkspacesWorkspaceIdRou
       ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute,
     ApiTeamWorkspacesWorkspaceIdMemorySearchRoute:
       ApiTeamWorkspacesWorkspaceIdMemorySearchRoute,
+    ApiTeamWorkspacesWorkspaceIdMeteringRoute:
+      ApiTeamWorkspacesWorkspaceIdMeteringRoute,
     ApiTeamWorkspacesWorkspaceIdPhase2Route:
       ApiTeamWorkspacesWorkspaceIdPhase2Route,
     ApiTeamWorkspacesWorkspaceIdPolicyRoute:
@@ -2065,6 +2129,7 @@ const ApiTeamWorkspacesWorkspaceIdRouteChildren: ApiTeamWorkspacesWorkspaceIdRou
       ApiTeamWorkspacesWorkspaceIdSharedRepositoryRoute,
     ApiTeamWorkspacesWorkspaceIdSignalsRoute:
       ApiTeamWorkspacesWorkspaceIdSignalsRouteWithChildren,
+    ApiTeamWorkspacesWorkspaceIdSloRoute: ApiTeamWorkspacesWorkspaceIdSloRoute,
     ApiTeamWorkspacesWorkspaceIdSnapshotRoute:
       ApiTeamWorkspacesWorkspaceIdSnapshotRoute,
     ApiTeamWorkspacesWorkspaceIdMembersGithubUserIdRoute:
@@ -2124,6 +2189,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCompanyPolicyRoute: ApiCompanyPolicyRoute,
   ApiCompanyReportRoute: ApiCompanyReportRoute,
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,
+  ApiInternalObserveRoute: ApiInternalObserveRoute,
   ApiInternalRetuneRoute: ApiInternalRetuneRoute,
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,
   ApiTeamWorkspacesRoute: ApiTeamWorkspacesRouteWithChildren,

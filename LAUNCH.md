@@ -43,6 +43,7 @@ After any automatic build, run `npm run verify:live`. If the live entry hash dif
 9. `20261128020000_company_graph.sql` — company-level policy storage.
 10. `20261128030000_workspace_memory_vectors.sql` — pgvector semantic company memory (optional; keyword fallback works without it).
 11. `20261128040000_worker_jobs.sql` — durable queue for the optional Go learning worker.
+12. `20261129000000_slo_metering.sql` — SLO observations and metering events (service-role only).
 
 ## Optional scale services (all have fallbacks)
 
@@ -52,6 +53,8 @@ After any automatic build, run `npm run verify:live`. If the live entry hash dif
 | ClickHouse | `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` + `infra/clickhouse/schema.sql` | Supabase event counts |
 | Go learning worker | `NYKST_DURABLE_WORKER=1`, run `go-worker/` with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NYKST_URL`, `NYKST_INTERNAL_SECRET` | In-Worker fire-and-forget retune |
 | DuckDB | `python -m pip install -r python/requirements.txt` | pure-Python risk model |
+
+SLO observations and metering are written through `POST /api/internal/observe` (internal secret header). `/company/report` shows p95, availability, error budget and metered totals. Internal endpoints reject unauthenticated requests with `401`.
 
 ## Rust / Python engines (optional, safe by default)
 

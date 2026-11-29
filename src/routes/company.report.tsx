@@ -2,6 +2,14 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
 
+type Slo = {
+  samples: number;
+  p95Ms: number | null;
+  availability: number | null;
+  errorRate: number | null;
+  budget: string;
+};
+type Metering = { metric: string; quantity: number; unit: string }[];
 type Report = {
   generatedAt: string;
   headline: string;
@@ -41,6 +49,8 @@ export const Route = createFileRoute("/company/report")({
 function ReportPage() {
   const [report, setReport] = useState<Report | null>(null);
   const [copied, setCopied] = useState(false);
+  const [slo, setSlo] = useState<Slo | null>(null);
+  const [metering, setMetering] = useState<Metering>([]);
 
   useEffect(() => {
     let active = true;
@@ -52,6 +62,26 @@ function ReportPage() {
       active = false;
     };
   }, []);
+
+  const workspaceId = report?.workspaces[0]?.id;
+  useEffect(() => {
+    if (!workspaceId) return;
+    let active = true;
+    const base = `/api/team/workspaces/${encodeURIComponent(workspaceId)}`;
+    fetch(`${base}/slo`)
+      .then((response) => (response.ok ? (response.json() as Promise<Slo>) : null))
+      .then((data) => active && setSlo(data))
+      .catch(() => undefined);
+    fetch(`${base}/metering`)
+      .then((response) =>
+        response.ok ? ((response.json() as Promise<{ totals: Metering }>).then((d) => d.totals)) : null,
+      )
+      .then((data) => active && setMetering(data ?? []))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [workspaceId]);
 
   const copy = async () => {
     if (!report) return;
@@ -136,6 +166,36 @@ function ReportPage() {
                   <span><strong className="font-mono">{report.evaluation.accuracy === null ? "—" : `${report.evaluation.accuracy}%`}</strong> accuracy</span>
                   <span><strong className="font-mono">{report.evaluation.risksCaught}</strong> risks caught</span>
                   <span><strong className="font-mono">{report.evaluation.creditsSaved}</strong> calls saved</span>
+                </div>
+              </section>
+            )}
+
+            {(slo || metering.length > 0) && (
+              <section className="border-border bg-card/60 rounded-2xl border p-5">
+                <h2 className="text-sm font-semibold">Service level</h2>
+                <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-xs">
+                  <span>
+                    <strong className="font-mono">
+                      {slo?.p95Ms === null || slo?.p95Ms === undefined ? "—" : `${slo.p95Ms}ms`}
+                    </strong>{" "}
+                    p95
+                  </span>
+                  <span>
+                    <strong className="font-mono">
+                      {slo?.availability === null || slo?.availability === undefined
+                        ? "—"
+                        : `${Math.round(slo.availability * 100)}%`}
+                    </strong>{" "}
+                    availability
+                  </span>
+                  <span>
+                    <strong className="font-mono">{slo?.budget ?? "no data"}</strong> budget
+                  </span>
+                  {metering.slice(0, 4).map((item) => (
+                    <span key={item.metric}>
+                      <strong className="font-mono">{item.quantity}</strong> {item.metric}
+                    </span>
+                  ))}
                 </div>
               </section>
             )}

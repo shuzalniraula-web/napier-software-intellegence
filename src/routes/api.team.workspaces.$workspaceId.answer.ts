@@ -15,6 +15,7 @@ import {
   indexWorkspaceMemory,
   semanticMemorySearch,
 } from "@/lib/workspace-memory-vector.server";
+import { recordObservation } from "@/lib/observability.server";
 import {
   answerPrompt,
   deterministicAnswer,
@@ -33,6 +34,13 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/answer")
     handlers: {
       POST: async ({ request, params }) => {
         const started = Date.now();
+        const observe = (ok: boolean) =>
+          void recordObservation({
+            workspaceId: params.workspaceId,
+            service: "answer",
+            durationMs: Date.now() - started,
+            ok,
+          });
         try {
           const { identity } = await getTeamIdentity(request);
           await requireWorkspaceMember(params.workspaceId, identity);
@@ -102,6 +110,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/answer")
             // The answer still works if memory persistence is unavailable.
           }
 
+          observe(true);
           return json({
             answer: text,
             citations: citedIds,
@@ -115,6 +124,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/answer")
             ...(fallbackReason ? { fallbackReason } : {}),
           });
         } catch (error) {
+          observe(false);
           return apiError(error);
         }
       },
