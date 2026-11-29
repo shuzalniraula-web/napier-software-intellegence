@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Building2,
   Check,
+  ChevronDown,
   Code2,
   GitBranch,
   GitPullRequest,
@@ -97,6 +98,7 @@ function TeamWorkspaceDashboardPage() {
   const [signalFeed, setSignalFeed] = useState<SignalFeed | null>(null);
   const [phase2, setPhase2] = useState<Phase2Snapshot | null>(null);
   const [perspectiveLoaded, setPerspectiveLoaded] = useState(false);
+  const [rolesOpen, setRolesOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteUrl, setInviteUrl] = useState("");
   const [inviteError, setInviteError] = useState("");
@@ -267,42 +269,43 @@ function TeamWorkspaceDashboardPage() {
             </div>
           </div>
 
-          <section className="border-t border-border px-3 py-3 md:px-4 md:py-4">
-            <div className="mb-2 flex items-center justify-between px-1">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                View as
-              </p>
-              <span className="text-[10px] text-muted-foreground">Company roles</span>
-            </div>
-            <div
-              className="grid grid-cols-2 gap-1.5 md:grid-cols-1"
-              role="group"
-              aria-label="Company role perspective"
+          <section className="border-t border-border px-3 py-2 md:px-4">
+            <button
+              type="button"
+              onClick={() => setRolesOpen((open) => !open)}
+              aria-expanded={rolesOpen}
+              className="border-border bg-background/60 flex w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors hover:border-primary/40"
             >
-              {TEAM_PERSPECTIVES.map((role, index) => (
-                <button
-                  key={role.id}
-                  type="button"
-                  aria-pressed={perspectiveId === role.id}
-                  onClick={() => setPerspectiveId(role.id)}
-                  className={`rounded-xl border px-3 py-2 text-left transition-colors ${perspectiveId === role.id ? "border-primary/40 bg-primary/10 text-foreground" : "border-transparent text-muted-foreground hover:border-border hover:bg-background/70 hover:text-foreground"}`}
-                >
-                  <span className="flex items-center gap-2">
-                    <span
-                      className={`grid size-5 shrink-0 place-items-center rounded-md text-[9px] font-semibold ${perspectiveId === role.id ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
-                    >
-                      {index + 1}
-                    </span>
-                    <span className="text-xs font-semibold">{role.name}</span>
-                  </span>
-                  <span className="mt-1 block pl-7 text-[10px] leading-snug text-muted-foreground">
-                    {role.level}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <p className="mt-2 px-1 text-[10px] leading-relaxed text-muted-foreground">
-              A viewing perspective only; it does not change workspace access or permissions.
+              <span className="text-muted-foreground text-[10px]">View as</span>
+              <span className="truncate text-xs font-semibold">{perspective.name}</span>
+              <ChevronDown
+                className={`text-muted-foreground ml-auto size-3.5 shrink-0 transition-transform ${rolesOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+            {rolesOpen && (
+              <div className="mt-1.5 grid grid-cols-2 gap-1 md:grid-cols-1" role="group" aria-label="Company role perspective">
+                {TEAM_PERSPECTIVES.map((role) => (
+                  <button
+                    key={role.id}
+                    type="button"
+                    aria-pressed={perspectiveId === role.id}
+                    onClick={() => {
+                      setPerspectiveId(role.id);
+                      setRolesOpen(false);
+                    }}
+                    className={`rounded-lg border px-2.5 py-1.5 text-left text-[11px] transition-colors ${
+                      perspectiveId === role.id
+                        ? "border-primary/40 bg-primary/10 text-foreground"
+                        : "border-transparent text-muted-foreground hover:border-border hover:bg-background/70 hover:text-foreground"
+                    }`}
+                  >
+                    {role.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            <p className="mt-1.5 text-[9px] leading-relaxed text-muted-foreground">
+              Viewing only — no permission change.
             </p>
           </section>
 
@@ -360,14 +363,11 @@ function TeamWorkspaceDashboardPage() {
               </span>
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">
-                  {perspective.name} perspective
+                  {perspective.name}
                 </p>
                 <h1 className="truncate text-lg font-semibold tracking-tight sm:text-xl">
                   {activeTool.label}
                 </h1>
-                <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-muted-foreground">
-                  {perspective.focus}
-                </p>
               </div>
             </div>
             <div className="flex items-center gap-2">

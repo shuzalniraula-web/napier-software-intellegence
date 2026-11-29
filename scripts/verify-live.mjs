@@ -53,6 +53,7 @@ const required = [
   "Company EEV report",
   "Open EEV report",
   "Service level",
+  "Viewing only",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";
