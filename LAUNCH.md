@@ -15,6 +15,13 @@ run `npm run ship` again and re-verify. **Never judge live state by deploy outpu
 
 **Vercel is not used and has been disconnected.** It must not post any commit checks. If a red Vercel check ever reappears, remove the project/integration again in the Vercel dashboard.
 
+**GitHub App URLs must both point at Cloudflare.** In the GitHub App settings:
+
+- Homepage URL: `https://nykst-software-intellegence.shuzalniraula.workers.dev`
+- Authorization callback URL: `https://nykst-software-intellegence.shuzalniraula.workers.dev/api/integrations/github/callback`
+
+A stale Vercel homepage URL breaks Connect GitHub even when the callback URL is correct.
+
 **Cloudflare Workers Builds is kept.** To make sure its auto-deploy produces the same bundle as local development, configure it with:
 
 - Build command: `npm run build`
