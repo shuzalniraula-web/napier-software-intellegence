@@ -64,9 +64,19 @@ function finalRedirect(
  * installation callback. The step is encoded in signed state so each return can be verified and
  * routed without trusting a caller-provided destination.
  */
-export function startGithubConnection(request: Request) {
+export async function startGithubConnection(request: Request) {
   try {
     const url = new URL(request.url);
+    // Reuse a working token instead of restarting a fragile OAuth round trip.
+    const existing = readCookie(request, "nykst_github_token");
+    if (existing && url.searchParams.get("force") !== "1") {
+      try {
+        await githubUser(existing);
+        return finalRedirect(request, "connected", { token: existing });
+      } catch {
+        // Stale token — continue to a fresh connection.
+      }
+    }
     const requestedStep = url.searchParams.get("step");
     const next = githubReturnTarget(request);
     const installTarget = requestedStep === "install" ? githubInstallUrl() : null;
@@ -143,6 +153,17 @@ export async function handleGithubCallback(request: Request) {
     // directly to authorization while preserving the signed state and team destination.
     if (phase === "install" && !code) {
       if (!isSetupCallback) return finalRedirect(request, "expired");
+      // If a user token already exists, an install/update callback does not
+      // need another OAuth round trip — that path was causing a dead loop.
+      const existing = readCookie(request, "nykst_github_token");
+      if (existing) {
+        try {
+          await githubUser(existing);
+          return finalRedirect(request, "connected", { token: existing });
+        } catch {
+          // Stale token — continue to authorization below.
+        }
+      }
       const next = githubReturnTarget(request);
       return redirectWithCookies(githubStartPath("authorize", next));
     }
