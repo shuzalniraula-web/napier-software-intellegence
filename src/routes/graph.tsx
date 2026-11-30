@@ -28,6 +28,7 @@ import { nodePaths } from "@/lib/node-evidence";
 import { pathMatches, type PartHealth } from "@/lib/part-health";
 import { calibrationForPaths } from "@/lib/calibrated-risk";
 import type { Phase2Snapshot } from "@/lib/phase2";
+import { liveStateFromSnapshot } from "@/lib/single-repo-live-state";
 
 type IngestionSnapshot = {
   repository_full_name: string;
@@ -324,12 +325,19 @@ function GraphPage() {
     return map;
   }, [phase2, root, allChildren, center, systemRoot]);
 
-  const dossierPaths = activeDossier ? nodePaths(activeDossier) : [];
+  const dossierPaths = useMemo(
+    () => (activeDossier ? nodePaths(activeDossier) : []),
+    [activeDossier],
+  );
   const dossierHealth =
     phase2?.health
       .filter((part) => dossierPaths.some((pathValue) => pathMatches(pathValue, part.path)))
       .sort((a, b) => a.score - b.score)[0] ?? null;
   const dossierCalibration = calibrationForPaths(phase2?.risk ?? null, dossierPaths);
+  const singleRepoHealth = useMemo(() => {
+    if (phase2 || !snapshot || !activeDossier || !dossierPaths.length) return null;
+    return liveStateFromSnapshot(snapshot.payload, dossierPaths);
+  }, [phase2, snapshot, activeDossier, dossierPaths]);
 
   const openIds = useMemo(() => new Set(path.map((n) => n.id)), [path]);
 
@@ -853,7 +861,7 @@ function GraphPage() {
         open={activeDossier !== null}
         onClose={() => setActiveDossier(null)}
         {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
-        {...(dossierHealth ? { health: dossierHealth } : {})}
+        {...((dossierHealth ?? singleRepoHealth) ? { health: dossierHealth ?? singleRepoHealth } : {})}
         {...(dossierCalibration ? { calibration: dossierCalibration } : {})}
         {...(phase2?.learning ? { learning: phase2.learning } : {})}
       />

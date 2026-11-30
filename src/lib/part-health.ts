@@ -24,6 +24,7 @@ export type PartHealth = {
   errors: number;
   warnings: number;
   lastAt: string | null;
+  source?: "workspace" | "repository";
 };
 
 function penalty(severity: string) {
@@ -87,6 +88,7 @@ export function computePartHealth(
       errors,
       warnings,
       lastAt,
+      source: "workspace",
     };
   });
 }

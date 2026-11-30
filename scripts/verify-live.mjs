@@ -57,6 +57,7 @@ const required = [
   "Infrastructure & allocation",
   "Finer permissions",
   "Export JSONL",
+  "Workspace-wide learning",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";

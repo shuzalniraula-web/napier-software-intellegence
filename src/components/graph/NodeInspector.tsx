@@ -1455,16 +1455,19 @@ export function NodeInspector({
                   {health && (
                     <>
                       <span>
-                        Health <strong>{health.score}/100</strong> · {health.label}
+                        Health <strong>{health.score}/100</strong> · {health.label} ·{" "}
+                        <span className="font-mono">{health.source ?? "workspace"}</span>
                       </span>
                       <span className="text-muted-foreground">
-                        {health.signals} signals · {health.critical} critical · {health.errors} errors
+                        {health.signals
+                          ? `${health.signals} signals · ${health.critical} critical · ${health.errors} errors`
+                          : "No path-level signals yet"}
                       </span>
                     </>
                   )}
                   {calibration && (
                     <span className="text-muted-foreground">
-                      Risk accuracy{" "}
+                      {calibration.path ? "Path accuracy" : "Repository accuracy"}{" "}
                       <strong>{calibration.accuracy === null ? "unresolved" : `${calibration.accuracy}%`}</strong>{" "}
                       across {calibration.reviews} review(s) · {calibration.calibration}
                     </span>
@@ -1472,8 +1475,9 @@ export function NodeInspector({
                 </div>
                 {learning && (
                   <p className="text-muted-foreground text-[10px]">
-                    Learning loop: {learning.predictions} predictions · {learning.outcomes} outcomes ·{" "}
-                    {learning.resolved} resolved · {learning.caught} risks caught
+                    Workspace-wide learning: {learning.predictions} predictions ·{" "}
+                    {learning.outcomes} outcomes · {learning.resolved} resolved ·{" "}
+                    {learning.caught} risks caught
                   </p>
                 )}
                 {calibration && (
