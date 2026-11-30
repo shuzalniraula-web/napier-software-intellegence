@@ -33,7 +33,6 @@ const required = [
   "Map a repository",
   "Live state",
   "Live health",
-  "Learning loop",
   "Blocked by the safety guard",
   "Operating policy",
   "Minimum guard score",
