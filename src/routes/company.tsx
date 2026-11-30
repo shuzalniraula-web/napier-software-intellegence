@@ -102,7 +102,7 @@ function CompanyPage() {
           </p>
           <Link
             to="/company/report"
-            className="text-primary mt-2 inline-block text-[11px]"
+            className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 mt-3 inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-[11px] font-semibold"
           >
             Open EEV report →
           </Link>
