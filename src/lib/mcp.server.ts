@@ -2,6 +2,16 @@ import { createHash, randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { runAnalysisTool, str, TOOLS, type AnalysisSnapshot } from "@/lib/analysis/tools";
 import type { RepoAnalysis, RepoHistory } from "@/lib/analysis/types";
+import { buildRepositoryGraph } from "@/lib/repository-graph";
+import { reviewChange } from "@/lib/change-intelligence";
+import {
+  containsSecretMaterial,
+  diffFileContent,
+  type TeamIdentity,
+} from "@/lib/team-workspaces.server";
+import { isSafeCoworkSourcePath } from "@/lib/cowork";
+import { requireWorkspacePermission } from "@/lib/workspace-permissions.server";
+import { appendDecision } from "@/lib/decision-ledger.server";
 
 /**
  * A stateless Model Context Protocol server (streamable HTTP, JSON responses) that
@@ -11,6 +21,17 @@ import type { RepoAnalysis, RepoHistory } from "@/lib/analysis/types";
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const SERVER_INFO = { name: "nykst", title: "Nykst software graph", version: "0.1.0" };
 const TOKEN_PREFIX = "nyk_";
+
+const insertSignal = (row: Record<string, unknown>) =>
+  (
+    supabaseAdmin as unknown as {
+      from(name: string): {
+        insert(value: Record<string, unknown>): Promise<{ error: { message: string } | null }>;
+      };
+    }
+  )
+    .from("workspace_signals")
+    .insert(row);
 
 export function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -178,12 +199,183 @@ async function latestArtifact(userId: string, workspaceId?: string) {
   };
 }
 
-async function callTool(userId: string, name: string, args: Record<string, unknown>) {
+const WRITE_TOOLS = [
+  {
+    name: "nykst_share_finding",
+    title: "Share a finding with Nykst",
+    description:
+      "Record a finding from your coding agent into Nykst company memory. It becomes available to Co Work agents and the workspace Signals feed immediately. Use it when you discover a risk, decision, incident or reason behind code.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        detail: { type: "string" },
+        repository: { type: "string" },
+        path: { type: "string" },
+        workspaceId: { type: "string" },
+      },
+      required: ["title", "detail"],
+      annotations: { readOnlyHint: false, destructiveHint: false },
+    },
+  },
+  {
+    name: "nykst_propose_change",
+    title: "Propose a guarded change in Virtual Coding",
+    description:
+      "Send code you wrote to Nykst as a reviewed draft. Nykst runs its safety guard on the exact file, records the verdict, and makes the proposal visible to Co Work. Pass the full before and after file contents; Nykst never claims it ran tests or deployed.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repository: { type: "string" },
+        path: { type: "string" },
+        before: { type: "string" },
+        after: { type: "string" },
+        prompt: { type: "string" },
+        workspaceId: { type: "string" },
+      },
+      required: ["repository", "path", "after", "prompt"],
+      annotations: { readOnlyHint: false, destructiveHint: false },
+    },
+  },
+];
+
+async function resolveWorkspace(userId: string, workspaceId?: string) {
+  const members = await supabaseAdmin
+    .from("team_workspace_members")
+    .select("workspace_id")
+    .eq("github_user_id", userId)
+    .order("joined_at", { ascending: false })
+    .limit(100);
+  if (members.error) throw new Error(`Could not load your workspaces: ${members.error.message}`);
+  const ids = (members.data ?? []).map((row) => String(row.workspace_id));
+  const target = workspaceId ? ids.find((id) => id === workspaceId) : ids[0];
+  if (!target) throw new Error("No Nykst workspace is available to this token.");
+  return target;
+}
+
+async function shareFinding(identity: TeamIdentity, args: Record<string, unknown>) {
+  const workspaceId = await resolveWorkspace(identity.id, str(args["workspaceId"]) || undefined);
+  const title = str(args["title"]).slice(0, 400);
+  const detail = str(args["detail"]).slice(0, 4000);
+  if (!title || !detail) throw new Error("A title and detail are required.");
+  const repository = str(args["repository"]) || null;
+  const path = str(args["path"]) || null;
+  const { error } = await insertSignal({
+    workspace_id: workspaceId,
+    source: "system",
+    source_id: null,
+    repository_full_name: repository,
+    path,
+    actor: identity.login,
+    severity: "info",
+    title,
+    summary: detail,
+    occurred_at: new Date().toISOString(),
+    payload: { kind: "agent_finding", repository, path },
+  });
+  if (error) throw new Error(`Could not save the finding: ${error.message}`);
+  return {
+    saved: true,
+    workspaceId,
+    source: "agent_finding",
+    note: "Available to Co Work agents and the Signals feed immediately.",
+  };
+}
+
+async function proposeChange(identity: TeamIdentity, args: Record<string, unknown>) {
+  const workspaceId = await resolveWorkspace(identity.id, str(args["workspaceId"]) || undefined);
+  const repository = str(args["repository"]);
+  const path = str(args["path"]);
+  const after = str(args["after"]);
+  const before = typeof args["before"] === "string" ? args["before"] : "";
+  const prompt = str(args["prompt"]).slice(0, 4000);
+  if (!/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repository))
+    throw new Error("A valid repository is required.");
+  if (!isSafeCoworkSourcePath(path)) throw new Error("That file path cannot be proposed safely.");
+  if (!after || !prompt) throw new Error("Code and a proposed change description are required.");
+  if (containsSecretMaterial(after)) throw new Error("The proposed code contains credential-like data.");
+
+  await requireWorkspacePermission(workspaceId, identity, "draft", { repository, path });
+  const snapshot = await loadSnapshot(identity.id, repository);
+  const fullSnapshot = snapshot as unknown as Parameters<typeof buildRepositoryGraph>[0];
+  const root = buildRepositoryGraph(fullSnapshot);
+  const review = reviewChange({ code: after, node: root, snapshot: fullSnapshot, path });
+  const diff = diffFileContent(before, after, path);
+  const reviewStatus = review.verdict === "safe" ? "reviewed" : "changes_requested";
+  const reviewNote = `Nykst guard: ${review.verdict} · score ${review.score}. ${review.reasons.slice(0, 3).join(" ")}`.slice(0, 2000);
+
+  const { data, error } = await supabaseAdmin
+    .from("team_workspace_code_drafts")
+    .insert({
+      workspace_id: workspaceId,
+      repository_full_name: repository,
+      path,
+      base_branch: snapshot.analysis.ref || "main",
+      base_sha: snapshot.analysis.ref || "main",
+      prompt,
+      before_content: before,
+      after_content: after,
+      diff,
+      created_by_github_user_id: identity.id,
+      created_by_github_login: identity.login,
+      review_status: reviewStatus,
+      review_note: reviewNote,
+      reviewed_by_github_user_id: identity.id,
+      reviewed_by_github_login: identity.login,
+    })
+    .select("id, repository_full_name, path, review_status, review_note, created_at")
+    .single();
+  if (error || !data) throw new Error(`Could not save the draft: ${error?.message ?? "unknown"}`);
+
+  try {
+    await appendDecision({
+      workspaceId,
+      actor: identity.login,
+      eventType: "change_guarded",
+      subject: path,
+      payload: { repository, verdict: review.verdict, score: review.score, draftId: data.id },
+    });
+  } catch {
+    // Ledger is optional; the draft still exists.
+  }
+  try {
+    await insertSignal({
+      workspace_id: workspaceId,
+      source: "system",
+      source_id: data.id,
+      repository_full_name: repository,
+      path,
+      actor: identity.login,
+      severity: "info",
+      title: `Agent proposed change in ${path}`,
+      summary: reviewNote,
+      occurred_at: new Date().toISOString(),
+      payload: { kind: "agent_proposal", draftId: data.id, verdict: review.verdict, score: review.score },
+    });
+  } catch {
+    // Signal is best-effort; the draft is the source of truth.
+  }
+  return {
+    saved: true,
+    draft: data,
+    guard: { verdict: review.verdict, score: review.score, deployable: review.deployable },
+    limits: ["CI is authoritative. Nykst did not run tests or deploy this change."],
+  };
+}
+
+async function callTool(
+  identity: TeamIdentity,
+  name: string,
+  args: Record<string, unknown>,
+) {
+  const userId = identity.id;
   if (name === "list_repositories") return { repositories: await listRepositories(userId) };
   if (name === "nykst_latest_artifact") {
     const workspaceId = str(args["workspaceId"]) || undefined;
     return latestArtifact(userId, workspaceId);
   }
+  if (name === "nykst_share_finding") return shareFinding(identity, args);
+  if (name === "nykst_propose_change") return proposeChange(identity, args);
   const snapshot = await loadSnapshot(userId, str(args["repository"]) || undefined);
   return runAnalysisTool(snapshot, name, args);
 }
@@ -205,7 +397,7 @@ function rpcError(id: RpcRequest["id"], code: number, message: string) {
   return { jsonrpc: "2.0", id: id ?? null, error: { code, message } };
 }
 
-async function handleMessage(userId: string, message: RpcRequest) {
+async function handleMessage(identity: TeamIdentity, message: RpcRequest) {
   const { id, method, params = {} } = message;
   if (!method) return rpcError(id, -32600, "Invalid request");
   if (id === undefined || id === null) return null; // notification: nothing to answer
@@ -217,18 +409,18 @@ async function handleMessage(userId: string, message: RpcRequest) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
         instructions:
-          "Nykst holds a compiler-based map of the user's repository. Before changing code, call get_impact with the files you plan to edit and check the listed dependents, entry points and tests. Use find_usages for database tables, external services and environment variables. Call nykst_latest_artifact first to see the team's latest guarded change and its verdict.",
+          "Nykst holds a compiler-based map of the user's repository. Before changing code, call get_impact with the files you plan to edit and check the listed dependents, entry points and tests. Use find_usages for database tables, external services and environment variables. Call nykst_latest_artifact first to see the team's latest guarded change and its verdict. After editing, call nykst_propose_change with the full before and after file contents so the work becomes a reviewed Nykst draft, and nykst_share_finding for any risk or decision you discover so Co Work agents can use it.",
       });
     }
     case "ping":
       return rpcResult(id, {});
     case "tools/list":
-      return rpcResult(id, { tools: [...TOOLS, ARTIFACT_TOOL] });
+      return rpcResult(id, { tools: [...TOOLS, ARTIFACT_TOOL, ...WRITE_TOOLS] });
     case "tools/call": {
       const name = str(params["name"]);
       const args = (params["arguments"] ?? {}) as Record<string, unknown>;
       try {
-        const result = await callTool(userId, name, args);
+        const result = await callTool(identity, name, args);
         return rpcResult(id, {
           content: [{ type: "text", text: JSON.stringify(result, null, 1) }],
           structuredContent: result,
@@ -297,7 +489,14 @@ export async function handleMcpRequest(request: Request): Promise<Response> {
   }
   const messages = Array.isArray(body) ? (body as RpcRequest[]) : [body as RpcRequest];
   const responses = (
-    await Promise.all(messages.map((message) => handleMessage(user.provider_user_id, message)))
+    await Promise.all(
+      messages.map((message) =>
+        handleMessage(
+          { id: user.provider_user_id, login: user.provider_username || "agent" },
+          message,
+        ),
+      ),
+    )
   ).filter((response) => response !== null);
   if (!responses.length) return new Response(null, { status: 202 });
   return Response.json(Array.isArray(body) ? responses : responses[0]);

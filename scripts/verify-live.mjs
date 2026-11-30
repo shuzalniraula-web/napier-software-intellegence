@@ -57,6 +57,8 @@ const required = [
   "Finer permissions",
   "Export JSONL",
   "Workspace-wide learning",
+  "nykst_propose_change",
+  "nykst_share_finding",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";

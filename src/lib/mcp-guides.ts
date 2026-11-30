@@ -337,10 +337,10 @@ export const GUIDES: Guide[] = [
         language: "bash",
         code: ({ url, token }) =>
           `curl -s -X POST ${url} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${token}" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`,
-        note: "A list of six tools means the token and URL are correct.",
+        note: "A list of eight tools means the token and URL are correct.",
       },
     ],
-    verify: "The curl command returns the six tools.",
+    verify: "The curl command returns the eight tools.",
   },
 ];
 
@@ -380,6 +380,16 @@ export const TOOLS: Tool[] = [
     summary: "The team's latest guarded artifact with its verdict and score.",
     example: "Show me the last change Nykst reviewed for this workspace.",
   },
+  {
+    name: "nykst_propose_change",
+    summary: "Send your edited file to Nykst as a guarded Virtual Coding draft.",
+    example: "Save this edit as a Nykst draft with the before and after file contents.",
+  },
+  {
+    name: "nykst_share_finding",
+    summary: "Share a risk or decision with Nykst so Co Work agents can use it.",
+    example: "Record that checkout retries are owned by the payments team.",
+  },
 ];
 
 /** Instruction text that makes agents consult Nykst before editing, for the repo's rules file. */
@@ -388,7 +398,10 @@ Before changing code, use the Nykst MCP tools:
 - Call nykst_latest_artifact to see the team's latest reviewed change, its guard verdict and owner.
 - Call get_impact with the files you plan to edit. Read the direct importers, the affected routes and the tests it lists.
 - Call find_usages for any database table, external service or environment variable you touch.
-After the change, run the tests Nykst listed and mention anything it flagged in your summary.`;
+After the change:
+- Call nykst_propose_change with the full before and after file contents so the work becomes a guarded Nykst draft in Virtual Coding.
+- Call nykst_share_finding for any risk, decision or reason you discovered so Nykst Co Work agents can use it.
+Then run the tests Nykst listed and mention anything it flagged in your summary.`;
 
 export const RULE_FILES = [
   { tool: "Claude Code", file: "CLAUDE.md" },
