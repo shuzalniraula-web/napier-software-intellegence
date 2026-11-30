@@ -4,12 +4,12 @@ import {
   apiError,
   getTeamIdentity,
   readTeamJson,
-  requireWorkspaceCapability,
   requireWorkspaceMember,
 } from "@/lib/team-workspaces.server";
 import { DEFAULT_POLICY, type WorkspacePolicy } from "@/lib/workspace-policy";
 import { appendDecision } from "@/lib/decision-ledger.server";
 import { loadWorkspacePolicy, saveWorkspacePolicy } from "@/lib/workspace-policy.server";
+import { requireWorkspacePermission } from "@/lib/workspace-permissions.server";
 
 export const Route = createFileRoute("/api/team/workspaces/$workspaceId/policy")({
   server: {
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/policy")
       PUT: async ({ request, params }) => {
         try {
           const { identity } = await getTeamIdentity(request);
-          await requireWorkspaceCapability(params.workspaceId, identity, "canManageRepositories");
+          await requireWorkspacePermission(params.workspaceId, identity, "manage_policy");
           const body = await readTeamJson<Partial<WorkspacePolicy>>(request, 16_384);
           const policy: WorkspacePolicy = {
             maxRiskScore: Math.max(

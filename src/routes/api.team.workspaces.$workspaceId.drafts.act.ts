@@ -9,6 +9,7 @@ import { loadWorkspacePolicy } from "@/lib/workspace-policy.server";
 import { loadWorkspaceLedger } from "@/lib/workspace-ledger.server";
 import { loadLearnedBudgets } from "@/lib/guard-learning.server";
 import { appendDecision } from "@/lib/decision-ledger.server";
+import { requireWorkspacePermission } from "@/lib/workspace-permissions.server";
 import { effectiveBudget, tunePolicy } from "@/lib/self-tuning-policy";
 import {
   apiError,
@@ -17,7 +18,6 @@ import {
   getTeamIdentity,
   loadWorkspaceContext,
   readTeamJson,
-  requireWorkspaceCapability,
 } from "@/lib/team-workspaces.server";
 
 const REPOSITORY_NAME = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
@@ -35,7 +35,6 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
       POST: async ({ request, params }) => {
         try {
           const { identity, token } = await getTeamIdentity(request);
-          await requireWorkspaceCapability(params.workspaceId, identity, "canUseVirtualCoding");
           const body = await readTeamJson<Record<string, unknown>>(request, 520_000);
           const repository = typeof body["repository"] === "string" ? body["repository"].trim() : "";
           const path = typeof body["path"] === "string" ? body["path"].trim() : "";
@@ -47,6 +46,10 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
           if (!after || after.length > 220_000) throw new Error("This artifact is too large to act on.");
           if (containsSecretMaterial(after))
             throw new Error("The artifact contains credential-like data and cannot be saved.");
+          await requireWorkspacePermission(params.workspaceId, identity, "draft", {
+            repository,
+            path,
+          });
 
           const { data: linked, error: linkError } = await supabaseAdmin
             .from("team_workspace_repositories")

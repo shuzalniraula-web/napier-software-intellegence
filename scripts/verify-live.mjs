@@ -55,6 +55,8 @@ const required = [
   "Service level",
   "Viewing only",
   "Infrastructure & allocation",
+  "Finer permissions",
+  "Export JSONL",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";

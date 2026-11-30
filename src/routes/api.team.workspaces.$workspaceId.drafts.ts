@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { githubCommit, githubContent, json } from "@/lib/integrations/github";
 import { isSafeCoworkSourcePath } from "@/lib/cowork";
+import { requireWorkspacePermission } from "@/lib/workspace-permissions.server";
 import {
   apiError,
   containsSecretMaterial,
@@ -139,7 +140,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts")
       PATCH: async ({ request, params }) => {
         try {
           const { identity } = await getTeamIdentity(request);
-          await requireWorkspaceCapability(params.workspaceId, identity, "canUseVirtualCoding");
+          await requireWorkspacePermission(params.workspaceId, identity, "approve");
           const body = await readTeamJson<Record<string, unknown>>(request, 4_096);
           const id = typeof body["id"] === "string" ? body["id"] : "";
           const reviewStatus = body["reviewStatus"];

@@ -12,6 +12,16 @@ type Decision = {
   hash: string;
   created_at: string;
 };
+type Member = { github_user_id: string; github_login: string; role: string };
+type Grant = {
+  id: string;
+  github_user_id: string;
+  action: string;
+  repository: string | null;
+  path: string | null;
+  effect: "allow" | "deny";
+  created_at: string;
+};
 
 async function read<T>(response: Response): Promise<T> {
   const data = await response.json();
@@ -30,6 +40,17 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
   const [saved, setSaved] = useState(false);
   const [decisions, setDecisions] = useState<Decision[]>([]);
   const [ledgerVerified, setLedgerVerified] = useState<boolean | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [grants, setGrants] = useState<Grant[]>([]);
+  const [actions, setActions] = useState<string[]>([]);
+  const [grantMember, setGrantMember] = useState("");
+  const [grantAction, setGrantAction] = useState("draft");
+  const [grantRepo, setGrantRepo] = useState("");
+  const [grantPath, setGrantPath] = useState("");
+  const [grantEffect, setGrantEffect] = useState<"allow" | "deny">("allow");
+  const [grantSaving, setGrantSaving] = useState(false);
+  const [retentionDays, setRetentionDays] = useState(2557);
+  const [ledgerNotice, setLedgerNotice] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -63,6 +84,30 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
         setLedgerVerified(data.verification.valid);
       })
       .catch(() => active && setLedgerVerified(null));
+    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}`)
+      .then((response) => (response.ok ? (response.json() as Promise<{ members?: Member[] }>) : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setMembers(data.members ?? []);
+        setGrantMember((current) => current || (data.members ?? [])[0]?.github_user_id || "");
+      })
+      .catch(() => undefined);
+    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/permissions`)
+      .then((response) =>
+        response.ok
+          ? (response.json() as Promise<{ grants: Grant[]; actions: string[] }>)
+          : null,
+      )
+      .then((data) => {
+        if (!active || !data) return;
+        setGrants(data.grants);
+        setActions(data.actions);
+      })
+      .catch(() => undefined);
+    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/decisions/settings`)
+      .then((response) => (response.ok ? (response.json() as Promise<{ retentionDays: number }>) : null))
+      .then((data) => active && data && setRetentionDays(data.retentionDays))
+      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -107,6 +152,65 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const addGrant = async () => {
+    if (!grantMember || !grantAction) return;
+    setGrantSaving(true);
+    setError("");
+    try {
+      const data = await read<{ grants: Grant[] }>(
+        await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/permissions`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            githubUserId: grantMember,
+            action: grantAction,
+            repository: grantRepo.trim() || null,
+            path: grantPath.trim() || null,
+            effect: grantEffect,
+          }),
+        }),
+      );
+      setGrants(data.grants);
+      setGrantRepo("");
+      setGrantPath("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not add permission.");
+    } finally {
+      setGrantSaving(false);
+    }
+  };
+
+  const removeGrant = async (id: string) => {
+    try {
+      const data = await read<{ grants: Grant[] }>(
+        await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/permissions`, {
+          method: "DELETE",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ id }),
+        }),
+      );
+      setGrants(data.grants);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not remove permission.");
+    }
+  };
+
+  const saveRetention = async () => {
+    setLedgerNotice("");
+    try {
+      await read<{ retentionDays: number }>(
+        await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/decisions/settings`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ retentionDays }),
+        }),
+      );
+      setLedgerNotice("Retention saved.");
+    } catch (cause) {
+      setLedgerNotice(cause instanceof Error ? cause.message : "Apply the audit migration first.");
     }
   };
 
@@ -193,6 +297,91 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
       </div>
 
       <div className="border-border border-t pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold">Finer permissions</span>
+          <span className="text-muted-foreground text-[10px]">
+            Specific grants override roles. A deny always wins.
+          </span>
+        </div>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <select
+            value={grantMember}
+            onChange={(event) => setGrantMember(event.target.value)}
+            className="border-border bg-background rounded-lg border px-2.5 py-2 text-xs"
+          >
+            {!members.length && <option value="">Apply migration to load members</option>}
+            {members.map((member) => (
+              <option key={member.github_user_id} value={member.github_user_id}>
+                {member.github_login} · {member.role}
+              </option>
+            ))}
+          </select>
+          <select
+            value={grantAction}
+            onChange={(event) => setGrantAction(event.target.value)}
+            className="border-border bg-background rounded-lg border px-2.5 py-2 text-xs"
+          >
+            {(actions.length ? actions : ["draft", "approve", "publish"]).map((action) => (
+              <option key={action} value={action}>
+                {action}
+              </option>
+            ))}
+          </select>
+          <input
+            value={grantRepo}
+            onChange={(event) => setGrantRepo(event.target.value)}
+            placeholder="repository (optional)"
+            className="border-border bg-background rounded-lg border px-2.5 py-2 text-xs"
+          />
+          <input
+            value={grantPath}
+            onChange={(event) => setGrantPath(event.target.value)}
+            placeholder="path or folder (optional)"
+            className="border-border bg-background rounded-lg border px-2.5 py-2 text-xs"
+          />
+          <select
+            value={grantEffect}
+            onChange={(event) => setGrantEffect(event.target.value as "allow" | "deny")}
+            className="border-border bg-background rounded-lg border px-2.5 py-2 text-xs"
+          >
+            <option value="allow">Allow</option>
+            <option value="deny">Deny</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => void addGrant()}
+            disabled={grantSaving || !grantMember}
+            className="border-border bg-surface hover:bg-surface-2 rounded-lg border px-3 py-2 text-xs font-medium disabled:opacity-50"
+          >
+            {grantSaving ? "Adding…" : "Add grant"}
+          </button>
+        </div>
+        <div className="mt-2 space-y-1">
+          {grants.slice(0, 8).map((grant) => (
+            <div key={grant.id} className="border-border bg-background/60 flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-2 text-[10px]">
+              <span className="text-primary font-mono uppercase">{grant.effect}</span>
+              <span className="font-medium">{grant.action}</span>
+              <span className="text-muted-foreground">{grant.github_user_id}</span>
+              {grant.repository && <span className="text-muted-foreground font-mono">{grant.repository}</span>}
+              {grant.path && <span className="text-muted-foreground font-mono">{grant.path}</span>}
+              <button
+                type="button"
+                onClick={() => void removeGrant(grant.id)}
+                className="text-muted-foreground hover:text-destructive ml-auto"
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+          {!grants.length && (
+            <p className="text-muted-foreground text-[10px]">
+              No specific grants yet — role defaults apply.
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="border-border border-t pt-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold">Decision ledger</span>
           <span className="text-muted-foreground text-[10px]">
@@ -202,6 +391,40 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
                 ? "Hash chain verified"
                 : "Hash chain broken"}
           </span>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <label className="text-muted-foreground flex items-center gap-2 text-[10px]">
+            Retention
+            <input
+              type="number"
+              min={30}
+              max={36500}
+              value={retentionDays}
+              onChange={(event) => setRetentionDays(Number(event.target.value))}
+              className="border-border bg-background w-24 rounded border px-2 py-1 text-xs"
+            />
+            days
+          </label>
+          <button
+            type="button"
+            onClick={() => void saveRetention()}
+            className="border-border bg-surface hover:bg-surface-2 rounded border px-2.5 py-1 text-[10px]"
+          >
+            Save retention
+          </button>
+          <a
+            href={`/api/team/workspaces/${encodeURIComponent(workspaceId)}/decisions/export?format=jsonl`}
+            className="border-border bg-surface hover:bg-surface-2 rounded border px-2.5 py-1 text-[10px]"
+          >
+            Export JSONL
+          </a>
+          <a
+            href={`/api/team/workspaces/${encodeURIComponent(workspaceId)}/decisions/export?format=csv`}
+            className="border-border bg-surface hover:bg-surface-2 rounded border px-2.5 py-1 text-[10px]"
+          >
+            Export CSV
+          </a>
+          {ledgerNotice && <span className="text-muted-foreground text-[10px]">{ledgerNotice}</span>}
         </div>
         <div className="mt-2 space-y-1">
           {decisions.slice(0, 6).map((entry) => (

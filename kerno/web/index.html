@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f7f7f2" />
+    <meta
+      name="description"
+      content="Kerno is Linux-native kernel-to-inference observability, containment, and self-tuning infrastructure for autonomous AI agents and vLLM workloads."
+    />
+    <title>Kerno — AI infrastructure, under control.</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="#top" aria-label="Kerno home">
+          <span class="brand-mark" aria-hidden="true">k</span>
+          <span>kerno</span>
+        </a>
+        <nav class="nav" aria-label="Main navigation">
+          <a href="#runtime">Runtime</a>
+          <a href="#architecture">Architecture</a>
+          <a href="#inference">Inference</a>
+          <a href="#workflow">Workflow</a>
+        </nav>
+        <a class="header-cta" href="#stack">Explore the stack <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero shell" id="top">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="status-dot"></span> Open infrastructure · v0.1</p>
+          <h1>AI infrastructure,<br /><span>under control.</span></h1>
+          <p class="hero-lede">
+            Kernel-to-inference observability, containment, and self-tuning for autonomous AI agents and vLLM workloads. One runtime. Every layer. No blind spots.
+          </p>
+          <div class="hero-actions">
+            <a class="button button-dark" href="#runtime">Explore the runtime <span aria-hidden="true">↓</span></a>
+            <a class="text-link" href="#architecture">See the architecture <span aria-hidden="true">↗</span></a>
+          </div>
+          <ul class="hero-facts" aria-label="Core properties">
+            <li>Zero code changes</li>
+            <li>Linux kernel ≥ 5.15</li>
+            <li>Rust + eBPF native</li>
+          </ul>
+        </div>
+
+        <div class="terminal" aria-label="Example Kerno flight recorder trace">
+          <div class="terminal-bar">
+            <div class="terminal-title"><span class="record-dot"></span> agent / live trace</div>
+            <span class="terminal-badge">RECORDING</span>
+          </div>
+          <div class="terminal-body">
+            <p class="command"><span>$</span> kerno trace -- python3 agent.py</p>
+            <div class="trace-line">
+              <span class="trace-time">12:00:00.104</span>
+              <span class="trace-type type-exec">EXEC</span>
+              <span class="trace-detail">python3 <small>pid 41209</small></span>
+            </div>
+            <div class="trace-line">
+              <span class="trace-time">12:00:00.118</span>
+              <span class="trace-type type-file">OPEN</span>
+              <span class="trace-detail">/workspace/config.yaml</span>
+            </div>
+            <div class="trace-line">
+              <span class="trace-time">12:00:00.131</span>
+              <span class="trace-type type-net">CONN</span>
+              <span class="trace-detail">127.0.0.1:8000</span>
+            </div>
+            <div class="trace-line">
+              <span class="trace-time">12:00:00.164</span>
+              <span class="trace-type type-gpu">CUDA</span>
+              <span class="trace-detail">stream_sync <small>2.14 ms</small></span>
+            </div>
+            <div class="trace-line trace-blocked">
+              <span class="trace-time">12:00:00.201</span>
+              <span class="trace-type type-deny">DENY</span>
+              <span class="trace-detail">~/.ssh/id_rsa</span>
+            </div>
+            <div class="hash-chain">
+              <span>SHA-256 HASH CHAIN</span>
+              <code>8d31…9af2 → a94f…82c1</code>
+            </div>
+          </div>
+          <div class="terminal-footer">
+            <span>5 events</span><span>1 policy decision</span><span>0 agent edits</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="statement shell" aria-label="Product statement">
+        <p>THE KERNEL IS THE SOURCE OF TRUTH.</p>
+        <h2>Your agents already tell you everything.<br />Kerno makes it legible.</h2>
+      </section>
+
+      <section class="section shell" id="runtime">
+        <div class="section-heading">
+          <p class="section-index">01 / LINUX CORE</p>
+          <h2>See everything.<br />Change nothing.</h2>
+          <p>
+            Attach to a PID or launch a command. Kerno follows the complete process tree and records behavior directly from Linux—without edits to your agent, model server, or application.
+          </p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <div class="feature-number">01</div>
+            <div class="feature-icon" aria-hidden="true">⌁</div>
+            <h3>Process-tree flight recorder</h3>
+            <p>Follow every child, thread, file, executable, and socket from one root process. Stream low-overhead RingBuf events into a tamper-evident JSONL record.</p>
+            <ul class="tag-list"><li>sched</li><li>openat</li><li>connect</li><li>RingBuf</li></ul>
+          </article>
+          <article class="feature-card">
+            <div class="feature-number">02</div>
+            <div class="feature-icon" aria-hidden="true">⌘</div>
+            <h3>Least-privilege auto-profiler</h3>
+            <p>Run once with <code>--learn</code>. Turn real behavior into a clean allowlist of binaries, canonical paths, outbound IPs, and ports.</p>
+            <ul class="tag-list"><li>kerno learn</li><li>YAML</li><li>allowlists</li></ul>
+          </article>
+          <article class="feature-card">
+            <div class="feature-number">03</div>
+            <div class="feature-icon" aria-hidden="true">⊘</div>
+            <h3>Inline containment</h3>
+            <p>Deny forbidden file opens and network connections at the kernel boundary. BPF-LSM enforcement with an immediate SIGKILL fallback.</p>
+            <ul class="tag-list"><li>BPF-LSM</li><li>seccomp</li><li>kill-switch</li></ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="dark-section" id="architecture">
+        <div class="shell">
+          <div class="section-heading dark-heading">
+            <p class="section-index">02 / ARCHITECTURE</p>
+            <h2>Five layers.<br />One closed loop.</h2>
+            <p>From the first syscall to the final token, every signal shares one timeline and one policy boundary.</p>
+          </div>
+
+          <div class="architecture-list">
+            <article class="architecture-row">
+              <span class="arch-number">01</span>
+              <div><h3>Observe</h3><p>Process, filesystem, network, scheduler, and CUDA events.</p></div>
+              <div class="arch-tech">Rust · Aya · CO-RE</div>
+            </article>
+            <article class="architecture-row">
+              <span class="arch-number">02</span>
+              <div><h3>Contain</h3><p>Declarative policy, kernel enforcement, and micro-sandbox isolation.</p></div>
+              <div class="arch-tech">BPF-LSM · seccomp · cgroup v2</div>
+            </article>
+            <article class="architecture-row">
+              <span class="arch-number">03</span>
+              <div><h3>Infer</h3><p>Continuous batching, request telemetry, and KV-cache visibility.</p></div>
+              <div class="arch-tech">vLLM · PyTorch · Python</div>
+            </article>
+            <article class="architecture-row">
+              <span class="arch-number">04</span>
+              <div><h3>Optimize</h3><p>Fused kernels, measured fallbacks, and stream-level latency attribution.</p></div>
+              <div class="arch-tech">Triton · CUDA · C++</div>
+            </article>
+            <article class="architecture-row">
+              <span class="arch-number">05</span>
+              <div><h3>Improve</h3><p>Behavioral regression gates and redacted failure intelligence.</p></div>
+              <div class="arch-tech">Go · GitHub · Hugging Face</div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section shell split-section">
+        <div class="split-copy">
+          <p class="section-index">03 / UNIFIED TELEMETRY</p>
+          <h2>One event.<br />The whole story.</h2>
+          <p>Kernel time, wall time, process ancestry, GPU activity, and policy decisions are linked by a SHA-256 hash chain. A latency spike no longer lives in a separate universe from the syscall that caused it.</p>
+          <ul class="check-list">
+            <li>Ordered, structured JSONL events</li>
+            <li>Local Unix socket for vLLM telemetry</li>
+            <li>Tamper-evident provenance for every run</li>
+          </ul>
+        </div>
+        <div class="code-panel">
+          <div class="code-panel-top"><span>trace.jsonl</span><span>EVENT 1042</span></div>
+          <pre><code><span class="code-muted">{</span>
+  <span class="code-key">"seq"</span>: <span class="code-value">1042</span>,
+  <span class="code-key">"ktime_ns"</span>: <span class="code-value">1849203948120</span>,
+  <span class="code-key">"source"</span>: <span class="code-string">"cuda_uprobe"</span>,
+  <span class="code-key">"pid"</span>: <span class="code-value">41209</span>,
+  <span class="code-key">"comm"</span>: <span class="code-string">"python3"</span>,
+  <span class="code-key">"event_type"</span>: <span class="code-string">"CUDA_SYNC"</span>,
+  <span class="code-key">"payload"</span>: {
+    <span class="code-key">"stream"</span>: <span class="code-value">7</span>,
+    <span class="code-key">"duration_ms"</span>: <span class="code-value">2.14</span>,
+    <span class="code-key">"cpu_stall_ns"</span>: <span class="code-value">84120</span>
+  },
+  <span class="code-key">"prev_hash"</span>: <span class="code-string">"8d31…9af2"</span>,
+  <span class="code-key">"hash"</span>: <span class="code-string">"a94f…82c1"</span>
+<span class="code-muted">}</span></code></pre>
+        </div>
+      </section>
+
+      <section class="section shell split-section policy-section">
+        <div class="code-panel policy-code">
+          <div class="code-panel-top"><span>policy.yaml</span><span>MODE: ENFORCE</span></div>
+          <pre><code><span class="code-key">version</span>: <span class="code-string">"1"</span>
+<span class="code-key">name</span>: <span class="code-string">"coding-agent-strict"</span>
+<span class="code-key">mode</span>: <span class="code-string">"enforce"</span>
+<span class="code-key">filesystem</span>:
+  <span class="code-key">allow_write</span>:
+    - <span class="code-string">"/workspace/**"</span>
+  <span class="code-key">deny</span>:
+    - <span class="code-string">"**/.env*"</span>
+    - <span class="code-string">"**/.ssh/**"</span>
+<span class="code-key">network</span>:
+  <span class="code-key">default_action</span>: <span class="code-string">"deny"</span>
+  <span class="code-key">allow_ports</span>: [<span class="code-value">443</span>, <span class="code-value">8000</span>]
+<span class="code-key">inference_slo</span>:
+  <span class="code-key">max_ttft_ms</span>: <span class="code-value">450</span>
+  <span class="code-key">max_kv_cache_pct</span>: <span class="code-value">88.0</span></code></pre>
+        </div>
+        <div class="split-copy">
+          <p class="section-index">04 / POLICY AS CODE</p>
+          <h2>Least privilege.<br />By default.</h2>
+          <p>Transform observed behavior into an enforceable contract. Audit first, then deny unexpected paths, executables, IPs, and ports without rebuilding the workload.</p>
+          <div class="command-chip"><span>$</span> kerno enforce --policy policy.yaml -- python3 agent.py</div>
+        </div>
+      </section>
+
+      <section class="section inference-section" id="inference">
+        <div class="shell">
+          <div class="section-heading">
+            <p class="section-index">05 / VLLM + CUDA + TRITON</p>
+            <h2>Find the stall.<br />Not just the symptom.</h2>
+            <p>Connect host-side waits to GPU-side execution. Kerno shows whether Time-To-First-Token moved because of the scheduler, the socket queue, a CUDA sync, or memory pressure.</p>
+          </div>
+
+          <div class="latency-visual" aria-label="Illustrative host and GPU latency timeline">
+            <div class="latency-header"><span>REQUEST 7F2A / TTFT BREAKDOWN</span><span class="latency-total">438 ms</span></div>
+            <div class="latency-row"><span>Queue</span><div class="latency-track"><div class="bar bar-queue" style="width: 18%"></div></div><code>42 ms</code></div>
+            <div class="latency-row"><span>Host stall</span><div class="latency-track"><div class="bar bar-host" style="width: 34%"></div></div><code>86 ms</code></div>
+            <div class="latency-row"><span>CUDA sync</span><div class="latency-track"><div class="bar bar-cuda" style="width: 21%"></div></div><code>51 ms</code></div>
+            <div class="latency-row"><span>Prefill</span><div class="latency-track"><div class="bar bar-prefill" style="width: 66%"></div></div><code>259 ms</code></div>
+            <div class="latency-note"><span class="status-dot"></span> Host and GPU events aligned on one clock</div>
+          </div>
+
+          <div class="feature-grid inference-grid">
+            <article class="feature-card compact-card">
+              <h3>Host-vs-GPU stall correlator</h3>
+              <p>Merge scheduler delays and socket waits with CUDA stream synchronization and kernel timings. Identify the real source of a TTFT spike.</p>
+            </article>
+            <article class="feature-card compact-card">
+              <h3>Triton kernel benchmarking</h3>
+              <p>Benchmark fused attention and quantized matrix multiplication against CUDA baselines, with measured routing and safe fallback.</p>
+            </article>
+            <article class="feature-card compact-card">
+              <h3>KV-cache and memory pressure guard</h3>
+              <p>Track VRAM fragmentation and KV-cache block use in real time. Throttle concurrency or shift quantization before an OOM becomes an outage.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section shell" id="workflow">
+        <div class="section-heading">
+          <p class="section-index">06 / CONTINUOUS IMPROVEMENT</p>
+          <h2>Every incident<br />becomes a safeguard.</h2>
+          <p>Close the loop between production behavior, pull requests, and model intelligence.</p>
+        </div>
+
+        <div class="workflow-list">
+          <article class="workflow-row">
+            <span class="workflow-label">GITHUB / 01</span>
+            <div><h3>Behavioral side-effect diff</h3><p>Compare a pull request trace with the baseline. Fail CI when a prompt or code edit introduces an unexpected syscall, file, or host.</p></div>
+            <span class="workflow-arrow" aria-hidden="true">↗</span>
+          </article>
+          <article class="workflow-row">
+            <span class="workflow-label">GITHUB / 02</span>
+            <div><h3>One-click incident replay</h3><p>Package any blocked production run into a self-contained replay fixture and a deterministic regression test.</p></div>
+            <span class="workflow-arrow" aria-hidden="true">↗</span>
+          </article>
+          <article class="workflow-row">
+            <span class="workflow-label">HUGGING FACE / 01</span>
+            <div><h3>Anonymized failure datasets</h3><p>Strip credentials, tokens, and PII from anomalous traces. Publish structured edge-case datasets as JSONL or Parquet.</p></div>
+            <span class="workflow-arrow" aria-hidden="true">↗</span>
+          </article>
+          <article class="workflow-row">
+            <span class="workflow-label">HUGGING FACE / 02</span>
+            <div><h3>Adaptive checkpoint and guardrail sync</h3><p>Pull quantized model variants and compact guardrail classifiers in response to live hardware and risk signals.</p></div>
+            <span class="workflow-arrow" aria-hidden="true">↗</span>
+          </article>
+        </div>
+      </section>
+
+      <section class="stack-section" id="stack">
+        <div class="shell">
+          <div class="section-heading dark-heading">
+            <p class="section-index">07 / POLYGLOT BY DESIGN</p>
+            <h2>Systems-grade.<br />End to end.</h2>
+            <p>The right tool at each layer. A single operational model across systems engineering, inference, accelerated computing, and research.</p>
+          </div>
+          <div class="stack-grid">
+            <div class="stack-item"><strong>Rust</strong><span>eBPF, daemon, CLI</span></div>
+            <div class="stack-item"><strong>Go</strong><span>Control plane, webhooks</span></div>
+            <div class="stack-item"><strong>Python</strong><span>vLLM, data pipelines</span></div>
+            <div class="stack-item"><strong>C++</strong><span>CUDA extensions</span></div>
+            <div class="stack-item"><strong>PyTorch</strong><span>Inference, guardrails</span></div>
+            <div class="stack-item"><strong>CUDA</strong><span>Streams, kernels, memory</span></div>
+            <div class="stack-item"><strong>Triton</strong><span>Fused GPU kernels</span></div>
+            <div class="stack-item"><strong>Qiskit</strong><span>Quantum research workflows</span></div>
+            <div class="stack-item"><strong>Julia</strong><span>Numerical and HPC research</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="closing shell">
+        <p class="eyebrow">BUILT FOR THE PEOPLE WHO RUN WHAT'S NEXT</p>
+        <h2>Observe deeply.<br />Enforce precisely.<br /><span>Improve continuously.</span></h2>
+        <a class="button button-dark" href="#top">Back to the beginning <span aria-hidden="true">↑</span></a>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-inner">
+        <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">k</span><span>kerno</span></a>
+        <p>Kernel-to-inference infrastructure for autonomous AI.</p>
+        <div class="footer-meta"><span>OPEN SOURCE</span><span>LINUX NATIVE</span><span>V0.1</span></div>
+      </div>
+    </footer>
+  </body>
+</html>

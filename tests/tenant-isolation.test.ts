@@ -13,7 +13,9 @@ describe("tenant isolation audit", () => {
     for (const name of workspaceRoutes) {
       const source = readFileSync(resolve(routeDir, name), "utf8");
       expect(
-        source.includes("requireWorkspaceMember") || source.includes("requireWorkspaceCapability"),
+        source.includes("requireWorkspaceMember") ||
+          source.includes("requireWorkspaceCapability") ||
+          source.includes("requireWorkspacePermission"),
         `${name} must verify workspace membership`,
       ).toBe(true);
       expect(source.includes("params.workspaceId"), `${name} must scope by workspaceId`).toBe(true);

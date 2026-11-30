@@ -7,8 +7,9 @@ import {
   apiError,
   getTeamIdentity,
   readTeamJson,
-  requireWorkspaceCapability,
+  requireWorkspaceMember,
 } from "@/lib/team-workspaces.server";
+import { requireWorkspacePermission } from "@/lib/workspace-permissions.server";
 import { insertWorkspaceSignal } from "@/lib/workspace-signals.server";
 import { appendDecision } from "@/lib/decision-ledger.server";
 
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/deliveri
       POST: async ({ request, params }) => {
         try {
           const { identity, token } = await getTeamIdentity(request);
-          await requireWorkspaceCapability(params.workspaceId, identity, "canUseVirtualCoding");
+          await requireWorkspaceMember(params.workspaceId, identity);
           const body = await readTeamJson<{ draftId?: unknown; pullNumber?: unknown; slack?: unknown }>(
             request,
             16_384,
@@ -36,6 +37,10 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/deliveri
             .eq("id", draftId)
             .maybeSingle();
           if (error || !draft) throw new Error("That artifact is not in this workspace.");
+          await requireWorkspacePermission(params.workspaceId, identity, "publish", {
+            repository: draft.repository_full_name,
+            path: draft.path,
+          });
 
           const text = [
             `Nykst guarded artifact · ${draft.review_status}`,
