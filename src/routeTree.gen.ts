@@ -48,6 +48,7 @@ import { Route as ApiCompanyMetricsRouteImport } from './routes/api.company.metr
 import { Route as ApiCompanyPolicyRouteImport } from './routes/api.company.policy'
 import { Route as ApiCompanyReportRouteImport } from './routes/api.company.report'
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
+import { Route as ApiInternalContextProbeRouteImport } from './routes/api.internal.context-probe'
 import { Route as ApiInternalObserveRouteImport } from './routes/api.internal.observe'
 import { Route as ApiInternalRetuneRouteImport } from './routes/api.internal.retune'
 import { Route as ApiMcpToolsRouteImport } from './routes/api.mcp.tools'
@@ -311,6 +312,11 @@ const ApiIntegrationsConnectorsRoute =
     path: '/api/integrations/connectors',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiInternalContextProbeRoute = ApiInternalContextProbeRouteImport.update({
+  id: '/api/internal/context-probe',
+  path: '/api/internal/context-probe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiInternalObserveRoute = ApiInternalObserveRouteImport.update({
   id: '/api/internal/observe',
   path: '/api/internal/observe',
@@ -734,6 +740,7 @@ export interface FileRoutesByFullPath {
   '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/company/report': typeof ApiCompanyReportRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
+  '/api/internal/context-probe': typeof ApiInternalContextProbeRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
@@ -839,6 +846,7 @@ export interface FileRoutesByTo {
   '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/company/report': typeof ApiCompanyReportRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
+  '/api/internal/context-probe': typeof ApiInternalContextProbeRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
@@ -946,6 +954,7 @@ export interface FileRoutesById {
   '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/company/report': typeof ApiCompanyReportRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
+  '/api/internal/context-probe': typeof ApiInternalContextProbeRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
@@ -1054,6 +1063,7 @@ export interface FileRouteTypes {
     | '/api/company/policy'
     | '/api/company/report'
     | '/api/integrations/connectors'
+    | '/api/internal/context-probe'
     | '/api/internal/observe'
     | '/api/internal/retune'
     | '/api/mcp/tools'
@@ -1159,6 +1169,7 @@ export interface FileRouteTypes {
     | '/api/company/policy'
     | '/api/company/report'
     | '/api/integrations/connectors'
+    | '/api/internal/context-probe'
     | '/api/internal/observe'
     | '/api/internal/retune'
     | '/api/mcp/tools'
@@ -1265,6 +1276,7 @@ export interface FileRouteTypes {
     | '/api/company/policy'
     | '/api/company/report'
     | '/api/integrations/connectors'
+    | '/api/internal/context-probe'
     | '/api/internal/observe'
     | '/api/internal/retune'
     | '/api/mcp/tools'
@@ -1369,6 +1381,7 @@ export interface RootRouteChildren {
   ApiCompanyPolicyRoute: typeof ApiCompanyPolicyRoute
   ApiCompanyReportRoute: typeof ApiCompanyReportRoute
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
+  ApiInternalContextProbeRoute: typeof ApiInternalContextProbeRoute
   ApiInternalObserveRoute: typeof ApiInternalObserveRoute
   ApiInternalRetuneRoute: typeof ApiInternalRetuneRoute
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
@@ -1676,6 +1689,13 @@ declare module '@tanstack/react-router' {
       path: '/api/integrations/connectors'
       fullPath: '/api/integrations/connectors'
       preLoaderRoute: typeof ApiIntegrationsConnectorsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/internal/context-probe': {
+      id: '/api/internal/context-probe'
+      path: '/api/internal/context-probe'
+      fullPath: '/api/internal/context-probe'
+      preLoaderRoute: typeof ApiInternalContextProbeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/internal/observe': {
@@ -2368,6 +2388,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCompanyPolicyRoute: ApiCompanyPolicyRoute,
   ApiCompanyReportRoute: ApiCompanyReportRoute,
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,
+  ApiInternalContextProbeRoute: ApiInternalContextProbeRoute,
   ApiInternalObserveRoute: ApiInternalObserveRoute,
   ApiInternalRetuneRoute: ApiInternalRetuneRoute,
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,

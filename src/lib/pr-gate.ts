@@ -1,6 +1,23 @@
 import { githubAppConfigured, installationToken } from "@/lib/github-app-auth";
+<<<<<<< Updated upstream
 import { checkForReport, postCheckRun, type GateCheck } from "@/lib/github-checks";
 import { blastRadiusCheck, gateSummary, type BlastChange } from "@/lib/blast-radius";
+=======
+import {
+  checkForReport,
+  postCheckRun,
+  type CheckAnnotation,
+  type GateCheck,
+} from "@/lib/github-checks";
+import {
+  blastRadiusCheck,
+  gateSummary,
+  type BlastChange,
+  type BlastReport,
+  type GateVerdict,
+} from "@/lib/blast-radius";
+import { typeImpactOf, type TypeImpactReport } from "@/lib/type-impact";
+>>>>>>> Stashed changes
 import { githubContent } from "@/lib/integrations/github";
 import { consequenceForecast } from "@/lib/consequence-memory.server";
 import { workspacesForRepository } from "@/lib/workspace-signals.server";
@@ -111,6 +128,142 @@ async function fetchContents(
   );
   for (const item of results) if (item.content !== null) out.set(item.path, item.content);
   return out;
+}
+
+/** tsconfig.json tolerantly: comments and trailing commas are legal there. */
+function parseTsconfig(text: string): Record<string, unknown> | null {
+  try {
+    const stripped = text
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/(^|[^:"'\\])\/\/.*$/gm, "$1")
+      .replace(/,(\s*[}\]])/g, "$1");
+    const parsed = JSON.parse(stripped) as unknown;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The deep pass: does everything that used to compile still compile?
+ * Fetches the repository's own tsconfig strictness and the unchanged
+ * dependents of the changed files, then type-checks the before/after
+ * difference against them. Returns null when nothing deep can be checked.
+ */
+async function deepTypeCheck(input: {
+  token: string;
+  owner: string;
+  repo: string;
+  headSha: string;
+  analysis: RepoAnalysis;
+  changes: BlastChange[];
+}): Promise<TypeImpactReport | null> {
+  let compilerOptions: Record<string, unknown> | undefined;
+  try {
+    const tsconfig = await githubContent(
+      input.token,
+      input.owner,
+      input.repo,
+      "tsconfig.json",
+      input.headSha,
+    );
+    const text =
+      tsconfig.encoding === "base64" && tsconfig.content
+        ? Buffer.from(tsconfig.content.replace(/\n/g, ""), "base64").toString("utf8")
+        : (tsconfig.content ?? "");
+    if (text) compilerOptions = strictOptionsFrom(parseTsconfig(text));
+  } catch {
+    // Without tsconfig the deep check uses a permissive default and says so.
+  }
+
+  const index = indexAnalysis(input.analysis);
+  const changed = new Set(input.changes.map((change) => change.path));
+  const dependents = new Set<string>();
+  for (const change of input.changes)
+    for (const edge of index.dependents.get(change.path) ?? [])
+      if (!changed.has(edge.path)) dependents.add(edge.path);
+  const paths = [...dependents].slice(0, MAX_DEPENDENTS);
+  if (!paths.length) return null;
+
+  const contextFiles = (
+    await Promise.all(
+      paths.map(async (path) => {
+        try {
+          const file = await githubContent(
+            input.token,
+            input.owner,
+            input.repo,
+            path,
+            input.headSha,
+          );
+          const content =
+            file.encoding === "base64" && file.content
+              ? Buffer.from(file.content.replace(/\n/g, ""), "base64").toString("utf8")
+              : (file.content ?? "");
+          return content ? { path, content } : null;
+        } catch {
+          return null;
+        }
+      }),
+    )
+  ).filter((item): item is { path: string; content: string } => item !== null);
+  if (!contextFiles.length) return null;
+
+  return typeImpactOf({
+    changes: input.changes,
+    contextFiles,
+    ...(compilerOptions ? { compilerOptions } : {}),
+    budgetMs: 9_000,
+  });
+}
+
+/** Deep type-check evidence escalates the verdict and lands on the check run. */
+function escalateWithTypecheck(report: BlastReport, deep: TypeImpactReport): BlastReport {
+  let verdict: GateVerdict = report.verdict;
+  if (deep.introduced.length) verdict = "block";
+  else if (
+    report.verdict === "clear" &&
+    (deep.changedFileErrors.length || deep.signatureChanges.length)
+  )
+    verdict = "warn";
+  const reasons = [...report.reasons];
+  for (const item of deep.introduced.slice(0, 6))
+    reasons.push(
+      `BLOCK · ${item.path}:${item.line} no longer compiles: ${item.message} (type check)`,
+    );
+  for (const item of deep.changedFileErrors.slice(0, 4))
+    reasons.push(
+      `WARN · ${item.path}:${item.line} the changed file no longer compiles: ${item.message} (type check)`,
+    );
+  for (const item of deep.signatureChanges.slice(0, 6))
+    reasons.push(
+      `WARN · ${item.path} · ${item.export} changed type: ${item.before} → ${item.after} (behaviour may change while still compiling)`,
+    );
+  return { ...report, verdict, reasons };
+}
+
+/** Type-check findings become annotations on the exact lines that break. */
+function typeAnnotations(deep: TypeImpactReport): CheckAnnotation[] {
+  const annotations: CheckAnnotation[] = [];
+  for (const item of deep.introduced.slice(0, 20))
+    annotations.push({
+      path: item.path,
+      start_line: Math.max(1, item.line),
+      end_line: Math.max(1, item.line),
+      annotation_level: "failure",
+      message: `${item.message} (type check)`,
+    });
+  for (const item of deep.changedFileErrors.slice(0, 10))
+    annotations.push({
+      path: item.path,
+      start_line: Math.max(1, item.line),
+      end_line: Math.max(1, item.line),
+      annotation_level: "warning",
+      message: `${item.message} (type check)`,
+    });
+  return annotations;
 }
 
 /** Runs the gate on a pull request and posts the verdict as a check run. */

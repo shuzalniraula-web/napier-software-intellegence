@@ -23,12 +23,18 @@ export const Route = createFileRoute("/api/webhooks/github")({
         const event = request.headers.get("x-github-event");
         // The write channel: a pull request is gated before it can merge.
         // Inert until GITHUB_APP_ID + GITHUB_APP_PRIVATE_KEY are configured.
+        // GitHub drops any webhook that answers after 10s, so the gate runs in
+        // the background and this returns immediately.
         if (event === "pull_request" && githubAppConfigured()) {
           const prEvent = readPrEvent(payload);
           if (prEvent && ["opened", "synchronize", "reopened"].includes(prEvent.action)) {
-            await gatePullRequest(prEvent).catch((error) =>
+            const run = gatePullRequest(prEvent).catch((error) =>
               console.error("[pr-gate] failed", error instanceof Error ? error.message : error),
             );
+            const keepAlive = (request as { waitUntil?: (task: Promise<unknown>) => void })
+              .waitUntil;
+            if (keepAlive) keepAlive(run);
+            else await run;
           }
         }
         const signal = normalizeGithubWebhook(
