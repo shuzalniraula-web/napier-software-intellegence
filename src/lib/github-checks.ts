@@ -107,9 +107,9 @@ async function githubApi(token: string, path: string, init?: RequestInit) {
 }
 
 /**
- * Posts (then completes) the check run. Creating it in_progress first means
- * a partial run is visibly "running" rather than silently missing — a
- * required check that never appears would hold the PR hostage.
+ * Posts (then completes) the check run. One check per commit: an existing
+ * run for this sha is updated instead of duplicated, so GitHub's automatic
+ * retries of a failed delivery cannot stack copies on a pull request.
  */
 export async function postCheckRun(
   installationTokenValue: string,
@@ -118,36 +118,50 @@ export async function postCheckRun(
   headSha: string,
   check: GateCheck,
 ): Promise<{ id: number }> {
-  const created = (await githubApi(
+  const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/check-runs`;
+  const existing = (await githubApi(
     installationTokenValue,
-    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/check-runs`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        name: CHECK_RUN_NAME,
-        head_sha: headSha,
-        status: "in_progress",
-        output: { title: "Checking the blast radius…", summary: "Nykst is diffing this change." },
-      }),
-    },
-  )) as { id: number };
-  await githubApi(
-    installationTokenValue,
-    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/check-runs/${created.id}`,
-    {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        status: "completed",
-        conclusion: check.conclusion,
-        output: {
-          title: check.title.slice(0, 120),
-          summary: check.summary.slice(0, 65_000),
-          annotations: check.annotations,
-        },
-      }),
-    },
-  );
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits/${encodeURIComponent(headSha)}/check-runs?check_name=${encodeURIComponent(CHECK_RUN_NAME)}&per_page=1`,
+  )) as { check_runs?: { id: number }[] };
+  const runId = existing.check_runs?.[0]?.id;
+  if (runId) {
+    await completeCheckRun(installationTokenValue, base, runId, check);
+    return { id: runId };
+  }
+  // Creating in_progress first means a partial run is visibly "running"
+  // rather than silently missing — a required check that never appears
+  // would hold the pull request hostage.
+  const created = (await githubApi(installationTokenValue, base, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      name: CHECK_RUN_NAME,
+      head_sha: headSha,
+      status: "in_progress",
+      output: { title: "Checking the blast radius…", summary: "Nykst is diffing this change." },
+    }),
+  })) as { id: number };
+  await completeCheckRun(installationTokenValue, base, created.id, check);
   return { id: created.id };
+}
+
+async function completeCheckRun(
+  installationTokenValue: string,
+  base: string,
+  runId: number,
+  check: GateCheck,
+) {
+  await githubApi(installationTokenValue, `${base}/${runId}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      status: "completed",
+      conclusion: check.conclusion,
+      output: {
+        title: check.title.slice(0, 120),
+        summary: check.summary.slice(0, 65_000),
+        annotations: check.annotations,
+      },
+    }),
+  });
 }
