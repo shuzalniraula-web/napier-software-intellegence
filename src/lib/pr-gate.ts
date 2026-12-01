@@ -1,10 +1,23 @@
 import { githubAppConfigured, installationToken } from "@/lib/github-app-auth";
-import { checkForReport, postCheckRun, type GateCheck } from "@/lib/github-checks";
-import { blastRadiusCheck, gateSummary, type BlastChange } from "@/lib/blast-radius";
-import { githubContent } from "@/lib/integrations/github";
+import {
+  checkForReport,
+  postCheckRun,
+  type CheckAnnotation,
+  type GateCheck,
+} from "@/lib/github-checks";
+import {
+  blastRadiusCheck,
+  gateSummary,
+  type BlastChange,
+  type BlastReport,
+  type GateVerdict,
+} from "@/lib/blast-radius";
+import { typeImpactOf, type TypeImpactReport } from "@/lib/type-impact";
+import { githubContent, parseJsonc } from "@/lib/integrations/github";
 import { consequenceForecast } from "@/lib/consequence-memory.server";
 import { workspacesForRepository } from "@/lib/workspace-signals.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { indexAnalysis } from "@/lib/analysis/impact";
 import type { RepoAnalysis, RepoHistory } from "@/lib/analysis/types";
 
 /**
@@ -15,7 +28,34 @@ import type { RepoAnalysis, RepoHistory } from "@/lib/analysis/types";
  */
 
 const MAX_FILES = 18;
+const MAX_DEPENDENTS = 40;
 const SOURCE_EXTENSIONS = /\.(tsx?|mts|cts|jsx?|mjs|cjs)$/;
+
+/** The strictness options that decide whether a nullability error is real. */
+const STRICT_OPTIONS = [
+  "strict",
+  "strictNullChecks",
+  "noImplicitAny",
+  "strictFunctionTypes",
+  "strictBindCallApply",
+  "noImplicitThis",
+  "alwaysStrict",
+  "noUncheckedIndexedAccess",
+  "exactOptionalPropertyTypes",
+] as const;
+
+function strictOptionsFrom(tsconfig: Record<string, unknown> | null) {
+  const compilerOptions =
+    tsconfig && typeof tsconfig["compilerOptions"] === "object"
+      ? (tsconfig["compilerOptions"] as Record<string, unknown>)
+      : null;
+  if (!compilerOptions) return undefined;
+  const out: Record<string, unknown> = {};
+  for (const key of STRICT_OPTIONS)
+    if (typeof compilerOptions[key] === "boolean")
+      out[key] = compilerOptions[key] as boolean;
+  return Object.keys(out).length ? out : undefined;
+}
 
 export type PrEvent = {
   action: string;
@@ -227,5 +267,38 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
   console.info(
     `[pr-gate] ${event.repositoryFullName}#${event.pullNumber} -> ${report.verdict} (${gateSummary(report)})`,
   );
+
+  // The deep pass: the symbol-level verdict is already on the PR; type-check
+  // evidence is merged into the same check run so nothing is posted twice.
+  try {
+    const deep = await deepTypeCheck({
+      token: token.token,
+      owner,
+      repo,
+      headSha: event.headSha,
+      analysis: row.payload!.analysis!,
+      changes,
+    });
+    if (!deep) return { skipped: false };
+    const escalated = escalateWithTypecheck(report, deep);
+    await posting(checkForReport(escalated, typeAnnotations(deep)));
+    console.info(
+      `[pr-gate] ${event.repositoryFullName}#${event.pullNumber} -> ${escalated.verdict} after type check (${deep.introduced.length} call-site error(s), ${deep.signatureChanges.length} signature change(s))`,
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("[pr-gate] type check failed", message);
+    // A deep check that cannot run must be visible, never a silent downgrade.
+    try {
+      await posting({
+        conclusion: "neutral",
+        title: "type check unavailable",
+        summary: `The blast-radius check passed at symbol level, but the deeper type check could not run: ${message.slice(0, 500)}. Treat this verdict as symbol-level only.`,
+        annotations: [],
+      });
+    } catch {
+      // Reporting the failure must never break the gate itself.
+    }
+  }
   return { skipped: false };
 }

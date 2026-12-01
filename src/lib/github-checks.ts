@@ -63,7 +63,7 @@ export function annotationsForReport(report: BlastReport, limit = 45): CheckAnno
   return annotations;
 }
 
-export function checkForReport(report: BlastReport): GateCheck {
+export function checkForReport(report: BlastReport, extraAnnotations?: CheckAnnotation[]): GateCheck {
   const reasons = report.reasons.slice(0, 8).map((reason) => `- ${reason}`).join("\n");
   const tests = report.verification.tests.slice(0, 6);
   const conclusion = conclusionForVerdict(report.verdict);
@@ -86,7 +86,7 @@ export function checkForReport(report: BlastReport): GateCheck {
     conclusion,
     title: `${report.verdict} · ${report.impact.level} blast · ${report.breaks.length} break(s)`,
     summary,
-    annotations: annotationsForReport(report),
+    annotations: [...annotationsForReport(report), ...(extraAnnotations ?? [])].slice(0, 50),
   };
 }
 

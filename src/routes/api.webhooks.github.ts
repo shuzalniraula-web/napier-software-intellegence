@@ -36,10 +36,23 @@ export const Route = createFileRoute("/api/webhooks/github")({
           request.headers.get("x-github-delivery"),
           payload,
         );
-        const { error } = await supabaseAdmin.from("production_signals").upsert(signal, {
-          onConflict: "source,delivery_id",
-          ignoreDuplicates: true,
-        });
+        // Only the table's columns: the normalized signal also carries paths/ref,
+        // which drive the consequence ledger but have no column here.
+        const { error } = await supabaseAdmin.from("production_signals").upsert(
+          {
+            source: signal.source,
+            event_type: signal.event_type,
+            delivery_id: signal.delivery_id,
+            repository_full_name: signal.repository_full_name,
+            occurred_at: signal.occurred_at,
+            severity: signal.severity,
+            title: signal.title,
+            summary: signal.summary,
+            fingerprint: signal.fingerprint,
+            payload: signal.payload,
+          },
+          { onConflict: "source,delivery_id", ignoreDuplicates: true },
+        );
         if (error) {
           console.error("[production-signals] insert failed", error.message);
           return Response.json({ error: "Could not persist webhook signal." }, { status: 500 });
