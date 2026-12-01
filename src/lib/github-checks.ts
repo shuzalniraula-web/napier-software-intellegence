@@ -1,0 +1,153 @@
+import { CHECK_RUN_NAME } from "@/lib/github-app-auth";
+import type { BlastReport } from "@/lib/blast-radius";
+import { gateSummary } from "@/lib/blast-radius";
+
+/**
+ * Turns a blast-radius verdict into a GitHub check run — the button a
+ * repository requires before merging. Pure mapping so it is testable
+ * without GitHub; posting lives in postCheckRun below.
+ */
+
+export type CheckConclusion = "success" | "neutral" | "failure";
+
+export interface CheckAnnotation {
+  path: string;
+  start_line: number;
+  end_line: number;
+  annotation_level: "failure" | "warning" | "notice";
+  message: string;
+}
+
+export interface GateCheck {
+  conclusion: CheckConclusion;
+  title: string;
+  summary: string;
+  annotations: CheckAnnotation[];
+}
+
+/** block fails the check; warn stays neutral (visible, not blocking); clear passes. */
+export function conclusionForVerdict(verdict: BlastReport["verdict"]): CheckConclusion {
+  if (verdict === "block") return "failure";
+  if (verdict === "warn") return "neutral";
+  return "success";
+}
+
+/**
+ * Exact file:line annotations on GitHub, pointing at the import that breaks
+ * — the developer never leaves the pull request to see the evidence.
+ */
+export function annotationsForReport(report: BlastReport, limit = 45): CheckAnnotation[] {
+  const annotations: CheckAnnotation[] = [];
+  for (const item of report.breaks) {
+    if (annotations.length >= limit) break;
+    const level =
+      item.certainty === "certain" || item.certainty === "evidenced" ? "failure" : "warning";
+    annotations.push({
+      path: item.path,
+      start_line: Math.max(1, item.line),
+      end_line: Math.max(1, item.line),
+      annotation_level: level,
+      message: `${item.note} [${item.certainty}]`,
+    });
+  }
+  for (const item of report.crossRepo.crossRepoConsumers.slice(0, 5)) {
+    if (annotations.length >= limit) break;
+    annotations.push({
+      path: item.consumer.split(": ")[1] ?? item.consumer,
+      start_line: 1,
+      end_line: 1,
+      annotation_level: "warning",
+      message: `Another repository (${item.consumer}) imports ${item.contract} from this change.`,
+    });
+  }
+  return annotations;
+}
+
+export function checkForReport(report: BlastReport): GateCheck {
+  const reasons = report.reasons.slice(0, 8).map((reason) => `- ${reason}`).join("\n");
+  const tests = report.verification.tests.slice(0, 6);
+  const conclusion = conclusionForVerdict(report.verdict);
+  const headline =
+    conclusion === "failure"
+      ? "Do not merge: this change breaks a dependent."
+      : conclusion === "neutral"
+        ? "Review flagged: merge with care."
+        : "Clear: no dependent imports or calls an export this change removes.";
+  const summary = [
+    headline,
+    report.summary,
+    reasons,
+    tests.length ? `\nTests that cover the changed files (CI still runs them):\n${tests.map((t) => `- ${t}`).join("\n")}` : "",
+    "\nDeterministic over the repository graph and the exact before/after contents. Nykst did not run tests or deploy.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return {
+    conclusion,
+    title: `${report.verdict} · ${report.impact.level} blast · ${report.breaks.length} break(s)`,
+    summary,
+    annotations: annotationsForReport(report),
+  };
+}
+
+async function githubApi(token: string, path: string, init?: RequestInit) {
+  const response = await fetch(`https://api.github.com${path}`, {
+    ...init,
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "nykst-software-intelligence",
+      ...(init?.headers || {}),
+    },
+  });
+  const body = (await response.json().catch(() => null)) as { message?: string } | null;
+  if (!response.ok) throw new Error(body?.message ?? `GitHub API returned ${response.status}`);
+  return body;
+}
+
+/**
+ * Posts (then completes) the check run. Creating it in_progress first means
+ * a partial run is visibly "running" rather than silently missing — a
+ * required check that never appears would hold the PR hostage.
+ */
+export async function postCheckRun(
+  installationTokenValue: string,
+  owner: string,
+  repo: string,
+  headSha: string,
+  check: GateCheck,
+): Promise<{ id: number }> {
+  const created = (await githubApi(
+    installationTokenValue,
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/check-runs`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: CHECK_RUN_NAME,
+        head_sha: headSha,
+        status: "in_progress",
+        output: { title: "Checking the blast radius…", summary: "Nykst is diffing this change." },
+      }),
+    },
+  )) as { id: number };
+  await githubApi(
+    installationTokenValue,
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/check-runs/${created.id}`,
+    {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        status: "completed",
+        conclusion: check.conclusion,
+        output: {
+          title: check.title.slice(0, 120),
+          summary: check.summary.slice(0, 65_000),
+          annotations: check.annotations,
+        },
+      }),
+    },
+  );
+  return { id: created.id };
+}

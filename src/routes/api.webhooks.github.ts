@@ -4,6 +4,8 @@ import { refreshConsequenceMemory } from "@/lib/consequence-memory.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizeGithubWebhook, verifyGithubWebhookSignature } from "@/lib/production-signals";
 import { insertWorkspaceSignal, workspacesForRepository } from "@/lib/workspace-signals.server";
+import { githubAppConfigured } from "@/lib/github-app-auth";
+import { gatePullRequest, readPrEvent } from "@/lib/pr-gate";
 
 export const Route = createFileRoute("/api/webhooks/github")({
   server: {
@@ -18,8 +20,19 @@ export const Route = createFileRoute("/api/webhooks/github")({
         } catch {
           return Response.json({ error: "Webhook payload must be valid JSON." }, { status: 400 });
         }
+        const event = request.headers.get("x-github-event");
+        // The write channel: a pull request is gated before it can merge.
+        // Inert until GITHUB_APP_ID + GITHUB_APP_PRIVATE_KEY are configured.
+        if (event === "pull_request" && githubAppConfigured()) {
+          const prEvent = readPrEvent(payload);
+          if (prEvent && ["opened", "synchronize", "reopened"].includes(prEvent.action)) {
+            await gatePullRequest(prEvent).catch((error) =>
+              console.error("[pr-gate] failed", error instanceof Error ? error.message : error),
+            );
+          }
+        }
         const signal = normalizeGithubWebhook(
-          request.headers.get("x-github-event"),
+          event,
           request.headers.get("x-github-delivery"),
           payload,
         );
@@ -55,7 +68,18 @@ export const Route = createFileRoute("/api/webhooks/github")({
 
         // Consequence ledger: record the observed outcome so predictions can
         // later be scored against what actually happened after merge/deploy.
-        if (signal.repository_full_name) {
+        // Nykst's own check run is a prediction, never an outcome — recording
+        // it would resolve a prediction against itself.
+        const ownCheckRun =
+          event === "check_run" &&
+          (() => {
+            const run = (payload["check_run"] ?? {}) as Record<string, unknown>;
+            const name = String(run["name"] ?? "");
+            const app = (run["app"] ?? {}) as Record<string, unknown>;
+            const appId = process.env["GITHUB_APP_ID"]?.trim();
+            return name.startsWith("Nykst") || Boolean(appId && String(app["id"] ?? "") === appId);
+          })();
+        if (signal.repository_full_name && !ownCheckRun) {
           const events = (
             supabaseAdmin as unknown as {
               from(name: string): {
