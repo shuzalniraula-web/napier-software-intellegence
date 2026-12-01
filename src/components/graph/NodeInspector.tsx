@@ -34,6 +34,8 @@ import {
 import { levelFor } from "@/lib/analysis/impact";
 import type { PartHealth } from "@/lib/part-health";
 import type { CalibratedArea } from "@/lib/calibrated-risk";
+import type { ConsequenceLesson } from "@/lib/neural-consequence";
+import { ConsequencePanel } from "./ConsequencePanel";
 
 type TabId = "code" | "architecture" | "dependencies" | "history" | "memory";
 type Props = {
@@ -43,6 +45,7 @@ type Props = {
   repositorySnapshot?: RepositorySnapshot;
   health?: PartHealth | null;
   calibration?: CalibratedArea | null;
+  consequence?: ConsequenceLesson | null;
   learning?: {
     predictions: number;
     outcomes: number;
@@ -112,6 +115,7 @@ export function NodeInspector({
   repositorySnapshot,
   health,
   calibration,
+  consequence,
   learning,
 }: Props) {
   const [tab, setTab] = useState<TabId>("code");
@@ -1448,6 +1452,11 @@ export function NodeInspector({
               <p className="mb-4 text-xs text-muted-foreground">
                 Fetching exact GitHub file evidence…
               </p>
+            )}
+            {consequence && (
+              <Card title="Consequence">
+                <ConsequencePanel lesson={consequence} />
+              </Card>
             )}
             {(health || calibration) && (
               <Card title="Live state">

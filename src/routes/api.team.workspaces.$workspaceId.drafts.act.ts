@@ -8,6 +8,8 @@ import { evaluatePolicy } from "@/lib/workspace-policy";
 import { loadWorkspacePolicy } from "@/lib/workspace-policy.server";
 import { loadWorkspaceLedger } from "@/lib/workspace-ledger.server";
 import { loadLearnedBudgets } from "@/lib/guard-learning.server";
+import { consequenceForecast } from "@/lib/consequence-memory.server";
+import { retuneScore } from "@/lib/neural-consequence";
 import { appendDecision } from "@/lib/decision-ledger.server";
 import { requireWorkspacePermission } from "@/lib/workspace-permissions.server";
 import { effectiveBudget, tunePolicy } from "@/lib/self-tuning-policy";
@@ -75,10 +77,14 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
           const root = buildRepositoryGraph(snapshot);
           const review = reviewChange({ code: after, node: root, snapshot, path });
           const policy = await loadWorkspacePolicy(params.workspaceId);
-          const [ledger, learned] = await Promise.all([
+          const [ledger, learned, consequence] = await Promise.all([
             loadWorkspaceLedger(params.workspaceId).catch(() => null),
             loadLearnedBudgets(params.workspaceId),
+            consequenceForecast(params.workspaceId, repository, path).catch(() => null),
           ]);
+          // Neural consequence layer: real outcome history adjusts the score
+          // before policy is evaluated, so the guard learns per path.
+          const guardedScore = consequence ? retuneScore(review.score, consequence) : review.score;
           const tuned = learned.budgets.length
             ? {
                 ...learned,
@@ -93,7 +99,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
             { ...policy, maxRiskScore: budget.score },
             {
               path,
-              score: review.score,
+              score: guardedScore,
               verdict: review.verdict,
               highBlast: review.parts.some((part) => part.health < 45),
             },
@@ -101,6 +107,9 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
           const allReasons = [
             ...review.reasons,
             ...(budget.source === "learned" ? [budget.reason] : []),
+            ...(consequence?.lesson && consequence.lesson.kind !== "unproven"
+              ? [consequence.lesson.lesson]
+              : []),
             ...policyVerdict.reasons,
           ];
 
@@ -119,7 +128,15 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
                   repository,
                   path,
                   verdict: review.verdict,
-                  score: review.score,
+                  score: guardedScore,
+                  rawScore: review.score,
+                  ...(consequence?.lesson
+                    ? {
+                        consequenceKind: consequence.lesson.kind,
+                        consequenceConfidence: consequence.lesson.confidence,
+                        consequenceMultiplier: consequence.riskMultiplier,
+                      }
+                    : {}),
                   reasons: allReasons.slice(0, 8),
                   ref,
                   source: "artifact",

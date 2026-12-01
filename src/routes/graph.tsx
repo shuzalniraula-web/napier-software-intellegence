@@ -334,6 +334,22 @@ function GraphPage() {
       .filter((part) => dossierPaths.some((pathValue) => pathMatches(pathValue, part.path)))
       .sort((a, b) => a.score - b.score)[0] ?? null;
   const dossierCalibration = calibrationForPaths(phase2?.risk ?? null, dossierPaths);
+  const dossierConsequence = useMemo(() => {
+    const lessons = phase2?.consequence?.lessons ?? [];
+    if (!lessons.length || !dossierPaths.length) return null;
+    const scored = lessons
+      .map((lesson) => {
+        if (!lesson.path) return { lesson, rank: 1 };
+        const hit = dossierPaths.find(
+          (path) => path === lesson.path || path.startsWith(`${lesson.path!.replace(/\/+$/, "")}/`),
+        );
+        if (!hit) return null;
+        return { lesson, rank: hit === lesson.path ? 3 : 2 };
+      })
+      .filter((item): item is { lesson: (typeof lessons)[number]; rank: number } => item !== null)
+      .sort((a, b) => b.rank - a.rank || b.lesson.confidence - a.lesson.confidence);
+    return scored[0]?.lesson ?? null;
+  }, [phase2, dossierPaths]);
   const singleRepoHealth = useMemo(() => {
     if (phase2 || !snapshot || !activeDossier || !dossierPaths.length) return null;
     return liveStateFromSnapshot(snapshot.payload, dossierPaths);
@@ -863,6 +879,7 @@ function GraphPage() {
         {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
         {...((dossierHealth ?? singleRepoHealth) ? { health: dossierHealth ?? singleRepoHealth } : {})}
         {...(dossierCalibration ? { calibration: dossierCalibration } : {})}
+        {...(dossierConsequence ? { consequence: dossierConsequence } : {})}
         {...(phase2?.learning ? { learning: phase2.learning } : {})}
       />
       <ConnectAiTools open={aiToolsOpen} onClose={() => setAiToolsOpen(false)} />
@@ -876,6 +893,7 @@ function GraphPage() {
         snapshot={snapshot?.payload ?? null}
         open={beforeYouActOpen}
         onClose={() => setBeforeYouActOpen(false)}
+        consequenceLessons={phase2?.consequence?.lessons ?? []}
       />
     </main>
   );

@@ -331,4 +331,63 @@ describe("Co Work evidence projection", () => {
       }),
     ).toThrow("Connect and ingest a real GitHub repository");
   });
+
+  test("passes company consequence lessons into the memory pillar", () => {
+    const profile = {
+      ...DEFAULT_COWORK_AGENTS[1]!,
+      pillars: ["memory"] as CoworkPillarId[],
+    };
+    const result = buildCoworkContext({
+      node: root,
+      related: [],
+      snapshot,
+      question: "What happened in this route before?",
+      agents: [profile],
+      memoryTurns: [],
+      consequenceLessons: [
+        {
+          id: "octo/example|src/routes/app.ts|protected-path",
+          repository: "octo/example",
+          path: "src/routes/app.ts",
+          kind: "protected-path",
+          title: "Treat this path as protected",
+          lesson: "Changes to src/routes/app.ts broke something in about 67% of reviewed changes.",
+          confidence: 0.72,
+          reviews: 4,
+          resolved: 3,
+          breaks: 2,
+          caught: 2,
+          misses: 0,
+          falseAlarms: 1,
+          breakRate: 0.67,
+          breakRatePercent: 67,
+          baseRate: 0.25,
+          lift: 2.68,
+          riskMultiplier: 1.12,
+          firstAt: "2026-11-20T10:00:00Z",
+          lastAt: "2026-11-30T10:00:00Z",
+          evidenceRefs: [],
+        },
+      ],
+    });
+    expect(result.pillarContexts.memory).toContain("consequence_memory");
+    expect(result.pillarContexts.memory).toContain("Treat this path as protected");
+    expect(result.pillarContexts.memory).toContain("src/routes/app.ts");
+  });
+
+  test("tells agents not to invent consequence history when none exists", () => {
+    const profile = {
+      ...DEFAULT_COWORK_AGENTS[1]!,
+      pillars: ["memory"] as CoworkPillarId[],
+    };
+    const result = buildCoworkContext({
+      node: root,
+      related: [],
+      snapshot,
+      question: "What happened in this route before?",
+      agents: [profile],
+      memoryTurns: [],
+    });
+    expect(result.pillarContexts.memory).toContain("Do not invent one");
+  });
 });

@@ -45,8 +45,11 @@ After any automatic build, run `npm run verify:live`. If the live entry hash dif
 11. `20261128040000_worker_jobs.sql` — durable queue for the optional Go learning worker.
 12. `20261129000000_slo_metering.sql` — SLO observations and metering events (service-role only).
 13. `20261201000000_finer_permissions_audit.sql` — per-user scoped grants and audit retention settings.
+14. `20261202000000_neural_consequence_memory.sql` — durable consequence-lesson store + `workspace_id` on activation events.
 
 Finer permissions default to role rules until the migration is applied. A deny always wins; explicit allows override role defaults. The decision ledger remains hash-linked and append-only except for explicit retention pruning. Export it as JSONL or CSV from the Operating Policy tab; exports carry a signed HMAC header and chain status.
+
+The neural consequence layer works **before** migration 14 is applied: lessons are derived live from the review/outcome stream, and the migration only makes that memory durable and queryable. Apply it to make consequence memory survive restarts and scale.
 
 ## Optional scale services (all have fallbacks)
 

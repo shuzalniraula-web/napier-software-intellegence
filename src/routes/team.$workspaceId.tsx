@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Activity,
   ArrowLeft,
+  Brain,
   Building2,
   Check,
   ChevronDown,
@@ -22,6 +23,7 @@ import { WorkspaceCowork } from "@/components/team/WorkspaceCowork";
 import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
 import { WorkspacePolicy } from "@/components/team/WorkspacePolicy";
 import { WorkspaceVirtualCoding } from "@/components/team/WorkspaceVirtualCoding";
+import { WorkspaceConsequence } from "@/components/team/WorkspaceConsequence";
 import {
   getTeamPerspective,
   normalizeTeamPerspectiveId,
@@ -63,7 +65,7 @@ type SharedRepositoryDetail = {
   ingestionId: string | null;
   collaborators: SharedCollaborator[];
 };
-type WorkspaceTab = "graph" | "signals" | "issues" | "cowork" | "coding" | "policy";
+type WorkspaceTab = "graph" | "signals" | "issues" | "cowork" | "coding" | "consequence" | "policy";
 
 const TOOL_ITEMS = [
   { id: "graph", label: "System Model", icon: GitBranch },
@@ -71,6 +73,7 @@ const TOOL_ITEMS = [
   { id: "issues", label: "Issues", icon: GitPullRequest },
   { id: "cowork", label: "Co Work", icon: UsersRound },
   { id: "coding", label: "Virtual Coding", icon: Code2 },
+  { id: "consequence", label: "Consequence", icon: Brain },
   { id: "policy", label: "Operating Policy", icon: ShieldCheck },
 ] as const;
 
@@ -568,6 +571,7 @@ function TeamWorkspaceDashboardPage() {
                 {tab === "coding" && canUseVirtualCoding && (
                   <WorkspaceVirtualCoding workspaceId={workspaceId} repositories={repositories} />
                 )}
+                {tab === "consequence" && <WorkspaceConsequence workspaceId={workspaceId} />}
                 {tab === "policy" && <WorkspacePolicy workspaceId={workspaceId} />}
               </div>
             )}

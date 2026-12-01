@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { retuneWorkspacesForRepository } from "@/lib/guard-learning.server";
+import { refreshConsequenceMemory } from "@/lib/consequence-memory.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizeGithubWebhook, verifyGithubWebhookSignature } from "@/lib/production-signals";
 import { insertWorkspaceSignal, workspacesForRepository } from "@/lib/workspace-signals.server";
@@ -72,6 +73,9 @@ export const Route = createFileRoute("/api/webhooks/github")({
               severity: signal.severity,
               summary: signal.summary.slice(0, 400),
               deliveryId: signal.delivery_id,
+              // The exact files the event touched. Lets Nykst attribute a CI
+              // failure to the reviewed path instead of guessing by clock time.
+              ...(signal.paths.length ? { paths: signal.paths.slice(0, 50) } : {}),
             },
             path: "/api/webhooks/github",
             created_at: signal.occurred_at,
@@ -106,6 +110,12 @@ export const Route = createFileRoute("/api/webhooks/github")({
               if (applied.length) console.info("[guard-learning] retuned", applied.length, "path(s)");
             })
             .catch((error) => console.error("[guard-learning] failed", error));
+          // Neural consequence layer: re-derive lessons from the new outcome.
+          void refreshConsequenceMemory(signal.repository_full_name)
+            .then((stored) => {
+              if (stored) console.info("[consequence-memory] stored", stored, "lesson(s)");
+            })
+            .catch((error) => console.error("[consequence-memory] failed", error));
         }
         return Response.json({ accepted: true, deliveryId: signal.delivery_id });
       },

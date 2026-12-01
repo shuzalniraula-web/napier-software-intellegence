@@ -1,5 +1,6 @@
 import type { CalibratedRisk } from "@/lib/calibrated-risk";
 import type { PartHealth } from "@/lib/part-health";
+import type { ConsequenceLesson } from "@/lib/neural-consequence";
 
 export type Phase2Snapshot = {
   health: PartHealth[];
@@ -12,5 +13,19 @@ export type Phase2Snapshot = {
     resolved: number;
     caught: number;
     lastOutcomeAt: string | null;
+  };
+  consequence?: {
+    lessons: ConsequenceLesson[];
+    summary: {
+      lessons: number;
+      learned: number;
+      protectedPaths: number;
+      blindSpots: number;
+      overGuards: number;
+      stablePaths: number;
+      averageConfidence: number;
+      reviewsExplained: number;
+      outcomesExplained: number;
+    };
   };
 };

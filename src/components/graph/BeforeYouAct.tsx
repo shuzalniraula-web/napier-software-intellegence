@@ -14,6 +14,7 @@ import type { GraphNode } from "@/lib/graph-data";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import { askNykstAi, openApiSettings } from "@/lib/ai-client";
 import { buildBeforeYouActEnvelope, type ContextEnvelope } from "@/lib/before-you-act";
+import type { ConsequenceLesson } from "@/lib/neural-consequence";
 import { cn } from "@/lib/utils";
 
 export function BeforeYouAct({
@@ -21,11 +22,13 @@ export function BeforeYouAct({
   snapshot,
   open,
   onClose,
+  consequenceLessons,
 }: {
   node: GraphNode;
   snapshot: RepositorySnapshot | null;
   open: boolean;
   onClose: () => void;
+  consequenceLessons?: ConsequenceLesson[];
 }) {
   const [intent, setIntent] = useState("");
   const [envelope, setEnvelope] = useState<ContextEnvelope | null>(null);
@@ -33,8 +36,8 @@ export function BeforeYouAct({
   const [aiLoading, setAiLoading] = useState(false);
 
   const preview = useMemo(
-    () => buildBeforeYouActEnvelope(node, snapshot, intent),
-    [node, snapshot, intent],
+    () => buildBeforeYouActEnvelope(node, snapshot, intent, consequenceLessons ?? []),
+    [node, snapshot, intent, consequenceLessons],
   );
 
   if (!open) return null;
@@ -180,6 +183,25 @@ function EnvelopeBody({
         </div>
       </section>
       <div className="grid gap-4 lg:grid-cols-2">
+        {envelope.consequence && (
+          <EnvelopeSection
+            icon={History}
+            title="What happened here before"
+            subtitle="Real outcomes from previous changes on this path"
+          >
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium">{envelope.consequence.title}</p>
+              <p className="text-muted-foreground text-[11px] leading-relaxed">
+                {envelope.consequence.detail}
+              </p>
+              <p className="text-muted-foreground font-mono text-[10px]">
+                {envelope.consequence.breaks} of {envelope.consequence.resolved} resolved changes
+                broke something · confidence{" "}
+                {Math.round(envelope.consequence.confidence * 100)}%
+              </p>
+            </div>
+          </EnvelopeSection>
+        )}
         <EnvelopeSection
           icon={Link2}
           title="What this connects to"

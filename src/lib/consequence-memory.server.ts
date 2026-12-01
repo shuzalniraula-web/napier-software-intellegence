@@ -1,0 +1,306 @@
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  buildConsequenceLessons,
+  consequenceSummary,
+  forecastConsequence,
+  type ConsequenceForecast,
+  type ConsequenceLesson,
+} from "@/lib/neural-consequence";
+import {
+  joinOutcomes,
+  type LedgerEntry,
+  type OutcomeProps,
+  type PredictionProps,
+} from "@/lib/consequence-ledger";
+import type { HealthSignal } from "@/lib/part-health";
+
+/**
+ * The Neural Consequence Layer server side.
+ *
+ * Reads the real review/outcome stream, derives lessons, persists them, and
+ * serves a forecast for any path so every human and every agent starts from
+ * the same consequence history.
+ */
+
+const WINDOW_MS = 90 * 24 * 3_600_000;
+
+/**
+ * False once the consequence memory table is known to be missing, so the
+ * Worker stops querying it and derives lessons from the raw ledger instead.
+ * The layer keeps working before the migration is applied.
+ */
+let memoryTableAvailable = true;
+
+type ActivationRow = {
+  event: string;
+  props: Record<string, unknown>;
+  created_at: string;
+};
+
+function object(value: unknown) {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function asPaths(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string" && Boolean(item.trim()));
+}
+
+type LedgerClient = {
+  from(name: string): {
+    select(columns: string): {
+      gte(
+        column: string,
+        value: string,
+      ): {
+        in(
+          column: string,
+          values: string[],
+        ): {
+          order(
+            column: string,
+            options: { ascending: boolean },
+          ): {
+            limit(count: number): Promise<{
+              data: ActivationRow[] | null;
+              error: { message: string } | null;
+            }>;
+          };
+        };
+      };
+    };
+    upsert(
+      values: Record<string, unknown>[],
+      options: { onConflict: string },
+    ): Promise<{ error: { message: string } | null }>;
+  };
+};
+
+async function loadEvents(since: string) {
+  const client = supabaseAdmin as unknown as LedgerClient;
+  return client
+    .from("nykst_activation_events")
+    .select("event, props, created_at")
+    .gte("created_at", since)
+    .in("event", ["change_reviewed", "change_outcome"])
+    .order("created_at", { ascending: true })
+    .limit(5_000);
+}
+
+/** Reads the workspace's real review/outcome stream. */
+export async function loadConsequenceLedger(workspaceId: string): Promise<LedgerEntry[]> {
+  const since = new Date(Date.now() - WINDOW_MS).toISOString();
+  const [{ data, error }, links] = await Promise.all([
+    loadEvents(since),
+    supabaseAdmin
+      .from("team_workspace_repositories")
+      .select("repository_full_name")
+      .eq("workspace_id", workspaceId)
+      .limit(200),
+  ]);
+  if (error) return [];
+
+  const repositories = new Set(
+    (links.data ?? []).map((row) => String(row.repository_full_name ?? "")).filter(Boolean),
+  );
+  const scoped = (data ?? []).filter((row) => {
+    const repository = object(row.props)["repository"];
+    return typeof repository !== "string" || !repository || repositories.has(repository);
+  });
+
+  const predictions = scoped
+    .filter((row) => row.event === "change_reviewed")
+    .map((row) => {
+      const props = object(row.props);
+      return {
+        at: row.created_at,
+        props: {
+          ...(props as unknown as PredictionProps),
+          ...(Array.isArray(props["paths"]) ? { paths: asPaths(props["paths"]) } : {}),
+        } as PredictionProps & { paths?: string[] },
+      };
+    });
+  const outcomes = scoped
+    .filter((row) => row.event === "change_outcome")
+    .map((row) => {
+      const props = object(row.props);
+      return {
+        at: row.created_at,
+        props: {
+          ...(props as unknown as OutcomeProps),
+          paths: asPaths(props["paths"]),
+        },
+      };
+    });
+
+  const joined = joinOutcomes(predictions, outcomes);
+  return joined;
+}
+
+/** Derives lessons from the ledger, using health signals as supporting evidence. */
+export async function loadConsequenceLessons(workspaceId: string): Promise<ConsequenceLesson[]> {
+  const entries = await loadConsequenceLedger(workspaceId);
+  return buildConsequenceLessons(entries);
+}
+
+/** Persists lessons so the memory survives restarts and is shared by every tool. */
+export async function persistConsequenceLessons(
+  workspaceId: string,
+  lessons: ConsequenceLesson[],
+): Promise<number> {
+  if (!lessons.length) return 0;
+  const now = new Date().toISOString();
+  const rows = lessons.map((lesson) => ({
+    id: `${workspaceId}:${lesson.id}`,
+    workspace_id: workspaceId,
+    repository: lesson.repository,
+    path: lesson.path,
+    kind: lesson.kind,
+    title: lesson.title,
+    lesson: lesson.lesson,
+    confidence: lesson.confidence,
+    reviews: lesson.reviews,
+    resolved: lesson.resolved,
+    breaks: lesson.breaks,
+    caught: lesson.caught,
+    misses: lesson.misses,
+    false_alarms: lesson.falseAlarms,
+    break_rate: lesson.breakRate,
+    base_rate: lesson.baseRate,
+    lift: lesson.lift,
+    risk_multiplier: lesson.riskMultiplier,
+    first_at: lesson.firstAt,
+    last_at: lesson.lastAt,
+    evidence_refs: lesson.evidenceRefs,
+    created_at: now,
+    updated_at: now,
+  }));
+  try {
+    const { error } = await (
+      supabaseAdmin as unknown as {
+        from(name: string): {
+          upsert(
+            values: Record<string, unknown>[],
+            options: { onConflict: string },
+          ): Promise<{ error: { message: string } | null }>;
+        };
+      }
+    )
+      .from("nykst_consequence_memory")
+      .upsert(rows, { onConflict: "id" });
+    if (error) {
+      console.error("[consequence-memory] upsert failed", error.message);
+      return 0;
+    }
+    return rows.length;
+  } catch {
+    // The layer still works in-memory when the migration is not applied yet.
+    return 0;
+  }
+}
+
+/** Reads persisted lessons; falls back to deriving them from the raw ledger. */
+export async function loadStoredLessons(workspaceId: string): Promise<ConsequenceLesson[]> {
+  if (!memoryTableAvailable) return loadConsequenceLessons(workspaceId);
+  try {
+    const { data, error } = await (
+      supabaseAdmin as unknown as {
+        from(name: string): {
+          select(columns: string): {
+            eq(
+              column: string,
+              value: string,
+            ): {
+              order(
+                column: string,
+                options: { ascending: boolean },
+              ): {
+                limit(count: number): Promise<{
+                  data: Array<Record<string, unknown>> | null;
+                  error: { message: string } | null;
+                }>;
+              };
+            };
+          };
+        };
+      }
+    )
+      .from("nykst_consequence_memory")
+      .select(
+        "id, repository, path, kind, title, lesson, confidence, reviews, resolved, breaks, caught, misses, false_alarms, break_rate, base_rate, lift, risk_multiplier, first_at, last_at, evidence_refs",
+      )
+      .eq("workspace_id", workspaceId)
+      .order("last_at", { ascending: false })
+      .limit(500);
+    if (error || !data?.length) {
+      if (error) memoryTableAvailable = false;
+      return loadConsequenceLessons(workspaceId);
+    }
+    return data.map((row) => ({
+      id: String(row["id"]).slice(String(row["id"]).indexOf(":") + 1) || String(row["id"]),
+      repository: String(row["repository"]),
+      path: typeof row["path"] === "string" ? row["path"] : null,
+      kind: row["kind"] as ConsequenceLesson["kind"],
+      title: String(row["title"]),
+      lesson: String(row["lesson"]),
+      confidence: Number(row["confidence"] ?? 0),
+      reviews: Number(row["reviews"] ?? 0),
+      resolved: Number(row["resolved"] ?? 0),
+      breaks: Number(row["breaks"] ?? 0),
+      caught: Number(row["caught"] ?? 0),
+      misses: Number(row["misses"] ?? 0),
+      falseAlarms: Number(row["false_alarms"] ?? 0),
+      breakRate: Number(row["break_rate"] ?? 0),
+      breakRatePercent: Math.round(Number(row["break_rate"] ?? 0) * 100),
+      baseRate: Number(row["base_rate"] ?? 0),
+      lift: Number(row["lift"] ?? 1),
+      riskMultiplier: Number(row["risk_multiplier"] ?? 1),
+      firstAt: String(row["first_at"] ?? row["last_at"] ?? ""),
+      lastAt: String(row["last_at"] ?? ""),
+      evidenceRefs: Array.isArray(row["evidence_refs"]) ? (row["evidence_refs"] as string[]) : [],
+    }));
+  } catch {
+    return loadConsequenceLessons(workspaceId);
+  }
+}
+
+/** The single question every caller asks: what does history say about this path? */
+export async function consequenceForecast(
+  workspaceId: string,
+  repository: string,
+  path: string,
+): Promise<ConsequenceForecast> {
+  const lessons = await loadStoredLessons(workspaceId);
+  return forecastConsequence(lessons, repository, path);
+}
+
+/** Company-level view of what the layer has learned. */
+export async function consequenceOverview(workspaceId: string) {
+  const lessons = await loadStoredLessons(workspaceId);
+  const summary = consequenceSummary(lessons);
+  return { lessons, summary, generatedAt: new Date().toISOString() };
+}
+
+/** Recomputes and stores lessons after a real outcome arrives. */
+export async function refreshConsequenceMemory(repository: string): Promise<number> {
+  const links = await supabaseAdmin
+    .from("team_workspace_repositories")
+    .select("workspace_id")
+    .eq("repository_full_name", repository)
+    .limit(200);
+  const workspaceIds = [...new Set((links.data ?? []).map((row) => String(row.workspace_id)))];
+  let stored = 0;
+  for (const workspaceId of workspaceIds) {
+    try {
+      const lessons = await loadConsequenceLessons(workspaceId);
+      stored += await persistConsequenceLessons(workspaceId, lessons);
+    } catch {
+      // Learning must never break the webhook that delivered the outcome.
+    }
+  }
+  return stored;
+}
+
+export type ConsequenceHealthSignal = HealthSignal;

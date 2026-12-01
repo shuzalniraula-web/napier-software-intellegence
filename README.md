@@ -15,7 +15,8 @@ It is programmable workflow infrastructure for engineering teams and companies: 
 - Answers `why is this code like this?` with citations from commits, PRs, decisions and signals in under two minutes
 - Runs unlimited named Co Work agents with role lenses, Economy batching and a keyless offline mode
 - Reviews changes before deployment, blocks unsafe ones, and produces guarded drafts, PR comments and Slack posts
-- Learns from real outcomes and retunes its own risk guard automatically
+- **Remembers what actually happened**: every reviewed change is joined to the real CI or deploy outcome, turned into a confidence-scored lesson, and fed back into the next guard decision
+- **Serves that memory to every agent** through `nykst_consequence` (MCP), so a Claude Code or Codex session starts from what the company already paid for
 - Records every guarded decision in a hash-linked, append-only ledger
 - Inherits one risk budget across all workspaces in a company graph
 - Measures efficiency, economy and value from real events (`GET /api/company/evaluation`)
@@ -23,6 +24,33 @@ It is programmable workflow infrastructure for engineering teams and companies: 
 - Enforces the safety guard server-side before any PR can be created
 
 Note: Nykst does **not** claim to run tests or deploy. CI is authoritative.
+
+## The Neural Consequence Layer
+
+The one thing a coding agent cannot build for itself: a shared, outcome-verified memory of
+**what this company actually paid for**.
+
+```
+review (guard verdict + score)
+   → real CI / deploy outcome        ← GitHub webhook, exact changed files
+   → attributed to that path         ← exact ref, then causal path match
+   → lesson with confidence          ← Wilson lower bound + recency decay
+   → next guard score adjusted       ← learned multiplier, per path
+   → next agent inherits it          ← nykst_consequence (MCP) + Co Work context
+```
+
+Every number comes from an observed review and an observed outcome. Nothing is invented, and
+when there is not enough evidence Nykst says so and stays neutral.
+
+| Module | Role |
+|---|---|
+| `src/lib/neural-consequence.ts` | Pure reasoning: lesson extraction, confidence, forecast, guard retune |
+| `src/lib/consequence-ledger.ts` | Prediction↔outcome join with exact / causal / repository attribution |
+| `src/lib/consequence-memory.server.ts` | Persisted lesson store, workspace forecasts, refresh on outcome |
+| `src/lib/production-signals.ts` | Extracts the exact files each GitHub event touched |
+
+Lesson kinds: `protected-path`, `blind-spot`, `over-guard`, `stable-path`, `unproven`.
+Only the first four change behaviour; `unproven` means the guard stays neutral.
 
 ## Current architecture
 
@@ -67,5 +95,9 @@ Apply in order from `supabase/migrations/`. The latest additions are:
 - `20261128020000_company_graph.sql`
 - `20261128030000_workspace_memory_vectors.sql`
 - `20261128040000_worker_jobs.sql`
+- `20261202000000_neural_consequence_memory.sql` ← consequence lesson store
+
+The consequence layer works **before** its migration is applied: lessons are derived from the raw
+review/outcome stream, and the migration only makes that memory durable and queryable.
 
 `LAUNCH.md` has the full runbook and optional service configuration.

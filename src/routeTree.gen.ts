@@ -50,6 +50,7 @@ import { Route as ApiCompanyReportRouteImport } from './routes/api.company.repor
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
 import { Route as ApiInternalObserveRouteImport } from './routes/api.internal.observe'
 import { Route as ApiInternalRetuneRouteImport } from './routes/api.internal.retune'
+import { Route as ApiMcpToolsRouteImport } from './routes/api.mcp.tools'
 import { Route as ApiSubscriptionAdminRouteImport } from './routes/api.subscription.admin'
 import { Route as ApiTeamContextForRepoRouteImport } from './routes/api.team.context-for-repo'
 import { Route as ApiTeamWorkspacesRouteImport } from './routes/api.team.workspaces'
@@ -85,6 +86,7 @@ import { Route as ApiTeamWorkspacesWorkspaceIdRouteImport } from './routes/api.t
 import { Route as ApiTeamWorkspacesWorkspaceIdAnswerRouteImport } from './routes/api.team.workspaces.$workspaceId.answer'
 import { Route as ApiTeamWorkspacesWorkspaceIdBillingRouteImport } from './routes/api.team.workspaces.$workspaceId.billing'
 import { Route as ApiTeamWorkspacesWorkspaceIdBriefRouteImport } from './routes/api.team.workspaces.$workspaceId.brief'
+import { Route as ApiTeamWorkspacesWorkspaceIdConsequenceRouteImport } from './routes/api.team.workspaces.$workspaceId.consequence'
 import { Route as ApiTeamWorkspacesWorkspaceIdContextRouteImport } from './routes/api.team.workspaces.$workspaceId.context'
 import { Route as ApiTeamWorkspacesWorkspaceIdCoworkOfflineRouteImport } from './routes/api.team.workspaces.$workspaceId.cowork-offline'
 import { Route as ApiTeamWorkspacesWorkspaceIdCoworkRunsRouteImport } from './routes/api.team.workspaces.$workspaceId.cowork-runs'
@@ -319,6 +321,11 @@ const ApiInternalRetuneRoute = ApiInternalRetuneRouteImport.update({
   path: '/api/internal/retune',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMcpToolsRoute = ApiMcpToolsRouteImport.update({
+  id: '/tools',
+  path: '/tools',
+  getParentRoute: () => ApiMcpRoute,
+} as any)
 const ApiSubscriptionAdminRoute = ApiSubscriptionAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -524,6 +531,12 @@ const ApiTeamWorkspacesWorkspaceIdBriefRoute =
     path: '/brief',
     getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
   } as any)
+const ApiTeamWorkspacesWorkspaceIdConsequenceRoute =
+  ApiTeamWorkspacesWorkspaceIdConsequenceRouteImport.update({
+    id: '/consequence',
+    path: '/consequence',
+    getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
+  } as any)
 const ApiTeamWorkspacesWorkspaceIdContextRoute =
   ApiTeamWorkspacesWorkspaceIdContextRouteImport.update({
     id: '/context',
@@ -698,7 +711,7 @@ export interface FileRoutesByFullPath {
   '/admin/activation': typeof AdminActivationRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
-  '/api/mcp': typeof ApiMcpRoute
+  '/api/mcp': typeof ApiMcpRouteWithChildren
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
@@ -723,6 +736,7 @@ export interface FileRoutesByFullPath {
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
+  '/api/mcp/tools': typeof ApiMcpToolsRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
@@ -758,6 +772,7 @@ export interface FileRoutesByFullPath {
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   '/api/team/workspaces/$workspaceId/billing': typeof ApiTeamWorkspacesWorkspaceIdBillingRoute
   '/api/team/workspaces/$workspaceId/brief': typeof ApiTeamWorkspacesWorkspaceIdBriefRoute
+  '/api/team/workspaces/$workspaceId/consequence': typeof ApiTeamWorkspacesWorkspaceIdConsequenceRoute
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   '/api/team/workspaces/$workspaceId/cowork-offline': typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
@@ -801,7 +816,7 @@ export interface FileRoutesByTo {
   '/admin/activation': typeof AdminActivationRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
-  '/api/mcp': typeof ApiMcpRoute
+  '/api/mcp': typeof ApiMcpRouteWithChildren
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
@@ -826,6 +841,7 @@ export interface FileRoutesByTo {
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
+  '/api/mcp/tools': typeof ApiMcpToolsRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
@@ -861,6 +877,7 @@ export interface FileRoutesByTo {
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   '/api/team/workspaces/$workspaceId/billing': typeof ApiTeamWorkspacesWorkspaceIdBillingRoute
   '/api/team/workspaces/$workspaceId/brief': typeof ApiTeamWorkspacesWorkspaceIdBriefRoute
+  '/api/team/workspaces/$workspaceId/consequence': typeof ApiTeamWorkspacesWorkspaceIdConsequenceRoute
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   '/api/team/workspaces/$workspaceId/cowork-offline': typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
@@ -906,7 +923,7 @@ export interface FileRoutesById {
   '/admin/activation': typeof AdminActivationRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
-  '/api/mcp': typeof ApiMcpRoute
+  '/api/mcp': typeof ApiMcpRouteWithChildren
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
@@ -931,6 +948,7 @@ export interface FileRoutesById {
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
+  '/api/mcp/tools': typeof ApiMcpToolsRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
@@ -966,6 +984,7 @@ export interface FileRoutesById {
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   '/api/team/workspaces/$workspaceId/billing': typeof ApiTeamWorkspacesWorkspaceIdBillingRoute
   '/api/team/workspaces/$workspaceId/brief': typeof ApiTeamWorkspacesWorkspaceIdBriefRoute
+  '/api/team/workspaces/$workspaceId/consequence': typeof ApiTeamWorkspacesWorkspaceIdConsequenceRoute
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   '/api/team/workspaces/$workspaceId/cowork-offline': typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
@@ -1037,6 +1056,7 @@ export interface FileRouteTypes {
     | '/api/integrations/connectors'
     | '/api/internal/observe'
     | '/api/internal/retune'
+    | '/api/mcp/tools'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
@@ -1072,6 +1092,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/answer'
     | '/api/team/workspaces/$workspaceId/billing'
     | '/api/team/workspaces/$workspaceId/brief'
+    | '/api/team/workspaces/$workspaceId/consequence'
     | '/api/team/workspaces/$workspaceId/context'
     | '/api/team/workspaces/$workspaceId/cowork-offline'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
@@ -1140,6 +1161,7 @@ export interface FileRouteTypes {
     | '/api/integrations/connectors'
     | '/api/internal/observe'
     | '/api/internal/retune'
+    | '/api/mcp/tools'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
@@ -1175,6 +1197,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/answer'
     | '/api/team/workspaces/$workspaceId/billing'
     | '/api/team/workspaces/$workspaceId/brief'
+    | '/api/team/workspaces/$workspaceId/consequence'
     | '/api/team/workspaces/$workspaceId/context'
     | '/api/team/workspaces/$workspaceId/cowork-offline'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
@@ -1244,6 +1267,7 @@ export interface FileRouteTypes {
     | '/api/integrations/connectors'
     | '/api/internal/observe'
     | '/api/internal/retune'
+    | '/api/mcp/tools'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
@@ -1279,6 +1303,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/answer'
     | '/api/team/workspaces/$workspaceId/billing'
     | '/api/team/workspaces/$workspaceId/brief'
+    | '/api/team/workspaces/$workspaceId/consequence'
     | '/api/team/workspaces/$workspaceId/context'
     | '/api/team/workspaces/$workspaceId/cowork-offline'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
@@ -1324,7 +1349,7 @@ export interface RootRouteChildren {
   AdminActivationRoute: typeof AdminActivationRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   ApiDiagnosisRoute: typeof ApiDiagnosisRoute
-  ApiMcpRoute: typeof ApiMcpRoute
+  ApiMcpRoute: typeof ApiMcpRouteWithChildren
   ApiMcpTokensRoute: typeof ApiMcpTokensRoute
   ApiPreRegistrationRoute: typeof ApiPreRegistrationRoute
   ApiSubscriptionRoute: typeof ApiSubscriptionRouteWithChildren
@@ -1667,6 +1692,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiInternalRetuneRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mcp/tools': {
+      id: '/api/mcp/tools'
+      path: '/tools'
+      fullPath: '/api/mcp/tools'
+      preLoaderRoute: typeof ApiMcpToolsRouteImport
+      parentRoute: typeof ApiMcpRoute
+    }
     '/api/subscription/admin': {
       id: '/api/subscription/admin'
       path: '/admin'
@@ -1912,6 +1944,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdBriefRouteImport
       parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
     }
+    '/api/team/workspaces/$workspaceId/consequence': {
+      id: '/api/team/workspaces/$workspaceId/consequence'
+      path: '/consequence'
+      fullPath: '/api/team/workspaces/$workspaceId/consequence'
+      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdConsequenceRouteImport
+      parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
+    }
     '/api/team/workspaces/$workspaceId/context': {
       id: '/api/team/workspaces/$workspaceId/context'
       path: '/context'
@@ -2120,6 +2159,17 @@ const TeamRouteChildren: TeamRouteChildren = {
 
 const TeamRouteWithChildren = TeamRoute._addFileChildren(TeamRouteChildren)
 
+interface ApiMcpRouteChildren {
+  ApiMcpToolsRoute: typeof ApiMcpToolsRoute
+}
+
+const ApiMcpRouteChildren: ApiMcpRouteChildren = {
+  ApiMcpToolsRoute: ApiMcpToolsRoute,
+}
+
+const ApiMcpRouteWithChildren =
+  ApiMcpRoute._addFileChildren(ApiMcpRouteChildren)
+
 interface ApiSubscriptionRouteChildren {
   ApiSubscriptionAdminRoute: typeof ApiSubscriptionAdminRoute
 }
@@ -2190,6 +2240,7 @@ interface ApiTeamWorkspacesWorkspaceIdRouteChildren {
   ApiTeamWorkspacesWorkspaceIdAnswerRoute: typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   ApiTeamWorkspacesWorkspaceIdBillingRoute: typeof ApiTeamWorkspacesWorkspaceIdBillingRoute
   ApiTeamWorkspacesWorkspaceIdBriefRoute: typeof ApiTeamWorkspacesWorkspaceIdBriefRoute
+  ApiTeamWorkspacesWorkspaceIdConsequenceRoute: typeof ApiTeamWorkspacesWorkspaceIdConsequenceRoute
   ApiTeamWorkspacesWorkspaceIdContextRoute: typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute: typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute
   ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute: typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
@@ -2220,6 +2271,8 @@ const ApiTeamWorkspacesWorkspaceIdRouteChildren: ApiTeamWorkspacesWorkspaceIdRou
       ApiTeamWorkspacesWorkspaceIdBillingRoute,
     ApiTeamWorkspacesWorkspaceIdBriefRoute:
       ApiTeamWorkspacesWorkspaceIdBriefRoute,
+    ApiTeamWorkspacesWorkspaceIdConsequenceRoute:
+      ApiTeamWorkspacesWorkspaceIdConsequenceRoute,
     ApiTeamWorkspacesWorkspaceIdContextRoute:
       ApiTeamWorkspacesWorkspaceIdContextRoute,
     ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute:
@@ -2295,7 +2348,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminActivationRoute: AdminActivationRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   ApiDiagnosisRoute: ApiDiagnosisRoute,
-  ApiMcpRoute: ApiMcpRoute,
+  ApiMcpRoute: ApiMcpRouteWithChildren,
   ApiMcpTokensRoute: ApiMcpTokensRoute,
   ApiPreRegistrationRoute: ApiPreRegistrationRoute,
   ApiSubscriptionRoute: ApiSubscriptionRouteWithChildren,

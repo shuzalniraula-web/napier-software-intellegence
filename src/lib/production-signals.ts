@@ -11,6 +11,8 @@ export type NormalizedProductionSignal = {
   title: string;
   summary: string;
   fingerprint: string;
+  /** Files the event touched. Links an outcome back to the exact reviewed path. */
+  paths: string[];
   payload: Json;
 };
 
@@ -61,6 +63,27 @@ function summarize(event: string, payload: Record<string, unknown>) {
     return `${text(payload["action"], "updated")} pull request #${text(pull["number"], "unknown")} in ${repository}: ${text(pull["title"], "untitled pull request")}.`;
   }
   return `GitHub delivered a ${event} event for ${repository}.`;
+}
+
+/** The exact files a push or pull request touched — the causal link to a review. */
+function changedPaths(event: string, payload: Record<string, unknown>) {
+  const paths = new Set<string>();
+  if (event === "push") {
+    const commits = Array.isArray(payload["commits"]) ? payload["commits"] : [];
+    for (const commit of commits) {
+      const entry = asObject(commit);
+      for (const key of ["added", "modified", "removed"]) {
+        const files = Array.isArray(entry[key]) ? entry[key] : [];
+        for (const file of files) if (typeof file === "string" && file.trim()) paths.add(file.trim());
+      }
+    }
+  }
+  if (event === "pull_request") {
+    const pull = asObject(payload["pull_request"]);
+    const files = Array.isArray(pull["changed_files_list"]) ? pull["changed_files_list"] : [];
+    for (const file of files) if (typeof file === "string" && file.trim()) paths.add(file.trim());
+  }
+  return [...paths].slice(0, 100);
 }
 
 /** CI conclusions are the authoritative outcome signal for a change. */
@@ -116,6 +139,7 @@ export function normalizeGithubWebhook(
     title,
     summary,
     fingerprint,
+    paths: changedPaths(eventName, payload),
     payload: payload as Json,
   };
 }

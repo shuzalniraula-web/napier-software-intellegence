@@ -8,6 +8,8 @@ import {
   requireWorkspaceMember,
 } from "@/lib/team-workspaces.server";
 import { loadWorkspaceLedger } from "@/lib/workspace-ledger.server";
+import { loadConsequenceLessons } from "@/lib/consequence-memory.server";
+import { consequenceSummary } from "@/lib/neural-consequence";
 
 function object(value: unknown) {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -24,10 +26,11 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/phase2")
           const { identity } = await getTeamIdentity(request);
           await requireWorkspaceMember(params.workspaceId, identity);
 
-          const [{ healthSignals, risk, learning, signals, repositories }, contextRows] =
+          const [{ healthSignals, risk, learning, signals, repositories }, contextRows, lessons] =
             await Promise.all([
               loadWorkspaceLedger(params.workspaceId),
               loadWorkspaceContext(params.workspaceId),
+              loadConsequenceLessons(params.workspaceId).catch(() => []),
             ]);
 
           const paths = new Set<string>();
@@ -49,6 +52,10 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/phase2")
             learning,
             repositories: [...repositories],
             signalSource: signals.length ? "rpc" : "context",
+            consequence: {
+              lessons: lessons.slice(0, 200),
+              summary: consequenceSummary(lessons),
+            },
             generatedAt: new Date().toISOString(),
           });
         } catch (error) {

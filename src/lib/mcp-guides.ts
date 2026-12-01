@@ -337,10 +337,10 @@ export const GUIDES: Guide[] = [
         language: "bash",
         code: ({ url, token }) =>
           `curl -s -X POST ${url} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${token}" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`,
-        note: "A list of eight tools means the token and URL are correct.",
+        note: "A list of nine tools means the token and URL are correct.",
       },
     ],
-    verify: "The curl command returns the eight tools.",
+    verify: "The curl command returns the nine tools.",
   },
 ];
 
@@ -381,6 +381,12 @@ export const TOOLS: Tool[] = [
     example: "Show me the last change Nykst reviewed for this workspace.",
   },
   {
+    name: "nykst_consequence",
+    summary:
+      "Company consequence memory: what actually happened on a path before, whether the guard was right, and the lesson your team already paid for.",
+    example: "What broke in src/checkout/retry.ts before, and what did we learn?",
+  },
+  {
     name: "nykst_propose_change",
     summary: "Send your edited file to Nykst as a guarded Virtual Coding draft.",
     example: "Save this edit as a Nykst draft with the before and after file contents.",
@@ -393,13 +399,14 @@ export const TOOLS: Tool[] = [
 ];
 
 /** Instruction text that makes agents consult Nykst before editing, for the repo's rules file. */
-export const AGENT_RULES = `## Nykst (code impact)
+export const AGENT_RULES = `## Nykst (code impact and consequence memory)
 Before changing code, use the Nykst MCP tools:
+- Call nykst_consequence with the repository and path you plan to change. It returns what actually happened there before — break rate, whether the guard was right, and the lesson your team already paid for. If it flags a risk, tell the user and change your plan.
 - Call nykst_latest_artifact to see the team's latest reviewed change, its guard verdict and owner.
 - Call get_impact with the files you plan to edit. Read the direct importers, the affected routes and the tests it lists.
 - Call find_usages for any database table, external service or environment variable you touch.
 After the change:
-- Call nykst_propose_change with the full before and after file contents so the work becomes a guarded Nykst draft in Virtual Coding.
+- Call nykst_propose_change with the full before and after file contents so the work becomes a guarded Nykst draft in Virtual Coding. This is what puts your proposal into the consequence loop so the next agent inherits what you learned.
 - Call nykst_share_finding for any risk, decision or reason you discovered so Nykst Co Work agents can use it.
 Then run the tests Nykst listed and mention anything it flagged in your summary.`;
 

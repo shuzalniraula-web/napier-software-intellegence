@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-
 const base = process.env.NYKST_LIVE_URL ?? "https://nykst-software-intellegence.shuzalniraula.workers.dev";
 const assetsDir = resolve(".output/public/assets");
 const chunks = readdirSync(assetsDir).filter((name) => name.endsWith(".js"));
@@ -59,9 +58,22 @@ const required = [
   "Workspace-wide learning",
   "nykst_propose_change",
   "nykst_share_finding",
+  "nykst_consequence",
+  "Consequence",
+  "Consequence memory",
+  "Treat this path as protected",
+  "Our guard was too confident here",
 ];
 const deadline = Date.now() + 120_000;
 let last = "";
+
+// The MCP tool surface lives in the server bundle, not the browser assets.
+const serverRequired = [
+  "nykst_consequence",
+  "nykst_propose_change",
+  "nykst_share_finding",
+  "nykst_latest_artifact",
+];
 
 while (Date.now() < deadline) {
   try {
@@ -79,8 +91,16 @@ while (Date.now() < deadline) {
         const remote = await (await fetch(`${base}/assets/${source}`, { cache: "no-store" })).text();
         if (!remote.includes(text)) missing.push(text);
       }
+      // Server-side: the live MCP surface must expose the consequence layer.
+      const tools = await (await fetch(`${base}/api/mcp/tools`, { cache: "no-store" })).json();
+      for (const name of serverRequired) {
+        if (!Array.isArray(tools?.tools) || !tools.tools.includes(name))
+          missing.push(`mcp tool: ${name}`);
+      }
       if (!missing.length) {
-        console.log(`Live ${base} matches local build (entry ${liveEntry}); all feature strings present.`);
+        console.log(
+          `Live ${base} matches local build (entry ${liveEntry}); all feature strings present; MCP exposes ${tools.count} tools including nykst_consequence.`,
+        );
         process.exit(0);
       }
       last = `missing: ${missing.join(", ")}`;

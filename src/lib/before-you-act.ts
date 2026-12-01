@@ -1,6 +1,7 @@
 import type { GraphNode } from "@/lib/graph-data";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import { historyFor } from "@/lib/analysis/impact";
+import type { ConsequenceLesson } from "@/lib/neural-consequence";
 
 export type EnvelopeEvidence = {
   source: "graph" | "commit" | "pull_request" | "issue" | "repository" | "inference";
@@ -21,6 +22,15 @@ export type ContextEnvelope = {
     reason: string;
     severity: "critical" | "important" | "watch";
   }[];
+  /** What the company already paid for on this path, when known. */
+  consequence?: {
+    kind: ConsequenceLesson["kind"];
+    title: string;
+    detail: string;
+    breaks: number;
+    resolved: number;
+    confidence: number;
+  };
   evidence: EnvelopeEvidence[];
   confidence: "high" | "medium" | "limited";
 };
@@ -73,6 +83,7 @@ export function buildBeforeYouActEnvelope(
   node: GraphNode,
   snapshot: RepositorySnapshot | null,
   intent: string,
+  consequenceLessons: ConsequenceLesson[] = [],
 ): ContextEnvelope {
   const cleanIntent = intent.trim() || `Understand ${node.label} before editing it`;
   const nodePath = node.detail?.path || node.id.split(":").slice(1).join(":") || node.label;
@@ -237,6 +248,45 @@ export function buildBeforeYouActEnvelope(
     });
 
   const inspectBeforeActing: ContextEnvelope["inspectBeforeActing"] = [];
+  // Company consequence memory: what this path actually cost before.
+  const lesson = consequenceLessons
+    .filter((item) => item.kind !== "unproven")
+    .filter((item) =>
+      item.path
+        ? item.path === nodePath || nodePath.startsWith(`${item.path.replace(/\/+$/, "")}/`)
+        : true,
+    )
+    .sort((a, b) => b.confidence - a.confidence)[0];
+  const consequence = lesson
+    ? {
+        kind: lesson.kind,
+        title: lesson.title,
+        detail: lesson.lesson,
+        breaks: lesson.breaks,
+        resolved: lesson.resolved,
+        confidence: lesson.confidence,
+      }
+    : undefined;
+  if (lesson) {
+    evidence.push({
+      source: "repository",
+      label: "Consequence history",
+      detail: `${lesson.breaks} of ${lesson.resolved} resolved changes on this path broke something.`,
+      strength: "direct",
+    });
+    if (lesson.kind === "protected-path" || lesson.kind === "blind-spot")
+      inspectBeforeActing.push({
+        title: "Treat this path as protected",
+        reason: `${lesson.lesson} Confidence ${Math.round(lesson.confidence * 100)}%.`,
+        severity: "critical",
+      });
+    else if (lesson.kind === "over-guard")
+      inspectBeforeActing.push({
+        title: "Expect a routine change here",
+        reason: `${lesson.lesson} Confidence ${Math.round(lesson.confidence * 100)}%.`,
+        severity: "watch",
+      });
+  }
   if (node.blast.level === "High" || node.blast.level === "Critical")
     inspectBeforeActing.push({
       title: "Trace the blast radius",
@@ -288,6 +338,7 @@ export function buildBeforeYouActEnvelope(
     coChanged,
     origin,
     inspectBeforeActing,
+    ...(consequence ? { consequence } : {}),
     evidence,
     confidence,
   };

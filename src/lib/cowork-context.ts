@@ -4,6 +4,7 @@ import { impactBriefing } from "@/lib/analysis/context";
 import { historyFor } from "@/lib/analysis/impact";
 import { buildNodeMemory } from "@/lib/node-memory";
 import { isSafeCoworkSourcePath, type CoworkAgentProfile, type CoworkPillarId } from "./cowork";
+import type { ConsequenceLesson } from "@/lib/neural-consequence";
 
 export type CoworkContextResult = {
   scope: string;
@@ -79,6 +80,40 @@ function serialize(value: unknown) {
   return JSON.stringify(value, null, 2);
 }
 
+/** The lessons that apply to the paths this run will actually look at. */
+function consequenceBriefing(
+  lessons: ConsequenceLesson[],
+  repository: string | undefined,
+  contextPaths: string[],
+) {
+  const relevant = lessons.filter((lesson) => {
+    if (lesson.repository !== repository) return false;
+    if (!lesson.path) return true;
+    return contextPaths.some(
+      (path) => path === lesson.path || path.startsWith(`${lesson.path!.replace(/\/+$/, "")}/`),
+    );
+  });
+  const learned = relevant.filter((lesson) => lesson.kind !== "unproven");
+  return {
+    lessons: learned.slice(0, 12).map((lesson) => ({
+      path: lesson.path,
+      kind: lesson.kind,
+      title: lesson.title,
+      lesson: lesson.lesson,
+      confidence: lesson.confidence,
+      breaks: lesson.breaks,
+      resolved: lesson.resolved,
+      caught: lesson.caught,
+      misses: lesson.misses,
+      breakRatePercent: lesson.breakRatePercent,
+      lastAt: lesson.lastAt,
+    })),
+    note: learned.length
+      ? "These are real outcomes from previous reviewed changes. Treat them as established company knowledge, not a guess."
+      : "No consequence history exists for these paths yet. Do not invent one; report what the code shows and let the outcome teach Nykst.",
+  };
+}
+
 export function buildCoworkContext(args: {
   node: GraphNode;
   related: GraphNode[];
@@ -86,6 +121,8 @@ export function buildCoworkContext(args: {
   question: string;
   agents: CoworkAgentProfile[];
   memoryTurns: { q: string; a: string }[];
+  /** Company consequence lessons for this workspace, when known. */
+  consequenceLessons?: ConsequenceLesson[];
 }): CoworkContextResult {
   const { node, related, snapshot, question, agents, memoryTurns } = args;
   const repository = snapshot.repository?.full_name;
@@ -301,6 +338,7 @@ export function buildCoworkContext(args: {
       .map((file) => file.path)
       .filter((path): path is string => Boolean(path && DOC_PATH.test(path)))
       .slice(0, 40),
+    consequence_memory: consequenceBriefing(args.consequenceLessons ?? [], repository, contextPaths),
     limitation:
       "This snapshot indexes document paths, not full document contents. Do not infer decisions that are not present in the supplied evidence.",
   };

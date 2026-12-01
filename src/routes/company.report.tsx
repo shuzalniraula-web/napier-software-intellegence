@@ -49,6 +49,32 @@ type Report = {
     resolved: number;
     breaks: number;
   } | null;
+  consequence?: {
+    summary: {
+      lessons: number;
+      learned: number;
+      protectedPaths: number;
+      blindSpots: number;
+      overGuards: number;
+      stablePaths: number;
+      averageConfidence: number;
+      reviewsExplained: number;
+      outcomesExplained: number;
+    };
+    topLessons: Array<{
+      repository: string;
+      path: string | null;
+      kind: string;
+      title: string;
+      lesson: string;
+      confidence: number;
+      breaks: number;
+      resolved: number;
+      caught: number;
+      misses: number;
+      lastAt: string;
+    }>;
+  };
 };
 
 export const Route = createFileRoute("/company/report")({
@@ -186,6 +212,54 @@ function ReportPage() {
                   <span><strong className="font-mono">{report.evaluation.risksCaught}</strong> risks caught</span>
                   <span><strong className="font-mono">{report.evaluation.creditsSaved}</strong> calls saved</span>
                 </div>
+              </section>
+            )}
+
+            {report.consequence && report.consequence.summary.learned > 0 && (
+              <section className="border-border bg-card/60 rounded-2xl border p-5">
+                <h2 className="text-sm font-semibold">Consequence memory</h2>
+                <p className="text-muted-foreground mt-1 text-xs">
+                  What the company already paid for. Every lesson below came from a reviewed change
+                  and an observed CI or deploy outcome.
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                  <span>
+                    <strong className="font-mono">{report.consequence.summary.learned}</strong>{" "}
+                    learned lessons
+                  </span>
+                  <span>
+                    <strong className="font-mono">
+                      {report.consequence.summary.protectedPaths}
+                    </strong>{" "}
+                    protected paths
+                  </span>
+                  <span>
+                    <strong className="font-mono">
+                      {report.consequence.summary.blindSpots}
+                    </strong>{" "}
+                    blind spots
+                  </span>
+                  <span>
+                    <strong className="font-mono">
+                      {Math.round(report.consequence.summary.averageConfidence * 100)}%
+                    </strong>{" "}
+                    avg confidence
+                  </span>
+                </div>
+                {report.consequence.topLessons.length > 0 && (
+                  <ul className="mt-4 space-y-2">
+                    {report.consequence.topLessons.map((lesson) => (
+                      <li key={`${lesson.repository}-${lesson.path ?? "-"}`} className="text-xs">
+                        <span className="text-foreground font-medium">{lesson.title}</span>
+                        <span className="text-muted-foreground"> · {lesson.lesson}</span>
+                        <span className="text-muted-foreground font-mono">
+                          {" "}
+                          · {Math.round(lesson.confidence * 100)}% confidence
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </section>
             )}
 

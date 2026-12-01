@@ -12,6 +12,8 @@ import {
 import { isSafeCoworkSourcePath } from "@/lib/cowork";
 import { requireWorkspacePermission } from "@/lib/workspace-permissions.server";
 import { appendDecision } from "@/lib/decision-ledger.server";
+import { consequenceForecast, consequenceOverview } from "@/lib/consequence-memory.server";
+import { retuneScore } from "@/lib/neural-consequence";
 
 /**
  * A stateless Model Context Protocol server (streamable HTTP, JSON responses) that
@@ -199,6 +201,73 @@ async function latestArtifact(userId: string, workspaceId?: string) {
   };
 }
 
+const CONSEQUENCE_TOOL = {
+  name: "nykst_consequence",
+  title: "Company consequence memory",
+  description:
+    "Returns what actually happened before on a file or directory, and what Nykst learned from it: break rate, whether the guard was right, the trusted owner of the lesson, and the guard adjustment it implies. Call this before editing a path that has a history, and quote the lesson back to the user. This is shared company memory across every agent and human, not a guess from the current source.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      repository: { type: "string" },
+      path: { type: "string" },
+      workspaceId: { type: "string" },
+    },
+    required: ["repository", "path"],
+    annotations: { readOnlyHint: true },
+  },
+};
+
+async function consequenceMemory(
+  userId: string,
+  args: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const repository = str(args["repository"]);
+  const path = str(args["path"]);
+  if (!repository || !path) throw new Error("A repository and path are required.");
+  const workspaceId = await resolveWorkspace(userId, str(args["workspaceId"]) || undefined);
+  const forecast = await consequenceForecast(workspaceId, repository, path);
+  const overview = await consequenceOverview(workspaceId).catch(() => null);
+  const lesson = forecast.lesson;
+  return {
+    workspaceId,
+    repository,
+    path,
+    matched: forecast.matched,
+    scope: forecast.scope,
+    headline: forecast.headline,
+    detail: forecast.detail,
+    basis: forecast.basis,
+    breakProbability: forecast.breakProbability,
+    confidence: forecast.confidence,
+    suggestedRiskMultiplier: forecast.riskMultiplier,
+    lesson: lesson
+      ? {
+          kind: lesson.kind,
+          title: lesson.title,
+          lesson: lesson.lesson,
+          reviews: lesson.reviews,
+          resolved: lesson.resolved,
+          breaks: lesson.breaks,
+          caught: lesson.caught,
+          misses: lesson.misses,
+          falseAlarms: lesson.falseAlarms,
+          breakRatePercent: lesson.breakRatePercent,
+          baseRatePercent: Math.round(lesson.baseRate * 100),
+          lift: lesson.lift,
+          evidenceRefs: lesson.evidenceRefs,
+          firstAt: lesson.firstAt,
+          lastAt: lesson.lastAt,
+        }
+      : null,
+    companyMemory: overview?.summary ?? null,
+    limits: [
+      "Nykst learned this from observed reviews and observed CI/deploy outcomes only.",
+      "CI is authoritative. Nykst did not run tests or deploy this change.",
+    ],
+  };
+}
+
 const WRITE_TOOLS = [
   {
     name: "nykst_share_finding",
@@ -327,6 +396,47 @@ async function proposeChange(identity: TeamIdentity, args: Record<string, unknow
     .single();
   if (error || !data) throw new Error(`Could not save the draft: ${error?.message ?? "unknown"}`);
 
+  // Consequence layer: an agent proposal is a prediction. Recording it means
+  // the real CI outcome later teaches every future agent on this path.
+  const consequence = await consequenceForecast(workspaceId, repository, path).catch(() => null);
+  const guardedScore = consequence ? retuneScore(review.score, consequence) : review.score;
+  try {
+    await (
+      supabaseAdmin as unknown as {
+        from(name: string): {
+          insert(value: Record<string, unknown>): Promise<{ error: { message: string } | null }>;
+        };
+      }
+    )
+      .from("nykst_activation_events")
+      .insert({
+        session_id: `artifact-${data.id}`,
+        github_user_id: identity.id,
+        event: "change_reviewed",
+        props: {
+          repository,
+          path,
+          verdict: review.verdict,
+          score: guardedScore,
+          rawScore: review.score,
+          ...(consequence?.lesson
+            ? {
+                consequenceKind: consequence.lesson.kind,
+                consequenceConfidence: consequence.lesson.confidence,
+                consequenceMultiplier: consequence.riskMultiplier,
+              }
+            : {}),
+          reasons: review.reasons.slice(0, 8),
+          ref: data.id,
+          source: "mcp",
+        },
+        path: `/api/team/workspaces/${workspaceId}/drafts/${data.id}`,
+        created_at: new Date().toISOString(),
+      });
+  } catch {
+    // Prediction logging must never block the agent's proposal.
+  }
+
   try {
     await appendDecision({
       workspaceId,
@@ -376,6 +486,8 @@ async function callTool(
   }
   if (name === "nykst_share_finding") return shareFinding(identity, args);
   if (name === "nykst_propose_change") return proposeChange(identity, args);
+  if (name === "nykst_consequence")
+    return consequenceMemory(identity.id, args);
   const snapshot = await loadSnapshot(userId, str(args["repository"]) || undefined);
   return runAnalysisTool(snapshot, name, args);
 }
@@ -409,13 +521,13 @@ async function handleMessage(identity: TeamIdentity, message: RpcRequest) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
         instructions:
-          "Nykst holds a compiler-based map of the user's repository. Before changing code, call get_impact with the files you plan to edit and check the listed dependents, entry points and tests. Use find_usages for database tables, external services and environment variables. Call nykst_latest_artifact first to see the team's latest guarded change and its verdict. After editing, call nykst_propose_change with the full before and after file contents so the work becomes a reviewed Nykst draft, and nykst_share_finding for any risk or decision you discover so Co Work agents can use it.",
+          "Nykst holds a compiler-based map of the user's repository plus the company's shared consequence memory — what actually happened on these paths in past changes, and what was learned from it. Before changing code, call get_impact with the files you plan to edit and check the listed dependents, entry points and tests. Use find_usages for database tables, external services and environment variables. Call nykst_consequence with the repository and path to learn what really happened there before (break rate, whether the guard was right, and the lesson your team already paid for) and tell the user if it changes your plan. Call nykst_latest_artifact to see the team's latest guarded change and its verdict. After editing, call nykst_propose_change with the full before and after file contents so the work becomes a reviewed Nykst draft — this is what makes your proposal join the consequence loop — and nykst_share_finding for any risk or decision you discover so Co Work agents can use it.",
       });
     }
     case "ping":
       return rpcResult(id, {});
     case "tools/list":
-      return rpcResult(id, { tools: [...TOOLS, ARTIFACT_TOOL, ...WRITE_TOOLS] });
+      return rpcResult(id, { tools: [...TOOLS, ARTIFACT_TOOL, CONSEQUENCE_TOOL, ...WRITE_TOOLS] });
     case "tools/call": {
       const name = str(params["name"]);
       const args = (params["arguments"] ?? {}) as Record<string, unknown>;

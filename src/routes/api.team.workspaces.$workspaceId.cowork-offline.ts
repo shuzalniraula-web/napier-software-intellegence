@@ -11,6 +11,7 @@ import {
   requireWorkspaceMember,
 } from "@/lib/team-workspaces.server";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
+import { loadConsequenceLessons } from "@/lib/consequence-memory.server";
 
 type AgentInput = { id: string; name: string; task: string; pillars: CoworkPillarId[] };
 
@@ -53,6 +54,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/cowork-o
             return json({ error: "A question, repositories and at least one agent are required." }, { status: 400 });
 
           const rows = await loadWorkspaceContext(params.workspaceId, repositoryNames);
+          const consequenceLessons = await loadConsequenceLessons(params.workspaceId).catch(() => []);
           const pillarContexts: Record<string, string[]> = {};
           const sourcePaths: string[] = [];
           for (const row of rows) {
@@ -78,6 +80,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/cowork-o
               question,
               agents: agents as CoworkAgentProfile[],
               memoryTurns: [],
+              consequenceLessons,
             });
             sourcePaths.push(...projected.sourcePaths);
             for (const [pillar, value] of Object.entries(projected.pillarContexts)) {

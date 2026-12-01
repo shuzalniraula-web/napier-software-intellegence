@@ -8,6 +8,7 @@ const entry = (
   path = "src/checkout/retry.ts",
 ): LedgerEntry => ({
   at: "2026-11-20T10:00:00Z",
+  attribution: "repository",
   prediction: { repository: "octo/shop", path, verdict, score: verdict === "safe" ? 90 : 40 },
   outcome:
     breakOccurred === null
