@@ -64,7 +64,7 @@ SLO observations and metering are written through `POST /api/internal/observe` (
 
 Webhook learning always retunes locally; `NYKST_DURABLE_WORKER=1` additionally enqueues jobs for the Go worker. A missing worker or queue table cannot stall learning.
 
-Coding agents using the MCP endpoint have eight tools, including `nykst_propose_change` (writes a guarded Virtual Coding draft from the agent's before/after file contents) and `nykst_share_finding` (adds the agent's risk/decision to company memory so Co Work sees it). The generated agent rules in `/mcp` instruct Claude Code, OpenCode, Cursor, Codex and others to use them.
+Coding agents using the MCP endpoint have ten tools, including `nykst_propose_change` (writes a guarded Virtual Coding draft from the agent's before/after file contents) and `nykst_share_finding` (adds the agent's risk/decision to company memory so Co Work sees it). The generated agent rules in `/mcp` instruct Claude Code, OpenCode, Cursor, Codex and others to use them.
 
 ## Rust / Python engines (optional, safe by default)
 

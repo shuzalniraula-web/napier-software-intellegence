@@ -69,6 +69,7 @@ let last = "";
 
 // The MCP tool surface lives in the server bundle, not the browser assets.
 const serverRequired = [
+  "nykst_blast_radius",
   "nykst_consequence",
   "nykst_propose_change",
   "nykst_share_finding",

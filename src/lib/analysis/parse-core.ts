@@ -14,6 +14,12 @@ export interface RawImport {
   line: number;
   typeOnly: boolean;
   dynamic: boolean;
+  /** named value bindings: import { a, b as c } -> ["a", "b"] */
+  names: string[];
+  /** true for import * as ns or export * from */
+  namespace: boolean;
+  /** local name of the default import, when there is one */
+  defaultName: string | null;
 }
 
 export interface RawDataCall {
@@ -33,6 +39,8 @@ export interface RawSymbol {
 export interface ParsedSource {
   imports: RawImport[];
   exports: string[];
+  /** "value" for runtime exports (function/class/const), "type" for interface/type/enum */
+  exportKinds: Record<string, "value" | "type">;
   functions: string[];
   classes: string[];
   envVars: { name: string; line: number }[];
@@ -93,6 +101,7 @@ export function parseSource(path: string, content: string): ParsedSource {
   const result: ParsedSource = {
     imports: [],
     exports: [],
+    exportKinds: {},
     functions: [],
     classes: [],
     envVars: [],
@@ -102,6 +111,33 @@ export function parseSource(path: string, content: string): ParsedSource {
     loc: content.split("\n").filter((line) => line.trim()).length,
   };
   const exports = new Set<string>();
+  const typeNames = new Set<string>();
+  const namedBindings = (bindings: TS.Node | undefined) => {
+    const out: { names: string[]; namespace: boolean; defaultName: string | null } = {
+      names: [],
+      namespace: false,
+      defaultName: null,
+    };
+    if (!bindings) return out;
+    if (ts.isImportClause(bindings)) {
+      if (bindings.name) out.defaultName = bindings.name.text;
+      if (bindings.namedBindings) {
+        if (ts.isNamespaceImport(bindings.namedBindings)) out.namespace = true;
+        else
+          for (const element of bindings.namedBindings.elements)
+            if (!element.isTypeOnly)
+              out.names.push((element.propertyName ?? element.name).text);
+      }
+      return out;
+    }
+    if (ts.isNamedExports(bindings)) {
+      for (const element of bindings.elements)
+        out.names.push((element.propertyName ?? element.name).text);
+      return out;
+    }
+    if (ts.isNamespaceExport(bindings)) out.namespace = true;
+    return out;
+  };
   const calledNames = (body: TS.Node | undefined) => {
     const names = new Set<string>();
     if (!body) return [];
@@ -170,6 +206,8 @@ export function parseSource(path: string, content: string): ParsedSource {
       ts.isTypeAliasDeclaration(statement) ||
       ts.isEnumDeclaration(statement)
     ) {
+      if (ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement))
+        typeNames.add(statement.name.text);
       if (exported) exports.add(statement.name.text);
     } else if (ts.isExportAssignment(statement)) {
       exports.add("default");
@@ -196,6 +234,7 @@ export function parseSource(path: string, content: string): ParsedSource {
           line: lineOf(node),
           typeOnly: Boolean(clause?.isTypeOnly) || namedTypeOnly,
           dynamic: false,
+          ...namedBindings(clause),
         });
       }
       return;
@@ -208,6 +247,7 @@ export function parseSource(path: string, content: string): ParsedSource {
           line: lineOf(node),
           typeOnly: node.isTypeOnly,
           dynamic: false,
+          ...namedBindings(node.exportClause),
         });
         if (!node.exportClause) exports.add(`* from ${specifier}`);
         else if (ts.isNamedExports(node.exportClause))
@@ -223,6 +263,9 @@ export function parseSource(path: string, content: string): ParsedSource {
           line: lineOf(node),
           typeOnly: node.isTypeOnly,
           dynamic: false,
+          names: [],
+          namespace: false,
+          defaultName: null,
         });
       return;
     }
@@ -235,6 +278,9 @@ export function parseSource(path: string, content: string): ParsedSource {
           line: lineOf(node),
           typeOnly: false,
           dynamic: true,
+          names: [],
+          namespace: true,
+          defaultName: null,
         });
       } else if (ts.isIdentifier(callee) && callee.text === "require" && firstArg !== null) {
         result.imports.push({
@@ -242,6 +288,9 @@ export function parseSource(path: string, content: string): ParsedSource {
           line: lineOf(node),
           typeOnly: false,
           dynamic: false,
+          names: [],
+          namespace: true,
+          defaultName: null,
         });
       } else if (ts.isPropertyAccessExpression(callee)) {
         const method = callee.name.text;
@@ -292,6 +341,11 @@ export function parseSource(path: string, content: string): ParsedSource {
   visit(sf);
 
   result.exports = [...exports];
+  result.exportKinds = Object.fromEntries(
+    [...exports]
+      .filter((name) => !name.startsWith("* from "))
+      .map((name) => [name, typeNames.has(name) ? "type" : "value"]),
+  );
   return result;
 }
 

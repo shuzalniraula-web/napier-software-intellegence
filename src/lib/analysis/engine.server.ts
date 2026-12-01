@@ -271,6 +271,9 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
         ...(resolved.target ? { target: resolved.target } : {}),
         typeOnly: raw.typeOnly,
         dynamic: raw.dynamic,
+        ...(raw.names.length ? { names: raw.names } : {}),
+        ...(raw.namespace ? { namespace: true } : {}),
+        ...(raw.defaultName ? { defaultImport: raw.defaultName } : {}),
       };
     });
     for (const url of source.urls) {

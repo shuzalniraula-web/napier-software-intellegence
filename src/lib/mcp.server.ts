@@ -4,9 +4,11 @@ import { runAnalysisTool, str, TOOLS, type AnalysisSnapshot } from "@/lib/analys
 import type { RepoAnalysis, RepoHistory } from "@/lib/analysis/types";
 import { buildRepositoryGraph } from "@/lib/repository-graph";
 import { reviewChange } from "@/lib/change-intelligence";
+import { blastRadiusCheck, gateSummary, type BlastChange } from "@/lib/blast-radius";
 import {
   containsSecretMaterial,
   diffFileContent,
+  loadWorkspaceContext,
   type TeamIdentity,
 } from "@/lib/team-workspaces.server";
 import { isSafeCoworkSourcePath } from "@/lib/cowork";
@@ -268,6 +270,134 @@ async function consequenceMemory(
   };
 }
 
+const BLAST_RADIUS_TOOL = {
+  name: "nykst_blast_radius",
+  title: "Blast-radius gate",
+  description:
+    "The deterministic impact check to run before committing: give the exact before and after file contents (or just paths) and it returns a blocking verdict with evidence — which exports this change removes or re-shapes, which importing files break, the runtime dependents, entrypoints and tests, cross-repo consumers, and what company consequence memory says about these paths. Call it before every commit; a block verdict means do not commit.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      repository: { type: "string" },
+      workspaceId: { type: "string" },
+      changes: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            path: { type: "string" },
+            before: { type: "string" },
+            after: { type: "string" },
+          },
+          required: ["path"],
+        },
+      },
+      paths: { type: "array", items: { type: "string" } },
+    },
+    required: ["repository"],
+    annotations: { readOnlyHint: true },
+  },
+};
+
+async function blastRadius(identity: TeamIdentity, args: Record<string, unknown>) {
+  const repository = str(args["repository"]);
+  if (!/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repository))
+    throw new Error("A valid repository is required.");
+  const changes: BlastChange[] = [];
+  if (Array.isArray(args["changes"]))
+    for (const entry of args["changes"]) {
+      if (!entry || typeof entry !== "object") continue;
+      const row = entry as Record<string, unknown>;
+      const path = str(row["path"]);
+      if (!path || path.includes("..") || path.startsWith("/")) continue;
+      const before = typeof row["before"] === "string" ? row["before"] : undefined;
+      const after = typeof row["after"] === "string" ? row["after"] : undefined;
+      if (before === undefined && after === undefined) continue;
+      changes.push({ path, ...(before !== undefined ? { before } : {}), after });
+    }
+  if (Array.isArray(args["paths"]))
+    for (const raw of args["paths"]) {
+      const path = str(raw);
+      if (path && !path.includes("..") && !path.startsWith("/")) changes.push({ path });
+    }
+  if (!changes.length) throw new Error("Pass changes (with before/after contents) or paths.");
+
+  const snapshot = await loadSnapshot(identity.id, repository);
+
+  // Cross-repo and consequence context when the caller belongs to a workspace.
+  let teamRepos: { repository: string; analysis: RepoAnalysis }[] = [];
+  let workspaceId: string | null = null;
+  try {
+    workspaceId = await resolveWorkspace(identity.id, str(args["workspaceId"]) || undefined);
+    const rows = await loadWorkspaceContext(workspaceId);
+    teamRepos = (rows ?? [])
+      .map((row) => {
+        const context =
+          typeof (row as { context?: unknown }).context === "object" &&
+          (row as { context?: unknown }).context !== null
+            ? ((row as { context: Record<string, unknown> }).context as Record<string, unknown>)
+            : {};
+        const analysis = context["analysis"] as RepoAnalysis | undefined;
+        if (!analysis?.files?.length) return null;
+        const name = String((row as { repository_full_name?: unknown }).repository_full_name ?? "");
+        return name && name !== repository ? { repository: name, analysis } : null;
+      })
+      .filter((item): item is { repository: string; analysis: RepoAnalysis } => item !== null);
+  } catch {
+    // Single-repo gate still applies without a workspace.
+  }
+
+  const firstPath = changes[0]!.path;
+  const consequence = workspaceId
+    ? await consequenceForecast(workspaceId, repository, firstPath).catch(() => null)
+    : null;
+
+  const report = await blastRadiusCheck({
+    analysis: snapshot.analysis,
+    history: snapshot.history,
+    repository,
+    changes,
+    teamRepos,
+    consequence: consequence?.lesson
+      ? {
+          headline: consequence.headline,
+          riskMultiplier: consequence.riskMultiplier,
+          confidence: consequence.confidence,
+        }
+      : null,
+  });
+
+  return {
+    repository,
+    repositoryFullName: snapshot.repository_full_name,
+    commit: snapshot.analysis.ref,
+    analyzedAt: snapshot.created_at,
+    ...(workspaceId ? { workspaceId } : {}),
+    verdict: report.verdict,
+    summary: gateSummary(report),
+    reasons: report.reasons,
+    changes: report.changes,
+    breaks: report.breaks,
+    impact: report.impact,
+    crossRepo: report.crossRepo,
+    consequence: consequence
+      ? {
+          matched: consequence.matched,
+          headline: consequence.headline,
+          detail: consequence.detail,
+          riskMultiplier: consequence.riskMultiplier,
+          confidence: consequence.confidence,
+          lesson: consequence.lesson?.lesson ?? null,
+        }
+      : null,
+    limitations: [
+      ...report.limitations,
+      "Deterministic over the stored analysis and exact contents — no tests were run, nothing was deployed.",
+      "A clear verdict means no dependent imports a removed or re-shaped export; it does not prove behaviour is unchanged.",
+    ],
+  };
+}
+
 const WRITE_TOOLS = [
   {
     name: "nykst_share_finding",
@@ -400,6 +530,20 @@ async function proposeChange(identity: TeamIdentity, args: Record<string, unknow
   // the real CI outcome later teaches every future agent on this path.
   const consequence = await consequenceForecast(workspaceId, repository, path).catch(() => null);
   const guardedScore = consequence ? retuneScore(review.score, consequence) : review.score;
+  // The commit-time gate: deterministic blast radius on the exact before/after.
+  const blast = await blastRadiusCheck({
+    analysis: snapshot.analysis,
+    history: snapshot.history,
+    repository,
+    changes: [{ path, before, after }],
+    consequence: consequence?.lesson
+      ? {
+          headline: consequence.headline,
+          riskMultiplier: consequence.riskMultiplier,
+          confidence: consequence.confidence,
+        }
+      : null,
+  }).catch(() => null);
   try {
     await (
       supabaseAdmin as unknown as {
@@ -419,6 +563,7 @@ async function proposeChange(identity: TeamIdentity, args: Record<string, unknow
           verdict: review.verdict,
           score: guardedScore,
           rawScore: review.score,
+          ...(blast ? { blastVerdict: blast.verdict } : {}),
           ...(consequence?.lesson
             ? {
                 consequenceKind: consequence.lesson.kind,
@@ -460,7 +605,13 @@ async function proposeChange(identity: TeamIdentity, args: Record<string, unknow
       title: `Agent proposed change in ${path}`,
       summary: reviewNote,
       occurred_at: new Date().toISOString(),
-      payload: { kind: "agent_proposal", draftId: data.id, verdict: review.verdict, score: review.score },
+      payload: {
+        kind: "agent_proposal",
+        draftId: data.id,
+        verdict: review.verdict,
+        score: review.score,
+        ...(blast ? { blastVerdict: blast.verdict } : {}),
+      },
     });
   } catch {
     // Signal is best-effort; the draft is the source of truth.
@@ -469,7 +620,20 @@ async function proposeChange(identity: TeamIdentity, args: Record<string, unknow
     saved: true,
     draft: data,
     guard: { verdict: review.verdict, score: review.score, deployable: review.deployable },
-    limits: ["CI is authoritative. Nykst did not run tests or deploy this change."],
+    blast: blast
+      ? {
+          verdict: blast.verdict,
+          summary: gateSummary(blast),
+          reasons: blast.reasons,
+          breaks: blast.breaks,
+        }
+      : null,
+    limits: [
+      "CI is authoritative. Nykst did not run tests or deploy this change.",
+      ...(blast?.verdict === "block"
+        ? ["nykst_blast_radius says BLOCK: a dependent imports an export this change removes or re-shapes. Fix it before committing."]
+        : []),
+    ],
   };
 }
 
@@ -486,6 +650,7 @@ async function callTool(
   }
   if (name === "nykst_share_finding") return shareFinding(identity, args);
   if (name === "nykst_propose_change") return proposeChange(identity, args);
+  if (name === "nykst_blast_radius") return blastRadius(identity, args);
   if (name === "nykst_consequence")
     return consequenceMemory(identity.id, args);
   const snapshot = await loadSnapshot(userId, str(args["repository"]) || undefined);
@@ -521,13 +686,15 @@ async function handleMessage(identity: TeamIdentity, message: RpcRequest) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
         instructions:
-          "Nykst holds a compiler-based map of the user's repository plus the company's shared consequence memory — what actually happened on these paths in past changes, and what was learned from it. Before changing code, call get_impact with the files you plan to edit and check the listed dependents, entry points and tests. Use find_usages for database tables, external services and environment variables. Call nykst_consequence with the repository and path to learn what really happened there before (break rate, whether the guard was right, and the lesson your team already paid for) and tell the user if it changes your plan. Call nykst_latest_artifact to see the team's latest guarded change and its verdict. After editing, call nykst_propose_change with the full before and after file contents so the work becomes a reviewed Nykst draft — this is what makes your proposal join the consequence loop — and nykst_share_finding for any risk or decision you discover so Co Work agents can use it.",
+          "Nykst holds a compiler-based map of the user's repository plus the company's shared consequence memory — what actually happened on these paths in past changes, and what was learned from it. Before committing anything, call nykst_blast_radius with the exact before and after file contents: it returns a deterministic blocking verdict with the evidence — exports this change removes, the importing files that break, runtime dependents, entrypoints, tests and cross-repo consumers. A block verdict means do not commit; fix the change or update the importers first. Also call get_impact with the files you plan to edit and check the listed dependents, entry points and tests, and find_usages for database tables, external services and environment variables. Call nykst_consequence with the repository and path to learn what really happened there before (break rate, whether the guard was right, and the lesson your team already paid for) and tell the user if it changes your plan. Call nykst_latest_artifact to see the team's latest guarded change and its verdict. After editing, call nykst_propose_change with the full before and after file contents so the work becomes a reviewed Nykst draft — this is what makes your proposal join the consequence loop — and nykst_share_finding for any risk or decision you discover so Co Work agents can use it.",
       });
     }
     case "ping":
       return rpcResult(id, {});
     case "tools/list":
-      return rpcResult(id, { tools: [...TOOLS, ARTIFACT_TOOL, CONSEQUENCE_TOOL, ...WRITE_TOOLS] });
+      return rpcResult(id, {
+        tools: [...TOOLS, ARTIFACT_TOOL, CONSEQUENCE_TOOL, BLAST_RADIUS_TOOL, ...WRITE_TOOLS],
+      });
     case "tools/call": {
       const name = str(params["name"]);
       const args = (params["arguments"] ?? {}) as Record<string, unknown>;

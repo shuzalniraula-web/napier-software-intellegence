@@ -348,6 +348,12 @@ export type Tool = { name: string; summary: string; example: string };
 
 export const TOOLS: Tool[] = [
   {
+    name: "nykst_blast_radius",
+    summary:
+      "The pre-commit gate: give it the exact before and after file contents and it returns a blocking verdict with evidence — which exports break, which importing files fail, entrypoints, tests and cross-repo consumers.",
+    example: "Check my edit to src/lib/billing.ts before I commit.",
+  },
+  {
     name: "get_impact",
     summary:
       "Files, page and API routes, and tests affected by changing the paths you give it, with exact import lines and recent history.",
@@ -399,8 +405,9 @@ export const TOOLS: Tool[] = [
 ];
 
 /** Instruction text that makes agents consult Nykst before editing, for the repo's rules file. */
-export const AGENT_RULES = `## Nykst (code impact and consequence memory)
+export const AGENT_RULES = `## Nykst (code impact, blast-radius gate and consequence memory)
 Before changing code, use the Nykst MCP tools:
+- Call nykst_blast_radius with the exact before and after file contents of your change. It returns a blocking verdict with evidence: exports this change removes or re-shapes, importing files that break, runtime dependents, entrypoints, tests, cross-repo consumers. If it says block, do not commit — fix the change or update the importers first.
 - Call nykst_consequence with the repository and path you plan to change. It returns what actually happened there before — break rate, whether the guard was right, and the lesson your team already paid for. If it flags a risk, tell the user and change your plan.
 - Call nykst_latest_artifact to see the team's latest reviewed change, its guard verdict and owner.
 - Call get_impact with the files you plan to edit. Read the direct importers, the affected routes and the tests it lists.

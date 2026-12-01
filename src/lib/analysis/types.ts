@@ -30,6 +30,12 @@ export interface ImportRef {
   target?: string;
   typeOnly: boolean;
   dynamic: boolean;
+  /** named value bindings this import pulls, e.g. import { a, b as c } -> ["a", "b"] */
+  names?: string[];
+  /** true for namespace imports (import * as ns, export * from, require) */
+  namespace?: boolean;
+  /** local name of the default import, when present */
+  defaultImport?: string | null;
 }
 
 export interface ResourceUse {
