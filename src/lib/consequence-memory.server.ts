@@ -31,6 +31,16 @@ const WINDOW_MS = 90 * 24 * 3_600_000;
  */
 let memoryTableAvailable = true;
 
+/** Only a missing table disables the store. A transient error must not. */
+export function tableMissing(error: { code?: string; message?: string } | null) {
+  if (!error) return false;
+  return (
+    error.code === "PGRST205" ||
+    error.code === "42P01" ||
+    /could not find the table|does not exist/i.test(error.message ?? "")
+  );
+}
+
 type ActivationRow = {
   event: string;
   props: Record<string, unknown>;
@@ -235,7 +245,7 @@ export async function loadStoredLessons(workspaceId: string): Promise<Consequenc
       .order("last_at", { ascending: false })
       .limit(500);
     if (error || !data?.length) {
-      if (error) memoryTableAvailable = false;
+      if (tableMissing(error)) memoryTableAvailable = false;
       return loadConsequenceLessons(workspaceId);
     }
     return data.map((row) => ({
