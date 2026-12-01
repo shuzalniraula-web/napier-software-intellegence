@@ -142,7 +142,7 @@ function refOf(event: string, payload: Record<string, unknown>) {
   return null;
 }
 
-export function normalizeGithubWebhook(
+export function normalizeGithubWebhookIsRenamed(
   event: string | null,
   deliveryId: string | null,
   payload: Record<string, unknown>,
