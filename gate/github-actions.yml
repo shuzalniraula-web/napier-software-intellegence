@@ -1,0 +1,23 @@
+name: nykst gate
+
+# The enforcement job. Make "nykst gate" a required status check
+# (Settings → Branches → Add rule → Require status checks) and no pull
+# request can merge while the Nykst gate says block.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  nykst-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the gate compares against the base branch
+
+      - name: Nykst blast-radius gate
+        env:
+          NYKST_TOKEN: ${{ secrets.NYKST_TOKEN }}
+          NYKST_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node gate/nykst-gate.mjs --base origin/${{ github.base_ref || 'main' }} --after-ref HEAD

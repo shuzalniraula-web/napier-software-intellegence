@@ -76,6 +76,9 @@ export const Route = createFileRoute("/api/webhooks/github")({
               // The exact files the event touched. Lets Nykst attribute a CI
               // failure to the reviewed path instead of guessing by clock time.
               ...(signal.paths.length ? { paths: signal.paths.slice(0, 50) } : {}),
+              // The commit this outcome is about. A gate prediction records the
+              // same ref, so the ledger joins them exactly — same sha.
+              ...(signal.ref ? { ref: signal.ref } : {}),
             },
             path: "/api/webhooks/github",
             created_at: signal.occurred_at,

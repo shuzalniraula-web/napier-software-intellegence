@@ -22,6 +22,7 @@ It is programmable workflow infrastructure for engineering teams and companies: 
 - Measures efficiency, economy and value from real events (`GET /api/company/evaluation`)
 - Produces a one-page, evidence-only company EEV report at `/company/report`
 - Enforces the safety guard server-side before any PR can be created
+- **Enforces itself in the pipeline**: `nykst gate` (in `gate/`) runs the blast-radius check on the exact before/after contents of every changed file as a required CI job or a local pre-push hook — a blocked change fails the build or the push, and no repository needs a web UI to onboard (the first run maps itself)
 
 Note: Nykst does **not** claim to run tests or deploy. CI is authoritative.
 

@@ -280,6 +280,11 @@ const BLAST_RADIUS_TOOL = {
     properties: {
       repository: { type: "string" },
       workspaceId: { type: "string" },
+      ref: {
+        type: "string",
+        description:
+          "the commit (sha) this check covers. Recorded as a consequence prediction so the real CI outcome on this exact commit resolves it.",
+      },
       changes: {
         type: "array",
         items: {
@@ -348,6 +353,37 @@ async function blastRadius(identity: TeamIdentity, args: Record<string, unknown>
   }
 
   const firstPath = changes[0]!.path;
+  // Closed loop: a gated check on a named commit is a prediction with a ref.
+  // When CI reports on that same sha, the ledger resolves it exactly.
+  const ref = str(args["ref"]) || null;
+  if (workspaceId && ref) {
+    try {
+      await (
+        supabaseAdmin as unknown as {
+          from(name: string): {
+            insert(row: Record<string, unknown>): Promise<{ error: { message: string } | null }>;
+          };
+        }
+      )
+        .from("nykst_activation_events")
+        .insert({
+          session_id: `gate-${repository}-${ref.slice(0, 40)}`,
+          github_user_id: identity.id,
+          event: "change_reviewed",
+          props: {
+            repository,
+            path: firstPath,
+            paths: changes.map((change) => change.path).slice(0, 10),
+            ref,
+            source: "gate",
+          },
+          path: "/api/mcp",
+          created_at: new Date().toISOString(),
+        });
+    } catch {
+      // Recording a prediction must never fail the gate.
+    }
+  }
   const [consequence, outstanding] = workspaceId
     ? await Promise.all([
         consequenceForecast(workspaceId, repository, firstPath).catch(() => null),

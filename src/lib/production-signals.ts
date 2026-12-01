@@ -13,6 +13,12 @@ export type NormalizedProductionSignal = {
   fingerprint: string;
   /** Files the event touched. Links an outcome back to the exact reviewed path. */
   paths: string[];
+  /**
+   * The commit this event is about. A gate prediction records the same ref,
+   * so the ledger can join a review to its real CI outcome exactly — same
+   * sha — instead of inferring by clock time.
+   */
+  ref: string | null;
   payload: Json;
 };
 
@@ -109,6 +115,33 @@ function ciOutcome(event: string, payload: Record<string, unknown>) {
   return null;
 }
 
+/** The commit an event is about, when the payload names one. */
+function refOf(event: string, payload: Record<string, unknown>) {
+  if (event === "push") {
+    const headCommit = asObject(payload["head_commit"]);
+    return text(headCommit["after"], "") || text(headCommit["id"], "") || null;
+  }
+  if (event === "check_run") {
+    const run = asObject(payload["check_run"]);
+    return text(run["head_sha"], "") || text(run["after"], "") || null;
+  }
+  if (event === "workflow_run") {
+    const run = asObject(payload["workflow_run"]);
+    const headCommit = asObject(run["head_commit"]);
+    return text(run["head_sha"], "") || text(headCommit["id"], "") || null;
+  }
+  if (event === "pull_request") {
+    const pull = asObject(payload["pull_request"]);
+    const head = asObject(pull["head"]);
+    return text(head["sha"], "") || null;
+  }
+  if (event === "deployment_status") {
+    const deployment = asObject(payload["deployment"]);
+    return text(deployment["sha"], "") || null;
+  }
+  return null;
+}
+
 export function normalizeGithubWebhook(
   event: string | null,
   deliveryId: string | null,
@@ -140,6 +173,7 @@ export function normalizeGithubWebhook(
     summary,
     fingerprint,
     paths: changedPaths(eventName, payload),
+    ref: refOf(eventName, payload),
     payload: payload as Json,
   };
 }
