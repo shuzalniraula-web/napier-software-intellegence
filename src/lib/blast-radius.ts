@@ -52,7 +52,7 @@ export interface SurfaceDiff {
   added: ExportFact[];
 }
 
-export type BreakCertainty = "certain" | "type-only" | "possible";
+export type BreakCertainty = "certain" | "evidenced" | "type-only" | "possible";
 
 export interface BreakEvidence {
   /** the dependent file that breaks */
@@ -63,6 +63,8 @@ export interface BreakEvidence {
   line: number;
   certainty: BreakCertainty;
   exports: string[];
+  /** the compiler evidence, when the import bindings were never captured */
+  usage?: { symbol: string; line: number }[];
   note: string;
 }
 
@@ -86,6 +88,20 @@ export interface BlastReport {
     resources: string[];
   };
   consequence: { headline: string; riskMultiplier: number; confidence: number } | null;
+  /**
+   * The verification contract: what CI still has to decide. The gate never
+   * runs tests, and it says so — instead it hands over exactly which tests
+   * cover the changed files, which endpoints flip, and which files will fail
+   * the moment this change lands.
+   */
+  verification: {
+    tests: string[];
+    expectedFailures: string[];
+    entrypoints: string[];
+    notChecked: string[];
+  };
+  /** true when this repository's analysis predates named-import capture */
+  needsReanalysis: boolean;
   limitations: string[];
 }
 
@@ -159,9 +175,37 @@ function consumesName(ref: ImportRef, name: string) {
 }
 
 /**
- * Which dependents this change breaks, and how sure we are. A runtime value
- * export that a named importer uses is "certain". Without stored bindings we
- * stay honest: "possible" — the importer brings the module in at runtime.
+ * Compiler evidence that a file really uses a name, from what ingestion
+ * already stored: symbols in the file call the name, or a recorded call edge
+ * goes from a symbol in this file to the changed file's symbol. This is what
+ * promotes a "possible" break to "evidenced" without re-ingesting anything.
+ */
+function usageEvidence(
+  index: ReturnType<typeof indexAnalysis>,
+  file: AnalyzedFile,
+  importingPath: string,
+  names: string[],
+): { symbol: string; line: number }[] {
+  const out: { symbol: string; line: number }[] = [];
+  for (const symbol of file.symbols ?? []) {
+    const calls = symbol.calls ?? [];
+    const direct = names.some((name) => calls.includes(name));
+    const edge = (index.analysis.symbolRelations ?? []).some(
+      (relation) =>
+        relation.from === symbol.id && names.some((name) => relation.to === `${importingPath}#${name}`),
+    );
+    if (direct || edge) out.push({ symbol: symbol.name, line: symbol.line });
+    if (out.length >= 4) break;
+  }
+  return out;
+}
+
+/**
+ * Which dependents this change breaks, and how sure we are. Certainty tiers:
+ *  certain   — the importer's stored import names the removed export
+ *  evidenced — no bindings stored, but the file's symbols call the export
+ *  possible  — the importer brings the module in at runtime; nothing more is known
+ *  type-only — at worst a compile-time break
  */
 function breaksFor(
   index: ReturnType<typeof indexAnalysis>,
@@ -188,16 +232,33 @@ function breaksFor(
     const runtimeMatched = matched.filter(({ fact }) => fact.kind === "value");
     if (runtimeMatched.length && !ref.typeOnly) {
       const precise = runtimeMatched.every(({ fact }) => consumesName(ref, fact.name) !== null);
+      const removedNames = runtimeMatched.map(({ fact }) => fact.name);
+      if (precise) {
+        out.push({
+          path: file.path,
+          role: file.role,
+          importing: path,
+          line: ref.line,
+          certainty: "certain",
+          exports: removedNames,
+          note: `imports ${names} from ${path}; ${runtimeMatched[0]!.why}`,
+        });
+        continue;
+      }
+      // No import bindings stored (analysis predates named-import capture).
+      // Look for real call evidence before falling back to "possible".
+      const usage = usageEvidence(index, file, path, removedNames);
       out.push({
         path: file.path,
         role: file.role,
         importing: path,
         line: ref.line,
-        certainty: precise ? "certain" : "possible",
-        exports: runtimeMatched.map(({ fact }) => fact.name),
-        note: precise
-          ? `imports ${names} from ${path}; ${runtimeMatched[0]!.why}`
-          : `imports ${path} at runtime; ${runtimeMatched[0]!.why}, but this analysis predates named-import capture so the exact symbol is unconfirmed`,
+        certainty: usage.length ? "evidenced" : "possible",
+        exports: removedNames,
+        ...(usage.length ? { usage } : {}),
+        note: usage.length
+          ? `calls ${usage[0]!.symbol} which uses ${removedNames.join(", ")} from ${path}; ${runtimeMatched[0]!.why}`
+          : `imports ${path} at runtime; ${runtimeMatched[0]!.why}, but this analysis predates named-import capture and no call evidence names the export`,
       });
       continue;
     }
@@ -274,8 +335,10 @@ export async function blastRadiusCheck(input: BlastInput): Promise<BlastReport> 
 
   // The verdict is code-first; consequence memory can only escalate it.
   const certain = breaks.filter((item) => item.certainty === "certain");
+  const evidenced = breaks.filter((item) => item.certainty === "evidenced");
   const unsure = breaks.filter((item) => item.certainty === "possible");
   const typed = breaks.filter((item) => item.certainty === "type-only");
+  const blocking = [...certain, ...evidenced];
   const consequence =
     input.consequence && input.consequence.riskMultiplier >= 1.15 && input.consequence.confidence >= 0.4
       ? input.consequence
@@ -283,7 +346,7 @@ export async function blastRadiusCheck(input: BlastInput): Promise<BlastReport> 
 
   const reasons: string[] = [];
   let verdict: GateVerdict = "clear";
-  if (certain.length) verdict = "block";
+  if (blocking.length) verdict = "block";
   else if (
     unsure.length ||
     typed.length ||
@@ -296,13 +359,15 @@ export async function blastRadiusCheck(input: BlastInput): Promise<BlastReport> 
 
   for (const item of certain.slice(0, 6))
     reasons.push(`BLOCK · ${item.path}:${item.line} ${item.note}`);
+  for (const item of evidenced.slice(0, 6))
+    reasons.push(`BLOCK · ${item.path}:${item.line} ${item.note} (call evidence, import bindings unknown)`);
   for (const item of unsure.slice(0, 6))
     reasons.push(`WARN · ${item.path}:${item.line} ${item.note}`);
   for (const item of typed.slice(0, 4))
     reasons.push(`WARN · ${item.path}:${item.line} ${item.note}`);
   for (const item of crossRepoConsumers.slice(0, 6))
     reasons.push(`WARN · cross-repo consumer ${item.consumer} imports ${item.contract} from this change`);
-  if (!certain.length && (briefing.impact.level === "High" || briefing.impact.level === "Critical"))
+  if (!blocking.length && (briefing.impact.level === "High" || briefing.impact.level === "Critical"))
     reasons.push(
       `WARN · blast level ${briefing.impact.level}: ${briefing.impact.runtime_dependents} runtime dependents, ${briefing.impact.entrypoints.length} entrypoint(s).`,
     );
@@ -312,7 +377,7 @@ export async function blastRadiusCheck(input: BlastInput): Promise<BlastReport> 
     );
   if (!reasons.length)
     reasons.push(
-      `CLEAR · no dependent imports a removed or re-shaped export; blast ${briefing.impact.level}.`,
+      `CLEAR · no dependent imports or calls a removed or re-shaped export; blast ${briefing.impact.level}.`,
     );
 
   return {
@@ -335,6 +400,17 @@ export async function blastRadiusCheck(input: BlastInput): Promise<BlastReport> 
       resources: [...resources].slice(0, 12),
     },
     consequence: consequence ?? null,
+    verification: {
+      tests: briefing.impact.tests_that_cover_it,
+      expectedFailures: blocking.map((item) => `${item.path}:${item.line} (${item.exports.join(", ")})`),
+      entrypoints: briefing.impact.entrypoints.map((item) => item.path),
+      notChecked: [
+        "Nykst did not run tests, build or deploy — CI is still authoritative.",
+        "Behaviour inside the changed code is out of scope: only the export surface was compared.",
+        "Type correctness beyond removed or re-shaped exports was not checked.",
+      ],
+    },
+    needsReanalysis: unsure.length > 0,
     limitations,
   };
 }
@@ -344,5 +420,5 @@ export function gateSummary(report: BlastReport) {
   if (report.verdict === "block")
     return `Do not commit yet: ${report.reasons[0] ?? "a dependent imports an export this change removes"}`;
   if (report.verdict === "warn") return `Check before committing: ${report.reasons[0] ?? ""}`;
-  return "Safe to commit on the graph: no dependent imports an export this change removes.";
+  return "Safe to commit on the graph: no dependent imports or calls a removed or re-shaped export. CI still decides.";
 }

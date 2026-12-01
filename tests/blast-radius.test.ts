@@ -136,6 +136,7 @@ describe("blast-radius gate", () => {
     expect(report.verdict).toBe("clear");
     expect(report.breaks).toHaveLength(0);
     expect(gateSummary(report)).toContain("Safe to commit");
+    expect(gateSummary(report)).toContain("CI still decides");
   });
 
   test("a deletion removes the whole export surface and blocks", async () => {
@@ -191,6 +192,44 @@ describe("blast-radius gate", () => {
     expect(report.crossRepo.importers).toEqual([{ repository: "acme/admin", path: "admin/billing.ts" }]);
     expect(report.crossRepo.crossRepoConsumers[0]?.consumer).toContain("acme/admin");
     expect(report.verdict).toBe("block");
+  });
+
+  test("call evidence promotes an unknown-binding break to evidenced and blocks", async () => {
+    const caller = file(LEGACY_IMPORTER, [LEGACY_IMPORT]);
+    caller.symbols = [
+      { id: `${LEGACY_IMPORTER}#renderTotal`, name: "renderTotal", kind: "function", line: 4, calls: ["formatTotal"] },
+    ];
+    const report = await blastRadiusCheck({
+      analysis: repo([caller]),
+      repository: "acme/shop",
+      changes: [{ path: UTIL, before: BEFORE_UTIL, after: AFTER_UTIL_NO_FORMAT }],
+    });
+    expect(report.verdict).toBe("block");
+    const evidence = report.breaks.find((item) => item.certainty === "evidenced");
+    expect(evidence?.path).toBe(LEGACY_IMPORTER);
+    expect(evidence?.usage?.[0]?.symbol).toBe("renderTotal");
+    expect(report.verification.expectedFailures.join(" ")).toContain(LEGACY_IMPORTER);
+  });
+
+  test("no evidence leaves the break possible and asks for a re-analysis", async () => {
+    const report = await blastRadiusCheck({
+      analysis: repo([file(LEGACY_IMPORTER, [LEGACY_IMPORT])]),
+      repository: "acme/shop",
+      changes: [{ path: UTIL, before: BEFORE_UTIL, after: AFTER_UTIL_NO_FORMAT }],
+    });
+    expect(report.needsReanalysis).toBe(true);
+    expect(report.breaks.find((item) => item.certainty === "possible")).toBeDefined();
+  });
+
+  test("the verification contract states what CI still has to decide", async () => {
+    const report = await blastRadiusCheck({
+      analysis: repo([file(LEGACY_IMPORTER, [LEGACY_IMPORT])]),
+      repository: "acme/shop",
+      changes: [{ path: UTIL, before: BEFORE_UTIL, after: AFTER_UTIL_NO_FORMAT }],
+    });
+    expect(report.verification.notChecked.join(" ")).toContain("did not run tests");
+    expect(report.verification.tests).toEqual([]);
+    expect(report.verification.entrypoints).toContain(NAMED_IMPORTER);
   });
 
   test("paths without contents produce impact only, never a diff break", async () => {

@@ -14,7 +14,7 @@ import {
 import { isSafeCoworkSourcePath } from "@/lib/cowork";
 import { requireWorkspacePermission } from "@/lib/workspace-permissions.server";
 import { appendDecision } from "@/lib/decision-ledger.server";
-import { consequenceForecast, consequenceOverview } from "@/lib/consequence-memory.server";
+import { consequenceForecast, consequenceOutstanding, consequenceOverview } from "@/lib/consequence-memory.server";
 import { retuneScore } from "@/lib/neural-consequence";
 
 /**
@@ -348,9 +348,12 @@ async function blastRadius(identity: TeamIdentity, args: Record<string, unknown>
   }
 
   const firstPath = changes[0]!.path;
-  const consequence = workspaceId
-    ? await consequenceForecast(workspaceId, repository, firstPath).catch(() => null)
-    : null;
+  const [consequence, outstanding] = workspaceId
+    ? await Promise.all([
+        consequenceForecast(workspaceId, repository, firstPath).catch(() => null),
+        consequenceOutstanding(workspaceId, repository, firstPath).catch(() => null),
+      ])
+    : [null, null];
 
   const report = await blastRadiusCheck({
     analysis: snapshot.analysis,
@@ -390,10 +393,25 @@ async function blastRadius(identity: TeamIdentity, args: Record<string, unknown>
           lesson: consequence.lesson?.lesson ?? null,
         }
       : null,
+    verification: report.verification,
+    needsReanalysis: report.needsReanalysis,
+    outstandingPredictions: outstanding
+      ? {
+          pending: outstanding.pending,
+          oldestAt: outstanding.oldestAt,
+          note:
+            outstanding.pending > 0
+              ? `${outstanding.pending} change(s) proposed on this path never got a CI outcome recorded — treat history here as incomplete.`
+              : "Every change proposed on this path has a recorded outcome.",
+        }
+      : null,
     limitations: [
       ...report.limitations,
       "Deterministic over the stored analysis and exact contents — no tests were run, nothing was deployed.",
-      "A clear verdict means no dependent imports a removed or re-shaped export; it does not prove behaviour is unchanged.",
+      "A clear verdict means no dependent imports or calls a removed or re-shaped export; it does not prove behaviour is unchanged.",
+      ...(report.needsReanalysis
+        ? ["This repository's analysis predates named-import capture: some breaks are module-level. Press Re-analyze in Nykst for exact import bindings."]
+        : []),
     ],
   };
 }
@@ -686,7 +704,7 @@ async function handleMessage(identity: TeamIdentity, message: RpcRequest) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
         instructions:
-          "Nykst holds a compiler-based map of the user's repository plus the company's shared consequence memory — what actually happened on these paths in past changes, and what was learned from it. Before committing anything, call nykst_blast_radius with the exact before and after file contents: it returns a deterministic blocking verdict with the evidence — exports this change removes, the importing files that break, runtime dependents, entrypoints, tests and cross-repo consumers. A block verdict means do not commit; fix the change or update the importers first. Also call get_impact with the files you plan to edit and check the listed dependents, entry points and tests, and find_usages for database tables, external services and environment variables. Call nykst_consequence with the repository and path to learn what really happened there before (break rate, whether the guard was right, and the lesson your team already paid for) and tell the user if it changes your plan. Call nykst_latest_artifact to see the team's latest guarded change and its verdict. After editing, call nykst_propose_change with the full before and after file contents so the work becomes a reviewed Nykst draft — this is what makes your proposal join the consequence loop — and nykst_share_finding for any risk or decision you discover so Co Work agents can use it.",
+          "Nykst holds a compiler-based map of the user's repository plus the company's shared consequence memory — what actually happened on these paths in past changes, and what was learned from it. Before committing anything, call nykst_blast_radius with the exact before and after file contents: it returns a deterministic blocking verdict with the evidence — exports this change removes, the importing files that break, runtime dependents, entrypoints, tests and cross-repo consumers. A block verdict means do not commit; fix the change or update the importers first. The result also lists the exact tests that cover the changed files — run them, because Nykst does not run tests and CI stays authoritative. Also call get_impact with the files you plan to edit and check the listed dependents, entry points and tests, and find_usages for database tables, external services and environment variables. Call nykst_consequence with the repository and path to learn what really happened there before (break rate, whether the guard was right, and the lesson your team already paid for) and tell the user if it changes your plan. Call nykst_latest_artifact to see the team's latest guarded change and its verdict. After editing, call nykst_propose_change with the full before and after file contents so the work becomes a reviewed Nykst draft — this is what makes your proposal join the consequence loop — and nykst_share_finding for any risk or decision you discover so Co Work agents can use it.",
       });
     }
     case "ping":

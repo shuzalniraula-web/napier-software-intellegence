@@ -293,6 +293,29 @@ export async function consequenceOverview(workspaceId: string) {
   return { lessons, summary, generatedAt: new Date().toISOString() };
 }
 
+/**
+ * Predictions on this path whose real CI outcome never arrived. This is the
+ * honest debt list: changes someone proposed that nobody has verified. It is
+ * returned with every gate verdict so no agent treats an unverified path as
+ * a proven one.
+ */
+export async function consequenceOutstanding(
+  workspaceId: string,
+  repository: string,
+  path: string,
+): Promise<{ pending: number; oldestAt: string | null }> {
+  const entries = await loadConsequenceLedger(workspaceId);
+  const pending = entries.filter((entry) => {
+    if (entry.outcome) return false;
+    const prediction = entry.prediction;
+    if (prediction.repository && prediction.repository !== repository) return false;
+    if (!prediction.path) return true;
+    const target = prediction.path.replace(/\/+$/, "");
+    return path === target || path.startsWith(`${target}/`);
+  });
+  return { pending: pending.length, oldestAt: pending[0]?.at ?? null };
+}
+
 /** Recomputes and stores lessons after a real outcome arrives. */
 export async function refreshConsequenceMemory(repository: string): Promise<number> {
   const links = await supabaseAdmin
