@@ -125,9 +125,11 @@ function changedFiles(base, maxFiles) {
 
 function readAt(ref, path) {
   try {
-    return git(["show", `${ref}:${path}`]);
+    // A new file has no before contents; git writes that to stderr, which is
+    // expected noise in a diff run, so it is silenced here.
+    return git(["show", `${ref}:${path}`], { stdio: ["ignore", "pipe", "ignore"] });
   } catch {
-    return undefined; // a new file has no before contents
+    return undefined;
   }
 }
 
