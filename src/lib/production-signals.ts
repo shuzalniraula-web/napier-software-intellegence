@@ -22,7 +22,11 @@ export type NormalizedProductionSignal = {
   payload: Json;
 };
 
-export function verifyGithubWebhookSignature(rawBody: string, signature: string | null) {
+export function verifyGithubWebhookSignature(
+  rawBody: string,
+  signature: string | null,
+  strictMode: boolean,
+) {
   const secret = process.env["GITHUB_WEBHOOK_SECRET"]?.trim();
   if (!secret || !signature?.startsWith("sha256=")) return false;
   const expected = createHmac("sha256", secret).update(rawBody).digest("hex");
