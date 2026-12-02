@@ -432,9 +432,12 @@ export async function typeImpactOf(input: TypeImpactInput): Promise<TypeImpactRe
   limitations.push(
     "Diagnostics assume the repository's tsconfig when available, otherwise a permissive default; npm package types are unavailable, so errors inside dependencies are not assessed.",
   );
-  if (introduced.some((item) => item.code === 2307))
+  if (
+    introduced.some((item) => item.code === 2307) ||
+    changedFileErrors.some((item) => item.code === 2307)
+  )
     limitations.push(
-      "Unresolved import errors can also come from missing package types, not only from this change.",
+      "Unresolved import errors can also come from missing package types or from an aliased module the check could not read, not only from this change.",
     );
 
   return {
