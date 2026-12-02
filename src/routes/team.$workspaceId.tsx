@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { TeamWorkspaceGraph } from "@/components/graph/TeamWorkspaceGraph";
+import { TeamWorkOverview } from "@/components/team/TeamWorkOverview";
 import { WorkspaceSignals, type Feed as SignalFeed } from "@/components/team/WorkspaceSignals";
 import { WorkspaceCowork } from "@/components/team/WorkspaceCowork";
 import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
@@ -91,8 +92,8 @@ const TOOL_ITEMS = [
   },
   {
     id: "signals",
-    label: "What's Happening",
-    blurb: "What just happened in your tools: pull requests, CI results, issues and changes, in one feed.",
+    label: "Activity",
+    blurb: "One ordered record of what your team shipped, reviewed and fixed — with the code each event touched.",
     icon: Activity,
   },
   {
@@ -627,6 +628,12 @@ function TeamWorkspaceDashboardPage() {
             {!loading && !error && workspace && (
               <div key={tab} className="animate-page-in">
                 {tab === "graph" && (
+                  <>
+                  <TeamWorkOverview
+                    signals={signalFeed?.signals ?? []}
+                    members={members}
+                    repositories={repositories}
+                  />
                   <TeamWorkspaceGraph
                     workspaceId={workspaceId}
                     workspaceName={workspace.name}
@@ -636,6 +643,7 @@ function TeamWorkspaceDashboardPage() {
                     signals={signalFeed?.signals ?? []}
                     phase2={phase2}
                   />
+                  </>
                 )}
                 {tab === "signals" && (
                   <WorkspaceSignals workspaceId={workspaceId} initialFeed={signalFeed} />

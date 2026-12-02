@@ -14,7 +14,7 @@ const required = [
   "AI Providers",
   "Before You Change",
   "Company shared",
-  "Your tools, in one feed",
+  "One ordered record of what your team shipped",
   "Files in this",
   "observed change",
   "One question, one cited answer",

@@ -75,7 +75,28 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
             },
           } as unknown as RepositorySnapshot;
           const root = buildRepositoryGraph(snapshot);
-          const review = reviewChange({ code: after, node: root, snapshot, path });
+          // An edit carries the whole team's context, not just this repository:
+          // importers in sibling repos and shared contracts are checked before
+          // the verdict is issued, the same way a team reviews a change together.
+          let teamSnapshots: RepositorySnapshot[] = [];
+          try {
+            const allRows = await loadWorkspaceContext(params.workspaceId);
+            teamSnapshots = (Array.isArray(allRows) ? allRows : [])
+              .map((item) => {
+                const itemContext = object(object(item)["context"]);
+                const itemRepo = object(itemContext["repository"]);
+                const fullName = String(object(item)["repository_full_name"] ?? "");
+                if (!fullName || fullName === repository || !itemContext["analysis"]) return null;
+                return {
+                  ...itemContext,
+                  repository: { ...itemRepo, full_name: fullName },
+                } as unknown as RepositorySnapshot;
+              })
+              .filter((item): item is RepositorySnapshot => item !== null);
+          } catch {
+            // A missing sibling analysis must not block the edit's own review.
+          }
+          const review = reviewChange({ code: after, node: root, snapshot, path, teamSnapshots });
           const policy = await loadWorkspacePolicy(params.workspaceId);
           const [ledger, learned, consequence] = await Promise.all([
             loadWorkspaceLedger(params.workspaceId).catch(() => null),

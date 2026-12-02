@@ -270,7 +270,7 @@ export function WorkspaceSignals({
           <p className="text-primary text-[10px] font-mono tracking-[0.2em] uppercase">
             Your tools, in one feed
           </p>
-          <h2 className="mt-1 text-lg font-semibold tracking-tight">What's happening</h2>
+          <h2 className="mt-1 text-lg font-semibold tracking-tight">Activity</h2>
           <p className="text-muted-foreground mt-0.5 text-xs">
             Pull requests, CI results and issues — what your team just did, with the code it touched.
           </p>
