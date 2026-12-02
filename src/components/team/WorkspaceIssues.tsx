@@ -120,9 +120,9 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
     <section className="overflow-hidden rounded-2xl border border-border bg-card/60">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
         <div>
-          <h2 className="text-base font-semibold">Issues</h2>
+          <h2 className="text-base font-semibold">Issues &amp; pull requests</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Real issues and pull requests from your connected repositories.
+            What your team is working on, and which files each item touches.itories.
           </p>
         </div>
         <button

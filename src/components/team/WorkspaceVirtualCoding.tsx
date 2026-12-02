@@ -280,7 +280,7 @@ export function WorkspaceVirtualCoding({
             <Code2 className="size-4" />
           </div>
           <div>
-            <h2 className="text-base font-semibold">Virtual Coding</h2>
+            <h2 className="text-base font-semibold">Make a change</h2>
             <p className="mt-1 text-xs text-muted-foreground">
               Preview a change in one repository, grounded in the rest of the workspace. Save it as
               a shared draft for review.

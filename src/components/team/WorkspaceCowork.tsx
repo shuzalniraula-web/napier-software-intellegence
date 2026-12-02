@@ -342,7 +342,7 @@ export function WorkspaceCowork({
       <div className="rounded-2xl border border-border bg-card/60 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold">Co Work</h2>
+            <h2 className="text-base font-semibold">Ask your team</h2>
             <p className="mt-1 text-xs text-muted-foreground">
               {perspective.name} focus: {perspective.coWorkFocus}
             </p>

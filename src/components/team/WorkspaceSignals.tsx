@@ -268,11 +268,11 @@ export function WorkspaceSignals({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-primary text-[10px] font-mono tracking-[0.2em] uppercase">
-            Company nervous system
+            Your tools, in one feed
           </p>
-          <h2 className="mt-1 text-lg font-semibold tracking-tight">Signals</h2>
+          <h2 className="mt-1 text-lg font-semibold tracking-tight">What's happening</h2>
           <p className="text-muted-foreground mt-0.5 text-xs">
-            Everything happening across the workspace, in one place.
+            Pull requests, CI results and issues — what your team just did, with the code it touched.
           </p>
         </div>
         <div className="flex items-center gap-2">

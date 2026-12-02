@@ -224,7 +224,7 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
   return (
     <section className="max-w-2xl space-y-4 rounded-2xl border border-border bg-card/60 p-5">
       <div>
-        <h2 className="text-base font-semibold">Operating policy</h2>
+        <h2 className="text-base font-semibold">The rules</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           One risk budget for every repository in this workspace. Enforced when an agent acts.
         </p>

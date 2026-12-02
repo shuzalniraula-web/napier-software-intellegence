@@ -87,7 +87,7 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
   if (!lessons.length)
     return (
       <div className="py-10">
-        <h2 className="text-sm font-semibold">Consequence memory</h2>
+        <h2 className="text-sm font-semibold">What we learned here</h2>
         <p className="text-muted-foreground mt-1 text-xs">
           No consequence history yet. Nykst learns this from reviewed changes and the real CI or
           deploy outcome that follows. Connect a repository and review a change — the first lesson

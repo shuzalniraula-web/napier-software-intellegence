@@ -78,15 +78,59 @@ type WorkspaceTab =
   | "report"
   | "policy";
 
+/**
+ * Plain names and one-line explanations. Every tab answers one question
+ * a person actually asks — no product vocabulary required.
+ */
 const TOOL_ITEMS = [
-  { id: "graph", label: "System Model", icon: GitBranch },
-  { id: "signals", label: "Signals", icon: Activity },
-  { id: "issues", label: "Issues", icon: GitPullRequest },
-  { id: "cowork", label: "Co Work", icon: UsersRound },
-  { id: "coding", label: "Virtual Coding", icon: Code2 },
-  { id: "consequence", label: "Consequence", icon: Brain },
-  { id: "report", label: "Report", icon: Building2 },
-  { id: "policy", label: "Operating Policy", icon: ShieldCheck },
+  {
+    id: "graph",
+    label: "The Map",
+    blurb: "See how your code fits together — what connects to what, and what sits behind every change.",
+    icon: GitBranch,
+  },
+  {
+    id: "signals",
+    label: "What's Happening",
+    blurb: "What just happened in your tools: pull requests, CI results, issues and changes, in one feed.",
+    icon: Activity,
+  },
+  {
+    id: "issues",
+    label: "Issues & PRs",
+    blurb: "The work that's open and what it touches in the code.",
+    icon: GitPullRequest,
+  },
+  {
+    id: "cowork",
+    label: "Ask Your Team",
+    blurb: "Ask a question and get an answer backed by your company's real code, history and outcomes.",
+    icon: UsersRound,
+  },
+  {
+    id: "coding",
+    label: "Make a Change",
+    blurb: "Write or review an edit in the browser and see its verdict before anyone merges it.",
+    icon: Code2,
+  },
+  {
+    id: "consequence",
+    label: "What We Learned",
+    blurb: "What actually happened the last time someone changed a path — and what your team learned from it.",
+    icon: Brain,
+  },
+  {
+    id: "report",
+    label: "The Scorecard",
+    blurb: "How well your guard is really doing, measured against what CI went on to say.",
+    icon: Building2,
+  },
+  {
+    id: "policy",
+    label: "The Rules",
+    blurb: "The limits the company agreed on, and when the guard stops a change.",
+    icon: ShieldCheck,
+  },
 ] as const;
 
 async function readResponse<T>(response: Response): Promise<T> {
@@ -330,7 +374,7 @@ function TeamWorkspaceDashboardPage() {
               </div>
             )}
             <p className="mt-1.5 text-[9px] leading-relaxed text-muted-foreground">
-              Viewing only — no permission change.
+              Just a lens on the same evidence. Nothing here changes your permissions.
             </p>
           </section>
 
@@ -401,11 +445,14 @@ function TeamWorkspaceDashboardPage() {
               </span>
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">
-                  {perspective.name}
+                  Viewing as {perspective.name} · this changes what you see, not what you can do
                 </p>
                 <h1 className="truncate text-lg font-semibold tracking-tight sm:text-xl">
                   {activeTool.label}
                 </h1>
+                <p className="text-muted-foreground mt-1 max-w-2xl text-xs leading-relaxed">
+                  {activeTool.blurb}
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-2">
