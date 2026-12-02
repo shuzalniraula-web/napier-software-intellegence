@@ -343,7 +343,16 @@ export async function typeImpactOf(input: TypeImpactInput): Promise<TypeImpactRe
     changedFileErrors: changedFileErrors.slice(0, 20),
     signatureChanges: signatureChanges.slice(0, 20),
     completed: introduced.length < 30,
-    runWith: input.diagnostics ?? {},
+    runWith: {
+      ...(input.diagnostics ?? {}),
+      cwd: (() => {
+        try {
+          return process.cwd();
+        } catch {
+          return "(unavailable)";
+        }
+      })(),
+    },
     limitations,
   };
 }
