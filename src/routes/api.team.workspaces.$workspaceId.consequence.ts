@@ -3,7 +3,7 @@ import { json } from "@/lib/integrations/github";
 import { apiError, getTeamIdentity, requireWorkspaceMember } from "@/lib/team-workspaces.server";
 import { loadStoredLessons, consequenceOverview } from "@/lib/consequence-memory.server";
 import { consequenceForecast } from "@/lib/consequence-memory.server";
-import { forecastConsequence } from "@/lib/neural-consequence";
+import { consequenceSummary, forecastConsequence } from "@/lib/neural-consequence";
 
 /** Neural consequence memory for a workspace: what the company actually learned. */
 export const Route = createFileRoute("/api/team/workspaces/$workspaceId/consequence")({
@@ -31,6 +31,8 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/conseque
           return json({
             lessons: overview.lessons,
             summary: overview.summary,
+            scorecard: { ...overview.summary, verifiedOutcomes: overview.summary.outcomesExplained },
+            calibration: overview.summary.calibration,
             forecast,
             generatedAt: overview.generatedAt,
           });

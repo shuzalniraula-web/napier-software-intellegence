@@ -30,6 +30,10 @@ export type ContextEnvelope = {
     breaks: number;
     resolved: number;
     confidence: number;
+    /** The calibrated predictor line: "breaks 42% ± 14 (n=12)" */
+    calibrated?: string;
+    /** "Our guard was right 83% (n=12)." */
+    gateAccuracy?: string;
   };
   evidence: EnvelopeEvidence[];
   confidence: "high" | "medium" | "limited";
@@ -258,14 +262,31 @@ export function buildBeforeYouActEnvelope(
     )
     .sort((a, b) => b.confidence - a.confidence)[0];
   const consequence = lesson
-    ? {
-        kind: lesson.kind,
-        title: lesson.title,
-        detail: lesson.lesson,
-        breaks: lesson.breaks,
-        resolved: lesson.resolved,
-        confidence: lesson.confidence,
-      }
+    ? (() => {
+        const calibration = lesson.calibration;
+        const rate = calibration?.breakRate;
+        const calibrated = rate
+          ? `Changes here break ${Math.round(rate.center * 100)}% ±${Math.round((rate.high - rate.low) * 50)} points (n=${calibration.resolved} verified outcomes).`
+          : null;
+        const flagged =
+          calibration && calibration.gateRightPercent !== null
+            ? calibration.falseAlarms + Math.round((calibration.recall ?? 0) * calibration.breaks)
+            : 0;
+        const gateAccuracy =
+          calibration && calibration.gateRightPercent !== null
+            ? `Our guard was right ${calibration.gateRightPercent}% of the changes it flagged (n=${flagged}).`
+            : null;
+        return {
+          kind: lesson.kind,
+          title: lesson.title,
+          detail: lesson.lesson,
+          breaks: lesson.breaks,
+          resolved: lesson.resolved,
+          confidence: lesson.confidence,
+          ...(calibrated ? { calibrated } : {}),
+          ...(gateAccuracy ? { gateAccuracy } : {}),
+        };
+      })()
     : undefined;
   if (lesson) {
     evidence.push({

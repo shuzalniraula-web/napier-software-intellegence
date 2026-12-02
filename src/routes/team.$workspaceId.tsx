@@ -24,6 +24,7 @@ import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
 import { WorkspacePolicy } from "@/components/team/WorkspacePolicy";
 import { WorkspaceVirtualCoding } from "@/components/team/WorkspaceVirtualCoding";
 import { WorkspaceConsequence } from "@/components/team/WorkspaceConsequence";
+import { WorkspaceReport } from "@/components/team/WorkspaceReport";
 import {
   getTeamPerspective,
   normalizeTeamPerspectiveId,
@@ -65,7 +66,15 @@ type SharedRepositoryDetail = {
   ingestionId: string | null;
   collaborators: SharedCollaborator[];
 };
-type WorkspaceTab = "graph" | "signals" | "issues" | "cowork" | "coding" | "consequence" | "policy";
+type WorkspaceTab =
+  | "graph"
+  | "signals"
+  | "issues"
+  | "cowork"
+  | "coding"
+  | "consequence"
+  | "report"
+  | "policy";
 
 const TOOL_ITEMS = [
   { id: "graph", label: "System Model", icon: GitBranch },
@@ -74,6 +83,7 @@ const TOOL_ITEMS = [
   { id: "cowork", label: "Co Work", icon: UsersRound },
   { id: "coding", label: "Virtual Coding", icon: Code2 },
   { id: "consequence", label: "Consequence", icon: Brain },
+  { id: "report", label: "Report", icon: Building2 },
   { id: "policy", label: "Operating Policy", icon: ShieldCheck },
 ] as const;
 
@@ -572,6 +582,7 @@ function TeamWorkspaceDashboardPage() {
                   <WorkspaceVirtualCoding workspaceId={workspaceId} repositories={repositories} />
                 )}
                 {tab === "consequence" && <WorkspaceConsequence workspaceId={workspaceId} />}
+                {tab === "report" && <WorkspaceReport workspaceId={workspaceId} />}
                 {tab === "policy" && <WorkspacePolicy workspaceId={workspaceId} />}
               </div>
             )}

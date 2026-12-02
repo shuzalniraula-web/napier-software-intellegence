@@ -199,6 +199,16 @@ function EnvelopeBody({
                 broke something · confidence{" "}
                 {Math.round(envelope.consequence.confidence * 100)}%
               </p>
+              {envelope.consequence.calibrated && (
+                <p className="text-xs font-medium text-foreground">
+                  {envelope.consequence.calibrated}
+                </p>
+              )}
+              {envelope.consequence.gateAccuracy && (
+                <p className="text-muted-foreground text-[11px]">
+                  {envelope.consequence.gateAccuracy}
+                </p>
+              )}
             </div>
           </EnvelopeSection>
         )}
