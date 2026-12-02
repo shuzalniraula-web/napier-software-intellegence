@@ -33,7 +33,7 @@ const required = [
   "Live state",
   "Live health",
   "Blocked by the safety guard",
-  "The Rules",
+  "Guard Policy",
   "Minimum guard score",
   "Knowledge gaps",
   "nykst_latest_artifact",

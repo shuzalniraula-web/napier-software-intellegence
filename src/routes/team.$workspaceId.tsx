@@ -115,8 +115,8 @@ const TOOL_ITEMS = [
   },
   {
     id: "consequence",
-    label: "What We Learned",
-    blurb: "What actually happened the last time someone changed a path — and what your team learned from it.",
+    label: "Consequence Memory",
+    blurb: "Verified lessons from what actually happened on each path — what broke, what held, and how the guard adjusted.",
     icon: Brain,
   },
   {
@@ -127,8 +127,8 @@ const TOOL_ITEMS = [
   },
   {
     id: "policy",
-    label: "The Rules",
-    blurb: "The limits the company agreed on, and when the guard stops a change.",
+    label: "Guard Policy",
+    blurb: "The risk limits your team agreed on, and exactly when the guard will block a change.",
     icon: ShieldCheck,
   },
 ] as const;
