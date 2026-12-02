@@ -34,6 +34,13 @@ const LIB_BASE = "/vendor/typescript-lib";
 let libCache: Map<string, string> | null = null;
 let libLoading: Promise<Map<string, string>> | null = null;
 
+/** Worker fetches need an absolute URL; the browser resolves its own origin. */
+function libUrl(file: string) {
+  const origin = (globalThis as { location?: { origin?: string } }).location?.origin;
+  const base = origin ?? "https://nykst-software-intellegence.shuzalniraula.workers.dev";
+  return new URL(`${LIB_BASE}/${file}`, base).toString();
+}
+
 /** Test seam: inject libs from disk instead of the network. */
 export function setTypeLibs(map: Map<string, string>) {
   libCache = map;
@@ -51,7 +58,7 @@ async function fetchLibChain(start: string): Promise<Map<string, string>> {
     const name = queue.shift()!;
     const file = `lib.${name}.d.ts`;
     if (map.has(file)) continue;
-    const response = await fetch(`${LIB_BASE}/${file}`).catch(() => null);
+    const response = await fetch(libUrl(file)).catch(() => null);
     if (!response?.ok) continue;
     const text = await response.text();
     if (!text) continue;
@@ -139,7 +146,6 @@ export function buildProgramForDebug(
 ): TS.Program {
   const host = ts.createCompilerHost(options);
   host.writeFile = () => undefined;
-  const libName = ts.getDefaultLibFileName(options).replace(/^.*[\\/]/, "");
   // Module resolution normalises candidates against getCurrentDirectory(), so
   // a virtual file must be found by its absolute form as well as its plain one.
   const currentDirectory = String(host.getCurrentDirectory?.() ?? "")
@@ -171,8 +177,11 @@ export function buildProgramForDebug(
     resolveVirtual(fileName) !== undefined ||
     libs.has(libNameOf(fileName)) ||
     Boolean(originalFileExists?.(fileName));
-  const rootNames = [...files.keys()].filter((path) => !path.startsWith("lib."));
-  return ts.createProgram([...rootNames, libName], options, host);
+  // The lib chain is part of the program: the default lib.d.ts is an ES5 subset,
+  // which would report false errors for every modern language feature. lib.d.ts
+  // itself is excluded because the chain already contains its declarations.
+  const libRoots = [...libs.keys()].filter((name) => name !== "lib.d.ts");
+  return ts.createProgram([...files.keys(), ...libRoots], options, host);
 }
 
 // TS.ScriptKind: Unknown=0, JS=1, JSX=2, TS=3, TSX=4 — read live from the
