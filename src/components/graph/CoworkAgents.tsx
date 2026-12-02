@@ -1033,23 +1033,32 @@ export function CoworkAgents({
         )}
         <button
           type="button"
+          onClick={addAgent}
+          aria-label="Add another agent"
+          title="Add another agent — there is no limit"
+          className="bg-primary text-primary-foreground hover:bg-primary-glow flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors"
+        >
+          <Plus className="size-4" />
+        </button>
+        <button
+          type="button"
           onClick={() => {
             setEditing((value) => !value);
             setError(null);
           }}
           aria-label={editing ? "Close agent settings" : "Manage agents"}
-          title="Manage your Co Work agents"
+          title="Edit your agents' roles and instructions"
           className={cn(
             "border-border bg-surface hover:border-primary/50 flex size-9 shrink-0 items-center justify-center rounded-lg border transition-colors",
             editing && "border-primary/40 text-primary",
           )}
         >
-          <Plus className="size-4" />
+          <Sparkles className="size-4" />
         </button>
         <textarea
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
-          placeholder={`Give ${profiles.length} agents a task about ${node.label}…`}
+          placeholder={`Give ${profiles.length} agent${profiles.length === 1 ? "" : "s"} a task about ${node.label}… (+ adds another, no limit)`}
           rows={1}
           maxLength={4000}
           className="border-border bg-surface min-h-9 min-w-0 flex-1 resize-y rounded-lg border px-3 py-2 text-[12px] outline-none focus:border-primary"
