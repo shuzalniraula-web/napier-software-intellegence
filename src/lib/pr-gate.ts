@@ -200,9 +200,13 @@ async function deepTypeCheck(input: {
       tsconfig.encoding === "base64" && tsconfig.content
         ? Buffer.from(tsconfig.content.replace(/\n/g, ""), "base64").toString("utf8")
         : (tsconfig.content ?? "");
-    if (text) compilerOptions = strictOptionsFrom(parseTsconfig(text));
+    compilerOptions = compilerOptionsFor({
+      analysis: input.analysis,
+      tsconfig: text ? parseTsconfig(text) : null,
+    });
   } catch {
     // Without tsconfig the deep check uses a permissive default and says so.
+    compilerOptions = compilerOptionsFor({ analysis: input.analysis, tsconfig: null });
   }
 
   const index = indexAnalysis(input.analysis);
@@ -285,6 +289,25 @@ function typeAnnotations(deep: TypeImpactReport): CheckAnnotation[] {
       message: `${item.message} (type check)`,
     });
   return annotations;
+}
+
+/**
+ * The strictness and alias options for the deep check. When the repository's
+ * own tsconfig cannot be read, the alias map is derived from the analysis —
+ * a repo whose files live under src/ follows the "@/x → src/x" convention —
+ * so a missing file never manufactures module errors.
+ */
+function compilerOptionsFor(input: {
+  analysis: RepoAnalysis;
+  tsconfig: Record<string, unknown> | null;
+}) {
+  const fromTsconfig = strictOptionsFrom(input.tsconfig);
+  if (fromTsconfig?.paths) return fromTsconfig;
+  const hasSrc = (input.analysis.files ?? []).some((file) => file.path.startsWith("src/"));
+  return {
+    ...(fromTsconfig ?? {}),
+    ...(hasSrc ? { paths: { "@/*": ["./src/*"] } } : {}),
+  };
 }
 
 /** Runs the gate on a pull request and posts the verdict as a check run. */
