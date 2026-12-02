@@ -211,11 +211,17 @@ async function deepTypeCheck(input: {
 
   const index = indexAnalysis(input.analysis);
   const changed = new Set(input.changes.map((change) => change.path));
-  const dependents = new Set<string>();
-  for (const change of input.changes)
+  const wanted = new Set<string>();
+  // Both directions: who imports the changed files, and what they import.
+  for (const change of input.changes) {
     for (const edge of index.dependents.get(change.path) ?? [])
-      if (!changed.has(edge.path)) dependents.add(edge.path);
-  const paths = [...dependents].slice(0, MAX_DEPENDENTS);
+      if (!changed.has(edge.path)) wanted.add(edge.path);
+    const file = index.files.get(change.path);
+    for (const ref of file?.imports ?? [])
+      if (ref.kind === "internal" && ref.target && !changed.has(ref.target))
+        wanted.add(ref.target);
+  }
+  const paths = [...wanted].slice(0, MAX_DEPENDENTS);
   if (!paths.length) return null;
 
   const contextFiles = (
