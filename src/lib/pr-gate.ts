@@ -448,6 +448,12 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
   // The deep pass: the symbol-level verdict is already on the PR; type-check
   // evidence is merged into the same check run so nothing is posted twice.
   try {
+    await posting({
+      conclusion: "neutral",
+      title: "type check running…",
+      summary: "Nykst is diffing this change against the import graph and the TypeScript checker.",
+      annotations: [],
+    });
     const deep = await deepTypeCheck({
       token: token.token,
       owner,
