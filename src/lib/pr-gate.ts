@@ -189,6 +189,7 @@ async function deepTypeCheck(input: {
   changes: BlastChange[];
 }): Promise<TypeImpactReport | null> {
   let compilerOptions: Record<string, unknown> | undefined;
+  let requestedPaths: string[] = [];
   try {
     const tsconfig = await githubContent(
       input.token,
@@ -242,6 +243,7 @@ async function deepTypeCheck(input: {
     )
   ).filter((item): item is { path: string; content: string } => item !== null);
   if (!contextFiles.length) return null;
+  requestedPaths = paths.slice(0, 12);
 
   return typeImpactOf({
     changes: input.changes,
@@ -256,6 +258,8 @@ async function deepTypeCheck(input: {
           ? "loaded"
           : "default"
         : "default",
+      read: contextFiles.map((file) => file.path).join(" | "),
+      wanted: requestedPaths.join(" | "),
     },
   });
 }
@@ -263,7 +267,8 @@ async function deepTypeCheck(input: {
 /** Deep type-check evidence escalates the verdict and lands on the check run. */
 function typecheckReason(deep: TypeImpactReport) {
   const runWith = deep.runWith ?? {};
-  return `Type check ran with alias map ${runWith["aliasMap"] ?? "unknown"}, strictness ${runWith["strictness"] ?? "unknown"}, cwd ${runWith["cwd"] ?? "unknown"}, ${deep.compared.changes} change(s) against ${deep.compared.contextFiles} dependent(s).`;
+  const read = runWith["read"] ? ` Read: ${runWith["read"]}.` : "";
+  return `Type check ran with alias map ${runWith["aliasMap"] ?? "unknown"}, strictness ${runWith["strictness"] ?? "unknown"}, cwd ${runWith["cwd"] ?? "unknown"}, ${deep.compared.changes} change(s) against ${deep.compared.contextFiles} dependent(s).${read}`;
 }
 function escalateWithTypecheck(report: BlastReport, deep: TypeImpactReport): BlastReport {
   let verdict: GateVerdict = report.verdict;
