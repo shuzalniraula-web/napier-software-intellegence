@@ -213,19 +213,15 @@ async function deepTypeCheck(input: {
   const index = indexAnalysis(input.analysis);
   const changed = new Set(input.changes.map((change) => change.path));
   const wanted = new Set<string>();
-  // Both directions: who imports the changed files, and what they import —
-  // the imports read from the diff itself, so a stale analysis cannot starve
-  // the program of the modules the changed files depend on.
-  for (const change of input.changes) {
-    for (const edge of index.dependents.get(change.path) ?? [])
-      if (!changed.has(edge.path)) wanted.add(edge.path);
-    const file = index.files.get(change.path);
-    for (const ref of file?.imports ?? [])
-      if (ref.kind === "internal" && ref.target && !changed.has(ref.target))
-        wanted.add(ref.target);
-  }
+  // The changed files' own imports come first: without them the changed
+  // files themselves cannot resolve, and the whole check would be noise.
   for (const path of await importsOfChanges(input.changes))
     if (!changed.has(path)) wanted.add(path);
+  // Then who imports the changed files, from the stored graph.
+  for (const change of input.changes) {
+    for (const edge of index.dependents.get(change.path) ?? [])
+      if (!changed.has(edge.path) && !wanted.has(edge.path)) wanted.add(edge.path);
+  }
   const paths = [...wanted].slice(0, MAX_DEPENDENTS);
   if (!paths.length) return null;
 
