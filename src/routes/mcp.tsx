@@ -9,6 +9,7 @@ import {
   RULE_FILES,
   TOKEN_PLACEHOLDER,
   TOOLS,
+  TOOL_GROUPS,
 } from "@/lib/mcp-guides";
 import { cn } from "@/lib/utils";
 
@@ -212,27 +213,32 @@ function McpGuidePage() {
         </section>
 
         <section className="mt-12 space-y-4">
-          <StepHeading n={4} title="Try it">
-            Ask your agent something like this. It decides when to call Nykst, or you can name the
-            tool.
+          <StepHeading n={4} title="What your agent can do with Nykst">
+            Ten tools, four jobs. Your agent calls them on its own, or you can name one.
           </StepHeading>
-          <div className="space-y-3 pl-0 sm:pl-9">
-            <ul className="space-y-2">
-              {TOOLS.map((tool) => (
-                <li
-                  key={tool.name}
-                  className="border-border bg-surface rounded-xl border px-4 py-3"
-                >
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <code className="text-primary font-mono text-[13px]">{tool.name}</code>
-                    <span className="text-muted-foreground text-[11px]">“{tool.example}”</span>
-                  </div>
-                  <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
-                    {tool.summary}
-                  </p>
-                </li>
-              ))}
-            </ul>
+          <div className="space-y-8 pl-0 sm:pl-9">
+            {TOOL_GROUPS.map((group) => (
+              <div key={group.id}>
+                <h3 className="text-base font-semibold">{group.title}</h3>
+                <p className="text-muted-foreground mt-1 text-sm leading-relaxed">{group.blurb}</p>
+                <ul className="mt-3 space-y-2">
+                  {TOOLS.filter((tool) => tool.group === group.id).map((tool) => (
+                    <li
+                      key={tool.name}
+                      className="border-border bg-surface rounded-xl border px-4 py-3"
+                    >
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                        <code className="text-primary font-mono text-[13px]">{tool.name}</code>
+                        <span className="text-muted-foreground text-[11px]">“{tool.example}”</span>
+                      </div>
+                      <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
+                        {tool.summary}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         </section>
 

@@ -344,62 +344,102 @@ export const GUIDES: Guide[] = [
   },
 ];
 
-export type Tool = { name: string; summary: string; example: string };
+export type Tool = {
+  name: string;
+  summary: string;
+  example: string;
+  /** plain-language group the tool belongs to on the /mcp page */
+  group: "check" | "understand" | "remember" | "save";
+};
+
+/** What a person gets, in the order they meet it on the page. */
+export const TOOL_GROUPS: { id: Tool["group"]; title: string; blurb: string }[] = [
+  {
+    id: "check",
+    title: "Know what breaks before you commit",
+    blurb: "Run these before you change anything. They tell you who your edit touches.",
+  },
+  {
+    id: "understand",
+    title: "Understand any codebase in minutes",
+    blurb: "The map: what exists, where it lives, and what everything depends on.",
+  },
+  {
+    id: "remember",
+    title: "Start from what your company already learned",
+    blurb: "What actually happened on this code before — not a guess.",
+  },
+  {
+    id: "save",
+    title: "Make your work count",
+    blurb: "Turn your change into a reviewed draft and leave the lesson behind.",
+  },
+];
 
 export const TOOLS: Tool[] = [
   {
     name: "nykst_blast_radius",
+    group: "check",
     summary:
-      "The pre-commit gate: give it the exact before and after file contents and it returns a blocking verdict with evidence — which exports break, which importing files fail, entrypoints, tests and cross-repo consumers.",
+      "The main one. Paste the old and new version of your file. Nykst reads the real code and answers one question: does this break anyone? It names the exact file and line that breaks — or gives you the green light.",
     example: "Check my edit to src/lib/billing.ts before I commit.",
   },
   {
     name: "get_impact",
+    group: "check",
     summary:
-      "Files, page and API routes, and tests affected by changing the paths you give it, with exact import lines and recent history.",
+      "Every file, page and test that depends on what you're about to change — with the exact import lines.",
     example: "What breaks if I change src/lib/billing.ts?",
   },
   {
     name: "find_usages",
-    summary:
-      "Every file and line that touches a database table, an external service, or an environment variable.",
+    group: "check",
+    summary: "Every place that reads or writes a database table, an external service, or a secret.",
     example: "Which code reads or writes the users table?",
   },
   {
     name: "get_architecture",
+    group: "understand",
     summary:
-      "Overview of the repo: areas, external services, data, most depended-on files, circular imports.",
+      "A plain map of the whole repository: its areas, its services, its data, and the files everything depends on.",
     example: "Give me an overview of this repo's architecture.",
   },
   {
     name: "search_files",
-    summary: "Find files by path or exported symbol name.",
+    group: "understand",
+    summary: "Find a file by its name, or by what it exports.",
     example: "Find the file that exports createCheckoutSession.",
   },
   {
     name: "list_repositories",
-    summary: "The repositories you have mapped in Nykst.",
+    group: "understand",
+    summary: "The repositories Nykst has mapped for you.",
     example: "Which repositories does Nykst know about?",
   },
   {
-    name: "nykst_latest_artifact",
-    summary: "The team's latest guarded artifact with its verdict and score.",
-    example: "Show me the last change Nykst reviewed for this workspace.",
-  },
-  {
     name: "nykst_consequence",
+    group: "remember",
     summary:
-      "Company consequence memory: what actually happened on a path before, whether the guard was right, and the lesson your team already paid for.",
+      "What happened the last time someone changed this file: what broke, whether the safety check was right, and the lesson your team already paid for.",
     example: "What broke in src/checkout/retry.ts before, and what did we learn?",
   },
   {
+    name: "nykst_latest_artifact",
+    group: "remember",
+    summary: "Your team's most recent reviewed change, its verdict, and who owns it.",
+    example: "Show me the last change Nykst reviewed for this workspace.",
+  },
+  {
     name: "nykst_propose_change",
-    summary: "Send your edited file to Nykst as a guarded Virtual Coding draft.",
+    group: "save",
+    summary:
+      "Turn your edit into a reviewed draft the whole team can see — it re-enters the safety loop so the next change starts from what you learned.",
     example: "Save this edit as a Nykst draft with the before and after file contents.",
   },
   {
     name: "nykst_share_finding",
-    summary: "Share a risk or decision with Nykst so Co Work agents can use it.",
+    group: "save",
+    summary: "Leave a note in company memory so every future agent and teammate knows it.",
     example: "Record that checkout retries are owned by the payments team.",
   },
 ];
