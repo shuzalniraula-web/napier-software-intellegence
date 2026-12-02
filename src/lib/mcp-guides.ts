@@ -207,6 +207,35 @@ export const GUIDES: Guide[] = [
     verify: "/mcp inside Gemini CLI lists nykst and its tools.",
   },
   {
+    id: "opencode",
+    name: "OpenCode",
+    summary: "One entry in opencode.json — Nykst in every project.",
+    steps: [
+      "Open opencode.json in your project (or the global one in ~/.config/opencode/).",
+      'Add the entry below inside "mcp". If mcp already exists, add only the nykst key.',
+      "Restart OpenCode and confirm nykst shows as a connected MCP server.",
+    ],
+    snippets: [
+      {
+        title: "opencode.json",
+        language: "json",
+        code: ({ url, token }) =>
+          json({
+            mcp: {
+              nykst: {
+                type: "remote",
+                url,
+                headers: { Authorization: `Bearer ${token}` },
+                enabled: true,
+              },
+            },
+          }),
+        note: "Keep the token in a local secret rather than committing it to source control.",
+      },
+    ],
+    verify: "OpenCode lists nykst as connected with ten tools, including nykst_blast_radius.",
+  },
+  {
     id: "windsurf",
     name: "Windsurf",
     summary: "Add a server from Cascade's MCP settings.",

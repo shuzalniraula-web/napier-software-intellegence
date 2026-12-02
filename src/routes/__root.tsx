@@ -14,6 +14,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { PressPhysics } from "@/components/PressPhysics";
+import { NykstDock } from "@/components/NykstDock";
 import { trackOnce } from "@/lib/analytics";
 
 function NotFoundComponent() {
@@ -135,6 +136,7 @@ function RootComponent() {
         <Outlet />
       </div>
       <PressPhysics />
+      <NykstDock />
     </QueryClientProvider>
   );
 }
