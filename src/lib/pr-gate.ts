@@ -456,7 +456,17 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
       analysis: row.payload!.analysis!,
       changes,
     });
-    if (!deep) return { skipped: false };
+    if (!deep) {
+      // Honesty: a silent skip would read as "the deep check found nothing".
+      await posting({
+        conclusion: "neutral",
+        title: "deep check could not run",
+        summary:
+          "The blast-radius check passed at symbol level, but no dependents or imports could be read for the deep type check — so type breakage was not assessed on this pull request.",
+        annotations: [],
+      });
+      return { skipped: false };
+    }
     const escalated = escalateWithTypecheck(report, deep);
     await posting(checkForReport(escalated, typeAnnotations(deep)));
     console.info(
