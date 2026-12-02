@@ -41,6 +41,103 @@ function libUrl(file: string) {
   return new URL(`${LIB_BASE}/${file}`, base).toString();
 }
 
+const MODULE_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
+
+/** Joins a directory and a relative specifier, resolving "." and "..". */
+function joinPath(dir: string, specifier: string) {
+  const parts = dir ? dir.split("/") : [];
+  for (const segment of specifier.split("/")) {
+    if (segment === "." || segment === "") continue;
+    if (segment === "..") parts.pop();
+    else parts.push(segment);
+  }
+  return parts.join("/");
+}
+
+/**
+ * Resolves an import to a virtual file, or null for a package. This runs
+ * instead of TypeScript's own probing so the check behaves identically on a
+ * developer machine and inside the Worker (whose working directory is the
+ * bundle root, not the repository).
+ */
+function resolveModule(
+  files: Map<string, string>,
+  moduleName: string,
+  containingFile: string,
+): string | null {
+  if (!moduleName || moduleName.startsWith("@types/")) return null;
+  const dir = containingFile.includes("/")
+    ? containingFile.slice(0, containingFile.lastIndexOf("/"))
+    : "";
+  let base: string;
+  if (moduleName.startsWith("@/")) base = `src/${moduleName.slice(2)}`;
+  else if (moduleName.startsWith("."))
+    base = joinPath(dir, moduleName.replace(/^\.\.?\//, ""));
+  else return null; // a package: no virtual file, reported as unresolved noise
+  for (const candidate of [
+    base,
+    ...MODULE_EXTENSIONS.map((extension) => `${base}${extension}`),
+    ...MODULE_EXTENSIONS.map((extension) => `${base}/index${extension}`),
+  ])
+    if (files.has(candidate)) return candidate;
+  return null;
+}
+
+/**
+ * Rewrites alias specifiers ("@/lib/x") into relative ones before parsing.
+ * TypeScript's own path-mapping depends on the working directory — inside
+ * the Worker that is the bundle root, so mapped modules never resolve and
+ * every aliased import becomes a false "cannot find module". Rewriting the
+ * specifier makes the resolution identical everywhere; the target file must
+ * be one of the repository's analysed paths.
+ */
+export function resolveAliasSpecifiers(
+  contents: Map<string, string>,
+  repoPaths: string[],
+): Map<string, string> {
+  if (!repoPaths.length) return contents;
+  const known = new Set(repoPaths);
+  const resolve = (specifier: string) => {
+    const target = specifier.startsWith("@/") ? `src/${specifier.slice(2)}` : specifier;
+    for (const candidate of [
+      target,
+      ...MODULE_EXTENSIONS.map((extension) => `${target}${extension}`),
+      ...MODULE_EXTENSIONS.map((extension) => `${target}/index${extension}`),
+    ])
+      if (known.has(candidate)) return candidate;
+    return null;
+  };
+  const relative = (fromPath: string, toPath: string) => {
+    const fromDir = fromPath.includes("/") ? fromPath.slice(0, fromPath.lastIndexOf("/")) : "";
+    const fromParts = fromDir ? fromDir.split("/") : [];
+    const toParts = toPath.split("/");
+    let shared = 0;
+    while (shared < fromParts.length && shared < toParts.length - 1 && fromParts[shared] === toParts[shared])
+      shared += 1;
+    const up = fromParts.slice(shared).map(() => "..");
+    const down = toParts.slice(shared);
+    return `${up.map((step) => `${step}/`).join("")}${down.join("/")}`;
+  };
+  const rewritten = new Map<string, string>();
+  for (const [path, content] of contents) {
+    if (!content.includes('"@/') && !content.includes("'@/")) {
+      rewritten.set(path, content);
+      continue;
+    }
+    const next = content.replace(
+      /(["'])@\/([^"']+)\1/g,
+      (match, quote: string, rest: string) => {
+        const resolved = resolve(`@/${rest}`);
+        if (!resolved) return match;
+        const specifier = relative(path, resolved);
+        return `${quote}./${specifier}${quote}`;
+      },
+    );
+    rewritten.set(path, next);
+  }
+  return rewritten;
+}
+
 /** Test seam: inject libs from disk instead of the network. */
 export function setTypeLibs(map: Map<string, string>) {
   libCache = map;
@@ -97,6 +194,8 @@ export interface TypeImpactInput {
   budgetMs?: number;
   /** returned verbatim so the caller can see what the check actually ran with */
   diagnostics?: Record<string, string>;
+  /** every analysed path in the repository, to resolve "@/" alias specifiers */
+  repoPaths?: string[];
 }
 
 export interface TypeBreakage {
@@ -250,6 +349,14 @@ export async function typeImpactOf(input: TypeImpactInput): Promise<TypeImpactRe
     const content = file.content.slice(0, MAX_FILE_BYTES);
     baseFiles.set(file.path, content);
     afterFiles.set(file.path, content);
+  }
+  if (input.repoPaths?.length) {
+    const rewrittenBase = resolveAliasSpecifiers(baseFiles, input.repoPaths);
+    baseFiles.clear();
+    for (const [path, content] of rewrittenBase) baseFiles.set(path, content);
+    const rewrittenAfter = resolveAliasSpecifiers(afterFiles, input.repoPaths);
+    afterFiles.clear();
+    for (const [path, content] of rewrittenAfter) afterFiles.set(path, content);
   }
   if (!afterFiles.size)
     return {

@@ -114,6 +114,33 @@ describe("type-checker-grade breakage", () => {
     expect(report.signatureChanges.some((item) => item.after === "(no longer exported)")).toBe(true);
   });
 
+  test("alias specifiers are rewritten so the Worker's working directory cannot matter", async () => {
+    const report = await typeImpactOf({
+      changes: [
+        {
+          path: "src/lib/util.ts",
+          before: BEFORE_UTIL,
+          after: BEFORE_UTIL.replace("cents: number", "cents: number, tax: number"),
+        },
+      ],
+      contextFiles: [
+        {
+          path: "src/routes/api/checkout.ts",
+          content: [
+            `import { formatTotal } from "@/lib/util";`,
+            "export function render() {",
+            "  return formatTotal(500);",
+            "}",
+          ].join("\n"),
+        },
+      ],
+      repoPaths: ["src/lib/util.ts", "src/routes/api/checkout.ts"],
+    });
+    const error = report.introduced.find((item) => item.path === CALLER);
+    expect(error?.line).toBe(3);
+    expect(report.introduced.some((item) => item.code === 2307)).toBe(false);
+  });
+
   test("the checker sees the change and nothing else", async () => {
     const report = await typeImpactOf({
       changes: [{ path: UTIL, before: BEFORE_UTIL, after: BEFORE_UTIL }],

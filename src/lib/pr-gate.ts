@@ -240,6 +240,7 @@ async function deepTypeCheck(input: {
     changes: input.changes,
     contextFiles,
     ...(compilerOptions ? { compilerOptions } : {}),
+    repoPaths: (input.analysis.files ?? []).map((file) => file.path),
     budgetMs: 9_000,
     diagnostics: {
       aliasMap: compilerOptions?.paths ? "loaded" : "missing",
