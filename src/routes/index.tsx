@@ -208,20 +208,70 @@ function Landing() {
           </div>
         </div>
 
-        <div className="animate-rise mt-10 max-w-3xl sm:mt-14" style={{ animationDelay: "240ms" }}>
-          <h2 className="text-sm font-medium">Choose how you want to work</h2>
+        <div className="animate-rise mt-10 sm:mt-14" style={{ animationDelay: "240ms" }}>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h2 className="text-sm font-medium">Choose how you want to work</h2>
+            <span className="text-muted-foreground text-xs">
+              Same system either way. Start alone, grow into a team.
+            </span>
+          </div>
           {githubNotice && (
-            <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-300">
+            <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-300">
               {githubNotice}
             </p>
           )}
 
-          <GithubConnectPanel
-            connected={githubConnected}
-            checking={checkingGithub}
-            onConnect={connect}
-          />
-          <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            <section className="border-border bg-card/50 rounded-2xl border p-5">
+              <div className="flex items-start gap-3">
+                <span className="border-primary/30 bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-xl border text-sm font-semibold">
+                  1
+                </span>
+                <div>
+                  <h3 className="text-sm font-semibold">Just me — one repository</h3>
+                  <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
+                    Map a repository and see what a change breaks before you ship it.
+                  </p>
+                </div>
+              </div>
+              <div className="mt-4">
+                <GithubConnectPanel
+                  connected={githubConnected}
+                  checking={checkingGithub}
+                  onConnect={connect}
+                  compact
+                />
+              </div>
+            </section>
+
+            <section className="border-primary/20 bg-primary/[0.035] relative overflow-hidden rounded-2xl border p-5">
+              <div className="pointer-events-none absolute -top-16 right-0 size-48 rounded-full bg-primary/10 blur-3xl" />
+              <div className="relative">
+                <div className="flex items-start gap-3">
+                  <span className="border-primary/30 bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-xl border text-sm font-semibold">
+                    2
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-semibold">My team — one system</h3>
+                    <p className="text-muted-foreground mt-1 max-w-md text-xs leading-relaxed">
+                      Multiple people, multiple repositories, one shared memory. Every change is
+                      checked against the whole team's code, and the outcome is learned once for
+                      everyone.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  to="/team"
+                  search={{ workspaceId: undefined }}
+                  className="bg-primary text-primary-foreground hover:bg-primary-glow mt-4 inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold"
+                >
+                  Open Team Workspace <span aria-hidden="true">→</span>
+                </Link>
+              </div>
+            </section>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="text-muted-foreground text-xs">
               Just looking? See a living system in action — no GitHub needed.
             </span>

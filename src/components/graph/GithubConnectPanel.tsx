@@ -16,10 +16,16 @@ type Repository = {
   owner: { login: string };
 };
 
-type Props = { connected: boolean; checking?: boolean; onConnect: () => void };
+type Props = {
+  connected: boolean;
+  checking?: boolean;
+  onConnect: () => void;
+  /** compact: no outer box, no team pitch — just the connection itself */
+  compact?: boolean;
+};
 const PERSONAL = "__personal__";
 
-export function GithubConnectPanel({ connected, checking = false, onConnect }: Props) {
+export function GithubConnectPanel({ connected, checking = false, onConnect, compact = false }: Props) {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [repositories, setRepositories] = useState<Repository[]>([]);
   const [allRepositories, setAllRepositories] = useState<Repository[]>([]);
@@ -208,7 +214,13 @@ export function GithubConnectPanel({ connected, checking = false, onConnect }: P
           onDone={finishMapping}
         />
       )}
-      <div className="mt-6 space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+      <div
+        className={
+          compact
+            ? "space-y-2"
+            : "mt-6 space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4"
+        }
+      >
         <p className="text-sm font-medium text-primary">GitHub connected</p>
         <p className="text-muted-foreground text-xs">
           {perRepository
@@ -274,6 +286,7 @@ export function GithubConnectPanel({ connected, checking = false, onConnect }: P
           Disconnect GitHub
         </button>
       </div>
+      {!compact && (
       <Link
         to="/team"
         search={{ workspaceId: undefined }}
@@ -281,6 +294,7 @@ export function GithubConnectPanel({ connected, checking = false, onConnect }: P
       >
         Need multiple repositories or contributors? Create or join a Team Workspace
       </Link>
+    )}
     </>
   );
 }
