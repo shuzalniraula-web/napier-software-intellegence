@@ -245,6 +245,8 @@ export function buildProgramForDebug(
   files: Map<string, string>,
   libs: Map<string, string>,
   options: TS.CompilerOptions,
+  /** a previous program: identical files (the lib set) are reused, not re-parsed */
+  previousProgram?: TS.Program,
 ): TS.Program {
   const host = ts.createCompilerHost(options);
   host.writeFile = () => undefined;
@@ -292,7 +294,7 @@ export function buildProgramForDebug(
   // which would report false errors for every modern language feature. lib.d.ts
   // itself is excluded because the chain already contains its declarations.
   const libRoots = [...libs.keys()].filter((name) => name !== "lib.d.ts");
-  return ts.createProgram([...files.keys(), ...libRoots], options, host);
+  return ts.createProgram([...files.keys(), ...libRoots], options, host, previousProgram);
 }
 
 // TS.ScriptKind: Unknown=0, JS=1, JSX=2, TS=3, TSX=4 — read live from the
@@ -371,6 +373,8 @@ export async function typeImpactOf(input: TypeImpactInput): Promise<TypeImpactRe
 
   const beforeProgram = buildProgramForDebug(ts, baseFiles, libs, options);
   const beforeDiagnostics = beforeProgram.getSemanticDiagnostics();
+  // The after program reuses the before one: identical files — the entire lib
+  // set — are shared, so the second pass only parses what changed.
   const baseline = new Map<string, TypeBreakage>();
   for (const diagnostic of beforeDiagnostics) {
     if (!diagnostic.file) continue;
@@ -379,7 +383,7 @@ export async function typeImpactOf(input: TypeImpactInput): Promise<TypeImpactRe
     if (breakage) baseline.set(diagnosticKey(diagnostic, path), breakage);
   }
 
-  const afterProgram = buildProgramForDebug(ts, afterFiles, libs, options);
+  const afterProgram = buildProgramForDebug(ts, afterFiles, libs, options, beforeProgram);
   const afterDiagnostics = afterProgram.getSemanticDiagnostics();
   const introduced: TypeBreakage[] = [];
   const changedFileErrors: TypeBreakage[] = [];

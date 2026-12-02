@@ -28,7 +28,7 @@ import type { RepoAnalysis, RepoHistory } from "@/lib/analysis/types";
  */
 
 const MAX_FILES = 18;
-const MAX_DEPENDENTS = 40;
+const MAX_DEPENDENTS = 20;
 const SOURCE_EXTENSIONS = /\.(tsx?|mts|cts|jsx?|mjs|cjs)$/;
 
 /** The strictness options that decide whether a nullability error is real. */
