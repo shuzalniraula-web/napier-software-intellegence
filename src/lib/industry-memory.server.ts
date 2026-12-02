@@ -170,6 +170,60 @@ export async function industryPriorFor(bucket: LessonBucket): Promise<IndustryPr
   }
 }
 
+/**
+ * The strongest published industry benchmarks: the buckets with the most
+ * verified outcomes that pass the cohort floor. Cohort suppression happens
+ * here, so a small bucket never reaches a reader.
+ */
+export async function topIndustryPriors(limit = 8): Promise<IndustryPrior[]> {
+  if (!available) return [];
+  try {
+    const rows = await (
+      supabaseAdmin as unknown as {
+        from(name: string): {
+          select(columns: string): {
+            order(column: string, options: { ascending: boolean }): {
+              limit(count: number): Promise<{ data: PriorRow[] | null; error: unknown }>;
+            };
+          };
+        };
+      }
+    )
+      .from("nykst_industry_priors")
+      .select(
+        "bucket_key, role, domain, kind, lessons, reviews, resolved, breaks, caught, misses, false_alarms, contributors",
+      )
+      .order("resolved", { ascending: false })
+      .limit(60);
+    if (rows.error) return [];
+    const priors = (rows.data ?? [])
+      .filter((row) => (row.contributors ?? []).length >= MIN_COHORT)
+      .slice(0, limit)
+      .map((row) =>
+        industryPrior({
+          bucket: {
+            role: row.role,
+            domain: row.domain,
+            kind: row.kind,
+            key: row.bucket_key,
+          },
+          lessons: Number(row.lessons),
+          reviews: Number(row.reviews),
+          resolved: Number(row.resolved),
+          breaks: Number(row.breaks),
+          caught: Number(row.caught),
+          misses: Number(row.misses),
+          falseAlarms: Number(row.false_alarms),
+          contributors: row.contributors ?? [],
+        }),
+      )
+      .filter((prior): prior is IndustryPrior => prior !== null);
+    return priors;
+  } catch {
+    return [];
+  }
+}
+
 /** Whether the industry layer has anything to say right now. */
 export async function industryLayerHealth() {
   if (!available) return { available: false, saltConfigured: Boolean(process.env["NYKST_PRIVACY_SALT"]) };

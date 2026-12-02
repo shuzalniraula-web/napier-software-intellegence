@@ -1,6 +1,11 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { bucketFor } from "@/lib/industry-memory";
-import { contributeIndustryPriors, industryPriorFor } from "@/lib/industry-memory.server";
+import {
+  contributeIndustryPriors,
+  industryLayerHealth,
+  industryPriorFor,
+  topIndustryPriors,
+} from "@/lib/industry-memory.server";
 import {
   buildConsequenceLessons,
   consequenceSummary,
@@ -303,6 +308,53 @@ export async function consequenceForecast(
       outcomes: blended.outcomes,
       companies: blended.companies,
     },
+  };
+}
+
+/**
+ * Everything the Report tab needs that the lesson list alone can't say:
+ * how the evidence was attributed, what is still unanswered, and what the
+ * industry layer says next to it.
+ */
+export async function consequenceReport(workspaceId: string) {
+  const [overview, { industryLayerHealth }, industry, ledger] = await Promise.all([
+    consequenceOverview(workspaceId),
+    import("@/lib/industry-memory.server"),
+    import("@/lib/industry-memory.server").then((mod) => mod.topIndustryPriors(8)),
+    loadConsequenceLedger(workspaceId).catch(() => []),
+  ]);
+  const resolved = ledger.filter((entry) => outcomeBreak(entry.outcome) !== null);
+  const attribution = {
+    exact: ledger.filter((entry) => entry.attribution === "exact").length,
+    causal: ledger.filter((entry) => entry.attribution === "path").length,
+    repository: ledger.filter((entry) => entry.attribution === "repository").length,
+  };
+  const outstanding = ledger.filter((entry) => entry.outcome === null).length;
+  const verdicts = ledger
+    .filter((entry) => entry.prediction.ref)
+    .slice(-12)
+    .reverse()
+    .map((entry) => ({
+      ref: String(entry.prediction.ref ?? "").slice(0, 7),
+      path: entry.prediction.path ?? null,
+      verdict: entry.prediction.verdict ?? "clear",
+      at: entry.at,
+      outcome: outcomeBreak(entry.outcome),
+      attribution: entry.attribution,
+    }));
+  return {
+    lessons: overview.lessons,
+    summary: {
+      ...overview.summary,
+      verifiedOutcomes: overview.summary.outcomesExplained,
+    },
+    calibration: overview.summary.calibration,
+    attribution,
+    outstanding,
+    verdicts,
+    industry,
+    industryAvailable: industryLayerHealth.available && Boolean(industry.length),
+    generatedAt: overview.generatedAt,
   };
 }
 

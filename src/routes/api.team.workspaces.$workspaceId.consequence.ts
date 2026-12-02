@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { json } from "@/lib/integrations/github";
 import { apiError, getTeamIdentity, requireWorkspaceMember } from "@/lib/team-workspaces.server";
-import { loadStoredLessons, consequenceOverview } from "@/lib/consequence-memory.server";
+import { loadStoredLessons, consequenceOverview, consequenceReport } from "@/lib/consequence-memory.server";
 import { consequenceForecast } from "@/lib/consequence-memory.server";
 import { consequenceSummary, forecastConsequence } from "@/lib/neural-consequence";
 
@@ -27,6 +27,9 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/conseque
                   forecastConsequence(overview.lessons, repository, path),
                 )
               : null;
+          // The Report tab needs the evidence quality, the open questions, the
+          // verdict history and the industry layer — not just the lesson list.
+          const report = await consequenceReport(params.workspaceId).catch(() => null);
 
           return json({
             lessons: overview.lessons,
@@ -34,6 +37,15 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/conseque
             scorecard: { ...overview.summary, verifiedOutcomes: overview.summary.outcomesExplained },
             calibration: overview.summary.calibration,
             forecast,
+            ...(report
+              ? {
+                  attribution: report.attribution,
+                  outstanding: report.outstanding,
+                  verdicts: report.verdicts,
+                  industry: report.industry,
+                  industryAvailable: report.industryAvailable,
+                }
+              : {}),
             generatedAt: overview.generatedAt,
           });
         } catch (error) {

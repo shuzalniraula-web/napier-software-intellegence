@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Building2, Gauge, LineChart, ShieldCheck, Target } from "lucide-react";
+import { Building2, Gauge, LineChart, ShieldCheck, Target, HelpCircle, Link2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -7,6 +7,26 @@ import { cn } from "@/lib/utils";
  * from the workspace. Deliberately plain — what we know, how sure we are,
  * what the guard is worth, and what is still unanswered.
  */
+
+type IndustryPrior = {
+  bucket: { role: string; domain: string; kind: string };
+  breakRatePercent: number | null;
+  catchRatePercent: number | null;
+  samples: number;
+  outcomes: number;
+  companies: number;
+  headline: string;
+  detail: string;
+};
+
+type VerdictRow = {
+  ref: string;
+  path: string | null;
+  verdict: string;
+  at: string;
+  outcome: boolean | null;
+  attribution: string;
+};
 
 type Report = {
   workspaceId: string;
@@ -53,6 +73,11 @@ type Report = {
       } | null;
     }>;
   };
+  attribution?: { exact: number; causal: number; repository: number };
+  outstanding?: number;
+  verdicts?: VerdictRow[];
+  industry?: IndustryPrior[];
+  industryAvailable?: boolean;
 };
 
 function Stat({
@@ -235,6 +260,96 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
           </p>
         )}
       </section>
+
+      <section className="space-y-3">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <Link2 className="size-4" /> How we know it
+        </h3>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Stat
+            value={`${report.attribution?.causal ?? 0}`}
+            label="Causally linked"
+            hint="Outcomes whose changed files actually touched the reviewed path — the strongest evidence."
+          />
+          <Stat
+            value={`${report.attribution?.exact ?? 0}`}
+            label="Same change, exactly"
+            hint="Matched by the same commit reference: the cleanest possible proof."
+          />
+          <Stat
+            value={`${report.attribution?.repository ?? 0}`}
+            label="Time-matched only"
+            hint="An outcome in the same repository inside the window — weaker, and counted as such."
+          />
+        </div>
+        {report.outstanding ? (
+          <p className="text-muted-foreground flex items-center gap-2 text-xs">
+            <HelpCircle className="size-3.5 shrink-0" />
+            {report.outstanding} change(s) proposed through the gate have no recorded CI outcome yet —
+            those predictions are open questions, not answers.
+          </p>
+        ) : null}
+      </section>
+
+      {report.verdicts?.length ? (
+        <section className="space-y-3">
+          <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <Gauge className="size-4" /> Every gate verdict, and what really happened
+          </h3>
+          <ul className="border-border divide-border bg-surface divide-y overflow-hidden rounded-xl border">
+            {report.verdicts.map((verdict) => (
+              <li key={`${verdict.ref}-${verdict.at}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5">
+                <code className="font-mono text-[11px]">{verdict.ref}</code>
+                <span className="text-muted-foreground truncate text-[11px]">{verdict.path ?? "whole repository"}</span>
+                <span
+                  className={cn(
+                    "text-[11px] font-semibold",
+                    verdict.outcome === true
+                      ? "text-rose-500"
+                      : verdict.outcome === false
+                        ? "text-emerald-500"
+                        : "text-muted-foreground",
+                  )}
+                >
+                  {verdict.outcome === null ? "awaiting outcome" : verdict.outcome ? "broke" : "held"}
+                </span>
+                <span className="text-muted-foreground ml-auto font-mono text-[10px]">
+                  guard said {verdict.verdict} · {verdict.attribution}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {report.industryAvailable && report.industry?.length ? (
+        <section className="space-y-3">
+          <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <Building2 className="size-4" /> What the industry says next to it
+          </h3>
+          <p className="text-muted-foreground max-w-2xl text-xs leading-relaxed">
+            Anonymised benchmarks across every Nykst company, published only when enough companies
+            contribute that no single one can be identified. Your own evidence always wins; this is the
+            context a fresh repository starts from.
+          </p>
+          <ul className="space-y-2">
+            {report.industry.map((prior) => (
+              <li key={prior.bucket.key} className="border-border bg-surface rounded-xl border px-4 py-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <span className="text-xs font-medium">
+                    {prior.bucket.domain === "other" ? prior.bucket.role : `${prior.bucket.role} · ${prior.bucket.domain}`}
+                  </span>
+                  <span className="text-muted-foreground font-mono text-[11px]">
+                    {prior.breakRatePercent === null ? "—" : `${prior.breakRatePercent}%`} ·{" "}
+                    {prior.companies} companies · {prior.outcomes} outcomes
+                  </span>
+                </div>
+                <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">{prior.detail}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className="border-border bg-surface/50 space-y-2 rounded-xl border border-dashed p-4">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
