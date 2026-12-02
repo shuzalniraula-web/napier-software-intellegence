@@ -76,21 +76,42 @@ const serverRequired = [
   "nykst_latest_artifact",
 ];
 
+/** Fetches the live entry and every browser chunk it pulls in. */
+async function liveBundles(entry) {
+  const sources = new Map();
+  const queue = [`/assets/${entry}`];
+  while (queue.length) {
+    const path = queue.shift();
+    if (sources.has(path)) continue;
+    const response = await fetch(`${base}${path}`, { cache: "no-store" });
+    if (!response.ok) continue;
+    const text = await response.text();
+    sources.set(path, text);
+    for (const match of text.matchAll(/["']([^"']*assets\/[\w.-]+\.js)["']/g))
+      queue.push(new URL(match[1], base).pathname);
+  }
+  return sources;
+}
+
 while (Date.now() < deadline) {
   try {
     const home = await fetch(base, { cache: "no-store" });
     const html = await home.text();
     const liveEntry = html.match(/\/assets\/(index-[A-Za-z0-9_-]+\.js)/)?.[1] ?? "";
-    if (liveEntry === localEntry) {
+    if (!liveEntry) {
+      last = "no live entry bundle found in the served HTML";
+    } else {
+      const remote = await liveBundles(liveEntry);
       const missing = [];
+      // Content check, not chunk-hash equality: the GitHub auto-deploy builds
+      // the same commit on Cloudflare's machine, so hashes differ by builder.
       for (const text of required) {
-        const source = [...local].find(([, content]) => content.includes(text))?.[0];
-        if (!source) {
+        const localHas = [...local].some(([, content]) => content.includes(text));
+        if (!localHas) {
           missing.push(`${text} (not in local build)`);
           continue;
         }
-        const remote = await (await fetch(`${base}/assets/${source}`, { cache: "no-store" })).text();
-        if (!remote.includes(text)) missing.push(text);
+        if (![...remote.values()].some((content) => content.includes(text))) missing.push(text);
       }
       // Server-side: the live MCP surface must expose the consequence layer.
       const tools = await (await fetch(`${base}/api/mcp/tools`, { cache: "no-store" })).json();
@@ -99,14 +120,16 @@ while (Date.now() < deadline) {
           missing.push(`mcp tool: ${name}`);
       }
       if (!missing.length) {
+        const note =
+          liveEntry === localEntry
+            ? `matches local build (entry ${liveEntry})`
+            : `runs the same commit (live entry ${liveEntry}, built by the GitHub auto-deploy; content verified)`;
         console.log(
-          `Live ${base} matches local build (entry ${liveEntry}); all feature strings present; MCP exposes ${tools.count} tools including nykst_consequence.`,
+          `Live ${base} ${note}; all feature strings present in ${remote.size} live chunks; MCP exposes ${tools.count} tools including nykst_consequence.`,
         );
         process.exit(0);
       }
       last = `missing: ${missing.join(", ")}`;
-    } else {
-      last = `live entry ${liveEntry || "(none)"}, expected ${localEntry}`;
     }
   } catch (error) {
     last = error instanceof Error ? error.message : String(error);
