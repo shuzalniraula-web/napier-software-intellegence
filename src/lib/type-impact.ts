@@ -157,6 +157,15 @@ export function buildProgramForDebug(
     if (currentDirectory && flat.startsWith(`${currentDirectory}/`))
       candidates.push(flat.slice(currentDirectory.length + 1));
     for (const candidate of candidates) if (files.has(candidate)) return files.get(candidate);
+    // The Worker's working directory is not the repository root, so an
+    // absolute candidate may carry any prefix. Match by its repo-relative tail.
+    for (const candidate of candidates)
+      for (const root of ["/src/", "/tests/", "/public/", "/app/"]) {
+        const at = candidate.lastIndexOf(root);
+        if (at < 0) continue;
+        const relative = candidate.slice(at + 1);
+        if (files.has(relative)) return files.get(relative);
+      }
     return undefined;
   };
   const libNameOf = (fileName: string) => fileName.replace(/^.*[\\/]/, "");
