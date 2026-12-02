@@ -42,6 +42,22 @@ function Landing() {
   const [githubNotice, setGithubNotice] = useState<string | null>(null);
 
   useEffect(() => {
+    const elements = document.querySelectorAll(".nykst-reveal");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries)
+          if (entry.isIntersecting) {
+            entry.target.classList.add("nykst-revealed");
+            observer.unobserve(entry.target);
+          }
+      },
+      { threshold: 0.18, rootMargin: "0px 0px -40px 0px" },
+    );
+    elements.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     let active = true;
     const params = new URLSearchParams(window.location.search);
     const githubResult = params.get("github");
@@ -181,77 +197,86 @@ function Landing() {
         </nav>
       </header>
 
-      <section className="relative mx-auto max-w-6xl px-4 pt-10 pb-16 sm:px-6 sm:pt-16 sm:pb-24">
-        <div className="grid gap-8 md:grid-cols-[1.1fr_0.9fr] md:items-center lg:gap-10">
-          <div>
-            <p className="animate-rise text-primary text-xs tracking-[0.3em] uppercase font-mono">
-              The operating system for your company's software
-            </p>
-            <h1
-              className="animate-rise text-gradient mt-5 max-w-4xl text-4xl leading-[1.08] font-semibold tracking-tight lg:text-5xl xl:text-6xl"
-              style={{ animationDelay: "80ms" }}
-            >
-              Know the consequences before you change anything.
-            </h1>
-            <p
-              className="animate-rise text-muted-foreground mt-5 max-w-2xl text-sm leading-relaxed sm:mt-6 sm:text-base"
-              style={{ animationDelay: "160ms" }}
-            >
-              Connect one repository — or bring your whole team. Nykst builds one living system model
-              of your company's software: every service, dependency, decision and production signal.
-              See what a change could break, let AI agents work from that same context, and ship with
-              confidence. No folder browsing. No guesswork.
-            </p>
-          </div>
-          <div className="animate-rise" style={{ animationDelay: "180ms" }}>
-            <SystemMapVisual />
-          </div>
-        </div>
+      <section className="nykst-hero relative mx-auto max-w-6xl px-4 pt-16 pb-24 sm:px-6 sm:pt-24 sm:pb-32">
+        <div className="nykst-glow nykst-glow-a" aria-hidden="true" />
+        <div className="nykst-glow nykst-glow-b" aria-hidden="true" />
+        {[
+          "{ }", "∴", "∑", "v1.2", "↗", "⟶", "01", "Δ",
+        ].map((mark, i) => (
+          <span key={i} className="nykst-mark" style={{ "--i": i } as React.CSSProperties} aria-hidden="true">
+            {mark}
+          </span>
+        ))}
 
-        <div className="animate-rise mt-8 sm:mt-12" style={{ animationDelay: "240ms" }}>
-          {githubNotice && (
-            <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-300">
-              {githubNotice}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-            <p className="text-sm font-medium">Choose how you want to work</p>
-            <p className="text-muted-foreground text-xs">
-              Same system either way — start alone, grow into a team.
-            </p>
-          </div>
-          <div className="mt-3">
-            <GithubConnectPanel
-              connected={githubConnected}
-              checking={checkingGithub}
-              onConnect={connect}
-              bare
-            />
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-            <Link to="/team" search={{ workspaceId: undefined }} className="text-primary underline underline-offset-4">
-              Working with others? Open a Team Workspace →
-            </Link>
-            <a href="/graph?demo=1" className="text-muted-foreground hover:text-foreground">
-              Just looking? Explore the demo →
-            </a>
-          </div>
-        </div>
-
-        <div id="ai-agents" className="mt-24 flex flex-wrap items-center justify-between gap-5">
-          <div className="max-w-lg">
-            <h2 className="text-sm font-medium">Nykst inside your AI coding agent</h2>
-            <p className="text-muted-foreground mt-1.5 text-sm leading-relaxed">
-              Connect Claude Code, Cursor, VS Code, Codex and more over MCP. Your agent asks Nykst
-              what a change will break before it writes code.
-            </p>
-          </div>
-          <Link
-            to="/mcp"
-            className="border-border bg-surface hover:bg-surface-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors"
+        <div className="relative mx-auto max-w-3xl text-center">
+          <p className="animate-rise text-primary font-mono text-[10px] tracking-[0.32em] uppercase">
+            Nykst — Software intelligence
+          </p>
+          <h1
+            className="animate-rise mt-7 text-4xl leading-[1.06] font-semibold tracking-tight sm:text-6xl lg:text-7xl"
+            style={{ animationDelay: "80ms" }}
           >
-            Setup guide for every agent →
-          </Link>
+            Know the <span className="text-gradient">consequences</span>
+            <br />
+            before you change anything.
+          </h1>
+          <p
+            className="animate-rise text-muted-foreground mx-auto mt-6 max-w-xl text-sm leading-relaxed sm:text-base"
+            style={{ animationDelay: "160ms" }}
+          >
+            One living memory of what actually happened in your code — shared by every person and
+            every agent on your team.
+          </p>
+
+          <div className="animate-rise mt-9 flex flex-col items-center gap-4" style={{ animationDelay: "240ms" }}>
+            {githubNotice && (
+              <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+                {githubNotice}
+              </p>
+            )}
+            <div className="nykst-glass mx-auto w-full max-w-xl">
+              <GithubConnectPanel
+                connected={githubConnected}
+                checking={checkingGithub}
+                onConnect={connect}
+                bare
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs">
+              <Link
+                to="/team"
+                search={{ workspaceId: undefined }}
+                className="text-primary underline underline-offset-4"
+              >
+                Work as a team →
+              </Link>
+              <a href="/graph?demo=1" className="text-muted-foreground hover:text-foreground">
+                Explore the demo →
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div className="nykst-reveal relative mx-auto mt-24 max-w-4xl sm:mt-32">
+          <p className="text-primary font-mono text-[10px] tracking-[0.28em] uppercase text-center">
+            One system
+          </p>
+          <h2 className="mt-4 text-center text-2xl font-semibold tracking-tight sm:text-4xl">
+            Your code, your people, your outcomes — in one place.
+          </h2>
+          <div className="mt-10 grid gap-4 sm:grid-cols-3">
+            {[
+              { n: "01", title: "See the map", body: "What connects to what, across every repository your team owns." },
+              { n: "02", title: "Check the change", body: "The exact before and after, against the whole team's code." },
+              { n: "03", title: "Learn the outcome", body: "What CI actually did — remembered for the next person." },
+            ].map((step) => (
+              <div key={step.n} className="nykst-glass nykst-step rounded-2xl p-5">
+                <p className="text-primary font-mono text-[10px] tracking-[0.2em]">{step.n}</p>
+                <h3 className="mt-3 text-sm font-semibold">{step.title}</h3>
+                <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">{step.body}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
     </main>

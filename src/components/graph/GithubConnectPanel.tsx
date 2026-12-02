@@ -200,13 +200,15 @@ export function GithubConnectPanel({
           >
             Connect GitHub →
           </button>
-          <Link
-            to="/team"
-            search={{ workspaceId: undefined }}
-            className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-4"
-          >
-            Or set up a Team Workspace
-          </Link>
+          {!bare && (
+            <Link
+              to="/team"
+              search={{ workspaceId: undefined }}
+              className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-4"
+            >
+              Or set up a Team Workspace
+            </Link>
+          )}
         </div>
     );
 
