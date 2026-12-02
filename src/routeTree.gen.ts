@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdvantagesRouteImport } from './routes/advantages'
+import { Route as CompanionRouteImport } from './routes/companion'
 import { Route as CompanyRouteImport } from './routes/company'
 import { Route as GraphRouteImport } from './routes/graph'
 import { Route as IntelligenceRouteImport } from './routes/intelligence'
@@ -128,6 +129,11 @@ const AboutRoute = AboutRouteImport.update({
 const AdvantagesRoute = AdvantagesRouteImport.update({
   id: '/advantages',
   path: '/advantages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompanionRoute = CompanionRouteImport.update({
+  id: '/companion',
+  path: '/companion',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CompanyRoute = CompanyRouteImport.update({
@@ -704,6 +710,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/advantages': typeof AdvantagesRoute
+  '/companion': typeof CompanionRoute
   '/company': typeof CompanyRouteWithChildren
   '/graph': typeof GraphRoute
   '/intelligence': typeof IntelligenceRoute
@@ -811,6 +818,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/advantages': typeof AdvantagesRoute
+  '/companion': typeof CompanionRoute
   '/company': typeof CompanyRouteWithChildren
   '/graph': typeof GraphRoute
   '/intelligence': typeof IntelligenceRoute
@@ -918,6 +926,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/advantages': typeof AdvantagesRoute
+  '/companion': typeof CompanionRoute
   '/company': typeof CompanyRouteWithChildren
   '/graph': typeof GraphRoute
   '/intelligence': typeof IntelligenceRoute
@@ -1027,6 +1036,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/advantages'
+    | '/companion'
     | '/company'
     | '/graph'
     | '/intelligence'
@@ -1134,6 +1144,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/advantages'
+    | '/companion'
     | '/company'
     | '/graph'
     | '/intelligence'
@@ -1240,6 +1251,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/advantages'
+    | '/companion'
     | '/company'
     | '/graph'
     | '/intelligence'
@@ -1348,6 +1360,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
   AdvantagesRoute: typeof AdvantagesRoute
+  CompanionRoute: typeof CompanionRoute
   CompanyRoute: typeof CompanyRouteWithChildren
   GraphRoute: typeof GraphRoute
   IntelligenceRoute: typeof IntelligenceRoute
@@ -1437,6 +1450,13 @@ declare module '@tanstack/react-router' {
       path: '/advantages'
       fullPath: '/advantages'
       preLoaderRoute: typeof AdvantagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/companion': {
+      id: '/companion'
+      path: '/companion'
+      fullPath: '/companion'
+      preLoaderRoute: typeof CompanionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/company': {
@@ -2355,6 +2375,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   AdvantagesRoute: AdvantagesRoute,
+  CompanionRoute: CompanionRoute,
   CompanyRoute: CompanyRouteWithChildren,
   GraphRoute: GraphRoute,
   IntelligenceRoute: IntelligenceRoute,
