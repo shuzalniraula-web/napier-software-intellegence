@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { json } from "@/lib/integrations/github";
 import { apiError, getTeamIdentity, requireWorkspaceMember } from "@/lib/team-workspaces.server";
 import { loadStoredLessons, consequenceOverview } from "@/lib/consequence-memory.server";
+import { consequenceForecast } from "@/lib/consequence-memory.server";
 import { forecastConsequence } from "@/lib/neural-consequence";
 
 /** Neural consequence memory for a workspace: what the company actually learned. */
@@ -18,8 +19,14 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/conseque
           const path = url.searchParams.get("path") ?? "";
 
           const overview = await consequenceOverview(params.workspaceId);
+          // consequenceForecast blends the industry benchmark in when the
+          // workspace has no history of its own for this path.
           const forecast =
-            repository && path ? forecastConsequence(overview.lessons, repository, path) : null;
+            repository && path
+              ? await consequenceForecast(params.workspaceId, repository, path).catch(() =>
+                  forecastConsequence(overview.lessons, repository, path),
+                )
+              : null;
 
           return json({
             lessons: overview.lessons,

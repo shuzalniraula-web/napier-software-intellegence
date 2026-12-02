@@ -270,6 +270,21 @@ export type ConsequenceForecast = {
   headline: string;
   detail: string;
   basis: string;
+  /**
+   * The industry benchmark for this kind of change, when the company has no
+   * history of its own. Only present when enough companies contributed that
+   * no single one can be identified, and never used to override a company's
+   * own lesson.
+   */
+  industry?: {
+    headline: string;
+    detail: string;
+    breakRatePercent: number | null;
+    catchRatePercent: number | null;
+    samples: number;
+    outcomes: number;
+    companies: number;
+  } | null;
 };
 
 function sameOrChildPath(lessonPath: string, target: string) {

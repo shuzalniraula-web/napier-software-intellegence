@@ -263,6 +263,19 @@ async function consequenceMemory(
         }
       : null,
     companyMemory: overview?.summary ?? null,
+    industryBenchmark: forecast.industry
+      ? {
+          matched: !forecast.matched,
+          headline: forecast.industry.headline,
+          detail: forecast.industry.detail,
+          breakRatePercent: forecast.industry.breakRatePercent,
+          catchRatePercent: forecast.industry.catchRatePercent,
+          samples: forecast.industry.samples,
+          outcomes: forecast.industry.outcomes,
+          companies: forecast.industry.companies,
+          note: "An anonymised industry benchmark across Nykst companies — your own history always takes precedence when it exists.",
+        }
+      : null,
     limits: [
       "Nykst learned this from observed reviews and observed CI/deploy outcomes only.",
       "CI is authoritative. Nykst did not run tests or deploy this change.",

@@ -1,8 +1,10 @@
-import type { ConsequenceLesson } from "@/lib/neural-consequence";
+import type { ConsequenceForecast, ConsequenceLesson } from "@/lib/neural-consequence";
 import { cn } from "@/lib/utils";
 
 type Props = {
   lesson: ConsequenceLesson | null;
+  /** the anonymised industry benchmark, when the company has no history yet */
+  industry?: ConsequenceForecast["industry"];
   className?: string;
 };
 
@@ -35,14 +37,24 @@ const KIND_TONE: Record<ConsequenceLesson["kind"], string> = {
  * Shows what the company actually learned on this path. Deliberately honest:
  * when there is no outcome evidence yet it says so instead of guessing.
  */
-export function ConsequencePanel({ lesson, className }: Props) {
+export function ConsequencePanel({ lesson, industry, className }: Props) {
   if (!lesson) {
     return (
-      <div className={cn("space-y-1", className)}>
-        <p className="text-xs text-muted-foreground">
-          No consequence history for this path yet. Nykst will start neutral and learn from the
-          first real CI outcome.
-        </p>
+      <div className={cn("space-y-2", className)}>
+        {industry ? (
+          <div className="space-y-1">
+            <p className="text-xs text-foreground">{industry.headline}</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {industry.detail} An anonymised industry benchmark — your own history will take over as
+              soon as Nykst observes your first outcomes here.
+            </p>
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            No consequence history for this path yet. Nykst will start neutral and learn from the
+            first real CI outcome.
+          </p>
+        )}
       </div>
     );
   }

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { retuneWorkspacesForRepository } from "@/lib/guard-learning.server";
-import { refreshConsequenceMemory } from "@/lib/consequence-memory.server";
+import { contributeIndustryMemory, refreshConsequenceMemory } from "@/lib/consequence-memory.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizeGithubWebhook, verifyGithubWebhookSignature } from "@/lib/production-signals";
 import { insertWorkspaceSignal, workspacesForRepository } from "@/lib/workspace-signals.server";
@@ -162,6 +162,13 @@ export const Route = createFileRoute("/api/webhooks/github")({
               if (stored) console.info("[consequence-memory] stored", stored, "lesson(s)");
             })
             .catch((error) => console.error("[consequence-memory] failed", error));
+          // The industry flywheel: this outcome also improves the anonymised
+          // benchmark every other company reads.
+          void contributeIndustryMemory(signal.repository_full_name)
+            .then((buckets) => {
+              if (buckets) console.info("[industry-memory] contributed", buckets, "bucket(s)");
+            })
+            .catch(() => undefined);
         }
         return Response.json({ accepted: true, deliveryId: signal.delivery_id });
       },

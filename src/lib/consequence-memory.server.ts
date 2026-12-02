@@ -1,4 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { bucketFor } from "@/lib/industry-memory";
+import { contributeIndustryPriors, industryPriorFor } from "@/lib/industry-memory.server";
 import {
   buildConsequenceLessons,
   consequenceSummary,
@@ -283,7 +285,25 @@ export async function consequenceForecast(
   path: string,
 ): Promise<ConsequenceForecast> {
   const lessons = await loadStoredLessons(workspaceId);
-  return forecastConsequence(lessons, repository, path);
+  const forecast = forecastConsequence(lessons, repository, path);
+  // The industry layer speaks only when the company has nothing to say.
+  if (forecast.matched) return forecast;
+  const prior = await industryPriorFor(bucketFor(path, "unproven")).catch(() => null);
+  const protectedPrior = prior ?? (await industryPriorFor(bucketFor(path, "protected-path")).catch(() => null));
+  const blended = protectedPrior ?? prior;
+  if (!blended) return forecast;
+  return {
+    ...forecast,
+    industry: {
+      headline: blended.headline,
+      detail: blended.detail,
+      breakRatePercent: blended.breakRatePercent,
+      catchRatePercent: blended.catchRatePercent,
+      samples: blended.samples,
+      outcomes: blended.outcomes,
+      companies: blended.companies,
+    },
+  };
 }
 
 /** Company-level view of what the layer has learned. */
@@ -334,6 +354,29 @@ export async function refreshConsequenceMemory(repository: string): Promise<numb
     }
   }
   return stored;
+}
+
+/**
+ * The industry layer's contribution: the workspace's lessons are merged into
+ * the shared anonymous table. Called after a real outcome so every company's
+ * new evidence makes the benchmark better for all the others.
+ */
+export async function contributeIndustryMemory(repository: string): Promise<number> {
+  const links = await supabaseAdmin
+    .from("team_workspace_repositories")
+    .select("workspace_id")
+    .eq("repository_full_name", repository)
+    .limit(200);
+  const workspaceIds = [...new Set((links.data ?? []).map((row) => String(row.workspace_id)))];
+  let contributed = 0;
+  for (const workspaceId of workspaceIds) {
+    try {
+      contributed += await contributeIndustryPriors(workspaceId);
+    } catch {
+      // A failed contribution is silent: the company's own product never changes.
+    }
+  }
+  return contributed;
 }
 
 export type ConsequenceHealthSignal = HealthSignal;
