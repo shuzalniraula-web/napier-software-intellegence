@@ -224,10 +224,7 @@ async function deepTypeCheck(input: {
       if (ref.kind === "internal" && ref.target && !changed.has(ref.target))
         wanted.add(ref.target);
   }
-  for (const path of await importsOfChanges(
-    input.changes,
-    (input.analysis.files ?? []).map((file) => file.path),
-  ))
+  for (const path of await importsOfChanges(input.changes))
     if (!changed.has(path)) wanted.add(path);
   const paths = [...wanted].slice(0, MAX_DEPENDENTS);
   if (!paths.length) return null;
@@ -339,35 +336,21 @@ function compilerOptionsFor(input: {
 }
 
 /**
- * The changed files' own imports, resolved against the repository's analysed
- * paths. Parsed from the diff itself so the set is current even when the
- * stored analysis predates the changed file.
+ * The changed files' own imports, as repository paths. Parsed from the diff
+ * itself — never from the stored analysis, which may predate the changed
+ * file — so the deep check is never starved of the modules it depends on.
+ * Candidates that do not exist fail the fetch harmlessly.
  */
-async function importsOfChanges(changes: BlastChange[], repoPaths: string[]) {
+async function importsOfChanges(changes: BlastChange[]) {
   await loadParser();
-  const known = new Set(repoPaths);
-  const extensions = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
-  const resolveSpecifier = (specifier: string, fromPath: string) => {
-    const dir = fromPath.includes("/") ? fromPath.slice(0, fromPath.lastIndexOf("/")) : "";
-    const join = (base: string, relative: string) => {
-      const parts = base ? base.split("/") : [];
-      for (const segment of relative.split("/")) {
-        if (segment === "." || segment === "") continue;
-        if (segment === "..") parts.pop();
-        else parts.push(segment);
-      }
-      return parts.join("/");
-    };
-    const raw = specifier.startsWith("@/")
-      ? `src/${specifier.slice(2)}`
-      : join(dir, specifier.replace(/^\.\.?\//, ""));
-    for (const candidate of [
-      raw,
-      ...extensions.map((extension) => `${raw}${extension}`),
-      ...extensions.map((extension) => `${raw}/index${extension}`),
-    ])
-      if (known.has(candidate)) return candidate;
-    return null;
+  const join = (base: string, relative: string) => {
+    const parts = base ? base.split("/") : [];
+    for (const segment of relative.split("/")) {
+      if (segment === "." || segment === "") continue;
+      if (segment === "..") parts.pop();
+      else parts.push(segment);
+    }
+    return parts.join("/");
   };
   const out = new Set<string>();
   for (const change of changes) {
@@ -377,8 +360,12 @@ async function importsOfChanges(changes: BlastChange[], repoPaths: string[]) {
       const parsed = parseSource(change.path, content);
       for (const ref of parsed.imports) {
         if (!ref.specifier.startsWith(".") && !ref.specifier.startsWith("@/")) continue;
-        const resolved = resolveSpecifier(ref.specifier, change.path);
-        if (resolved) out.add(resolved);
+        const dir = change.path.includes("/") ? change.path.slice(0, change.path.lastIndexOf("/")) : "";
+        const raw = ref.specifier.startsWith("@/")
+          ? `src/${ref.specifier.slice(2)}`
+          : join(dir, ref.specifier.replace(/^\.\.?\//, ""));
+        out.add(`${raw}.ts`);
+        out.add(`${raw}/index.ts`);
       }
     } catch {
       // A file that cannot be parsed contributes no imports; the rest still runs.

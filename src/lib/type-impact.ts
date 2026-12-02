@@ -91,25 +91,10 @@ function resolveModule(
  * TypeScript's own path-mapping depends on the working directory — inside
  * the Worker that is the bundle root, so mapped modules never resolve and
  * every aliased import becomes a false "cannot find module". Rewriting the
- * specifier makes the resolution identical everywhere; the target file must
- * be one of the repository's analysed paths.
+ * specifier makes the resolution identical everywhere; an import whose target
+ * was not fetched stays unresolved in *both* programs and cancels in the diff.
  */
-export function resolveAliasSpecifiers(
-  contents: Map<string, string>,
-  repoPaths: string[],
-): Map<string, string> {
-  if (!repoPaths.length) return contents;
-  const known = new Set(repoPaths);
-  const resolve = (specifier: string) => {
-    const target = specifier.startsWith("@/") ? `src/${specifier.slice(2)}` : specifier;
-    for (const candidate of [
-      target,
-      ...MODULE_EXTENSIONS.map((extension) => `${target}${extension}`),
-      ...MODULE_EXTENSIONS.map((extension) => `${target}/index${extension}`),
-    ])
-      if (known.has(candidate)) return candidate;
-    return null;
-  };
+export function resolveAliasSpecifiers(contents: Map<string, string>): Map<string, string> {
   const relative = (fromPath: string, toPath: string) => {
     const fromDir = fromPath.includes("/") ? fromPath.slice(0, fromPath.lastIndexOf("/")) : "";
     const fromParts = fromDir ? fromDir.split("/") : [];
@@ -127,15 +112,11 @@ export function resolveAliasSpecifiers(
       rewritten.set(path, content);
       continue;
     }
-    const next = content.replace(
-      /(["'])@\/([^"']+)\1/g,
-      (match, quote: string, rest: string) => {
-        const resolved = resolve(`@/${rest}`);
-        if (!resolved) return match;
-        const specifier = relative(path, resolved);
-        return `${quote}./${specifier}${quote}`;
-      },
-    );
+    const next = content.replace(/(["'])@\/([^"']+)\1/g, (match, quote: string, rest: string) => {
+      const target = `src/${rest}`;
+      const specifier = relative(path, target).replace(/\.(tsx?|jsx?)$/, "");
+      return `${quote}./${specifier}${quote}`;
+    });
     rewritten.set(path, next);
   }
   return rewritten;
@@ -360,10 +341,10 @@ export async function typeImpactOf(input: TypeImpactInput): Promise<TypeImpactRe
     afterFiles.set(file.path, content);
   }
   if (input.repoPaths?.length) {
-    const rewrittenBase = resolveAliasSpecifiers(baseFiles, input.repoPaths);
+    const rewrittenBase = resolveAliasSpecifiers(baseFiles);
     baseFiles.clear();
     for (const [path, content] of rewrittenBase) baseFiles.set(path, content);
-    const rewrittenAfter = resolveAliasSpecifiers(afterFiles, input.repoPaths);
+    const rewrittenAfter = resolveAliasSpecifiers(afterFiles);
     afterFiles.clear();
     for (const [path, content] of rewrittenAfter) afterFiles.set(path, content);
   }
