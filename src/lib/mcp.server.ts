@@ -257,6 +257,33 @@ async function consequenceMemory(
           breakRatePercent: lesson.breakRatePercent,
           baseRatePercent: Math.round(lesson.baseRate * 100),
           lift: lesson.lift,
+          // The calibrated predictor: this path's break rate with its interval
+          // and the gate's own accuracy on exactly this group of changes.
+          calibration: lesson.calibration
+            ? {
+                resolved: lesson.calibration.resolved,
+                breaks: lesson.calibration.breaks,
+                breakRatePercent: lesson.calibration.breakRate
+                  ? Math.round(lesson.calibration.breakRate.center * 100)
+                  : null,
+                intervalPoints: lesson.calibration.breakRate
+                  ? Math.round(
+                      (lesson.calibration.breakRate.high - lesson.calibration.breakRate.low) * 50,
+                    )
+                  : null,
+                gateRightPercent: lesson.calibration.gateRightPercent,
+                accuracyPercent:
+                  lesson.calibration.accuracy === null
+                    ? null
+                    : Math.round(lesson.calibration.accuracy * 100),
+                confidenceScore:
+                  lesson.calibration.brier === null
+                    ? null
+                    : Number((1 - lesson.calibration.brier).toFixed(2)),
+                misses: lesson.calibration.misses,
+                falseAlarms: lesson.calibration.falseAlarms,
+              }
+            : null,
           evidenceRefs: lesson.evidenceRefs,
           firstAt: lesson.firstAt,
           lastAt: lesson.lastAt,

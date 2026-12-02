@@ -107,6 +107,31 @@ function consequenceBriefing(
       misses: lesson.misses,
       breakRatePercent: lesson.breakRatePercent,
       lastAt: lesson.lastAt,
+      // The gate's measured track record on this exact group of changes:
+      // the agent quotes the interval and the accuracy instead of a bare rate.
+      ...(lesson.calibration?.resolved
+        ? {
+            calibration: {
+              resolved: lesson.calibration.resolved,
+              breaks: lesson.calibration.breaks,
+              breakRatePercent: lesson.calibration.breakRate
+                ? Math.round(lesson.calibration.breakRate.center * 100)
+                : null,
+              intervalPoints: lesson.calibration.breakRate
+                ? Math.round(
+                    (lesson.calibration.breakRate.high - lesson.calibration.breakRate.low) * 50,
+                  )
+                : null,
+              gateRightPercent: lesson.calibration.gateRightPercent,
+              accuracyPercent:
+                lesson.calibration.accuracy === null
+                  ? null
+                  : Math.round(lesson.calibration.accuracy * 100),
+              misses: lesson.calibration.misses,
+              falseAlarms: lesson.calibration.falseAlarms,
+            },
+          }
+        : {}),
     })),
     note: learned.length
       ? "These are real outcomes from previous reviewed changes. Treat them as established company knowledge, not a guess."
