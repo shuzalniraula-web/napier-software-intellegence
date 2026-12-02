@@ -103,8 +103,8 @@ const TOOL_ITEMS = [
   },
   {
     id: "cowork",
-    label: "Ask Your Team",
-    blurb: "Ask a question and get an answer backed by your company's real code, history and outcomes.",
+    label: "Co Work",
+    blurb: "Co Work agents answer questions from your company's real code, history and outcomes — no guesswork.",
     icon: UsersRound,
   },
   {
