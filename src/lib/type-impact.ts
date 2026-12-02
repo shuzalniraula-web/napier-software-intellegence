@@ -33,6 +33,9 @@ async function loadTypeScriptApi(): Promise<typeof TS> {
 const LIB_BASE = "/vendor/typescript-lib";
 let libCache: Map<string, string> | null = null;
 let libLoading: Promise<Map<string, string>> | null = null;
+/** The DOM-free library set, cached separately from the full one. */
+let coreLibs: Map<string, string> | null = null;
+let coreLibLoading: Promise<Map<string, string>> | null = null;
 
 /** Worker fetches need an absolute URL; the browser resolves its own origin. */
 function libUrl(file: string) {
@@ -141,12 +144,14 @@ export function resolveAliasSpecifiers(
 /** Test seam: inject libs from disk instead of the network. */
 export function setTypeLibs(map: Map<string, string>) {
   libCache = map;
+  coreLibs = map;
 }
 
 /**
  * <reference lib="es2022" /> names lib.es2022.d.ts, which references the next
- * file down. Walking that chain fetches exactly the set the program needs
- * (~2MB) instead of the whole vendored directory (~3MB).
+ * file down. Walking that chain fetches exactly the set the program needs.
+ * The DOM library is ~1.8MB of declarations and dominates the parse cost, so
+ * it is only loaded when the checked files actually use browser globals.
  */
 async function fetchLibChain(start: string): Promise<Map<string, string>> {
   const map = new Map<string, string>();
@@ -165,8 +170,25 @@ async function fetchLibChain(start: string): Promise<Map<string, string>> {
   return map;
 }
 
-async function loadLibs(): Promise<Map<string, string>> {
+const DOM_GLOBALS = /\b(document|window|HTMLElement|navigator|localStorage|requestAnimationFrame)\b/;
+
+function needsDom(files: Map<string, string>) {
+  for (const content of files.values()) if (DOM_GLOBALS.test(content)) return true;
+  return false;
+}
+
+async function loadLibs(files: Map<string, string>): Promise<Map<string, string>> {
   if (libCache) return libCache;
+  if (!needsDom(files)) {
+    if (!coreLibs) {
+      coreLibLoading ??= fetchLibChain("es2022").then((map) => {
+        coreLibs = map;
+        return map;
+      });
+      return coreLibLoading;
+    }
+    return coreLibs;
+  }
   if (!libLoading) {
     libLoading = fetchLibChain("es2022.full").then((map) => {
       libCache = map;
@@ -316,7 +338,6 @@ function exportsOf(ts: typeof TS, checker: TS.TypeChecker, sourceFile: TS.Source
 
 export async function typeImpactOf(input: TypeImpactInput): Promise<TypeImpactReport> {
   const ts = await loadTypeScriptApi();
-  const libs = await loadLibs();
   const budget = input.budgetMs ?? 9_000;
   const started = Date.now();
   const limitations: string[] = [];
@@ -371,6 +392,7 @@ export async function typeImpactOf(input: TypeImpactInput): Promise<TypeImpactRe
       limitations: ["No after contents were provided, so nothing could be compared."],
     };
 
+  const libs = await loadLibs(afterFiles);
   const beforeProgram = buildProgramForDebug(ts, baseFiles, libs, options);
   const beforeDiagnostics = beforeProgram.getSemanticDiagnostics();
   // The after program reuses the before one: identical files — the entire lib
