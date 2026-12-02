@@ -13,6 +13,7 @@ import {
   type GateVerdict,
 } from "@/lib/blast-radius";
 import { typeImpactOf, type TypeImpactReport } from "@/lib/type-impact";
+import { loadParser, parseSource } from "@/lib/analysis/parse";
 import { githubContent } from "@/lib/integrations/github";
 import { consequenceForecast } from "@/lib/consequence-memory.server";
 import { workspacesForRepository } from "@/lib/workspace-signals.server";
@@ -212,7 +213,9 @@ async function deepTypeCheck(input: {
   const index = indexAnalysis(input.analysis);
   const changed = new Set(input.changes.map((change) => change.path));
   const wanted = new Set<string>();
-  // Both directions: who imports the changed files, and what they import.
+  // Both directions: who imports the changed files, and what they import —
+  // the imports read from the diff itself, so a stale analysis cannot starve
+  // the program of the modules the changed files depend on.
   for (const change of input.changes) {
     for (const edge of index.dependents.get(change.path) ?? [])
       if (!changed.has(edge.path)) wanted.add(edge.path);
@@ -221,6 +224,11 @@ async function deepTypeCheck(input: {
       if (ref.kind === "internal" && ref.target && !changed.has(ref.target))
         wanted.add(ref.target);
   }
+  for (const path of await importsOfChanges(
+    input.changes,
+    (input.analysis.files ?? []).map((file) => file.path),
+  ))
+    if (!changed.has(path)) wanted.add(path);
   const paths = [...wanted].slice(0, MAX_DEPENDENTS);
   if (!paths.length) return null;
 
@@ -328,6 +336,55 @@ function compilerOptionsFor(input: {
     ...(fromTsconfig ?? {}),
     ...(hasSrc ? { paths: { "@/*": ["./src/*"] } } : {}),
   };
+}
+
+/**
+ * The changed files' own imports, resolved against the repository's analysed
+ * paths. Parsed from the diff itself so the set is current even when the
+ * stored analysis predates the changed file.
+ */
+async function importsOfChanges(changes: BlastChange[], repoPaths: string[]) {
+  await loadParser();
+  const known = new Set(repoPaths);
+  const extensions = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
+  const resolveSpecifier = (specifier: string, fromPath: string) => {
+    const dir = fromPath.includes("/") ? fromPath.slice(0, fromPath.lastIndexOf("/")) : "";
+    const join = (base: string, relative: string) => {
+      const parts = base ? base.split("/") : [];
+      for (const segment of relative.split("/")) {
+        if (segment === "." || segment === "") continue;
+        if (segment === "..") parts.pop();
+        else parts.push(segment);
+      }
+      return parts.join("/");
+    };
+    const raw = specifier.startsWith("@/")
+      ? `src/${specifier.slice(2)}`
+      : join(dir, specifier.replace(/^\.\.?\//, ""));
+    for (const candidate of [
+      raw,
+      ...extensions.map((extension) => `${raw}${extension}`),
+      ...extensions.map((extension) => `${raw}/index${extension}`),
+    ])
+      if (known.has(candidate)) return candidate;
+    return null;
+  };
+  const out = new Set<string>();
+  for (const change of changes) {
+    const content = change.before ?? change.after;
+    if (!content) continue;
+    try {
+      const parsed = parseSource(change.path, content);
+      for (const ref of parsed.imports) {
+        if (!ref.specifier.startsWith(".") && !ref.specifier.startsWith("@/")) continue;
+        const resolved = resolveSpecifier(ref.specifier, change.path);
+        if (resolved) out.add(resolved);
+      }
+    } catch {
+      // A file that cannot be parsed contributes no imports; the rest still runs.
+    }
+  }
+  return [...out];
 }
 
 /** Runs the gate on a pull request and posts the verdict as a check run. */
