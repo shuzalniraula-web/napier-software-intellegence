@@ -12,6 +12,8 @@ import {
   GitPullRequest,
   Layers3,
   LoaderCircle,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings2,
   ShieldCheck,
   UsersRound,
@@ -105,6 +107,14 @@ function TeamWorkspaceDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<WorkspaceTab>("graph");
+  // The workspace rail collapses with one click so the dashboard owns the
+  // screen. The choice is remembered between visits.
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => typeof window === "undefined" || window.localStorage.getItem("nykst-workspace-sidebar") !== "closed",
+  );
+  useEffect(() => {
+    window.localStorage.setItem("nykst-workspace-sidebar", sidebarOpen ? "open" : "closed");
+  }, [sidebarOpen]);
   const [perspectiveId, setPerspectiveId] = useState<TeamPerspectiveId>("cto");
   const [sharedMode, setSharedMode] = useState(false);
   const [sharedDetail, setSharedDetail] = useState<SharedRepositoryDetail | null>(null);
@@ -260,7 +270,9 @@ function TeamWorkspaceDashboardPage() {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <div className="flex min-h-screen flex-col md:flex-row">
-        <aside className="flex shrink-0 flex-col border-b border-border bg-card/50 md:min-h-screen md:w-[288px] md:border-b-0 md:border-r">
+        <aside
+          className={`${sidebarOpen ? "flex" : "hidden"} shrink-0 flex-col border-b border-border bg-card/50 md:min-h-screen md:w-[288px] md:border-b-0 md:border-r`}
+        >
           <div className="flex items-center justify-between gap-3 px-4 py-4 md:px-5">
             <div className="min-w-0">
               <Link
@@ -371,6 +383,19 @@ function TeamWorkspaceDashboardPage() {
         <div className="min-w-0 flex-1">
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen((open) => !open)}
+                aria-label={sidebarOpen ? "Hide workspace sidebar" : "Show workspace sidebar"}
+                title={sidebarOpen ? "Hide workspace sidebar" : "Show workspace sidebar"}
+                className="border-border bg-card hover:border-primary/40 grid size-9 shrink-0 place-items-center rounded-xl border transition-colors"
+              >
+                {sidebarOpen ? (
+                  <PanelLeftClose className="text-muted-foreground size-4" />
+                ) : (
+                  <PanelLeftOpen className="text-primary size-4" />
+                )}
+              </button>
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                 <ActiveIcon className="size-4" />
               </span>
