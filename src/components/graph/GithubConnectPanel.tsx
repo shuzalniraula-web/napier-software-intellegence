@@ -22,10 +22,18 @@ type Props = {
   onConnect: () => void;
   /** compact: no outer box, no team pitch — just the connection itself */
   compact?: boolean;
+  /** bare: one inline row, no box, no secondary button */
+  bare?: boolean;
 };
 const PERSONAL = "__personal__";
 
-export function GithubConnectPanel({ connected, checking = false, onConnect, compact = false }: Props) {
+export function GithubConnectPanel({
+  connected,
+  checking = false,
+  onConnect,
+  compact = false,
+  bare = false,
+}: Props) {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [repositories, setRepositories] = useState<Repository[]>([]);
   const [allRepositories, setAllRepositories] = useState<Repository[]>([]);
@@ -180,28 +188,26 @@ export function GithubConnectPanel({ connected, checking = false, onConnect, com
 
   if (!connected && checking)
     return (
-      <p className="text-muted-foreground mt-6 text-xs">Checking your GitHub connection…</p>
+      <p className="text-muted-foreground text-xs">Checking your GitHub connection…</p>
     );
 
   if (!connected)
     return (
-      <div className="mt-6 space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={onConnect}
-            className="bg-primary text-primary-foreground hover:bg-primary-glow rounded-xl px-5 py-3 text-sm font-semibold"
+            className="bg-primary text-primary-foreground hover:bg-primary-glow rounded-lg px-4 py-2 text-xs font-semibold"
           >
-            Connect GitHub
+            Connect GitHub →
           </button>
           <Link
             to="/team"
             search={{ workspaceId: undefined }}
-            className="border-border bg-card hover:bg-surface-2 rounded-xl border px-5 py-3 text-sm font-semibold transition-colors"
+            className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-4"
           >
-            Set up a Team Workspace
+            Or set up a Team Workspace
           </Link>
         </div>
-      </div>
     );
 
   return (
@@ -216,12 +222,14 @@ export function GithubConnectPanel({ connected, checking = false, onConnect, com
       )}
       <div
         className={
-          compact
-            ? "space-y-2"
-            : "mt-6 space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4"
+          bare
+            ? "flex flex-wrap items-center gap-2"
+            : compact
+              ? "space-y-2"
+              : "mt-6 space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4"
         }
       >
-        <p className="text-sm font-medium text-primary">GitHub connected</p>
+        <span className="text-primary text-[11px] font-medium">GitHub ready</span>
         <p className="text-muted-foreground text-xs">
           {perRepository
             ? "Nykst reads only the repositories you grant it, and never writes to them."
