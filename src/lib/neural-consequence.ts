@@ -9,6 +9,7 @@
  */
 
 import { outcomeBreak, type LedgerEntry } from "@/lib/consequence-ledger";
+import { calibrate, type Calibration } from "@/lib/consequence-calibration";
 import type { CalibratedArea } from "@/lib/calibrated-risk";
 
 export type ConsequenceKind =
@@ -42,6 +43,12 @@ export type ConsequenceLesson = {
   firstAt: string;
   lastAt: string;
   evidenceRefs: string[];
+  /**
+   * The gate's measured track record on this exact group of changes, with a
+   * Wilson interval on the break rate. This is what turns the ledger from a
+   * set of stories into a calibrated predictor.
+   */
+  calibration: Calibration;
 };
 
 type LessonInput = {
@@ -57,6 +64,12 @@ type LessonInput = {
   firstAt: string;
   lastAt: string;
   evidenceRefs: string[];
+  /**
+   * The gate's measured track record on this exact group of changes, with a
+   * Wilson interval on the break rate. This is what turns the ledger from a
+   * set of stories into a calibrated predictor.
+   */
+  calibration: Calibration;
 };
 
 function clamp(value: number, low: number, high: number) {
@@ -193,6 +206,7 @@ export function lessonFromStats(input: LessonInput, now = Date.now()): Consequen
     firstAt: input.firstAt,
     lastAt: input.lastAt,
     evidenceRefs: input.evidenceRefs.slice(0, 8),
+    calibration: input.calibration,
   };
 }
 
@@ -222,10 +236,17 @@ export function buildConsequenceLessons(
     const repository = key.slice(0, separator);
     const pathValue = key.slice(separator + 1);
     const path = pathValue === "*" ? null : pathValue;
+    // The gate's own track record on exactly this group of changes: verified
+    // against the real outcomes, with an honest interval and a Brier score.
+    const calibration = calibrate(group);
     const resolved = group.filter((entry) => outcomeBreak(entry.outcome) !== null);
     const breaks = resolved.filter((entry) => outcomeBreak(entry.outcome) === true);
-    const risky = (entry: LedgerEntry) =>
-      entry.prediction.verdict === "risk" || entry.prediction.verdict === "breaking";
+    // "Did the guard flag this change?" — the gate's verdict vocabulary, with
+    // the older safe/risk/breaking spellings still honoured.
+    const risky = (entry: LedgerEntry) => {
+      const verdict = entry.prediction.verdict;
+      return verdict === "block" || verdict === "risk" || verdict === "breaking";
+    };
     const refs = new Set<string>();
     for (const entry of group) {
       if (entry.prediction.ref) refs.add(entry.prediction.ref);
@@ -249,6 +270,7 @@ export function buildConsequenceLessons(
         firstAt: times[0] ?? new Date(now).toISOString(),
         lastAt: times[times.length - 1] ?? new Date(now).toISOString(),
         evidenceRefs: [...refs],
+        calibration,
       },
       now,
     );
@@ -387,8 +409,45 @@ export function forecastFromArea(
   return forecastConsequence([lesson], area.repository, area.path ?? "");
 }
 
+/** Lessons persisted before calibration existed carry no calibration block. */
+function emptyCalibration(): Calibration {
+  return {
+    resolved: 0,
+    breaks: 0,
+    accuracy: null,
+    precision: null,
+    recall: null,
+    brier: null,
+    gateRightPercent: null,
+    misses: 0,
+    falseAlarms: 0,
+    breakRate: null,
+    attribution: { exact: 0, causal: 0, repository: 0 },
+  };
+}
+
 export function consequenceSummary(lessons: ConsequenceLesson[]) {
   const usable = lessons.filter((lesson) => lesson.kind !== "unproven");
+  const calibrationOf = (lesson: ConsequenceLesson) => lesson.calibration ?? emptyCalibration();
+  // The company-level calibration: every resolved observation, weighted once
+  // per lesson it belongs to, is the honest denominator.
+  const resolvedTotal = lessons.reduce((sum, lesson) => sum + calibrationOf(lesson).resolved, 0);
+  const correct = lessons.reduce((sum, lesson) => {
+    const calibration = calibrationOf(lesson);
+    if (calibration.accuracy === null || !calibration.resolved) return sum;
+    return sum + Math.round(calibration.accuracy * calibration.resolved);
+  }, 0);
+  const flaggedTotal = lessons.reduce((sum, lesson) => {
+    const calibration = calibrationOf(lesson);
+    if (!calibration.resolved || calibration.gateRightPercent === null) return sum;
+    const flagged = calibration.falseAlarms + Math.round((calibration.recall ?? 0) * calibration.breaks);
+    return sum + flagged;
+  }, 0);
+  const flaggedCorrect = lessons.reduce((sum, lesson) => {
+    const calibration = calibrationOf(lesson);
+    if (!calibration.resolved || calibration.gateRightPercent === null) return sum;
+    return sum + Math.round((calibration.recall ?? 0) * calibration.breaks);
+  }, 0);
   return {
     lessons: lessons.length,
     learned: usable.length,
@@ -401,5 +460,12 @@ export function consequenceSummary(lessons: ConsequenceLesson[]) {
       : 0,
     reviewsExplained: lessons.reduce((sum, lesson) => sum + lesson.reviews, 0),
     outcomesExplained: lessons.reduce((sum, lesson) => sum + lesson.resolved, 0),
+    /** the gate's measurable track record across the whole company */
+    calibration: {
+      resolved: resolvedTotal,
+      accuracy: resolvedTotal ? correct / resolvedTotal : null,
+      gateRightPercent: flaggedTotal ? Math.round((flaggedCorrect / flaggedTotal) * 100) : null,
+      flagged: flaggedTotal,
+    },
   };
 }

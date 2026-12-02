@@ -16,7 +16,18 @@ const KIND_LABEL: Record<ConsequenceLesson["kind"], string> = {
   unproven: "Learning",
 };
 
-/** Titles are deterministic per kind, so the client renders them itself. */
+/** "Changes here break 31% ±3 of the time. Our guard was right 83% (n=6)." */
+function calibrationLine(lesson: ConsequenceLesson) {
+  const calibration = lesson.calibration;
+  if (!calibration?.resolved) return null;
+  const rate = calibration.breakRate
+    ? `${Math.round(calibration.breakRate.center * 100)}% ±${Math.round((calibration.breakRate.high - calibration.breakRate.low) * 50)}`
+    : "—";
+  const flagged = calibration.falseAlarms + Math.round((calibration.recall ?? 0) * calibration.breaks);
+  const right =
+    calibration.gateRightPercent === null ? "—" : `${calibration.gateRightPercent}% (n=${flagged})`;
+  return `Changes here break ${rate} of the time. Our guard was right ${right}.`;
+}
 const KIND_TITLE: Record<ConsequenceLesson["kind"], string> = {
   "protected-path": "Treat this path as protected",
   "blind-spot": "Our guard was too confident here",
@@ -71,6 +82,9 @@ export function ConsequencePanel({ lesson, industry, className }: Props) {
         <span className="text-xs text-foreground">{KIND_TITLE[lesson.kind] ?? lesson.title}</span>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">{lesson.lesson}</p>
+      {calibrationLine(lesson) && (
+        <p className="text-xs leading-relaxed text-foreground">{calibrationLine(lesson)}</p>
+      )}
       {!unproven && (
         <div className="space-y-1">
           <div className="h-1 overflow-hidden rounded-full bg-background">

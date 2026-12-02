@@ -162,10 +162,10 @@ describe("consequence lessons", () => {
 describe("consequence forecast", () => {
   const lessons = buildConsequenceLessons(
     [
-      entry("risk", true, "src/checkout/retry.ts"),
-      entry("risk", true, "src/checkout/retry.ts"),
-      entry("breaking", true, "src/checkout/retry.ts"),
-      entry("risk", false, "src/checkout/retry.ts"),
+      entry("block", true, "src/checkout/retry.ts"),
+      entry("block", true, "src/checkout/retry.ts"),
+      entry("clear", false, "src/checkout/retry.ts"),
+      entry("clear", true, "src/checkout/retry.ts"),
     ],
     NOW,
   );
@@ -258,5 +258,9 @@ describe("consequence forecast", () => {
     expect(summary.protectedPaths).toBe(1);
     expect(summary.outcomesExplained).toBe(4);
     expect(summary.averageConfidence).toBeGreaterThan(0);
+    // The gate's measurable track record travels with the summary.
+    expect(summary.calibration.resolved).toBe(4);
+    expect(summary.calibration.accuracy).toBe(0.75);
+    expect(summary.calibration.gateRightPercent).toBe(100);
   });
 });

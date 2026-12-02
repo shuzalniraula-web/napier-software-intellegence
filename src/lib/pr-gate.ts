@@ -13,6 +13,7 @@ import {
   type GateVerdict,
 } from "@/lib/blast-radius";
 import { typeImpactOf, type TypeImpactReport } from "@/lib/type-impact";
+import { shapeFromVerdict } from "@/lib/consequence-calibration";
 import { loadParser, parseSource } from "@/lib/analysis/parse";
 import { githubContent } from "@/lib/integrations/github";
 import { consequenceForecast } from "@/lib/consequence-memory.server";
@@ -477,6 +478,29 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
             ref: event.headSha,
             verdict: report.verdict,
             source: "pr-gate",
+            // The calibrated-predictor instrumentation: what the gate claimed,
+            // in the shape the calibration reads back out.
+            ...(() => {
+              const shape = shapeFromVerdict({
+                verdict: report.verdict,
+                blastLevel: report.impact.level,
+                breaks: report.breaks.length,
+                certain: report.breaks.filter((item) => item.certainty === "certain").length,
+                evidenced: report.breaks.filter((item) => item.certainty === "evidenced").length,
+                possible: report.breaks.filter((item) => item.certainty === "possible").length,
+                typed: report.breaks.filter((item) => item.certainty === "type-only").length,
+              });
+              return {
+                predictedBreak: shape.predictedBreak,
+                confidence: shape.confidence,
+                blastLevel: shape.blastLevel,
+                breaks: shape.breaks,
+                certain: shape.certain,
+                evidenced: shape.evidenced,
+                possible: shape.possible,
+                typed: shape.typed,
+              };
+            })(),
           },
           path: "/api/webhooks/github",
           created_at: new Date().toISOString(),
