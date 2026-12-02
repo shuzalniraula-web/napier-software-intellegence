@@ -241,10 +241,22 @@ async function deepTypeCheck(input: {
     contextFiles,
     ...(compilerOptions ? { compilerOptions } : {}),
     budgetMs: 9_000,
+    diagnostics: {
+      aliasMap: compilerOptions?.paths ? "loaded" : "missing",
+      strictness: compilerOptions
+        ? Object.keys(compilerOptions).length > 1
+          ? "loaded"
+          : "default"
+        : "default",
+    },
   });
 }
 
 /** Deep type-check evidence escalates the verdict and lands on the check run. */
+function typecheckReason(deep: TypeImpactReport) {
+  const runWith = deep.runWith ?? {};
+  return `Type check ran with alias map ${runWith["aliasMap"] ?? "unknown"}, strictness ${runWith["strictness"] ?? "unknown"}, ${deep.compared.changes} change(s) against ${deep.compared.contextFiles} dependent(s).`;
+}
 function escalateWithTypecheck(report: BlastReport, deep: TypeImpactReport): BlastReport {
   let verdict: GateVerdict = report.verdict;
   if (deep.introduced.length) verdict = "block";
@@ -254,6 +266,7 @@ function escalateWithTypecheck(report: BlastReport, deep: TypeImpactReport): Bla
   )
     verdict = "warn";
   const reasons = [...report.reasons];
+  reasons.push(`NOTE · ${typecheckReason(deep)}`);
   for (const item of deep.introduced.slice(0, 6))
     reasons.push(
       `BLOCK · ${item.path}:${item.line} no longer compiles: ${item.message} (type check)`,

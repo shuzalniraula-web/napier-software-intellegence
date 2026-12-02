@@ -95,6 +95,8 @@ export interface TypeImpactInput {
   compilerOptions?: Record<string, unknown>;
   /** stop after this many milliseconds and report honestly what was skipped */
   budgetMs?: number;
+  /** returned verbatim so the caller can see what the check actually ran with */
+  diagnostics?: Record<string, string>;
 }
 
 export interface TypeBreakage {
@@ -114,6 +116,7 @@ export interface TypeImpactReport {
   signatureChanges: Array<{ path: string; export: string; before: string; after: string | null }>;
   completed: boolean;
   limitations: string[];
+  runWith: Record<string, string>;
 }
 
 const MAX_FILE_BYTES = 250_000;
@@ -254,6 +257,7 @@ export async function typeImpactOf(input: TypeImpactInput): Promise<TypeImpactRe
       introduced: [],
       changedFileErrors: [],
       signatureChanges: [],
+      runWith: input.diagnostics ?? {},
       completed: true,
       limitations: ["No after contents were provided, so nothing could be compared."],
     };
@@ -339,6 +343,7 @@ export async function typeImpactOf(input: TypeImpactInput): Promise<TypeImpactRe
     changedFileErrors: changedFileErrors.slice(0, 20),
     signatureChanges: signatureChanges.slice(0, 20),
     completed: introduced.length < 30,
+    runWith: input.diagnostics ?? {},
     limitations,
   };
 }
