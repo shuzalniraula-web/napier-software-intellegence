@@ -140,7 +140,7 @@ export function NykstBoard({
       className={cn(
         "flex flex-col overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-xl",
         columns
-          ? "border-primary/25 bg-[#0c1f17]/95 max-h-[76vh] w-[min(760px,calc(100vw-2.5rem))]"
+          ? "border-primary/25 bg-[#e8f4ec] max-h-[70vh] w-[min(760px,calc(100vw-2.5rem))]"
           : "border-border bg-card/95",
         standalone
           ? "mx-auto h-full w-full max-w-xl"
@@ -173,18 +173,18 @@ export function NykstBoard({
       {/* Two columns: what works for one person, and what only a team gets.
           A row opens what is inside it, so the board stays a list until you ask. */}
       {columns ? (
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-[#e8f4ec] p-4">
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-[#e8f4ec] p-3">
           {(
             [
               { name: "Everything", items: FEATURES },
               { name: "Team", items: TEAM_FEATURES },
             ] as const
           ).map((row) => (
-            <section key={row.name}>
-              <p className="mb-3 text-[10px] font-semibold tracking-[0.18em] text-[#0d5c3c] uppercase">
+            <section key={row.name} className="mb-2">
+              <p className="mb-2 text-[9px] font-semibold tracking-[0.18em] text-[#0d5c3c] uppercase">
                 {row.name}
               </p>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3 w-full" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)' }}>
                 {row.items.map((feature) => {
                   const Icon = feature.icon;
                   return (
@@ -195,7 +195,7 @@ export function NykstBoard({
                         onClose?.();
                         void navigate({ to: feature.to as never });
                       }}
-                      className="group flex flex-col items-center gap-3 rounded-xl border border-[#c6e2d1]! bg-white px-4 py-5 text-center transition-all duration-200 hover:border-[#19a765] hover:shadow-xl hover:-translate-y-1 hover:bg-white aspect-square"
+                      className="group flex flex-col items-center gap-2 rounded-xl border border-[#c6e2d1]! bg-white px-3 py-4 text-center transition-all duration-200 hover:border-[#19a765] hover:shadow-xl hover:-translate-y-1 hover:bg-white min-h-[160px]"
                     >
                       <Icon className="size-5.5 shrink-0 text-[#0f8b58]" strokeWidth={1.5} />
                       <span className="text-sm leading-tight font-medium text-[#0c2b1e] text-center">
