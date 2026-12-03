@@ -1,4 +1,5 @@
 import { githubAppConfigured, installationToken } from "@/lib/github-app-auth";
+import { buildGuardComment, COMMENT_MARKER } from "@/lib/pr-gate-comment";
 import {
   checkForReport,
   postCheckRun,
@@ -376,6 +377,56 @@ async function importsOfChanges(changes: BlastChange[]) {
   return [...out];
 }
 
+
+/**
+ * The value, delivered where the person already is: in the pull request itself.
+ * A reviewer never has to open Nykst to learn what this change will break —
+ * the evidence is a comment on the diff they are already reading. One comment
+ * per pull request is updated in place, so it never becomes noise.
+ */
+async function postPullRequestComment(
+  token: string,
+  owner: string,
+  repo: string,
+  pullNumber: number,
+  body: string,
+) {
+  const headers = {
+    Accept: "application/vnd.github+json",
+    Authorization: `Bearer ${token}`,
+    "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": "nykst-software-intelligence",
+  };
+  const existing = await fetch(
+    `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${pullNumber}/comments?per_page=100`,
+    { headers },
+  ).then((response) =>
+    response.ok
+      ? (response.json() as Promise<Array<{ id: number; body?: string }>>)
+      : ([] as Array<{ id: number; body?: string }>),
+  );
+  const prior = existing.find((comment) => (comment.body ?? "").includes(COMMENT_MARKER));
+
+  if (prior)
+    await fetch(
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/comments/${prior.id}`,
+      {
+        method: "PATCH",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ body }),
+      },
+    ).catch(() => undefined);
+  else
+    await fetch(
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${pullNumber}/comments`,
+      {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ body }),
+      },
+    ).catch(() => undefined);
+}
+
 /** Runs the gate on a pull request and posts the verdict as a check run. */
 export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolean }> {
   if (!githubAppConfigured()) return { skipped: true };
@@ -454,6 +505,34 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
         }
       : null,
   });
+
+  // The verdict also lands on the pull request itself, where the reviewer
+  // already is, so nobody has to come to Nykst to get the value.
+  try {
+    await postPullRequestComment(
+      token.token,
+      owner,
+      repo,
+      event.pullNumber,
+      buildGuardComment({
+        verdict: report.verdict,
+        reasons: report.reasons,
+        breaks: report.breaks,
+        impact: { tests: report.impact.tests },
+        consequence: consequence?.lesson
+          ? {
+              headline: consequence.headline,
+              lesson: consequence.lesson.lesson,
+              breaks: consequence.lesson.breaks,
+              resolved: consequence.lesson.resolved,
+              confidence: consequence.lesson.confidence,
+            }
+          : null,
+      }),
+    );
+  } catch (error) {
+    console.error("[pr-gate] comment failed", error instanceof Error ? error.message : error);
+  }
 
   // The check itself is a prediction on this exact commit; CI on the same sha
   // resolves it in the consequence ledger.
