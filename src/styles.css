@@ -346,17 +346,29 @@
    dark body otherwise shows through anywhere the header is transparent —
    a black band across the top of a white page. */
 body:has(.nykst-landing) {
-  background-color: #fbfcfa;
+  background-color: #f4f6f3;
   color-scheme: light;
 }
 
+/* The header band is a greenish white, one step below the ground, so it
+   separates from the hero by light rather than by a line. */
+body:has(.nykst-landing) header {
+  background-color: var(--landing-header);
+}
+
 .nykst-landing {
-  /* A good white: pure enough to read as white, one step off the glare.
-     Ink is near-black, not full black, so long copy stays comfortable. */
-  --background: #fbfcfa;
+  /*
+   * Premium white, the way it is done well: the ground is never white. It is a
+   * soft off-white with a green cast, the header sits one step deeper so it
+   * separates without a border, and pure white is reserved for what is raised
+   * above the ground. Nothing glares, and the white that does appear reads as
+   * light rather than as a blank page.
+   */
+  --background: #f4f6f3;
   --foreground: #101613;
   --card: #ffffff;
   --card-foreground: #101613;
+  --landing-header: #edf2ed;
   --surface: #f2f7f3;
   --surface-2: #e9f2ec;
   --primary: #14a05c;
