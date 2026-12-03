@@ -77,6 +77,8 @@ function GraphPage() {
   const [phase2, setPhase2] = useState<Phase2Snapshot | null>(null);
   const [demoMode, setDemoMode] = useState(false);
   const [snapshotLoading, setSnapshotLoading] = useState(true);
+  // A wait longer than eight seconds is not a load, it is a dead end.
+  const [mainLoadingSlow, setMainLoadingSlow] = useState(false);
   const [beforeYouActOpen, setBeforeYouActOpen] = useState(false);
   const [aiToolsOpen, setAiToolsOpen] = useState(false);
   const [connectorsOpen, setConnectorsOpen] = useState(false);
@@ -159,6 +161,10 @@ function GraphPage() {
 
     let active = true;
     setSnapshotLoading(true);
+    setMainLoadingSlow(false);
+    const slowTimer = window.setTimeout(() => {
+      if (active) setMainLoadingSlow(true);
+    }, 8_000);
     const stored = localStorage.getItem("nykst.org");
     const p = localStorage.getItem("nykst.provider");
     if (stored) setOrgSlug(stored);
@@ -186,6 +192,7 @@ function GraphPage() {
 
     return () => {
       active = false;
+      window.clearTimeout(slowTimer);
     };
   }, []);
 
@@ -204,6 +211,7 @@ function GraphPage() {
       .catch(() => active && setTeams([]));
     return () => {
       active = false;
+      window.clearTimeout(slowTimer);
     };
   }, [snapshot?.repository_full_name, demoMode]);
 
@@ -221,6 +229,7 @@ function GraphPage() {
       .catch(() => active && setPhase2(null));
     return () => {
       active = false;
+      window.clearTimeout(slowTimer);
     };
   }, [teams, demoMode]);
 
@@ -462,13 +471,31 @@ function GraphPage() {
 
   // Never paint the fallback demo graph while a real repository is loading —
   // that flash reads as a watermark and destroys trust on first connect.
+  // Never paint the fallback demo graph while a real repository is loading —
+  // that flash reads as a watermark and destroys trust on first connect. A wait
+  // must have an end: after eight seconds the screen says what is happening and
+  // offers the next step instead of spinning forever.
   if (!demoMode && snapshotLoading)
     return (
-      <main className="graph-shell bg-background flex min-h-screen flex-col items-center justify-center gap-3">
-        <span className="bg-primary animate-halo size-2 rounded-full" />
-        <p className="text-muted-foreground font-mono text-[10px] tracking-normal">
-          Opening your system…
+      <main className="graph-shell bg-background flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
+        {mainLoadingSlow ? null : <span className="bg-primary size-2 rounded-full" />}
+        <p className="text-muted-foreground font-mono text-[11px]">
+          {mainLoadingSlow ? "Still reading your repository…" : "Opening your system…"}
         </p>
+        {mainLoadingSlow && (
+          <p className="text-muted-foreground/70 max-w-sm text-[11px] leading-relaxed">
+            A large repository takes a moment, and a connection can still be pending. You can start
+            on the{" "}
+            <a href="/" className="text-primary underline underline-offset-4">
+              dashboard
+            </a>{" "}
+            or look at a{" "}
+            <a href="/graph?demo=1" className="text-primary underline underline-offset-4">
+              demo company
+            </a>{" "}
+            while you wait.
+          </p>
+        )}
       </main>
     );
 

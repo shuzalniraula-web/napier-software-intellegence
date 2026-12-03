@@ -80,36 +80,45 @@ function InfoBadge({
 }) {
   return (
     <g transform={`translate(${x}, ${y})`} onClick={onClick} className="cursor-pointer group">
+      {/* A node is a card, not a pill: one hairline, a flat fill, and a colour
+          bar on the left edge that carries its kind. Hierarchy comes from the
+          bar and the type, not from a glowing outline. */}
       <rect
-        x={-58}
-        y={-12}
-        width={116}
-        height={24}
-        rx={12}
-        fill="var(--surface-2)"
-        fillOpacity={0.96}
-        stroke={color}
-        strokeOpacity={0.8}
+        x={-78}
+        y={-14}
+        width={156}
+        height={28}
+        rx={5}
+        fill="var(--card)"
+        fillOpacity={0.94}
+        stroke="var(--border)"
         strokeWidth={1}
-        className="transition-all group-hover:scale-105"
+        className="transition-colors group-hover:[stroke:var(--input)]"
       />
-      <circle cx={-42} cy={0} r={7} fill={color} fillOpacity={0.18} stroke={color} strokeWidth={1} />
+      <rect x={-78} y={-14} width={2.5} height={28} fill={color} fillOpacity={0.85} />
+      <circle cx={-62} cy={0} r={3} fill={color} fillOpacity={0.5} />
       <text
-        x={-42}
-        y={3.5}
-        textAnchor="middle"
-        className="fill-primary text-[10px] font-serif font-bold italic"
-      >
-        i
-      </text>
-      <text
-        x={7}
-        y={3.5}
-        textAnchor="middle"
-        className="fill-foreground text-[9px] font-mono font-semibold tracking-wide"
+        x={-52}
+        y={3}
+        textAnchor="start"
+        className="fill-foreground text-[10px] font-mono"
       >
         {label}
       </text>
+      <g
+        className="pointer-events-none opacity-0 transition-opacity group-hover:opacity-100"
+        transform="translate(66, 0)"
+      >
+        <rect x={-9} y={-9} width={18} height={18} rx={4} fill="var(--surface-2)" />
+        <text
+          x={0}
+          y={3}
+          textAnchor="middle"
+          className="fill-muted-foreground text-[9px] font-mono"
+        >
+          i
+        </text>
+      </g>
     </g>
   );
 }
@@ -195,9 +204,9 @@ export function GraphCanvas({
               y1={cy}
               x2={mounted ? p.x : cx}
               y2={mounted ? p.y : cy}
-              stroke={active ? kindColor[childKind] : "var(--border)"}
-              strokeWidth={active ? 2 : 1}
-              strokeOpacity={active ? 0.9 : 0.4}
+              stroke={active ? kindColor[childKind] : "var(--input)"}
+              strokeWidth={active ? 1.5 : 1}
+              strokeOpacity={active ? 0.7 : 0.45}
               className="transition-all duration-300"
             />
           );
@@ -209,18 +218,20 @@ export function GraphCanvas({
             cx={cx}
             cy={cy}
             r={84}
-            fill="var(--surface)"
+            fill="var(--card)"
             stroke={kindColor[center.kind]}
-            strokeWidth={2}
+            strokeWidth={1.5}
+            strokeOpacity={0.8}
           />
+          {/* One hairline halo marks the root of the view. A dashed ring read
+              as decoration; a faint solid ring reads as a boundary. */}
           <circle
             cx={cx}
             cy={cy}
             r={100}
             fill="none"
-            stroke={kindColor[center.kind]}
-            strokeOpacity={0.3}
-            strokeDasharray="3 8"
+            stroke="var(--border)"
+            strokeWidth={1}
           />
           <text
             x={cx}

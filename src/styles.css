@@ -57,63 +57,63 @@
   --radius: 0.625rem;
 
   /*
-   * Nykst palette. Green is the identity — a signal, not a fill.
-   * Depth comes from three dark neutrals with a green cast, so surfaces
-   * separate without borders shouting, and the accent is reserved for
-   * states that mean something: active, selected, done.
+   * Luxury is depth, not brightness. The base is a near-black with a green
+   * cast; each surface is a few percent of luminance above the last, so layers
+   * separate by depth rather than by borders. The accent is dimmed and used
+   * sparingly — one live element per view — so it keeps its meaning.
    */
-  --background: #080d0c;
-  --foreground: #f0f4f1;
+  --background: #05080a;
+  --foreground: #e6ece9;
 
-  --surface: #101714;
-  --surface-2: #151d1a;
+  --surface: #0a110e;
+  --surface-2: #0e1613;
 
-  --card: #151d1a;
-  --card-foreground: #f0f4f1;
-  --popover: #1b2521;
-  --popover-foreground: #f0f4f1;
+  --card: #0d1512;
+  --card-foreground: #e6ece9;
+  --popover: #121b17;
+  --popover-foreground: #e6ece9;
 
-  /* Identity. Used for active state, primary action and success. */
-  --primary: #19d58b;
-  --primary-foreground: #04140d;
-  --primary-hover: #15bd7a;
+  /* Identity. Dimmed: it marks state, it does not light the room. */
+  --primary: #17b47a;
+  --primary-foreground: #03110b;
+  --primary-hover: #14996a;
 
   /* Data flow and selected technical highlights. */
-  --data: #19bde0;
+  --data: #1596b0;
 
   /* Semantic roles: one signal per meaning, so the interface reads at a glance. */
-  --positive: #19d58b;
-  --attention: #d9a13a;
-  --break: #e5484d;
+  --positive: #17b47a;
+  --attention: #b9862c;
+  --break: #c94444;
 
-  --secondary: #1b2521;
-  --secondary-foreground: #d5ded8;
+  --secondary: #121b17;
+  --secondary-foreground: #c3cdc6;
 
-  --muted: #151d1a;
-  --muted-foreground: #a8b5ae;
+  --muted: #0e1613;
+  --muted-foreground: #7e8c84;
 
-  --destructive: #e5484d;
-  --destructive-foreground: #f0f4f1;
+  --destructive: #c94444;
+  --destructive-foreground: #e6ece9;
 
   /*
-   * Borders and grid are deliberately close to the background. Structure is
-   * drawn with hairline rules and spacing, not with contrast.
+   * Borders and grid sit close to the background on purpose. Structure is
+   * drawn with luminance and spacing; the hairline only confirms an edge.
    */
-  --border: #1d2622;
-  --input: #232e29;
-  --ring: #19d58b;
-  --grid: #141c19;
+  --border: #18211d;
+  --input: #1e2823;
+  --ring: #17b47a;
+  --grid: #0d1411;
 
   /* Node roles in the graph: a measured sequence, not a rainbow. */
-  --node-domain: #19d58b;
-  --node-capability: #19bde0;
-  --node-service: #4fb3a5;
-  --node-module: #8aa39b;
-  --node-file: #6d7d76;
+  --node-domain: #17b47a;
+  --node-capability: #1596b0;
+  --node-service: #2f7d70;
+  --node-module: #5c6b64;
+  --node-file: #4a564f;
 
   /* Shadows exist to lift a layer, never to make a card glow. */
-  --shadow-panel: 0 12px 32px -16px rgb(0 0 0 / 0.7);
-  --shadow-popover: 0 16px 40px -20px rgb(0 0 0 / 0.75);
+  --shadow-panel: 0 10px 28px -18px rgb(0 0 0 / 0.9);
+  --shadow-popover: 0 14px 36px -22px rgb(0 0 0 / 0.92);
 }
 
 @layer base {
