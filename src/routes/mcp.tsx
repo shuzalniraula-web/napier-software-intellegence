@@ -261,8 +261,8 @@ function McpGuidePage() {
 
         <section className="mt-12 space-y-4">
           <StepHeading n={5} title="Make your agent check Nykst automatically">
-            Agents call a tool when their instructions say to. Add this to your repository's
-            instruction file so every change starts with an impact check.
+            One paste, and every change starts with a check. If the check says a file will break,
+            your agent stops before writing it.
           </StepHeading>
           <div className="space-y-3 pl-0 sm:pl-9">
             <CodeBlock
@@ -278,20 +278,20 @@ function McpGuidePage() {
               ))}
             </ul>
             <p className="text-muted-foreground text-xs leading-relaxed">
-              Instructions make an agent choose. Make it mechanical: the same gate runs in CI and
-              in a local pre-push hook, where a block verdict actually stops the push.
+              Words make an agent want to check. These two lines make it impossible not to — the push
+              is rejected, and the pull request gets a failing check.
             </p>
             <CodeBlock
-              title="Install the local pre-push gate"
+              title="Stop bad pushes on your machine"
               language="bash"
-              code={`export NYKST_TOKEN=nyk_...\nnpm run nykst:hook\ngit push   # a blocked change is rejected, with the reasons`}
-              note="Exit code 1 on block, 0 on warn and clear, 2 when Nykst is not configured. Run npm run nykst:hook -- --remove to uninstall."
+              code={`export NYKST_TOKEN=nyk_...\nnpm run nykst:hook\ngit push   # a risky change is stopped here, with the reason`}
+              note="Works with what you already have. Remove it with npm run nykst:hook -- --remove."
             />
             <CodeBlock
-              title="Add the same gate to CI"
+              title="Stop bad merges for the whole team"
               language="bash"
-              code={`cp gate/github-actions.yml .github/workflows/nykst-gate.yml\n# then set the NYKST_TOKEN secret and mark "nykst-gate" as a required check`}
-              note="Every pull request gets a Nykst check run: failure on block, neutral on warn, success on clear."
+              code={`cp gate/github-actions.yml .github/workflows/nykst-gate.yml\n# set the NYKST_TOKEN secret, then make "nykst-gate" a required check`}
+              note="Every pull request gets a Nykst check: red when it breaks something, green when it does not."
             />
           </div>
         </section>

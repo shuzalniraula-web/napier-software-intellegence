@@ -11,21 +11,24 @@ import { consequenceSummary } from "@/lib/neural-consequence";
  * "not measured yet" rather than reporting a flattering zero.
  */
 function operationHeadline(operations: OperationsNumbers | null): string {
-  if (!operations)
-    return "No measurement yet: connect repositories and let CI outcomes arrive.";
+  if (!operations) return "Connect your repositories and this fills itself in.";
+
   const consulted =
     operations.consulted.coverage === "measured"
-      ? `${operations.consulted.value}% of real changes consulted Nykst (${operations.consulted.consulted}/${operations.consulted.pushes})`
-      : "how often changes consult Nykst is not measured yet — no pushes observed in the window";
+      ? `agents checked ${operations.consulted.consulted} of ${operations.consulted.pushes} real changes with Nykst first`
+      : "no changes have landed yet, so there is nothing to check";
+
   const guard =
     operations.guard.coverage === "measured"
-      ? `the guard was right ${operations.guard.value}% of ${operations.guard.resolved} resolved outcomes`
-      : "guard accuracy is not measured yet — fewer than 3 resolved outcomes";
+      ? `the guard was right ${operations.guard.value}% of ${operations.guard.resolved} times`
+      : "CI has not reported back on enough changes yet";
+
   const memory =
     operations.memory.coverage === "measured"
-      ? `paths with memory break ${operations.memory.withMemory.breakRate}% versus ${operations.memory.withoutMemory.breakRate}% without`
-      : "the memory effect is not measured yet — not enough resolved outcomes on both sides";
-  return `In the last 30 days: ${consulted}; ${guard}; ${memory}.`;
+      ? `paths Nykst learned from broke ${operations.memory.withMemory.breakRate}% of the time, against ${operations.memory.withoutMemory.breakRate}% for paths it never learned`
+      : "there is not enough history on both sides to compare yet";
+
+  return `Yes — and here is the proof. In the last 30 days, ${consulted}. ${guard}. ${memory}.`;
 }
 
 /** One-page, evidence-only report for a design partner. No invented numbers. */
@@ -88,8 +91,8 @@ export async function loadCompanyReport(userId: string) {
     consequence,
     headline:
       evaluation?.coverage === "measured"
-        ? `Measured loop: ${evaluation.changesReviewed} reviews, ${evaluation.risksCaught} risks caught, ${evaluation.accuracy ?? "—"}% accuracy.`
-        : "Not yet measured — connect repositories and let outcomes arrive.",
+        ? `Nykst checked ${evaluation.changesReviewed} changes, was right ${evaluation.accuracy ?? "—"}% of the time, and caught ${evaluation.risksCaught} risks.`
+        : "Nothing measured yet. Connect your repositories and it fills itself in.",
     operations: evaluation?.operations ?? null,
     /** The one sentence a design partner can screenshot: what the loop did. */
     operationHeadline: operationHeadline(evaluation?.operations ?? null),

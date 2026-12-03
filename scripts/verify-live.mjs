@@ -48,7 +48,7 @@ const required = [
   "Company signal",
   "EEV evaluation",
   "Checking your GitHub connection",
-  "Company EEV report",
+  "Is Nykst working for your company?",
   "Open EEV report",
   "Service level",
   "Just a lens on the same evidence",

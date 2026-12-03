@@ -53,6 +53,7 @@ import { Route as ApiCompanyReportRouteImport } from './routes/api.company.repor
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
 import { Route as ApiInternalContextProbeRouteImport } from './routes/api.internal.context-probe'
 import { Route as ApiInternalObserveRouteImport } from './routes/api.internal.observe'
+import { Route as ApiInternalOpencodeSetupRouteImport } from './routes/api.internal.opencode-setup'
 import { Route as ApiInternalRetuneRouteImport } from './routes/api.internal.retune'
 import { Route as ApiMcpToolsRouteImport } from './routes/api.mcp.tools'
 import { Route as ApiNykstEvidenceRouteImport } from './routes/api.nykst.evidence'
@@ -341,6 +342,12 @@ const ApiInternalObserveRoute = ApiInternalObserveRouteImport.update({
   path: '/api/internal/observe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiInternalOpencodeSetupRoute =
+  ApiInternalOpencodeSetupRouteImport.update({
+    id: '/api/internal/opencode-setup',
+    path: '/api/internal/opencode-setup',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiInternalRetuneRoute = ApiInternalRetuneRouteImport.update({
   id: '/api/internal/retune',
   path: '/api/internal/retune',
@@ -769,6 +776,7 @@ export interface FileRoutesByFullPath {
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/context-probe': typeof ApiInternalContextProbeRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
+  '/api/internal/opencode-setup': typeof ApiInternalOpencodeSetupRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
@@ -879,6 +887,7 @@ export interface FileRoutesByTo {
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/context-probe': typeof ApiInternalContextProbeRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
+  '/api/internal/opencode-setup': typeof ApiInternalOpencodeSetupRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
@@ -991,6 +1000,7 @@ export interface FileRoutesById {
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/context-probe': typeof ApiInternalContextProbeRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
+  '/api/internal/opencode-setup': typeof ApiInternalOpencodeSetupRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
@@ -1104,6 +1114,7 @@ export interface FileRouteTypes {
     | '/api/integrations/connectors'
     | '/api/internal/context-probe'
     | '/api/internal/observe'
+    | '/api/internal/opencode-setup'
     | '/api/internal/retune'
     | '/api/mcp/tools'
     | '/api/nykst/evidence'
@@ -1214,6 +1225,7 @@ export interface FileRouteTypes {
     | '/api/integrations/connectors'
     | '/api/internal/context-probe'
     | '/api/internal/observe'
+    | '/api/internal/opencode-setup'
     | '/api/internal/retune'
     | '/api/mcp/tools'
     | '/api/nykst/evidence'
@@ -1325,6 +1337,7 @@ export interface FileRouteTypes {
     | '/api/integrations/connectors'
     | '/api/internal/context-probe'
     | '/api/internal/observe'
+    | '/api/internal/opencode-setup'
     | '/api/internal/retune'
     | '/api/mcp/tools'
     | '/api/nykst/evidence'
@@ -1434,6 +1447,7 @@ export interface RootRouteChildren {
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
   ApiInternalContextProbeRoute: typeof ApiInternalContextProbeRoute
   ApiInternalObserveRoute: typeof ApiInternalObserveRoute
+  ApiInternalOpencodeSetupRoute: typeof ApiInternalOpencodeSetupRoute
   ApiInternalRetuneRoute: typeof ApiInternalRetuneRoute
   ApiNykstEvidenceRoute: typeof ApiNykstEvidenceRoute
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
@@ -1776,6 +1790,13 @@ declare module '@tanstack/react-router' {
       path: '/api/internal/observe'
       fullPath: '/api/internal/observe'
       preLoaderRoute: typeof ApiInternalObserveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/internal/opencode-setup': {
+      id: '/api/internal/opencode-setup'
+      path: '/api/internal/opencode-setup'
+      fullPath: '/api/internal/opencode-setup'
+      preLoaderRoute: typeof ApiInternalOpencodeSetupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/internal/retune': {
@@ -2473,6 +2494,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,
   ApiInternalContextProbeRoute: ApiInternalContextProbeRoute,
   ApiInternalObserveRoute: ApiInternalObserveRoute,
+  ApiInternalOpencodeSetupRoute: ApiInternalOpencodeSetupRoute,
   ApiInternalRetuneRoute: ApiInternalRetuneRoute,
   ApiNykstEvidenceRoute: ApiNykstEvidenceRoute,
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,

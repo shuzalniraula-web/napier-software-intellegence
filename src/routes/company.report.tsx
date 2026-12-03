@@ -160,18 +160,18 @@ function ReportPage() {
   const copy = async () => {
     if (!report) return;
     const text = [
-      "Nykst — company EEV report",
+      "Nykst — how it is doing for your company",
       report.headline,
       `Generated ${new Date(report.generatedAt).toLocaleString()}`,
       `Workspaces: ${report.workspaces.length} · repositories: ${report.repositories}`,
       `Company guard: ${report.policy.maxRiskScore} · protected paths: ${report.policy.protectedPaths.length}`,
       report.evaluation
-        ? `Reviews ${report.evaluation.changesReviewed} · accuracy ${report.evaluation.accuracy ?? "—"}% · risks caught ${report.evaluation.risksCaught} · credits saved ${report.evaluation.creditsSaved} · median time to risk ${report.evaluation.medianTimeToRiskMs === null ? "—" : `${Math.round(report.evaluation.medianTimeToRiskMs / 1000)}s`}`
+        ? `Checked changes: ${report.evaluation.changesReviewed}. Right ${report.evaluation.accuracy ?? "—"}% of the time. Risks caught: ${report.evaluation.risksCaught}.`
         : "No evaluation data.",
       report.metrics
         ? `Signals via ${report.metrics.source} · ${report.metrics.events} events · ${report.metrics.outcomes} outcomes · ${report.metrics.breaks} breaks`
         : "No signal metrics.",
-      report.operationHeadline ?? "No operation numbers yet.",
+      report.operationHeadline ?? "Nothing measured yet.",
     ].join("\n");
     try {
       await navigator.clipboard.writeText(text);
@@ -187,7 +187,9 @@ function ReportPage() {
         <div className="flex flex-wrap items-center gap-3">
           <div>
             <p className="text-primary font-mono text-[10px] tracking-[0.2em] uppercase">Nykst</p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight">Company EEV report</h1>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+              Is Nykst working for your company?
+            </h1>
           </div>
           <div className="ml-auto flex gap-2">
             <button
@@ -195,7 +197,7 @@ function ReportPage() {
               onClick={() => void copy()}
               className="border-border bg-surface rounded-lg border px-3 py-2 text-xs"
             >
-              {copied ? "Copied" : "Copy report"}
+              {copied ? "Copied" : "Copy"}
             </button>
             <Link
               to="/company"
@@ -235,11 +237,11 @@ function ReportPage() {
 
             {report.evaluation && (
               <section className="border-border bg-card/60 rounded-2xl border p-5">
-                <h2 className="text-sm font-semibold">Measured loop</h2>
+                <h2 className="text-sm font-semibold">What it caught</h2>
                 <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-                  <span><strong className="font-mono">{report.evaluation.changesReviewed}</strong> reviews</span>
-                  <span><strong className="font-mono">{report.evaluation.accuracy === null ? "—" : `${report.evaluation.accuracy}%`}</strong> accuracy</span>
-                  <span><strong className="font-mono">{report.evaluation.risksCaught}</strong> risks caught</span>
+                  <span><strong className="font-mono">{report.evaluation.changesReviewed}</strong> checked</span>
+                  <span><strong className="font-mono">{report.evaluation.accuracy === null ? "—" : `${report.evaluation.accuracy}%`}</strong> right</span>
+                  <span><strong className="font-mono">{report.evaluation.risksCaught}</strong> caught</span>
                   <span><strong className="font-mono">{report.evaluation.creditsSaved}</strong> calls saved</span>
                 </div>
               </section>
@@ -247,104 +249,69 @@ function ReportPage() {
 
             {report.evaluation?.operations && (
               <section className="border-border bg-card/60 rounded-2xl border p-5">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="text-sm font-semibold">Operation</h2>
-                  <p className="text-muted-foreground text-[10px]">
-                    Last 30 days · measured from stored events
-                  </p>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <h2 className="text-sm font-semibold">Is Nykst working?</h2>
+                  <p className="text-muted-foreground text-[10px]">Last 30 days</p>
                 </div>
-                <p className="text-foreground/90 mt-2 text-[12px] leading-relaxed">
+                <p className="text-foreground/90 mt-2 text-[13px] leading-relaxed">
                   {report.operationHeadline}
                 </p>
 
-                <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                  <div className="border-border bg-background/40 rounded-xl border p-3">
-                    <p className="text-muted-foreground text-[10px] tracking-wide uppercase">
-                      Changes that consulted Nykst
+                <div className="mt-5 space-y-4">
+                  <div className="flex items-baseline gap-4">
+                    <p className="w-24 shrink-0 text-[11px] text-muted-foreground">
+                      Do agents check?
                     </p>
-                    <p className="mt-1 font-mono text-2xl font-semibold">
+                    <p className="w-20 shrink-0 font-mono text-2xl font-semibold">
                       {report.evaluation.operations.consulted.value === null
                         ? "—"
                         : `${report.evaluation.operations.consulted.value}%`}
                     </p>
-                    <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+                    <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-foreground/80">
                       {report.evaluation.operations.consulted.coverage === "measured"
-                        ? `${report.evaluation.operations.consulted.consulted} of ${report.evaluation.operations.consulted.pushes} pushed changes checked with Nykst first`
-                        : "Not measured yet — no pushes were observed in this window. Connect the GitHub webhook to count real changes."}
+                        ? `${report.evaluation.operations.consulted.consulted} of ${report.evaluation.operations.consulted.pushes} real changes were checked with Nykst first.`
+                        : "No changes have landed yet. Connect GitHub and this number appears."}
                     </p>
                   </div>
 
-                  <div className="border-border bg-background/40 rounded-xl border p-3">
-                    <p className="text-muted-foreground text-[10px] tracking-wide uppercase">
-                      Guard right vs CI
+                  <div className="flex items-baseline gap-4">
+                    <p className="w-24 shrink-0 text-[11px] text-muted-foreground">
+                      Is the guard right?
                     </p>
-                    <p className="mt-1 font-mono text-2xl font-semibold">
+                    <p className="w-20 shrink-0 font-mono text-2xl font-semibold">
                       {report.evaluation.operations.guard.value === null
                         ? "—"
                         : `${report.evaluation.operations.guard.value}%`}
                     </p>
-                    <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+                    <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-foreground/80">
                       {report.evaluation.operations.guard.coverage === "measured"
-                        ? `${report.evaluation.operations.guard.correct} of ${report.evaluation.operations.guard.resolved} resolved outcomes agreed with the verdict`
-                        : "Not measured yet — fewer than 3 resolved outcomes. Merge more gated changes and let CI report."}
+                        ? `Right ${report.evaluation.operations.guard.correct} times out of ${report.evaluation.operations.guard.resolved}, judged against what CI actually did.`
+                        : "CI has not reported on enough changes yet."}
                     </p>
                   </div>
 
-                  <div className="border-border bg-background/40 rounded-xl border p-3">
-                    <p className="text-muted-foreground text-[10px] tracking-wide uppercase">
-                      Memory effect on breaks
+                  <div className="flex items-baseline gap-4">
+                    <p className="w-24 shrink-0 text-[11px] text-muted-foreground">
+                      Does memory help?
                     </p>
-                    <p className="mt-1 font-mono text-2xl font-semibold">
+                    <p className="w-20 shrink-0 font-mono text-2xl font-semibold">
                       {report.evaluation.operations.memory.value === null
                         ? "—"
                         : `${report.evaluation.operations.memory.value > 0 ? "−" : "+"}${Math.abs(report.evaluation.operations.memory.value)} pts`}
                     </p>
-                    <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+                    <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-foreground/80">
                       {report.evaluation.operations.memory.coverage === "measured"
-                        ? `Paths with a recorded lesson broke ${report.evaluation.operations.memory.withMemory.breakRate}% (n=${report.evaluation.operations.memory.withMemory.resolved}) versus ${report.evaluation.operations.memory.withoutMemory.breakRate}% (n=${report.evaluation.operations.memory.withoutMemory.resolved}) without`
-                        : "Not measured yet — not enough resolved outcomes on both sides to compare."}
+                        ? `Paths Nykst learned from broke ${report.evaluation.operations.memory.withMemory.breakRate}% of the time. Ones it never learned broke ${report.evaluation.operations.memory.withoutMemory.breakRate}%.`
+                        : "Not enough history on both sides to compare yet."}
                     </p>
                   </div>
                 </div>
 
-                <div className="border-border mt-4 border-t pt-4">
-                  <p className="text-muted-foreground text-[10px] tracking-wide uppercase">
-                    The loop, as it actually happened
-                  </p>
-                  <ol className="mt-2 space-y-1.5 text-[11px]">
-                    <li className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="text-muted-foreground font-mono">CI</span>
-                      <span>
-                        {report.evaluation.operations.loop.outcomes} real outcome(s) recorded
-                        {report.evaluation.operations.loop.lastOutcomeAt
-                          ? ` · latest ${new Date(report.evaluation.operations.loop.lastOutcomeAt).toLocaleString()}`
-                          : ""}
-                      </span>
-                    </li>
-                    <li className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="text-muted-foreground font-mono">guard</span>
-                      <span>
-                        retuned {report.evaluation.operations.loop.retuned} time(s)
-                        {report.evaluation.operations.loop.lastRetunedAt
-                          ? ` · latest ${new Date(report.evaluation.operations.loop.lastRetunedAt).toLocaleString()}`
-                          : ""}
-                      </span>
-                    </li>
-                    <li className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="text-muted-foreground font-mono">agents</span>
-                      <span>
-                        inherited a company lesson {report.evaluation.operations.loop.inherited} time(s)
-                        {report.evaluation.operations.loop.lastInheritedAt
-                          ? ` · latest ${new Date(report.evaluation.operations.loop.lastInheritedAt).toLocaleString()}`
-                          : ""}
-                      </span>
-                    </li>
-                  </ol>
-                  <p className="text-muted-foreground mt-2 text-[10px] leading-relaxed">
-                    Each step is a stored event, not a claim. If a step shows zero, the loop did not
-                    close for it — that is the number worth watching.
-                  </p>
-                </div>
+                <p className="text-muted-foreground mt-5 border-t border-border pt-4 text-[11px]">
+                  {report.evaluation.operations.loop.outcomes === 0
+                    ? "The loop has not run yet: no CI outcome has arrived."
+                    : `The loop ran ${report.evaluation.operations.loop.outcomes} outcome(s) · guard retuned ${report.evaluation.operations.loop.retuned} time(s) · ${report.evaluation.operations.loop.inherited} lesson(s) inherited by agents.`}
+                </p>
               </section>
             )}
 
