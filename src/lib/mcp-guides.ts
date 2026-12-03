@@ -407,6 +407,13 @@ export const TOOL_GROUPS: { id: Tool["group"]; title: string; blurb: string }[] 
 
 export const TOOLS: Tool[] = [
   {
+    name: "nykst_begin",
+    group: "understand",
+    summary:
+      "Call it the moment you open a repository. One call gives you the whole starting position: what this code is, what your company has already learned here, the guard policy in force, and what is still unverified.",
+    example: "Start here — what do I need to know about this repository?",
+  },
+  {
     name: "nykst_blast_radius",
     group: "check",
     summary:
@@ -475,6 +482,10 @@ export const TOOLS: Tool[] = [
 
 /** Instruction text that makes agents consult Nykst before editing, for the repo's rules file. */
 export const AGENT_RULES = `## Nykst — impact gate and company consequence memory (always on)
+
+The moment you open this repository, call \`nykst_begin\`. It is one call and it gives you your
+whole starting position: what this code is, what the company has already learned here, the
+guard policy in force, and what is still unverified. Read it before you plan anything.
 
 Before you write or edit ANY file in this repository, you must:
 

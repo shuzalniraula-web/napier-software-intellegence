@@ -261,8 +261,9 @@ function McpGuidePage() {
 
         <section className="mt-12 space-y-4">
           <StepHeading n={5} title="Make your agent check Nykst automatically">
-            One paste, and every change starts with a check. If the check says a file will break,
-            your agent stops before writing it.
+            One paste, and your agent gets the whole picture before its first answer: the code map,
+            what your company already learned here, and the guard policy. Then every change starts
+            with a check — and a breaking edit is stopped before it is written.
           </StepHeading>
           <div className="space-y-3 pl-0 sm:pl-9">
             <CodeBlock

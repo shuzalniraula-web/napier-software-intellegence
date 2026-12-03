@@ -812,12 +812,137 @@ async function attachArtifact(name: string, args: Record<string, unknown>, resul
   }
 }
 
+/**
+ * The analysis to start from. A single person's own ingestions are not the
+ * whole picture: if the workspace owns this repository under another
+ * contributor, the agent still inherits that map. Only when nothing is known
+ * does this return null, and the caller says so instead of guessing.
+ */
+async function workspaceSnapshot(
+  userId: string,
+  workspaceId: string,
+  repository?: string,
+): Promise<AnalysisSnapshot | null> {
+  try {
+    return await loadSnapshot(userId, repository);
+  } catch {
+    // fall through to the workspace's own analysis
+  }
+  const wanted = repository?.trim().toLowerCase() ?? "";
+  const { data: linked } = await supabaseAdmin
+    .from("team_workspace_repositories")
+    .select("repository_full_name")
+    .eq("workspace_id", workspaceId)
+    .limit(50);
+  const names = [...new Set((linked ?? []).map((row) => String(row.repository_full_name)))];
+  const ordered = wanted
+    ? [wanted, ...names.filter((name) => name.toLowerCase() !== wanted)]
+    : names;
+  for (const name of ordered) {
+    if (!name) continue;
+    const { data } = await supabaseAdmin
+      .from("repository_ingestions")
+      .select("repository_full_name, created_at, payload")
+      .eq("provider", "github")
+      .eq("repository_full_name", name)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const payload = (data?.payload ?? {}) as { analysis?: RepoAnalysis; history?: RepoHistory };
+    if (payload.analysis?.files)
+      return {
+        repository_full_name: data!.repository_full_name,
+        created_at: data!.created_at,
+        analysis: payload.analysis,
+        history: payload.history,
+      };
+  }
+  return null;
+}
+
+/**
+ * One call, the whole starting position. An agent that opens a repository
+ * should not have to discover Nykst tool by tool — this returns the map, the
+ * company's lessons, the guard policy, the debt list and the one next step, in
+ * the order a person would want to hear it.
+ */
+async function bootstrap(identity: TeamIdentity, args: Record<string, unknown>) {
+  const userId = identity.id;
+  const repository = str(args["repository"]) || "";
+  const workspaceId = await resolveWorkspace(userId, str(args["workspaceId"]) || undefined);
+  const overview = await consequenceOverview(workspaceId).catch(() => null);
+  const snapshot = await workspaceSnapshot(userId, workspaceId, repository).catch(() => null);
+  const analysis = snapshot?.analysis;
+  const repoName = snapshot?.repository_full_name ?? repository;
+
+  const lessons = (overview?.lessons ?? [])
+    .filter((lesson) => lesson.resolved > 0)
+    .sort((a, b) => b.resolved - a.resolved || b.confidence - a.confidence)
+    .slice(0, 8)
+    .map((lesson) => ({
+      path: lesson.path,
+      title: lesson.title,
+      lesson: lesson.lesson,
+      breaks: lesson.breaks,
+      resolved: lesson.resolved,
+      confidence: lesson.confidence,
+      kind: lesson.kind,
+    }));
+
+  const services = (analysis?.services ?? []).map((service) => ({
+    id: service.id,
+    name: service.name,
+    category: service.category,
+    files: service.files.length,
+    evidence: service.evidence.slice(0, 2).map((item) => `${item.path}:${item.line ?? ""} ${item.reason}`),
+  }));
+  const resources = (analysis?.resources ?? []).slice(0, 12).map((resource) => ({
+    id: resource.id,
+    kind: resource.kind,
+    service: resource.service,
+    uses: resource.uses.length,
+  }));
+  const openOutcome = await consequenceOutstanding(workspaceId, repoName, "").catch(() => null);
+
+  return {
+    workspaceId,
+    repository: repoName,
+    analyzedAt: snapshot?.created_at ?? null,
+    map: analysis
+      ? {
+          files: analysis.stats.analyzedFiles,
+          internalEdges: analysis.stats.internalEdges,
+          externalPackages: analysis.stats.externalPackages,
+          services: services.length,
+          resources: resources.length,
+          cycles: analysis.cycles.length,
+          whatNykstCannotSee: analysis.limitations.slice(0, 4),
+        }
+      : null,
+    services,
+    resources,
+    guard: {
+      riskScore: 60,
+      learnedFromOutcomes: lessons.length,
+      protectedPaths: lessons.filter((lesson) => lesson.kind === "protected-path").length,
+      blindSpots: lessons.filter((lesson) => lesson.kind === "blind-spot").length,
+    },
+    lessons,
+    debt: openOutcome,
+    next: analysis
+      ? "Call nykst_blast_radius with the exact before and after of any file you are about to change. Call nykst_consequence for a path above before you rely on it."
+      : "This repository has no code analysis yet. Ask the user to connect it, then start again.",
+  };
+}
+
 async function callToolCore(
   identity: TeamIdentity,
   name: string,
   args: Record<string, unknown>,
 ) {
   const userId = identity.id;
+  if (name === "nykst_begin")
+    return bootstrap(identity, args).then((result) => attachArtifact(userId, "nykst_begin", result));
   if (name === "list_repositories") return { repositories: await listRepositories(userId) };
   if (name === "nykst_latest_artifact") {
     const workspaceId = str(args["workspaceId"]) || undefined;
@@ -833,10 +958,31 @@ async function callToolCore(
 }
 
 const ARTIFACT_TOOLS = new Set([
-  "list_repositories", "nykst_latest_artifact", "nykst_blast_radius",
+  "list_repositories", "nykst_latest_artifact", "nykst_begin", "nykst_blast_radius",
   "nykst_consequence", "get_impact", "find_usages", "get_architecture",
   "search_files", "nykst_propose_change",
 ]);
+
+/**
+ * The first call an agent makes. One request returns the code map, the company's
+ * lessons for this repository, the guard policy, and what Nykst cannot see — so
+ * an agent is working from the company's memory from its first message, without
+ * hunting tool by tool.
+ */
+const BOOTSTRAP_TOOL = {
+  name: "nykst_begin",
+  title: "Start here",
+  description:
+    "Call this once when you begin working in a repository, before anything else. Returns the full starting position in one call: what the code is (files, services, tables, cycles and what Nykst cannot see), what the company has already learned here (lessons with real break rates), the guard policy in force, changes still waiting for a CI outcome, and the next step. Then call nykst_blast_radius before any edit.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      repository: { type: "string" },
+      workspaceId: { type: "string" },
+    },
+    annotations: { readOnlyHint: true },
+  },
+};
 
 async function callTool(
   identity: TeamIdentity,
@@ -877,7 +1023,7 @@ async function handleMessage(identity: TeamIdentity, message: RpcRequest) {
         serverInfo: SERVER_INFO,
         instructions:
           "Nykst holds a compiler-based map of the user's repository plus the company's shared consequence memory — what actually happened on these paths in past changes, and what was learned from it. " +
-          "HARD RULE: before you write or edit any file, call nykst_blast_radius with the exact before and after file contents of the change. It returns a deterministic verdict with the evidence — exports this change removes, the importing files that break, runtime dependents, entrypoints, tests and cross-repo consumers. " +
+          "HARD RULE: the moment you open this repository, call nykst_begin — one call returning your whole starting position: the code map, the company's lessons for this repository, the guard policy, and what is still unverified. Then, before you write or edit any file, call nykst_blast_radius with the exact before and after file contents of the change. It returns a deterministic verdict with the evidence — exports this change removes, the importing files that break, runtime dependents, entrypoints, tests and cross-repo consumers. " +
           "If the verdict is block, STOP: do not write the file, do not commit, do not push. Tell the user \"Nykst blocked this edit\", name the file and line it flagged, and fix the change or update the importers first. " +
           "The result also lists the exact tests that cover the changed files — run them, because Nykst does not run tests and CI stays authoritative. " +
           "A warn verdict is evidence, not permission: say what you saw and continue deliberately. Never skip the check because a change looks small. " +
@@ -891,7 +1037,7 @@ async function handleMessage(identity: TeamIdentity, message: RpcRequest) {
       return rpcResult(id, {});
     case "tools/list":
       return rpcResult(id, {
-        tools: [...TOOLS, ARTIFACT_TOOL, CONSEQUENCE_TOOL, BLAST_RADIUS_TOOL, ...WRITE_TOOLS],
+        tools: [BOOTSTRAP_TOOL, ...TOOLS, ARTIFACT_TOOL, CONSEQUENCE_TOOL, BLAST_RADIUS_TOOL, ...WRITE_TOOLS],
       });
     case "tools/call": {
       const name = str(params["name"]);
