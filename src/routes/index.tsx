@@ -109,14 +109,9 @@ function PasteRepo({ onStart }: { onStart: (repo: string) => void }) {
 }
 
 function Landing() {
+  // The repository someone names lives for this visit only. Persisting it would
+  // make a stale choice greet them on a later day — noise, not memory.
   const [preferredRepository, setPreferredRepository] = useState("");
-  useEffect(() => {
-    try {
-      setPreferredRepository(localStorage.getItem("nykst.pendingRepo") ?? "");
-    } catch {
-      // Storage is optional.
-    }
-  }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   const [githubConnected, setGithubConnected] = useState(false);
   const [checkingGithub, setCheckingGithub] = useState(true);
@@ -294,15 +289,7 @@ function Landing() {
               </p>
             )}
             <div className="mt-5">
-              <PasteRepo
-                onStart={(repo) => {
-                  try {
-                    localStorage.setItem("nykst.pendingRepo", repo);
-                  } catch {
-                    // Storage is optional; the person can still type it in the picker.
-                  }
-                }}
-              />
+              <PasteRepo onStart={setPreferredRepository} />
             </div>
             <div className="mt-5">
               <GithubConnectPanel
