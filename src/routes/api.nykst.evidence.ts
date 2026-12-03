@@ -51,13 +51,40 @@ export const Route = createFileRoute("/api/nykst/evidence")({
           .eq("repository_full_name", repoName)
           .limit(20);
         const workspaceIds = [...new Set((links.data ?? []).map((row) => String(row.workspace_id)))];
-        const lessons = (
-          await Promise.all(
+        const [lessons, outcomeRows] = await Promise.all([
+          Promise.all(
             workspaceIds.slice(0, 3).map((id) => loadConsequenceLessons(id).catch(() => [])),
-          )
-        ).flat();
+          ).then((lists) => lists.flat()),
+          supabaseAdmin
+            .from("nykst_activation_events")
+            .select("props, created_at")
+            .eq("event", "change_outcome")
+            .order("created_at", { ascending: false })
+            .limit(400)
+            .then((result) => result.data ?? []),
+        ]);
+        const outages = outcomeRows
+          .filter((row) => {
+            const props = row.props as Record<string, unknown>;
+            const paths = Array.isArray(props["paths"]) ? (props["paths"] as string[]) : [];
+            const error =
+              String(props["severity"] ?? "") === "error" ||
+              String(props["severity"] ?? "") === "critical" ||
+              /fail|error|rollback|incident/i.test(String(props["summary"] ?? ""));
+            // Only outcomes that actually name a file can be tied to this
+            // area — a repository-wide failure is not evidence about a path.
+            const leaf = path.split("/").pop() ?? "";
+            return error && paths.length > 0 && paths.some((item) => item.includes(leaf));
+          })
+          .slice(0, 4)
+          .map((row) => {
+            const props = row.props as Record<string, unknown>;
+            return { summary: String(props["summary"] ?? "A failure was observed"), at: String(row.created_at) };
+          });
 
-        return Response.json(buildEvidence({ ...payload, repository: repoName, path, lessons }));
+        return Response.json(
+          buildEvidence({ ...payload, repository: repoName, path, lessons, outages }),
+        );
       },
     },
   },
