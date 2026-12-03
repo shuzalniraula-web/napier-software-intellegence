@@ -501,7 +501,11 @@ function GraphPage() {
 
   return (
     <main className="graph-shell bg-background flex min-h-screen flex-col overflow-hidden lg:h-screen">
-      <header className="border-border bg-background/95 relative z-20 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 backdrop-blur-xl sm:px-5">
+      {/* The way back must always be reachable. Panels on this page open as overlays
+          with a click-to-close backdrop, and that backdrop was swallowing the
+          first click aimed at the close button — so leaving took two tries. The
+          header now sits above every overlay. */}
+      <header className="border-border bg-background/95 relative z-[110] flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 backdrop-blur-xl sm:px-5">
         <div className="order-1 mr-auto flex items-center gap-2.5">
           <Link
             to="/"
