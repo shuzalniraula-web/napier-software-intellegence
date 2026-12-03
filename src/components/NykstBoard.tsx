@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { GUIDES, PRODUCTION_ORIGIN } from "@/lib/mcp-guides";
 import { NykstTeamPanel } from "@/components/team/NykstTeamPanel";
+import type { EvidenceReport } from "@/lib/evidence";
 import { cn } from "@/lib/utils";
 
 /**
@@ -46,14 +47,27 @@ export const FEATURES: Feature[] = [
   { id: "mcp", title: "Connect an agent", detail: "Claude Code, Cursor, Codex, OpenCode and more — one click.", icon: Command, to: "/mcp", keywords: "mcp claude cursor codex opencode agent connect" },
 ];
 
-export function NykstBoard({ onClose, standalone = false }: { onClose?: () => void; standalone?: boolean }) {
+export function NykstBoard({
+  onClose,
+  standalone = false,
+  initialPath = "",
+  initialRepository = "",
+}: {
+  onClose?: () => void;
+  standalone?: boolean;
+  initialPath?: string;
+  initialRepository?: string;
+}) {
   const [query, setQuery] = useState("");
-  const [section, setSection] = useState<"features" | "team">("features");
+  const [section, setSection] = useState<"features" | "team" | "evidence">("features");
   const [selectedGuide, setSelectedGuide] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
+  const [evidencePath, setEvidencePath] = useState(initialPath);
+  const [evidence, setEvidence] = useState<EvidenceReport | null>(null);
+  const [evidenceLoading, setEvidenceLoading] = useState(false);
   const navigate = useNavigate();
 
   const features = useMemo(() => {
@@ -132,7 +146,7 @@ export function NykstBoard({ onClose, standalone = false }: { onClose?: () => vo
       </div>
 
       <div className="flex gap-1 border-b border-border px-3 py-2">
-        {(["features", "connect"] as const).map((tab) => (
+        {(["features", "team", "evidence"] as const).map((tab) => (
           <button
             key={tab}
             type="button"
@@ -147,7 +161,7 @@ export function NykstBoard({ onClose, standalone = false }: { onClose?: () => vo
                 : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
             )}
           >
-            {tab === "features" ? "Everything Nykst does" : "Team"}
+            {tab === "features" ? "Everything" : tab === "team" ? "Team" : "Evidence"}
           </button>
         ))}
       </div>
@@ -193,9 +207,80 @@ export function NykstBoard({ onClose, standalone = false }: { onClose?: () => vo
             )}
           </div>
         </>
-      ) : (
+      ) : section === "team" ? (
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
           <NykstTeamPanel />
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 space-y-3">
+          <p className="text-muted-foreground text-[11px] leading-relaxed">
+            Choose a file. Nykst shows facts and evidence — never a story.
+          </p>
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (!evidencePath.trim()) return;
+              setEvidenceLoading(true);
+              setEvidence(null);
+              try {
+                const params = new URLSearchParams({
+                  path: evidencePath.trim(),
+                  ...(initialRepository ? { repository: initialRepository } : {}),
+                });
+                const response = await fetch(`/api/nykst/evidence?${params}`);
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error ?? "No evidence found.");
+                setEvidence(data as EvidenceReport);
+              } catch (cause) {
+                setError(cause instanceof Error ? cause.message : "No evidence found.");
+              } finally {
+                setEvidenceLoading(false);
+              }
+            }}
+            className="flex gap-2"
+          >
+            <input
+              value={evidencePath}
+              onChange={(event) => setEvidencePath(event.target.value)}
+              placeholder="src/lib/billing.ts"
+              aria-label="File to inspect"
+              className="border-border bg-background min-w-0 flex-1 rounded-lg border px-3 py-2 font-mono text-[11px] outline-none"
+            />
+            <button
+              type="submit"
+              className="bg-primary text-primary-foreground rounded-lg px-3 text-[11px] font-semibold"
+            >
+              Look
+            </button>
+          </form>
+          {evidenceLoading && (
+            <p className="text-muted-foreground flex items-center gap-2 text-[11px]">
+              <LoaderCircle className="size-3.5 animate-spin" /> Reading the real analysis…
+            </p>
+          )}
+          {error && <p className="text-[11px] text-rose-400">{error}</p>}
+          {evidence?.sections.map((section) => (
+            <section key={section.title} className="border-border rounded-xl border p-3">
+              <h3 className="text-xs font-semibold">{section.title}</h3>
+              <p className="text-muted-foreground mt-0.5 text-[10px]">{section.blurb}</p>
+              <div className="mt-2 space-y-1.5">
+                {section.lines.length ? (
+                  section.lines.map((line, i) => (
+                    <div key={i}>
+                      <p className="text-[11px] leading-relaxed">· {line.text}</p>
+                      {line.detail && (
+                        <p className="text-muted-foreground mt-0.5 truncate text-[10px]">
+                          {line.detail}
+                        </p>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-muted-foreground text-[10px]">{section.empty}</p>
+                )}
+              </div>
+            </section>
+          ))}
         </div>      )}
     </div>
   );

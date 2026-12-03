@@ -55,6 +55,7 @@ import { Route as ApiInternalContextProbeRouteImport } from './routes/api.intern
 import { Route as ApiInternalObserveRouteImport } from './routes/api.internal.observe'
 import { Route as ApiInternalRetuneRouteImport } from './routes/api.internal.retune'
 import { Route as ApiMcpToolsRouteImport } from './routes/api.mcp.tools'
+import { Route as ApiNykstEvidenceRouteImport } from './routes/api.nykst.evidence'
 import { Route as ApiSubscriptionAdminRouteImport } from './routes/api.subscription.admin'
 import { Route as ApiTeamContextForRepoRouteImport } from './routes/api.team.context-for-repo'
 import { Route as ApiTeamWorkspacesRouteImport } from './routes/api.team.workspaces'
@@ -349,6 +350,11 @@ const ApiMcpToolsRoute = ApiMcpToolsRouteImport.update({
   id: '/tools',
   path: '/tools',
   getParentRoute: () => ApiMcpRoute,
+} as any)
+const ApiNykstEvidenceRoute = ApiNykstEvidenceRouteImport.update({
+  id: '/api/nykst/evidence',
+  path: '/api/nykst/evidence',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSubscriptionAdminRoute = ApiSubscriptionAdminRouteImport.update({
   id: '/admin',
@@ -765,6 +771,7 @@ export interface FileRoutesByFullPath {
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
+  '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
@@ -874,6 +881,7 @@ export interface FileRoutesByTo {
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
+  '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
@@ -985,6 +993,7 @@ export interface FileRoutesById {
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
+  '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
@@ -1097,6 +1106,7 @@ export interface FileRouteTypes {
     | '/api/internal/observe'
     | '/api/internal/retune'
     | '/api/mcp/tools'
+    | '/api/nykst/evidence'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
@@ -1206,6 +1216,7 @@ export interface FileRouteTypes {
     | '/api/internal/observe'
     | '/api/internal/retune'
     | '/api/mcp/tools'
+    | '/api/nykst/evidence'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
@@ -1316,6 +1327,7 @@ export interface FileRouteTypes {
     | '/api/internal/observe'
     | '/api/internal/retune'
     | '/api/mcp/tools'
+    | '/api/nykst/evidence'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
@@ -1423,6 +1435,7 @@ export interface RootRouteChildren {
   ApiInternalContextProbeRoute: typeof ApiInternalContextProbeRoute
   ApiInternalObserveRoute: typeof ApiInternalObserveRoute
   ApiInternalRetuneRoute: typeof ApiInternalRetuneRoute
+  ApiNykstEvidenceRoute: typeof ApiNykstEvidenceRoute
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
   ApiTeamWorkspacesRoute: typeof ApiTeamWorkspacesRouteWithChildren
   ApiWebhooksGithubRoute: typeof ApiWebhooksGithubRoute
@@ -1778,6 +1791,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/mcp/tools'
       preLoaderRoute: typeof ApiMcpToolsRouteImport
       parentRoute: typeof ApiMcpRoute
+    }
+    '/api/nykst/evidence': {
+      id: '/api/nykst/evidence'
+      path: '/api/nykst/evidence'
+      fullPath: '/api/nykst/evidence'
+      preLoaderRoute: typeof ApiNykstEvidenceRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/subscription/admin': {
       id: '/api/subscription/admin'
@@ -2454,6 +2474,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiInternalContextProbeRoute: ApiInternalContextProbeRoute,
   ApiInternalObserveRoute: ApiInternalObserveRoute,
   ApiInternalRetuneRoute: ApiInternalRetuneRoute,
+  ApiNykstEvidenceRoute: ApiNykstEvidenceRoute,
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,
   ApiTeamWorkspacesRoute: ApiTeamWorkspacesRouteWithChildren,
   ApiWebhooksGithubRoute: ApiWebhooksGithubRoute,
