@@ -39,12 +39,35 @@ const hookBlock = [
 if (process.argv.includes("--remove")) {
   if (existsSync(hookPath)) {
     const current = readFileSync(hookPath, "utf8");
-    const cleaned = current
-      .split("\n")
-      .filter((line) => !line.includes(marker) && !line.includes("nykst-gate"))
-      .join("\n");
-    if (cleaned.trim()) writeFileSync(hookPath, cleaned);
-    else rmSync(hookPath, { force: true });
+    if (current.includes(marker)) {
+      // Drop the whole Nykst block, not just lines spelling the marker: the
+      // messages say "nykst gate" with a space, so a marker-only filter once
+      // left a stub behind that still exited 1 and blocked every push.
+      const cleaned = current
+        .split("\n")
+        .filter(
+          (line) =>
+            !line.includes(marker) &&
+            !/nykst/i.test(line) &&
+            !line.includes("gate/nykst") &&
+            !line.includes("exit 1") &&
+            line.trim() !== "}",
+        )
+        .join("\n");
+      const meaningful = cleaned
+        .split("\n")
+        .filter((line) => line.trim() && !line.startsWith("#!"));
+      if (meaningful.length) writeFileSync(hookPath, cleaned);
+      else rmSync(hookPath, { force: true });
+    } else {
+      rmSync(hookPath, { force: true });
+    }
+  }
+  // Never claim removal: prove it.
+  if (existsSync(hookPath)) {
+    console.error("Could not remove the Nykst pre-push hook. Delete it by hand:");
+    console.error(`  ${hookPath}`);
+    process.exit(1);
   }
   console.log("Removed the Nykst pre-push hook.");
   process.exit(0);
