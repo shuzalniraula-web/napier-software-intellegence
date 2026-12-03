@@ -51,15 +51,15 @@ function ActivationPage() {
           <div className="mt-8 space-y-6">
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="border-border bg-card rounded-xl border p-4">
-                <p className="text-muted-foreground text-[10px] uppercase tracking-widest">Events</p>
+                <p className="text-muted-foreground text-[10px] tracking-normal">Events</p>
                 <p className="mt-1 text-2xl font-semibold">{data.totalEvents}</p>
               </div>
               <div className="border-border bg-card rounded-xl border p-4">
-                <p className="text-muted-foreground text-[10px] uppercase tracking-widest">Sessions</p>
+                <p className="text-muted-foreground text-[10px] tracking-normal">Sessions</p>
                 <p className="mt-1 text-2xl font-semibold">{data.uniqueSessions}</p>
               </div>
               <div className="border-border bg-card rounded-xl border p-4">
-                <p className="text-muted-foreground text-[10px] uppercase tracking-widest">
+                <p className="text-muted-foreground text-[10px] tracking-normal">
                   Median time to caught risk
                 </p>
                 <p className="mt-1 text-2xl font-semibold">

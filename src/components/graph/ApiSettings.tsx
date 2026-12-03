@@ -310,7 +310,7 @@ function ApiSettingsDialog({
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-primary text-[10px] font-mono tracking-[0.24em] uppercase">
+            <p className="text-primary text-[10px] font-mono tracking-normal">
               Bring your own model
             </p>
             <h2 className="mt-1 text-lg font-semibold">Connect an AI provider</h2>
@@ -363,7 +363,7 @@ function ApiSettingsDialog({
         <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-1">
           {groups.map((group) => (
             <div key={group.id} className="mb-3">
-              <p className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
+              <p className="text-muted-foreground text-[10px] font-medium tracking-wide">
                 {group.label}
               </p>
               <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
@@ -421,7 +421,7 @@ function ApiSettingsDialog({
 
           <div className="mt-2.5 grid gap-2.5">
             {editableEndpoint && (
-              <label className="text-muted-foreground text-[11px] tracking-wide uppercase">
+              <label className="text-muted-foreground text-[11px] tracking-wide">
                 Endpoint
                 <input
                   value={endpoint}
@@ -433,7 +433,7 @@ function ApiSettingsDialog({
               </label>
             )}
 
-            <label className="text-muted-foreground text-[11px] tracking-wide uppercase">
+            <label className="text-muted-foreground text-[11px] tracking-wide">
               Model
               <span className="mt-1.5 flex items-center gap-2">
                 <input
@@ -465,7 +465,7 @@ function ApiSettingsDialog({
               </datalist>
             </label>
 
-            <label className="text-muted-foreground text-[11px] tracking-wide uppercase">
+            <label className="text-muted-foreground text-[11px] tracking-wide">
               API key{selected.keyOptional ? " (optional)" : ""}
               <span className="border-border bg-surface mt-1.5 flex items-center gap-2 rounded-lg border px-3">
                 <input

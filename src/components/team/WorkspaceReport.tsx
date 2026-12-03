@@ -152,7 +152,7 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
   return (
     <div className="space-y-8 p-6">
       <header className="space-y-2">
-        <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.24em] text-primary">
+        <div className="flex items-center gap-2 text-[10px] font-mono tracking-normal text-primary">
           <Building2 className="size-3" /> Company report
         </div>
         <h2 className="text-2xl font-bold tracking-tight">What your company knows, and how sure it is</h2>

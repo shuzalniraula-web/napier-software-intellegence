@@ -51,7 +51,7 @@ function LoopPage() {
     <main className="bg-background min-h-screen px-4 py-10 sm:px-8">
       <div className="mx-auto max-w-3xl space-y-6">
         <header>
-          <p className="text-primary font-mono text-[10px] tracking-[0.24em] uppercase">
+          <p className="text-primary font-mono text-[10px] tracking-normal">
             The nervous system
           </p>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">

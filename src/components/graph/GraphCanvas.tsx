@@ -234,7 +234,7 @@ export function GraphCanvas({
             x={cx}
             y={cy + 18}
             textAnchor="middle"
-            className="fill-primary text-[11px] tracking-widest uppercase font-mono font-semibold"
+            className="fill-primary text-[11px] tracking-normal font-mono font-semibold"
           >
             {center.kind}
           </text>

@@ -30,7 +30,7 @@ function Card({
   return (
     <section className="border-border bg-surface space-y-3 min-w-0 max-w-full rounded-xl border p-4">
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-3">
-        <span className="text-primary font-mono text-[11px] font-semibold tracking-wider uppercase break-words">
+        <span className="text-primary font-mono text-[11px] font-semibold tracking-normal break-words">
           {title}
         </span>
         {hint && <span className="text-muted-foreground text-[10px] break-words">{hint}</span>}
@@ -74,7 +74,7 @@ function FileLink({
         {path}
         {line ? <span className="text-muted-foreground">:{line}</span> : null}
       </a>
-      {tag && <span className="text-muted-foreground shrink-0 text-[10px] uppercase">{tag}</span>}
+      {tag && <span className="text-muted-foreground shrink-0 text-[10px]">{tag}</span>}
     </div>
   );
 }
@@ -152,7 +152,7 @@ export function ImpactPanel({ snapshot, node }: { snapshot: RepositorySnapshot; 
     <div className="space-y-4">
       <section className={cn("min-w-0 max-w-full rounded-xl border p-4", LEVEL_TONE[report.level])}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="font-mono text-[11px] font-semibold tracking-wider uppercase">
+          <span className="font-mono text-[11px] font-semibold tracking-normal">
             {report.level} impact
           </span>
           <span className="text-[10px] opacity-80">

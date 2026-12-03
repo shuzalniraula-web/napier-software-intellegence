@@ -235,7 +235,7 @@ export function PreRegisterForm({ onClose }: { onClose: () => void }) {
         ) : (
           <div className="space-y-6">
             <div className="flex items-center justify-between border-b border-border pb-4">
-              <span className="text-muted-foreground font-mono text-xs uppercase tracking-wider">
+              <span className="text-muted-foreground font-mono text-xs uppercase tracking-normal">
                 Step {step + 1} of {STEP_TITLES.length}
               </span>
               <div className="flex gap-1">

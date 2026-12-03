@@ -71,7 +71,7 @@ export function TeamWorkOverview({
   return (
     <section className="border-border bg-card/50 mb-4 space-y-4 rounded-2xl border p-5">
       <header className="space-y-1">
-        <p className="text-primary font-mono text-[10px] uppercase tracking-[0.2em]">
+        <p className="text-primary font-mono text-[10px] tracking-normal">
           One system, every contributor
         </p>
         <h2 className="text-base font-semibold">Your team's work, in one view</h2>

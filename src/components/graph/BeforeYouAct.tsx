@@ -72,7 +72,7 @@ export function BeforeYouAct({
       <div className="border-border bg-background flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border shadow-2xl">
         <header className="border-border flex items-center justify-between gap-4 border-b px-6 py-4">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.24em] text-primary">
+            <div className="flex items-center gap-2 text-[10px] font-mono tracking-normal text-primary">
               <span className="glow-ring bg-primary size-1.5 rounded-full" /> Check before changing
             </div>
             <h2 className="mt-1 truncate text-lg font-semibold">
@@ -90,7 +90,7 @@ export function BeforeYouAct({
 
         <div className="border-border bg-card/40 grid gap-3 border-b p-5 lg:grid-cols-[1fr_auto]">
           <div>
-            <label className="text-muted-foreground text-[10px] font-mono uppercase tracking-[0.18em]">
+            <label className="text-muted-foreground text-[10px] font-mono tracking-normal">
               What are you considering?
             </label>
             <input
@@ -163,7 +163,7 @@ function EnvelopeBody({
       <section className="border-primary/25 bg-primary/5 rounded-xl border p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-primary text-[10px] font-mono uppercase tracking-[0.18em]">
+            <p className="text-primary text-[10px] font-mono tracking-normal">
               What you are considering
             </p>
             <h3 className="mt-1 text-xl font-semibold">{envelope.intent}</h3>
@@ -350,7 +350,7 @@ function EnvelopeBody({
         )}
       </section>
       <section className="border-border rounded-xl border p-4">
-        <p className="text-muted-foreground text-[10px] font-mono uppercase tracking-[0.18em]">
+        <p className="text-muted-foreground text-[10px] font-mono tracking-normal">
           Evidence behind this
         </p>
         <div className="mt-3 grid gap-2 md:grid-cols-2">

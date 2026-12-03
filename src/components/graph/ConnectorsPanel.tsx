@@ -117,7 +117,7 @@ export function ConnectorsPanel({
       <DialogContent className="max-h-[88vh] max-w-xl overflow-y-auto">
         <div className="space-y-5">
           <div>
-            <p className="text-primary font-mono text-[10px] tracking-[0.24em] uppercase">
+            <p className="text-primary font-mono text-[10px] tracking-normal">
               Connectors
             </p>
             <h2 className="mt-1 text-lg font-semibold">Work where your team already works</h2>

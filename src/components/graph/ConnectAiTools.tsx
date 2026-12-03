@@ -98,7 +98,7 @@ export function ConnectAiTools({ open, onClose }: { open: boolean; onClose: () =
       <DialogContent className="border-border bg-card max-h-[90vh] max-w-2xl overflow-y-auto">
         <div className="space-y-5">
           <div>
-            <p className="text-primary font-mono text-[10px] tracking-[0.24em] uppercase">
+            <p className="text-primary font-mono text-[10px] tracking-normal">
               Model Context Protocol
             </p>
             <h2 className="mt-1 text-lg font-semibold">Connect your AI coding tool</h2>

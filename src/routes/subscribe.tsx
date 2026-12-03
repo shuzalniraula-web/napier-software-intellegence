@@ -97,7 +97,7 @@ function SubscribePage() {
       <header className="border-border bg-card/80 sticky top-0 z-20 flex items-center justify-between border-b px-4 py-3 backdrop-blur sm:px-6 sm:py-4">
         <Link to="/" className="flex items-center gap-2.5">
           <span className="glow-ring bg-primary size-2 rounded-full" />
-          <span className="text-[13px] font-semibold tracking-[0.24em]">Nykst</span>
+          <span className="text-[13px] font-semibold tracking-normal">Nykst</span>
         </Link>
         <div className="flex items-center gap-2">
           <button
@@ -121,7 +121,7 @@ function SubscribePage() {
 
       <div className="mx-auto grid max-w-5xl gap-8 px-4 py-8 sm:px-6 sm:py-12 lg:grid-cols-[1.05fr_0.95fr] lg:items-start">
         <section>
-          <p className="text-primary font-mono text-[10px] uppercase tracking-[0.28em]">
+          <p className="text-primary font-mono text-[10px] tracking-normal">
             Nykst Premium
           </p>
           <h1 className="text-gradient mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
@@ -159,7 +159,7 @@ function SubscribePage() {
         <section className="border-border bg-card/90 rounded-2xl border p-4 shadow-2xl sm:p-5">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="text-muted-foreground text-[10px] font-mono uppercase tracking-[0.2em]">
+              <p className="text-muted-foreground text-[10px] font-mono tracking-normal">
                 Choose your plan
               </p>
               <h2 className="mt-2 text-2xl font-semibold">Premium access</h2>
@@ -224,7 +224,7 @@ function SubscribePage() {
                   </div>
 
                   <div className="border-border bg-surface mt-5 rounded-xl border p-4">
-                    <p className="text-muted-foreground text-[10px] font-mono uppercase tracking-[0.18em]">
+                    <p className="text-muted-foreground text-[10px] font-mono tracking-normal">
                       Scan to pay NPR {selectedPlan.amountNpr.toLocaleString()}
                     </p>
                     <div className="mt-4 grid gap-4 sm:grid-cols-[160px_1fr] sm:items-center">
@@ -280,7 +280,7 @@ function SubscribePage() {
                     </div>
                   ) : (
                     <div className="mt-5 space-y-3">
-                      <label className="text-muted-foreground block text-[10px] font-mono uppercase tracking-[0.18em]">
+                      <label className="text-muted-foreground block text-[10px] font-mono tracking-normal">
                         eSewa transaction reference
                       </label>
                       <input
@@ -290,7 +290,7 @@ function SubscribePage() {
                         className="border-border bg-surface w-full rounded-xl border px-3.5 py-3 text-sm outline-none focus:border-primary"
                         autoComplete="off"
                       />
-                      <label className="text-muted-foreground block text-[10px] font-mono uppercase tracking-[0.18em]">
+                      <label className="text-muted-foreground block text-[10px] font-mono tracking-normal">
                         Optional note
                       </label>
                       <textarea

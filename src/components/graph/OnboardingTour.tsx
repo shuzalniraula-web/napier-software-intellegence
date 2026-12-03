@@ -63,7 +63,7 @@ export function OnboardingTour() {
             <X className="size-3.5" />
           </button>
         </div>
-        <div className="text-primary text-[10px] tracking-[0.28em] uppercase">
+        <div className="text-primary text-[10px] tracking-normal">
           Getting started · {i + 1} / {STEPS.length}
         </div>
         <h2 className="mt-3 text-lg font-semibold tracking-tight">{step.title}</h2>

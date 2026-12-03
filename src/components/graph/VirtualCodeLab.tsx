@@ -681,7 +681,7 @@ export function VirtualCodeLab({
 
         {tab === "files" && (
           <div className="p-3">
-            <div className="text-muted-foreground mb-2 text-[10px] tracking-[0.24em] uppercase">
+            <div className="text-muted-foreground mb-2 text-[10px] tracking-normal">
               Files in scope of {context.scope}
             </div>
             {context.knownFiles.length === 0 ? (
@@ -699,7 +699,7 @@ export function VirtualCodeLab({
                 ))}
               </ul>
             )}
-            <div className="text-muted-foreground mt-4 text-[10px] tracking-[0.24em] uppercase">
+            <div className="text-muted-foreground mt-4 text-[10px] tracking-normal">
               Owners
             </div>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -712,7 +712,7 @@ export function VirtualCodeLab({
                 </span>
               ))}
             </div>
-            <div className="text-muted-foreground mt-4 text-[10px] tracking-[0.24em] uppercase">
+            <div className="text-muted-foreground mt-4 text-[10px] tracking-normal">
               Blast radius
             </div>
             <p className="mt-1 text-[11px]">{context.blast}</p>
@@ -890,7 +890,7 @@ export function VirtualCodeLab({
 
               {(review.contracts?.touched.length || review.simulation?.commands.length) && (
                 <section className="border-border bg-surface/60 rounded-xl border p-3">
-                  <h3 className="text-muted-foreground mb-2 text-[10px] tracking-[0.24em] uppercase">
+                  <h3 className="text-muted-foreground mb-2 text-[10px] tracking-normal">
                     Contracts & simulation gate
                   </h3>
                   {review.contracts?.touched.length ? (
@@ -923,7 +923,7 @@ export function VirtualCodeLab({
               )}
 
               <section>
-                <h3 className="text-muted-foreground mb-2 text-[10px] tracking-[0.24em] uppercase">
+                <h3 className="text-muted-foreground mb-2 text-[10px] tracking-normal">
                   Five pillars checked first
                 </h3>
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -935,7 +935,7 @@ export function VirtualCodeLab({
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-semibold">{pillar.label}</span>
                         <span
-                          className="text-[9px] font-mono uppercase"
+                          className="text-[9px] font-mono"
                           style={{
                             color:
                               pillar.status === "verified"
@@ -959,7 +959,7 @@ export function VirtualCodeLab({
               </section>
 
               <section>
-                <h3 className="text-muted-foreground mb-2 text-[10px] tracking-[0.24em] uppercase">
+                <h3 className="text-muted-foreground mb-2 text-[10px] tracking-normal">
                   Checks before writing
                 </h3>
                 <ul className="space-y-1.5">
@@ -986,7 +986,7 @@ export function VirtualCodeLab({
               </section>
 
               <section>
-                <h3 className="text-muted-foreground mb-2 text-[10px] tracking-[0.24em] uppercase">
+                <h3 className="text-muted-foreground mb-2 text-[10px] tracking-normal">
                   Affected parts and their health
                 </h3>
                 <ul className="space-y-2">
@@ -1020,7 +1020,7 @@ export function VirtualCodeLab({
 
               {review.reasons.length > 0 && (
                 <section>
-                  <h3 className="mb-2 text-[10px] tracking-[0.24em] uppercase text-[var(--primary)]">
+                  <h3 className="mb-2 text-[10px] tracking-normal text-[var(--primary)]">
                     Why this change is not production-safe
                   </h3>
                   <ul className="space-y-1 text-[10px] leading-relaxed">
@@ -1034,7 +1034,7 @@ export function VirtualCodeLab({
               )}
 
               <section>
-                <h3 className="text-muted-foreground mb-2 text-[10px] tracking-[0.24em] uppercase">
+                <h3 className="text-muted-foreground mb-2 text-[10px] tracking-normal">
                   Limits of this prediction
                 </h3>
                 <ul className="text-muted-foreground list-inside list-disc space-y-1 text-[10px] leading-relaxed">

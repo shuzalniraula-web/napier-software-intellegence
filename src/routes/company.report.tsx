@@ -186,7 +186,7 @@ function ReportPage() {
       <div className="mx-auto max-w-3xl space-y-5">
         <div className="flex flex-wrap items-center gap-3">
           <div>
-            <p className="text-primary font-mono text-[10px] tracking-[0.2em] uppercase">Nykst</p>
+            <p className="text-primary font-mono text-[10px] tracking-normal">Nykst</p>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight">
               Is Nykst working for your company?
             </h1>

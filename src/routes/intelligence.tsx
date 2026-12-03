@@ -400,10 +400,10 @@ function IntelligencePage() {
           <Link to="/graph" className="text-muted-foreground hover:text-foreground">
             <ArrowLeft className="size-4" />
           </Link>
-          <span className="font-mono text-sm font-semibold tracking-[0.18em]">Nykst / History</span>
+          <span className="font-mono text-sm font-semibold tracking-normal">Nykst / History</span>
         </header>
         <section className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
-          <p className="text-primary font-mono text-[10px] font-semibold uppercase tracking-[0.18em]">
+          <p className="text-primary font-mono text-[10px] font-semibold tracking-normal">
             Repository history
           </p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight">
@@ -434,7 +434,7 @@ function IntelligencePage() {
         >
           <ArrowLeft className="size-4" />
         </Link>
-        <span className="font-mono text-sm font-semibold tracking-[0.18em]">Nykst / History</span>
+        <span className="font-mono text-sm font-semibold tracking-normal">Nykst / History</span>
         <div className="min-w-0 flex-1">
           <p className="truncate font-mono text-[11px] text-muted-foreground">{repository}</p>
           <p className="text-[10px] text-subtle-foreground">
@@ -454,7 +454,7 @@ function IntelligencePage() {
       </header>
 
       <section className="mx-auto w-full max-w-5xl px-3 py-6 sm:px-6 sm:py-10">
-        <p className="text-primary font-mono text-[10px] font-semibold uppercase tracking-[0.18em]">
+        <p className="text-primary font-mono text-[10px] font-semibold tracking-normal">
           History and architecture
         </p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">

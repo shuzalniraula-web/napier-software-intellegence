@@ -160,7 +160,7 @@ export function SystemMapVisual() {
           SYSTEM
         </text>
       </svg>
-      <p className="text-muted-foreground mt-1 text-center font-mono text-[9px] tracking-[0.22em] uppercase">
+      <p className="text-muted-foreground mt-1 text-center font-mono text-[9px] tracking-normal">
         One living system model
       </p>
       <div className="border-border bg-surface/60 mt-2 min-h-[62px] rounded-xl border px-3 py-2 text-center">

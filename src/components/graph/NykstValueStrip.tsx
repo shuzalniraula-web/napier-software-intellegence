@@ -23,7 +23,7 @@ export function NykstValueStrip({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="glow-ring bg-primary size-1.5 shrink-0 rounded-full" />
-          <p className="text-primary truncate font-mono text-[10px] tracking-[0.2em] uppercase">
+          <p className="text-primary truncate font-mono text-[10px] tracking-normal">
             Nykst value · {nodeLabel}
           </p>
         </div>

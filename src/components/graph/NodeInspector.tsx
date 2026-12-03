@@ -70,7 +70,7 @@ function unavailable(message: string) {
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-3 rounded-xl border border-border bg-surface p-4">
-      <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-primary">
+      <span className="text-[11px] font-mono font-semibold tracking-normal text-primary">
         {title}
       </span>
       {children}
@@ -703,7 +703,7 @@ export function NodeInspector({
                 <Archive className="size-5" />
               </div>
               <div>
-                <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-primary/80">
+                <div className="text-[10px] font-mono tracking-normal text-primary/80">
                   History
                 </div>
                 <h3 className="mt-1 text-lg font-semibold tracking-tight">Legacy Code Vault</h3>
@@ -742,7 +742,7 @@ export function NodeInspector({
                 historyFocus === "commits" && "bg-primary/10",
               )}
             >
-              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+              <div className="text-[10px] tracking-normal text-muted-foreground">
                 Changes here
               </div>
               <div className="mt-2 text-2xl font-semibold">{contextCommits.length}</div>
@@ -758,7 +758,7 @@ export function NodeInspector({
                 historyFocus === "critical" && "bg-primary/10",
               )}
             >
-              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+              <div className="text-[10px] tracking-normal text-muted-foreground">
                 Critical scope
               </div>
               <div className="mt-2 flex items-center gap-2 text-2xl font-semibold text-rose-300">
@@ -774,7 +774,7 @@ export function NodeInspector({
                 historyFocus === "fixes" && "bg-primary/10",
               )}
             >
-              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+              <div className="text-[10px] tracking-normal text-muted-foreground">
                 Fix signals
               </div>
               <div className="mt-2 text-2xl font-semibold text-amber-200">{fixes.length}</div>
@@ -787,7 +787,7 @@ export function NodeInspector({
                 historyFocus === "reverts" && "bg-primary/10",
               )}
             >
-              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+              <div className="text-[10px] tracking-normal text-muted-foreground">
                 Revert signals
               </div>
               <div className="mt-2 text-2xl font-semibold text-violet-200">{reverts.length}</div>
@@ -825,7 +825,7 @@ export function NodeInspector({
               ],
             ].map(([title, value]) => (
               <div key={title} className="rounded-xl border border-border/70 bg-background/45 p-3">
-                <div className="text-[9px] font-mono uppercase tracking-widest text-primary">
+                <div className="text-[9px] font-mono tracking-normal text-primary">
                   {title}
                 </div>
                 <div className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
@@ -956,7 +956,7 @@ export function NodeInspector({
               )}
           {contextPulls.length > 0 && (
             <div className="border-t border-border pt-3">
-              <p className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+              <p className="mb-2 text-[10px] tracking-normal text-muted-foreground">
                 Related pull requests
               </p>
               {contextPulls.slice(0, 8).map((pull) => (
@@ -1046,7 +1046,7 @@ export function NodeInspector({
                   <span className="rounded-md border border-rose-400/30 bg-rose-400/10 px-2 py-1 text-[10px] font-medium text-rose-200">
                     {riskCount ? "HIGH CHANGE" : "ARCHIVED"}
                   </span>
-                  <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                  <span className="text-[10px] tracking-normal text-muted-foreground">
                     selected evidence
                   </span>
                 </div>
@@ -1083,19 +1083,19 @@ export function NodeInspector({
             </div>
             <div className="grid grid-cols-3 gap-3 border-b border-border py-4 text-xs">
               <div>
-                <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                <div className="text-[10px] tracking-normal text-muted-foreground">
                   Origin
                 </div>
                 <strong className="mt-1 block">{age}</strong>
               </div>
               <div>
-                <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                <div className="text-[10px] tracking-normal text-muted-foreground">
                   Snapshots
                 </div>
                 <strong className="mt-1 block">{legacy.length}</strong>
               </div>
               <div>
-                <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                <div className="text-[10px] tracking-normal text-muted-foreground">
                   Lines
                 </div>
                 <strong className="mt-1 block">
@@ -1117,7 +1117,7 @@ export function NodeInspector({
             </div>
             <div className="mt-4">
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
+                <span className="text-[10px] font-mono tracking-normal text-muted-foreground">
                   Read-only archive snapshot
                 </span>
                 <span className="text-[10px] text-muted-foreground">
@@ -1379,7 +1379,7 @@ export function NodeInspector({
         <div className="relative flex h-full min-h-0 min-w-0 flex-col sm:flex-row">
           <aside className="w-full shrink-0 border-b border-border bg-surface p-3 sm:w-64 sm:border-b-0 sm:border-r sm:p-4">
             <div className="border-b border-border pb-4">
-              <span className="text-[10px] font-mono uppercase tracking-widest text-primary">
+              <span className="text-[10px] font-mono tracking-normal text-primary">
                 System dossier
               </span>
               <h3 className="mt-1 truncate text-sm font-semibold">{node.label}</h3>

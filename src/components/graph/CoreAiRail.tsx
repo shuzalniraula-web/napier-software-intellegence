@@ -95,7 +95,7 @@ function EvidenceChip({
       {source.strength === "exact" ? (
         <CheckCircle2 className="size-3 shrink-0 text-emerald-400" />
       ) : (
-        <span className="shrink-0 text-[8px] tracking-wider uppercase">verified</span>
+        <span className="shrink-0 text-[8px] tracking-normal uppercase">verified</span>
       )}
     </>
   );
@@ -508,7 +508,7 @@ export function CoreAiRail({
             {!answer ? (
               <div className="flex min-h-full flex-col justify-center py-8">
                 <div className="border-primary/20 bg-primary/5 rounded-2xl border p-4">
-                  <p className="text-primary text-[10px] font-semibold tracking-[0.18em] uppercase">
+                  <p className="text-primary text-[10px] font-semibold tracking-normal">
                     {meta.label}
                   </p>
                   <h3 className="mt-2 text-base font-semibold tracking-tight">
@@ -537,7 +537,7 @@ export function CoreAiRail({
                 <article className="border-border bg-surface/55 rounded-2xl border p-4">
                   <div className="flex items-start gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="text-[10px] font-medium tracking-[0.16em] text-primary uppercase">
+                      <p className="text-[10px] font-medium tracking-normal text-primary">
                         {CORE_AI_PILLAR_META[answer.pillar].label}
                       </p>
                       <h3 className="mt-1.5 text-[13px] leading-snug font-semibold">
@@ -570,7 +570,7 @@ export function CoreAiRail({
                   )}
                   <div className="border-border mt-4 border-t pt-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-muted-foreground text-[9px] font-semibold tracking-[0.16em] uppercase">
+                      <p className="text-muted-foreground text-[9px] font-semibold tracking-normal">
                         Evidence supplied
                       </p>
                       <span className="text-muted-foreground text-[9px]">

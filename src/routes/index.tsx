@@ -117,7 +117,7 @@ function Landing() {
         <div className="fixed inset-0 z-50 bg-black/35 backdrop-blur-sm" onClick={() => setMenuOpen(false)}>
           <aside className="bg-card border-border animate-rise absolute top-0 right-0 flex h-full w-[min(360px,88vw)] flex-col border-l p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-border pb-4">
-              <div><span className="text-primary text-[10px] font-mono tracking-[0.24em]">Explore Nykst</span><h2 className="mt-1 text-lg font-semibold">A clearer way into the system</h2></div>
+              <div><span className="text-primary text-[10px] font-mono tracking-normal">Explore Nykst</span><h2 className="mt-1 text-lg font-semibold">A clearer way into the system</h2></div>
               <button onClick={() => setMenuOpen(false)} aria-label="Close menu" className="text-muted-foreground hover:text-foreground rounded-lg p-2"><X className="size-4" /></button>
             </div>
             <nav className="mt-5 space-y-2">
@@ -162,7 +162,7 @@ function Landing() {
       <header className="relative mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-6">
         <div className="flex items-center gap-2.5">
           <span className="glow-ring bg-primary block size-2.5 rounded-full" />
-          <span className="text-[15px] font-semibold tracking-[0.24em]">Nykst</span>
+          <span className="text-[15px] font-semibold tracking-normal">Nykst</span>
         </div>
         <nav className="flex w-full items-center gap-2 overflow-x-auto pb-0.5 text-xs sm:w-auto sm:gap-4 sm:text-sm">
           <ApiSettingsButton />
@@ -185,7 +185,7 @@ function Landing() {
       <section className="relative mx-auto max-w-5xl px-5 pt-20 pb-24 sm:px-6 sm:pt-28 sm:pb-32">
         <div className="grid items-center gap-8 md:grid-cols-[1.05fr_0.95fr] lg:gap-12">
           <div className="animate-rise">
-            <p className="text-primary font-mono text-[10px] tracking-[0.3em] uppercase">
+            <p className="text-primary font-mono text-[10px] tracking-normal">
               Nykst — Software intelligence
             </p>
             <h1 className="mt-6 text-4xl leading-[1.1] font-semibold tracking-tight sm:text-5xl">
@@ -205,7 +205,7 @@ function Landing() {
 
         <div className="border-border mt-12 border-t pt-8">
           <div className="animate-rise" style={{ animationDelay: "120ms" }}>
-            <p className="text-muted-foreground font-mono text-[10px] tracking-[0.22em] uppercase">
+            <p className="text-muted-foreground font-mono text-[10px] tracking-normal">
               Begin
             </p>
             {githubNotice && (

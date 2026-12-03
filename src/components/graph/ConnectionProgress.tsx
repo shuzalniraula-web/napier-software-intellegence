@@ -64,7 +64,7 @@ export function ConnectionProgress({
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-primary text-[10px] font-semibold tracking-[0.3em] uppercase">
+            <p className="text-primary text-[10px] font-semibold tracking-normal">
               {complete ? "System map ready" : "Repository connected"}
             </p>
             <h2 className="mt-2 text-xl font-semibold tracking-tight">Nykst is mapping your system</h2>
@@ -77,7 +77,7 @@ export function ConnectionProgress({
           <span className="glow-ring bg-primary mt-1 block size-2.5 shrink-0 rounded-full" />
         </div>
 
-        <div className="mt-6 flex items-center justify-between text-[10px] font-mono tracking-[0.18em] uppercase">
+        <div className="mt-6 flex items-center justify-between text-[10px] font-mono tracking-normal">
           <span className="text-muted-foreground">Ingest first · analyze later</span>
           <span className="text-primary">{pct}%</span>
         </div>

@@ -144,7 +144,7 @@ export function AdvantagesForm({ onClose }: { onClose: () => void }) {
         ) : (
           <div className="space-y-6">
             <div className="flex items-center justify-between border-b border-border pb-4">
-              <span className="text-blue-400 font-mono text-xs uppercase tracking-wider flex items-center gap-1.5 font-semibold">
+              <span className="text-blue-400 font-mono text-xs uppercase tracking-normal flex items-center gap-1.5 font-semibold">
                 <Sparkles className="size-3.5" /> Why teams choose Nykst · Step {step + 1} of{" "}
                 {totalSteps}
               </span>
@@ -164,7 +164,7 @@ export function AdvantagesForm({ onClose }: { onClose: () => void }) {
             {!isContactStep && currentReason ? (
               <div className="space-y-4">
                 <div>
-                  <span className="text-blue-400 text-xs font-mono uppercase tracking-widest font-bold">
+                  <span className="text-blue-400 text-xs font-mono uppercase tracking-normal font-bold">
                     Advantage {step + 1}
                   </span>
                   <h2 className="text-xl font-semibold tracking-tight text-foreground mt-1">
@@ -181,7 +181,7 @@ export function AdvantagesForm({ onClose }: { onClose: () => void }) {
 
                 {/* Interactive Typing Area */}
                 <div className="space-y-2 pt-2">
-                  <label className="text-xs font-mono uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+                  <label className="text-xs font-mono uppercase tracking-normal text-blue-400 flex items-center gap-1.5">
                     <MessageSquare className="size-3.5" /> What do you think about this? (Share your
                     thoughts)
                   </label>
@@ -197,7 +197,7 @@ export function AdvantagesForm({ onClose }: { onClose: () => void }) {
             ) : (
               <div className="space-y-4">
                 <div>
-                  <span className="text-blue-400 text-xs font-mono uppercase tracking-widest font-bold">
+                  <span className="text-blue-400 text-xs font-mono uppercase tracking-normal font-bold">
                     Final Step
                   </span>
                   <h2 className="text-xl font-semibold tracking-tight text-foreground mt-1">

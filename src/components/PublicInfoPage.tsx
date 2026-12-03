@@ -25,7 +25,7 @@ export function PublicInfoPage({
           <ArrowLeft className="size-4" /> Back to Nykst
         </Link>
         <div className="mt-16 max-w-3xl">
-          <span className="text-primary text-xs font-mono tracking-[0.28em]">
+          <span className="text-primary text-xs font-mono tracking-normal">
             {eyebrow}
           </span>
           <h1 className="text-gradient mt-4 text-4xl font-semibold tracking-tight sm:text-6xl">

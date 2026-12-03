@@ -142,7 +142,7 @@ function ValuePage() {
         </Link>
 
         <header className="mt-16 max-w-3xl">
-          <span className="text-primary text-xs font-mono uppercase tracking-[0.28em]">Value</span>
+          <span className="text-primary text-xs font-mono uppercase tracking-normal">Value</span>
           <h1 className="text-gradient mt-4 text-4xl font-semibold tracking-tight sm:text-6xl">
             Value that Nykst gives
           </h1>

@@ -534,7 +534,7 @@ function TeamWorkspacePage() {
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6 sm:py-10">
         {managementRoute ? (
           <section className="max-w-3xl">
-            <p className="text-xs font-medium uppercase tracking-[0.16em] text-primary">
+            <p className="text-xs font-medium uppercase tracking-normal text-primary">
               Shared company workspace
             </p>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -551,7 +551,7 @@ function TeamWorkspacePage() {
             <div aria-hidden="true" className="aurora -top-24 -left-24 size-72 bg-primary/10" />
             <div className="relative grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
               <div>
-                <p className="text-primary text-xs font-semibold tracking-[0.24em] uppercase">
+                <p className="text-primary text-xs font-semibold tracking-normal uppercase">
                   Nykst Team OS
                 </p>
                 <h1 className="text-gradient mt-4 text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl lg:text-6xl">
@@ -717,7 +717,7 @@ function TeamWorkspacePage() {
                           className="flex items-center justify-between gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-background"
                         >
                           <span className="truncate">{workspace.name}</span>
-                          <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                          <span className="text-[10px] tracking-wide text-muted-foreground">
                             {TEAM_ROLE_LABELS[workspace.role]}
                           </span>
                         </Link>
@@ -877,7 +877,7 @@ function TeamWorkspacePage() {
                       <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 p-3">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
-                            <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-primary">
+                            <p className="text-[10px] font-medium tracking-normal text-primary">
                               Assigned workspace role
                             </p>
                             <p className="mt-1 text-sm font-semibold">

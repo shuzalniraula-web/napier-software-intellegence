@@ -230,7 +230,7 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
           ) : (
             groups.map((group) => (
               <div key={group.name} className="mb-2">
-                <p className="text-muted-foreground px-3 py-1 text-[10px] tracking-wide uppercase">
+                <p className="text-muted-foreground px-3 py-1 text-[10px] tracking-wide">
                   {group.name}
                 </p>
                 {group.items.map((item) => {

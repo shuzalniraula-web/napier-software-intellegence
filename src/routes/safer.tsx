@@ -56,7 +56,7 @@ function SaferPage() {
     <main className="bg-background min-h-screen px-4 py-10 sm:px-8">
       <div className="mx-auto max-w-3xl space-y-6">
         <header>
-          <p className="text-primary font-mono text-[10px] tracking-[0.24em] uppercase">
+          <p className="text-primary font-mono text-[10px] tracking-normal">
             The proof
           </p>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -89,7 +89,7 @@ function SaferPage() {
             <section className="border-border bg-card/60 rounded-2xl border p-6">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <p className="text-muted-foreground text-[10px] tracking-wide uppercase">
+                  <p className="text-muted-foreground text-[10px] tracking-wide">
                     Break rate, latest measured week
                   </p>
                   <p className="mt-1 font-mono text-4xl font-semibold">
@@ -99,7 +99,7 @@ function SaferPage() {
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-muted-foreground text-[10px] tracking-wide uppercase">
+                  <p className="text-muted-foreground text-[10px] tracking-wide">
                     {state.trend.improvement === null ? "Trend" : "Change since the first measured week"}
                   </p>
                   <p
@@ -135,7 +135,7 @@ function SaferPage() {
               ].map(([label, value]) => (
                 <div key={String(label)} className="border-border bg-card/60 rounded-xl border p-3">
                   <p className="font-mono text-xl font-semibold">{String(value)}</p>
-                  <p className="text-muted-foreground mt-0.5 text-[10px] tracking-wide uppercase">
+                  <p className="text-muted-foreground mt-0.5 text-[10px] tracking-wide">
                     {label}
                   </p>
                 </div>

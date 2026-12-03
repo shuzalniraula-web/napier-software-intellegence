@@ -93,7 +93,7 @@ function McpGuidePage() {
       <header className="border-border bg-card/80 sticky top-0 z-20 flex items-center justify-between border-b px-4 py-3 backdrop-blur sm:px-6">
         <Link to="/" className="flex items-center gap-2.5">
           <span className="glow-ring bg-primary size-2 rounded-full" />
-          <span className="text-[13px] font-semibold tracking-[0.24em]">Nykst</span>
+          <span className="text-[13px] font-semibold tracking-normal">Nykst</span>
         </Link>
         <nav className="flex items-center gap-4 text-xs">
           <Link to="/graph" className="text-muted-foreground hover:text-foreground">
@@ -107,7 +107,7 @@ function McpGuidePage() {
 
       <div className="mx-auto w-full max-w-3xl px-4 pt-12 pb-24 sm:px-6 sm:pt-16">
         <section className="mb-14" aria-label="The Nykst dashboard">
-          <p className="text-primary font-mono text-[10px] tracking-[0.28em] uppercase">
+          <p className="text-primary font-mono text-[10px] tracking-normal">
             The floating Nykst
           </p>
           <h2 className="mt-2 text-xl font-semibold tracking-tight">
@@ -122,7 +122,7 @@ function McpGuidePage() {
             <NykstBoard variant="dashboard" standalone />
           </div>
         </section>
-        <p className="text-primary font-mono text-[10px] tracking-[0.28em] uppercase">
+        <p className="text-primary font-mono text-[10px] tracking-normal">
           Model Context Protocol
         </p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">

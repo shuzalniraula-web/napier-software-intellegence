@@ -383,7 +383,7 @@ function TeamWorkspaceDashboardPage() {
             aria-label="Company workspace tools"
             className="flex gap-1 overflow-x-auto border-t border-border px-2 py-2 md:flex-1 md:flex-col md:overflow-visible md:px-3 md:py-4"
           >
-            <p className="hidden px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground md:block">
+            <p className="hidden px-2 pb-1 text-[10px] font-semibold tracking-normal text-muted-foreground md:block">
               Workspace
             </p>
             {visibleTools.map(({ id, label, icon: Icon }) => (
@@ -430,7 +430,7 @@ function TeamWorkspaceDashboardPage() {
           <div className="border-border bg-foreground/[0.015] relative overflow-hidden border-b px-4 py-6 sm:px-6 lg:px-8">
             <div className="pointer-events-none absolute -top-24 right-0 size-72 rounded-full bg-primary/10 blur-3xl" />
             <div className="relative mx-auto max-w-[1600px]">
-              <p className="text-primary font-mono text-[10px] tracking-[0.28em] uppercase">
+              <p className="text-primary font-mono text-[10px] tracking-normal">
                 The company system
               </p>
               <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -453,7 +453,7 @@ function TeamWorkspaceDashboardPage() {
                 ].map((stat) => (
                   <div key={stat.label}>
                     <p className="text-2xl font-semibold tracking-tight">{stat.value}</p>
-                    <p className="text-muted-foreground text-[10px] uppercase tracking-[0.12em]">
+                    <p className="text-muted-foreground text-[10px] tracking-normal">
                       {stat.label}
                     </p>
                   </div>
@@ -480,7 +480,7 @@ function TeamWorkspaceDashboardPage() {
                 <ActiveIcon className="size-4" />
               </span>
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">
+                <p className="text-[10px] font-semibold tracking-normal text-primary">
                   Viewing as {perspective.name} · this changes what you see, not what you can do
                 </p>
                 <h1 className="truncate text-lg font-semibold tracking-tight sm:text-xl">
@@ -570,7 +570,7 @@ function TeamWorkspaceDashboardPage() {
               <section className="border-border bg-card/70 animate-rise space-y-4 rounded-2xl border p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="text-primary text-[10px] font-mono uppercase tracking-[0.2em]">
+                    <p className="text-primary text-[10px] font-mono tracking-normal">
                       Company shared
                     </p>
                     <h2 className="mt-1 text-base font-semibold">
@@ -719,7 +719,7 @@ function TeamWorkspaceDashboardPage() {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">
+                <p className="text-[10px] font-semibold tracking-normal text-primary">
                   Team access
                 </p>
                 <h2 id="workspace-invite-title" className="mt-1 text-lg font-semibold">

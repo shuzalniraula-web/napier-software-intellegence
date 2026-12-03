@@ -267,7 +267,7 @@ export function WorkspaceSignals({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-primary text-[10px] font-mono tracking-[0.2em] uppercase">
+          <p className="text-primary text-[10px] font-mono tracking-normal">
             Your tools, in one feed
           </p>
           <h2 className="mt-1 text-lg font-semibold tracking-tight">Activity</h2>
@@ -298,7 +298,7 @@ export function WorkspaceSignals({
 
       {gaps.length > 0 && (
         <section className="border-border bg-card/60 rounded-xl border p-3">
-          <p className="text-primary font-mono text-[10px] font-semibold uppercase tracking-[0.18em]">
+          <p className="text-primary font-mono text-[10px] font-semibold tracking-normal">
             Knowledge gaps
           </p>
           <p className="text-muted-foreground mt-1 text-[10px]">

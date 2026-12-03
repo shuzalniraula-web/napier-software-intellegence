@@ -173,7 +173,7 @@ export function IntelligenceDashboard() {
 
       {/* Files List */}
       <div className="space-y-1">
-        <span className="text-[10px] uppercase font-mono tracking-wider text-muted-foreground">Files & Folders</span>
+        <span className="text-[10px] font-mono tracking-normal text-muted-foreground">Files & Folders</span>
         {activeModule.files.map((file) => {
           const isSelected = activeFile.path === file.path;
           return (
@@ -197,7 +197,7 @@ export function IntelligenceDashboard() {
 
       {/* File Content Preview */}
       <div className="space-y-1">
-        <span className="text-[10px] uppercase font-mono tracking-wider text-muted-foreground">File Content</span>
+        <span className="text-[10px] font-mono tracking-normal text-muted-foreground">File Content</span>
         <div className="bg-surface border border-border rounded-lg p-2.5 font-mono text-[10px] text-foreground overflow-x-auto max-h-28 shadow-inner">
           <pre>{activeFile.content}</pre>
         </div>

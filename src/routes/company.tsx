@@ -111,7 +111,7 @@ function CompanyPage() {
     <main className="bg-background min-h-screen px-4 py-8 sm:px-8">
       <div className="mx-auto max-w-4xl space-y-5">
         <div>
-          <p className="text-primary font-mono text-[10px] tracking-[0.2em] uppercase">One company</p>
+          <p className="text-primary font-mono text-[10px] tracking-normal">One company</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">Company graph</h1>
           <p className="text-muted-foreground mt-1 text-xs">
             Every workspace, repository and inherited guard in one place.
@@ -192,7 +192,7 @@ function CompanyPage() {
         {!graph ? (
           unauthorised ? (
             <section className="border-border bg-card/60 rounded-2xl border p-8 text-center">
-              <p className="text-primary font-mono text-[10px] tracking-[0.24em] uppercase">
+              <p className="text-primary font-mono text-[10px] tracking-normal">
                 One step away
               </p>
               <h2 className="mt-2 text-lg font-semibold">

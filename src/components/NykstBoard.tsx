@@ -142,7 +142,7 @@ export function NykstBoard({
     >
       <div className="border-border flex items-center gap-2 border-b px-4 py-3">
         <span className="bg-primary size-2 rounded-full shadow-[0_0_12px_var(--primary)]" />
-        <span className="text-sm font-semibold tracking-[0.16em]">NYKST</span>
+        <span className="text-sm font-semibold tracking-normal">NYKST</span>
         {standalone && (
           <span className="text-muted-foreground ml-2 text-[10px]">
           {variant === "dashboard" ? "Dashboard" : "Companion"}

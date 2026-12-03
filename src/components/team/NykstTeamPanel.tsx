@@ -20,7 +20,7 @@ export function NykstTeamPanel({
   return (
     <section className="border-border bg-card/50 space-y-4 rounded-xl border p-5">
       <header className="space-y-1.5">
-        <p className="text-primary flex items-center gap-2 font-mono text-[10px] tracking-[0.24em] uppercase">
+        <p className="text-primary flex items-center gap-2 font-mono text-[10px] tracking-normal">
           <Building2 className="size-3" /> Team
         </p>
         <h2 className="text-base font-semibold">Your whole team, in one tab</h2>

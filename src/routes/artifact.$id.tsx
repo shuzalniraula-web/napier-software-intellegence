@@ -98,7 +98,7 @@ function ArtifactPage() {
   return (
     <main className="mx-auto max-w-6xl px-5 py-12 sm:px-6">
       <header className="space-y-2">
-        <p className="text-primary font-mono text-[10px] tracking-[0.28em] uppercase">
+        <p className="text-primary font-mono text-[10px] tracking-normal">
           Nykst artifact · {artifact.tool}
         </p>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
@@ -176,7 +176,7 @@ function ArtifactPage() {
           ) : null}
 
           <section className="border-border bg-card/50 space-y-3 rounded-xl border p-5">
-            <p className="text-primary font-mono text-[10px] tracking-[0.24em] uppercase">
+            <p className="text-primary font-mono text-[10px] tracking-normal">
               The floating Nykst
             </p>
             <h2 className="text-sm font-semibold">Everything, evidence and team — in one board</h2>

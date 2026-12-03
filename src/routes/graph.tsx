@@ -466,7 +466,7 @@ function GraphPage() {
     return (
       <main className="graph-shell bg-background flex min-h-screen flex-col items-center justify-center gap-3">
         <span className="bg-primary animate-halo size-2 rounded-full" />
-        <p className="text-muted-foreground font-mono text-[10px] tracking-[0.24em] uppercase">
+        <p className="text-muted-foreground font-mono text-[10px] tracking-normal">
           Opening your system…
         </p>
       </main>
@@ -497,7 +497,7 @@ function GraphPage() {
           </Link>
           <Link to="/" className="flex items-center gap-2.5">
             <span className="glow-ring bg-primary block size-2 rounded-full" />
-            <span className="text-[13px] font-semibold tracking-[0.24em]">Nykst</span>
+            <span className="text-[13px] font-semibold tracking-normal">Nykst</span>
           </Link>
         </div>
 
@@ -648,7 +648,7 @@ function GraphPage() {
             <section key={`${workspaceMode}-${center.id}`} className="animate-page-in flex min-h-[calc(100vh-150px)] min-w-0 flex-1 flex-col overflow-y-auto p-2 sm:p-3 md:min-h-0">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <span className="text-primary text-[10px] tracking-[0.28em] uppercase font-mono">
+                  <span className="text-primary text-[10px] tracking-normal font-mono">
                     {centerCaption}
                   </span>
                   <h1 className="text-2xl font-bold tracking-tight mt-0.5">{center.label}</h1>
@@ -674,7 +674,7 @@ function GraphPage() {
                   {center.metrics.map((m) => (
                     <div key={m.label} className="flex items-baseline gap-1.5">
                       <span className="text-sm font-semibold">{m.value}</span>
-                      <span className="text-muted-foreground text-[10px] tracking-wide uppercase">
+                      <span className="text-muted-foreground text-[10px] tracking-wide">
                         {m.label}
                       </span>
                     </div>
@@ -702,7 +702,7 @@ function GraphPage() {
                 <div className="border-primary/25 bg-primary/5 mt-2 rounded-xl border px-3 py-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-primary text-[10px] font-mono tracking-[0.2em] uppercase">
+                      <p className="text-primary text-[10px] font-mono tracking-normal">
                         Organization
                       </p>
                       <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -787,7 +787,7 @@ function GraphPage() {
                       </div>
                       {orderedProblems.length > 0 && (
                         <div className="border-border/70 mt-3 border-t pt-3">
-                          <p className="text-primary text-[10px] font-mono tracking-[0.2em] uppercase">
+                          <p className="text-primary text-[10px] font-mono tracking-normal">
                             Issues touching this code
                           </p>
                           <div className="mt-2 space-y-2">

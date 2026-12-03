@@ -55,7 +55,7 @@ function AdminPaymentsPage() {
       <header className="border-border bg-card/90 flex items-center justify-between border-b px-6 py-4">
         <Link to="/" className="flex items-center gap-2.5">
           <span className="glow-ring bg-primary size-2 rounded-full" />
-          <span className="text-sm font-semibold tracking-[0.24em]">Nykst</span>
+          <span className="text-sm font-semibold tracking-normal">Nykst</span>
         </Link>
         <Link
           to="/subscribe"
@@ -65,7 +65,7 @@ function AdminPaymentsPage() {
         </Link>
       </header>
       <div className="mx-auto max-w-4xl px-6 py-10">
-        <p className="text-primary text-[10px] font-mono uppercase tracking-[0.24em]">
+        <p className="text-primary text-[10px] font-mono tracking-normal">
           Private review
         </p>
         <h1 className="mt-2 text-3xl font-semibold">Payment validation</h1>

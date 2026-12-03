@@ -66,7 +66,7 @@ function ArtifactCard({
       <div className="flex items-center gap-1.5">
         <StatusIcon status={agent.status} />
         <span className="min-w-0 flex-1 truncate text-[11px] font-semibold">{agent.name}</span>
-        <span className="text-muted-foreground text-[9px] uppercase">{agent.status}</span>
+        <span className="text-muted-foreground text-[9px]">{agent.status}</span>
         <ChevronDown className={cn("text-muted-foreground size-3 transition-transform", open && "rotate-180")} />
       </div>
       <p className="text-muted-foreground mt-1 line-clamp-2 text-[10px] leading-relaxed">{preview}</p>
@@ -409,7 +409,7 @@ export function ArtifactStage({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-2">
-        <span className="text-primary font-mono text-[10px] font-semibold uppercase tracking-[0.18em]">
+        <span className="text-primary font-mono text-[10px] font-semibold tracking-normal">
           Artifacts
         </span>
         <span className="text-muted-foreground text-[10px]">

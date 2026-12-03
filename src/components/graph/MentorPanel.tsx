@@ -255,7 +255,7 @@ function EvidenceStrip({ items, onOpen }: { items: Evidence[]; onOpen: (n: Graph
   if (items.length === 0) return null;
   return (
     <div className="mt-2.5">
-      <div className="text-muted-foreground text-[9px] tracking-[0.24em] uppercase">
+      <div className="text-muted-foreground text-[9px] tracking-normal">
         Source evidence
       </div>
       <div className="mt-1.5 flex flex-wrap gap-1">
@@ -392,7 +392,7 @@ export function MentorPanel({
       <div className="border-border border-b px-5 py-4">
         <div className="flex items-center gap-2">
           <span className="glow-ring bg-primary block size-1.5 rounded-full" />
-          <span className="text-primary text-[10px] tracking-[0.28em] uppercase">
+          <span className="text-primary text-[10px] tracking-normal">
             {expanded
               ? visibleTab === "brief"
                 ? "Issues"
@@ -478,7 +478,7 @@ export function MentorPanel({
 
             {voice !== "guided" && (
               <div className="pt-2">
-                <h3 className="text-muted-foreground text-[10px] tracking-[0.24em] uppercase">
+                <h3 className="text-muted-foreground text-[10px] tracking-normal">
                   {voice === "executive" ? "Decisions waiting on you" : "Fix queue"}
                 </h3>
                 <ul className="mt-2 space-y-2">
@@ -569,7 +569,7 @@ export function MentorPanel({
 
             {related.length > 0 && (
               <div className="pt-2">
-                <h3 className="text-muted-foreground text-[10px] tracking-[0.24em] uppercase">
+                <h3 className="text-muted-foreground text-[10px] tracking-normal">
                   Go deeper · {related.length}
                 </h3>
                 <ul className="mt-2 space-y-1">
@@ -629,7 +629,7 @@ export function MentorPanel({
 
           {menu && (
             <div className="border-border bg-surface rounded-lg border p-1.5">
-              <div className="text-muted-foreground px-2 py-1 text-[10px] tracking-[0.24em] uppercase">
+              <div className="text-muted-foreground px-2 py-1 text-[10px] tracking-normal">
                 Chat memory · {memory.chats.length}
               </div>
               {memory.chats.length === 0 && (

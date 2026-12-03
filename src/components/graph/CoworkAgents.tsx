@@ -694,7 +694,7 @@ export function CoworkAgents({
       <div className="border-border bg-surface rounded-xl border px-3 py-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-primary text-[10px] font-mono uppercase tracking-[0.22em]">
+            <p className="text-primary text-[10px] font-mono tracking-normal">
               Multi-agent Co Work
             </p>
             <p className="text-muted-foreground mt-1 truncate text-[10px]" title={evidenceSummary}>
@@ -732,7 +732,7 @@ export function CoworkAgents({
         <section className="border-border bg-card/70 animate-rise space-y-3 rounded-xl border p-3 shadow-sm backdrop-blur-sm">
           <div className="flex items-start justify-between gap-2 border-b border-border/60 pb-2.5">
             <div className="min-w-0">
-              <p className="text-primary flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.2em]">
+              <p className="text-primary flex items-center gap-1.5 text-[10px] font-mono tracking-normal">
                 <span
                   className={`size-1.5 rounded-full ${run.status === "running" ? "bg-primary animate-pulse" : "bg-muted-foreground/50"}`}
                 />
@@ -786,7 +786,7 @@ export function CoworkAgents({
                   <Circle className="text-muted-foreground size-3.5" />
                 )}
                 <span className="text-[11px] font-semibold">Coordinator synthesis</span>
-                <span className="text-muted-foreground ml-auto text-[9px] uppercase">
+                <span className="text-muted-foreground ml-auto text-[9px]">
                   {run.synthesisStatus}
                 </span>
               </div>
@@ -886,7 +886,7 @@ export function CoworkAgents({
 
       {thread.length > 0 && (
         <div className="space-y-3 border-t border-border pt-3">
-          <p className="text-muted-foreground text-[9px] font-mono uppercase tracking-[0.2em]">
+          <p className="text-muted-foreground text-[9px] font-mono tracking-normal">
             Saved Co Work conversation · {thread.length}
           </p>
           {thread.slice(-6).map((turn, index) => (
