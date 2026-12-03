@@ -53,60 +53,67 @@
 }
 
 :root {
-  --radius: 1rem;
+  /* Restrained geometry: Linear-grade corners, not billboard cards. */
+  --radius: 0.625rem;
 
-  --background: oklch(0.145 0.02 262);
-  --foreground: oklch(0.97 0.002 250);
+  /*
+   * Nykst palette. Green is the identity — a signal, not a fill.
+   * Depth comes from three dark neutrals with a green cast, so surfaces
+   * separate without borders shouting, and the accent is reserved for
+   * states that mean something: active, selected, done.
+   */
+  --background: #080d0c;
+  --foreground: #f0f4f1;
 
-  --surface: oklch(0.185 0.022 262);
-  --surface-2: oklch(0.225 0.024 262);
+  --surface: #101714;
+  --surface-2: #151d1a;
 
-  --card: oklch(0.185 0.022 262);
-  --card-foreground: oklch(0.97 0.002 250);
-  --popover: oklch(0.2 0.024 262);
-  --popover-foreground: oklch(0.97 0.002 250);
+  --card: #151d1a;
+  --card-foreground: #f0f4f1;
+  --popover: #1b2521;
+  --popover-foreground: #f0f4f1;
 
-  --primary: oklch(0.8 0.17 158);
-  --primary-foreground: oklch(0.13 0.02 250);
-  --primary-glow: oklch(0.86 0.15 160);
+  /* Identity. Used for active state, primary action and success. */
+  --primary: #19d58b;
+  --primary-foreground: #04140d;
+  --primary-hover: #15bd7a;
+
+  /* Data flow and selected technical highlights. */
+  --data: #19bde0;
 
   /* Semantic roles: one signal per meaning, so the interface reads at a glance. */
-  --positive: oklch(0.8 0.17 158);
-  --data: oklch(0.82 0.1 215);
-  --attention: oklch(0.84 0.13 78);
-  --break: oklch(0.68 0.2 25);
+  --positive: #19d58b;
+  --attention: #d9a13a;
+  --break: #e5484d;
 
-  --secondary: oklch(0.235 0.024 262);
-  --secondary-foreground: oklch(0.95 0.002 250);
+  --secondary: #1b2521;
+  --secondary-foreground: #d5ded8;
 
-  --muted: oklch(0.235 0.024 262);
-  --muted-foreground: oklch(0.72 0.02 258);
+  --muted: #151d1a;
+  --muted-foreground: #a8b5ae;
 
-  --accent: oklch(0.75 0.14 275);
-  --accent-foreground: oklch(0.13 0.02 250);
+  --destructive: #e5484d;
+  --destructive-foreground: #f0f4f1;
 
-  --destructive: oklch(0.65 0.2 22);
-  --destructive-foreground: oklch(0.97 0.005 250);
+  /*
+   * Borders and grid are deliberately close to the background. Structure is
+   * drawn with hairline rules and spacing, not with contrast.
+   */
+  --border: #1d2622;
+  --input: #232e29;
+  --ring: #19d58b;
+  --grid: #141c19;
 
-  --border: oklch(0.31 0.026 262);
-  --input: oklch(0.34 0.028 262);
-  --ring: oklch(0.86 0.15 160);
-  --grid: oklch(0.24 0.02 262);
+  /* Node roles in the graph: a measured sequence, not a rainbow. */
+  --node-domain: #19d58b;
+  --node-capability: #19bde0;
+  --node-service: #4fb3a5;
+  --node-module: #8aa39b;
+  --node-file: #6d7d76;
 
-  --node-domain: oklch(0.82 0.14 185);
-  --node-capability: oklch(0.78 0.14 230);
-  --node-service: oklch(0.76 0.14 275);
-  --node-module: oklch(0.81 0.14 325);
-  --node-file: oklch(0.84 0.13 90);
-
-  --gradient-hero: radial-gradient(
-    ellipse 80% 60% at 50% -10%,
-    color-mix(in oklab, var(--primary) 22%, transparent),
-    transparent 70%
-  );
-  --shadow-glow: 0 0 50px -10px color-mix(in oklab, var(--primary) 35%, transparent);
-  --shadow-panel: 0 30px 70px -20px oklch(0 0 0 / 0.8), 0 0 1px 1px oklch(1 0 0 / 0.08);
-  --shadow-card-3d: 0 20px 40px -15px rgb(0 0 0 / 0.6), inset 0 1px 0 0 rgb(255 255 255 / 0.1);
+  /* Shadows exist to lift a layer, never to make a card glow. */
+  --shadow-panel: 0 12px 32px -16px rgb(0 0 0 / 0.7);
+  --shadow-popover: 0 16px 40px -20px rgb(0 0 0 / 0.75);
 }
 
 @layer base {
@@ -328,15 +335,15 @@
   color: transparent;
 }
 
+/* A glow on an ordinary card says "look at me" without saying anything. The
+   accent is reserved for state, so the border does that job now. */
 @utility glow-ring {
-  box-shadow: var(--shadow-glow);
+  border-color: color-mix(in oklab, var(--primary) 34%, var(--border));
 }
 
 @utility card-3d {
   background: var(--card);
-  box-shadow: var(--shadow-card-3d);
-  backdrop-filter: blur(20px);
-  transform: perspective(1000px) rotateX(0deg) rotateY(0deg) translateZ(0);
+  border: 1px solid var(--border);
   transition:
     transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
     border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -344,12 +351,7 @@
 
 @utility card-3d-hover {
   &:hover {
-    transform: perspective(1000px) rotateX(2deg) rotateY(-2deg) translateZ(8px);
-    box-shadow:
-      0 28px 52px -18px rgb(0 0 0 / 0.55),
-      0 0 24px -8px color-mix(in oklab, var(--primary) 25%, transparent),
-      inset 0 1px 0 0 rgb(255 255 255 / 0.1);
-    border-color: color-mix(in oklab, var(--primary) 42%, transparent);
+    border-color: color-mix(in oklab, var(--primary) 42%, var(--border));
   }
 }
 
@@ -403,8 +405,9 @@
   will-change: transform, opacity;
 }
 
+/* A permanently pulsing dot is decoration. The dot itself carries the state. */
 @utility animate-halo {
-  animation: nykst-pulse 5s ease-in-out infinite;
+  background: var(--primary);
 }
 
 @utility edge-flow {
@@ -597,13 +600,14 @@
 .nykst-mark:nth-of-type(7) { top: 8%; left: 28%; }
 .nykst-mark:nth-of-type(8) { top: 74%; right: 22%; }
 
+/* A floating surface reads as a panel, not as frosted glass. Solid colour and
+   one hairline border keep it legible over any page it floats on. */
 @utility nykst-glass {
-  border: 1px solid color-mix(in oklab, var(--primary) 18%, var(--border));
-  background: color-mix(in oklab, var(--card) 82%, transparent);
-  backdrop-filter: blur(18px);
-  box-shadow: 0 18px 60px -32px rgb(0 0 0 / 0.8), inset 0 1px 0 0 rgb(255 255 255 / 0.04);
-  border-radius: 1rem;
-  padding: 1rem;
+  border: 1px solid var(--border);
+  background: var(--popover);
+  border-radius: 0.75rem;
+  padding: 0.875rem;
+  box-shadow: var(--shadow-popover);
 }
 
 @utility nykst-step {
