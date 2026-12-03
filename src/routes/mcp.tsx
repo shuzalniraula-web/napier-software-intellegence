@@ -108,11 +108,12 @@ function McpGuidePage() {
             The floating Nykst
           </p>
           <h2 className="mt-2 text-xl font-semibold tracking-tight">
-            Everything you get — for one person, or for a whole team
+            Everything you get — one person, one team, and the evidence
           </h2>
           <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
-            This is the board your agents see. One tab for what works alone; one for what only a team
-            gets. Inside your coding agent, a third view shows the evidence behind any file.
+            This is the board your agents see. Three tabs: what works alone, what only a team gets,
+            and the facts behind any file. Here they explain Nykst; inside your coding agent they are
+            operational.
           </p>
           <div className="mt-5 flex justify-center">
             <NykstBoard variant="dashboard" standalone />

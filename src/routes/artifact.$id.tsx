@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import {
   Activity,
   ArrowRight,
@@ -8,8 +8,7 @@ import {
   LoaderCircle,
   ShieldCheck,
 } from "lucide-react";
-import { FEATURES } from "@/components/NykstBoard";
-import { NykstTeamPanel } from "@/components/team/NykstTeamPanel";
+import { NykstBoard } from "@/components/NykstBoard";
 
 /**
  * A Nykst artifact: the small card an agent returns is a link here. One click
@@ -51,7 +50,6 @@ function label(value: unknown) {
 
 function ArtifactPage() {
   const { id } = Route.useParams();
-  const navigate = useNavigate();
   const [data, setData] = useState<{ artifact: Artifact; createdAt: string } | null>(null);
   const [error, setError] = useState("");
 
@@ -178,54 +176,22 @@ function ArtifactPage() {
           ) : null}
 
           <section className="border-border bg-card/50 space-y-3 rounded-xl border p-5">
-            <h2 className="flex items-center gap-2 text-sm font-semibold">
-              <ShieldCheck className="size-4" /> Everything Nykst does
-            </h2>
-            <p className="text-muted-foreground text-[11px]">
-              The same board your agents see — one click from here to any part of Nykst.
+            <p className="text-primary font-mono text-[10px] tracking-[0.24em] uppercase">
+              The floating Nykst
             </p>
-            <div className="grid gap-1.5 sm:grid-cols-2">
-              {FEATURES.map((feature) => {
-                const Icon = feature.icon;
-                return (
-                  <button
-                    key={feature.id}
-                    type="button"
-                    onClick={() => void navigate({ to: feature.to as never })}
-                    className="border-border hover:border-primary/40 flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-[11px] transition-colors"
-                  >
-                    <Icon className="text-primary size-3.5 shrink-0" />
-                    <span className="font-medium">{feature.title}</span>
-                    <ArrowRight className="text-muted-foreground ml-auto size-3" />
-                  </button>
-                );
-              })}
-            </div>
+            <h2 className="text-sm font-semibold">Everything, evidence and team — in one board</h2>
+            <p className="text-muted-foreground text-[11px] leading-relaxed">
+              This artifact was created inside your coding agent. The board below is the same one you
+              get there — all three views, live.
+            </p>
+            <NykstBoard
+              variant="agent"
+              standalone
+              initialPath={artifact.path}
+              initialRepository={artifact.repository}
+            />
           </section>
         </div>
-
-        <aside className="space-y-6">
-          <NykstTeamPanel
-            services={(crossRepo.services as string[]) ?? []}
-            resources={(crossRepo.resources as string[]) ?? []}
-            importers={(crossRepo.importers as Array<{ repository: string; path: string }>) ?? []}
-            repository={artifact.repository}
-          />
-          <section className="border-border bg-surface/50 space-y-2 rounded-xl border border-dashed p-4">
-            <h2 className="text-sm font-semibold">What this can't tell you</h2>
-            {limits.length ? (
-              limits.map((limit, i) => (
-                <p key={i} className="text-muted-foreground text-[11px] leading-relaxed">
-                  {String(limit)}
-                </p>
-              ))
-            ) : (
-              <p className="text-muted-foreground text-[11px]">
-                Nykst did not run tests, build or deploy. CI is authoritative.
-              </p>
-            )}
-          </section>
-        </aside>
       </div>
     </main>
   );
