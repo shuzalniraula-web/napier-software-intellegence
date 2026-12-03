@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CodeBlock } from "@/components/mcp/CodeBlock";
 import { TokenPanel } from "@/components/mcp/TokenPanel";
+import { NykstBoard } from "@/components/NykstBoard";
 import {
   AGENT_RULES,
   GUIDES,
@@ -102,6 +103,21 @@ function McpGuidePage() {
       </header>
 
       <div className="mx-auto w-full max-w-3xl px-4 pt-12 pb-24 sm:px-6 sm:pt-16">
+        <section className="mb-14" aria-label="The Nykst dashboard">
+          <p className="text-primary font-mono text-[10px] tracking-[0.28em] uppercase">
+            The floating Nykst
+          </p>
+          <h2 className="mt-2 text-xl font-semibold tracking-tight">
+            Everything you get — for one person, or for a whole team
+          </h2>
+          <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
+            This is the board your agents see. One tab for what works alone; one for what only a team
+            gets. Inside your coding agent, a third view shows the evidence behind any file.
+          </p>
+          <div className="mt-5 flex justify-center">
+            <NykstBoard variant="dashboard" standalone />
+          </div>
+        </section>
         <p className="text-primary font-mono text-[10px] tracking-[0.28em] uppercase">
           Model Context Protocol
         </p>
