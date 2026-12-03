@@ -1,12 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { loadSafetyTrend } from "@/lib/safety-trend.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
 /** Is this company measurably getting safer? Read from stored events. */
 export const Route = createFileRoute("/api/safer")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        if (rateLimited(callerKey(request)))
+          return Response.json({ error: "Too many requests. Try again shortly." }, { status: 429 });
         const url = new URL(request.url);
         const requested = url.searchParams.get("repository") ?? "";
         let repository = requested;

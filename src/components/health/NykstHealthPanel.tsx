@@ -19,7 +19,7 @@ type Safety = {
   impossibleToRepeat: Array<{ lesson: string; breaks: number; resolved: number; path: string | null }>;
 } | null;
 
-type State = "loading" | "empty" | "ready";
+type State = "loading" | "empty" | "ready" | "connect";
 
 export function NykstHealthPanel({ compact = false }: { compact?: boolean }) {
   const [state, setState] = useState<State>("loading");
@@ -28,10 +28,28 @@ export function NykstHealthPanel({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      fetch("/api/loop").then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      fetch("/api/safer").then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    ]).then(([loopData, safetyData]) => {
+    // These numbers belong to one company. A visitor who has not connected has
+    // no company to measure, so nothing is shown until they do — never the
+    // most recently analysed repository, which belongs to someone else.
+    (async () => {
+      const latest = await fetch("/api/integrations/github/latest")
+        .then((response) =>
+          response.ok
+            ? (response.json() as Promise<{ ingestion?: { repository_full_name?: string } | null }>)
+            : null,
+        )
+        .catch(() => null);
+      const repository = latest?.ingestion?.repository_full_name;
+      if (!active) return;
+      if (!repository) {
+        setState("connect");
+        return;
+      }
+      const query = `?repository=${encodeURIComponent(repository)}`;
+      const [loopData, safetyData] = await Promise.all([
+        fetch(`/api/loop${query}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch(`/api/safer${query}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]);
       if (!active) return;
       if (!loopData && !safetyData) {
         setState("empty");
@@ -40,7 +58,7 @@ export function NykstHealthPanel({ compact = false }: { compact?: boolean }) {
       setLoop(loopData ?? null);
       setSafety(safetyData ?? null);
       setState("ready");
-    });
+    })();
     return () => {
       active = false;
     };
@@ -51,6 +69,24 @@ export function NykstHealthPanel({ compact = false }: { compact?: boolean }) {
       <p className="text-muted-foreground flex items-center gap-2 px-1 py-3 text-[11px]">
         <LoaderCircle className="size-3.5 animate-spin" /> Reading how it is going…
       </p>
+    );
+
+  if (state === "connect")
+    return (
+      <div className="border-border rounded-xl border p-3">
+        <p className="text-[11px] font-semibold">How your company is doing</p>
+        <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
+          Connect a repository and this fills itself in: whether the loop is closing, whether the
+          break rate is falling, and the failures your company can no longer repeat. Nobody
+          maintains it.
+        </p>
+        <a
+          href="/api/integrations/github/start"
+          className="bg-primary text-primary-foreground mt-2 inline-block rounded-lg px-3 py-1.5 text-[10px] font-semibold"
+        >
+          Connect GitHub →
+        </a>
+      </div>
     );
 
   if (state === "empty" || (!loop && !safety))

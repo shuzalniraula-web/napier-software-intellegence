@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { loadLoopStatus } from "@/lib/loop-status.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
 /**
  * The loop, read from real events. Works without a session: a first-time
@@ -11,6 +12,8 @@ export const Route = createFileRoute("/api/loop")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        if (rateLimited(callerKey(request)))
+          return Response.json({ error: "Too many requests. Try again shortly." }, { status: 429 });
         const url = new URL(request.url);
         const requested = url.searchParams.get("repository") ?? "";
         let repository = requested;
