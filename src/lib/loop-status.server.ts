@@ -145,8 +145,17 @@ export async function loadLoopStatus(repository: string): Promise<LoopStatus> {
       const outcomeAt = Date.parse(entry.at) >= 0 ? entry.at : new Date(0).toISOString();
       const path = entry.prediction.path ?? null;
       const ref = entry.prediction.ref ?? entry.outcome?.ref ?? null;
-      const followedRetune = retuneRows.some(
+      // A retune only counts as learning from this outcome if it happened after it,
+      // on the same path. A retune that pre-dates the outcome cannot have learned
+      // from it — saying otherwise would be the story the product refuses to tell.
+      const retuneForPath = retuneRows.filter(
+        (row) => path && str(row.props["path"]) === path,
+      );
+      const retunedAfter = retuneForPath.some(
         (row) => Date.parse(row.created_at) >= Date.parse(outcomeAt) - 60_000,
+      );
+      const retunedBefore = retuneForPath.some(
+        (row) => Date.parse(row.created_at) < Date.parse(outcomeAt),
       );
       const followedInherit = inheritRows.some((row) => {
         const inheritPath = str(row.props["path"]);
@@ -156,17 +165,24 @@ export async function loadLoopStatus(repository: string): Promise<LoopStatus> {
           ((path && inheritPath === path) || (ref && inheritRef === ref))
         );
       });
+      const learned = retunedAfter
+        ? "the guard retuned from it."
+        : retunedBefore
+          ? `the guard retuned this path earlier, on ${new Date(
+              retuneForPath
+                .map((row) => row.created_at)
+                .reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a)),
+            ).toLocaleDateString()}.`
+          : "the guard has not retuned this path yet.";
       return {
         at: outcomeAt,
         stage: "outcome" as LoopStageId,
         repository: entry.prediction.repository,
         path,
         ref,
-        detail: followedRetune
-          ? followedInherit
-            ? "The loop closed: CI resolved the prediction, the guard retuned, and the lesson was inherited."
-            : "CI resolved the prediction and the guard retuned. No one has inherited the lesson yet."
-          : "CI resolved the prediction. The guard has not retuned from it yet.",
+        detail: `CI resolved the prediction; ${learned}${
+          followedInherit ? " The lesson was inherited by a person or agent." : ""
+        }`,
       };
     })
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
