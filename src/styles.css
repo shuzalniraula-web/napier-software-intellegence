@@ -335,6 +335,58 @@
   color: transparent;
 }
 
+/*
+ * The landing page is the only surface that runs light, and it is scoped here
+ * so the rest of the product keeps the dark palette. The colour story is the
+ * one the reference set: warm paper white, a soft mint wash from the top, and
+ * deep forest green for anything that means something. Luxury is the restraint
+ * — one accent, hairlines, generous space, no glow inside the panels.
+ */
+.nykst-landing {
+  --background: #f5f8f4;
+  --foreground: #0a2a1f;
+  --card: #ffffff;
+  --card-foreground: #0a2a1f;
+  --surface: #eef4ee;
+  --surface-2: #e6efe7;
+  --primary: #12463a;
+  --primary-foreground: #f5f8f4;
+  --primary-hover: #0d3529;
+  --muted-foreground: #5d6f64;
+  --border: #d9e5da;
+  --input: #c9d8cb;
+  --data: #1c6b58;
+  --positive: #1d7a55;
+  color: var(--foreground);
+  background-color: var(--background);
+  color-scheme: light;
+}
+
+/* The mint-to-paper wash across the top of the hero. A single soft radial,
+   nothing else — it reads as light through a window, not as a gradient filter. */
+.nykst-landing-hero {
+  background-image: radial-gradient(
+    ellipse 72% 58% at 62% -8%,
+    rgb(196 235 186 / 0.55),
+    rgb(232 244 231 / 0.28) 46%,
+    transparent 78%
+  );
+  background-repeat: no-repeat;
+}
+
+.nykst-landing .landing-rule {
+  border-color: var(--border);
+}
+
+.nykst-landing .landing-ghost {
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+.nykst-landing .landing-ghost:hover {
+  background-color: var(--surface-2);
+}
+
 /* A glow on an ordinary card says "look at me" without saying anything. The
    accent is reserved for state, so the border does that job now. */
 @utility glow-ring {

@@ -1,9 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { GithubConnectPanel } from "@/components/graph/GithubConnectPanel";
 import { SystemMapVisual } from "@/components/brand/SystemMapVisual";
 import { ApiSettingsButton } from "@/components/graph/ApiSettings";
+
 import { cn } from "@/lib/utils";
-import { rememberGithubConnected } from "@/lib/github-connection";
+import {
+  githubConnectedLocally,
+  rememberGithubConnected,
+} from "@/lib/github-connection";
 import { Menu, X } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -33,12 +38,19 @@ export const Route = createFileRoute("/")({
 
 function Landing() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [githubConnected, setGithubConnected] = useState(false);
+  const [checkingGithub, setCheckingGithub] = useState(true);
   const [githubNotice, setGithubNotice] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     const params = new URLSearchParams(window.location.search);
     const githubResult = params.get("github");
-    if (githubResult === "connected") rememberGithubConnected();
+    if (githubConnectedLocally()) setGithubConnected(true);
+    if (githubResult === "connected") {
+      rememberGithubConnected();
+      setGithubConnected(true);
+    }
     if (githubResult === "requested")
       setGithubNotice(
         "Access requested. An owner of that organization has to approve Nykst on GitHub first.",
@@ -51,6 +63,30 @@ function Landing() {
       );
     // Drop the result from the address bar so a refresh does not replay it.
     if (githubResult) window.history.replaceState(null, "", window.location.pathname);
+    void fetch("/api/integrations/github/organizations")
+      .then((response) => {
+        if (!active) return;
+        if (response.ok) {
+          rememberGithubConnected();
+          setGithubConnected(true);
+        } else if (githubConnectedLocally()) {
+          setGithubNotice(
+            "We couldn't verify GitHub right now. Your saved repositories are still here — retry in a moment.",
+          );
+        }
+      })
+      .catch(() => {
+        if (active && githubConnectedLocally())
+          setGithubNotice(
+            "We couldn't verify GitHub right now. Your saved repositories are still here.",
+          );
+      })
+      .finally(() => {
+        if (active) setCheckingGithub(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const menuItems = [
@@ -60,12 +96,23 @@ function Landing() {
     ["/lessons", "Lessons", "What software organizations learn from their systems."],
   ] as const;
 
-  const connect = () => {
+  const connect = async () => {
+    // Reuse an existing valid connection instead of restarting OAuth.
+    try {
+      const response = await fetch("/api/integrations/github/organizations");
+      if (response.ok) {
+        rememberGithubConnected();
+        setGithubConnected(true);
+        return;
+      }
+    } catch {
+      // Fall through to the GitHub connect flow.
+    }
     window.location.assign("/api/integrations/github/start");
   };
 
   return (
-    <main className="relative min-h-screen overflow-hidden">
+    <main className="nykst-landing relative min-h-screen overflow-hidden">
       {menuOpen && (
         <div className="fixed inset-0 z-50 bg-black/35 backdrop-blur-sm" onClick={() => setMenuOpen(false)}>
           <aside className="bg-card border-border animate-rise absolute top-0 right-0 flex h-full w-[min(360px,88vw)] flex-col border-l p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
@@ -135,104 +182,57 @@ function Landing() {
         </nav>
       </header>
 
-      <section className="relative mx-auto max-w-6xl px-5 pt-14 pb-20 sm:px-6 sm:pt-20">
-        <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
-          {/* Left: the promise, in the order a person reads it. */}
+      <section className="nykst-landing-hero relative mx-auto max-w-5xl px-5 pt-20 pb-24 sm:px-6 sm:pt-28 sm:pb-32">
+        <div className="grid items-center gap-8 md:grid-cols-[1.05fr_0.95fr] lg:gap-12">
           <div className="animate-rise">
-            <a
-              href="/graph?demo=1"
-              className="border-border text-muted-foreground hover:border-primary/40 hover:text-foreground inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] transition-colors"
-            >
-              <span className="bg-primary size-1.5 rounded-full" />
-              Explore a live system model
-            </a>
-
-            <h1 className="mt-6 text-4xl leading-[1.05] font-semibold tracking-tight sm:text-5xl lg:text-[3.25rem]">
+            <p className="text-primary font-mono text-[10px] tracking-normal">
+              Nykst — Software intelligence
+            </p>
+            <h1 className="mt-6 text-4xl leading-[1.1] font-semibold tracking-tight sm:text-5xl">
               Know the consequences
               <br />
-              <span className="text-muted-foreground">before you change anything.</span>
+              before you change anything.
             </h1>
-
-            <p className="text-muted-foreground mt-6 max-w-lg text-sm leading-relaxed">
-              Nykst reads your real code with the TypeScript compiler, then remembers what every
-              change actually broke. The next change — yours, or your agent's — starts from what the
-              company already knows.
+            <p className="text-muted-foreground mt-6 max-w-xl text-sm leading-relaxed">
+              Nykst remembers what your company learned from every change — so the next one starts
+              from what is already known.
             </p>
-
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <a
-                href="/api/integrations/github/start"
-                className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-primary-hover"
-              >
-                Connect GitHub
-                <span aria-hidden="true">→</span>
-              </a>
-              <a
-                href="/graph?demo=1"
-                className="border-border text-foreground hover:bg-surface-2 inline-flex items-center rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors"
-              >
-                See how it works
-              </a>
-            </div>
-
-            {githubNotice && (
-              <p className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-300/90">
-                {githubNotice}
-              </p>
-            )}
-
-            {/* Three facts, separated by rules — not three identical cards. */}
-            <dl className="border-border mt-9 grid max-w-lg grid-cols-3 gap-x-6 gap-y-4 border-t pt-5">
-              {[
-                ["1 call", "an agent gets the whole map, the lessons and the guard policy"],
-                ["file:line", "every verdict names exactly what breaks, never a guess"],
-                ["0 setup", "read-only access, no key, no install"],
-              ].map(([figure, caption]) => (
-                <div key={figure} className="min-w-0">
-                  <dt className="font-mono text-base font-semibold whitespace-nowrap">{figure}</dt>
-                  <dd className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
-                    {caption}
-                  </dd>
-                </div>
-              ))}
-            </dl>
           </div>
-
-          {/* Right: the product itself, where the reference shot put a phone. */}
-          <div className="animate-rise" style={{ animationDelay: "160ms" }}>
-            <div className="border-border bg-card/60 overflow-hidden rounded-xl border">
-              <div className="border-border flex items-center gap-2 border-b px-4 py-2.5">
-                <span className="bg-primary size-1.5 rounded-full" />
-                <span className="text-[11px] font-medium">Your system model</span>
-                <span className="text-muted-foreground ml-auto font-mono text-[10px]">
-                  read-only
-                </span>
-              </div>
-              <div className="p-3">
-                <SystemMapVisual />
-              </div>
-            </div>
+          <div className="animate-rise" style={{ animationDelay: "180ms" }}>
+            <SystemMapVisual />
           </div>
         </div>
 
-        {/* The strip the reference used for customer logos: evidence, not decoration. */}
-        <div className="border-border mt-16 border-t pt-6">
-          <p className="text-muted-foreground text-[11px]">
-            What the map shows, from the compiler — not from file names
-          </p>
-          <div className="text-muted-foreground mt-4 flex flex-wrap items-center gap-x-8 gap-y-3 font-mono text-[11px]">
-            {[
-              "375 source files",
-              "996 import edges",
-              "10 external services",
-              "12 data resources",
-              "1 import cycle",
-            ].map((fact) => (
-              <span key={fact} className="flex items-center gap-2">
-                <span className="bg-primary/70 size-1 rounded-full" />
-                {fact}
-              </span>
-            ))}
+        <div className="border-border mt-12 border-t pt-8">
+          <div className="animate-rise" style={{ animationDelay: "120ms" }}>
+            <p className="text-muted-foreground font-mono text-[10px] tracking-normal">
+              Begin
+            </p>
+            {githubNotice && (
+              <p className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+                {githubNotice}
+              </p>
+            )}
+            <div className="mt-5">
+              <GithubConnectPanel
+                connected={githubConnected}
+                checking={checkingGithub}
+                onConnect={connect}
+                bare
+              />
+            </div>
+            <div className="text-muted-foreground mt-6 flex flex-wrap gap-x-6 gap-y-2 text-xs">
+              <Link
+                to="/team"
+                search={{ workspaceId: undefined }}
+                className="text-primary underline underline-offset-4"
+              >
+                Work as a team →
+              </Link>
+              <a href="/graph?demo=1" className="hover:text-foreground">
+                Explore the demo →
+              </a>
+            </div>
           </div>
         </div>
       </section>
