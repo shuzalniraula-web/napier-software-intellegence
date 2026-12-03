@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { buildEvidence, type PeerRepo } from "@/lib/evidence";
 import { loadConsequenceLessons } from "@/lib/consequence-memory.server";
+import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import type { RepoAnalysis, RepoHistory } from "@/lib/analysis/types";
 
 /** Plain-language evidence for one file, from real stored analysis and outcomes. */
@@ -63,6 +64,10 @@ export const Route = createFileRoute("/api/nykst/evidence")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        // This endpoint is public and expensive: it reads the shared workspace
+        // context and hundreds of outcomes. Throttle it like the others.
+        if (rateLimited(callerKey(request)))
+          return Response.json({ error: "Too many requests. Try again shortly." }, { status: 429 });
         const url = new URL(request.url);
         const repository = url.searchParams.get("repository") ?? "";
         const path = url.searchParams.get("path") ?? "";
