@@ -54,7 +54,11 @@ export function SystemMapVisual() {
     [412, 134, 378, 208],
   ];
   return (
-    <div className="relative mx-auto w-full max-w-md" role="group" aria-label="Nykst living system model">
+    <div
+      className="nykst-landing-graph relative mx-auto w-full max-w-md"
+      role="group"
+      aria-label="Nykst living system model"
+    >
       <svg viewBox="0 0 460 260" className="w-full overflow-visible">
         <circle cx="230" cy="132" r="86" fill="var(--primary)" fillOpacity="0.035" />
         <circle

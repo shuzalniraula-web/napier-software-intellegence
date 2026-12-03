@@ -342,40 +342,75 @@
  * deep forest green for anything that means something. Luxury is the restraint
  * — one accent, hairlines, generous space, no glow inside the panels.
  */
+/* The landing is a light page, so the page behind it must be light too. The
+   dark body otherwise shows through anywhere the header is transparent —
+   a black band across the top of a white page. */
+body:has(.nykst-landing) {
+  background-color: #fbfcfa;
+  color-scheme: light;
+}
+
 .nykst-landing {
-  --background: #f5f8f4;
-  --foreground: #0a2a1f;
+  /* A good white: pure enough to read as white, one step off the glare.
+     Ink is near-black, not full black, so long copy stays comfortable. */
+  --background: #fbfcfa;
+  --foreground: #101613;
   --card: #ffffff;
-  --card-foreground: #0a2a1f;
-  --surface: #eef4ee;
-  --surface-2: #e6efe7;
-  --primary: #12463a;
-  --primary-foreground: #f5f8f4;
-  --primary-hover: #0d3529;
-  --muted-foreground: #5d6f64;
-  --border: #d9e5da;
-  --input: #c9d8cb;
-  --data: #1c6b58;
-  --positive: #1d7a55;
+  --card-foreground: #101613;
+  --surface: #f2f7f3;
+  --surface-2: #e9f2ec;
+  --primary: #14a05c;
+  --primary-foreground: #ffffff;
+  --primary-hover: #0f8550;
+  --muted-foreground: #4a534e;
+  --border: #cfe0d4;
+  --input: #b9cdbf;
+  --data: #0e7f6a;
+  --positive: #14a05c;
   color: var(--foreground);
   background-color: var(--background);
   color-scheme: light;
 }
 
-/* The mint-to-paper wash across the top of the hero. A single soft radial,
-   nothing else — it reads as light through a window, not as a gradient filter. */
+/*
+ * One light green field behind the hero, and nothing else. It is a tint, not a
+ * wash — the ground stays white so black text and the graph keep their edge.
+ */
 .nykst-landing-hero {
+  background-color: #f2f7f3;
   background-image: radial-gradient(
-    ellipse 72% 58% at 62% -8%,
-    rgb(196 235 186 / 0.55),
-    rgb(232 244 231 / 0.28) 46%,
-    transparent 78%
+    ellipse 60% 50% at 68% -10%,
+    rgb(20 160 92 / 0.09),
+    transparent 70%
   );
   background-repeat: no-repeat;
 }
 
-.nykst-landing .landing-rule {
+/* On a white ground, hairlines disappear. The landing keeps real edges. */
+.nykst-landing .nykst-landing-graph line,
+.nykst-landing .nykst-landing-graph path,
+.nykst-landing .nykst-landing-graph circle {
+  stroke: #9fb5a6;
+}
+
+.nykst-landing .nykst-landing-graph text {
+  fill: #000000;
+}
+
+/* The floating dock is a dark panel by design. On the light landing it becomes
+   a white card with a green accent, so it sits on the page instead of punching
+   a hole in it. */
+.nykst-landing ~ [class*="fixed"] .nykst-glass,
+body:has(.nykst-landing) .nykst-glass {
   border-color: var(--border);
+  background: #ffffff;
+  box-shadow: 0 8px 24px -14px rgb(16 40 28 / 0.28);
+}
+
+body:has(.nykst-landing) [class*="fixed"][class*="bottom-5"] button {
+  border-color: var(--border);
+  background: #ffffff;
+  color: #101613;
 }
 
 .nykst-landing .landing-ghost {
