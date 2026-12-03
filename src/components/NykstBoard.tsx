@@ -173,58 +173,35 @@ export function NykstBoard({
       {/* Two columns: what works for one person, and what only a team gets.
           A row opens what is inside it, so the board stays a list until you ask. */}
       {columns ? (
-        <div className="grid min-h-0 flex-1 grid-cols-2 divide-x divide-border/60 overflow-hidden">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-[#e8f4ec] p-4">
           {(
             [
               { name: "Everything", items: FEATURES },
               { name: "Team", items: TEAM_FEATURES },
             ] as const
-          ).map((column) => (
-            <section key={column.name} className="min-h-0 overflow-y-auto p-3">
-              <p className="text-primary/80 mb-2 text-[10px] font-semibold tracking-wide uppercase">
-                {column.name}
+          ).map((row) => (
+            <section key={row.name}>
+              <p className="mb-2 text-[10px] font-semibold tracking-[0.18em] text-[#0d5c3c] uppercase">
+                {row.name}
               </p>
-              <div className="space-y-0.5">
-                {column.items.map((feature) => {
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {row.items.map((feature) => {
                   const Icon = feature.icon;
-                  const open = expanded === feature.id;
                   return (
-                    <div key={feature.id}>
-                      <button
-                        type="button"
-                        aria-expanded={open}
-                        onClick={() => setExpanded(open ? null : feature.id)}
-                        className="hover:bg-primary/10 flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors"
-                      >
-                        <Icon className="text-primary size-4 shrink-0" strokeWidth={1.5} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[11px] font-medium">
-                            {feature.title}
-                          </span>
-                          <span className="text-muted-foreground block truncate text-[10px]">
-                            {feature.detail}
-                          </span>
-                        </span>
-                        <span className="text-muted-foreground text-[10px]">{open ? "−" : "+"}</span>
-                      </button>
-                      {open && (
-                        <div className="border-primary/30 mx-2 mb-1 border-l pl-3">
-                          <p className="text-muted-foreground text-[10px] leading-relaxed">
-                            {FEATURE_ABOUT[feature.id] ?? feature.detail}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClose?.();
-                              void navigate({ to: feature.to as never });
-                            }}
-                            className="text-primary mt-1.5 text-[10px] font-semibold underline underline-offset-4"
-                          >
-                            Open {feature.title} →
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                    <button
+                      key={feature.id}
+                      type="button"
+                      onClick={() => {
+                        onClose?.();
+                        void navigate({ to: feature.to as never });
+                      }}
+                      className="flex items-center gap-2.5 rounded-xl border border-[#c6e2d1] bg-white/70 px-3 py-2.5 text-left transition-colors hover:border-[#19a765] hover:bg-white"
+                    >
+                      <Icon className="size-4 shrink-0 text-[#0f8b58]" strokeWidth={1.5} />
+                      <span className="text-[11px] leading-tight font-medium text-[#0c2b1e]">
+                        {feature.title}
+                      </span>
+                    </button>
                   );
                 })}
               </div>
@@ -233,7 +210,7 @@ export function NykstBoard({
         </div>
       ) : (
         <div className="flex gap-1 border-b border-border px-3 py-2">
-        {(["features", "team", "evidence"] as const).map((tab) => (
+          {(["features", "team", "evidence"] as const).map((tab) => (
           <button
             key={tab}
             type="button"
