@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { loadConsequenceLessons } from "@/lib/consequence-memory.server";
 import { joinOutcomes } from "@/lib/consequence-ledger";
+import { readLoopEvents } from "@/lib/loop-events.server";
 import { buildStages, loopVerdict, type LoopStageId } from "@/lib/loop-stages";
 
 /**
@@ -81,11 +82,7 @@ export async function loadLoopStatus(repository: string): Promise<LoopStatus> {
   };
 
   const since = new Date(Date.now() - 45 * 86_400_000).toISOString();
-  const { data } = await client
-    .from("nykst_activation_events")
-    .select("event, props, created_at")
-    .order("created_at", { ascending: false })
-    .limit(5_000);
+  const { data } = { data: await readLoopEvents(45) };
 
   const rows = (data ?? []).filter((row) => Date.parse(row.created_at) >= Date.parse(since));
   const inRepo = rows.filter(

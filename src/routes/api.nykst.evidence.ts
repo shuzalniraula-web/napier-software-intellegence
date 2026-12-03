@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { buildEvidence, type PeerRepo } from "@/lib/evidence";
 import { loadConsequenceLessons } from "@/lib/consequence-memory.server";
+import { cachedRead } from "@/lib/read-cache";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import type { RepoAnalysis, RepoHistory } from "@/lib/analysis/types";
 
@@ -192,14 +193,18 @@ export const Route = createFileRoute("/api/nykst/evidence")({
           });
 
         return Response.json(
-          buildEvidence({
-            ...payload,
-            repository: repoName,
-            path,
-            lessons,
-            outages,
-            peers: peers.filter((peer) => peer.repository !== repoName),
-          }),
+          await cachedRead(`evidence:${repoName}:${path}`, () =>
+            Promise.resolve(
+              buildEvidence({
+                ...payload,
+                repository: repoName,
+                path,
+                lessons,
+                outages,
+                peers: peers.filter((peer) => peer.repository !== repoName),
+              }),
+            ),
+          ),
         );
       },
     },

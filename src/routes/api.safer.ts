@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { loadSafetyTrend } from "@/lib/safety-trend.server";
+import { cachedRead } from "@/lib/read-cache";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
@@ -26,7 +27,9 @@ export const Route = createFileRoute("/api/safer")({
         if (!repository)
           return Response.json({ error: "No repository has been analysed yet." }, { status: 404 });
         try {
-          return Response.json(await loadSafetyTrend(repository));
+          return Response.json(
+            await cachedRead(`safer:${repository}`, () => loadSafetyTrend(repository)),
+          );
         } catch (error) {
           return Response.json(
             { error: error instanceof Error ? error.message : "Could not measure safety." },

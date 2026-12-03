@@ -72,7 +72,7 @@ export async function loadSafetyTrend(repository: string): Promise<SafetyTrend> 
     .from("nykst_activation_events")
     .select("event, props, created_at")
     .order("created_at", { ascending: false })
-    .limit(6_000);
+    .limit(2_000);
 
   const rows = ((data ?? []) as EventRow[]).filter((row) =>
     repository ? String(row.props["repository"] ?? "") === repository : true,

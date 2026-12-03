@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { loadLoopStatus } from "@/lib/loop-status.server";
+import { cachedRead } from "@/lib/read-cache";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/api/loop")({
             { status: 404 },
           );
         try {
-          return Response.json(await loadLoopStatus(repository));
+          return Response.json(await cachedRead(`loop:${repository}`, () => loadLoopStatus(repository)));
         } catch (error) {
           return Response.json(
             { error: error instanceof Error ? error.message : "Could not read the loop." },
