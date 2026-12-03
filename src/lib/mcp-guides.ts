@@ -480,6 +480,10 @@ export const TOOLS: Tool[] = [
   },
 ];
 
+/** One click installs the GitHub App, which turns on PR checks and comments. */
+export const GITHUB_APP_INSTALL_URL =
+  "https://github.com/apps/nykst-software-intelligence/installations/new";
+
 /** Instruction text that makes agents consult Nykst before editing, for the repo's rules file. */
 export const AGENT_RULES = `## Nykst — impact gate and company consequence memory (always on)
 

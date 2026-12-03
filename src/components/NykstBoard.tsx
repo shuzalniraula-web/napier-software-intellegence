@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { GUIDES, PRODUCTION_ORIGIN } from "@/lib/mcp-guides";
 import { NykstTeamPanel } from "@/components/team/NykstTeamPanel";
+import { NykstHealthPanel } from "@/components/health/NykstHealthPanel";
 import type { EvidenceReport } from "@/lib/evidence";
 import { EVIDENCE_GROUPS, FEATURE_ABOUT } from "@/lib/board-copy";
 import { cn } from "@/lib/utils";
@@ -282,7 +283,10 @@ export function NykstBoard({
               </div>
             </>
           ) : (
-            <NykstTeamPanel />
+            <>
+              <NykstTeamPanel />
+              <NykstHealthPanel />
+            </>
           )}
         </div>
       ) : variant === "dashboard" ? (

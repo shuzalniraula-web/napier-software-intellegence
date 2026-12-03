@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { GitBranch, LoaderCircle } from "lucide-react";
 import { CodeBlock } from "@/components/mcp/CodeBlock";
+import { CopyLine } from "@/components/mcp/CopyLine";
 import { TokenPanel } from "@/components/mcp/TokenPanel";
 import { NykstBoard } from "@/components/NykstBoard";
 import {
   AGENT_RULES,
+  GITHUB_APP_INSTALL_URL,
   GUIDES,
   PRODUCTION_ORIGIN,
   RULE_FILES,
@@ -279,21 +282,28 @@ function McpGuidePage() {
               ))}
             </ul>
             <p className="text-muted-foreground text-xs leading-relaxed">
-              Words make an agent want to check. These two lines make it impossible not to — the push
-              is rejected, and the pull request gets a failing check.
+              Words make an agent want to check. This makes it impossible not to — the pull request
+              gets a failing check, and the comment tells you why. One click, nothing to install.
             </p>
-            <CodeBlock
-              title="Stop bad pushes on your machine"
-              language="bash"
-              code={`export NYKST_TOKEN=nyk_...\nnpm run nykst:hook\ngit push   # a risky change is stopped here, with the reason`}
-              note="Works with what you already have. Remove it with npm run nykst:hook -- --remove."
-            />
-            <CodeBlock
-              title="Stop bad merges for the whole team"
-              language="bash"
-              code={`cp gate/github-actions.yml .github/workflows/nykst-gate.yml\n# set the NYKST_TOKEN secret, then make "nykst-gate" a required check`}
-              note="Every pull request gets a Nykst check: red when it breaks something, green when it does not."
-            />
+            <a
+              href={GITHUB_APP_INSTALL_URL}
+              className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
+            >
+              <GitBranch className="size-4" /> Turn on protection →
+            </a>
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              Every pull request then gets a Nykst check and a comment on the diff: what breaks, what
+              happened here before, and the tests to run. Mark{" "}
+              <span className="text-foreground font-mono">Nykst</span> as a required check in branch
+              protection and a breaking change cannot merge.
+            </p>
+            <div className="border-border bg-surface/40 space-y-2 rounded-xl border p-4">
+              <p className="text-xs font-semibold">Also on your own machine</p>
+              <p className="text-muted-foreground text-[11px] leading-relaxed">
+                One command stops a risky change before it ever leaves your laptop.
+              </p>
+              <CopyLine text="npm run nykst:hook" />
+            </div>
           </div>
         </section>
 

@@ -52,6 +52,12 @@ function startOfWeek(at: number) {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - day));
 }
 
+/** Plain words for the outcomes that are deliberately not counted. */
+function excludedNote(unattributed: number) {
+  if (unattributed === 0) return "";
+  return ` ${unattributed === 1 ? "One repo-wide outcome is" : `${unattributed} repo-wide outcomes are`} excluded, because a whole-repository failure does not describe one file.`;
+}
+
 export async function loadSafetyTrend(repository: string): Promise<SafetyTrend> {
   const client = supabaseAdmin as unknown as {
     from(name: string): {
@@ -188,10 +194,10 @@ export async function loadSafetyTrend(repository: string): Promise<SafetyTrend> 
             : "Gate a change, merge it, and let CI tell Nykst what happened."
         }`
       : measured.length < 2
-        ? `Only one week has enough file-attributed outcomes to measure (${totalResolved}). A trend needs two — and ${unattributed} repo-wide outcome(s) are excluded because a whole-repository failure does not describe one file.`
+        ? `Only one week has enough file-attributed outcomes to measure (${totalResolved}). A trend needs two${excludedNote(unattributed)}.`
         : improvement !== null && improvement > 0
-          ? `Measured over ${totalResolved} file-attributed outcomes: the rate fell from ${firstWeekRate}% to ${latestWeekRate}%.${unattributed ? ` ${unattributed} repo-wide outcome(s) excluded.` : ""}`
-          : `Measured over ${totalResolved} file-attributed outcomes: the rate is ${latestWeekRate}% this week. It has not fallen yet — and Nykst is not going to pretend it has.${unattributed ? ` ${unattributed} repo-wide outcome(s) excluded.` : ""}`;
+          ? `Measured over ${totalResolved} file-attributed outcomes: the rate fell from ${firstWeekRate}% to ${latestWeekRate}%.${excludedNote(unattributed)}`
+          : `Measured over ${totalResolved} file-attributed outcomes: the rate is ${latestWeekRate}% this week. It has not fallen yet — and Nykst is not going to pretend it has.${excludedNote(unattributed)}`;
 
   return {
     repository,
