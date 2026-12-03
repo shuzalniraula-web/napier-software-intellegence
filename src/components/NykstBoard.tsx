@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { GUIDES, PRODUCTION_ORIGIN } from "@/lib/mcp-guides";
+import { NykstTeamPanel } from "@/components/team/NykstTeamPanel";
 import { cn } from "@/lib/utils";
 
 /**
@@ -47,7 +48,7 @@ export const FEATURES: Feature[] = [
 
 export function NykstBoard({ onClose, standalone = false }: { onClose?: () => void; standalone?: boolean }) {
   const [query, setQuery] = useState("");
-  const [section, setSection] = useState<"features" | "connect">("features");
+  const [section, setSection] = useState<"features" | "team">("features");
   const [selectedGuide, setSelectedGuide] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
@@ -146,7 +147,7 @@ export function NykstBoard({ onClose, standalone = false }: { onClose?: () => vo
                 : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
             )}
           >
-            {tab === "features" ? "Everything Nykst does" : "Connect an agent"}
+            {tab === "features" ? "Everything Nykst does" : "Team"}
           </button>
         ))}
       </div>
@@ -194,54 +195,8 @@ export function NykstBoard({ onClose, standalone = false }: { onClose?: () => vo
         </>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
-          <p className="text-muted-foreground mb-3 px-1 text-[11px] leading-relaxed">
-            One click creates a token. Paste the command into your agent — Nykst then works inside
-            it, with all ten tools.
-          </p>
-          <div className="grid grid-cols-2 gap-1.5">
-            {GUIDES.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => void connect(item.id)}
-                className={cn(
-                  "rounded-lg border px-2.5 py-2 text-left text-[11px] transition-colors",
-                  selectedGuide === item.id
-                    ? "border-primary/50 bg-primary/10"
-                    : "border-border hover:border-primary/40",
-                )}
-              >
-                {item.name}
-              </button>
-            ))}
-          </div>
-          {working && (
-            <p className="text-muted-foreground mt-4 flex items-center gap-2 text-xs">
-              <LoaderCircle className="size-3.5 animate-spin" /> Creating your token…
-            </p>
-          )}
-          {error && <p className="mt-4 text-xs text-rose-400">{error}</p>}
-          {snippet && token && (
-            <div className="mt-4 space-y-2">
-              <p className="text-xs font-semibold">{guide!.name}</p>
-              <pre className="border-border bg-background max-h-40 overflow-auto rounded-lg border p-3 font-mono text-[10px] leading-relaxed whitespace-pre-wrap">
-                {snippet.code({ url: `${PRODUCTION_ORIGIN}/api/mcp`, token })}
-              </pre>
-              <button
-                type="button"
-                onClick={() => void copyCommand()}
-                className="bg-primary text-primary-foreground flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold"
-              >
-                {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                {copied ? "Copied — paste it in your agent" : "Copy setup command"}
-              </button>
-              <p className="text-muted-foreground text-[10px] leading-relaxed">
-                Keep this token private. Revoke it any time from /mcp.
-              </p>
-            </div>
-          )}
-        </div>
-      )}
+          <NykstTeamPanel />
+        </div>      )}
     </div>
   );
 }
