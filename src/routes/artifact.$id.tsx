@@ -187,6 +187,7 @@ function ArtifactPage() {
             <NykstBoard
               variant="agent"
               standalone
+              columns
               initialPath={artifact.path}
               initialRepository={artifact.repository}
             />

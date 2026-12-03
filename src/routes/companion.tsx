@@ -36,7 +36,7 @@ function Companion() {
           </button>
         </div>
         <div className="min-h-0 flex-1">
-          <NykstBoard standalone />
+          <NykstBoard standalone columns />
         </div>
       </main>
     );
@@ -44,7 +44,7 @@ function Companion() {
 
   return (
     <main className="bg-background flex h-screen items-stretch justify-center p-3">
-      <NykstBoard standalone />
+      <NykstBoard standalone columns />
     </main>
   );
 }
