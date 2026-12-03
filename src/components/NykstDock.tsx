@@ -1,21 +1,27 @@
 import { useEffect, useState } from "react";
 import { Command, ExternalLink } from "lucide-react";
 import { NykstBoard } from "@/components/NykstBoard";
+import { NykstPalette } from "@/components/NykstPalette";
 
 /**
  * A small floating window available on every page. The board inside it is the
- * same board that runs standalone beside any coding agent.
+ * same board that runs standalone beside any coding agent. ⌘K opens the
+ * command palette, so every action is one keystroke and a few letters away.
  */
 export function NykstDock() {
   const [open, setOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setOpen((value) => !value);
+        setPaletteOpen((value) => !value);
       }
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        setPaletteOpen(false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -44,15 +50,25 @@ export function NykstDock() {
       )}
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-label="Open Nykst feature board"
-        title="Everything Nykst does, in one click (⌘K)"
+        onClick={() => setPaletteOpen(true)}
+        aria-label="Search Nykst"
+        title="Search everything (⌘K)"
         className="border-primary/40 bg-card/95 nykst-glass flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold shadow-xl backdrop-blur-xl transition-transform hover:-translate-y-0.5"
       >
         <span className="bg-primary size-2 rounded-full shadow-[0_0_10px_var(--primary)]" />
         Nykst
         <Command className="text-muted-foreground size-3.5" />
       </button>
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-label="Open Nykst feature board"
+        title="Everything Nykst does, in one click"
+        className="text-muted-foreground hover:text-foreground text-[10px] underline underline-offset-4"
+      >
+        Browse all features
+      </button>
+      <NykstPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }
