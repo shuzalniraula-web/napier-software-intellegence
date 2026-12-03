@@ -28,7 +28,6 @@ const required = [
   "Save as draft",
   "Full work file",
   "Runs offline on connected evidence",
-  "Disconnect GitHub",
   "Map a repository",
   "Live state",
   "Live health",
