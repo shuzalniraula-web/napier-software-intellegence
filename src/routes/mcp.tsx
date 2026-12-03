@@ -277,6 +277,22 @@ function McpGuidePage() {
                 </li>
               ))}
             </ul>
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              Instructions make an agent choose. Make it mechanical: the same gate runs in CI and
+              in a local pre-push hook, where a block verdict actually stops the push.
+            </p>
+            <CodeBlock
+              title="Install the local pre-push gate"
+              language="bash"
+              code={`export NYKST_TOKEN=nyk_...\nnpm run nykst:hook\ngit push   # a blocked change is rejected, with the reasons`}
+              note="Exit code 1 on block, 0 on warn and clear, 2 when Nykst is not configured. Run npm run nykst:hook -- --remove to uninstall."
+            />
+            <CodeBlock
+              title="Add the same gate to CI"
+              language="bash"
+              code={`cp gate/github-actions.yml .github/workflows/nykst-gate.yml\n# then set the NYKST_TOKEN secret and mark "nykst-gate" as a required check`}
+              note="Every pull request gets a Nykst check run: failure on block, neutral on warn, success on clear."
+            />
           </div>
         </section>
 

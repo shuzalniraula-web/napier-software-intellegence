@@ -207,7 +207,7 @@ const CONSEQUENCE_TOOL = {
   name: "nykst_consequence",
   title: "Company consequence memory",
   description:
-    "Returns what actually happened before on a file or directory, and what Nykst learned from it: break rate, whether the guard was right, the trusted owner of the lesson, and the guard adjustment it implies. Call this before editing a path that has a history, and quote the lesson back to the user. This is shared company memory across every agent and human, not a guess from the current source.",
+    "Returns what actually happened before on a file or directory, and what Nykst learned from it: break rate, whether the guard was right, the trusted owner of the lesson, and the guard adjustment it implies. Call this before editing any path, and quote the lesson back to the user. This is shared company memory across every agent and human, not a guess from the current source.",
   inputSchema: {
     type: "object",
     properties: {
@@ -231,6 +231,38 @@ async function consequenceMemory(
   const forecast = await consequenceForecast(workspaceId, repository, path);
   const overview = await consequenceOverview(workspaceId).catch(() => null);
   const lesson = forecast.lesson;
+  // Closed loop, observed: an agent (or a human) inherited a company lesson.
+  // This is the event that proves the memory left the board and reached an
+  // agent, so the scorecard can count inheritances instead of asserting them.
+  if (lesson && lesson.resolved > 0) {
+    try {
+      await (
+        supabaseAdmin as unknown as {
+          from(name: string): { insert(row: Record<string, unknown>): Promise<{ error: unknown }> };
+        }
+      )
+        .from("nykst_activation_events")
+        .insert({
+          session_id: `inherit-${repository}-${path}`.slice(0, 64),
+          github_user_id: userId,
+          event: "lesson_inherited",
+          props: {
+            workspaceId,
+            repository,
+            path,
+            kind: lesson.kind,
+            confidence: lesson.confidence,
+            breaks: lesson.breaks,
+            resolved: lesson.resolved,
+            source: "nykst_consequence",
+          },
+          path: "/api/mcp",
+          created_at: new Date().toISOString(),
+        });
+    } catch {
+      // Recording an inheritance must never fail the read.
+    }
+  }
   return {
     workspaceId,
     repository,
@@ -314,7 +346,7 @@ const BLAST_RADIUS_TOOL = {
   name: "nykst_blast_radius",
   title: "Blast-radius gate",
   description:
-    "The deterministic impact check to run before committing: give the exact before and after file contents (or just paths) and it returns a blocking verdict with evidence — which exports this change removes or re-shapes, which importing files break, the runtime dependents, entrypoints and tests, cross-repo consumers, and what company consequence memory says about these paths. Call it before every commit; a block verdict means do not commit.",
+    "The deterministic impact check to run before writing any edit: give the exact before and after file contents (or just paths) and it returns a verdict with evidence — which exports this change removes or re-shapes, which importing files break, the runtime dependents, entrypoints and tests, cross-repo consumers, and what company consequence memory says about these paths. Call it before every edit; a block verdict means STOP — do not write the file, do not commit, do not push until you fix the change or update the importers.",
   inputSchema: {
     type: "object",
     properties: {
@@ -844,7 +876,15 @@ async function handleMessage(identity: TeamIdentity, message: RpcRequest) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
         instructions:
-          "Nykst holds a compiler-based map of the user's repository plus the company's shared consequence memory — what actually happened on these paths in past changes, and what was learned from it. Before committing anything, call nykst_blast_radius with the exact before and after file contents: it returns a deterministic blocking verdict with the evidence — exports this change removes, the importing files that break, runtime dependents, entrypoints, tests and cross-repo consumers. A block verdict means do not commit; fix the change or update the importers first. The result also lists the exact tests that cover the changed files — run them, because Nykst does not run tests and CI stays authoritative. Also call get_impact with the files you plan to edit and check the listed dependents, entry points and tests, and find_usages for database tables, external services and environment variables. Call nykst_consequence with the repository and path to learn what really happened there before (break rate, whether the guard was right, and the lesson your team already paid for) and tell the user if it changes your plan. Call nykst_latest_artifact to see the team's latest guarded change and its verdict. After editing, call nykst_propose_change with the full before and after file contents so the work becomes a reviewed Nykst draft — this is what makes your proposal join the consequence loop — and nykst_share_finding for any risk or decision you discover so Co Work agents can use it.",
+          "Nykst holds a compiler-based map of the user's repository plus the company's shared consequence memory — what actually happened on these paths in past changes, and what was learned from it. " +
+          "HARD RULE: before you write or edit any file, call nykst_blast_radius with the exact before and after file contents of the change. It returns a deterministic verdict with the evidence — exports this change removes, the importing files that break, runtime dependents, entrypoints, tests and cross-repo consumers. " +
+          "If the verdict is block, STOP: do not write the file, do not commit, do not push. Tell the user \"Nykst blocked this edit\", name the file and line it flagged, and fix the change or update the importers first. " +
+          "The result also lists the exact tests that cover the changed files — run them, because Nykst does not run tests and CI stays authoritative. " +
+          "A warn verdict is evidence, not permission: say what you saw and continue deliberately. Never skip the check because a change looks small. " +
+          "Also call get_impact with the files you plan to edit and check the listed dependents, entry points and tests, and find_usages for database tables, external services and environment variables. " +
+          "Call nykst_consequence with the repository and path to learn what really happened there before (break rate, whether the guard was right, and the lesson your team already paid for) and tell the user if it changes your plan. " +
+          "Call nykst_latest_artifact to see the team's latest guarded change and its verdict. " +
+          "After editing, call nykst_propose_change with the full before and after file contents so the work becomes a reviewed Nykst draft — this is what makes your proposal join the consequence loop — and nykst_share_finding for any risk or decision you discover so Co Work agents can use it.",
       });
     }
     case "ping":

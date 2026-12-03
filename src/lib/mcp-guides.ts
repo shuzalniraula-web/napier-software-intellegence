@@ -474,17 +474,23 @@ export const TOOLS: Tool[] = [
 ];
 
 /** Instruction text that makes agents consult Nykst before editing, for the repo's rules file. */
-export const AGENT_RULES = `## Nykst (code impact, blast-radius gate and consequence memory)
-Before changing code, use the Nykst MCP tools:
-- Call nykst_blast_radius with the exact before and after file contents of your change. It returns a blocking verdict with evidence: exports this change removes or re-shapes, importing files that break, runtime dependents, entrypoints, tests, cross-repo consumers. If it says block, do not commit — fix the change or update the importers first. It also names the tests that cover the changed files — run them before merging; Nykst never runs tests and CI stays authoritative.
-- Call nykst_consequence with the repository and path you plan to change. It returns what actually happened there before — break rate, whether the guard was right, and the lesson your team already paid for. If it flags a risk, tell the user and change your plan.
-- Call nykst_latest_artifact to see the team's latest reviewed change, its guard verdict and owner.
-- Call get_impact with the files you plan to edit. Read the direct importers, the affected routes and the tests it lists.
-- Call find_usages for any database table, external service or environment variable you touch.
+export const AGENT_RULES = `## Nykst — impact gate and company consequence memory (always on)
+
+Before you write or edit ANY file in this repository, you must:
+
+1. Call nykst_blast_radius with the exact before and after contents of every file you intend to change. This is a hard rule, not a suggestion. Nykst holds a compiler-based map of this code plus the company's memory of what has broken here before.
+2. If it returns block, STOP. Do not write the file. Do not commit. Do not push. Tell the user "Nykst blocked this edit", show the file and line it named, and fix the change or update the importers first.
+3. Call nykst_consequence for the path you are changing. If it carries a lesson, quote the calibrated line — break rate ± interval, gate accuracy — to the user and let it change your plan. This is what the company already paid to learn.
+4. Call get_impact with the files you plan to edit, and read the direct importers, entry points and tests it lists.
+5. Call find_usages for any database table, external service or environment variable you touch.
+6. Call nykst_latest_artifact to see the team's latest guarded change and its verdict.
+
 After the change:
-- Call nykst_propose_change with the full before and after file contents so the work becomes a guarded Nykst draft in Virtual Coding. This is what puts your proposal into the consequence loop so the next agent inherits what you learned.
-- Call nykst_share_finding for any risk, decision or reason you discovered so Nykst Co Work agents can use it.
-Then run the tests Nykst listed and mention anything it flagged in your summary.`;
+7. Call nykst_propose_change with the full before and after file contents so your work becomes a guarded Nykst draft. This is what puts your proposal into the consequence loop, so the next agent inherits what you learned instead of repeating the mistake.
+8. Call nykst_share_finding for any risk, decision or reason you discovered, so Co Work agents can use it.
+
+Then run the tests Nykst listed. Nykst never runs tests itself — CI stays authoritative.
+Treat warn as evidence: say what you saw and continue deliberately. Never silently skip the check because a change "looks small".`;
 
 export const RULE_FILES = [
   { tool: "Claude Code", file: "CLAUDE.md" },

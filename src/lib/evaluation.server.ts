@@ -8,7 +8,11 @@ type EventRow = {
   session_id: string | null;
 };
 
-export async function loadEvaluation(userId: string, windowDays = 30) {
+export async function loadEvaluation(
+  userId: string,
+  windowDays = 30,
+  memoryPaths: ReadonlySet<string> = new Set<string>(),
+) {
   const since = new Date(Date.now() - windowDays * 86_400_000).toISOString();
   const client = supabaseAdmin as unknown as {
     from(name: string): {
@@ -33,5 +37,5 @@ export async function loadEvaluation(userId: string, windowDays = 30) {
     sessionId: row.session_id,
     props: row.props,
   }));
-  return evaluateEvents(events, windowDays);
+  return evaluateEvents(events, windowDays, Date.now(), memoryPaths);
 }

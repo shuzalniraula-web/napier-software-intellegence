@@ -2,13 +2,28 @@ import type { ConsequenceLesson } from "@/lib/neural-consequence";
 import type { RepoAnalysis, RepoHistory } from "@/lib/analysis/types";
 
 /**
- * Evidence, not a story. For one file, these four groups answer what a person
- * or an agent actually needs before touching it. Every line comes from stored
- * analysis, real history or an observed outcome — never invented.
+ * Evidence, not a story. For one file, these groups answer what a person or an
+ * agent actually needs before touching it. Every line comes from stored
+ * analysis, history or an observed outcome — never invented.
+ *
+ * Extra lines available when the file sits in a team workspace: the shared
+ * context tells us which other repositories touch the same services, tables,
+ * environment variables and shipping windows, so the lines an agent cannot see
+ * from its own repository become visible here.
  */
 
 export type EvidenceLine = { text: string; detail?: string };
 export type EvidenceSection = { title: string; blurb: string; lines: EvidenceLine[]; empty: string };
+
+/** One other repository in the same workspace, in compact shared form. */
+export type PeerRepo = {
+  repository: string;
+  services: string[];
+  resources: string[];
+  envVars: string[];
+  /** "title: xyz" shape keeps the shared context payload honest about limits */
+  commits: Array<{ date?: string; message?: string; sha?: string }>;
+};
 
 export type EvidenceReport = {
   path: string;
@@ -20,10 +35,23 @@ function normalize(path: string) {
   return path.replace(/\\/g, "/").replace(/^\.?\//, "");
 }
 
+function sameLink(target: string, otherRepo: string) {
+  return normalize(target) === normalize(otherRepo);
+}
+
 function nearby(path: string, candidate: string) {
   const a = normalize(path).replace(/\/$/, "");
   const b = normalize(candidate).replace(/\/$/, "");
   return a === b || b.startsWith(`${a}/`) || a.startsWith(`${b}/`);
+}
+
+/** Same day is the honest window: git only proves co-change to that precision. */
+function dayOf(value?: string) {
+  return value ? value.slice(0, 10) : "";
+}
+
+function percent(numerator: number, denominator: number) {
+  return denominator > 0 ? Math.round((numerator / denominator) * 100) : null;
 }
 
 export function buildEvidence(input: {
@@ -32,10 +60,11 @@ export function buildEvidence(input: {
   analysis: RepoAnalysis;
   history?: RepoHistory;
   lessons?: ConsequenceLesson[];
-  /** observed CI/deploy failures tied to this area */
   outages?: Array<{ summary: string; at: string }>;
+  /** other repositories in the same workspace, for contract and co-change links */
+  peers?: PeerRepo[];
 }): EvidenceReport {
-  const { repository, path, analysis, history, lessons = [], outages = [] } = input;
+  const { repository, path, analysis, history, lessons = [], outages = [], peers = [] } = input;
   const files = analysis.files ?? [];
   const target = files.find((file) => normalize(file.path) === normalize(path));
   const dependents = files.filter((file) =>
@@ -61,6 +90,37 @@ export function buildEvidence(input: {
   const impactedWithoutTests = dependents.filter(
     (file) => !covered.has(normalize(file.path)),
   );
+  const externalPackages = new Set(
+    (target?.imports ?? [])
+      .filter((ref) => ref.kind === "external" && ref.target)
+      .map((ref) => String(ref.target).split("/")[0]!),
+  );
+  const peersExceptSelf = peers.filter((peer) => !sameLink(peer.repository, repository));
+
+  // Contract links the agent cannot see alone: the same service, table, env var
+  // is used by another repository in the same workspace.
+  const sharedServices = services.filter((service) =>
+    peersExceptSelf.some((peer) => peer.services.includes(service)),
+  );
+  const sharedResources = [...new Set(
+    resources
+      .filter((resource) => peersExceptSelf.some((peer) => peer.resources.includes(resource.id)))
+      .map((resource) => resource.id),
+  )];
+  const sharedEnvVars = (target?.envVars ?? []).filter((envVar) =>
+    peersExceptSelf.some((peer) => peer.envVars.includes(envVar)),
+  );
+
+  // Cross-repo co-change: files in other repositories changed on the same days
+  // as this one. Real git evidence, reported as co-shipping, not a trace.
+  const days = new Set(commits.map((commit) => dayOf(commit.date)));
+  const coShipped = new Map<string, number>();
+  for (const peer of peersExceptSelf)
+    for (const commit of peer.commits) {
+      const day = dayOf(commit.date);
+      if (!day || !days.has(day)) continue;
+      coShipped.set(peer.repository, (coShipped.get(peer.repository) ?? 0) + 1);
+    }
 
   const risk: EvidenceSection = {
     title: "Risk",
@@ -81,11 +141,6 @@ export function buildEvidence(input: {
     risk.lines.push({
       text: `A real failure was recorded here: ${outage.summary.slice(0, 90)}.`,
       detail: outage.at.slice(0, 10),
-    });
-  for (const lesson of relevantLessons.slice(0, 2))
-    risk.lines.push({
-      text: `${lesson.breaks} of ${lesson.resolved} changes here broke something.`,
-      detail: lesson.lesson,
     });
   if (impactedWithoutTests.length)
     risk.lines.push({
@@ -109,8 +164,23 @@ export function buildEvidence(input: {
       text: `If you change it: ${[...new Set(dependents.flatMap((file) => file.services))].slice(0, 4).join(", ") || "no services"} and ${covered.size} test file(s) are in scope.`,
       detail: dependents.slice(0, 6).map((file) => file.path).join(", "),
     });
-  for (const flag of (target?.envVars ?? []).filter((env) => /FLAG|FEATURE|CONFIG|MODE|ENV/i.test(env)).slice(0, 4))
-    contracts.lines.push({ text: `Config flag: ${flag} can make this behave differently by environment.` });
+  // The lines an agent cannot see from its own repository.
+  if (sharedServices.length)
+    contracts.lines.push({
+      text: `Contract across repositories: ${sharedServices.slice(0, 3).join(", ")} also used by ${peersExceptSelf.filter((peer) => peer.services.some((service) => sharedServices.includes(service))).length} other team repository(s).`,
+      detail: "Nothing imports it in your repo, but the shared contract is real: changing the call changes theirs.",
+    });
+  if (sharedResources.length)
+    contracts.lines.push({
+      text: `Shared data: ${sharedResources.slice(0, 3).join(", ")} read by other team repositories.`,
+      detail: "A schema or column change breaks every repository that reads it.",
+    });
+  for (const flag of (target?.envVars ?? [])
+    .filter((env) => /FLAG|FEATURE|CONFIG|MODE|ENV/i.test(env))
+    .slice(0, 4))
+    contracts.lines.push({
+      text: `Config flag: ${flag} can make this behave differently by environment.${sharedEnvVars.includes(flag) ? " Other team repositories read it too." : ""}`,
+    });
   for (const resource of resources.slice(0, 4))
     contracts.lines.push({ text: `Touches ${resource.id} (line ${resource.line}).` });
   for (const env of (target?.envVars ?? []).slice(0, 4))
@@ -131,14 +201,18 @@ export function buildEvidence(input: {
       detail: dependencies.slice(0, 5).map((ref) => String(ref.target)).join(", "),
     });
   if (!dependents.length && target)
-    structure.lines.push({ text: "Nothing depends on this file — safe to delete if nothing else uses it at runtime." });
+    structure.lines.push({
+      text: "Nothing depends on this file — safe to delete if nothing else uses it at runtime.",
+    });
   else if (dependents.length)
     structure.lines.push({
       text: `${dependents.length} direct importer(s).`,
       detail: dependents.slice(0, 5).map((file) => file.path).join(", "),
     });
   for (const cycle of cycles.slice(0, 2))
-    structure.lines.push({ text: `Hard to change safely: part of an import cycle (${cycle.join(" → ")}).` });
+    structure.lines.push({
+      text: `Hard to change safely: part of an import cycle (${cycle.join(" → ")}).`,
+    });
   if (dependents.length && target?.exports.length)
     structure.lines.push({
       text: `Constraint: changing ${target.exports[0]} means updating ${dependents.length} place(s).`,
@@ -172,27 +246,23 @@ export function buildEvidence(input: {
     });
   const shipped = [...coChange.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2);
   for (const [file, count] of shipped)
-    operations.lines.push({ text: `Ships with ${file} — changed together in ${count} commit(s).`, detail: "Deploy relationship from git history." });
-  for (const service of services.slice(0, 5))
     operations.lines.push({
-      text: `Connected to ${service}.`,
-      detail: (analysis.services ?? [])
-        .find((entry) => entry.id === service || entry.name === service)
-        ?.evidence.slice(0, 2)
-        .map((evidence) => `${evidence.path}:${evidence.line ?? ""} ${evidence.reason}`)
-        .join(" · "),
+      text: `Ships with ${file} — changed together in ${count} commit(s).`,
+      detail: "Deploy relationship from git history.",
+    });
+  for (const [peerRepository, count] of [...coShipped.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3))
+    operations.lines.push({
+      text: `Co-shipped with ${peerRepository}: changed on the same day in ${count} commit(s).`,
+      detail: "Cross-repository shipping window, from real git history.",
+    });
+  if (externalPackages.size)
+    operations.lines.push({
+      text: `${externalPackages.size} external package(s) imported here.`,
+      detail: "Nykst does not connect versions or vulnerability data — check your dependency scanner for what is outdated.",
     });
   operations.lines.push({
-    text: `${analysis.stats.externalPackages} external package(s) in this repository.`,
-    detail: "Vulnerability and version health is not assessed by Nykst — check your dependency scanner.",
-  });
-  operations.lines.push({
-    text: "Traffic, error rates and cost are not connected — Nykst does not claim them.",
+    text: `Traffic, error rates and cloud spend are not connected — Nykst does not claim them.`,
   });
 
-  return {
-    path,
-    repository,
-    sections: [risk, contracts, structure, operations],
-  };
+  return { path, repository, sections: [risk, contracts, structure, operations] };
 }

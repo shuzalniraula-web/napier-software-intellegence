@@ -33,7 +33,7 @@ export const TOOLS = [
     name: "get_impact",
     title: "What breaks if I change this?",
     description:
-      "Before editing, pass the file paths (or a directory) you plan to change. Returns every file that imports them directly or transitively with the exact import lines, affected page/API entry points with their import chains, tests that cover them, files that historically change together with them, and recent commits/PRs.",
+      "Before writing any edit, pass the file paths (or a directory) you plan to change. Returns every file that imports them directly or transitively with the exact import lines, affected page/API entry points with their import chains, tests that cover them, files that historically change together with them, and recent commits/PRs. Run this alongside nykst_blast_radius before you touch the file.",
     inputSchema: {
       type: "object",
       properties: {

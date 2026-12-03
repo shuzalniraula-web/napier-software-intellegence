@@ -15,6 +15,7 @@
     "test": "bun test ./tests",
     "verify:live": "node scripts/verify-live.mjs",
     "gate": "node gate/nykst-gate.mjs",
+    "nykst:hook": "node gate/install-hook.mjs",
     "ship": "npm run build && npx wrangler deploy && npm run verify:live"
   },
   "dependencies": {

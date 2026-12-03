@@ -72,6 +72,11 @@ export const EVIDENCE_GROUPS: EvidenceGroupCopy[] = [
         example: "12 callers across 1 repo · reads the users table",
       },
       {
+        label: "Contracts shared with other repositories",
+        about: "When the same service, table or environment variable is used by another repository on your team, nothing imports it in your repo — but the contract is real. Nykst shows the shared link and names the repositories.",
+        example: "Contract across repositories: supabase also used by 2 other team repositories",
+      },
+      {
         label: "Config and feature flags",
         about: "Environment variables and flags that make code behave differently per environment. They connect files that look unrelated in the import graph.",
         example: "Reads FEATURE_BILLING_V2",
@@ -110,13 +115,13 @@ export const EVIDENCE_GROUPS: EvidenceGroupCopy[] = [
       },
       {
         label: "Deploy relationships",
-        about: "Files that changed together in past commits — a plain signal from git history about what ships together.",
-        example: "Ships with retries.ts — changed together in 9 commits",
+        about: "Files that changed together in past commits — a plain signal from git history about what ships together. Across repositories, Nykst also shows the ones that changed on the same day, which no single agent session can see.",
+        example: "Ships with retries.ts — changed together in 9 commits · co-shipped with acme/checkout on 3 days",
       },
       {
         label: "Cost and dependency health",
-        about: "Nykst does not connect cloud spend, AI spend or vulnerability data. It says so instead of inventing a number; check your own cost and dependency tools.",
-        example: "Traffic, error rates and cost are not connected",
+        about: "Nykst counts the external packages a file imports but does not connect versions, vulnerabilities or spend. It says so instead of inventing a number; check your own cost and dependency tools.",
+        example: "7 external packages imported here · versions and vulnerabilities not connected",
       },
     ],
   },

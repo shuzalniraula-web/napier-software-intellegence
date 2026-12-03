@@ -28,7 +28,9 @@ export type ActivationEvent =
   | "before_change_opened"
   | "change_reviewed"
   | "deploy_clicked"
-  | "risk_caught";
+  | "risk_caught"
+  | "guard_retuned"
+  | "lesson_inherited";
 
 /** Events that count as completed first-run steps. */
 export function completedSteps(): Set<string> {
