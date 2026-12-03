@@ -49,19 +49,35 @@ function CompanyPage() {
   const [budget, setBudget] = useState(60);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+  const [unauthorised, setUnauthorised] = useState(false);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
 
   useEffect(() => {
     let active = true;
+    // A screen must never spin forever: after 10s, show the starting point.
+    const guard = window.setTimeout(() => {
+      if (active) setUnauthorised(true);
+    }, 10_000);
     fetch("/api/company/graph")
-      .then((response) => (response.ok ? (response.json() as Promise<CompanyGraph>) : null))
+      .then((response) => {
+        // A first-time visitor has no company yet. That is a starting point,
+        // not a loading state that never ends.
+        if (response.status === 401) {
+          if (active) setUnauthorised(true);
+          return null;
+        }
+        return response.ok ? (response.json() as Promise<CompanyGraph>) : null;
+      })
       .then((data) => {
         if (!active || !data) return;
         setGraph(data);
         setBudget(data.companyPolicy.maxRiskScore);
       })
-      .catch(() => active && setError("Could not load the company graph."));
+      .catch(() => active && setError("Could not load the company graph."))
+      .finally(() => {
+        window.clearTimeout(guard);
+      });
     fetch("/api/company/metrics")
       .then((response) => (response.ok ? (response.json() as Promise<Metrics>) : null))
       .then((data) => active && setMetrics(data))
@@ -174,9 +190,37 @@ function CompanyPage() {
         )}
 
         {!graph ? (
-          <div className="flex items-center gap-2 py-16 text-sm text-muted-foreground">
-            <LoaderCircle className="size-4 animate-spin" /> Loading company graph…
-          </div>
+          unauthorised ? (
+            <section className="border-border bg-card/60 rounded-2xl border p-8 text-center">
+              <p className="text-primary font-mono text-[10px] tracking-[0.24em] uppercase">
+                One step away
+              </p>
+              <h2 className="mt-2 text-lg font-semibold">
+                Connect GitHub to see your whole company here
+              </h2>
+              <p className="text-muted-foreground mx-auto mt-2 max-w-md text-sm leading-relaxed">
+                Nykst shows every workspace, repository and guard in one place — and whether the
+                guard is actually right. It needs read-only access to your code. No key, no
+                install.
+              </p>
+              <a
+                href="/api/integrations/github/start"
+                className="bg-primary text-primary-foreground mt-5 inline-block rounded-lg px-4 py-2.5 text-sm font-semibold"
+              >
+                Connect GitHub →
+              </a>
+              <p className="text-muted-foreground mt-4 text-[11px]">
+                Want to look around first?{" "}
+                <a href="/graph?demo=1" className="text-primary underline underline-offset-4">
+                  Explore a demo company
+                </a>
+              </p>
+            </section>
+          ) : (
+            <div className="flex items-center gap-2 py-16 text-sm text-muted-foreground">
+              <LoaderCircle className="size-4 animate-spin" /> Loading company graph…
+            </div>
+          )
         ) : (
           <div className="space-y-2">
             {graph.workspaces.map((workspace) => (

@@ -24,6 +24,8 @@ type Props = {
   compact?: boolean;
   /** bare: one inline row, no box, no secondary button */
   bare?: boolean;
+  /** repository the person named on the first screen, pre-selected here */
+  preferredRepository?: string;
 };
 const PERSONAL = "__personal__";
 
@@ -33,6 +35,7 @@ export function GithubConnectPanel({
   onConnect,
   compact = false,
   bare = false,
+  preferredRepository,
 }: Props) {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [repositories, setRepositories] = useState<Repository[]>([]);
@@ -90,6 +93,16 @@ export function GithubConnectPanel({
 
       setAllRepositories(merged);
       setRepositories(merged);
+      // The repository named on the first screen is already selected, so
+      // nobody hunts for it twice.
+      if (preferredRepository) {
+        const match = merged.find((repo) => repo.full_name === preferredRepository);
+        if (match) setRepository(match.full_name);
+        else
+          setMessage(
+            `Nykst could not see ${preferredRepository} in your access yet. Grant access to it on GitHub, then pick it below.`,
+          );
+      }
       if (!merged.length && perRepo) {
         setMessage(
           grantUrl

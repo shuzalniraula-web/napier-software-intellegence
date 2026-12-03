@@ -36,7 +36,87 @@ export const Route = createFileRoute("/")({
   component: Landing,
 });
 
+/**
+ * The first thing a person does: name a repository. Nykst accepts a URL or
+ * owner/repo, validates it before they press anything, and says exactly what
+ * happens next — no forms, no settings, no jargon.
+ */
+function PasteRepo({ onStart }: { onStart: (repo: string) => void }) {
+  const [value, setValue] = useState("");
+  const [error, setError] = useState("");
+  const [chosen, setChosen] = useState("");
+
+  const parsed =
+    value
+      .trim()
+      .replace(/^https?:\/\/(www\.)?github\.com\//i, "")
+      .replace(/\.git$/i, "")
+      .replace(/^tags\//, "")
+      .split(/[?#]/)[0]!
+      .split("/")
+      .filter(Boolean);
+  const valid = parsed.length === 2 && /^[\w.-]+$/.test(parsed[0]!) && /^[\w.-]+$/.test(parsed[1]!);
+
+  if (chosen)
+    return (
+      <div className="border-primary/25 bg-primary/5 rounded-xl border px-4 py-3">
+        <p className="text-sm">
+          <span className="font-mono text-primary">{chosen}</span> it is.
+        </p>
+        <p className="text-muted-foreground mt-1 text-[12px] leading-relaxed">
+          Nykst reads your real code with the TypeScript compiler — one click below, read-only, no
+          key. Then you will see what connects to what and what breaks before you touch it.
+        </p>
+      </div>
+    );
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!valid) {
+          setError("Paste a GitHub link, like github.com/vercel/next.js");
+          return;
+        }
+        setError("");
+        setChosen(`${parsed[0]}/${parsed[1]}`);
+        onStart(`${parsed[0]}/${parsed[1]}`);
+      }}
+      className="flex flex-col gap-2 sm:flex-row sm:items-center"
+    >
+      <label className="sr-only" htmlFor="nykst-repo">
+        GitHub repository
+      </label>
+      <input
+        id="nykst-repo"
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        placeholder="github.com/your-company/your-repo"
+        autoComplete="off"
+        spellCheck={false}
+        className="border-border bg-card/60 focus:border-primary/50 min-w-0 flex-1 rounded-xl border px-4 py-3 font-mono text-sm outline-none transition-colors placeholder:text-muted-foreground/60"
+      />
+      <button
+        type="submit"
+        disabled={!value.trim()}
+        className="bg-primary text-primary-foreground shrink-0 rounded-xl px-5 py-3 text-sm font-semibold transition-opacity disabled:opacity-40"
+      >
+        See what breaks →
+      </button>
+      {error && <p className="text-[11px] text-amber-400 sm:basis-full">{error}</p>}
+    </form>
+  );
+}
+
 function Landing() {
+  const [preferredRepository, setPreferredRepository] = useState("");
+  useEffect(() => {
+    try {
+      setPreferredRepository(localStorage.getItem("nykst.pendingRepo") ?? "");
+    } catch {
+      // Storage is optional.
+    }
+  }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   const [githubConnected, setGithubConnected] = useState(false);
   const [checkingGithub, setCheckingGithub] = useState(true);
@@ -214,10 +294,22 @@ function Landing() {
               </p>
             )}
             <div className="mt-5">
+              <PasteRepo
+                onStart={(repo) => {
+                  try {
+                    localStorage.setItem("nykst.pendingRepo", repo);
+                  } catch {
+                    // Storage is optional; the person can still type it in the picker.
+                  }
+                }}
+              />
+            </div>
+            <div className="mt-5">
               <GithubConnectPanel
                 connected={githubConnected}
                 checking={checkingGithub}
                 onConnect={connect}
+                preferredRepository={preferredRepository || undefined}
                 bare
               />
             </div>
