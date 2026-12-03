@@ -8,3 +8,19 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+
+<!-- NYKST:BEGIN -->
+## Nykst — always consult company consequence memory (OpenCode)
+This project is connected to Nykst. Available MCP tools: `nykst_blast_radius`, `nykst_consequence`, `nykst_latest_artifact`, `nykst_propose_change`, `nykst_share_finding`, `get_impact`, `find_usages`, `get_architecture`, `search_files`, `list_repositories`.
+
+Before changing code:
+1. Call `nykst_blast_radius` with the exact before and after file contents. If it returns `block`, do not proceed — fix the change or update the importers, and tell the user which file and line breaks.
+2. Call `nykst_consequence` with the repository and path. If it carries a lesson or an industry benchmark, quote the calibrated line (break rate ± interval, gate accuracy) to the user and let it change the plan.
+3. Call `get_impact` for the paths you plan to edit; read the direct importers, entrypoints and tests.
+4. Call `find_usages` for any table, service or secret you touch.
+After changing:
+5. Call `nykst_propose_change` with the full before and after contents so the change enters the company consequence loop.
+6. Call `nykst_share_finding` for any risk or decision discovered.
+CI remains authoritative — Nykst never claims it ran tests or deployed.
+<!-- NYKST:END -->
