@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { GithubConnectPanel } from "@/components/graph/GithubConnectPanel";
-import { ApiSettingsButton } from "@/components/graph/ApiSettings";
 import { SystemMapVisual } from "@/components/brand/SystemMapVisual";
+import { ApiSettingsButton } from "@/components/graph/ApiSettings";
+
 import { cn } from "@/lib/utils";
 import {
   githubConnectedLocally,
@@ -181,20 +182,25 @@ function Landing() {
         </nav>
       </header>
 
-      <section className="relative mx-auto max-w-3xl px-5 pt-20 pb-24 sm:px-6 sm:pt-28 sm:pb-32">
-        <div className="animate-rise">
-          <p className="text-primary font-mono text-[10px] tracking-[0.3em] uppercase">
-            Nykst — Software intelligence
-          </p>
-          <h1 className="mt-6 text-4xl leading-[1.1] font-semibold tracking-tight sm:text-5xl">
-            Know the consequences
-            <br />
-            before you change anything.
-          </h1>
-          <p className="text-muted-foreground mt-6 max-w-xl text-sm leading-relaxed">
-            Nykst remembers what your company learned from every change — so the next one starts
-            from what is already known.
-          </p>
+      <section className="relative mx-auto max-w-5xl px-5 pt-20 pb-24 sm:px-6 sm:pt-28 sm:pb-32">
+        <div className="grid items-center gap-8 md:grid-cols-[1.05fr_0.95fr] lg:gap-12">
+          <div className="animate-rise">
+            <p className="text-primary font-mono text-[10px] tracking-[0.3em] uppercase">
+              Nykst — Software intelligence
+            </p>
+            <h1 className="mt-6 text-4xl leading-[1.1] font-semibold tracking-tight sm:text-5xl">
+              Know the consequences
+              <br />
+              before you change anything.
+            </h1>
+            <p className="text-muted-foreground mt-6 max-w-xl text-sm leading-relaxed">
+              Nykst remembers what your company learned from every change — so the next one starts
+              from what is already known.
+            </p>
+          </div>
+          <div className="animate-rise" style={{ animationDelay: "180ms" }}>
+            <SystemMapVisual />
+          </div>
         </div>
 
         <div className="border-border mt-12 border-t pt-8">
