@@ -17,6 +17,7 @@ import { Route as CompanyRouteImport } from './routes/company'
 import { Route as GraphRouteImport } from './routes/graph'
 import { Route as IntelligenceRouteImport } from './routes/intelligence'
 import { Route as LessonsRouteImport } from './routes/lessons'
+import { Route as LoopRouteImport } from './routes/loop'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SubscribeRouteImport } from './routes/subscribe'
@@ -26,6 +27,7 @@ import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known.$'
 import { Route as AdminActivationRouteImport } from './routes/admin.activation'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as ApiDiagnosisRouteImport } from './routes/api.diagnosis'
+import { Route as ApiLoopRouteImport } from './routes/api.loop'
 import { Route as ApiMcpRouteImport } from './routes/api.mcp'
 import { Route as ApiMcpTokensRouteImport } from './routes/api.mcp-tokens'
 import { Route as ApiPreRegistrationRouteImport } from './routes/api.pre-registration'
@@ -160,6 +162,11 @@ const LessonsRoute = LessonsRouteImport.update({
   path: '/lessons',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LoopRoute = LoopRouteImport.update({
+  id: '/loop',
+  path: '/loop',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
@@ -203,6 +210,11 @@ const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
 const ApiDiagnosisRoute = ApiDiagnosisRouteImport.update({
   id: '/api/diagnosis',
   path: '/api/diagnosis',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLoopRoute = ApiLoopRouteImport.update({
+  id: '/api/loop',
+  path: '/api/loop',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMcpRoute = ApiMcpRouteImport.update({
@@ -740,6 +752,7 @@ export interface FileRoutesByFullPath {
   '/graph': typeof GraphRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
+  '/loop': typeof LoopRoute
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/subscribe': typeof SubscribeRoute
@@ -749,6 +762,7 @@ export interface FileRoutesByFullPath {
   '/admin/activation': typeof AdminActivationRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
+  '/api/loop': typeof ApiLoopRoute
   '/api/mcp': typeof ApiMcpRouteWithChildren
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
@@ -852,6 +866,7 @@ export interface FileRoutesByTo {
   '/graph': typeof GraphRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
+  '/loop': typeof LoopRoute
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/subscribe': typeof SubscribeRoute
@@ -860,6 +875,7 @@ export interface FileRoutesByTo {
   '/admin/activation': typeof AdminActivationRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
+  '/api/loop': typeof ApiLoopRoute
   '/api/mcp': typeof ApiMcpRouteWithChildren
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
@@ -964,6 +980,7 @@ export interface FileRoutesById {
   '/graph': typeof GraphRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
+  '/loop': typeof LoopRoute
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/subscribe': typeof SubscribeRoute
@@ -973,6 +990,7 @@ export interface FileRoutesById {
   '/admin/activation': typeof AdminActivationRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
+  '/api/loop': typeof ApiLoopRoute
   '/api/mcp': typeof ApiMcpRouteWithChildren
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
@@ -1078,6 +1096,7 @@ export interface FileRouteTypes {
     | '/graph'
     | '/intelligence'
     | '/lessons'
+    | '/loop'
     | '/mcp'
     | '/register'
     | '/subscribe'
@@ -1087,6 +1106,7 @@ export interface FileRouteTypes {
     | '/admin/activation'
     | '/admin/payments'
     | '/api/diagnosis'
+    | '/api/loop'
     | '/api/mcp'
     | '/api/mcp-tokens'
     | '/api/pre-registration'
@@ -1190,6 +1210,7 @@ export interface FileRouteTypes {
     | '/graph'
     | '/intelligence'
     | '/lessons'
+    | '/loop'
     | '/mcp'
     | '/register'
     | '/subscribe'
@@ -1198,6 +1219,7 @@ export interface FileRouteTypes {
     | '/admin/activation'
     | '/admin/payments'
     | '/api/diagnosis'
+    | '/api/loop'
     | '/api/mcp'
     | '/api/mcp-tokens'
     | '/api/pre-registration'
@@ -1301,6 +1323,7 @@ export interface FileRouteTypes {
     | '/graph'
     | '/intelligence'
     | '/lessons'
+    | '/loop'
     | '/mcp'
     | '/register'
     | '/subscribe'
@@ -1310,6 +1333,7 @@ export interface FileRouteTypes {
     | '/admin/activation'
     | '/admin/payments'
     | '/api/diagnosis'
+    | '/api/loop'
     | '/api/mcp'
     | '/api/mcp-tokens'
     | '/api/pre-registration'
@@ -1414,6 +1438,7 @@ export interface RootRouteChildren {
   GraphRoute: typeof GraphRoute
   IntelligenceRoute: typeof IntelligenceRoute
   LessonsRoute: typeof LessonsRoute
+  LoopRoute: typeof LoopRoute
   McpRoute: typeof McpRoute
   RegisterRoute: typeof RegisterRoute
   SubscribeRoute: typeof SubscribeRoute
@@ -1423,6 +1448,7 @@ export interface RootRouteChildren {
   AdminActivationRoute: typeof AdminActivationRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   ApiDiagnosisRoute: typeof ApiDiagnosisRoute
+  ApiLoopRoute: typeof ApiLoopRoute
   ApiMcpRoute: typeof ApiMcpRouteWithChildren
   ApiMcpTokensRoute: typeof ApiMcpTokensRoute
   ApiPreRegistrationRoute: typeof ApiPreRegistrationRoute
@@ -1540,6 +1566,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LessonsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/loop': {
+      id: '/loop'
+      path: '/loop'
+      fullPath: '/loop'
+      preLoaderRoute: typeof LoopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mcp': {
       id: '/mcp'
       path: '/mcp'
@@ -1601,6 +1634,13 @@ declare module '@tanstack/react-router' {
       path: '/api/diagnosis'
       fullPath: '/api/diagnosis'
       preLoaderRoute: typeof ApiDiagnosisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/loop': {
+      id: '/api/loop'
+      path: '/api/loop'
+      fullPath: '/api/loop'
+      preLoaderRoute: typeof ApiLoopRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mcp': {
@@ -2461,6 +2501,7 @@ const rootRouteChildren: RootRouteChildren = {
   GraphRoute: GraphRoute,
   IntelligenceRoute: IntelligenceRoute,
   LessonsRoute: LessonsRoute,
+  LoopRoute: LoopRoute,
   McpRoute: McpRoute,
   RegisterRoute: RegisterRoute,
   SubscribeRoute: SubscribeRoute,
@@ -2470,6 +2511,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminActivationRoute: AdminActivationRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   ApiDiagnosisRoute: ApiDiagnosisRoute,
+  ApiLoopRoute: ApiLoopRoute,
   ApiMcpRoute: ApiMcpRouteWithChildren,
   ApiMcpTokensRoute: ApiMcpTokensRoute,
   ApiPreRegistrationRoute: ApiPreRegistrationRoute,
