@@ -91,7 +91,7 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
         label: feature.title,
         hint: feature.detail,
         icon: ICONS[feature.id === "map" ? "GitBranch" : feature.icon?.name ?? "Command"] ?? Command,
-        group: "Do",
+        group: "Nykst",
         run: () => go(feature.to),
       })),
       ...TEAM_FEATURES.map((feature) => ({
@@ -107,7 +107,7 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
         label: "Look up any file",
         hint: "Risk, contracts, structure and operations — facts, not a story",
         icon: FileSearch,
-        group: "Do",
+        group: "Nykst",
         run: () => go("/companion"),
       },
       {
@@ -115,7 +115,7 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
         label: "Open the companion window",
         hint: "Nykst beside your terminal agent",
         icon: Command,
-        group: "Do",
+        group: "Nykst",
         run: () => {
           onClose();
           openCompanion();
