@@ -30,6 +30,7 @@ import { Route as ApiMcpRouteImport } from './routes/api.mcp'
 import { Route as ApiMcpTokensRouteImport } from './routes/api.mcp-tokens'
 import { Route as ApiPreRegistrationRouteImport } from './routes/api.pre-registration'
 import { Route as ApiSubscriptionRouteImport } from './routes/api.subscription'
+import { Route as ArtifactIdRouteImport } from './routes/artifact.$id'
 import { Route as CompanyReportRouteImport } from './routes/company.report'
 import { Route as TeamIndexRouteImport } from './routes/team.index'
 import { Route as TeamWorkspaceIdRouteImport } from './routes/team.$workspaceId'
@@ -42,6 +43,7 @@ import { Route as ApiAiModelsRouteImport } from './routes/api.ai.models'
 import { Route as ApiAiTeamCoworkRouteImport } from './routes/api.ai.team-cowork'
 import { Route as ApiAiTestRouteImport } from './routes/api.ai.test'
 import { Route as ApiAnalyticsEventRouteImport } from './routes/api.analytics.event'
+import { Route as ApiArtifactIdRouteImport } from './routes/api.artifact.$id'
 import { Route as ApiCompanyEvaluationRouteImport } from './routes/api.company.evaluation'
 import { Route as ApiCompanyGraphRouteImport } from './routes/api.company.graph'
 import { Route as ApiCompanyInfrastructureRouteImport } from './routes/api.company.infrastructure'
@@ -221,6 +223,11 @@ const ApiSubscriptionRoute = ApiSubscriptionRouteImport.update({
   path: '/api/subscription',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ArtifactIdRoute = ArtifactIdRouteImport.update({
+  id: '/artifact/$id',
+  path: '/artifact/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CompanyReportRoute = CompanyReportRouteImport.update({
   id: '/report',
   path: '/report',
@@ -279,6 +286,11 @@ const ApiAiTestRoute = ApiAiTestRouteImport.update({
 const ApiAnalyticsEventRoute = ApiAnalyticsEventRouteImport.update({
   id: '/api/analytics/event',
   path: '/api/analytics/event',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiArtifactIdRoute = ApiArtifactIdRouteImport.update({
+  id: '/api/artifact/$id',
+  path: '/api/artifact/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCompanyEvaluationRoute = ApiCompanyEvaluationRouteImport.update({
@@ -728,6 +740,7 @@ export interface FileRoutesByFullPath {
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
+  '/artifact/$id': typeof ArtifactIdRoute
   '/company/report': typeof CompanyReportRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team/': typeof TeamIndexRoute
@@ -740,6 +753,7 @@ export interface FileRoutesByFullPath {
   '/api/ai/team-cowork': typeof ApiAiTeamCoworkRoute
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
+  '/api/artifact/$id': typeof ApiArtifactIdRoute
   '/api/company/evaluation': typeof ApiCompanyEvaluationRoute
   '/api/company/graph': typeof ApiCompanyGraphRoute
   '/api/company/infrastructure': typeof ApiCompanyInfrastructureRoute
@@ -835,6 +849,7 @@ export interface FileRoutesByTo {
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
+  '/artifact/$id': typeof ArtifactIdRoute
   '/company/report': typeof CompanyReportRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team': typeof TeamIndexRoute
@@ -847,6 +862,7 @@ export interface FileRoutesByTo {
   '/api/ai/team-cowork': typeof ApiAiTeamCoworkRoute
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
+  '/api/artifact/$id': typeof ApiArtifactIdRoute
   '/api/company/evaluation': typeof ApiCompanyEvaluationRoute
   '/api/company/graph': typeof ApiCompanyGraphRoute
   '/api/company/infrastructure': typeof ApiCompanyInfrastructureRoute
@@ -944,6 +960,7 @@ export interface FileRoutesById {
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
+  '/artifact/$id': typeof ArtifactIdRoute
   '/company/report': typeof CompanyReportRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team/': typeof TeamIndexRoute
@@ -956,6 +973,7 @@ export interface FileRoutesById {
   '/api/ai/team-cowork': typeof ApiAiTeamCoworkRoute
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
+  '/api/artifact/$id': typeof ApiArtifactIdRoute
   '/api/company/evaluation': typeof ApiCompanyEvaluationRoute
   '/api/company/graph': typeof ApiCompanyGraphRoute
   '/api/company/infrastructure': typeof ApiCompanyInfrastructureRoute
@@ -1054,6 +1072,7 @@ export interface FileRouteTypes {
     | '/api/mcp-tokens'
     | '/api/pre-registration'
     | '/api/subscription'
+    | '/artifact/$id'
     | '/company/report'
     | '/team/$workspaceId'
     | '/team/'
@@ -1066,6 +1085,7 @@ export interface FileRouteTypes {
     | '/api/ai/team-cowork'
     | '/api/ai/test'
     | '/api/analytics/event'
+    | '/api/artifact/$id'
     | '/api/company/evaluation'
     | '/api/company/graph'
     | '/api/company/infrastructure'
@@ -1161,6 +1181,7 @@ export interface FileRouteTypes {
     | '/api/mcp-tokens'
     | '/api/pre-registration'
     | '/api/subscription'
+    | '/artifact/$id'
     | '/company/report'
     | '/team/$workspaceId'
     | '/team'
@@ -1173,6 +1194,7 @@ export interface FileRouteTypes {
     | '/api/ai/team-cowork'
     | '/api/ai/test'
     | '/api/analytics/event'
+    | '/api/artifact/$id'
     | '/api/company/evaluation'
     | '/api/company/graph'
     | '/api/company/infrastructure'
@@ -1269,6 +1291,7 @@ export interface FileRouteTypes {
     | '/api/mcp-tokens'
     | '/api/pre-registration'
     | '/api/subscription'
+    | '/artifact/$id'
     | '/company/report'
     | '/team/$workspaceId'
     | '/team/'
@@ -1281,6 +1304,7 @@ export interface FileRouteTypes {
     | '/api/ai/team-cowork'
     | '/api/ai/test'
     | '/api/analytics/event'
+    | '/api/artifact/$id'
     | '/api/company/evaluation'
     | '/api/company/graph'
     | '/api/company/infrastructure'
@@ -1378,6 +1402,7 @@ export interface RootRouteChildren {
   ApiMcpTokensRoute: typeof ApiMcpTokensRoute
   ApiPreRegistrationRoute: typeof ApiPreRegistrationRoute
   ApiSubscriptionRoute: typeof ApiSubscriptionRouteWithChildren
+  ArtifactIdRoute: typeof ArtifactIdRoute
   ApiAdminActivationRoute: typeof ApiAdminActivationRoute
   ApiAiChangeReviewRoute: typeof ApiAiChangeReviewRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
@@ -1387,6 +1412,7 @@ export interface RootRouteChildren {
   ApiAiTeamCoworkRoute: typeof ApiAiTeamCoworkRoute
   ApiAiTestRoute: typeof ApiAiTestRoute
   ApiAnalyticsEventRoute: typeof ApiAnalyticsEventRoute
+  ApiArtifactIdRoute: typeof ApiArtifactIdRoute
   ApiCompanyEvaluationRoute: typeof ApiCompanyEvaluationRoute
   ApiCompanyGraphRoute: typeof ApiCompanyGraphRoute
   ApiCompanyInfrastructureRoute: typeof ApiCompanyInfrastructureRoute
@@ -1578,6 +1604,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSubscriptionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/artifact/$id': {
+      id: '/artifact/$id'
+      path: '/artifact/$id'
+      fullPath: '/artifact/$id'
+      preLoaderRoute: typeof ArtifactIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/company/report': {
       id: '/company/report'
       path: '/report'
@@ -1660,6 +1693,13 @@ declare module '@tanstack/react-router' {
       path: '/api/analytics/event'
       fullPath: '/api/analytics/event'
       preLoaderRoute: typeof ApiAnalyticsEventRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/artifact/$id': {
+      id: '/api/artifact/$id'
+      path: '/api/artifact/$id'
+      fullPath: '/api/artifact/$id'
+      preLoaderRoute: typeof ApiArtifactIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/company/evaluation': {
@@ -2393,6 +2433,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMcpTokensRoute: ApiMcpTokensRoute,
   ApiPreRegistrationRoute: ApiPreRegistrationRoute,
   ApiSubscriptionRoute: ApiSubscriptionRouteWithChildren,
+  ArtifactIdRoute: ArtifactIdRoute,
   ApiAdminActivationRoute: ApiAdminActivationRoute,
   ApiAiChangeReviewRoute: ApiAiChangeReviewRoute,
   ApiAiChatRoute: ApiAiChatRoute,
@@ -2402,6 +2443,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiTeamCoworkRoute: ApiAiTeamCoworkRoute,
   ApiAiTestRoute: ApiAiTestRoute,
   ApiAnalyticsEventRoute: ApiAnalyticsEventRoute,
+  ApiArtifactIdRoute: ApiArtifactIdRoute,
   ApiCompanyEvaluationRoute: ApiCompanyEvaluationRoute,
   ApiCompanyGraphRoute: ApiCompanyGraphRoute,
   ApiCompanyInfrastructureRoute: ApiCompanyInfrastructureRoute,
