@@ -38,7 +38,7 @@ export function NykstDock() {
     <div className="fixed right-5 bottom-5 z-[120] flex flex-col items-end gap-3">
       {open && (
         <div className="animate-rise flex flex-col items-end gap-2">
-          <NykstBoard onClose={() => setOpen(false)} />
+          <NykstBoard onClose={() => setOpen(false)} columns />
           <button
             type="button"
             onClick={openCompanion}

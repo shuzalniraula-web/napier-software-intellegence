@@ -156,7 +156,7 @@ function Landing() {
       <section className="nykst-landing-hero relative mx-auto max-w-5xl px-5 pt-20 pb-24 sm:px-6 sm:pt-28 sm:pb-32">
         <div className="grid items-center gap-8 md:grid-cols-[1.05fr_0.95fr] lg:gap-12">
           <div className="animate-rise">
-            <p className="text-primary font-mono text-[9px] tracking-[0.34em] uppercase">
+            <p className="text-primary font-mono text-[11px] tracking-[0.3em] uppercase">
               Nykst — Software intelligence
             </p>
             <h1 className="mt-6 text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl">
