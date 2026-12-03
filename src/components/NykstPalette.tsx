@@ -180,19 +180,19 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
 
   return (
     <div
-      className="fixed inset-0 z-[200] flex items-start justify-center bg-black/60 px-4 pt-[12vh] backdrop-blur-sm"
+      className="fixed inset-0 z-[200] flex items-start justify-center bg-[#0d3b28]/45 px-4 pt-[12vh] backdrop-blur-sm"
       onClick={onClose}
       role="presentation"
     >
       <div
-        className="border-border bg-card w-full max-w-lg overflow-hidden rounded-2xl border shadow-2xl"
+        className="border-primary/25 w-full max-w-lg overflow-hidden rounded-2xl border bg-[#e8f4ec] shadow-2xl"
         onClick={(event) => event.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label="Nykst command palette"
       >
-        <div className="border-border flex items-center gap-3 border-b px-4 py-3">
-          <Search className="text-muted-foreground size-4 shrink-0" />
+        <div className="flex items-center gap-3 border-b border-[#c6e2d1] bg-white px-4 py-3">
+          <Search className="size-4 shrink-0 text-[#0f8b58]" strokeWidth={1.5} />
           <input
             ref={inputRef}
             value={query}
@@ -213,7 +213,7 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
             aria-label="Search Nykst"
             className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
-          <kbd className="text-muted-foreground shrink-0 rounded border px-1.5 py-0.5 text-[10px]">
+          <kbd className="shrink-0 rounded border border-[#c6e2d1] bg-white px-1.5 py-0.5 text-[10px] text-[#0d5c3c]">
             esc
           </kbd>
         </div>
@@ -221,8 +221,8 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
         <div ref={listRef} className="max-h-[52vh] overflow-y-auto p-2">
           {filtered.length === 0 ? (
             <div className="px-3 py-8 text-center">
-              <p className="text-sm">Nothing matches "{query}"</p>
-              <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+              <p className="text-sm text-[#0c2b1e]">Nothing matches "{query}"</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-[#4a6b58]">
                 Type a file path like <span className="font-mono">src/lib/billing.ts</span> to read the
                 real evidence behind it.
               </p>
@@ -230,7 +230,7 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
           ) : (
             groups.map((group) => (
               <div key={group.name} className="mb-2">
-                <p className="text-muted-foreground px-3 py-1 text-[10px] tracking-wide">
+                <p className="px-3 py-1 text-[10px] font-semibold tracking-[0.18em] text-[#0d5c3c] uppercase">
                   {group.name}
                 </p>
                 {group.items.map((item) => {
@@ -243,20 +243,24 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
                       data-index={item.index}
                       onMouseEnter={() => setActive(item.index)}
                       onClick={item.run}
-                      className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
-                        isActive ? "bg-primary/10" : "hover:bg-surface-2"
+                      className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                        isActive
+                          ? "border-[#19a765] bg-white"
+                          : "border-[#c6e2d1] bg-white/70 hover:bg-white"
                       }`}
                     >
-                      <Icon className={`size-4 shrink-0 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
+                      <Icon className="size-4 shrink-0 text-[#0f8b58]" strokeWidth={1.5} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium">{item.label}</span>
+                        <span className="block truncate text-[13px] font-medium text-[#0c2b1e]">
+                          {item.label}
+                        </span>
                         {item.hint && (
-                          <span className="text-muted-foreground block truncate text-[11px]">
+                          <span className="block truncate text-[11px] text-[#4a6b58]">
                             {item.hint}
                           </span>
                         )}
                       </span>
-                      {isActive && <ArrowRight className="text-primary size-3.5 shrink-0" />}
+                      {isActive && <ArrowRight className="size-3.5 shrink-0 text-[#0f8b58]" />}
                     </button>
                   );
                 })}

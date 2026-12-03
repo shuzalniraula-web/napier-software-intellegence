@@ -181,10 +181,10 @@ export function NykstBoard({
             ] as const
           ).map((row) => (
             <section key={row.name}>
-              <p className="mb-2 text-[10px] font-semibold tracking-[0.18em] text-[#0d5c3c] uppercase">
+              <p className="mb-3 text-[10px] font-semibold tracking-[0.18em] text-[#0d5c3c] uppercase">
                 {row.name}
               </p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-4">
                 {row.items.map((feature) => {
                   const Icon = feature.icon;
                   return (
@@ -195,12 +195,15 @@ export function NykstBoard({
                         onClose?.();
                         void navigate({ to: feature.to as never });
                       }}
-                      className="flex items-center gap-2.5 rounded-xl border border-[#c6e2d1] bg-white/70 px-3 py-2.5 text-left transition-colors hover:border-[#19a765] hover:bg-white"
+                      className="group flex flex-col items-center gap-3 rounded-xl border border-[#c6e2d1]! bg-white px-4 py-5 text-center transition-all duration-200 hover:border-[#19a765] hover:shadow-xl hover:-translate-y-1 hover:bg-white aspect-square"
                     >
-                      <Icon className="size-4 shrink-0 text-[#0f8b58]" strokeWidth={1.5} />
-                      <span className="text-[11px] leading-tight font-medium text-[#0c2b1e]">
+                      <Icon className="size-5.5 shrink-0 text-[#0f8b58]" strokeWidth={1.5} />
+                      <span className="text-sm leading-tight font-medium text-[#0c2b1e] text-center">
                         {feature.title}
                       </span>
+                      <p className="text-[#4a6b58] text-xs leading-relaxed line-clamp-2 text-center max-w-[140px]">
+                        {feature.detail}
+                      </p>
                     </button>
                   );
                 })}
