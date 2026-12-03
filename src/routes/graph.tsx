@@ -150,11 +150,6 @@ function GraphPage() {
     const isDemo = params.get("demo") === "1";
     setDemoMode(isDemo);
     setSnapshotLoading(false);
-    // The header buttons are gone, so deep links open these panels instead —
-    // the command palette uses them.
-    if (params.get("connectors") === "1") setConnectorsOpen(true);
-    if (params.get("ai") === "1") setAiToolsOpen(true);
-    if (params.get("check") === "1") setBeforeYouActOpen(true);
     if (isDemo) {
       setOrgSlug("acme");
       setProvider("demo");
@@ -585,10 +580,59 @@ function GraphPage() {
           ))}
         </nav>
 
-        {/* The action row and the status bar that sat above the map are gone: the map
-          is the product. Every action they hid behind a button is reachable from
-          the command palette, and the team context shows itself in the review. */}
+        <div className="order-3 flex min-w-0 flex-wrap items-center justify-end gap-2">
+          <button
+            onClick={() => setBeforeYouActOpen(true)}
+            className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
+          >
+            Check before changing <span aria-hidden="true">→</span>
+          </button>
+          {snapshot && (
+            <button
+              onClick={() => setConnectorsOpen(true)}
+              className="border-border bg-surface text-foreground hover:bg-surface-2 inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
+            >
+              Connectors
+            </button>
+          )}
+          {snapshot && (
+            <button
+              onClick={() => setAiToolsOpen(true)}
+              className="border-border bg-surface text-foreground hover:bg-surface-2 inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
+            >
+              Connect AI tools
+            </button>
+          )}
+          <span className="text-muted-foreground hidden max-w-[240px] shrink-0 truncate font-mono text-xs lg:inline">
+            {snapshot ? snapshot.repository_full_name : `${orgSlug} · ${provider}`}
+          </span>
+        </div>
       </header>
+
+      {teams.length > 0 && (
+        <div className="border-border bg-primary/5 flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-2 text-[11px] sm:px-5">
+          <span className="text-primary inline-flex items-center gap-1.5 font-semibold">
+            <Layers3 className="size-3.5" /> Team nervous system · dual context active
+          </span>
+          {teams.map((team) => (
+            <span key={team.workspaceId} className="text-muted-foreground flex items-center gap-1.5">
+              {team.name} · {team.repositories.length} repos · {team.role.replace(/_/g, " ")}
+              {team.teamLead ? " · team head" : ""}
+              <Link
+                to="/team/$workspaceId"
+                params={{ workspaceId: team.workspaceId }}
+                search={{ workspaceId: undefined }}
+                className="text-primary hover:underline"
+              >
+                Open system model →
+              </Link>
+            </span>
+          ))}
+          <span className="text-muted-foreground ml-auto">
+            {teamSnapshots.length} team repo(s) in every review
+          </span>
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
         {workspaceMode !== "mentor" && (

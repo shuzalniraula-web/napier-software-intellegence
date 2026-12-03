@@ -15,7 +15,6 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { PressPhysics } from "@/components/PressPhysics";
 import { NykstDock } from "@/components/NykstDock";
-import { NykstPalette } from "@/components/NykstPalette";
 import { trackOnce } from "@/lib/analytics";
 
 function NotFoundComponent() {
@@ -125,26 +124,6 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const location = useLocation();
-  const [paletteOpen, setPaletteOpen] = useState(false);
-
-  // One keystroke reaches everything, on every page — including the graph,
-  // where the floating dock is deliberately absent.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setPaletteOpen((value) => !value);
-      }
-    };
-    // The dock has no palette of its own; it asks here.
-    const onAsk = () => setPaletteOpen(true);
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("nykst:palette", onAsk);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("nykst:palette", onAsk);
-    };
-  }, []);
 
   // The graph carries its own value in the page itself. A floating dock there
   // would cover the map and repeat what is already on screen. The embedded
@@ -167,7 +146,6 @@ function RootComponent() {
       </div>
       <PressPhysics />
       {!hideDock && <NykstDock />}
-      <NykstPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </QueryClientProvider>
   );
 }
