@@ -20,6 +20,7 @@ import { Route as LessonsRouteImport } from './routes/lessons'
 import { Route as LoopRouteImport } from './routes/loop'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as RegisterRouteImport } from './routes/register'
+import { Route as SaferRouteImport } from './routes/safer'
 import { Route as SubscribeRouteImport } from './routes/subscribe'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as ValueRouteImport } from './routes/value'
@@ -31,6 +32,7 @@ import { Route as ApiLoopRouteImport } from './routes/api.loop'
 import { Route as ApiMcpRouteImport } from './routes/api.mcp'
 import { Route as ApiMcpTokensRouteImport } from './routes/api.mcp-tokens'
 import { Route as ApiPreRegistrationRouteImport } from './routes/api.pre-registration'
+import { Route as ApiSaferRouteImport } from './routes/api.safer'
 import { Route as ApiSubscriptionRouteImport } from './routes/api.subscription'
 import { Route as ArtifactIdRouteImport } from './routes/artifact.$id'
 import { Route as CompanyReportRouteImport } from './routes/company.report'
@@ -177,6 +179,11 @@ const RegisterRoute = RegisterRouteImport.update({
   path: '/register',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SaferRoute = SaferRouteImport.update({
+  id: '/safer',
+  path: '/safer',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SubscribeRoute = SubscribeRouteImport.update({
   id: '/subscribe',
   path: '/subscribe',
@@ -230,6 +237,11 @@ const ApiMcpTokensRoute = ApiMcpTokensRouteImport.update({
 const ApiPreRegistrationRoute = ApiPreRegistrationRouteImport.update({
   id: '/api/pre-registration',
   path: '/api/pre-registration',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSaferRoute = ApiSaferRouteImport.update({
+  id: '/api/safer',
+  path: '/api/safer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSubscriptionRoute = ApiSubscriptionRouteImport.update({
@@ -755,6 +767,7 @@ export interface FileRoutesByFullPath {
   '/loop': typeof LoopRoute
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
+  '/safer': typeof SaferRoute
   '/subscribe': typeof SubscribeRoute
   '/team': typeof TeamRouteWithChildren
   '/value': typeof ValueRoute
@@ -766,6 +779,7 @@ export interface FileRoutesByFullPath {
   '/api/mcp': typeof ApiMcpRouteWithChildren
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
+  '/api/safer': typeof ApiSaferRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
   '/artifact/$id': typeof ArtifactIdRoute
   '/company/report': typeof CompanyReportRoute
@@ -869,6 +883,7 @@ export interface FileRoutesByTo {
   '/loop': typeof LoopRoute
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
+  '/safer': typeof SaferRoute
   '/subscribe': typeof SubscribeRoute
   '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
@@ -879,6 +894,7 @@ export interface FileRoutesByTo {
   '/api/mcp': typeof ApiMcpRouteWithChildren
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
+  '/api/safer': typeof ApiSaferRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
   '/artifact/$id': typeof ArtifactIdRoute
   '/company/report': typeof CompanyReportRoute
@@ -983,6 +999,7 @@ export interface FileRoutesById {
   '/loop': typeof LoopRoute
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
+  '/safer': typeof SaferRoute
   '/subscribe': typeof SubscribeRoute
   '/team': typeof TeamRouteWithChildren
   '/value': typeof ValueRoute
@@ -994,6 +1011,7 @@ export interface FileRoutesById {
   '/api/mcp': typeof ApiMcpRouteWithChildren
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
+  '/api/safer': typeof ApiSaferRoute
   '/api/subscription': typeof ApiSubscriptionRouteWithChildren
   '/artifact/$id': typeof ArtifactIdRoute
   '/company/report': typeof CompanyReportRoute
@@ -1099,6 +1117,7 @@ export interface FileRouteTypes {
     | '/loop'
     | '/mcp'
     | '/register'
+    | '/safer'
     | '/subscribe'
     | '/team'
     | '/value'
@@ -1110,6 +1129,7 @@ export interface FileRouteTypes {
     | '/api/mcp'
     | '/api/mcp-tokens'
     | '/api/pre-registration'
+    | '/api/safer'
     | '/api/subscription'
     | '/artifact/$id'
     | '/company/report'
@@ -1213,6 +1233,7 @@ export interface FileRouteTypes {
     | '/loop'
     | '/mcp'
     | '/register'
+    | '/safer'
     | '/subscribe'
     | '/value'
     | '/.well-known/$'
@@ -1223,6 +1244,7 @@ export interface FileRouteTypes {
     | '/api/mcp'
     | '/api/mcp-tokens'
     | '/api/pre-registration'
+    | '/api/safer'
     | '/api/subscription'
     | '/artifact/$id'
     | '/company/report'
@@ -1326,6 +1348,7 @@ export interface FileRouteTypes {
     | '/loop'
     | '/mcp'
     | '/register'
+    | '/safer'
     | '/subscribe'
     | '/team'
     | '/value'
@@ -1337,6 +1360,7 @@ export interface FileRouteTypes {
     | '/api/mcp'
     | '/api/mcp-tokens'
     | '/api/pre-registration'
+    | '/api/safer'
     | '/api/subscription'
     | '/artifact/$id'
     | '/company/report'
@@ -1441,6 +1465,7 @@ export interface RootRouteChildren {
   LoopRoute: typeof LoopRoute
   McpRoute: typeof McpRoute
   RegisterRoute: typeof RegisterRoute
+  SaferRoute: typeof SaferRoute
   SubscribeRoute: typeof SubscribeRoute
   TeamRoute: typeof TeamRouteWithChildren
   ValueRoute: typeof ValueRoute
@@ -1452,6 +1477,7 @@ export interface RootRouteChildren {
   ApiMcpRoute: typeof ApiMcpRouteWithChildren
   ApiMcpTokensRoute: typeof ApiMcpTokensRoute
   ApiPreRegistrationRoute: typeof ApiPreRegistrationRoute
+  ApiSaferRoute: typeof ApiSaferRoute
   ApiSubscriptionRoute: typeof ApiSubscriptionRouteWithChildren
   ArtifactIdRoute: typeof ArtifactIdRoute
   ApiAdminActivationRoute: typeof ApiAdminActivationRoute
@@ -1587,6 +1613,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/safer': {
+      id: '/safer'
+      path: '/safer'
+      fullPath: '/safer'
+      preLoaderRoute: typeof SaferRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/subscribe': {
       id: '/subscribe'
       path: '/subscribe'
@@ -1662,6 +1695,13 @@ declare module '@tanstack/react-router' {
       path: '/api/pre-registration'
       fullPath: '/api/pre-registration'
       preLoaderRoute: typeof ApiPreRegistrationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/safer': {
+      id: '/api/safer'
+      path: '/api/safer'
+      fullPath: '/api/safer'
+      preLoaderRoute: typeof ApiSaferRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/subscription': {
@@ -2504,6 +2544,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoopRoute: LoopRoute,
   McpRoute: McpRoute,
   RegisterRoute: RegisterRoute,
+  SaferRoute: SaferRoute,
   SubscribeRoute: SubscribeRoute,
   TeamRoute: TeamRouteWithChildren,
   ValueRoute: ValueRoute,
@@ -2515,6 +2556,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMcpRoute: ApiMcpRouteWithChildren,
   ApiMcpTokensRoute: ApiMcpTokensRoute,
   ApiPreRegistrationRoute: ApiPreRegistrationRoute,
+  ApiSaferRoute: ApiSaferRoute,
   ApiSubscriptionRoute: ApiSubscriptionRouteWithChildren,
   ArtifactIdRoute: ArtifactIdRoute,
   ApiAdminActivationRoute: ApiAdminActivationRoute,
