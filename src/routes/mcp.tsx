@@ -280,6 +280,41 @@ function McpGuidePage() {
           </div>
         </section>
 
+        <section className="mt-12 space-y-4">
+          <StepHeading n={6} title="Float Nykst in any browser tab">
+            The same board that lives inside your coding agent can float over any web page — like
+            the Loom bubble while recording. No token, no extension, no build step.
+          </StepHeading>
+          <div className="pl-0 space-y-4 sm:pl-9">
+            <CodeBlock
+              title="Add one line to any page you control"
+              language="html"
+              code={`<script src="${PRODUCTION_ORIGIN}/nykst-float.js"></script>`}
+              note="Paste before </body>. The bubble drags anywhere and remembers where you left it."
+            />
+            <div className="border-border bg-surface/40 space-y-2 rounded-xl border p-4">
+              <p className="text-xs font-semibold">No access to the page source?</p>
+              <p className="text-muted-foreground text-xs leading-relaxed">
+                Make a bookmark anywhere, then paste this into its URL field. Click the bookmark on
+                any page and the bubble appears.
+              </p>
+              <CodeBlock
+                title="Bookmarklet URL"
+                language="text"
+                code={`javascript:(function(){var s=document.createElement('script');s.src='${PRODUCTION_ORIGIN}/nykst-float.js';document.body.appendChild(s)})()`}
+                note="Browsers only run bookmarklets from a real bookmark — pasting into the address bar will not work."
+              />
+            </div>
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              Inside a coding agent you already have this: the MCP tools return an artifact link, and
+              every artifact opens the same three-tab board. Terminal agents such as Claude Code,
+              Codex CLI and OpenCode have no browser window to float over — there, the bubble&apos;s
+              equivalent is the <span className="text-foreground font-mono">/companion</span> window
+              beside your terminal and the artifact links in your chat.
+            </p>
+          </div>
+        </section>
+
         <section className="border-border mt-14 border-t pt-8">
           <h2 className="text-base font-semibold">Troubleshooting and safety</h2>
           <dl className="mt-4 space-y-4 text-sm">

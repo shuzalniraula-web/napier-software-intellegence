@@ -125,6 +125,15 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const location = useLocation();
 
+  // The graph carries its own value in the page itself. A floating dock there
+  // would cover the map and repeat what is already on screen. The embedded
+  // companion lives inside the floating widget — a dock inside it would nest.
+  const path = location.pathname;
+  const hideDock =
+    path === "/graph" ||
+    path.startsWith("/graph/") ||
+    (path === "/companion" && "embed" in (location.search as Record<string, unknown>));
+
   useEffect(() => {
     trackOnce("app-opened", "app_opened");
   }, []);
@@ -136,7 +145,7 @@ function RootComponent() {
         <Outlet />
       </div>
       <PressPhysics />
-      <NykstDock />
+      {!hideDock && <NykstDock />}
     </QueryClientProvider>
   );
 }

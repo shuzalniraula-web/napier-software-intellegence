@@ -29,6 +29,7 @@ import { pathMatches, type PartHealth } from "@/lib/part-health";
 import { calibrationForPaths } from "@/lib/calibrated-risk";
 import type { Phase2Snapshot } from "@/lib/phase2";
 import { liveStateFromSnapshot } from "@/lib/single-repo-live-state";
+import { NykstValueStrip } from "@/components/graph/NykstValueStrip";
 
 type IngestionSnapshot = {
   repository_full_name: string;
@@ -350,6 +351,11 @@ function GraphPage() {
       .sort((a, b) => b.rank - a.rank || b.lesson.confidence - a.lesson.confidence);
     return scored[0]?.lesson ?? null;
   }, [phase2, dossierPaths]);
+
+  // The graph shows its own value in-page, so the floating dock is hidden here.
+  const centerPaths = useMemo(() => nodePaths(center), [center]);
+  const centerCalibration = calibrationForPaths(phase2?.risk ?? null, centerPaths);
+
   const singleRepoHealth = useMemo(() => {
     if (phase2 || !snapshot || !activeDossier || !dossierPaths.length) return null;
     return liveStateFromSnapshot(snapshot.payload, dossierPaths);
@@ -675,6 +681,8 @@ function GraphPage() {
                   ))}
                 </div>
               )}
+
+              <NykstValueStrip nodeLabel={center.label} calibration={centerCalibration} />
 
               {!snapshot && (
                 <div className="mt-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[12px]">
