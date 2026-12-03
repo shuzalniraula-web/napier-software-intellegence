@@ -45,7 +45,6 @@ export const FEATURES: Feature[] = [
   { id: "coding", title: "Make a change", detail: "Review an edit against the whole team's context.", icon: Code2, to: "/team", keywords: "virtual coding draft review edit deploy" },
   { id: "memory", title: "Consequence Memory", detail: "What actually happened on each path, and what we learned.", icon: Brain, to: "/team", keywords: "consequence lessons memory outcomes break rate" },
   { id: "report", title: "The Scorecard", detail: "How well the guard is doing, measured against CI.", icon: Activity, to: "/company/report", keywords: "report scorecard evaluation accuracy calibration" },
-  { id: "team", title: "Team Workspace", detail: "One system for every person and repository.", icon: Building2, to: "/team", keywords: "team workspace company people repos" },
   { id: "mcp", title: "Connect an agent", detail: "Claude Code, Cursor, Codex, OpenCode and more — one click.", icon: Command, to: "/mcp", keywords: "mcp claude cursor codex opencode agent connect" },
 ];
 
@@ -139,12 +138,13 @@ export function NykstBoard({
       role="dialog"
       aria-label="Nykst feature board"
       className={cn(
-        "border-border bg-card/95 flex flex-col overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-xl",
+        "flex flex-col overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-xl",
         columns
-          ? "max-h-[76vh] w-[min(760px,calc(100vw-2.5rem))]"
-          : standalone
-            ? "mx-auto h-full w-full max-w-xl"
-            : "max-h-[70vh] w-[min(420px,calc(100vw-2.5rem))]",
+          ? "border-primary/25 bg-[#0c1f17]/95 max-h-[76vh] w-[min(760px,calc(100vw-2.5rem))]"
+          : "border-border bg-card/95",
+        standalone
+          ? "mx-auto h-full w-full max-w-xl"
+          : "max-h-[70vh] w-[min(420px,calc(100vw-2.5rem))]",
       )}
     >
       <div className="border-border flex items-center gap-2 border-b px-4 py-3">
@@ -170,113 +170,69 @@ export function NykstBoard({
 
       {/* Three columns at once: everything, the team, and the evidence — one screen,
           no tab hunting. The narrow popover keeps the tabs instead. */}
+      {/* Two columns: what works for one person, and what only a team gets.
+          A row opens what is inside it, so the board stays a list until you ask. */}
       {columns ? (
-        <div className="grid min-h-0 flex-1 grid-cols-3 divide-x divide-border overflow-hidden">
-          <section className="min-h-0 overflow-y-auto p-3">
-            <p className="text-muted-foreground mb-2 text-[10px] font-semibold">Everything</p>
-            <div className="space-y-0.5">
-              {FEATURES.map((feature) => (
-                <button
-                  key={feature.id}
-                  type="button"
-                  onClick={() => {
-                    onClose?.();
-                    void navigate({ to: feature.to as never });
-                  }}
-                  className="hover:bg-surface-2 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors"
-                >
-                  <feature.icon className="text-primary size-3.5 shrink-0" strokeWidth={1.5} />
-                  <span className="min-w-0 flex-1 truncate text-[11px] font-medium">
-                    {feature.title}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-          <section className="min-h-0 overflow-y-auto p-3">
-            <p className="text-muted-foreground mb-2 text-[10px] font-semibold">Team</p>
-            <div className="space-y-0.5">
-              {TEAM_FEATURES.map((feature) => (
-                <button
-                  key={feature.id}
-                  type="button"
-                  onClick={() => {
-                    void navigate({ to: feature.to as never });
-                  }}
-                  className="hover:bg-surface-2 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors"
-                >
-                  <feature.icon className="text-primary size-3.5 shrink-0" strokeWidth={1.5} />
-                  <span className="min-w-0 flex-1 truncate text-[11px] font-medium">
-                    {feature.title}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-          <section className="min-h-0 overflow-y-auto p-3">
-            <p className="text-muted-foreground mb-2 text-[10px] font-semibold">Evidence</p>
-            <p className="text-muted-foreground mb-3 text-[10px] leading-relaxed">
-              Name a file. Nykst answers with facts — risk, contracts, structure, operations.
-            </p>
-            <form
-              onSubmit={async (event) => {
-                event.preventDefault();
-                if (!evidencePath.trim()) return;
-                setEvidenceLoading(true);
-                setEvidence(null);
-                try {
-                  const params = new URLSearchParams({
-                    path: evidencePath.trim(),
-                    ...(initialRepository ? { repository: initialRepository } : {}),
-                  });
-                  const response = await fetch(`/api/nykst/evidence?${params}`);
-                  const data = await response.json();
-                  if (!response.ok) throw new Error(data.error ?? "No evidence found.");
-                  setEvidence(data as EvidenceReport);
-                } catch (cause) {
-                  setError(cause instanceof Error ? cause.message : "No evidence found.");
-                } finally {
-                  setEvidenceLoading(false);
-                }
-              }}
-              className="flex gap-1.5"
-            >
-              <input
-                value={evidencePath}
-                onChange={(event) => setEvidencePath(event.target.value)}
-                placeholder="src/lib/billing.ts"
-                aria-label="File to inspect"
-                className="border-border bg-background min-w-0 flex-1 rounded-md border px-2 py-1.5 font-mono text-[10px] outline-none"
-              />
-              <button
-                type="submit"
-                className="bg-primary text-primary-foreground rounded-md px-2.5 text-[10px] font-semibold"
-              >
-                Look
-              </button>
-            </form>
-            <div className="mt-3 space-y-2">
-              {(evidence?.sections ?? []).map((section) => (
-                <div key={section.title} className="border-border rounded-md border p-2">
-                  <p className="text-[10px] font-semibold">{section.title}</p>
-                  {section.lines.slice(0, 2).map((line, index) => (
-                    <p key={index} className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
-                      · {line.text}
-                    </p>
-                  ))}
-                  {!section.lines.length && (
-                    <p className="text-muted-foreground mt-1 text-[10px]">{section.empty}</p>
-                  )}
-                </div>
-              ))}
-              {evidenceLoading && (
-                <p className="text-muted-foreground text-[10px]">Reading the real analysis…</p>
-              )}
-            </div>
-          </section>
+        <div className="grid min-h-0 flex-1 grid-cols-2 divide-x divide-border/60 overflow-hidden">
+          {(
+            [
+              { name: "Everything", items: FEATURES },
+              { name: "Team", items: TEAM_FEATURES },
+            ] as const
+          ).map((column) => (
+            <section key={column.name} className="min-h-0 overflow-y-auto p-3">
+              <p className="text-primary/80 mb-2 text-[10px] font-semibold tracking-wide uppercase">
+                {column.name}
+              </p>
+              <div className="space-y-0.5">
+                {column.items.map((feature) => {
+                  const Icon = feature.icon;
+                  const open = expanded === feature.id;
+                  return (
+                    <div key={feature.id}>
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        onClick={() => setExpanded(open ? null : feature.id)}
+                        className="hover:bg-primary/10 flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors"
+                      >
+                        <Icon className="text-primary size-4 shrink-0" strokeWidth={1.5} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[11px] font-medium">
+                            {feature.title}
+                          </span>
+                          <span className="text-muted-foreground block truncate text-[10px]">
+                            {feature.detail}
+                          </span>
+                        </span>
+                        <span className="text-muted-foreground text-[10px]">{open ? "−" : "+"}</span>
+                      </button>
+                      {open && (
+                        <div className="border-primary/30 mx-2 mb-1 border-l pl-3">
+                          <p className="text-muted-foreground text-[10px] leading-relaxed">
+                            {FEATURE_ABOUT[feature.id] ?? feature.detail}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose?.();
+                              void navigate({ to: feature.to as never });
+                            }}
+                            className="text-primary mt-1.5 text-[10px] font-semibold underline underline-offset-4"
+                          >
+                            Open {feature.title} →
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       ) : (
-      <div className="flex gap-1 border-b border-border px-3 py-2">
+        <div className="flex gap-1 border-b border-border px-3 py-2">
         {(["features", "team", "evidence"] as const).map((tab) => (
           <button
             key={tab}
