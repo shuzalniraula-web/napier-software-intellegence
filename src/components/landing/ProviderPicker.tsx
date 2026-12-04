@@ -56,7 +56,7 @@ const PROVIDERS: Provider[] = [
     name: "Self-hosted (Gitea)",
     blurb: "A lightweight git host you run yourself, so the code never leaves your servers.",
     icon: Server,
-    accent: "#34d399",
+    accent: "#94a3b8",
     ready: false,
   },
   {

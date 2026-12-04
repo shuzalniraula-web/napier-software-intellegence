@@ -237,7 +237,7 @@ export function NykstBoard({
       className={cn(
         "flex flex-col overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-xl",
         columns
-          ? "max-h-[70vh] border-white/10 bg-[#0b120e]/95"
+          ? "max-h-[70vh] border-white/10 bg-[#0a0c11]/95"
           : "max-h-[70vh] border-border bg-card/95",
         standalone
           ? "mx-auto h-full w-full max-w-xl"
@@ -253,12 +253,12 @@ export function NykstBoard({
         )}
       >
         <span className="bg-primary size-2 rounded-full shadow-[0_0_12px_var(--primary)]" />
-        <span className={cn("text-sm font-semibold tracking-normal", columns && "text-[#e6ece9]")}>
+        <span className={cn("text-sm font-semibold tracking-normal", columns && "text-[#f0f3f7]")}>
           NYKST
         </span>
         {standalone && (
           <span
-            className={cn("ml-2 text-[10px]", columns ? "text-[#8b978f]" : "text-muted-foreground")}
+            className={cn("ml-2 text-[10px]", columns ? "text-[#8f97a3]" : "text-muted-foreground")}
           >
             {variant === "dashboard" ? "Dashboard" : "Companion"}
           </span>
@@ -266,7 +266,7 @@ export function NykstBoard({
         <span
           className={cn(
             "ml-auto text-[10px]",
-            columns ? "text-[#8b978f]" : "text-muted-foreground",
+            columns ? "text-[#8f97a3]" : "text-muted-foreground",
           )}
         >
           ⌘ K
@@ -279,7 +279,7 @@ export function NykstBoard({
             className={cn(
               "rounded-md p-1",
               columns
-                ? "text-[#8b978f] hover:text-[#e6ece9]"
+                ? "text-[#8f97a3] hover:text-[#f0f3f7]"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -318,7 +318,7 @@ export function NykstBoard({
                         className="group flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/4 px-3 py-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-300/40 hover:bg-white/7 hover:shadow-[0_0_24px_-8px_rgba(34,211,238,0.45)]"
                       >
                         <FeatureGlyph feature={feature} />
-                        <span className="text-xs leading-tight font-medium text-[#e6ece9]">
+                        <span className="text-xs leading-tight font-medium text-[#f0f3f7]">
                           {feature.title}
                         </span>
                       </button>
@@ -591,13 +591,13 @@ const FEATURE_ACCENTS: Record<string, string> = {
   agents: "#a78bfa",
   coding: "#e879f9",
   memory: "#60a5fa",
-  report: "#34d399",
+  report: "#c084fc",
   mcp: "#22d3ee",
   "one-system": "#a78bfa",
   "team-guard": "#fbbf24",
   "shared-memory": "#60a5fa",
   "team-agents": "#e879f9",
-  "team-work": "#34d399",
+  "team-work": "#c084fc",
   "company-report": "#22d3ee",
 };
 
@@ -630,7 +630,7 @@ function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
       <button
         type="button"
         onClick={onBack}
-        className="text-[#8b978f] hover:text-[#e6ece9] mb-2.5 inline-flex items-center gap-1.5 self-start rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors"
+        className="text-[#8f97a3] hover:text-[#f0f3f7] mb-2.5 inline-flex items-center gap-1.5 self-start rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors"
       >
         <ArrowLeft className="size-3.5" /> All features
       </button>
@@ -648,8 +648,8 @@ function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
             />
           </span>
           <span className="min-w-0">
-            <span className="block text-sm font-semibold text-[#e6ece9]">{feature.title}</span>
-            <span className="block text-[11px] leading-relaxed text-[#8b978f]">
+            <span className="block text-sm font-semibold text-[#f0f3f7]">{feature.title}</span>
+            <span className="block text-[11px] leading-relaxed text-[#8f97a3]">
               {feature.detail}
             </span>
           </span>
@@ -659,7 +659,7 @@ function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
           <h3 className="mb-1 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
             What it does
           </h3>
-          <p className="text-[11px] leading-relaxed text-[#e6ece9]">{technical.what}</p>
+          <p className="text-[11px] leading-relaxed text-[#f0f3f7]">{technical.what}</p>
         </section>
 
         <section>
@@ -668,7 +668,7 @@ function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
           </h3>
           <ul className="space-y-1.5">
             {technical.how.map((step, index) => (
-              <li key={step} className="flex gap-2 text-[11px] leading-relaxed text-[#e6ece9]">
+              <li key={step} className="flex gap-2 text-[11px] leading-relaxed text-[#f0f3f7]">
                 <span className="mt-0.5 shrink-0 font-mono text-[10px] text-cyan-300/80">
                   {index + 1}
                 </span>
@@ -682,17 +682,17 @@ function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
           <h3 className="mb-1 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
             Where the data comes from
           </h3>
-          <p className="text-[11px] leading-relaxed text-[#e6ece9]">{technical.source}</p>
+          <p className="text-[11px] leading-relaxed text-[#f0f3f7]">{technical.source}</p>
         </section>
 
         <section>
           <h3 className="mb-1 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
             What it cannot see
           </h3>
-          <p className="text-[11px] leading-relaxed text-[#8b978f]">{technical.limits}</p>
+          <p className="text-[11px] leading-relaxed text-[#8f97a3]">{technical.limits}</p>
         </section>
 
-        <p className="border-t border-white/10 pt-2.5 text-[10px] leading-relaxed text-[#8b978f]">
+        <p className="border-t border-white/10 pt-2.5 text-[10px] leading-relaxed text-[#8f97a3]">
           No GitHub login needed to read any of this. Connect GitHub only when you want Nykst to
           analyse your own repositories.
         </p>

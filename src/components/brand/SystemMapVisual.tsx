@@ -319,11 +319,7 @@ export function SystemMapVisual() {
               clear
             </button>
           </div>
-        ) : (
-          <p className="text-muted-foreground text-[10px]">
-            Hover any node to see how Nykst uses it.
-          </p>
-        )}
+        ) : null}
       </div>
     </div>
   );

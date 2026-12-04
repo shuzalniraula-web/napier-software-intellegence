@@ -109,7 +109,6 @@ function Landing() {
       "Why understanding compounds across the organization.",
     ],
     ["/value", "Value that Nykst gives", "What becomes easier, safer, and more explainable."],
-    ["/lessons", "Lessons", "What software organizations learn from their systems."],
   ] as const;
 
   const connect = async () => {

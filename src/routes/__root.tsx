@@ -133,14 +133,13 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const location = useLocation();
 
-  // The graph carries its own value in the page itself. A floating dock there
-  // would cover the map and repeat what is already on screen. The embedded
-  // companion lives inside the floating widget — a dock inside it would nest.
+  // Features belongs to the main dashboard and nowhere else. The graph carries
+  // its own value in the page itself (a dock would cover the map), and the team
+  // workspace and an individual workspace each have their own full navigation —
+  // a floating Features pill there is a second, competing menu. The embedded
+  // companion lives inside the floating widget, so a dock there would nest.
   const path = location.pathname;
-  const hideDock =
-    path === "/graph" ||
-    path.startsWith("/graph/") ||
-    (path === "/companion" && "embed" in (location.search as Record<string, unknown>));
+  const showDock = path === "/";
 
   useEffect(() => {
     trackOnce("app-opened", "app_opened");
@@ -153,7 +152,7 @@ function RootComponent() {
         <Outlet />
       </div>
       <PressPhysics />
-      {!hideDock && <NykstDock />}
+      {showDock && <NykstDock />}
     </QueryClientProvider>
   );
 }
