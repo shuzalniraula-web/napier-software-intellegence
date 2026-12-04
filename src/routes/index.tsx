@@ -411,12 +411,13 @@ function Landing() {
   return <LandingContent />;
 }
 
-/** Brand entrance animation — the logo's own story, told in 2.8 seconds: a
-    signal hairline is sent, light blooms behind the mark, the signal-wave N
-    settles in, the Nykst wordmark forms letter by letter, a baseline draws
-    under the lockup, and the whole thing lifts as the dashboard takes over.
-    Charcoal ground, ambient light, film grain — the same Nykst throughout. */
-const INTRO_MS = 2800;
+/** Brand entrance animation — the logo's own story, told in five seconds, long
+    enough to actually watch: the lights come up from black, a signal pulse is
+    sent through the system, light blooms, the signal-wave N settles in, the
+    Nykst wordmark forms letter by letter, a baseline draws, the finished
+    lockup holds for a breath, and the whole thing lifts as the dashboard
+    takes over. Charcoal ground, ambient light, film grain — the same Nykst. */
+const INTRO_MS = 5000;
 
 /** Each glyph of the wordmark lands with spring weight. */
 const letterVariant = {
@@ -431,31 +432,33 @@ const letterVariant = {
 
 const wordmarkParent = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.07, delayChildren: 1.15 } },
+  show: { transition: { staggerChildren: 0.12, delayChildren: 2.9 } },
 };
 
 const IntroAnimation = () => {
   return (
     <main className="nykst-landing relative flex min-h-screen items-center justify-center overflow-hidden">
-      {/* Beat 0 — the lights are down: true black, easing up over the first
-          second to reveal the charcoal ground and the ambient light. Every
-          later sibling paints above this, so the brand beats play on top of
-          the dimming exactly as they would on the lit stage. */}
+      {/* Beat 0 — the lights are down: true black, easing up over 1.6 seconds
+          to reveal the charcoal ground. Every later sibling paints above this,
+          so the brand beats play on top of the dimming exactly as they would
+          on the lit stage. */}
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[#000000]"
         initial={{ opacity: 1 }}
         animate={{ opacity: 0 }}
-        transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 1.6, ease: [0.16, 1, 0.3, 1] }}
       />
 
-      {/* Ambient light: cyan from above, violet from below, as on the dashboard. */}
+      {/* Ambient light: cyan from above, violet from below, as on the
+          dashboard. It breathes once slowly while the lockup holds — the
+          system is alive, not a static frame. */}
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         initial={{ opacity: 0 }}
-        animate={{ opacity: [0, 0.9, 0.65] }}
-        transition={{ duration: 2.8, times: [0, 0.4, 1] }}
+        animate={{ opacity: [0, 0.9, 0.65, 0.8, 0.65] }}
+        transition={{ duration: 5, times: [0, 0.16, 0.42, 0.78, 1] }}
         style={{
           background:
             "radial-gradient(ellipse 40% 36% at 50% 42%, rgb(34 211 238 / 0.14), transparent 70%), radial-gradient(ellipse 34% 30% at 50% 58%, rgb(167 139 250 / 0.12), transparent 70%)",
@@ -463,47 +466,76 @@ const IntroAnimation = () => {
       />
 
       {/* Beat 1 — a signal is sent: one cyan hairline pulses out from the
-          centre, the way a pulse travels the system graph. */}
+          centre, the way a pulse travels the system graph. Slow enough to
+          follow, with a tail so the line reads as travelling, not stretching. */}
       <motion.div
         aria-hidden="true"
-        className="pointer-events-none absolute h-px w-[min(560px,80vw)]"
+        className="pointer-events-none absolute h-px w-[min(760px,86vw)]"
         style={{
           background: "linear-gradient(90deg, transparent, rgb(34 211 238 / 0.85), transparent)",
         }}
         initial={{ scaleX: 0, opacity: 0 }}
         animate={{ scaleX: [0, 1, 1, 0.4], opacity: [0, 0.9, 0.9, 0.25] }}
-        transition={{ duration: 2.2, times: [0, 0.28, 0.55, 1], ease: [0.16, 1, 0.3, 1] }}
+        transition={{
+          duration: 3.6,
+          delay: 0.5,
+          times: [0, 0.3, 0.6, 1],
+          ease: [0.16, 1, 0.3, 1],
+        }}
       />
 
-      {/* Beat 2 — light blooms behind where the mark will land. */}
+      {/* Beat 2 — the pulse reaches the far side and keeps going: a second
+          hairline travels from the lockup toward the right edge. The system
+          is awake and carrying the signal outward. */}
       <motion.div
         aria-hidden="true"
-        className="pointer-events-none absolute size-[420px] rounded-full"
+        className="pointer-events-none absolute h-px w-[min(280px,38vw)] origin-left"
+        style={{
+          left: "calc(50% + 2.5rem)",
+          background:
+            "linear-gradient(90deg, rgb(34 211 238 / 0.7), rgb(167 139 250 / 0.25), transparent)",
+        }}
+        initial={{ scaleX: 0, opacity: 0 }}
+        animate={{ scaleX: [0, 1], opacity: [0, 0.7, 0] }}
+        transition={{ duration: 1.6, delay: 2.6, times: [0, 0.45, 1], ease: [0.16, 1, 0.3, 1] }}
+      />
+
+      {/* Beat 3 — light blooms behind where the mark will land. */}
+      <motion.div
+        aria-hidden="true"
+        className="pointer-events-none absolute size-[520px] rounded-full"
         style={{
           background:
             "radial-gradient(circle, rgb(34 211 238 / 0.22) 0%, rgb(139 92 246 / 0.1) 45%, transparent 70%)",
         }}
         initial={{ scale: 0.4, opacity: 0 }}
         animate={{ scale: [0.4, 1, 1.06], opacity: [0, 0.75, 0.5] }}
-        transition={{ duration: 1.6, delay: 0.45, times: [0, 0.55, 1], ease: [0.16, 1, 0.3, 1] }}
+        transition={{
+          duration: 2.4,
+          delay: 1.6,
+          times: [0, 0.55, 1],
+          ease: [0.16, 1, 0.3, 1],
+        }}
       />
 
       {/* The lockup itself lifts and fades at the very end, handing the eye
-          to the dashboard as the intro unmounts — a fade, never a cut. */}
+          to the dashboard as the intro unmounts — a fade, never a cut. It
+          holds still from 42% to 88% so the finished logo can be absorbed. */}
       <motion.div
         className="relative flex flex-col items-center"
         initial={{ y: 26, opacity: 0 }}
         animate={{ y: [26, 0, 0, -14], opacity: [0, 1, 1, 0] }}
         transition={{
-          duration: 2.8,
-          times: [0, 0.32, 0.82, 1],
+          duration: 5,
+          times: [0, 0.3, 0.86, 1],
           ease: [0.16, 1, 0.3, 1],
         }}
       >
         <div className="relative flex items-center gap-7 sm:gap-9">
-          {/* Beat 3 — the signal-wave mark settles in. The asset is a true
+          {/* Beat 4 — the signal-wave mark settles in. The asset is a true
               transparent near-white PNG, so it paints correctly on charcoal
-              with no blend-mode tricks. */}
+              with no blend-mode tricks. It breathes once at ~3.1s, the way a
+              node pulses on the living map. */}
           <motion.img
             src="/nykst-mark.png"
             alt="Nykst"
@@ -511,12 +543,20 @@ const IntroAnimation = () => {
             height={704}
             fetchPriority="high"
             initial={{ opacity: 0, scale: 0.68, filter: "blur(10px)" }}
-            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-            transition={{ duration: 0.8, delay: 0.7, ease: [0.16, 1, 0.3, 1] }}
+            animate={{
+              opacity: [0, 1, 1, 1],
+              scale: [0.68, 1, 1.03, 1],
+              filter: ["blur(10px)", "blur(0px)", "blur(0px)", "blur(0px)"],
+            }}
+            transition={{
+              duration: 5,
+              times: [0, 0.44, 0.64, 0.72],
+              ease: [0.16, 1, 0.3, 1],
+            }}
             className="drop-shadow-[0_0_20px_rgba(34,211,238,0.45)] size-[84px] sm:size-[104px]"
           />
 
-          {/* Beat 4 — the wordmark forms letter by letter, each glyph landing
+          {/* Beat 5 — the wordmark forms letter by letter, each glyph landing
               with spring weight instead of sliding as one block. */}
           <motion.span
             variants={wordmarkParent}
@@ -536,7 +576,7 @@ const IntroAnimation = () => {
           </motion.span>
         </div>
 
-        {/* Beat 5 — the baseline draws under the lockup: the system's ground
+        {/* Beat 6 — the baseline draws under the lockup: the system's ground
             line, from centre outward. */}
         <motion.div
           aria-hidden="true"
@@ -547,7 +587,7 @@ const IntroAnimation = () => {
           }}
           initial={{ scaleX: 0, opacity: 0 }}
           animate={{ scaleX: 1, opacity: 1 }}
-          transition={{ duration: 0.9, delay: 1.5, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 1.2, delay: 3.7, ease: [0.16, 1, 0.3, 1] }}
         />
       </motion.div>
     </main>
