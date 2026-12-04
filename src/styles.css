@@ -344,7 +344,7 @@
  */
 /* The landing runs the same dark palette as the rest of the product. */
 body:has(.nykst-landing) {
-  background-color: #05080a;
+  background-color: #06070a;
   color-scheme: dark;
 }
 
@@ -354,52 +354,45 @@ body:has(.nykst-landing) header {
 }
 
 .nykst-landing {
-  /* Near-black ground, near-white type, hairline borders, one green accent.
-     The landing matches the product so the floating dock's dark design finally
-     sits on a matching ground. */
-  --background: #05080a;
-  --foreground: #e6ece9;
-  --card: #0d1512;
-  --card-foreground: #e6ece9;
-  --landing-header: #0b120e;
-  --surface: #0d1512;
-  --surface-2: #14201a;
+  /* Deep charcoal ground, cool near-white type, cool hairlines. The ambient
+     light is cyan and violet; the accent that means something stays green, the
+     way the reference set separates signal from atmosphere. */
+  --background: #06070a;
+  --foreground: #f0f3f7;
+  --card: #0c0e13;
+  --card-foreground: #f0f3f7;
+  --landing-header: #0a0b10;
+  --surface: #0c0e13;
+  --surface-2: #13161d;
   --primary: #17b47a;
   --primary-foreground: #03110b;
   --primary-hover: #14996a;
-  --muted-foreground: #7e8c84;
-  --border: #18211d;
-  --input: #22322b;
-  --data: #1596b0;
-  --positive: #17b47a;
+  --muted-foreground: #8f97a3;
+  --border: #1e222b;
+  --input: #262b35;
+  --data: #22d3ee;
+  --positive: #22c55e;
   color: var(--foreground);
   background-color: var(--background);
   color-scheme: dark;
 }
 
 /*
- * One dark ground behind the hero with two soft glows from the reference: a
- * cool teal wash from the top right, a violet one from the lower left. They
- * read as light in the room, not as decoration.
+ * One charcoal ground behind the hero with the reference's ambient light: a
+ * cool cyan wash around the diagram on the right, a violet one from the lower
+ * left. They read as light in the room, not as decoration.
  */
 .nykst-landing-hero {
-  background-color: #05080a;
+  background-color: #06070a;
   background-image:
-    radial-gradient(ellipse 45% 40% at 78% -8%, rgb(34 211 238 / 0.12), transparent 70%),
-    radial-gradient(ellipse 40% 35% at 6% 104%, rgb(167 139 250 / 0.1), transparent 70%);
+    radial-gradient(ellipse 42% 46% at 86% 26%, rgb(34 211 238 / 0.16), transparent 70%),
+    radial-gradient(ellipse 44% 42% at 4% 96%, rgb(139 92 246 / 0.14), transparent 70%);
   background-repeat: no-repeat;
 }
 
-/* On a dark ground the edges have to be light or they vanish. */
-.nykst-landing .nykst-landing-graph line,
-.nykst-landing .nykst-landing-graph path,
-.nykst-landing .nykst-landing-graph circle {
-  stroke: #3f5348;
-}
-
-.nykst-landing .nykst-landing-graph text {
-  fill: #e6ece9;
-}
+/* The diagram sets its own strokes and fills per element (hairline edges, a
+   cyan travelling signal, coloured nodes, near-white labels), so no blanket
+   override here — a rule would beat the inline presentation attributes. */
 
 /* The floating dock is a dark panel on every page. Two legacy rules used to
    force its buttons to a white card on the light landing; they were unlayered,

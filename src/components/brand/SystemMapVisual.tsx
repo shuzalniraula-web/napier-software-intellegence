@@ -1,6 +1,8 @@
 ﻿/**
  * Nykst's visual signature: a living model of a company's software.
  * Structure, not decoration — thin edges, real node roles, one flowing signal.
+ * The diagram is the premium centerpiece: a glass panel, a glowing cyan core,
+ * and every node in its own colour the way the reference set draws it.
  */
 import { useState } from "react";
 
@@ -31,15 +33,23 @@ const FEATURES: Record<string, { feature: string; description: string }> = {
   },
 };
 
+/** The reference palette: each node is its own light, on a charcoal ground. */
+const CYAN = "#22d3ee";
+const VIOLET = "#a78bfa";
+const PURPLE = "#c084fc";
+const BLUE = "#60a5fa";
+const MAGENTA = "#e879f9";
+const GREEN = "#34d399";
+
 export function SystemMapVisual() {
   const [active, setActive] = useState<string | null>(null);
   const nodes = [
-    { x: 82, y: 58, label: "CONTEXT", color: "var(--primary)", r: 5 },
-    { x: 378, y: 58, label: "DEPENDENCIES", color: "var(--data)", r: 5 },
-    { x: 48, y: 134, label: "MEMORY", color: "var(--node-capability)", r: 4 },
-    { x: 412, y: 134, label: "CONSEQUENCES", color: "var(--break)", r: 4 },
-    { x: 82, y: 208, label: "HISTORY", color: "var(--attention)", r: 5 },
-    { x: 378, y: 208, label: "INTENT", color: "var(--node-service)", r: 5 },
+    { x: 82, y: 58, label: "CONTEXT", color: VIOLET, r: 5 },
+    { x: 378, y: 58, label: "DEPENDENCIES", color: CYAN, r: 5 },
+    { x: 48, y: 134, label: "MEMORY", color: BLUE, r: 4 },
+    { x: 412, y: 134, label: "CONSEQUENCES", color: MAGENTA, r: 4 },
+    { x: 82, y: 208, label: "HISTORY", color: GREEN, r: 5 },
+    { x: 378, y: 208, label: "INTENT", color: PURPLE, r: 5 },
   ];
   const edges = [
     [230, 132, 82, 58],
@@ -53,124 +63,165 @@ export function SystemMapVisual() {
     [48, 134, 82, 208],
     [412, 134, 378, 208],
   ];
+  const CX = 230;
+  const CY = 132;
+
   return (
     <div
       className="nykst-landing-graph relative mx-auto w-full max-w-md"
       role="group"
       aria-label="Nykst living system model"
     >
-      <svg viewBox="0 0 460 260" className="w-full overflow-visible">
-        <circle cx="230" cy="132" r="86" fill="var(--primary)" fillOpacity="0.035" />
-        <circle
-          cx="230"
-          cy="132"
-          r="64"
-          fill="none"
-          stroke="var(--primary)"
-          strokeOpacity="0.2"
-          className="animate-halo"
-        />
-        {edges.map(([x1, y1, x2, y2], index) => (
-          <g key={index}>
-            <line
-              x1={x1}
-              y1={y1}
-              x2={x2}
-              y2={y2}
-              stroke="var(--border)"
-              strokeOpacity="0.7"
-              strokeWidth="1"
-            />
-            <line
-              x1={x1}
-              y1={y1}
-              x2={x2}
-              y2={y2}
-              stroke="var(--primary)"
-              strokeOpacity="0.5"
-              strokeWidth="1"
-              className="signal-flow"
-            />
-          </g>
-        ))}
-        {nodes.map((node, index) => {
-          const description = FEATURES[node.label] ?? {
-            feature: node.label,
-            description: "Evidence from the living system model.",
-          };
-          const isActive = active === node.label;
-          return (
-            <g
-              key={index}
-              tabIndex={0}
-              aria-label={`${node.label}: ${description.feature}. ${description.description}`}
-              className="cursor-help outline-none"
-              onMouseEnter={() => setActive(node.label)}
-              onMouseLeave={() => setActive(null)}
-              onFocus={() => setActive(node.label)}
-              onBlur={() => setActive(null)}
-              onTouchStart={() => setActive(node.label)}
-            >
-              <circle
-                cx={node.x}
-                cy={node.y}
-                r={isActive ? node.r * 3 : node.r * 2.4}
-                fill={node.color}
-                fillOpacity={isActive ? 0.18 : 0.1}
+      {/* The glass panel: one surface, hairline edge, ambient light behind it. */}
+      <div className="relative rounded-[26px] border border-white/10 bg-white/[0.02] px-4 py-5 shadow-[0_0_80px_-24px_rgba(34,211,238,0.35),0_24px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl">
+        <p className="mb-1 text-center font-mono text-[9px] tracking-[0.28em] text-white/45 uppercase">
+          Nykst system
+        </p>
+        <svg viewBox="0 0 460 260" className="w-full overflow-visible">
+          <defs>
+            <radialGradient id="nykst-core-glow">
+              <stop offset="0%" stopColor={CYAN} stopOpacity="0.5" />
+              <stop offset="100%" stopColor={CYAN} stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id="nykst-panel-wash">
+              <stop offset="0%" stopColor={VIOLET} stopOpacity="0.1" />
+              <stop offset="100%" stopColor={VIOLET} stopOpacity="0" />
+            </radialGradient>
+          </defs>
+
+          {/* Ambient wash inside the panel, soft enough to read as light. */}
+          <rect x="0" y="0" width="460" height="260" fill="url(#nykst-panel-wash)" />
+
+          {/* Concentric rings around the core. */}
+          <circle cx={CX} cy={CY} r="96" fill="url(#nykst-core-glow)" />
+          <circle cx={CX} cy={CY} r="88" fill="none" stroke="#ffffff" strokeOpacity="0.07" />
+          <circle
+            cx={CX}
+            cy={CY}
+            r="64"
+            fill="none"
+            stroke={CYAN}
+            strokeOpacity="0.28"
+            strokeDasharray="2 5"
+            className="animate-halo"
+          />
+
+          {edges.map(([x1, y1, x2, y2], index) => (
+            <g key={index}>
+              <line
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke="#ffffff"
+                strokeOpacity="0.14"
+                strokeWidth="1"
               />
-              <circle cx={node.x} cy={node.y} r={isActive ? node.r + 1.5 : node.r} fill={node.color} />
-              {node.label && (
+              {/* Travelling signal along every edge. */}
+              <line
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke={CYAN}
+                strokeOpacity="0.5"
+                strokeWidth="1"
+                className="signal-flow"
+              />
+            </g>
+          ))}
+
+          {nodes.map((node, index) => {
+            const description = FEATURES[node.label] ?? {
+              feature: node.label,
+              description: "Evidence from the living system model.",
+            };
+            const isActive = active === node.label;
+            return (
+              <g
+                key={index}
+                tabIndex={0}
+                aria-label={`${node.label}: ${description.feature}. ${description.description}`}
+                className="cursor-help outline-none"
+                onMouseEnter={() => setActive(node.label)}
+                onMouseLeave={() => setActive(null)}
+                onFocus={() => setActive(node.label)}
+                onBlur={() => setActive(null)}
+                onTouchStart={() => setActive(node.label)}
+              >
+                {/* Halo, then the orb: the node reads as light, not as a dot. */}
+                <circle
+                  cx={node.x}
+                  cy={node.y}
+                  r={isActive ? node.r * 3.4 : node.r * 2.6}
+                  fill={node.color}
+                  fillOpacity={isActive ? 0.2 : 0.1}
+                  style={{ filter: `drop-shadow(0 0 10px ${node.color}80)` }}
+                />
+                <circle
+                  cx={node.x}
+                  cy={node.y}
+                  r={isActive ? node.r + 1.5 : node.r}
+                  fill={node.color}
+                  style={{ filter: `drop-shadow(0 0 7px ${node.color})` }}
+                />
                 <text
                   x={node.x}
                   y={node.y + 20}
                   textAnchor="middle"
-                  className="fill-muted-foreground font-mono"
+                  className="fill-white/70 font-mono"
                   fontSize="8"
                   letterSpacing="1.6"
                 >
                   {node.label}
                 </text>
-              )}
-              <circle cx={node.x} cy={node.y} r="20" fill="transparent" />
-            </g>
-          );
-        })}
-        <circle
-          cx="230"
-          cy="132"
-          r="27"
-          fill="var(--card)"
-          stroke="var(--primary)"
-          strokeWidth="1.4"
-        />
-        <text
-          x="230"
-          y="130"
-          textAnchor="middle"
-          className="fill-foreground font-semibold"
-          fontSize="9"
-          letterSpacing="2"
-        >
-          NYKST
-        </text>
-        <text
-          x="230"
-          y="144"
-          textAnchor="middle"
-          className="fill-primary font-mono"
-          fontSize="7"
-          letterSpacing="1.5"
-        >
-          SYSTEM
-        </text>
-      </svg>
-      <p className="text-muted-foreground mt-1 text-center font-mono text-[9px] tracking-normal">
+                <circle cx={node.x} cy={node.y} r="20" fill="transparent" />
+              </g>
+            );
+          })}
+
+          {/* The core: Nykst itself, bright cyan with rings. */}
+          <circle cx={CX} cy={CY} r="40" fill="url(#nykst-core-glow)" />
+          <circle
+            cx={CX}
+            cy={CY}
+            r="27"
+            fill="#071a1f"
+            stroke={CYAN}
+            strokeWidth="1.4"
+            style={{ filter: `drop-shadow(0 0 14px ${CYAN}cc)` }}
+          />
+          <text
+            x={CX}
+            y={CY - 2}
+            textAnchor="middle"
+            className="fill-white font-semibold"
+            fontSize="9"
+            letterSpacing="2"
+          >
+            NYKST
+          </text>
+          <text
+            x={CX}
+            y={CY + 10}
+            textAnchor="middle"
+            className="font-mono"
+            fontSize="7"
+            letterSpacing="1.8"
+            fill={CYAN}
+          >
+            SYSTEM
+          </text>
+        </svg>
+      </div>
+
+      <p className="mt-3 text-center font-mono text-[10px] text-white/55">
         One living system model
       </p>
-      <div className="border-border bg-surface/60 mt-2 min-h-[62px] rounded-xl border px-3 py-2 text-center">
+      <div className="mt-2 min-h-[62px] rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-center backdrop-blur-xl">
         {active ? (
           <div key={active} className="animate-rise">
-            <p className="text-[11px] font-semibold">{FEATURES[active]?.feature}</p>
+            <p className="text-[11px] font-semibold text-foreground">{FEATURES[active]?.feature}</p>
             <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
               {FEATURES[active]?.description}
             </p>
@@ -184,7 +235,7 @@ export function SystemMapVisual() {
           </div>
         ) : (
           <p className="text-muted-foreground text-[10px]">
-            Touch or hover a node to see how Nykst uses it.
+            Hover any node to see how Nykst uses it.
           </p>
         )}
       </div>
