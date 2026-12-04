@@ -39,6 +39,7 @@ const VIOLET = "#a78bfa";
 const PURPLE = "#c084fc";
 const BLUE = "#60a5fa";
 const MAGENTA = "#e879f9";
+const FUCHSIA = "#d946ef";
 const GREEN = "#34d399";
 
 export function SystemMapVisual() {
@@ -73,7 +74,7 @@ export function SystemMapVisual() {
       aria-label="Nykst living system model"
     >
       {/* The glass panel: one surface, hairline edge, ambient light behind it. */}
-      <div className="relative rounded-[26px] border border-white/10 bg-white/[0.02] px-4 py-5 shadow-[0_0_80px_-24px_rgba(34,211,238,0.35),0_24px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl">
+      <div className="relative rounded-[26px] border border-white/10 bg-white/[0.02] px-4 py-5 shadow-[0_0_90px_-18px_rgba(217,70,239,0.45),0_24px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl">
         <p className="mb-1 text-center font-mono text-[9px] tracking-[0.28em] text-white/45 uppercase">
           Nykst system
         </p>
@@ -84,7 +85,8 @@ export function SystemMapVisual() {
               <stop offset="100%" stopColor={CYAN} stopOpacity="0" />
             </radialGradient>
             <radialGradient id="nykst-panel-wash">
-              <stop offset="0%" stopColor={VIOLET} stopOpacity="0.1" />
+              <stop offset="0%" stopColor={FUCHSIA} stopOpacity="0.15" />
+              <stop offset="60%" stopColor={VIOLET} stopOpacity="0.06" />
               <stop offset="100%" stopColor={VIOLET} stopOpacity="0" />
             </radialGradient>
           </defs>

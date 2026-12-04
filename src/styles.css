@@ -378,16 +378,40 @@ body:has(.nykst-landing) header {
 }
 
 /*
- * One charcoal ground behind the hero with the reference's ambient light: a
- * cool cyan wash around the diagram on the right, a violet one from the lower
- * left. They read as light in the room, not as decoration.
+ * The reference's light: a magenta bloom around the diagram, violet depth
+ * behind it, one cool cyan accent so the page is not only purple, and deep
+ * violet from the lower left. Four asymmetric layers with different falloffs —
+ * two symmetric blobs are the tell of a template. A film-grain layer sits on
+ * top; real premium dark surfaces are never perfectly smooth.
  */
 .nykst-landing-hero {
   background-color: #06070a;
   background-image:
-    radial-gradient(ellipse 42% 46% at 86% 26%, rgb(34 211 238 / 0.16), transparent 70%),
-    radial-gradient(ellipse 44% 42% at 4% 96%, rgb(139 92 246 / 0.14), transparent 70%);
+    radial-gradient(ellipse 46% 52% at 84% 24%, rgb(217 70 239 / 0.17), transparent 68%),
+    radial-gradient(ellipse 58% 62% at 97% 62%, rgb(139 92 246 / 0.13), transparent 72%),
+    radial-gradient(ellipse 30% 26% at 66% 93%, rgb(34 211 238 / 0.1), transparent 70%),
+    radial-gradient(ellipse 44% 44% at 1% 99%, rgb(76 29 149 / 0.24), transparent 70%);
   background-repeat: no-repeat;
+}
+
+/* Film grain: 4% fractal noise over the hero. It costs nothing visually and
+   removes the flat, rendered-from-a-prompt quality of a perfectly clean
+   gradient. */
+.nykst-landing-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* The grain paints under the content, not over it. */
+.nykst-landing-hero > * {
+  position: relative;
+  z-index: 1;
 }
 
 /* The diagram sets its own strokes and fills per element (hairline edges, a
