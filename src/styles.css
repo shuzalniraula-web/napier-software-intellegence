@@ -293,8 +293,9 @@
   isolation: isolate;
   background-color: var(--background);
   background-image:
+    radial-gradient(ellipse 44% 40% at 2% 2%, rgb(139 92 246 / 0.11), transparent 72%),
     radial-gradient(ellipse 50% 45% at 88% -6%, rgb(34 211 238 / 0.1), transparent 70%),
-    radial-gradient(ellipse 40% 40% at 4% 100%, rgb(139 92 246 / 0.09), transparent 70%);
+    radial-gradient(ellipse 46% 46% at 4% 100%, rgb(139 92 246 / 0.15), transparent 70%);
   background-repeat: no-repeat;
   background-attachment: fixed;
 }
@@ -404,11 +405,11 @@ body:has(.nykst-landing) header {
 .nykst-landing-hero {
   background-color: #06070a;
   background-image:
-    radial-gradient(ellipse 20% 32% at 68% 58%, rgb(139 92 246 / 0.1), transparent 72%),
-    radial-gradient(ellipse 46% 52% at 84% 24%, rgb(217 70 239 / 0.17), transparent 68%),
-    radial-gradient(ellipse 58% 62% at 97% 62%, rgb(139 92 246 / 0.13), transparent 72%),
+    radial-gradient(ellipse 20% 32% at 68% 58%, rgb(139 92 246 / 0.14), transparent 72%),
+    radial-gradient(ellipse 46% 52% at 84% 24%, rgb(217 70 239 / 0.2), transparent 68%),
+    radial-gradient(ellipse 58% 62% at 97% 62%, rgb(139 92 246 / 0.18), transparent 72%),
     radial-gradient(ellipse 30% 26% at 66% 93%, rgb(34 211 238 / 0.1), transparent 70%),
-    radial-gradient(ellipse 44% 44% at 1% 99%, rgb(76 29 149 / 0.24), transparent 70%);
+    radial-gradient(ellipse 44% 44% at 1% 99%, rgb(76 29 149 / 0.3), transparent 70%);
   background-repeat: no-repeat;
 }
 
@@ -492,8 +493,9 @@ body:has(.nykst-landing) header {
    lower left. Fixed, so it reads as light in the room rather than as a block. */
 .nykst-surface {
   background-image:
+    radial-gradient(ellipse 44% 40% at 2% 2%, rgb(139 92 246 / 0.11), transparent 72%),
     radial-gradient(ellipse 50% 45% at 88% -6%, rgb(34 211 238 / 0.1), transparent 70%),
-    radial-gradient(ellipse 40% 40% at 4% 100%, rgb(139 92 246 / 0.09), transparent 70%);
+    radial-gradient(ellipse 46% 46% at 4% 100%, rgb(139 92 246 / 0.15), transparent 70%);
   background-repeat: no-repeat;
   background-attachment: fixed;
 }

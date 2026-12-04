@@ -240,9 +240,9 @@ export function SystemMapVisual() {
                 onBlur={() => setActive(null)}
                 onTouchStart={() => setActive(node.label)}
               >
-                {/* The tooltip lives in the node itself — no panel under the
-                    diagram, so the graph stays one clean object on the page. */}
-                <title>{`${description.feature}: ${description.does} ${description.helps}`}</title>
+                {/* No native <title>: browsers paint it as a large white
+                    tooltip over the whole page when a node is clicked. The
+                    explanation is printed under the diagram instead. */}
                 {/* Halo, then the orb: the node reads as light, not as a dot. */}
                 <circle
                   cx={node.x}
@@ -312,6 +312,23 @@ export function SystemMapVisual() {
       <p className="mt-3 text-center font-mono text-[10px] text-white/55">
         One living system model
       </p>
+
+      {/* The explanation returns as type, not as a box: no border, no panel,
+          no backdrop — just the node's answer printed below the diagram. */}
+      <div className="min-h-[70px] text-center">
+        {active && (
+          <div key={active} className="animate-rise mt-4">
+            <p className="text-[11px] font-semibold text-foreground">{FEATURES[active]?.feature}</p>
+            <p className="text-muted-foreground mt-1.5 text-[10px] leading-relaxed">
+              <span className="text-foreground/75">What Nykst does: </span>
+              {FEATURES[active]?.does}
+            </p>
+            <p className="mt-1 text-[10px] leading-relaxed text-primary/85">
+              What it gives you: {FEATURES[active]?.helps}
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
