@@ -74,7 +74,7 @@ export function SystemMapVisual() {
       aria-label="Nykst living system model"
     >
       {/* The glass panel: one surface, hairline edge, ambient light behind it. */}
-      <div className="relative rounded-[26px] border border-white/10 bg-white/[0.02] px-4 py-5 shadow-[0_0_90px_-18px_rgba(217,70,239,0.45),0_24px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl">
+      <div className="relative rounded-[26px] border border-white/10 bg-white/[0.02] px-4 py-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_0_90px_-18px_rgba(217,70,239,0.45),0_24px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl">
         <p className="mb-1 text-center font-mono text-[9px] tracking-[0.28em] text-white/45 uppercase">
           Nykst system
         </p>
@@ -84,6 +84,9 @@ export function SystemMapVisual() {
               <stop offset="0%" stopColor={CYAN} stopOpacity="0.5" />
               <stop offset="100%" stopColor={CYAN} stopOpacity="0" />
             </radialGradient>
+            <pattern id="nykst-dot-field" width="16" height="16" patternUnits="userSpaceOnUse">
+              <circle cx="1.5" cy="1.5" r="0.8" fill="#ffffff" fillOpacity="0.07" />
+            </pattern>
             <radialGradient id="nykst-panel-wash">
               <stop offset="0%" stopColor={FUCHSIA} stopOpacity="0.15" />
               <stop offset="60%" stopColor={VIOLET} stopOpacity="0.06" />
@@ -94,9 +97,18 @@ export function SystemMapVisual() {
           {/* Ambient wash inside the panel, soft enough to read as light. */}
           <rect x="0" y="0" width="460" height="260" fill="url(#nykst-panel-wash)" />
 
-          {/* Concentric rings around the core. */}
+          {/* Concentric rings around the core, plus the reference's dotted field. */}
           <circle cx={CX} cy={CY} r="96" fill="url(#nykst-core-glow)" />
           <circle cx={CX} cy={CY} r="88" fill="none" stroke="#ffffff" strokeOpacity="0.07" />
+          <circle
+            cx={CX}
+            cy={CY}
+            r="76"
+            fill="none"
+            stroke={VIOLET}
+            strokeOpacity="0.22"
+            strokeDasharray="1 7"
+          />
           <circle
             cx={CX}
             cy={CY}
@@ -107,6 +119,7 @@ export function SystemMapVisual() {
             strokeDasharray="2 5"
             className="animate-halo"
           />
+          <rect x="0" y="0" width="460" height="260" fill="url(#nykst-dot-field)" />
 
           {edges.map(([x1, y1, x2, y2], index) => (
             <g key={index}>

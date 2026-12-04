@@ -158,7 +158,9 @@ function Landing() {
           the eye off the type. The one tint lives on the hero section. */}
       <header className="relative mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-6">
         <div className="flex flex-col leading-none">
-          <span className="text-[17px] font-bold tracking-[0.02em] text-foreground">NYKST</span>
+          <span className="font-display text-[18px] font-bold tracking-[0.04em] text-foreground">
+            NYKST
+          </span>
           <span className="mt-1 font-mono text-[8px] tracking-[0.34em] text-white/40 uppercase">
             Software intelligence
           </span>
@@ -184,7 +186,7 @@ function Landing() {
       <section className="nykst-landing-hero relative mx-auto max-w-6xl px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-28">
         <div className="grid items-center gap-10 md:grid-cols-[1.05fr_0.95fr] lg:gap-16">
           <div className="animate-rise">
-            <h1 className="text-[2.6rem] leading-[1.06] font-bold tracking-[-0.02em] text-foreground sm:text-5xl lg:text-[3.4rem]">
+            <h1 className="font-display text-[2.6rem] leading-[1.04] font-semibold tracking-[-0.025em] text-foreground sm:text-5xl lg:text-[3.5rem]">
               The first living system
               <br />
               that knows itself.
@@ -199,7 +201,7 @@ function Landing() {
               {githubConnected ? (
                 <Link
                   to="/graph"
-                  className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-7 py-3 text-sm font-semibold text-[#04222b] shadow-[0_0_32px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-7 py-3 text-sm font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_32px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5"
                 >
                   Begin
                 </Link>
@@ -207,7 +209,7 @@ function Landing() {
                 <button
                   type="button"
                   onClick={connect}
-                  className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-7 py-3 text-sm font-semibold text-[#04222b] shadow-[0_0_32px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-7 py-3 text-sm font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_32px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5"
                 >
                   Begin
                 </button>
