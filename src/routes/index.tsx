@@ -101,6 +101,34 @@ function Landing() {
     };
   }, []);
 
+  // A quiet light that follows the pointer across the hero. It lives behind
+  // the copy, so the type stays plain and the page still feels responsive.
+  useEffect(() => {
+    const hero = document.querySelector<HTMLElement>(".nykst-landing-hero");
+    if (!hero || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = 0;
+    const onMove = (event: PointerEvent) => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        const rect = hero.getBoundingClientRect();
+        hero.style.setProperty("--mx", `${((event.clientX - rect.left) / rect.width) * 100}%`);
+        hero.style.setProperty("--my", `${((event.clientY - rect.top) / rect.height) * 100}%`);
+        hero.dataset.pointer = "on";
+        frame = 0;
+      });
+    };
+    const onLeave = () => {
+      hero.dataset.pointer = "off";
+    };
+    hero.addEventListener("pointermove", onMove);
+    hero.addEventListener("pointerleave", onLeave);
+    return () => {
+      hero.removeEventListener("pointermove", onMove);
+      hero.removeEventListener("pointerleave", onLeave);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+
   const menuItems = [
     ["/about", "About Nykst", "The intelligence layer above your software."],
     [
@@ -178,9 +206,8 @@ function Landing() {
           the eye off the type. The one tint lives on the hero section. */}
       <header className="premium-header relative mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-6">
         <div className="flex flex-col leading-none">
-          <span className="font-display flex items-center gap-2 text-[18px] font-bold tracking-[0.04em] text-foreground">
-            <span className="premium-mark" aria-hidden="true" />
-            NYKST
+          <span className="font-display text-[19px] font-semibold tracking-[-0.03em] text-foreground">
+            Nykst
           </span>
           <span className="mt-1 font-mono text-[8px] tracking-[0.34em] text-white/40 uppercase">
             Software intelligence
@@ -205,6 +232,7 @@ function Landing() {
       </header>
 
       <section className="nykst-landing-hero relative mx-auto max-w-6xl px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-28">
+        <div className="nykst-ambient-drift" aria-hidden="true" />
         <div className="grid items-center gap-10 md:grid-cols-[1.05fr_0.95fr] lg:gap-16">
           <motion.div
             variants={cascadeParent}
@@ -221,7 +249,7 @@ function Landing() {
             >
               The first living system
               <br />
-              <span className="nykst-hero-gradient">that knows itself.</span>
+              that knows itself.
             </motion.h1>
             <motion.p
               variants={cascade}
@@ -256,13 +284,6 @@ function Landing() {
                 Team workspace <ArrowRight className="size-3.5 text-muted-foreground" />
               </a>
             </motion.div>
-
-            <motion.p
-              variants={cascade}
-              className="mt-7 font-mono text-[10px] tracking-[0.14em] text-white/35 uppercase"
-            >
-              Explore first · connect when you are ready
-            </motion.p>
 
             {githubNotice && (
               <motion.p

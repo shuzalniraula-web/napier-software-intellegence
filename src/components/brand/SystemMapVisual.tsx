@@ -118,8 +118,8 @@ export function SystemMapVisual() {
     >
       {/* No box: the diagram is drawn straight on the hero's ground, with the
           ambient light behind it doing the work the panel used to do. */}
-      <div className="relative px-1 py-2">
-        <p className="mb-1 text-center font-mono text-[9px] tracking-[0.28em] text-white/45 uppercase">
+      <div className="nykst-graph-float relative px-1 py-2">
+        <p className="mb-1 text-center font-mono text-[9px] tracking-[0.22em] text-white/45">
           Nykst system
         </p>
         <svg viewBox="0 0 460 260" className="w-full overflow-visible">
@@ -219,6 +219,10 @@ export function SystemMapVisual() {
                 strokeOpacity="0.5"
                 strokeWidth="1"
                 className="signal-flow"
+                style={{
+                  animationDelay: `${-index * 0.19}s`,
+                  animationDuration: `${2.4 + (index % 3) * 0.28}s`,
+                }}
               />
             </g>
           ))}
@@ -261,7 +265,12 @@ export function SystemMapVisual() {
                   r={isActive ? node.r * 3.4 : node.r * 2.6}
                   fill={node.color}
                   fillOpacity={isActive ? 0.2 : 0.1}
-                  style={{ filter: `drop-shadow(0 0 10px ${node.color}80)` }}
+                  className="nykst-node-pulse"
+                  style={{
+                    filter: `drop-shadow(0 0 10px ${node.color}80)`,
+                    animationDelay: `${-index * 0.55}s`,
+                    animationDuration: `${4 + (index % 3) * 0.6}s`,
+                  }}
                 />
                 <circle
                   cx={node.x}
@@ -296,7 +305,13 @@ export function SystemMapVisual() {
             strokeOpacity="0.18"
             strokeWidth="1"
           />
-          <circle cx={CX} cy={CY} r="40" fill="url(#nykst-core-glow)" />
+          <circle
+            cx={CX}
+            cy={CY}
+            r="40"
+            fill="url(#nykst-core-glow)"
+            className="nykst-core-breathe"
+          />
           <circle
             cx={CX}
             cy={CY}
@@ -314,7 +329,7 @@ export function SystemMapVisual() {
             fontSize="9"
             letterSpacing="2"
           >
-            NYKST
+            Nykst
           </text>
           <text
             x={CX}

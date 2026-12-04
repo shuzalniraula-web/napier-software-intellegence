@@ -254,7 +254,7 @@ export function NykstBoard({
       >
         <span className="bg-primary size-2 rounded-full shadow-[0_0_12px_var(--primary)]" />
         <span className={cn("text-sm font-semibold tracking-normal", columns && "text-[#f0f3f7]")}>
-          NYKST
+          Nykst
         </span>
         {standalone && (
           <span
