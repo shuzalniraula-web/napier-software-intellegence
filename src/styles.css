@@ -255,54 +255,65 @@
   }
 }
 
-/* The graph stays a focused dark workspace inside the normal Nykst interface. */
+/* The graph runs the same charcoal + cyan language as the dashboard — the same
+   ground, the same ambient light, the same grain, and the landing's node
+   palette, so a visitor never meets a second Nykst after they connect. */
 .graph-shell {
-  --background: oklch(0.13 0.01 250);
-  --foreground: oklch(0.97 0.002 250);
-  --surface: oklch(0.17 0.012 252);
-  --surface-2: oklch(0.21 0.015 252);
-  --card: oklch(0.17 0.012 252 / 0.94);
-  --card-foreground: oklch(0.97 0.002 250);
-  --popover: oklch(0.17 0.012 252 / 0.95);
-  --popover-foreground: oklch(0.97 0.002 250);
-  --primary: oklch(0.82 0.14 185);
-  --primary-foreground: oklch(0.13 0.02 250);
-  --primary-glow: oklch(0.88 0.12 175);
-  --secondary: oklch(0.22 0.015 252);
-  --secondary-foreground: oklch(0.95 0.002 250);
-  --muted: oklch(0.22 0.015 252);
-  --muted-foreground: oklch(0.65 0.012 250);
-  --accent: oklch(0.75 0.14 275);
-  --accent-foreground: oklch(0.13 0.02 250);
-  --destructive: oklch(0.65 0.2 22);
-  --destructive-foreground: oklch(0.97 0.005 250);
-  --border: oklch(0.27 0.015 252);
-  --input: oklch(0.27 0.015 252);
-  --ring: oklch(0.82 0.14 185);
-  --grid: oklch(0.22 0.015 252);
-  --node-domain: oklch(0.82 0.14 185);
-  --node-capability: oklch(0.78 0.14 230);
-  --node-service: oklch(0.76 0.14 275);
-  --node-module: oklch(0.81 0.14 325);
-  --node-file: oklch(0.84 0.13 90);
+  --background: #06070a;
+  --foreground: #f0f3f7;
+  --surface: #0a0c11;
+  --surface-2: #0e1118;
+  --card: #0c0e13;
+  --card-foreground: #f0f3f7;
+  --popover: #10131a;
+  --popover-foreground: #f0f3f7;
+  --primary: #22d3ee;
+  --primary-foreground: #04222b;
+  --primary-hover: #67e8f9;
+  --primary-glow: #67e8f9;
+  --secondary: #10131a;
+  --secondary-foreground: #c3cdc6;
+  --muted: #0e1118;
+  --muted-foreground: #8f97a3;
+  --accent: #10131a;
+  --accent-foreground: #f0f3f7;
+  --destructive: #c94444;
+  --destructive-foreground: #e6ece9;
+  --border: #1e222b;
+  --input: #262b35;
+  --ring: #22d3ee;
+  --grid: #0d1411;
+  --node-domain: #22d3ee;
+  --node-capability: #a78bfa;
+  --node-service: #38bdf8;
+  --node-module: #64748b;
+  --node-file: #475569;
   position: relative;
   isolation: isolate;
   background-color: var(--background);
   background-image:
-    radial-gradient(
-      ellipse 72% 56% at 50% 44%,
-      color-mix(in oklab, var(--primary) 20%, transparent),
-      transparent 72%
-    ),
-    linear-gradient(135deg, oklch(0.11 0.01 250 / 0.96), oklch(0.15 0.015 252 / 0.98));
+    radial-gradient(ellipse 50% 45% at 88% -6%, rgb(34 211 238 / 0.1), transparent 70%),
+    radial-gradient(ellipse 40% 40% at 4% 100%, rgb(139 92 246 / 0.09), transparent 70%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
+/* Film grain, the same 4% fractal noise as the hero. */
 .graph-shell::before {
   position: absolute;
-  z-index: -1;
+  z-index: 0;
   inset: 0;
   pointer-events: none;
   content: "";
+  opacity: 0.04;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* The grain paints under the content, not over it. */
+.graph-shell > * {
+  position: relative;
+  z-index: 1;
 }
 
 .graph-shell .text-blue-300,
