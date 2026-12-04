@@ -29,6 +29,15 @@ export const Route = createFileRoute("/")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      // The entrance animation shows this mark within its first second, so it
+      // must never wait behind other requests on a cold cache.
+      {
+        rel: "preload",
+        href: "/nykst-mark.png",
+        as: "image",
+        type: "image/png",
+        fetchPriority: "high",
+      },
     ],
   }),
   component: Landing,
@@ -54,6 +63,14 @@ const cascadeParent = {
 /** Whether the intro animation has already been seen this session. */
 const hasSeenIntro = () => localStorage.getItem("nykst_intro_seen") === "1";
 const markIntroSeen = () => localStorage.setItem("nykst_intro_seen", "1");
+
+/** The GitHub status check, shared so it starts while the entrance animation
+    plays. Otherwise the trust dot waits behind the whole intro before its
+    first request, and the dashboard lands with stale "not connected" text.
+    A ReadableStream response body can only be consumed once, and both
+    consumers only read ok, so one in-flight promise serves both. */
+let orgsRequest: Promise<Response> | null = null;
+const checkGithubOrgs = () => (orgsRequest ??= fetch("/api/integrations/github/organizations"));
 
 /** The core landing UI — everything that appears after the intro. */
 const LandingContent = () => {
@@ -83,7 +100,7 @@ const LandingContent = () => {
       );
     // Drop the result from the address bar so a refresh does not replay it.
     if (githubResult) window.history.replaceState(null, "", window.location.pathname);
-    void fetch("/api/integrations/github/organizations")
+    void checkGithubOrgs()
       .then((response) => {
         if (!active) return;
         if (response.ok) {
@@ -341,35 +358,53 @@ const LandingContent = () => {
   );
 };
 
-/** Top-level Landing component — shows a 2.5s brand entrance animation once
-    per session (like Aston Martin's pre-dashboard video), then reveals the
-    dashboard. */
+/** Top-level Landing component — shows the brand entrance animation once per
+    session, then reveals the dashboard. Three phases: waiting for the display
+    font (so the wordmark never swaps faces mid-animation), the intro itself,
+    and the dashboard. */
 function Landing() {
-  const [introDone, setIntroDone] = useState(false);
+  const [phase, setPhase] = useState<"fonts" | "intro" | "done">("fonts");
 
   useEffect(() => {
-    // Reduced motion: no entrance animation, straight to the dashboard.
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setIntroDone(true);
+    // Reduced motion or a returning visitor: no entrance animation at all.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || hasSeenIntro()) {
+      setPhase("done");
       return;
     }
 
-    // If already marked as seen, skip straight to the dashboard.
-    if (hasSeenIntro()) {
-      setIntroDone(true);
-      return;
-    }
+    let cancelled = false;
+    let started = false;
+    let introTimer = 0;
 
-    // Play the intro, then mark as seen and show the dashboard.
-    const timeout = setTimeout(() => {
-      markIntroSeen();
-      setIntroDone(true);
-    }, INTRO_MS);
-    return () => clearTimeout(timeout);
+    const beginIntro = () => {
+      if (started || cancelled) return;
+      started = true;
+      // Warm the GitHub status while the animation plays, so the trust dot is
+      // decided by the time the dashboard lands.
+      void checkGithubOrgs();
+      introTimer = window.setTimeout(() => {
+        if (cancelled) return;
+        markIntroSeen();
+        setPhase("done");
+      }, INTRO_MS);
+    };
+
+    // Start as soon as the display face is ready, but never stall a cold
+    // cache on it: 450ms grace, then go anyway.
+    const grace = window.setTimeout(beginIntro, 450);
+    document.fonts?.ready.then(beginIntro).catch(beginIntro);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(grace);
+      if (introTimer) window.clearTimeout(introTimer);
+    };
   }, []);
 
-  // If the intro hasn't completed yet, show the animation; otherwise show content.
-  if (introDone === false) return <IntroAnimation />;
+  // Before the font is ready, hold the charcoal ground only — the beats start
+  // on time instead of racing the webfont.
+  if (phase === "fonts") return <main className="nykst-landing min-h-screen" />;
+  if (phase === "intro") return <IntroAnimation />;
   return <LandingContent />;
 }
 
@@ -438,30 +473,32 @@ const IntroAnimation = () => {
         transition={{ duration: 1.6, delay: 0.45, times: [0, 0.55, 1], ease: [0.16, 1, 0.3, 1] }}
       />
 
-      {/* The lockup itself lifts at the very end, handing the eye to the
-          dashboard as the intro unmounts. */}
+      {/* The lockup itself lifts and fades at the very end, handing the eye
+          to the dashboard as the intro unmounts — a fade, never a cut. */}
       <motion.div
         className="relative flex flex-col items-center"
         initial={{ y: 26, opacity: 0 }}
-        animate={{ y: [26, 0, 0, -10], opacity: [0, 1, 1, 0.85] }}
+        animate={{ y: [26, 0, 0, -14], opacity: [0, 1, 1, 0] }}
         transition={{
           duration: 2.8,
-          times: [0, 0.32, 0.85, 1],
+          times: [0, 0.32, 0.82, 1],
           ease: [0.16, 1, 0.3, 1],
         }}
       >
         <div className="relative flex items-center gap-7 sm:gap-9">
-          {/* Beat 3 — the signal-wave mark settles in. Black-on-white source:
-              invert + screen paints it near-white on charcoal. */}
+          {/* Beat 3 — the signal-wave mark settles in. The asset is a true
+              transparent near-white PNG, so it paints correctly on charcoal
+              with no blend-mode tricks. */}
           <motion.img
             src="/nykst-mark.png"
             alt="Nykst"
             width={704}
             height={704}
+            fetchPriority="high"
             initial={{ opacity: 0, scale: 0.68, filter: "blur(10px)" }}
             animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
             transition={{ duration: 0.8, delay: 0.7, ease: [0.16, 1, 0.3, 1] }}
-            className="mix-blend-screen invert drop-shadow-[0_0_20px_rgba(34,211,238,0.45)] size-[84px] sm:size-[104px]"
+            className="drop-shadow-[0_0_20px_rgba(34,211,238,0.45)] size-[84px] sm:size-[104px]"
           />
 
           {/* Beat 4 — the wordmark forms letter by letter, each glyph landing
