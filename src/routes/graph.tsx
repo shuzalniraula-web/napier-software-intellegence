@@ -205,7 +205,9 @@ function GraphPage() {
     }
     let active = true;
     fetch(`/api/team/context-for-repo?repository=${encodeURIComponent(repository)}`)
-      .then(async (response) => (response.ok ? ((await response.json()) as { teams?: TeamInfo[] }) : { teams: [] }))
+      .then(async (response) =>
+        response.ok ? ((await response.json()) as { teams?: TeamInfo[] }) : { teams: [] },
+      )
       .then((data) => active && setTeams(data.teams ?? []))
       .catch(() => active && setTeams([]));
     return () => {
@@ -315,9 +317,10 @@ function GraphPage() {
     const map: Record<string, NodeSignal> = {};
     for (const candidate of visible) {
       const paths = nodePaths(candidate);
-      const matches = phase2?.health.filter((part) =>
-        paths.some((pathValue) => pathMatches(pathValue, part.path)),
-      ) ?? [];
+      const matches =
+        phase2?.health.filter((part) =>
+          paths.some((pathValue) => pathMatches(pathValue, part.path)),
+        ) ?? [];
       const weakest = matches.reduce<PartHealth | null>(
         (low, part) => (!low || part.score < low.score ? part : low),
         null,
@@ -534,46 +537,46 @@ function GraphPage() {
             role="group"
             aria-label="Graph source view"
           >
-              <button
-                type="button"
-                aria-pressed={graphView === "repo"}
-                onClick={() => selectView("repo")}
-                className={`min-h-8 rounded-lg px-3 py-1.5 text-[11px] font-semibold ring-1 ring-transparent transition-[background-color,color,box-shadow] duration-150 ${graphView === "repo" ? "bg-primary/15 text-primary ring-primary/20" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"}`}
-              >
-                Repo view
-              </button>
-              <button
-                type="button"
-                aria-pressed={graphView === "system"}
-                onClick={() => selectView("system")}
-                disabled={!systemAvailable}
-                title={
-                  systemAvailable
-                    ? "View route and import-derived system areas"
-                    : systemUnavailableReason
-                }
-                className={`min-h-8 rounded-lg px-3 py-1.5 text-[11px] font-semibold ring-1 ring-transparent transition-[background-color,color,box-shadow] duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${graphView === "system" ? "bg-primary/15 text-primary ring-primary/20" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"}`}
-              >
-                System view
-              </button>
-            </div>
-            <div
-              className="border-border bg-surface/90 inline-flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur"
-              role="group"
-              aria-label="Workspace view"
+            <button
+              type="button"
+              aria-pressed={graphView === "repo"}
+              onClick={() => selectView("repo")}
+              className={`min-h-8 rounded-lg px-3 py-1.5 text-[11px] font-semibold ring-1 ring-transparent transition-[background-color,color,box-shadow] duration-150 ${graphView === "repo" ? "bg-primary/15 text-primary ring-primary/20" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"}`}
             >
-              {(["graph", "overview", "mentor"] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-pressed={workspaceMode === mode}
-                  onClick={() => setWorkspaceMode(mode)}
-                  className={`min-h-8 rounded-lg px-3 py-1.5 text-[11px] font-semibold capitalize ring-1 ring-transparent transition-[background-color,color,box-shadow] duration-150 ${workspaceMode === mode ? "bg-primary/15 text-primary ring-primary/20" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"}`}
-                >
-                  {mode}
-                </button>
-              ))}
-            </div>
+              Repo view
+            </button>
+            <button
+              type="button"
+              aria-pressed={graphView === "system"}
+              onClick={() => selectView("system")}
+              disabled={!systemAvailable}
+              title={
+                systemAvailable
+                  ? "View route and import-derived system areas"
+                  : systemUnavailableReason
+              }
+              className={`min-h-8 rounded-lg px-3 py-1.5 text-[11px] font-semibold ring-1 ring-transparent transition-[background-color,color,box-shadow] duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${graphView === "system" ? "bg-primary/15 text-primary ring-primary/20" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"}`}
+            >
+              System view
+            </button>
+          </div>
+          <div
+            className="border-border bg-surface/90 inline-flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur"
+            role="group"
+            aria-label="Workspace view"
+          >
+            {(["graph", "overview", "mentor"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={workspaceMode === mode}
+                onClick={() => setWorkspaceMode(mode)}
+                className={`min-h-8 rounded-lg px-3 py-1.5 text-[11px] font-semibold capitalize ring-1 ring-transparent transition-[background-color,color,box-shadow] duration-150 ${workspaceMode === mode ? "bg-primary/15 text-primary ring-primary/20" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"}`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
         </div>
 
         <nav className="order-4 flex w-full min-w-0 items-center gap-1 overflow-x-auto text-xs sm:gap-2">
@@ -652,7 +655,10 @@ function GraphPage() {
             <Layers3 className="size-3.5" /> Team nervous system · dual context active
           </span>
           {teams.map((team) => (
-            <span key={team.workspaceId} className="text-muted-foreground flex items-center gap-1.5">
+            <span
+              key={team.workspaceId}
+              className="text-muted-foreground flex items-center gap-1.5"
+            >
               {team.name} · {team.repositories.length} repos · {team.role.replace(/_/g, " ")}
               {team.teamLead ? " · team head" : ""}
               <Link
@@ -682,7 +688,10 @@ function GraphPage() {
               visible={(n) => canView(role, n)}
             />
 
-            <section key={`${workspaceMode}-${center.id}`} className="animate-page-in flex min-h-[calc(100vh-150px)] min-w-0 flex-1 flex-col overflow-y-auto p-2 sm:p-3 md:min-h-0">
+            <section
+              key={`${workspaceMode}-${center.id}`}
+              className="animate-page-in flex min-h-[calc(100vh-150px)] min-w-0 flex-1 flex-col overflow-y-auto p-2 sm:p-3 md:min-h-0"
+            >
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <span className="text-primary text-[10px] tracking-normal font-mono">
@@ -698,15 +707,18 @@ function GraphPage() {
                 </p>
               )}
 
-              {graphView === "system" && path.length === 1 && snapshot?.payload.analysis && (
-                <p className="text-muted-foreground mt-2 max-w-3xl text-[11px] leading-relaxed">
-                  Source ref {snapshot.payload.analysis.ref.slice(0, 8)} · areas come from actual
-                  route/API files, internal imports, detected services and data resources. This is a
-                  repository code map, not runtime or cross-repository topology.
-                </p>
-              )}
+              {intelOpen &&
+                graphView === "system" &&
+                path.length === 1 &&
+                snapshot?.payload.analysis && (
+                  <p className="text-muted-foreground mt-2 max-w-3xl text-[11px] leading-relaxed">
+                    Source ref {snapshot.payload.analysis.ref.slice(0, 8)} · areas come from actual
+                    route/API files, internal imports, detected services and data resources. This is
+                    a repository code map, not runtime or cross-repository topology.
+                  </p>
+                )}
 
-              {center.metrics && (
+              {intelOpen && center.metrics && (
                 <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5">
                   {center.metrics.map((m) => (
                     <div key={m.label} className="flex items-baseline gap-1.5">
@@ -733,7 +745,28 @@ function GraphPage() {
                 </div>
               )}
 
-              {snapshot && (
+              {snapshot && !intelOpen && (
+                <button
+                  type="button"
+                  onClick={() => setIntelOpen(true)}
+                  aria-expanded={false}
+                  aria-label="Show repository intelligence"
+                  title="Show repository intelligence"
+                  className="border-primary/25 bg-primary/5 text-muted-foreground hover:border-primary/40 hover:text-foreground mt-2 flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left transition-colors"
+                >
+                  <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                    <span className="text-foreground truncate text-xs font-semibold">
+                      {repositoryOwner || snapshot.repository_full_name}
+                    </span>
+                    <span className="truncate font-mono text-[10px]">
+                      analyzed {new Date(snapshot.created_at).toLocaleString()}
+                    </span>
+                  </span>
+                  <ChevronDown className="size-3.5 shrink-0" />
+                </button>
+              )}
+
+              {snapshot && intelOpen && (
                 <div className="border-primary/25 bg-primary/5 mt-2 rounded-xl border px-3 py-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
@@ -764,17 +797,13 @@ function GraphPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setIntelOpen((value) => !value)}
+                        onClick={() => setIntelOpen(false)}
                         aria-expanded={intelOpen}
-                        aria-label={
-                          intelOpen ? "Hide repository intelligence" : "Show repository intelligence"
-                        }
-                        title={intelOpen ? "Hide repository details" : "Show repository details"}
+                        aria-label="Hide repository intelligence"
+                        title="Hide repository details"
                         className="border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded-lg border p-1.5 transition-colors"
                       >
-                        <ChevronDown
-                          className={`size-3.5 transition-transform duration-200 ${intelOpen ? "rotate-180" : ""}`}
-                        />
+                        <ChevronDown className="size-3.5 rotate-180" />
                       </button>
                     </div>
                   </div>
@@ -782,77 +811,69 @@ function GraphPage() {
                   {reanalyzeError && (
                     <p className="mt-2 text-[11px] text-red-400">{reanalyzeError}</p>
                   )}
+                </div>
+              )}
 
-                  {!intelOpen && (
-                    <p className="text-muted-foreground mt-1.5 truncate font-mono text-[10px]">
-                      {snapshot.payload.files?.length ?? 0} files ·{" "}
-                      {snapshot.payload.commits?.length ?? 0} commits ·{" "}
-                      {snapshot.payload.pull_requests?.length ?? 0} pull requests ·{" "}
-                      {problems.length} traceable problems
+              {intelOpen && (
+                <div className="animate-rise">
+                  {snapshot.payload.analysis ? (
+                    <p className="text-muted-foreground mt-2 text-[11px]">
+                      Parsed {snapshot.payload.analysis.stats.analyzedFiles.toLocaleString("en-US")}{" "}
+                      source files with the TypeScript compiler ·{" "}
+                      {snapshot.payload.analysis.stats.internalEdges.toLocaleString("en-US")} import
+                      edges · {snapshot.payload.analysis.services.length} external services ·{" "}
+                      {snapshot.payload.analysis.resources.length} data resources
+                      {snapshot.payload.analysis.stats.unresolvedImports
+                        ? ` · ${snapshot.payload.analysis.stats.unresolvedImports} unresolved imports`
+                        : ""}
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-[11px] text-amber-400">
+                      This snapshot predates the code analysis engine — the map below only reflects
+                      folder names. Re-analyze to get real dependencies and impact.
                     </p>
                   )}
-
-                  {intelOpen && (
-                    <div className="animate-rise">
-                      {snapshot.payload.analysis ? (
-                        <p className="text-muted-foreground mt-2 text-[11px]">
-                          Parsed{" "}
-                          {snapshot.payload.analysis.stats.analyzedFiles.toLocaleString("en-US")}{" "}
-                          source files with the TypeScript compiler ·{" "}
-                          {snapshot.payload.analysis.stats.internalEdges.toLocaleString("en-US")}{" "}
-                          import edges · {snapshot.payload.analysis.services.length} external
-                          services · {snapshot.payload.analysis.resources.length} data resources
-                          {snapshot.payload.analysis.stats.unresolvedImports
-                            ? ` · ${snapshot.payload.analysis.stats.unresolvedImports} unresolved imports`
-                            : ""}
-                        </p>
-                      ) : (
-                        <p className="mt-2 text-[11px] text-amber-400">
-                          This snapshot predates the code analysis engine — the map below only
-                          reflects folder names. Re-analyze to get real dependencies and impact.
-                        </p>
-                      )}
-                      <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
-                        <span>{snapshot.payload.files?.length ?? 0} files</span>
-                        <span>{snapshot.payload.commits?.length ?? 0} commits</span>
-                        <span>{snapshot.payload.branches?.length ?? 0} branches</span>
-                        <span>{snapshot.payload.pull_requests?.length ?? 0} pull requests</span>
-                        <span>{snapshot.payload.issues?.length ?? 0} issues</span>
-                        <span>{snapshot.payload.contributors?.length ?? 0} contributors</span>
-                      </div>
-                      {orderedProblems.length > 0 && (
-                        <div className="border-border/70 mt-3 border-t pt-3">
-                          <p className="text-primary text-[10px] font-mono tracking-normal">
-                            Issues touching this code
-                          </p>
-                          <div className="mt-2 space-y-2">
-                            {orderedProblems.slice(0, 5).map((problem) => (
-                              <div key={problem.id} className="text-[11px]">
-                                <div className="flex flex-wrap items-start justify-between gap-2">
-                                  {problem.url ? (
-                                    <a
-                                      href={problem.url}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="min-w-0 truncate hover:text-primary"
-                                    >
-                                      {problem.title}
-                                    </a>
-                                  ) : (
-                                    <span className="min-w-0 truncate">{problem.title}</span>
-                                  )}
-                                  <span className="text-muted-foreground shrink-0">
-                                    {problem.state}
-                                  </span>
-                                </div>
-                                <p className="text-muted-foreground mt-0.5">
-                                  {problem.evidence} {problem.likelyFiles.length > 0 && `· possible files: ${problem.likelyFiles.slice(0, 2).join(", ")}`}
-                                </p>
-                              </div>
-                            ))}
+                  <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+                    <span>{snapshot.payload.files?.length ?? 0} files</span>
+                    <span>{snapshot.payload.commits?.length ?? 0} commits</span>
+                    <span>{snapshot.payload.branches?.length ?? 0} branches</span>
+                    <span>{snapshot.payload.pull_requests?.length ?? 0} pull requests</span>
+                    <span>{snapshot.payload.issues?.length ?? 0} issues</span>
+                    <span>{snapshot.payload.contributors?.length ?? 0} contributors</span>
+                  </div>
+                  {orderedProblems.length > 0 && (
+                    <div className="border-border/70 mt-3 border-t pt-3">
+                      <p className="text-primary text-[10px] font-mono tracking-normal">
+                        Issues touching this code
+                      </p>
+                      <div className="mt-2 space-y-2">
+                        {orderedProblems.slice(0, 5).map((problem) => (
+                          <div key={problem.id} className="text-[11px]">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              {problem.url ? (
+                                <a
+                                  href={problem.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="min-w-0 truncate hover:text-primary"
+                                >
+                                  {problem.title}
+                                </a>
+                              ) : (
+                                <span className="min-w-0 truncate">{problem.title}</span>
+                              )}
+                              <span className="text-muted-foreground shrink-0">
+                                {problem.state}
+                              </span>
+                            </div>
+                            <p className="text-muted-foreground mt-0.5">
+                              {problem.evidence}{" "}
+                              {problem.likelyFiles.length > 0 &&
+                                `· possible files: ${problem.likelyFiles.slice(0, 2).join(", ")}`}
+                            </p>
                           </div>
-                        </div>
-                      )}
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -920,7 +941,9 @@ function GraphPage() {
         open={activeDossier !== null}
         onClose={() => setActiveDossier(null)}
         {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
-        {...((dossierHealth ?? singleRepoHealth) ? { health: dossierHealth ?? singleRepoHealth } : {})}
+        {...((dossierHealth ?? singleRepoHealth)
+          ? { health: dossierHealth ?? singleRepoHealth }
+          : {})}
         {...(dossierCalibration ? { calibration: dossierCalibration } : {})}
         {...(dossierConsequence ? { consequence: dossierConsequence } : {})}
         {...(phase2?.learning ? { learning: phase2.learning } : {})}
