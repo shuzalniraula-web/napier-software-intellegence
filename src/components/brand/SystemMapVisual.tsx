@@ -54,33 +54,41 @@ const AMBER = "#fbbf24";
 
 export function SystemMapVisual() {
   const [active, setActive] = useState<string | null>(null);
+  // Eight nodes on one orbit around the core: the system has no top or bottom,
+  // it has a centre. Cardinal nodes are the bigger lights, the diagonals the
+  // smaller ones, so the ring reads as one shape rather than a scatter.
   const nodes = [
-    { x: 82, y: 40, label: "CONTEXT", color: VIOLET, r: 5 },
-    { x: 378, y: 40, label: "DEPENDENCIES", color: CYAN, r: 5 },
-    { x: 82, y: 100, label: "MEMORY", color: BLUE, r: 4 },
-    { x: 378, y: 100, label: "CONSEQUENCES", color: MAGENTA, r: 4 },
-    { x: 82, y: 160, label: "DECISION", color: FUCHSIA, r: 4 },
-    { x: 378, y: 160, label: "OPERATIONS", color: AMBER, r: 4 },
-    { x: 82, y: 220, label: "HISTORY", color: GREEN, r: 5 },
-    { x: 378, y: 220, label: "INTENT", color: PURPLE, r: 5 },
+    { x: 230, y: 40, label: "CONTEXT", color: VIOLET, r: 5 },
+    { x: 339, y: 67, label: "DEPENDENCIES", color: CYAN, r: 4 },
+    { x: 384, y: 132, label: "OPERATIONS", color: AMBER, r: 5 },
+    { x: 339, y: 197, label: "DECISION", color: FUCHSIA, r: 4 },
+    { x: 230, y: 224, label: "INTENT", color: PURPLE, r: 5 },
+    { x: 121, y: 197, label: "CONSEQUENCES", color: MAGENTA, r: 4 },
+    { x: 76, y: 132, label: "HISTORY", color: GREEN, r: 5 },
+    { x: 121, y: 67, label: "MEMORY", color: BLUE, r: 4 },
   ];
-  const edges = [
-    // Every node speaks to the core directly.
-    [230, 132, 82, 40],
-    [230, 132, 378, 40],
-    [230, 132, 82, 100],
-    [230, 132, 378, 100],
-    [230, 132, 82, 160],
-    [230, 132, 378, 160],
-    [230, 132, 82, 220],
-    [230, 132, 378, 220],
-    // And each column reads as one chain, the way the reference draws it.
-    [82, 40, 82, 100],
-    [82, 100, 82, 160],
-    [82, 160, 82, 220],
-    [378, 40, 378, 100],
-    [378, 100, 378, 160],
-    [378, 160, 378, 220],
+  // Every node speaks to the core directly — with the signal travelling.
+  const spokes = [
+    [230, 132, 230, 40],
+    [230, 132, 339, 67],
+    [230, 132, 384, 132],
+    [230, 132, 339, 197],
+    [230, 132, 230, 224],
+    [230, 132, 121, 197],
+    [230, 132, 76, 132],
+    [230, 132, 121, 67],
+  ];
+  // And the orbit itself is one continuous chain, clockwise, so the ring reads
+  // as a structure instead of eight unrelated dots.
+  const orbit = [
+    [230, 40, 339, 67],
+    [339, 67, 384, 132],
+    [384, 132, 339, 197],
+    [339, 197, 230, 224],
+    [230, 224, 121, 197],
+    [121, 197, 76, 132],
+    [76, 132, 121, 67],
+    [121, 67, 230, 40],
   ];
   const CX = 230;
   const CY = 132;
@@ -139,7 +147,21 @@ export function SystemMapVisual() {
           />
           <rect x="0" y="0" width="460" height="260" fill="url(#nykst-dot-field)" />
 
-          {edges.map(([x1, y1, x2, y2], index) => (
+          {/* The orbit: one continuous hairline ring, quiet enough to read as structure. */}
+          {orbit.map(([x1, y1, x2, y2], index) => (
+            <line
+              key={`orbit-${index}`}
+              x1={x1}
+              y1={y1}
+              x2={x2}
+              y2={y2}
+              stroke="#ffffff"
+              strokeOpacity="0.12"
+              strokeWidth="1"
+            />
+          ))}
+
+          {spokes.map(([x1, y1, x2, y2], index) => (
             <g key={index}>
               <line
                 x1={x1}
@@ -150,7 +172,7 @@ export function SystemMapVisual() {
                 strokeOpacity="0.14"
                 strokeWidth="1"
               />
-              {/* Travelling signal along every edge. */}
+              {/* Travelling signal along every spoke. */}
               <line
                 x1={x1}
                 y1={y1}
