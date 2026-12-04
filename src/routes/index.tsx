@@ -373,10 +373,9 @@ function Landing() {
   return <LandingContent />;
 }
 
-/** Brand entrance animation — the reference clip's motion rebuilt for Nykst:
-    a cyan arc extends into an open ring, the N mark scales in inside it, then
-    the Nykst wordmark slides in on the right. Charcoal ground, ambient light,
-    film grain — the same Nykst the dashboard is. 2.5 seconds, once per session. */
+/** Brand entrance animation — the N mark settles in on the charcoal ground
+    with ambient light, then the Nykst wordmark slides in on the right. No
+    ring, no frame: the mark stands on its own. 2.5 seconds, once per session. */
 const IntroAnimation = () => {
   return (
     <main className="nykst-landing relative flex min-h-screen items-center justify-center overflow-hidden">
@@ -393,55 +392,22 @@ const IntroAnimation = () => {
         }}
       />
 
-      {/* The lockup: ring + N mark, then the wordmark to the right. */}
+      {/* The lockup: N mark, then the wordmark to the right. */}
       <div className="relative flex items-center gap-7 sm:gap-9">
-        {/* Phase 1: an arc extends into an open ring — the reference's opening
-            motion. pathLength draws the stroke from nothing to an 88% arc. */}
-        <motion.div
-          initial={{ scale: 0.55, rotate: -50, opacity: 0 }}
-          animate={{ scale: 1, rotate: 0, opacity: 1 }}
-          transition={{
-            scale: { type: "spring", stiffness: 110, damping: 15, delay: 0.12 },
-            rotate: { duration: 1.1, ease: [0.16, 1, 0.3, 1], delay: 0.12 },
-            opacity: { duration: 0.3, delay: 0.12 },
-          }}
-          className="relative flex size-[132px] items-center justify-center sm:size-[168px]"
-        >
-          <svg
-            viewBox="0 0 200 200"
-            className="absolute inset-0 size-full"
-            fill="none"
-            aria-hidden="true"
-          >
-            <motion.circle
-              cx="100"
-              cy="100"
-              r="88"
-              stroke="#22d3ee"
-              strokeWidth="3"
-              strokeLinecap="round"
-              initial={{ pathLength: 0 }}
-              animate={{ pathLength: 0.88 }}
-              transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1], delay: 0.15 }}
-              style={{ filter: "drop-shadow(0 0 14px rgb(34 211 238 / 0.5))" }}
-            />
-          </svg>
+        {/* The mark settles in — scale, fade, blur-out. The source logo is
+            black on white: invert + screen paints it near-white on charcoal. */}
+        <motion.img
+          src="/nykst-mark.png"
+          alt="Nykst"
+          width={704}
+          height={704}
+          initial={{ opacity: 0, scale: 0.68, filter: "blur(10px)" }}
+          animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+          transition={{ duration: 0.75, delay: 0.85, ease: [0.16, 1, 0.3, 1] }}
+          className="mix-blend-screen invert drop-shadow-[0_0_20px_rgba(34,211,238,0.45)] h-[84px] w-[84px] sm:h-[104px] sm:w-[104px]"
+        />
 
-          {/* Phase 2: the N mark settles inside the ring. The source logo is
-              black on white — invert + screen paints it near-white on charcoal. */}
-          <motion.img
-            src="/nykst-mark.png"
-            alt="Nykst"
-            width={704}
-            height={704}
-            initial={{ opacity: 0, scale: 0.68, filter: "blur(10px)" }}
-            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-            transition={{ duration: 0.75, delay: 0.85, ease: [0.16, 1, 0.3, 1] }}
-            className="mix-blend-screen invert drop-shadow-[0_0_20px_rgba(34,211,238,0.45)] size-[62px] sm:size-[78px]"
-          />
-        </motion.div>
-
-        {/* Phase 3: the wordmark slides in on the right of the mark. */}
+        {/* The wordmark slides in on the right of the mark. */}
         <motion.span
           initial={{ opacity: 0, x: -30, filter: "blur(8px)" }}
           animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
