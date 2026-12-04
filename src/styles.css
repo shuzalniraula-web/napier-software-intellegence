@@ -967,36 +967,6 @@ body:has(.nykst-landing) header {
     0 18px 38px -18px rgb(0 0 0 / 0.9);
 }
 
-/* The eyebrow: a small live dot and a tracked-out label. */
-.premium-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  border: 1px solid color-mix(in oklab, #ffffff 11%, transparent);
-  background: linear-gradient(120deg, rgb(255 255 255 / 0.055), rgb(139 92 246 / 0.04));
-  border-radius: 9999px;
-  padding: 0.4rem 0.85rem;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  line-height: 1;
-  text-transform: uppercase;
-  color: color-mix(in oklab, var(--foreground) 62%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-}
-
-.premium-eyebrow::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 9999px;
-  background: var(--primary);
-  box-shadow: 0 0 10px 1px color-mix(in oklab, var(--primary) 75%, transparent);
-}
-
 /* A light catch along the top of the site header. */
 .premium-header {
   border-bottom: 1px solid color-mix(in oklab, #ffffff 6%, transparent);

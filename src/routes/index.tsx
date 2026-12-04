@@ -240,9 +240,6 @@ function Landing() {
             animate="show"
             className="flex flex-col"
           >
-            <motion.div variants={cascade} className="premium-eyebrow mb-7">
-              Software intelligence · one living system
-            </motion.div>
             <motion.h1
               variants={cascade}
               className="font-display text-[2.7rem] leading-[1.03] font-semibold tracking-[-0.045em] text-foreground sm:text-5xl lg:text-[3.9rem]"
@@ -255,8 +252,8 @@ function Landing() {
               variants={cascade}
               className="text-muted-foreground mt-6 max-w-lg text-[16px] leading-[1.7]"
             >
-              Nykst remembers what your company learned from every change — so the next one starts
-              from what is already known.
+              Your team's knowledge already lives in the code. Nykst makes it visible before the
+              next person changes anything.
             </motion.p>
 
             {/* Primary action glows cyan; the secondary stays a quiet outline. */}
