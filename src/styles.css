@@ -345,7 +345,12 @@
 }
 
 @utility text-gradient {
-  background: linear-gradient(110deg, var(--foreground) 30%, var(--primary-glow) 100%);
+  background: linear-gradient(
+    108deg,
+    var(--foreground) 12%,
+    var(--primary-glow) 58%,
+    color-mix(in oklab, #a78bfa 85%, white) 100%
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -860,4 +865,212 @@ body:has(.nykst-landing) header {
 .nykst-reveal.nykst-revealed {
   opacity: 1;
   transform: translate3d(0, 0, 0);
+}
+
+/* ── Premium finish ──────────────────────────────────────────────────────
+   The last two percent: typography, depth and light. These are plain,
+   unlayered rules so they win over utility classes, and they are applied
+   to every surface — the same finish on the landing, the graph, the team
+   workspace and the panels that float above them.
+   ---------------------------------------------------------------------- */
+
+@layer base {
+  html {
+    font-feature-settings: "cv02", "cv03", "cv04", "ss01";
+  }
+
+  body {
+    letter-spacing: -0.003em;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2 {
+    letter-spacing: -0.038em;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 30%, #8b5cf6 22%, transparent);
+    color: #ffffff;
+  }
+
+  button,
+  a,
+  summary,
+  [role="button"] {
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+/* Glass with real depth: a tinted gradient body, a hairline edge that
+   catches light, an inset top highlight, a ground shadow and a violet
+   bloom. Used on the panels that should feel like objects, not cards. */
+.premium-panel {
+  position: relative;
+  border: 1px solid color-mix(in oklab, #ffffff 11%, transparent);
+  background:
+    linear-gradient(
+      155deg,
+      rgb(255 255 255 / 0.055) 0%,
+      rgb(255 255 255 / 0.012) 44%,
+      rgb(139 92 246 / 0.035) 100%
+    ),
+    var(--card);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    inset 0 -1px 0 rgb(0 0 0 / 0.28),
+    0 24px 64px -34px rgb(0 0 0 / 0.95),
+    0 0 72px -42px rgb(139 92 246 / 0.55);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+/* A highlight that only appears on hover — the way a machined edge
+   catches a light as you move past it. */
+.premium-hover {
+  transition:
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.premium-hover:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: color-mix(in oklab, var(--primary) 38%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 18px 40px -28px rgb(0 0 0 / 0.9),
+    0 0 34px -16px color-mix(in oklab, var(--primary) 55%, transparent);
+}
+
+/* Liquid cyan, with a highlight along the top edge — the single most
+   valuable surface in the product, so it gets the most finish. */
+.premium-button {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.28), transparent 58%);
+  background-color: #67e8f9;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.65),
+    inset 0 -1px 0 rgb(4 34 43 / 0.18),
+    0 0 36px -8px rgb(34 211 238 / 0.75),
+    0 12px 30px -16px rgb(0 0 0 / 0.85);
+  transition:
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.premium-button:hover {
+  transform: translate3d(0, -2px, 0);
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.75),
+    0 0 52px -8px rgb(34 211 238 / 0.95),
+    0 18px 38px -18px rgb(0 0 0 / 0.9);
+}
+
+/* The hero's display gradient: cool white into cyan, then violet. The
+   violet is the brand's atmosphere, earned on the last word of a line. */
+.nykst-hero-gradient {
+  background: linear-gradient(100deg, #f7f9fb 0%, #a5f3fc 40%, #67e8f9 62%, #c4b5fd 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* The eyebrow: a small live dot and a tracked-out label. */
+.premium-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  border: 1px solid color-mix(in oklab, #ffffff 11%, transparent);
+  background: linear-gradient(120deg, rgb(255 255 255 / 0.055), rgb(139 92 246 / 0.04));
+  border-radius: 9999px;
+  padding: 0.4rem 0.85rem;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--foreground) 62%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.premium-eyebrow::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 9999px;
+  background: var(--primary);
+  box-shadow: 0 0 10px 1px color-mix(in oklab, var(--primary) 75%, transparent);
+}
+
+/* A light catch along the top of the site header. */
+.premium-header {
+  border-bottom: 1px solid color-mix(in oklab, #ffffff 6%, transparent);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.018), transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+/* A small system mark: a cyan-to-violet square with a dark core. */
+.premium-mark {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #67e8f9, #22d3ee 45%, #a78bfa);
+  box-shadow: 0 0 14px -2px rgb(34 211 238 / 0.8);
+  position: relative;
+  vertical-align: -2px;
+}
+.premium-mark::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 2px;
+  background: #06070a;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .premium-hover,
+  .premium-button {
+    transition: none;
+  }
+  .premium-hover:hover,
+  .premium-button:hover {
+    transform: none;
+  }
+}
+
+/* The outer violet ring turns against the inner cyan one — two speeds make
+   the model feel alive without adding motion to the reading surface. */
+@keyframes nykst-halo-reverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+.animate-halo-reverse {
+  transform-origin: 230px 132px;
+  animation: nykst-halo-reverse 28s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-halo-reverse {
+    animation: none;
+  }
+}
+
+/* Cards get a machined top edge and a soft ground shadow — depth from
+   light and distance, not from brighter borders. */
+.nykst-surface section[class*="bg-card"],
+.nykst-surface article[class*="bg-card"],
+.graph-shell section[class*="bg-card"],
+.graph-shell article[class*="bg-card"] {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.045),
+    0 18px 40px -32px rgb(0 0 0 / 0.85);
 }

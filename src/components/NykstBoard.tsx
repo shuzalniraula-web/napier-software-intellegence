@@ -235,7 +235,7 @@ export function NykstBoard({
       role="dialog"
       aria-label="Nykst feature board"
       className={cn(
-        "flex flex-col overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-xl",
+        "premium-panel flex flex-col overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-xl",
         columns
           ? "max-h-[70vh] border-white/10 bg-[#0a0c11]/95"
           : "max-h-[70vh] border-border bg-card/95",

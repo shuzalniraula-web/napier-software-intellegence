@@ -53,7 +53,7 @@ export function NykstDock() {
         onClick={() => setOpen((value) => !value)}
         aria-label="Open Nykst features"
         title="Everything Nykst does, in one click"
-        className="flex items-center gap-2 rounded-full bg-cyan-300 px-4 py-2.5 text-xs font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_28px_-6px_rgba(34,211,238,0.9)] backdrop-blur-xl transition-transform hover:-translate-y-0.5"
+        className="premium-button flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold text-[#04222b]"
       >
         <LayoutGrid className="size-3.5" />
         Features

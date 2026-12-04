@@ -137,7 +137,7 @@ export function ProviderPicker({
         role="dialog"
         aria-modal="true"
         aria-label="Choose where your code lives"
-        className="nykst-surface w-full max-w-2xl overflow-hidden rounded-[26px] border border-white/10 bg-[#0c0e13]/95 p-6 shadow-[0_0_120px_-30px_rgba(34,211,238,0.35),0_24px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl sm:p-8"
+        className="premium-panel nykst-surface w-full max-w-2xl overflow-hidden rounded-[26px] p-6 sm:p-8"
       >
         <div className="flex items-start justify-between gap-4">
           <div>

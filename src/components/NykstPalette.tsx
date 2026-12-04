@@ -186,7 +186,7 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
       role="presentation"
     >
       <div
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-white/10 bg-[#0a0c11]/95 shadow-2xl"
+        className="premium-panel w-full max-w-lg overflow-hidden rounded-2xl border border-white/10 shadow-2xl"
         onClick={(event) => event.stopPropagation()}
         role="dialog"
         aria-modal="true"

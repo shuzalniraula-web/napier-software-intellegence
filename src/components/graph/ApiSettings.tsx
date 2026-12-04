@@ -299,7 +299,7 @@ function ApiSettingsDialog({
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="nykst-surface border-border bg-card flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl border p-6 shadow-2xl"
+        className="premium-panel nykst-surface flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl p-6"
       >
         <div className="flex items-start justify-between gap-4">
           <div>

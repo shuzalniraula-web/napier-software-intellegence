@@ -7,7 +7,7 @@ import { ApiSettingsButton } from "@/components/graph/ApiSettings";
 
 import { cn } from "@/lib/utils";
 import { githubConnectedLocally, rememberGithubConnected } from "@/lib/github-connection";
-import { Menu, X } from "lucide-react";
+import { ArrowRight, Menu, X } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -176,9 +176,10 @@ function Landing() {
       {/* No aurora blobs, no grid overlay, no hero gradient: three coloured
           circles and a texture read as noise on a white ground, and they pull
           the eye off the type. The one tint lives on the hero section. */}
-      <header className="relative mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-6">
+      <header className="premium-header relative mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-6">
         <div className="flex flex-col leading-none">
-          <span className="font-display text-[18px] font-bold tracking-[0.04em] text-foreground">
+          <span className="font-display flex items-center gap-2 text-[18px] font-bold tracking-[0.04em] text-foreground">
+            <span className="premium-mark" aria-hidden="true" />
             NYKST
           </span>
           <span className="mt-1 font-mono text-[8px] tracking-[0.34em] text-white/40 uppercase">
@@ -211,17 +212,20 @@ function Landing() {
             animate="show"
             className="flex flex-col"
           >
+            <motion.div variants={cascade} className="premium-eyebrow mb-7">
+              Software intelligence · one living system
+            </motion.div>
             <motion.h1
               variants={cascade}
-              className="font-display text-[2.6rem] leading-[1.04] font-semibold tracking-[-0.025em] text-foreground sm:text-5xl lg:text-[3.5rem]"
+              className="font-display text-[2.7rem] leading-[1.03] font-semibold tracking-[-0.045em] text-foreground sm:text-5xl lg:text-[3.9rem]"
             >
               The first living system
               <br />
-              that knows itself.
+              <span className="nykst-hero-gradient">that knows itself.</span>
             </motion.h1>
             <motion.p
               variants={cascade}
-              className="text-muted-foreground mt-6 max-w-lg text-[15px] leading-relaxed"
+              className="text-muted-foreground mt-6 max-w-lg text-[16px] leading-[1.7]"
             >
               Nykst remembers what your company learned from every change — so the next one starts
               from what is already known.
@@ -232,26 +236,33 @@ function Landing() {
               {githubConnected ? (
                 <Link
                   to="/graph"
-                  className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-7 py-3 text-sm font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_32px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5"
+                  className="premium-button inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-[#04222b]"
                 >
-                  Begin
+                  Begin <ArrowRight className="size-3.5" />
                 </Link>
               ) : (
                 <button
                   type="button"
                   onClick={() => (githubConnected ? undefined : setProviderOpen(true))}
-                  className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-7 py-3 text-sm font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_32px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5"
+                  className="premium-button inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-[#04222b]"
                 >
-                  Begin
+                  Begin <ArrowRight className="size-3.5" />
                 </button>
               )}
               <a
                 href="/team"
-                className="inline-flex items-center gap-2 rounded-full border border-white/20 px-7 py-3 text-sm font-semibold text-foreground transition-colors hover:border-white/40 hover:bg-white/5"
+                className="premium-hover inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.035] px-7 py-3 text-sm font-semibold text-foreground backdrop-blur-xl hover:bg-white/[0.07]"
               >
-                Team workspace
+                Team workspace <ArrowRight className="size-3.5 text-muted-foreground" />
               </a>
             </motion.div>
+
+            <motion.p
+              variants={cascade}
+              className="mt-7 font-mono text-[10px] tracking-[0.14em] text-white/35 uppercase"
+            >
+              Explore first · connect when you are ready
+            </motion.p>
 
             {githubNotice && (
               <motion.p

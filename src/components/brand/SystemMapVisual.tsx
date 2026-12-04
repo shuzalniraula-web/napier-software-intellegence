@@ -150,6 +150,17 @@ export function SystemMapVisual() {
           <ellipse cx="95" cy="132" rx="155" ry="130" fill="url(#nykst-violet-side)" />
 
           {/* Concentric rings around the core, plus the reference's dotted field. */}
+          <circle cx={CX} cy={CY} r="104" fill="none" stroke={VIOLET} strokeOpacity="0.09" />
+          <circle
+            cx={CX}
+            cy={CY}
+            r="98"
+            fill="none"
+            stroke={PURPLE}
+            strokeOpacity="0.16"
+            strokeDasharray="2 12"
+            className="animate-halo-reverse"
+          />
           <circle cx={CX} cy={CY} r="96" fill="url(#nykst-core-glow)" />
           <circle cx={CX} cy={CY} r="88" fill="none" stroke="#ffffff" strokeOpacity="0.07" />
           <circle
@@ -263,9 +274,9 @@ export function SystemMapVisual() {
                   x={node.x}
                   y={node.y + 20}
                   textAnchor="middle"
-                  className="fill-white/70 font-mono"
+                  className="fill-white/80 font-mono"
                   fontSize="8"
-                  letterSpacing="1.6"
+                  letterSpacing="1.8"
                 >
                   {node.label}
                 </text>
@@ -274,7 +285,17 @@ export function SystemMapVisual() {
             );
           })}
 
-          {/* The core: Nykst itself, bright cyan with rings. */}
+          {/* The core: Nykst itself, cyan light inside a violet halo. */}
+          <circle cx={CX} cy={CY} r="52" fill={VIOLET} fillOpacity="0.07" />
+          <circle
+            cx={CX}
+            cy={CY}
+            r="44"
+            fill="none"
+            stroke={VIOLET}
+            strokeOpacity="0.18"
+            strokeWidth="1"
+          />
           <circle cx={CX} cy={CY} r="40" fill="url(#nykst-core-glow)" />
           <circle
             cx={CX}
