@@ -42,6 +42,21 @@ export const Route = createFileRoute("/mcp")({
  * with the deeper material available when someone actually needs it.
  */
 
+/** One plain instruction per agent. One line to copy, then one question to ask. */
+const QUICK: Record<string, string> = {
+  "claude-code": "Run this once in a terminal. Nykst then works in every project.",
+  cursor: "Paste this into ~/.cursor/mcp.json. That is the whole setup.",
+  vscode: "Paste this into .vscode/mcp.json. VS Code asks for the token itself.",
+  codex: "Run this once in a terminal, then restart Codex.",
+  gemini: "Run this once in a terminal, then restart Gemini CLI.",
+  opencode: "Paste this into opencode.json. That is the whole setup.",
+  windsurf: "Paste this into Windsurf's MCP config. That is the whole setup.",
+  cline: "Paste this into Cline's MCP settings. That is the whole setup.",
+  zed: "Paste this into Zed's settings.json. That is the whole setup.",
+  "claude-desktop": "Paste this into Claude Desktop's config, then restart it.",
+  other: "Add this HTTP server to your agent's MCP settings.",
+};
+
 function Step({
   n,
   title,
@@ -170,7 +185,7 @@ function McpGuidePage() {
           <Step
             n={3}
             title="Add Nykst to your agent"
-            hint="Pick your tool and paste one line. The snippet fills in your token automatically."
+            hint="Copy one line. Ask one question. Everything else is optional."
           >
             <div
               role="tablist"
@@ -195,32 +210,64 @@ function McpGuidePage() {
               ))}
             </div>
 
-            <div role="tabpanel" className="mt-4 space-y-4">
-              <p className="text-muted-foreground text-[13px] leading-relaxed">{guide.summary}</p>
+            <div role="tabpanel" className="mt-4">
+              {/* One line, one paste. Everything else is tucked away below. */}
+              <p className="text-[14px] font-medium">{QUICK[guide.id] ?? guide.summary}</p>
               {!token && (
-                <p className="border-l-2 border-amber-500/40 bg-amber-500/[0.04] py-2 pl-4 text-xs leading-relaxed text-amber-300">
-                  The snippets contain {TOKEN_PLACEHOLDER}. Create a token in step 2 and they fill
-                  in automatically.
+                <p className="border-l-2 border-amber-500/40 bg-amber-500/[0.04] mt-3 py-2 pl-4 text-xs leading-relaxed text-amber-300">
+                  This contains {TOKEN_PLACEHOLDER}. Create a token in step 2 and it fills in
+                  itself.
                 </p>
               )}
-              <ol className="text-muted-foreground list-decimal space-y-1.5 pl-5 text-[13px] leading-relaxed">
-                {guide.steps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-              {guide.snippets.map((snippet) => (
-                <CodeBlock
-                  key={snippet.title}
-                  title={snippet.title}
-                  language={snippet.language}
-                  code={snippet.code(ctx)}
-                  note={snippet.note}
+
+              {guide.snippets[0] && (
+                <div className="mt-4">
+                  <CodeBlock
+                    title={guide.snippets[0].title}
+                    language={guide.snippets[0].language}
+                    code={guide.snippets[0].code(ctx)}
+                  />
+                </div>
+              )}
+
+              <p className="text-primary mt-3 text-[12px]">Check: {guide.verify}</p>
+
+              {/* The fastest path to value, ready to paste into the agent. */}
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+                <div>
+                  <p className="text-[13px] font-semibold">Now ask your agent</p>
+                  <p className="text-muted-foreground text-[11px]">
+                    This is where the value starts.
+                  </p>
+                </div>
+                <CopyLine
+                  text="Using Nykst, tell me what this change would break before I write it."
+                  label="Copy this prompt"
                 />
-              ))}
-              <p className="text-[13px]">
-                <span className="text-primary font-semibold">Check it worked: </span>
-                <span className="text-muted-foreground">{guide.verify}</span>
-              </p>
+              </div>
+
+              <details className="group mt-4">
+                <summary className="text-muted-foreground hover:text-foreground flex cursor-pointer list-none items-center gap-1.5 text-[11px] [&::-webkit-details-marker]:hidden">
+                  More options and details
+                  <ChevronDown className="size-3 transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="mt-3 space-y-4">
+                  <ol className="text-muted-foreground list-decimal space-y-1.5 pl-5 text-[12px] leading-relaxed">
+                    {guide.steps.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
+                  {guide.snippets.slice(1).map((snippet) => (
+                    <CodeBlock
+                      key={snippet.title}
+                      title={snippet.title}
+                      language={snippet.language}
+                      code={snippet.code(ctx)}
+                      note={snippet.note}
+                    />
+                  ))}
+                </div>
+              </details>
             </div>
           </Step>
         </div>
