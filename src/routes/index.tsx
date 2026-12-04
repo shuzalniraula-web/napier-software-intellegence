@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { motion } from "motion/react";
 import { SystemMapVisual } from "@/components/brand/SystemMapVisual";
 import { ApiSettingsButton } from "@/components/graph/ApiSettings";
 
@@ -31,6 +32,23 @@ export const Route = createFileRoute("/")({
   }),
   component: Landing,
 });
+
+/** Spring physics, not keyframes: the hero assembles itself the way a real
+    product boots — each element lands with weight, then settles. */
+const cascade = {
+  hidden: { opacity: 0, y: 26, filter: "blur(8px)" },
+  show: {
+    opacity: 1,
+    y: 0,
+    filter: "blur(0px)",
+    transition: { type: "spring" as const, stiffness: 90, damping: 18, mass: 0.9 },
+  },
+};
+
+const cascadeParent = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.09, delayChildren: 0.05 } },
+};
 
 function Landing() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -185,19 +203,30 @@ function Landing() {
 
       <section className="nykst-landing-hero relative mx-auto max-w-6xl px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-28">
         <div className="grid items-center gap-10 md:grid-cols-[1.05fr_0.95fr] lg:gap-16">
-          <div className="animate-rise">
-            <h1 className="font-display text-[2.6rem] leading-[1.04] font-semibold tracking-[-0.025em] text-foreground sm:text-5xl lg:text-[3.5rem]">
+          <motion.div
+            variants={cascadeParent}
+            initial="hidden"
+            animate="show"
+            className="flex flex-col"
+          >
+            <motion.h1
+              variants={cascade}
+              className="font-display text-[2.6rem] leading-[1.04] font-semibold tracking-[-0.025em] text-foreground sm:text-5xl lg:text-[3.5rem]"
+            >
               The first living system
               <br />
               that knows itself.
-            </h1>
-            <p className="text-muted-foreground mt-6 max-w-lg text-[15px] leading-relaxed">
+            </motion.h1>
+            <motion.p
+              variants={cascade}
+              className="text-muted-foreground mt-6 max-w-lg text-[15px] leading-relaxed"
+            >
               Nykst remembers what your company learned from every change — so the next one starts
               from what is already known.
-            </p>
+            </motion.p>
 
             {/* Primary action glows cyan; the secondary stays a quiet outline. */}
-            <div className="mt-9 flex flex-wrap items-center gap-3">
+            <motion.div variants={cascade} className="mt-9 flex flex-wrap items-center gap-3">
               {githubConnected ? (
                 <Link
                   to="/graph"
@@ -220,18 +249,25 @@ function Landing() {
               >
                 Team workspace
               </a>
-            </div>
+            </motion.div>
 
             {githubNotice && (
-              <p className="mt-5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+              <motion.p
+                variants={cascade}
+                className="mt-5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300"
+              >
                 {githubNotice}
-              </p>
+              </motion.p>
             )}
-          </div>
+          </motion.div>
 
-          <div className="animate-rise" style={{ animationDelay: "180ms" }}>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 30 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 70, damping: 20, delay: 0.25 }}
+          >
             <SystemMapVisual />
-          </div>
+          </motion.div>
         </div>
 
         {/* Trust bar: one hairline, a live status dot, and the promise. */}

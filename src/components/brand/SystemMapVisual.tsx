@@ -5,6 +5,7 @@
  * and every node in its own colour the way the reference set draws it.
  */
 import { useState } from "react";
+import { motion } from "motion/react";
 
 const FEATURES: Record<string, { feature: string; description: string }> = {
   CONTEXT: {
@@ -153,8 +154,17 @@ export function SystemMapVisual() {
             };
             const isActive = active === node.label;
             return (
-              <g
+              <motion.g
                 key={index}
+                initial={{ opacity: 0, scale: 0.3 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{
+                  type: "spring",
+                  stiffness: 220,
+                  damping: 16,
+                  delay: 0.35 + index * 0.07,
+                }}
+                style={{ transformOrigin: `${node.x}px ${node.y}px` }}
                 tabIndex={0}
                 aria-label={`${node.label}: ${description.feature}. ${description.description}`}
                 className="cursor-help outline-none"
@@ -191,7 +201,7 @@ export function SystemMapVisual() {
                   {node.label}
                 </text>
                 <circle cx={node.x} cy={node.y} r="20" fill="transparent" />
-              </g>
+              </motion.g>
             );
           })}
 
