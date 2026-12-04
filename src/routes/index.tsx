@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { SystemMapVisual } from "@/components/brand/SystemMapVisual";
+import { ProviderPicker } from "@/components/landing/ProviderPicker";
 import { ApiSettingsButton } from "@/components/graph/ApiSettings";
 
 import { cn } from "@/lib/utils";
@@ -52,6 +53,7 @@ const cascadeParent = {
 
 function Landing() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [providerOpen, setProviderOpen] = useState(false);
   const [githubConnected, setGithubConnected] = useState(false);
   const [githubNotice, setGithubNotice] = useState<string | null>(null);
 
@@ -237,7 +239,7 @@ function Landing() {
               ) : (
                 <button
                   type="button"
-                  onClick={connect}
+                  onClick={() => (githubConnected ? undefined : setProviderOpen(true))}
                   className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-7 py-3 text-sm font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_32px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5"
                 >
                   Begin
@@ -293,6 +295,16 @@ function Landing() {
           </div>
         </div>
       </section>
+
+      {/* Begin asks where the code lives before it asks for a connection. */}
+      <ProviderPicker
+        open={providerOpen}
+        onClose={() => setProviderOpen(false)}
+        onPickGithub={() => {
+          setProviderOpen(false);
+          void connect();
+        }}
+      />
     </main>
   );
 }
