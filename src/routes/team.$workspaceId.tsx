@@ -20,7 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { TeamWorkspaceGraph } from "@/components/graph/TeamWorkspaceGraph";
-import { TeamWorkOverview } from "@/components/team/TeamWorkOverview";
+import { WorkspaceCompany } from "@/components/team/WorkspaceCompany";
 import { WorkspaceSignals, type Feed as SignalFeed } from "@/components/team/WorkspaceSignals";
 import { WorkspaceCowork } from "@/components/team/WorkspaceCowork";
 import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
@@ -70,13 +70,28 @@ type SharedRepositoryDetail = {
   collaborators: SharedCollaborator[];
 };
 type WorkspaceTab =
-  "graph" | "signals" | "issues" | "cowork" | "coding" | "consequence" | "report" | "policy";
+  | "company"
+  | "graph"
+  | "signals"
+  | "issues"
+  | "cowork"
+  | "coding"
+  | "consequence"
+  | "report"
+  | "policy";
 
 /**
  * Plain names and one-line explanations. Every tab answers one question
  * a person actually asks — no product vocabulary required.
  */
 const TOOL_ITEMS = [
+  {
+    id: "company",
+    label: "Company",
+    blurb:
+      "Who is in this system, what is being worked on, and what the company has already learned.",
+    icon: Layers3,
+  },
   {
     id: "graph",
     label: "The Map",
@@ -148,7 +163,7 @@ function TeamWorkspaceDashboardPage() {
   const [repositories, setRepositories] = useState<SharedRepository[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<WorkspaceTab>("graph");
+  const [tab, setTab] = useState<WorkspaceTab>("company");
   // The workspace rail collapses with one click so the dashboard owns the
   // screen. The choice is remembered between visits.
   const [sidebarOpen, setSidebarOpen] = useState(
@@ -225,14 +240,14 @@ function TeamWorkspaceDashboardPage() {
   }, [workspaceId]);
 
   useEffect(() => {
-    setTab("graph");
+    setTab("company");
     setRepositories([]);
     void loadWorkspace();
   }, [loadWorkspace]);
 
   useEffect(() => {
     if (tab === "coding" && workspace && !teamCapabilities(workspace.role).canUseVirtualCoding)
-      setTab("graph");
+      setTab("company");
   }, [tab, workspace]);
 
   useEffect(() => {
@@ -669,13 +684,16 @@ function TeamWorkspaceDashboardPage() {
             )}
             {!loading && !error && workspace && (
               <div key={tab} className="animate-page-in">
+                {tab === "company" && (
+                  <WorkspaceCompany
+                    workspaceId={workspaceId}
+                    signals={signalFeed?.signals ?? []}
+                    members={members}
+                    repositories={repositories}
+                  />
+                )}
                 {tab === "graph" && (
                   <>
-                    <TeamWorkOverview
-                      signals={signalFeed?.signals ?? []}
-                      members={members}
-                      repositories={repositories}
-                    />
                     <TeamWorkspaceGraph
                       workspaceId={workspaceId}
                       workspaceName={workspace.name}

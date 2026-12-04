@@ -188,22 +188,24 @@ function TeamWorkspacePage() {
       }>(await fetch("/api/team/workspaces"));
       setUser(data.user);
       setWorkspaces(data.workspaces);
-      return data;
       const selected = requestedWorkspaceId
         ? data.workspaces.find((item) => item.id === requestedWorkspaceId)
         : undefined;
       if (requestedWorkspaceId && !selected)
         throw new Error("This workspace is not available to your GitHub account.");
       setActive(selected ?? null);
+      return data;
     } catch (cause) {
       if (cause instanceof Error && /connect GitHub/i.test(cause.message)) {
         setUser(null);
       } else {
         setError(cause instanceof Error ? cause.message : "Could not load workspaces.");
       }
+      return undefined;
     } finally {
       setLoading(false);
     }
+    return undefined;
   }, [requestedWorkspaceId]);
 
   useEffect(() => {
@@ -218,8 +220,9 @@ function TeamWorkspacePage() {
       // instead of leaving the person on the marketing hero. A brand-new account
       // gets its workspace provisioned on the spot.
       if (githubStatus === "connected") {
-        if (data && data.workspaces.length > 0) {
-          window.location.assign(`/team/${encodeURIComponent(data.workspaces[0].id)}`);
+        const first = data?.workspaces[0];
+        if (data && first) {
+          window.location.assign(`/team/${encodeURIComponent(first.id)}`);
           return;
         }
         if (data) {
