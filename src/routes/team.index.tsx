@@ -555,7 +555,7 @@ function TeamWorkspacePage() {
             </p>
           </section>
         ) : (
-          <section className="border-border bg-card/60 animate-rise relative overflow-hidden rounded-3xl border px-5 py-10 shadow-sm sm:px-10 sm:py-14">
+          <section className="border-border bg-card/60 animate-rise relative overflow-hidden rounded-3xl border px-5 py-8 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:px-10 sm:py-12">
             <div
               aria-hidden="true"
               className="bg-grid pointer-events-none absolute inset-0 opacity-30"
@@ -566,24 +566,24 @@ function TeamWorkspacePage() {
                 <p className="text-primary text-xs font-semibold tracking-normal uppercase">
                   Nykst Team OS
                 </p>
-                <h1 className="text-gradient mt-4 text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl lg:text-6xl">
+                <h1 className="font-display text-gradient mt-2.5 text-[2.4rem] leading-[1.06] font-semibold tracking-[-0.02em] sm:text-[2.75rem] lg:text-[3.25rem]">
                   One company.
                   <br />
                   One living system.
                 </h1>
-                <p className="text-muted-foreground mt-5 max-w-xl text-sm leading-relaxed sm:text-base">
+                <p className="text-muted-foreground mt-4 max-w-xl text-[15px] leading-relaxed">
                   Everyone connects their own work — repositories, services, decisions. Nykst folds
                   it into one system map that understands the whole company, then adapts to the lens
                   of every role. This is the operating system for your team.
                 </p>
-                <div className="mt-7 flex flex-wrap gap-3">
+                <div className="mt-6 flex flex-wrap gap-3">
                   {user ? (
                     workspaces[0] ? (
                       <Link
                         to="/team/$workspaceId"
                         params={{ workspaceId: workspaces[0].id }}
                         search={{ workspaceId: undefined }}
-                        className="bg-primary text-primary-foreground lift hover:lift-hover inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold"
+                        className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-6 py-2.5 text-sm font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_28px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5"
                       >
                         <Layers3 className="size-4" /> Open your workspace
                       </Link>
@@ -592,22 +592,28 @@ function TeamWorkspacePage() {
                     <>
                       <button
                         onClick={connectGitHub}
-                        className="bg-primary text-primary-foreground lift hover:lift-hover inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold"
+                        className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-6 py-2.5 text-sm font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_28px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5"
                       >
                         <GitBranch className="size-4" /> Connect GitHub
                       </button>
                       <button
                         onClick={connectGoogle}
-                        className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-5 py-3 text-sm font-semibold hover:border-primary/40"
+                        className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-white/40 hover:bg-white/5"
                       >
                         <Mail className="size-4" /> Continue with Gmail
                       </button>
                     </>
                   )}
                 </div>
-                <div className="text-muted-foreground mt-7 flex flex-wrap gap-x-6 gap-y-2 text-[11px]">
+                <div className="text-muted-foreground mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px]">
                   <span>Unlimited teammates</span>
+                  <span aria-hidden="true" className="text-[#2a3242]">
+                    ·
+                  </span>
                   <span>One shared graph</span>
+                  <span aria-hidden="true" className="text-[#2a3242]">
+                    ·
+                  </span>
                   <span>Role-aware by design</span>
                 </div>
               </div>

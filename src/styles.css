@@ -453,6 +453,20 @@ body:has(.nykst-landing) header {
   --border: #1e222b;
   --input: #262b35;
   --ring: #22d3ee;
+  /* The rest of the theme vocabulary these surfaces read. Missing any of these
+     silently breaks the feature that uses it — --primary-glow is the one that
+     made gradient headline text render fully transparent. */
+  --primary-glow: #67e8f9;
+  --accent: #10131a;
+  --accent-foreground: #f0f3f7;
+  --grid: #0d1411;
+  --node-domain: #22d3ee;
+  --node-capability: #a78bfa;
+  --node-service: #38bdf8;
+  --node-module: #64748b;
+  --node-file: #475569;
+  --shadow-panel: 0 10px 28px -18px rgb(0 0 0 / 0.9);
+  --shadow-popover: 0 14px 36px -22px rgb(0 0 0 / 0.92);
   position: relative;
   color: var(--foreground);
   background-color: var(--background);
