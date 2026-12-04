@@ -342,71 +342,63 @@
  * deep forest green for anything that means something. Luxury is the restraint
  * — one accent, hairlines, generous space, no glow inside the panels.
  */
-/* The landing is a light page, so the page behind it must be light too. The
-   dark body otherwise shows through anywhere the header is transparent —
-   a black band across the top of a white page. */
+/* The landing runs the same dark palette as the rest of the product. */
 body:has(.nykst-landing) {
-  background-color: #f4f6f3;
-  color-scheme: light;
+  background-color: #05080a;
+  color-scheme: dark;
 }
 
-/* The header band is a greenish white, one step below the ground, so it
-   separates from the hero by light rather than by a line. */
+/* The header band is one step below the ground, separating by depth. */
 body:has(.nykst-landing) header {
   background-color: var(--landing-header);
 }
 
 .nykst-landing {
-  /*
-   * Premium white, the way it is done well: the ground is never white. It is a
-   * soft off-white with a green cast, the header sits one step deeper so it
-   * separates without a border, and pure white is reserved for what is raised
-   * above the ground. Nothing glares, and the white that does appear reads as
-   * light rather than as a blank page.
-   */
-  --background: #f4f6f3;
-  --foreground: #101613;
-  --card: #ffffff;
-  --card-foreground: #101613;
-  --landing-header: #edf2ed;
-  --surface: #f2f7f3;
-  --surface-2: #e9f2ec;
-  --primary: #14a05c;
-  --primary-foreground: #ffffff;
-  --primary-hover: #0f8550;
-  --muted-foreground: #4a534e;
-  --border: #cfe0d4;
-  --input: #b9cdbf;
-  --data: #0e7f6a;
-  --positive: #14a05c;
+  /* Near-black ground, near-white type, hairline borders, one green accent.
+     The landing matches the product so the floating dock's dark design finally
+     sits on a matching ground. */
+  --background: #05080a;
+  --foreground: #e6ece9;
+  --card: #0d1512;
+  --card-foreground: #e6ece9;
+  --landing-header: #0b120e;
+  --surface: #0d1512;
+  --surface-2: #14201a;
+  --primary: #17b47a;
+  --primary-foreground: #03110b;
+  --primary-hover: #14996a;
+  --muted-foreground: #7e8c84;
+  --border: #18211d;
+  --input: #22322b;
+  --data: #1596b0;
+  --positive: #17b47a;
   color: var(--foreground);
   background-color: var(--background);
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 /*
- * One light green field behind the hero, and nothing else. It is a tint, not a
- * wash — the ground stays white so black text and the graph keep their edge.
+ * One dark ground behind the hero with two soft glows from the reference: a
+ * cool teal wash from the top right, a violet one from the lower left. They
+ * read as light in the room, not as decoration.
  */
 .nykst-landing-hero {
-  background-color: #f2f7f3;
-  background-image: radial-gradient(
-    ellipse 60% 50% at 68% -10%,
-    rgb(20 160 92 / 0.09),
-    transparent 70%
-  );
+  background-color: #05080a;
+  background-image:
+    radial-gradient(ellipse 45% 40% at 78% -8%, rgb(34 211 238 / 0.12), transparent 70%),
+    radial-gradient(ellipse 40% 35% at 6% 104%, rgb(167 139 250 / 0.1), transparent 70%);
   background-repeat: no-repeat;
 }
 
-/* On a white ground, hairlines disappear. The landing keeps real edges. */
+/* On a dark ground the edges have to be light or they vanish. */
 .nykst-landing .nykst-landing-graph line,
 .nykst-landing .nykst-landing-graph path,
 .nykst-landing .nykst-landing-graph circle {
-  stroke: #9fb5a6;
+  stroke: #3f5348;
 }
 
 .nykst-landing .nykst-landing-graph text {
-  fill: #000000;
+  fill: #e6ece9;
 }
 
 /* The floating dock is a dark panel on every page. Two legacy rules used to
@@ -578,12 +570,7 @@ body:has(.nykst-landing) header {
 }
 
 @utility skeleton {
-  background: linear-gradient(
-    100deg,
-    var(--surface) 20%,
-    var(--surface-2) 42%,
-    var(--surface) 64%
-  );
+  background: linear-gradient(100deg, var(--surface) 20%, var(--surface-2) 42%, var(--surface) 64%);
   background-size: 200% 100%;
   animation: nykst-shimmer 1.4s linear infinite;
 }
@@ -623,7 +610,6 @@ body:has(.nykst-landing) header {
   }
 }
 
-
 /* ---- Cinematic front: dark canvas, green light, quiet glass, kinetic reveals ---- */
 @utility nykst-hero {
   position: relative;
@@ -658,8 +644,14 @@ body:has(.nykst-landing) header {
 }
 
 @keyframes nykst-float {
-  from { transform: translate3d(0, 0, 0) scale(1); opacity: 0.65; }
-  to { transform: translate3d(2rem, -1.5rem, 0) scale(1.12); opacity: 1; }
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.65;
+  }
+  to {
+    transform: translate3d(2rem, -1.5rem, 0) scale(1.12);
+    opacity: 1;
+  }
 }
 
 @utility nykst-mark {
@@ -676,18 +668,48 @@ body:has(.nykst-landing) header {
 }
 
 @keyframes nykst-mark-float {
-  from { transform: translate3d(0, 0, 0) rotate(-3deg); opacity: 0.22; }
-  to { transform: translate3d(0, -14px, 0) rotate(3deg); opacity: 0.7; }
+  from {
+    transform: translate3d(0, 0, 0) rotate(-3deg);
+    opacity: 0.22;
+  }
+  to {
+    transform: translate3d(0, -14px, 0) rotate(3deg);
+    opacity: 0.7;
+  }
 }
 
-.nykst-mark:nth-of-type(1) { top: 22%; left: 6%; }
-.nykst-mark:nth-of-type(2) { top: 14%; right: 10%; }
-.nykst-mark:nth-of-type(3) { top: 46%; left: 3%; }
-.nykst-mark:nth-of-type(4) { top: 56%; right: 4%; }
-.nykst-mark:nth-of-type(5) { top: 30%; right: 18%; }
-.nykst-mark:nth-of-type(6) { top: 64%; left: 12%; }
-.nykst-mark:nth-of-type(7) { top: 8%; left: 28%; }
-.nykst-mark:nth-of-type(8) { top: 74%; right: 22%; }
+.nykst-mark:nth-of-type(1) {
+  top: 22%;
+  left: 6%;
+}
+.nykst-mark:nth-of-type(2) {
+  top: 14%;
+  right: 10%;
+}
+.nykst-mark:nth-of-type(3) {
+  top: 46%;
+  left: 3%;
+}
+.nykst-mark:nth-of-type(4) {
+  top: 56%;
+  right: 4%;
+}
+.nykst-mark:nth-of-type(5) {
+  top: 30%;
+  right: 18%;
+}
+.nykst-mark:nth-of-type(6) {
+  top: 64%;
+  left: 12%;
+}
+.nykst-mark:nth-of-type(7) {
+  top: 8%;
+  left: 28%;
+}
+.nykst-mark:nth-of-type(8) {
+  top: 74%;
+  right: 22%;
+}
 
 /* A floating surface reads as a panel, not as frosted glass. Solid colour and
    one hairline border keep it legible over any page it floats on. */
@@ -700,7 +722,9 @@ body:has(.nykst-landing) header {
 }
 
 @utility nykst-step {
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
   will-change: transform;
 }
 .nykst-step:hover {
@@ -712,7 +736,9 @@ body:has(.nykst-landing) header {
   opacity: 0;
   transform: translate3d(0, 18px, 0);
   will-change: transform, opacity;
-  transition: opacity 420ms cubic-bezier(0.16, 1, 0.3, 1), transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    opacity 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .nykst-reveal.nykst-revealed {
   opacity: 1;
