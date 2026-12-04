@@ -51,7 +51,12 @@ const cascadeParent = {
   show: { transition: { staggerChildren: 0.09, delayChildren: 0.05 } },
 };
 
-function Landing() {
+/** Whether the intro animation has already been seen this session. */
+const hasSeenIntro = () => localStorage.getItem("nykst_intro_seen") === "1";
+const markIntroSeen = () => localStorage.setItem("nykst_intro_seen", "1");
+
+/** The core landing UI — everything that appears after the intro. */
+const LandingContent = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [providerOpen, setProviderOpen] = useState(false);
   const [githubConnected, setGithubConnected] = useState(false);
@@ -113,12 +118,12 @@ function Landing() {
         const rect = hero.getBoundingClientRect();
         hero.style.setProperty("--mx", `${((event.clientX - rect.left) / rect.width) * 100}%`);
         hero.style.setProperty("--my", `${((event.clientY - rect.top) / rect.height) * 100}%`);
-        hero.dataset.pointer = "on";
+        hero.data.pointer = "on";
         frame = 0;
       });
     };
     const onLeave = () => {
-      hero.dataset.pointer = "off";
+      hero.data.pointer = "off";
     };
     hero.addEventListener("pointermove", onMove);
     hero.addEventListener("pointerleave", onLeave);
@@ -141,7 +146,6 @@ function Landing() {
   ] as const;
 
   const connect = async () => {
-    // Reuse an existing valid connection instead of restarting OAuth.
     try {
       const response = await fetch("/api/integrations/github/organizations");
       if (response.ok) {
@@ -335,4 +339,118 @@ function Landing() {
       />
     </main>
   );
+};
+
+/** Top-level Landing component — shows a 2.5s brand entrance animation once
+    per session (like Aston Martin's pre-dashboard video), then reveals the
+    dashboard. */
+function Landing() {
+  const [introDone, setIntroDone] = useState(false);
+
+  useEffect(() => {
+    // Reduced motion: no entrance animation, straight to the dashboard.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setIntroDone(true);
+      return;
+    }
+
+    // If already marked as seen, skip straight to the dashboard.
+    if (hasSeenIntro()) {
+      setIntroDone(true);
+      return;
+    }
+
+    // Play the 2.5s intro, then mark as seen and show the dashboard.
+    const timeout = setTimeout(() => {
+      markIntroSeen();
+      setIntroDone(true);
+    }, 2500);
+    return () => clearTimeout(timeout);
+  }, []);
+
+  // If the intro hasn't completed yet, show the animation; otherwise show content.
+  if (introDone === false) return <IntroAnimation />;
+  return <LandingContent />;
 }
+
+/** Brand entrance animation — the reference clip's motion rebuilt for Nykst:
+    a cyan arc extends into an open ring, the N mark scales in inside it, then
+    the Nykst wordmark slides in on the right. Charcoal ground, ambient light,
+    film grain — the same Nykst the dashboard is. 2.5 seconds, once per session. */
+const IntroAnimation = () => {
+  return (
+    <main className="nykst-landing relative flex min-h-screen items-center justify-center overflow-hidden">
+      {/* Ambient light breathes behind the lockup while it assembles. */}
+      <motion.div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: [0, 0.85, 0.6] }}
+        transition={{ duration: 2.5, times: [0, 0.45, 1] }}
+        style={{
+          background:
+            "radial-gradient(ellipse 38% 34% at 50% 50%, rgb(34 211 238 / 0.16), transparent 70%), radial-gradient(ellipse 30% 26% at 50% 50%, rgb(167 139 250 / 0.1), transparent 70%)",
+        }}
+      />
+
+      {/* The lockup: ring + N mark, then the wordmark to the right. */}
+      <div className="relative flex items-center gap-7 sm:gap-9">
+        {/* Phase 1: an arc extends into an open ring — the reference's opening
+            motion. pathLength draws the stroke from nothing to an 88% arc. */}
+        <motion.div
+          initial={{ scale: 0.55, rotate: -50, opacity: 0 }}
+          animate={{ scale: 1, rotate: 0, opacity: 1 }}
+          transition={{
+            scale: { type: "spring", stiffness: 110, damping: 15, delay: 0.12 },
+            rotate: { duration: 1.1, ease: [0.16, 1, 0.3, 1], delay: 0.12 },
+            opacity: { duration: 0.3, delay: 0.12 },
+          }}
+          className="relative flex size-[132px] items-center justify-center sm:size-[168px]"
+        >
+          <svg
+            viewBox="0 0 200 200"
+            className="absolute inset-0 size-full"
+            fill="none"
+            aria-hidden="true"
+          >
+            <motion.circle
+              cx="100"
+              cy="100"
+              r="88"
+              stroke="#22d3ee"
+              strokeWidth="3"
+              strokeLinecap="round"
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: 0.88 }}
+              transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1], delay: 0.15 }}
+              style={{ filter: "drop-shadow(0 0 14px rgb(34 211 238 / 0.5))" }}
+            />
+          </svg>
+
+          {/* Phase 2: the N mark settles inside the ring. The source logo is
+              black on white — invert + screen paints it near-white on charcoal. */}
+          <motion.img
+            src="/nykst-mark.png"
+            alt="Nykst"
+            width={704}
+            height={704}
+            initial={{ opacity: 0, scale: 0.68, filter: "blur(10px)" }}
+            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+            transition={{ duration: 0.75, delay: 0.85, ease: [0.16, 1, 0.3, 1] }}
+            className="mix-blend-screen invert drop-shadow-[0_0_20px_rgba(34,211,238,0.45)] size-[62px] sm:size-[78px]"
+          />
+        </motion.div>
+
+        {/* Phase 3: the wordmark slides in on the right of the mark. */}
+        <motion.span
+          initial={{ opacity: 0, x: -30, filter: "blur(8px)" }}
+          animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
+          transition={{ duration: 0.85, delay: 1.25, ease: [0.16, 1, 0.3, 1] }}
+          className="font-display text-[3.4rem] leading-none font-semibold tracking-[-0.045em] text-[#f0f3f7] sm:text-[4.4rem]"
+        >
+          Nykst
+        </motion.span>
+      </div>
+    </main>
+  );
+};
