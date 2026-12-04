@@ -53,7 +53,7 @@ export function NykstDock() {
         onClick={() => setPaletteOpen(true)}
         aria-label="Search Nykst"
         title="Search everything (⌘K)"
-        className="bg-primary text-primary-foreground flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold shadow-[0_0_28px_-6px_var(--primary)] backdrop-blur-xl transition-transform hover:-translate-y-0.5"
+        className="flex items-center gap-2 rounded-full bg-cyan-300 px-4 py-2.5 text-xs font-semibold text-[#04222b] shadow-[0_0_28px_-6px_rgba(34,211,238,0.9)] backdrop-blur-xl transition-transform hover:-translate-y-0.5"
       >
         <span className="bg-primary size-2 rounded-full shadow-[0_0_10px_var(--primary)]" />
         Nykst

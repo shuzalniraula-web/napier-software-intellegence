@@ -121,7 +121,14 @@ function CompanyMapVisual() {
             </text>
           </g>
         ))}
-        <circle cx="260" cy="170" r="34" fill="var(--card)" stroke="var(--primary)" strokeWidth="1.5" />
+        <circle
+          cx="260"
+          cy="170"
+          r="34"
+          fill="var(--card)"
+          stroke="var(--primary)"
+          strokeWidth="1.5"
+        />
         <text
           x="260"
           y="166"
@@ -396,7 +403,9 @@ function TeamWorkspacePage() {
         if (!owner || !name) throw new Error("Invalid repository name.");
         const mapped = await mapRepositoryInBrowser(owner, name, (stage) => {
           if (stage === "extract" || stage === "analyze")
-            setShareProgress(`${stage === "extract" ? "Reading" : "Analyzing"} ${fullName} in your browser…`);
+            setShareProgress(
+              `${stage === "extract" ? "Reading" : "Analyzing"} ${fullName} in your browser…`,
+            );
         });
         await readResponse(
           await fetch(`/api/team/workspaces/${active.id}/repositories`, {
@@ -517,7 +526,7 @@ function TeamWorkspacePage() {
   }
 
   return (
-    <main className="min-h-screen bg-background text-foreground">
+    <main className="nykst-team min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-card/50">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <Link
@@ -547,7 +556,10 @@ function TeamWorkspacePage() {
           </section>
         ) : (
           <section className="border-border bg-card/60 animate-rise relative overflow-hidden rounded-3xl border px-5 py-10 shadow-sm sm:px-10 sm:py-14">
-            <div aria-hidden="true" className="bg-grid pointer-events-none absolute inset-0 opacity-30" />
+            <div
+              aria-hidden="true"
+              className="bg-grid pointer-events-none absolute inset-0 opacity-30"
+            />
             <div aria-hidden="true" className="aurora -top-24 -left-24 size-72 bg-primary/10" />
             <div className="relative grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
               <div>
@@ -1055,8 +1067,8 @@ function TeamWorkspacePage() {
                         !activeCapabilities.canManageRepositories) && (
                         <p className="mt-4 rounded-xl border border-border bg-background/50 px-3 py-2.5 text-xs text-muted-foreground">
                           Repository sharing is managed by the workspace owner, engineering manager,
-                          or team lead. You can still open the shared system model, Issues, and Co Work
-                          views.
+                          or team lead. You can still open the shared system model, Issues, and Co
+                          Work views.
                         </p>
                       )}
                       {sharedRepos.length > 0 && (

@@ -394,6 +394,40 @@ body:has(.nykst-landing) header {
    cyan travelling signal, coloured nodes, near-white labels), so no blanket
    override here — a rule would beat the inline presentation attributes. */
 
+/*
+ * The team workspace runs the same charcoal + cyan language as the dashboard.
+ * The product default is a green accent; here the accent is the same cyan the
+ * landing's primary action uses, so the whole experience reads as one thing.
+ */
+.nykst-team {
+  --background: #06070a;
+  --foreground: #f0f3f7;
+  --surface: #0a0c11;
+  --surface-2: #0e1118;
+  --card: #0c0e13;
+  --card-foreground: #f0f3f7;
+  --popover: #10131a;
+  --popover-foreground: #f0f3f7;
+  --primary: #22d3ee;
+  --primary-foreground: #04222b;
+  --primary-hover: #67e8f9;
+  --data: #22d3ee;
+  --positive: #22c55e;
+  --attention: #b9862c;
+  --break: #c94444;
+  --secondary: #10131a;
+  --secondary-foreground: #c3cdc6;
+  --muted: #0e1118;
+  --muted-foreground: #8f97a3;
+  --destructive: #c94444;
+  --destructive-foreground: #e6ece9;
+  --border: #1e222b;
+  --input: #262b35;
+  --ring: #22d3ee;
+  color: var(--foreground);
+  color-scheme: dark;
+}
+
 /* The floating dock is a dark panel on every page. Two legacy rules used to
    force its buttons to a white card on the light landing; they were unlayered,
    so they beat every Tailwind utility and made the board's tiles render white

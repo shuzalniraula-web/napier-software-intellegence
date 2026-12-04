@@ -252,13 +252,6 @@ function Landing() {
               </span>
             </span>
             <span className="text-muted-foreground">All data stays private. Always.</span>
-            <Link
-              to="/team"
-              search={{ workspaceId: undefined }}
-              className="text-muted-foreground hover:text-foreground ml-auto font-medium transition-colors"
-            >
-              Work as a team →
-            </Link>
           </div>
         </div>
       </section>

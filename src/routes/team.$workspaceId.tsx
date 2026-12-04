@@ -70,14 +70,7 @@ type SharedRepositoryDetail = {
   collaborators: SharedCollaborator[];
 };
 type WorkspaceTab =
-  | "graph"
-  | "signals"
-  | "issues"
-  | "cowork"
-  | "coding"
-  | "consequence"
-  | "report"
-  | "policy";
+  "graph" | "signals" | "issues" | "cowork" | "coding" | "consequence" | "report" | "policy";
 
 /**
  * Plain names and one-line explanations. Every tab answers one question
@@ -87,13 +80,15 @@ const TOOL_ITEMS = [
   {
     id: "graph",
     label: "The Map",
-    blurb: "See how your code fits together — what connects to what, and what sits behind every change.",
+    blurb:
+      "See how your code fits together — what connects to what, and what sits behind every change.",
     icon: GitBranch,
   },
   {
     id: "signals",
     label: "Activity",
-    blurb: "One ordered record of what your team shipped, reviewed and fixed — with the code each event touched.",
+    blurb:
+      "One ordered record of what your team shipped, reviewed and fixed — with the code each event touched.",
     icon: Activity,
   },
   {
@@ -105,7 +100,8 @@ const TOOL_ITEMS = [
   {
     id: "cowork",
     label: "Co Work",
-    blurb: "Co Work agents answer questions from your company's real code, history and outcomes — no guesswork.",
+    blurb:
+      "Co Work agents answer questions from your company's real code, history and outcomes — no guesswork.",
     icon: UsersRound,
   },
   {
@@ -117,7 +113,8 @@ const TOOL_ITEMS = [
   {
     id: "consequence",
     label: "Consequence Memory",
-    blurb: "Verified lessons from what actually happened on each path — what broke, what held, and how the guard adjusted.",
+    blurb:
+      "Verified lessons from what actually happened on each path — what broke, what held, and how the guard adjusted.",
     icon: Brain,
   },
   {
@@ -155,7 +152,9 @@ function TeamWorkspaceDashboardPage() {
   // The workspace rail collapses with one click so the dashboard owns the
   // screen. The choice is remembered between visits.
   const [sidebarOpen, setSidebarOpen] = useState(
-    () => typeof window === "undefined" || window.localStorage.getItem("nykst-workspace-sidebar") !== "closed",
+    () =>
+      typeof window === "undefined" ||
+      window.localStorage.getItem("nykst-workspace-sidebar") !== "closed",
   );
   useEffect(() => {
     window.localStorage.setItem("nykst-workspace-sidebar", sidebarOpen ? "open" : "closed");
@@ -178,25 +177,27 @@ function TeamWorkspaceDashboardPage() {
     setLoading(true);
     setError("");
     try {
-      const [memberships, detail, repositoryResult, signalResult, phase2Result] = await Promise.all([
-        fetch("/api/team/workspaces").then((response) =>
-          readResponse<{ workspaces: Workspace[] } & { user: { id: string; login: string } }>(
-            response,
+      const [memberships, detail, repositoryResult, signalResult, phase2Result] = await Promise.all(
+        [
+          fetch("/api/team/workspaces").then((response) =>
+            readResponse<{ workspaces: Workspace[] } & { user: { id: string; login: string } }>(
+              response,
+            ),
           ),
-        ),
-        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}`).then((response) =>
-          readResponse<{ workspace: Workspace; members: Member[] }>(response),
-        ),
-        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/repositories`).then(
-          (response) => readResponse<{ repositories: SharedRepository[] }>(response),
-        ),
-        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/signals`)
-          .then((response) => (response.ok ? (response.json() as Promise<SignalFeed>) : null))
-          .catch(() => null),
-        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/phase2`)
-          .then((response) => (response.ok ? (response.json() as Promise<Phase2Snapshot>) : null))
-          .catch(() => null),
-      ]);
+          fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}`).then((response) =>
+            readResponse<{ workspace: Workspace; members: Member[] }>(response),
+          ),
+          fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/repositories`).then(
+            (response) => readResponse<{ repositories: SharedRepository[] }>(response),
+          ),
+          fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/signals`)
+            .then((response) => (response.ok ? (response.json() as Promise<SignalFeed>) : null))
+            .catch(() => null),
+          fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/phase2`)
+            .then((response) => (response.ok ? (response.json() as Promise<Phase2Snapshot>) : null))
+            .catch(() => null),
+        ],
+      );
       const listed = memberships.workspaces.find((item) => item.id === workspaceId);
       if (!listed) throw new Error("This workspace is not available to your GitHub account.");
       setWorkspace(detail.workspace);
@@ -248,7 +249,9 @@ function TeamWorkspaceDashboardPage() {
     fetch(
       `/api/team/workspaces/${encodeURIComponent(workspaceId)}/shared-repository?repository=${encodeURIComponent(repository)}`,
     )
-      .then(async (response) => (response.ok ? ((await response.json()) as SharedRepositoryDetail) : null))
+      .then(async (response) =>
+        response.ok ? ((await response.json()) as SharedRepositoryDetail) : null,
+      )
       .then((detail) => active && setSharedDetail(detail))
       .catch(() => active && setSharedDetail(null));
     return () => {
@@ -313,7 +316,7 @@ function TeamWorkspaceDashboardPage() {
   const ActiveIcon = activeTool.icon;
 
   return (
-    <main className="min-h-screen bg-background text-foreground">
+    <main className="nykst-team min-h-screen bg-background text-foreground">
       <div className="flex min-h-screen flex-col md:flex-row">
         <aside
           className={`${sidebarOpen ? "flex" : "hidden"} shrink-0 flex-col border-b border-border bg-card/50 md:min-h-screen md:w-[288px] md:border-b-0 md:border-r`}
@@ -353,7 +356,11 @@ function TeamWorkspaceDashboardPage() {
               />
             </button>
             {rolesOpen && (
-              <div className="mt-1.5 grid grid-cols-2 gap-1 md:grid-cols-1" role="group" aria-label="Company role perspective">
+              <div
+                className="mt-1.5 grid grid-cols-2 gap-1 md:grid-cols-1"
+                role="group"
+                aria-label="Company role perspective"
+              >
                 {TEAM_PERSPECTIVES.map((role) => (
                   <button
                     key={role.id}
@@ -547,8 +554,7 @@ function TeamWorkspaceDashboardPage() {
                   <p className="text-sm font-semibold">Your company dashboard is ready</p>
                   <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">
                     Add repositories to populate the company system model, Issues feed and
-                    cross-repository
-                    Co Work.
+                    cross-repository Co Work.
                   </p>
                 </div>
                 {teamCapabilities(workspace.role).canManageRepositories ? (
@@ -607,7 +613,8 @@ function TeamWorkspaceDashboardPage() {
                         <GitBranch className="text-primary size-3.5" /> {sharedDetail.repository}
                       </span>
                       <span className="text-muted-foreground text-[10px]">
-                        shared by @{sharedDetail.owner} · {sharedDetail.collaborators.length} collaborator(s)
+                        shared by @{sharedDetail.owner} · {sharedDetail.collaborators.length}{" "}
+                        collaborator(s)
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -664,28 +671,26 @@ function TeamWorkspaceDashboardPage() {
               <div key={tab} className="animate-page-in">
                 {tab === "graph" && (
                   <>
-                  <TeamWorkOverview
-                    signals={signalFeed?.signals ?? []}
-                    members={members}
-                    repositories={repositories}
-                  />
-                  <TeamWorkspaceGraph
-                    workspaceId={workspaceId}
-                    workspaceName={workspace.name}
-                    repositories={repositories}
-                    members={members}
-                    perspective={perspective}
-                    signals={signalFeed?.signals ?? []}
-                    phase2={phase2}
-                  />
+                    <TeamWorkOverview
+                      signals={signalFeed?.signals ?? []}
+                      members={members}
+                      repositories={repositories}
+                    />
+                    <TeamWorkspaceGraph
+                      workspaceId={workspaceId}
+                      workspaceName={workspace.name}
+                      repositories={repositories}
+                      members={members}
+                      perspective={perspective}
+                      signals={signalFeed?.signals ?? []}
+                      phase2={phase2}
+                    />
                   </>
                 )}
                 {tab === "signals" && (
                   <WorkspaceSignals workspaceId={workspaceId} initialFeed={signalFeed} />
                 )}
-                {tab === "issues" && (
-                  <WorkspaceIssues workspaceId={workspaceId} />
-                )}
+                {tab === "issues" && <WorkspaceIssues workspaceId={workspaceId} />}
                 {tab === "cowork" && (
                   <WorkspaceCowork
                     workspaceId={workspaceId}
