@@ -192,7 +192,7 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
         aria-modal="true"
         aria-label="Nykst command palette"
       >
-        <div className="flex items-center gap-3 border-b border-white/10 bg-white/[0.03] px-4 py-3">
+        <div className="flex items-center gap-3 border-b border-white/10 bg-white/3 px-4 py-3">
           <Search className="size-4 shrink-0 text-cyan-300/90" strokeWidth={1.5} />
           <input
             ref={inputRef}
@@ -212,9 +212,9 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
             }}
             placeholder="Search anything, or type a file path…"
             aria-label="Search Nykst"
-            className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            className="w-full bg-transparent text-sm text-[#e6ece9] outline-none placeholder:text-[#8b978f]"
           />
-          <kbd className="shrink-0 rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+          <kbd className="shrink-0 rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] text-[#8b978f]">
             esc
           </kbd>
         </div>
@@ -222,8 +222,8 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
         <div ref={listRef} className="max-h-[52vh] overflow-y-auto p-2">
           {filtered.length === 0 ? (
             <div className="px-3 py-8 text-center">
-              <p className="text-sm text-foreground">Nothing matches "{query}"</p>
-              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+              <p className="text-sm text-[#e6ece9]">Nothing matches "{query}"</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-[#8b978f]">
                 Type a file path like <span className="font-mono">src/lib/billing.ts</span> to read
                 the real evidence behind it.
               </p>
@@ -247,16 +247,16 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
                       className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
                         isActive
                           ? "border-cyan-300/50 bg-cyan-300/10"
-                          : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06]"
+                          : "border-white/10 bg-white/3 hover:bg-white/6"
                       }`}
                     >
                       <Icon className="size-4 shrink-0 text-cyan-300/90" strokeWidth={1.5} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium text-foreground">
+                        <span className="block truncate text-[13px] font-medium text-[#e6ece9]">
                           {item.label}
                         </span>
                         {item.hint && (
-                          <span className="block truncate text-[11px] text-muted-foreground">
+                          <span className="block truncate text-[11px] text-[#8b978f]">
                             {item.hint}
                           </span>
                         )}
@@ -270,7 +270,7 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
           )}
         </div>
 
-        <div className="border-border text-muted-foreground flex items-center gap-4 border-t px-4 py-2 text-[10px]">
+        <div className="flex items-center gap-4 border-t border-white/10 px-4 py-2 text-[10px] text-[#8b978f]">
           <span>↑↓ move</span>
           <span>↵ open</span>
           <span>esc close</span>

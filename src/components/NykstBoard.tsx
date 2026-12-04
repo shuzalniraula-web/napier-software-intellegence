@@ -237,28 +237,51 @@ export function NykstBoard({
       className={cn(
         "flex flex-col overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-xl",
         columns
-          ? "border-white/10 bg-[#0b120e]/95 max-h-[70vh] w-[min(760px,calc(100vw-2.5rem))]"
-          : "border-border bg-card/95",
+          ? "max-h-[70vh] border-white/10 bg-[#0b120e]/95"
+          : "max-h-[70vh] border-border bg-card/95",
         standalone
           ? "mx-auto h-full w-full max-w-xl"
-          : "max-h-[70vh] w-[min(420px,calc(100vw-2.5rem))]",
+          : columns
+            ? "w-[min(760px,calc(100vw-2.5rem))]"
+            : "w-[min(420px,calc(100vw-2.5rem))]",
       )}
     >
-      <div className="border-border flex items-center gap-2 border-b px-4 py-3">
+      <div
+        className={cn(
+          "flex items-center gap-2 border-b px-4 py-3",
+          columns ? "border-white/10" : "border-border",
+        )}
+      >
         <span className="bg-primary size-2 rounded-full shadow-[0_0_12px_var(--primary)]" />
-        <span className="text-sm font-semibold tracking-normal">NYKST</span>
+        <span className={cn("text-sm font-semibold tracking-normal", columns && "text-[#e6ece9]")}>
+          NYKST
+        </span>
         {standalone && (
-          <span className="text-muted-foreground ml-2 text-[10px]">
+          <span
+            className={cn("ml-2 text-[10px]", columns ? "text-[#8b978f]" : "text-muted-foreground")}
+          >
             {variant === "dashboard" ? "Dashboard" : "Companion"}
           </span>
         )}
-        <span className="text-muted-foreground ml-auto text-[10px]">⌘ K</span>
+        <span
+          className={cn(
+            "ml-auto text-[10px]",
+            columns ? "text-[#8b978f]" : "text-muted-foreground",
+          )}
+        >
+          ⌘ K
+        </span>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
             aria-label="Close Nykst board"
-            className="text-muted-foreground hover:text-foreground rounded-md p-1"
+            className={cn(
+              "rounded-md p-1",
+              columns
+                ? "text-[#8b978f] hover:text-[#e6ece9]"
+                : "text-muted-foreground hover:text-foreground",
+            )}
           >
             <X className="size-4" />
           </button>
@@ -292,10 +315,10 @@ export function NykstBoard({
                         type="button"
                         onClick={() => setExplainId(feature.id)}
                         aria-label={`What ${feature.title} does and how it works`}
-                        className="group flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-300/40 hover:bg-white/[0.07] hover:shadow-[0_0_24px_-8px_rgba(34,211,238,0.45)]"
+                        className="group flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/4 px-3 py-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-300/40 hover:bg-white/7 hover:shadow-[0_0_24px_-8px_rgba(34,211,238,0.45)]"
                       >
                         <FeatureGlyph feature={feature} />
-                        <span className="text-xs leading-tight font-medium text-foreground">
+                        <span className="text-xs leading-tight font-medium text-[#e6ece9]">
                           {feature.title}
                         </span>
                       </button>
@@ -607,14 +630,14 @@ function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
       <button
         type="button"
         onClick={onBack}
-        className="text-muted-foreground hover:text-foreground mb-2.5 inline-flex items-center gap-1.5 self-start rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors"
+        className="text-[#8b978f] hover:text-[#e6ece9] mb-2.5 inline-flex items-center gap-1.5 self-start rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors"
       >
         <ArrowLeft className="size-3.5" /> All features
       </button>
 
       <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto pr-0.5">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05]">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5">
             <Icon
               className="size-4.5 shrink-0"
               strokeWidth={1.75}
@@ -625,8 +648,8 @@ function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
             />
           </span>
           <span className="min-w-0">
-            <span className="block text-sm font-semibold text-foreground">{feature.title}</span>
-            <span className="text-muted-foreground block text-[11px] leading-relaxed">
+            <span className="block text-sm font-semibold text-[#e6ece9]">{feature.title}</span>
+            <span className="block text-[11px] leading-relaxed text-[#8b978f]">
               {feature.detail}
             </span>
           </span>
@@ -636,7 +659,7 @@ function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
           <h3 className="mb-1 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
             What it does
           </h3>
-          <p className="text-[11px] leading-relaxed text-foreground">{technical.what}</p>
+          <p className="text-[11px] leading-relaxed text-[#e6ece9]">{technical.what}</p>
         </section>
 
         <section>
@@ -645,7 +668,7 @@ function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
           </h3>
           <ul className="space-y-1.5">
             {technical.how.map((step, index) => (
-              <li key={step} className="flex gap-2 text-[11px] leading-relaxed text-foreground">
+              <li key={step} className="flex gap-2 text-[11px] leading-relaxed text-[#e6ece9]">
                 <span className="mt-0.5 shrink-0 font-mono text-[10px] text-cyan-300/80">
                   {index + 1}
                 </span>
@@ -659,17 +682,17 @@ function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
           <h3 className="mb-1 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
             Where the data comes from
           </h3>
-          <p className="text-[11px] leading-relaxed text-foreground">{technical.source}</p>
+          <p className="text-[11px] leading-relaxed text-[#e6ece9]">{technical.source}</p>
         </section>
 
         <section>
           <h3 className="mb-1 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
             What it cannot see
           </h3>
-          <p className="text-[11px] leading-relaxed text-muted-foreground">{technical.limits}</p>
+          <p className="text-[11px] leading-relaxed text-[#8b978f]">{technical.limits}</p>
         </section>
 
-        <p className="border-t border-white/10 pt-2.5 text-[10px] leading-relaxed text-muted-foreground">
+        <p className="border-t border-white/10 pt-2.5 text-[10px] leading-relaxed text-[#8b978f]">
           No GitHub login needed to read any of this. Connect GitHub only when you want Nykst to
           analyse your own repositories.
         </p>

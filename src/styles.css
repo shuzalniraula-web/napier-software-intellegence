@@ -409,21 +409,11 @@ body:has(.nykst-landing) header {
   fill: #000000;
 }
 
-/* The floating dock is a dark panel by design. On the light landing it becomes
-   a white card with a green accent, so it sits on the page instead of punching
-   a hole in it. */
-.nykst-landing ~ [class*="fixed"] .nykst-glass,
-body:has(.nykst-landing) .nykst-glass {
-  border-color: var(--border);
-  background: #ffffff;
-  box-shadow: 0 8px 24px -14px rgb(16 40 28 / 0.28);
-}
-
-body:has(.nykst-landing) [class*="fixed"][class*="bottom-5"] button {
-  border-color: var(--border);
-  background: #ffffff;
-  color: #101613;
-}
+/* The floating dock is a dark panel on every page. Two legacy rules used to
+   force its buttons to a white card on the light landing; they were unlayered,
+   so they beat every Tailwind utility and made the board's tiles render white
+   with dark text no matter what the component asked for. They are gone — the
+   dock now keeps its own dark design everywhere. */
 
 .nykst-landing .landing-ghost {
   border-color: var(--border);
