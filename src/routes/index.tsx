@@ -272,8 +272,8 @@ function Landing() {
           </motion.div>
         </div>
 
-        {/* Trust bar: one hairline, a live status dot, and the promise. */}
-        <div className="border-border mt-14 border-t pt-5">
+        {/* Trust bar: a live status dot and the promise, no separating rule. */}
+        <div className="mt-14 pt-5">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
             <span className="flex items-center gap-2.5">
               <span

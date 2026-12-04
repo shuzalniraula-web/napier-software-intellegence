@@ -116,8 +116,9 @@ export function SystemMapVisual() {
       role="group"
       aria-label="Nykst living system model"
     >
-      {/* The glass panel: one surface, hairline edge, ambient light behind it. */}
-      <div className="relative rounded-[26px] border border-white/10 bg-white/[0.02] px-4 py-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_0_90px_-18px_rgba(217,70,239,0.45),0_24px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl">
+      {/* No box: the diagram is drawn straight on the hero's ground, with the
+          ambient light behind it doing the work the panel used to do. */}
+      <div className="relative px-1 py-2">
         <p className="mb-1 text-center font-mono text-[9px] tracking-[0.28em] text-white/45 uppercase">
           Nykst system
         </p>
