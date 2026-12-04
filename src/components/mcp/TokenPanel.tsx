@@ -77,7 +77,7 @@ export function TokenPanel({ onCreated, token }: Props) {
 
   if (status === "signed-out")
     return (
-      <div className="border-border bg-surface rounded-xl border p-4">
+      <div className="space-y-1">
         <p className="text-sm">You're not signed in yet.</p>
         <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
           Connect GitHub and map a repository first, then come back here to create your token.
@@ -104,11 +104,11 @@ export function TokenPanel({ onCreated, token }: Props) {
   return (
     <div className="space-y-3">
       {token ? (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+        <div className="border-l-2 border-amber-500/40 bg-amber-500/[0.04] py-2 pl-4">
           <p className="text-xs font-semibold text-amber-300">
             Your new token. Copy it now: Nykst can't show it again.
           </p>
-          <div className="border-border bg-background mt-2 flex items-center justify-between gap-2 rounded-lg border px-3 py-2">
+          <div className="mt-2 flex items-center justify-between gap-2 bg-white/[0.03] px-3 py-2">
             <code className="min-w-0 truncate font-mono text-[12px]">{token}</code>
             <CopyButton text={token} />
           </div>
@@ -141,7 +141,7 @@ export function TokenPanel({ onCreated, token }: Props) {
           {tokens.map((item) => (
             <div
               key={item.id}
-              className="border-border flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs"
+              className="flex items-center justify-between gap-3 bg-white/[0.02] px-3 py-1.5 text-xs"
             >
               <span className="font-mono">{item.token_prefix}…</span>
               <span className="text-muted-foreground text-[10px]">

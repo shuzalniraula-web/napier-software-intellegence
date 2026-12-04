@@ -252,8 +252,7 @@ function Landing() {
               variants={cascade}
               className="text-muted-foreground mt-6 max-w-lg text-[16px] leading-[1.7]"
             >
-              Your team's knowledge already lives in the code. Nykst makes it visible before the
-              next person changes anything.
+              Your entire company's software system in one living map.
             </motion.p>
 
             {/* Primary action glows cyan; the secondary stays a quiet outline. */}

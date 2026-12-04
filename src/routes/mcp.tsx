@@ -54,7 +54,7 @@ function Step({
   children: React.ReactNode;
 }) {
   return (
-    <section className="premium-hover border-border bg-card/60 rounded-2xl border p-5 sm:p-6">
+    <section className="py-5">
       <div className="flex items-start gap-3.5">
         <span className="border-primary/40 bg-primary/10 text-primary mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] font-semibold">
           {n}
@@ -79,15 +79,15 @@ function More({
   children: React.ReactNode;
 }) {
   return (
-    <details className="premium-hover border-border bg-card/40 group rounded-2xl border">
-      <summary className="flex cursor-pointer list-none items-center gap-3 p-5 [&::-webkit-details-marker]:hidden">
+    <details className="group py-5">
+      <summary className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">{title}</span>
           <span className="text-muted-foreground mt-0.5 block text-xs leading-relaxed">{hint}</span>
         </span>
         <ChevronDown className="text-muted-foreground size-4 shrink-0 transition-transform duration-200 group-open:rotate-180" />
       </summary>
-      <div className="border-border space-y-4 border-t px-5 py-5">{children}</div>
+      <div className="mt-4 space-y-4">{children}</div>
     </details>
   );
 }
@@ -145,7 +145,7 @@ function McpGuidePage() {
           minutes.
         </p>
 
-        <div className="mt-10 space-y-3">
+        <div className="mt-10 space-y-7">
           <Step
             n={1}
             title="Map a repository"
@@ -198,7 +198,7 @@ function McpGuidePage() {
             <div role="tabpanel" className="mt-4 space-y-4">
               <p className="text-muted-foreground text-[13px] leading-relaxed">{guide.summary}</p>
               {!token && (
-                <p className="rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-xs leading-relaxed text-amber-300">
+                <p className="border-l-2 border-amber-500/40 bg-amber-500/[0.04] py-2 pl-4 text-xs leading-relaxed text-amber-300">
                   The snippets contain {TOKEN_PLACEHOLDER}. Create a token in step 2 and they fill
                   in automatically.
                 </p>
@@ -225,7 +225,7 @@ function McpGuidePage() {
           </Step>
         </div>
 
-        <div className="mt-6 space-y-3">
+        <div className="mt-10 space-y-6">
           <More
             title="What your agent can ask Nykst"
             hint={`${TOOLS.length} tools, four jobs. Your agent calls them on its own, or you can name one.`}
@@ -238,10 +238,7 @@ function McpGuidePage() {
                 </p>
                 <ul className="mt-2 space-y-1.5">
                   {TOOLS.filter((tool) => tool.group === group.id).map((tool) => (
-                    <li
-                      key={tool.name}
-                      className="border-border bg-background rounded-lg border px-3 py-2"
-                    >
+                    <li key={tool.name} className="bg-white/[0.02] px-3 py-2">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                         <code className="text-primary font-mono text-[11px]">{tool.name}</code>
                         <span className="text-muted-foreground text-[10px]">{tool.example}</span>
@@ -278,7 +275,7 @@ function McpGuidePage() {
             >
               <GitBranch className="size-3.5" /> Turn on protection
             </a>
-            <div className="border-border bg-background space-y-1.5 rounded-xl border p-3">
+            <div className="space-y-1.5 py-2 pl-4 border-l-2 border-primary/25">
               <p className="text-xs font-semibold">Also on your own machine</p>
               <p className="text-muted-foreground text-[11px] leading-relaxed">
                 One command stops a risky change before it leaves your laptop.
@@ -300,7 +297,7 @@ function McpGuidePage() {
             <p className="text-muted-foreground text-[11px] leading-relaxed">
               No access to the page source? Make a bookmark and paste this into its URL field.
             </p>
-            <div className="flex items-start gap-2 rounded-lg border border-border bg-background p-2">
+            <div className="flex items-start gap-2 bg-white/[0.025] px-3 py-2">
               <code className="text-primary min-w-0 flex-1 break-all font-mono text-[10px] leading-relaxed">
                 {`javascript:(function(){var s=document.createElement('script');s.src='${PRODUCTION_ORIGIN}/nykst-float.js';document.body.appendChild(s)})()`}
               </code>

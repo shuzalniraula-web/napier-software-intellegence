@@ -50,26 +50,18 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
 export function CodeBlock({ title, code, note, language }: Props) {
   const kind = language ? KIND[language] : null;
   return (
-    <figure className="border-border bg-background overflow-hidden rounded-xl border">
-      {kind && (
-        <div className={`border-b px-3 py-1 text-[11px] font-semibold ${kind.tone}`}>
-          {kind.label}
-        </div>
-      )}
-      <figcaption className="border-border bg-surface flex items-center justify-between gap-3 border-b px-3 py-1.5">
+    <figure className="border-primary/25 bg-white/[0.025] border-l-2 py-3 pr-3 pl-4">
+      {kind && <div className={`text-[11px] font-semibold ${kind.tone}`}>{kind.label}</div>}
+      <figcaption className="flex items-center justify-between gap-3 pt-1.5">
         <span className="text-muted-foreground truncate font-mono text-[11px]">
           {title ?? "Snippet"}
         </span>
         <CopyButton text={code} />
       </figcaption>
-      <pre className="overflow-x-auto p-3.5 font-mono text-[12px] leading-relaxed whitespace-pre">
+      <pre className="overflow-x-auto pt-2 font-mono text-[12px] leading-relaxed whitespace-pre">
         <code>{code}</code>
       </pre>
-      {note && (
-        <p className="border-border text-muted-foreground border-t px-3.5 py-2 text-[11px] leading-relaxed">
-          {note}
-        </p>
-      )}
+      {note && <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">{note}</p>}
     </figure>
   );
 }
