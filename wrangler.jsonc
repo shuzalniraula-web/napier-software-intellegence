@@ -5,6 +5,8 @@
   "compatibility_date": "2026-09-28",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  // Repository analysis parses every source file; allow the paid-plan maximum.
+  "limits": { "cpu_ms": 300000 },
   // Public configuration only. Secrets (SUPABASE_SERVICE_ROLE_KEY, GITHUB_CLIENT_SECRET,
   // NYKST_BYOK_SECRET, ...) live in the dashboard under Settings → Variables and secrets.
   "vars": {
