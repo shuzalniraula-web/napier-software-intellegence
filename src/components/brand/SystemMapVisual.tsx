@@ -32,6 +32,14 @@ const FEATURES: Record<string, { feature: string; description: string }> = {
     feature: "Intent understanding",
     description: "Your task and role become a focused lens for agents across the system.",
   },
+  DECISION: {
+    feature: "Decision memory",
+    description: "Every choice the team made — and why — stays attached to the code it changed.",
+  },
+  OPERATIONS: {
+    feature: "Operations signal",
+    description: "CI, deploys and incidents feed back into the same model as the code itself.",
+  },
 };
 
 /** The reference palette: each node is its own light, on a charcoal ground. */
@@ -42,28 +50,37 @@ const BLUE = "#60a5fa";
 const MAGENTA = "#e879f9";
 const FUCHSIA = "#d946ef";
 const GREEN = "#34d399";
+const AMBER = "#fbbf24";
 
 export function SystemMapVisual() {
   const [active, setActive] = useState<string | null>(null);
   const nodes = [
-    { x: 82, y: 58, label: "CONTEXT", color: VIOLET, r: 5 },
-    { x: 378, y: 58, label: "DEPENDENCIES", color: CYAN, r: 5 },
-    { x: 48, y: 134, label: "MEMORY", color: BLUE, r: 4 },
-    { x: 412, y: 134, label: "CONSEQUENCES", color: MAGENTA, r: 4 },
-    { x: 82, y: 208, label: "HISTORY", color: GREEN, r: 5 },
-    { x: 378, y: 208, label: "INTENT", color: PURPLE, r: 5 },
+    { x: 82, y: 40, label: "CONTEXT", color: VIOLET, r: 5 },
+    { x: 378, y: 40, label: "DEPENDENCIES", color: CYAN, r: 5 },
+    { x: 82, y: 100, label: "MEMORY", color: BLUE, r: 4 },
+    { x: 378, y: 100, label: "CONSEQUENCES", color: MAGENTA, r: 4 },
+    { x: 82, y: 160, label: "DECISION", color: FUCHSIA, r: 4 },
+    { x: 378, y: 160, label: "OPERATIONS", color: AMBER, r: 4 },
+    { x: 82, y: 220, label: "HISTORY", color: GREEN, r: 5 },
+    { x: 378, y: 220, label: "INTENT", color: PURPLE, r: 5 },
   ];
   const edges = [
-    [230, 132, 82, 58],
-    [230, 132, 378, 58],
-    [230, 132, 48, 134],
-    [230, 132, 412, 134],
-    [230, 132, 82, 208],
-    [230, 132, 378, 208],
-    [82, 58, 48, 134],
-    [378, 58, 412, 134],
-    [48, 134, 82, 208],
-    [412, 134, 378, 208],
+    // Every node speaks to the core directly.
+    [230, 132, 82, 40],
+    [230, 132, 378, 40],
+    [230, 132, 82, 100],
+    [230, 132, 378, 100],
+    [230, 132, 82, 160],
+    [230, 132, 378, 160],
+    [230, 132, 82, 220],
+    [230, 132, 378, 220],
+    // And each column reads as one chain, the way the reference draws it.
+    [82, 40, 82, 100],
+    [82, 100, 82, 160],
+    [82, 160, 82, 220],
+    [378, 40, 378, 100],
+    [378, 100, 378, 160],
+    [378, 160, 378, 220],
   ];
   const CX = 230;
   const CY = 132;
