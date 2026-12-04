@@ -334,42 +334,27 @@ export function NykstBoard({
               </p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {EVIDENCE_GROUPS.map((group) => {
-                  const open = expanded === group.title;
+                  const evidenceFeature: Feature = {
+                    id: `evidence:${group.title}`,
+                    title: group.title,
+                    detail: group.blurb,
+                    icon: EVIDENCE_ICONS[group.title] ?? GitBranch,
+                    to: "",
+                    keywords: "",
+                  };
                   return (
-                    <div
+                    <button
                       key={group.title}
-                      className="rounded-2xl border border-white/10 bg-white/4 p-2.5"
+                      type="button"
+                      onClick={() => setExplainId(evidenceFeature.id)}
+                      aria-label={`What ${group.title} evidence shows and how it works`}
+                      className="group flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/4 px-3 py-2 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-300/40 hover:bg-white/7 hover:shadow-[0_0_24px_-8px_rgba(34,211,238,0.45)]"
                     >
-                      <button
-                        type="button"
-                        aria-expanded={open}
-                        onClick={() => setExpanded(open ? null : group.title)}
-                        className="flex w-full items-center justify-between gap-2 text-left"
-                      >
-                        <span className="text-xs leading-tight font-medium text-[#f0f3f7]">
-                          {group.title}
-                        </span>
-                        <span className="text-[#8f97a3] text-[11px]">{open ? "−" : "+"}</span>
-                      </button>
-                      <p className="mt-1 text-[10px] leading-relaxed text-[#8f97a3]">
-                        {group.blurb}
-                      </p>
-                      {open && (
-                        <ul className="mt-2 space-y-1.5 border-t border-white/10 pt-2">
-                          {group.items.map((item) => (
-                            <li
-                              key={item.label}
-                              className="text-[10px] leading-relaxed text-[#8f97a3]"
-                            >
-                              <span className="text-[#f0f3f7]">{item.label}</span> {item.about}
-                              <code className="mt-0.5 block truncate font-mono text-[9px] text-cyan-300/80">
-                                {item.example}
-                              </code>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
+                      <FeatureGlyph feature={evidenceFeature} />
+                      <span className="text-xs leading-tight font-medium text-[#f0f3f7]">
+                        {group.title}
+                      </span>
+                    </button>
                   );
                 })}
               </div>
@@ -479,10 +464,7 @@ export function NykstBoard({
                       <button
                         type="button"
                         aria-expanded={expanded === feature.id}
-                        onClick={() => {
-                          if (variant === "agent") void navigate({ to: feature.to as never });
-                          else setExpanded(expanded === feature.id ? null : feature.id);
-                        }}
+                        onClick={() => setExpanded(expanded === feature.id ? null : feature.id)}
                         className="hover:bg-primary/5 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors"
                       >
                         <Icon className="text-primary size-4 shrink-0" />
@@ -647,6 +629,25 @@ const FEATURE_ACCENTS: Record<string, string> = {
   "team-agents": "#e879f9",
   "team-work": "#c084fc",
   "company-report": "#22d3ee",
+  "evidence:Risk": "#fbbf24",
+  "evidence:Contracts": "#60a5fa",
+  "evidence:Structure": "#a78bfa",
+  "evidence:Operations": "#22d3ee",
+};
+
+const EVIDENCE_ICONS: Record<string, typeof GitBranch> = {
+  Risk: ShieldCheck,
+  Contracts: GitBranch,
+  Structure: Building2,
+  Operations: Activity,
+};
+
+const EVIDENCE_LIMITS: Record<string, string> = {
+  Risk: "Only outcomes tied to a real file count. A complex looking file is not called risky without evidence.",
+  Contracts: "Runtime-only links that never appear in imports or config may be missing.",
+  Structure: "The graph describes the stored analysis, not every dependency resolved at runtime.",
+  Operations:
+    "Costs, versions and vulnerabilities are not connected. Check your own tools for those.",
 };
 
 /** A feature's icon in its node colour, with a soft glow so it reads as a node. */
@@ -668,8 +669,27 @@ function FeatureGlyph({ feature }: { feature: Feature }) {
  * without connecting GitHub. Every line traces to real code in this repository.
  */
 function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
-  const feature = [...FEATURES, ...TEAM_FEATURES].find((item) => item.id === id);
-  const technical = FEATURE_TECHNICAL[id];
+  const evidence = EVIDENCE_GROUPS.find((group) => `evidence:${group.title}` === id);
+  const feature = evidence
+    ? {
+        id,
+        title: evidence.title,
+        detail: evidence.blurb,
+        icon: EVIDENCE_ICONS[evidence.title] ?? GitBranch,
+        to: "",
+        keywords: "",
+      }
+    : [...FEATURES, ...TEAM_FEATURES].find((item) => item.id === id);
+  const technical = evidence
+    ? {
+        what: evidence.blurb,
+        how: evidence.items.map((item) => `${item.label}: ${item.about}`),
+        source:
+          "Real commits, imports, service links, check runs and the consequence ledger attached to this path.",
+        limits:
+          EVIDENCE_LIMITS[evidence.title] ?? "Only evidence from the stored analysis is shown.",
+      }
+    : FEATURE_TECHNICAL[id];
   if (!feature || !technical) return null;
   const Icon = feature.icon;
 
