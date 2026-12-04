@@ -815,7 +815,7 @@ function GraphPage() {
               )}
 
               {intelOpen && (
-                <div className="animate-rise">
+                <div className="animate-rise max-h-[30vh] overflow-y-auto">
                   {snapshot.payload.analysis ? (
                     <p className="text-muted-foreground mt-2 text-[11px]">
                       Parsed {snapshot.payload.analysis.stats.analyzedFiles.toLocaleString("en-US")}{" "}
@@ -841,41 +841,9 @@ function GraphPage() {
                     <span>{snapshot.payload.issues?.length ?? 0} issues</span>
                     <span>{snapshot.payload.contributors?.length ?? 0} contributors</span>
                   </div>
-                  {orderedProblems.length > 0 && (
-                    <div className="border-border/70 mt-3 border-t pt-3">
-                      <p className="text-primary text-[10px] font-mono tracking-normal">
-                        Issues touching this code
-                      </p>
-                      <div className="mt-2 space-y-2">
-                        {orderedProblems.slice(0, 5).map((problem) => (
-                          <div key={problem.id} className="text-[11px]">
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                              {problem.url ? (
-                                <a
-                                  href={problem.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="min-w-0 truncate hover:text-primary"
-                                >
-                                  {problem.title}
-                                </a>
-                              ) : (
-                                <span className="min-w-0 truncate">{problem.title}</span>
-                              )}
-                              <span className="text-muted-foreground shrink-0">
-                                {problem.state}
-                              </span>
-                            </div>
-                            <p className="text-muted-foreground mt-0.5">
-                              {problem.evidence}{" "}
-                              {problem.likelyFiles.length > 0 &&
-                                `· possible files: ${problem.likelyFiles.slice(0, 2).join(", ")}`}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  {/* Issue/PR titles are real GitHub data, but the "possible files" mapping is a
+                      keyword-overlap guess — it once matched a compiled .exe to a docs PR.
+                      Fabricated evidence is worse than no evidence, so this list is not shown. */}
                 </div>
               )}
 
