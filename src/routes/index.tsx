@@ -60,9 +60,10 @@ const cascadeParent = {
   show: { transition: { staggerChildren: 0.09, delayChildren: 0.05 } },
 };
 
-/** Whether the intro animation has already been seen this session. */
-const hasSeenIntro = () => localStorage.getItem("nykst_intro_seen") === "1";
-const markIntroSeen = () => localStorage.setItem("nykst_intro_seen", "1");
+/** The entrance animation plays on every open of Nykst, the way Netflix plays
+    its ta-dum every time the app opens — it is a brand moment, not a tutorial.
+    It never replays mid-session: in-app navigation does not reload the page,
+    so only a genuine open (fresh tab, bookmark, refresh) sees it. */
 
 /** The GitHub status check, shared so it starts while the entrance animation
     plays. Otherwise the trust dot waits behind the whole intro before its
@@ -358,16 +359,17 @@ const LandingContent = () => {
   );
 };
 
-/** Top-level Landing component — shows the brand entrance animation once per
-    session, then reveals the dashboard. Three phases: waiting for the display
+/** Top-level Landing component — the brand entrance plays on every open of
+    Nykst, then reveals the dashboard. Three phases: waiting for the display
     font (so the wordmark never swaps faces mid-animation), the intro itself,
-    and the dashboard. */
+    and the dashboard. Reduced motion is the only skip. */
 function Landing() {
   const [phase, setPhase] = useState<"fonts" | "intro" | "done">("fonts");
 
   useEffect(() => {
-    // Reduced motion or a returning visitor: no entrance animation at all.
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || hasSeenIntro()) {
+    // Reduced motion is the only reason to skip: this is a brand moment, so
+    // everyone else sees it on every open.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setPhase("done");
       return;
     }
@@ -385,7 +387,6 @@ function Landing() {
       void checkGithubOrgs();
       introTimer = window.setTimeout(() => {
         if (cancelled) return;
-        markIntroSeen();
         setPhase("done");
       }, INTRO_MS);
     };
@@ -402,9 +403,10 @@ function Landing() {
     };
   }, []);
 
-  // Before the font is ready, hold the charcoal ground only — the beats start
-  // on time instead of racing the webfont.
-  if (phase === "fonts") return <main className="nykst-landing min-h-screen" />;
+  // Before the font is ready, hold true black — the theater lights are still
+  // down. The beats then start on time instead of racing the webfont.
+  if (phase === "fonts")
+    return <main className="nykst-landing min-h-screen" style={{ backgroundColor: "#000000" }} />;
   if (phase === "intro") return <IntroAnimation />;
   return <LandingContent />;
 }
@@ -435,6 +437,18 @@ const wordmarkParent = {
 const IntroAnimation = () => {
   return (
     <main className="nykst-landing relative flex min-h-screen items-center justify-center overflow-hidden">
+      {/* Beat 0 — the lights are down: true black, easing up over the first
+          second to reveal the charcoal ground and the ambient light. Every
+          later sibling paints above this, so the brand beats play on top of
+          the dimming exactly as they would on the lit stage. */}
+      <motion.div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[#000000]"
+        initial={{ opacity: 1 }}
+        animate={{ opacity: 0 }}
+        transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
+      />
+
       {/* Ambient light: cyan from above, violet from below, as on the dashboard. */}
       <motion.div
         aria-hidden="true"
