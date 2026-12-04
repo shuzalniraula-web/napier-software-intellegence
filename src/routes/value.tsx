@@ -131,7 +131,7 @@ export const Route = createFileRoute("/value")({ component: ValuePage });
 
 function ValuePage() {
   return (
-    <main className="relative min-h-screen overflow-hidden px-4 py-6 sm:px-8 sm:py-10">
+    <main className="nykst-surface relative min-h-screen overflow-hidden px-4 py-6 sm:px-8 sm:py-10">
       <div className="pointer-events-none absolute inset-0 bg-grid opacity-30" />
       <div className="relative mx-auto max-w-4xl">
         <Link
