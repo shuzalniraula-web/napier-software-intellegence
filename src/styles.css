@@ -1020,12 +1020,11 @@ body:has(.nykst-landing) header {
    the model feel alive without adding motion to the reading surface. */
 @keyframes nykst-halo-reverse {
   to {
-    transform: rotate(-360deg);
+    stroke-dashoffset: -280;
   }
 }
 .animate-halo-reverse {
-  transform-origin: 230px 132px;
-  animation: nykst-halo-reverse 28s linear infinite;
+  animation: nykst-halo-reverse 32s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1093,52 +1092,37 @@ body:has(.nykst-landing) header {
   opacity: 1;
 }
 
-/* The diagram floats a few pixels; the core breathes; each node halo has
-   its own phase so the ring never pulses in lockstep. */
-.nykst-graph-float {
-  animation: nykst-graph-float 9s ease-in-out infinite alternate;
-  will-change: transform;
-}
-@keyframes nykst-graph-float {
-  from {
-    transform: translate3d(0, 4px, 0);
-  }
-  to {
-    transform: translate3d(0, -4px, 0);
-  }
-}
-
-.nykst-core-breathe,
-.nykst-node-pulse {
-  transform-box: fill-box;
-  transform-origin: center;
-}
+/* The diagram never transforms. Motion lives in light and flow only —
+   opacity and stroke offset — so a click can't fight a CSS transform and
+   make the whole graph shake. The core and each halo breathe on their own
+   phase, which reads as alive without moving a single pixel. */
 .nykst-core-breathe {
   animation: nykst-core-breathe 5s ease-in-out infinite alternate;
 }
 @keyframes nykst-core-breathe {
   from {
-    transform: scale(0.96);
-    opacity: 0.75;
+    opacity: 0.72;
   }
   to {
-    transform: scale(1.08);
     opacity: 1;
   }
 }
 
 .nykst-node-pulse {
   animation: nykst-node-pulse 4s ease-in-out infinite alternate;
+  transition: opacity 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 @keyframes nykst-node-pulse {
   from {
-    transform: scale(0.94);
-    opacity: 0.8;
+    opacity: 0.78;
   }
   to {
-    transform: scale(1.06);
     opacity: 1;
   }
+}
+
+.nykst-node-halo {
+  transition: r 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .nykst-landing-graph svg g[aria-label]:hover text,
@@ -1173,7 +1157,6 @@ body:has(.nykst-landing) header {
 
 @media (prefers-reduced-motion: reduce) {
   .nykst-ambient-drift,
-  .nykst-graph-float,
   .nykst-core-breathe,
   .nykst-node-pulse {
     animation: none;

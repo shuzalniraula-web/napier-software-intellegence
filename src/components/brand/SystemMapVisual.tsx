@@ -118,7 +118,7 @@ export function SystemMapVisual() {
     >
       {/* No box: the diagram is drawn straight on the hero's ground, with the
           ambient light behind it doing the work the panel used to do. */}
-      <div className="nykst-graph-float relative px-1 py-2">
+      <div className="relative px-1 py-2">
         <p className="mb-1 text-center font-mono text-[9px] tracking-[0.22em] text-white/45">
           Nykst system
         </p>
@@ -265,7 +265,7 @@ export function SystemMapVisual() {
                   r={isActive ? node.r * 3.4 : node.r * 2.6}
                   fill={node.color}
                   fillOpacity={isActive ? 0.2 : 0.1}
-                  className="nykst-node-pulse"
+                  className="nykst-node-pulse nykst-node-halo"
                   style={{
                     filter: `drop-shadow(0 0 10px ${node.color}80)`,
                     animationDelay: `${-index * 0.55}s`,
