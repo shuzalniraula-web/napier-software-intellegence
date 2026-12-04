@@ -7,38 +7,55 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 
-const FEATURES: Record<string, { feature: string; description: string }> = {
+/**
+ * Every node explains itself the same way: the plain thing Nykst actually
+ * does, and the plain thing that gives you. No product vocabulary — a
+ * visitor hovering a node should understand the value in one read.
+ */
+const FEATURES: Record<string, { feature: string; does: string; helps: string }> = {
   CONTEXT: {
     feature: "Living context",
-    description: "Nykst reads every repository, service and file into one system model.",
+    does: "Nykst reads every repository, service and file and builds one map of your whole company's software.",
+    helps:
+      "Anyone can see how the system really fits together, instead of guessing from folder names.",
   },
   DEPENDENCIES: {
     feature: "Dependency tracking",
-    description: "Import edges and cross-repo consumers are resolved from code, not guessed.",
+    does: "Nykst follows every import across files and repositories to see which code uses which.",
+    helps:
+      "Before you change something, you see every place that depends on it — so nothing breaks quietly.",
   },
   MEMORY: {
     feature: "Institutional memory",
-    description: "Commits, issues and decisions stay tied to the code they changed.",
+    does: "Nykst links every commit, issue and lesson to the exact code it touched.",
+    helps:
+      "The team never solves the same problem twice, and a new starter learns from what already happened.",
   },
   CONSEQUENCES: {
     feature: "Consequence prediction",
-    description: "Before you write, Nykst shows what a change could break.",
+    does: "Nykst checks your change against the whole team's code — and against what really happened on those paths before.",
+    helps:
+      "You see what a change could break before you write it, not after your colleagues find out.",
   },
   HISTORY: {
     feature: "Legacy history",
-    description: "Nykst carries the reasoning behind older code forward as evidence.",
+    does: "Nykst carries the reasoning behind older code forward, so it stays attached to the code itself.",
+    helps: "Old code stops being a black box nobody wants to touch.",
   },
   INTENT: {
     feature: "Intent understanding",
-    description: "Your task and role become a focused lens for agents across the system.",
+    does: "Nykst takes your task and your role and uses them as the lens for every answer it gives.",
+    helps: "You get answers about your work, not a dump of the whole codebase.",
   },
   DECISION: {
     feature: "Decision memory",
-    description: "Every choice the team made — and why — stays attached to the code it changed.",
+    does: "Nykst keeps every choice the team made — and the reason behind it — attached to the code it changed.",
+    helps: "The next person knows why it was written that way before they rewrite it.",
   },
   OPERATIONS: {
     feature: "Operations signal",
-    description: "CI, deploys and incidents feed back into the same model as the code itself.",
+    does: "Nykst reads CI runs, deploys and incidents and ties them back to the code they ran on.",
+    helps: "You learn how the code behaves in real life, not just how it looks in a review.",
   },
 };
 
@@ -205,7 +222,7 @@ export function SystemMapVisual() {
                 }}
                 style={{ transformOrigin: `${node.x}px ${node.y}px` }}
                 tabIndex={0}
-                aria-label={`${node.label}: ${description.feature}. ${description.description}`}
+                aria-label={`${node.label}: ${description.feature}. ${description.does} ${description.helps}`}
                 className="cursor-help outline-none"
                 onMouseEnter={() => setActive(node.label)}
                 onMouseLeave={() => setActive(null)}
@@ -282,12 +299,17 @@ export function SystemMapVisual() {
       <p className="mt-3 text-center font-mono text-[10px] text-white/55">
         One living system model
       </p>
-      <div className="mt-2 min-h-[62px] rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-center backdrop-blur-xl">
+      <div className="mt-2 min-h-[92px] rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-center backdrop-blur-xl">
         {active ? (
           <div key={active} className="animate-rise">
             <p className="text-[11px] font-semibold text-foreground">{FEATURES[active]?.feature}</p>
-            <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
-              {FEATURES[active]?.description}
+            <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
+              <span className="text-foreground/75">What Nykst does: </span>
+              {FEATURES[active]?.does}
+            </p>
+            <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
+              <span className="text-primary/85">What it gives you: </span>
+              {FEATURES[active]?.helps}
             </p>
             <button
               type="button"
