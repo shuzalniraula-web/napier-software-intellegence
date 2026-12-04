@@ -21,7 +21,7 @@ const required = [
   "Institutional memory",
   "Evidence timeline",
   "Open on GitHub",
-  "Issues touching this code",
+  "Show repository intelligence",
   "What your team is working on",
   "Copy work file",
   "Ask a follow-up",
