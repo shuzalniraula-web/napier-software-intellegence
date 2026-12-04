@@ -206,7 +206,8 @@ export function SystemMapVisual() {
           {nodes.map((node, index) => {
             const description = FEATURES[node.label] ?? {
               feature: node.label,
-              description: "Evidence from the living system model.",
+              does: "Nykst reads this part of the living system model.",
+              helps: "It becomes part of the evidence behind every answer.",
             };
             const isActive = active === node.label;
             return (
@@ -230,6 +231,9 @@ export function SystemMapVisual() {
                 onBlur={() => setActive(null)}
                 onTouchStart={() => setActive(node.label)}
               >
+                {/* The tooltip lives in the node itself — no panel under the
+                    diagram, so the graph stays one clean object on the page. */}
+                <title>{`${description.feature}: ${description.does} ${description.helps}`}</title>
                 {/* Halo, then the orb: the node reads as light, not as a dot. */}
                 <circle
                   cx={node.x}
@@ -299,28 +303,6 @@ export function SystemMapVisual() {
       <p className="mt-3 text-center font-mono text-[10px] text-white/55">
         One living system model
       </p>
-      <div className="mt-2 min-h-[92px] rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-center backdrop-blur-xl">
-        {active ? (
-          <div key={active} className="animate-rise">
-            <p className="text-[11px] font-semibold text-foreground">{FEATURES[active]?.feature}</p>
-            <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
-              <span className="text-foreground/75">What Nykst does: </span>
-              {FEATURES[active]?.does}
-            </p>
-            <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
-              <span className="text-primary/85">What it gives you: </span>
-              {FEATURES[active]?.helps}
-            </p>
-            <button
-              type="button"
-              onClick={() => setActive(null)}
-              className="text-muted-foreground hover:text-foreground mt-1 text-[9px] underline"
-            >
-              clear
-            </button>
-          </div>
-        ) : null}
-      </div>
     </div>
   );
 }
