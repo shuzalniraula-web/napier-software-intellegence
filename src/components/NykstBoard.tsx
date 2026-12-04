@@ -237,7 +237,7 @@ export function NykstBoard({
       className={cn(
         "flex flex-col overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-xl",
         columns
-          ? "border-primary/25 bg-[#e8f4ec] max-h-[70vh] w-[min(760px,calc(100vw-2.5rem))]"
+          ? "border-white/10 bg-[#0b120e]/95 max-h-[70vh] w-[min(760px,calc(100vw-2.5rem))]"
           : "border-border bg-card/95",
         standalone
           ? "mx-auto h-full w-full max-w-xl"
@@ -270,7 +270,7 @@ export function NykstBoard({
       {/* Two columns: what works for one person, and what only a team gets.
           A row opens what is inside it, so the board stays a list until you ask. */}
       {columns ? (
-        <div className="min-h-0 flex-1 space-y-2.5 overflow-hidden bg-[#e8f4ec] p-3.5">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-hidden p-3.5">
           {explainId && <FeatureExplain id={explainId} onBack={() => setExplainId(null)} />}
           {!explainId &&
             (
@@ -280,7 +280,7 @@ export function NykstBoard({
               ] as const
             ).map((row) => (
               <section key={row.name}>
-                <p className="mb-2.5 text-[10px] font-semibold tracking-[0.2em] text-[#0d5c3c] uppercase">
+                <p className="mb-2.5 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
                   {row.name}
                 </p>
                 <div className="grid grid-cols-3 gap-2.5">
@@ -292,10 +292,10 @@ export function NykstBoard({
                         type="button"
                         onClick={() => setExplainId(feature.id)}
                         aria-label={`What ${feature.title} does and how it works`}
-                        className="group flex items-center gap-2.5 rounded-2xl border border-[#cfe9da] bg-white/70 px-3 py-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[#19a765] hover:bg-white hover:shadow-lg"
+                        className="group flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-300/40 hover:bg-white/[0.07] hover:shadow-[0_0_24px_-8px_rgba(34,211,238,0.45)]"
                       >
-                        <Icon className="size-4 shrink-0 text-[#0f8b58]" strokeWidth={1.75} />
-                        <span className="text-xs leading-tight font-medium text-[#0c2b1e]">
+                        <FeatureGlyph feature={feature} />
+                        <span className="text-xs leading-tight font-medium text-foreground">
                           {feature.title}
                         </span>
                       </button>
@@ -558,6 +558,40 @@ export function NykstBoard({
 }
 
 /**
+ * The living-system palette from the brand reference: each feature is a node
+ * with its own colour, glowing on the dark panel — the way a system graph reads
+ * at a glance instead of a uniform list.
+ */
+const FEATURE_ACCENTS: Record<string, string> = {
+  map: "#22d3ee",
+  understand: "#fbbf24",
+  agents: "#a78bfa",
+  coding: "#e879f9",
+  memory: "#60a5fa",
+  report: "#34d399",
+  mcp: "#22d3ee",
+  "one-system": "#a78bfa",
+  "team-guard": "#fbbf24",
+  "shared-memory": "#60a5fa",
+  "team-agents": "#e879f9",
+  "team-work": "#34d399",
+  "company-report": "#22d3ee",
+};
+
+/** A feature's icon in its node colour, with a soft glow so it reads as a node. */
+function FeatureGlyph({ feature }: { feature: Feature }) {
+  const Icon = feature.icon;
+  const accent = FEATURE_ACCENTS[feature.id] ?? "#22d3ee";
+  return (
+    <Icon
+      className="size-4 shrink-0"
+      strokeWidth={1.75}
+      style={{ color: accent, filter: `drop-shadow(0 0 5px ${accent}66)` }}
+    />
+  );
+}
+
+/**
  * The in-board explainer: one tap on a tile in the floating board opens what
  * the feature does and how it works, technically, without navigating and
  * without connecting GitHub. Every line traces to real code in this repository.
@@ -580,11 +614,18 @@ function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
 
       <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto pr-0.5">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-2xl border border-[#cfe9da] bg-white/70">
-            <Icon className="size-4.5 text-[#0f8b58]" strokeWidth={1.75} />
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05]">
+            <Icon
+              className="size-4.5 shrink-0"
+              strokeWidth={1.75}
+              style={{
+                color: FEATURE_ACCENTS[feature.id] ?? "#22d3ee",
+                filter: `drop-shadow(0 0 5px ${FEATURE_ACCENTS[feature.id] ?? "#22d3ee"}66)`,
+              }}
+            />
           </span>
           <span className="min-w-0">
-            <span className="block text-sm font-semibold text-[#0c2b1e]">{feature.title}</span>
+            <span className="block text-sm font-semibold text-foreground">{feature.title}</span>
             <span className="text-muted-foreground block text-[11px] leading-relaxed">
               {feature.detail}
             </span>
@@ -592,20 +633,20 @@ function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
         </div>
 
         <section>
-          <h3 className="mb-1 text-[10px] font-semibold tracking-[0.2em] text-[#0d5c3c] uppercase">
+          <h3 className="mb-1 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
             What it does
           </h3>
-          <p className="text-[11px] leading-relaxed text-[#0c2b1e]">{technical.what}</p>
+          <p className="text-[11px] leading-relaxed text-foreground">{technical.what}</p>
         </section>
 
         <section>
-          <h3 className="mb-1.5 text-[10px] font-semibold tracking-[0.2em] text-[#0d5c3c] uppercase">
+          <h3 className="mb-1.5 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
             How it works
           </h3>
           <ul className="space-y-1.5">
             {technical.how.map((step, index) => (
-              <li key={step} className="flex gap-2 text-[11px] leading-relaxed text-[#0c2b1e]">
-                <span className="mt-0.5 shrink-0 font-mono text-[10px] text-[#0f8b58]">
+              <li key={step} className="flex gap-2 text-[11px] leading-relaxed text-foreground">
+                <span className="mt-0.5 shrink-0 font-mono text-[10px] text-cyan-300/80">
                   {index + 1}
                 </span>
                 <span>{step}</span>
@@ -615,20 +656,20 @@ function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
         </section>
 
         <section>
-          <h3 className="mb-1 text-[10px] font-semibold tracking-[0.2em] text-[#0d5c3c] uppercase">
+          <h3 className="mb-1 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
             Where the data comes from
           </h3>
-          <p className="text-[11px] leading-relaxed text-[#0c2b1e]">{technical.source}</p>
+          <p className="text-[11px] leading-relaxed text-foreground">{technical.source}</p>
         </section>
 
         <section>
-          <h3 className="mb-1 text-[10px] font-semibold tracking-[0.2em] text-[#0d5c3c] uppercase">
+          <h3 className="mb-1 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
             What it cannot see
           </h3>
-          <p className="text-[11px] leading-relaxed text-[#4a6b58]">{technical.limits}</p>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">{technical.limits}</p>
         </section>
 
-        <p className="border-t border-[#cfe9da] pt-2.5 text-[10px] leading-relaxed text-[#4a6b58]">
+        <p className="border-t border-white/10 pt-2.5 text-[10px] leading-relaxed text-muted-foreground">
           No GitHub login needed to read any of this. Connect GitHub only when you want Nykst to
           analyse your own repositories.
         </p>
