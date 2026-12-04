@@ -379,6 +379,7 @@ function Landing() {
     const beginIntro = () => {
       if (started || cancelled) return;
       started = true;
+      setPhase("intro");
       // Warm the GitHub status while the animation plays, so the trust dot is
       // decided by the time the dashboard lands.
       void checkGithubOrgs();
