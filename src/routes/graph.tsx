@@ -23,7 +23,7 @@ import { buildSystemGraph } from "@/lib/system-graph";
 import { teamContextBrief, toTeamSnapshots, type TeamInfo } from "@/lib/team-context";
 import { perspectiveForRole, type TeamPerspectiveId } from "@/lib/team-perspectives";
 import { trackOnce } from "@/lib/analytics";
-import { ChevronDown, Layers3, X } from "lucide-react";
+import { ChevronDown, Github, Layers3, Sparkles, X } from "lucide-react";
 import { nodePaths } from "@/lib/node-evidence";
 import { pathMatches, type PartHealth } from "@/lib/part-health";
 import { calibrationForPaths } from "@/lib/calibrated-risk";
@@ -625,10 +625,20 @@ function GraphPage() {
           {snapshot && (
             <button
               onClick={() => setAiToolsOpen(true)}
-              className="border-border bg-surface text-foreground hover:bg-surface-2 inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
             >
+              <Sparkles className="size-3" />
               Connect AI tools
             </button>
+          )}
+          {provider === "github" && !snapshot && (
+            <a
+              href="/api/integrations/github/start"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
+            >
+              <Github className="size-3" />
+              Connect GitHub
+            </a>
           )}
           <span className="text-muted-foreground hidden max-w-[240px] shrink-0 truncate font-mono text-xs lg:inline">
             {snapshot ? snapshot.repository_full_name : `${orgSlug} · ${provider}`}

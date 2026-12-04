@@ -173,18 +173,18 @@ export function NykstBoard({
       {/* Two columns: what works for one person, and what only a team gets.
           A row opens what is inside it, so the board stays a list until you ask. */}
       {columns ? (
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-[#e8f4ec] p-3">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-hidden bg-[#e8f4ec] p-3.5">
           {(
             [
               { name: "Everything", items: FEATURES },
               { name: "Team", items: TEAM_FEATURES },
             ] as const
           ).map((row) => (
-            <section key={row.name} className="mb-2">
-              <p className="mb-2 text-[9px] font-semibold tracking-[0.18em] text-[#0d5c3c] uppercase">
+            <section key={row.name}>
+              <p className="mb-2.5 text-[10px] font-semibold tracking-[0.2em] text-[#0d5c3c] uppercase">
                 {row.name}
               </p>
-              <div className="grid grid-cols-2 gap-3 w-full" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)' }}>
+              <div className="grid grid-cols-3 gap-2.5">
                 {row.items.map((feature) => {
                   const Icon = feature.icon;
                   return (
@@ -195,15 +195,12 @@ export function NykstBoard({
                         onClose?.();
                         void navigate({ to: feature.to as never });
                       }}
-                      className="group flex flex-col items-center gap-2 rounded-xl border border-[#c6e2d1]! bg-white px-3 py-4 text-center transition-all duration-200 hover:border-[#19a765] hover:shadow-xl hover:-translate-y-1 hover:bg-white min-h-[160px]"
+                      className="group flex items-center gap-2.5 rounded-2xl border border-[#cfe9da] bg-white px-3 py-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[#19a765] hover:shadow-lg"
                     >
-                      <Icon className="size-5.5 shrink-0 text-[#0f8b58]" strokeWidth={1.5} />
-                      <span className="text-sm leading-tight font-medium text-[#0c2b1e] text-center">
+                      <Icon className="size-4 shrink-0 text-[#0f8b58]" strokeWidth={1.75} />
+                      <span className="text-xs leading-tight font-medium text-[#0c2b1e]">
                         {feature.title}
                       </span>
-                      <p className="text-[#4a6b58] text-xs leading-relaxed line-clamp-2 text-center max-w-[140px]">
-                        {feature.detail}
-                      </p>
                     </button>
                   );
                 })}
