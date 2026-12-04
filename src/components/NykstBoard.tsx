@@ -292,7 +292,7 @@ export function NykstBoard({
                         type="button"
                         onClick={() => setExplainId(feature.id)}
                         aria-label={`What ${feature.title} does and how it works`}
-                        className="group flex items-center gap-2.5 rounded-2xl border border-[#cfe9da] bg-white px-3 py-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[#19a765] hover:shadow-lg"
+                        className="group flex items-center gap-2.5 rounded-2xl border border-[#cfe9da] bg-white/70 px-3 py-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[#19a765] hover:bg-white hover:shadow-lg"
                       >
                         <Icon className="size-4 shrink-0 text-[#0f8b58]" strokeWidth={1.75} />
                         <span className="text-xs leading-tight font-medium text-[#0c2b1e]">
@@ -580,7 +580,7 @@ function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
 
       <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto pr-0.5">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-2xl border border-[#cfe9da] bg-white">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-2xl border border-[#cfe9da] bg-white/70">
             <Icon className="size-4.5 text-[#0f8b58]" strokeWidth={1.75} />
           </span>
           <span className="min-w-0">

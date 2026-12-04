@@ -90,7 +90,8 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
         id: `feature-${feature.id}`,
         label: feature.title,
         hint: feature.detail,
-        icon: ICONS[feature.id === "map" ? "GitBranch" : feature.icon?.name ?? "Command"] ?? Command,
+        icon:
+          ICONS[feature.id === "map" ? "GitBranch" : (feature.icon?.name ?? "Command")] ?? Command,
         group: "Nykst",
         run: () => go(feature.to),
       })),
@@ -191,7 +192,7 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
         aria-modal="true"
         aria-label="Nykst command palette"
       >
-        <div className="flex items-center gap-3 border-b border-[#c6e2d1] bg-white px-4 py-3">
+        <div className="flex items-center gap-3 border-b border-[#c6e2d1] bg-white/70 px-4 py-3">
           <Search className="size-4 shrink-0 text-[#0f8b58]" strokeWidth={1.5} />
           <input
             ref={inputRef}
@@ -213,7 +214,7 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
             aria-label="Search Nykst"
             className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
-          <kbd className="shrink-0 rounded border border-[#c6e2d1] bg-white px-1.5 py-0.5 text-[10px] text-[#0d5c3c]">
+          <kbd className="shrink-0 rounded border border-[#c6e2d1] bg-white/70 px-1.5 py-0.5 text-[10px] text-[#0d5c3c]">
             esc
           </kbd>
         </div>
@@ -223,8 +224,8 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
             <div className="px-3 py-8 text-center">
               <p className="text-sm text-[#0c2b1e]">Nothing matches "{query}"</p>
               <p className="mt-1 text-[11px] leading-relaxed text-[#4a6b58]">
-                Type a file path like <span className="font-mono">src/lib/billing.ts</span> to read the
-                real evidence behind it.
+                Type a file path like <span className="font-mono">src/lib/billing.ts</span> to read
+                the real evidence behind it.
               </p>
             </div>
           ) : (
