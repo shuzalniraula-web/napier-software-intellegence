@@ -188,6 +188,7 @@ function TeamWorkspacePage() {
       }>(await fetch("/api/team/workspaces"));
       setUser(data.user);
       setWorkspaces(data.workspaces);
+      return data;
       const selected = requestedWorkspaceId
         ? data.workspaces.find((item) => item.id === requestedWorkspaceId)
         : undefined;
@@ -212,7 +213,30 @@ function TeamWorkspacePage() {
     const githubReason = new URLSearchParams(window.location.search).get("reason");
     if (token) setInviteToken(token);
     if (hashToken || githubStatus) window.history.replaceState({}, "", "/team");
-    void loadWorkspaces().then(() => {
+    void loadWorkspaces().then((data) => {
+      // Connecting is the moment of value, so land on the team home straight away
+      // instead of leaving the person on the marketing hero. A brand-new account
+      // gets its workspace provisioned on the spot.
+      if (githubStatus === "connected") {
+        if (data && data.workspaces.length > 0) {
+          window.location.assign(`/team/${encodeURIComponent(data.workspaces[0].id)}`);
+          return;
+        }
+        if (data) {
+          const name = `${data.user.login}'s team`;
+          fetch("/api/team/workspaces", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ name }),
+          })
+            .then((response) => readResponse<{ workspace: Workspace }>(response))
+            .then((created) => {
+              window.location.assign(`/team/${encodeURIComponent(created.workspace.id)}`);
+            })
+            .catch(() => setMessage("GitHub connected. Create your workspace below to begin."));
+          return;
+        }
+      }
       if (githubStatus === "connected")
         setMessage("GitHub connected. Choose which repositories to share with your team.");
       else if (githubStatus === "requested")
