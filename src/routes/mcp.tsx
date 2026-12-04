@@ -79,15 +79,15 @@ function More({
   children: React.ReactNode;
 }) {
   return (
-    <details className="group py-5">
-      <summary className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+    <details className="premium-hover border-border bg-card/40 group rounded-2xl border">
+      <summary className="flex cursor-pointer list-none items-center gap-3 p-5 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">{title}</span>
           <span className="text-muted-foreground mt-0.5 block text-xs leading-relaxed">{hint}</span>
         </span>
         <ChevronDown className="text-muted-foreground size-4 shrink-0 transition-transform duration-200 group-open:rotate-180" />
       </summary>
-      <div className="mt-4 space-y-4">{children}</div>
+      <div className="border-border space-y-4 border-t px-5 py-5">{children}</div>
     </details>
   );
 }
