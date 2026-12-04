@@ -237,8 +237,8 @@ export function NykstBoard({
       className={cn(
         "premium-panel flex flex-col overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-xl",
         columns
-          ? "max-h-[70vh] border-white/10 bg-[#0a0c11]/95"
-          : "max-h-[70vh] border-border bg-card/95",
+          ? "max-h-[92vh] border-white/10 bg-[#0a0c11]/95"
+          : "max-h-[92vh] border-border bg-card/95",
         standalone
           ? "mx-auto h-full w-full max-w-xl"
           : columns
@@ -292,7 +292,7 @@ export function NykstBoard({
           narrow popover keeps the tabs instead. A row opens what is inside
           it, so the board stays a list until you ask. */}
       {columns ? (
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
           {explainId && <FeatureExplain id={explainId} onBack={() => setExplainId(null)} />}
           {!explainId &&
             (
@@ -302,10 +302,10 @@ export function NykstBoard({
               ] as const
             ).map((row) => (
               <section key={row.name}>
-                <p className="mb-2.5 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
+                <p className="mb-2 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
                   {row.name}
                 </p>
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-3 gap-2">
                   {row.items.map((feature) => {
                     const Icon = feature.icon;
                     return (
@@ -314,7 +314,7 @@ export function NykstBoard({
                         type="button"
                         onClick={() => setExplainId(feature.id)}
                         aria-label={`What ${feature.title} does and how it works`}
-                        className="group flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/4 px-3 py-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-300/40 hover:bg-white/7 hover:shadow-[0_0_24px_-8px_rgba(34,211,238,0.45)]"
+                        className="group flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/4 px-3 py-2 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-300/40 hover:bg-white/7 hover:shadow-[0_0_24px_-8px_rgba(34,211,238,0.45)]"
                       >
                         <FeatureGlyph feature={feature} />
                         <span className="text-xs leading-tight font-medium text-[#f0f3f7]">
@@ -329,16 +329,16 @@ export function NykstBoard({
 
           {!explainId && (
             <section>
-              <p className="mb-2.5 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
+              <p className="mb-2 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
                 Evidence
               </p>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {EVIDENCE_GROUPS.map((group) => {
                   const open = expanded === group.title;
                   return (
                     <div
                       key={group.title}
-                      className="rounded-2xl border border-white/10 bg-white/4 p-3"
+                      className="rounded-2xl border border-white/10 bg-white/4 p-2.5"
                     >
                       <button
                         type="button"
