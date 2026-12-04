@@ -136,10 +136,18 @@ export function SystemMapVisual() {
               <stop offset="60%" stopColor={VIOLET} stopOpacity="0.06" />
               <stop offset="100%" stopColor={VIOLET} stopOpacity="0" />
             </radialGradient>
+            {/* The violet that used to live in the panel's left edge, now
+                painted on the diagram itself so it cannot reach the copy. */}
+            <radialGradient id="nykst-violet-side">
+              <stop offset="0%" stopColor={VIOLET} stopOpacity="0.17" />
+              <stop offset="55%" stopColor={VIOLET} stopOpacity="0.07" />
+              <stop offset="100%" stopColor={VIOLET} stopOpacity="0" />
+            </radialGradient>
           </defs>
 
           {/* Ambient wash inside the panel, soft enough to read as light. */}
           <rect x="0" y="0" width="460" height="260" fill="url(#nykst-panel-wash)" />
+          <ellipse cx="95" cy="132" rx="155" ry="130" fill="url(#nykst-violet-side)" />
 
           {/* Concentric rings around the core, plus the reference's dotted field. */}
           <circle cx={CX} cy={CY} r="96" fill="url(#nykst-core-glow)" />
