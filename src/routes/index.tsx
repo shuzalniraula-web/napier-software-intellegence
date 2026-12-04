@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { GithubConnectPanel } from "@/components/graph/GithubConnectPanel";
 import { SystemMapVisual } from "@/components/brand/SystemMapVisual";
 import { ApiSettingsButton } from "@/components/graph/ApiSettings";
 
@@ -36,7 +35,6 @@ export const Route = createFileRoute("/")({
 function Landing() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [githubConnected, setGithubConnected] = useState(false);
-  const [checkingGithub, setCheckingGithub] = useState(true);
   const [githubNotice, setGithubNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -77,9 +75,6 @@ function Landing() {
           setGithubNotice(
             "We couldn't verify GitHub right now. Your saved repositories are still here.",
           );
-      })
-      .finally(() => {
-        if (active) setCheckingGithub(false);
       });
     return () => {
       active = false;
@@ -218,10 +213,10 @@ function Landing() {
                 </button>
               )}
               <a
-                href="/graph?demo=1"
+                href="/team"
                 className="inline-flex items-center gap-2 rounded-full border border-white/20 px-7 py-3 text-sm font-semibold text-foreground transition-colors hover:border-white/40 hover:bg-white/5"
               >
-                Explore the system
+                Team workspace
               </a>
             </div>
 
@@ -229,20 +224,6 @@ function Landing() {
               <p className="mt-5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
                 {githubNotice}
               </p>
-            )}
-
-            {checkingGithub && (
-              <p className="text-muted-foreground mt-5 text-xs">Checking your GitHub connection…</p>
-            )}
-
-            {githubConnected && (
-              <div className="mt-6">
-                <GithubConnectPanel
-                  connected={githubConnected}
-                  checking={checkingGithub}
-                  onConnect={connect}
-                />
-              </div>
             )}
           </div>
 
