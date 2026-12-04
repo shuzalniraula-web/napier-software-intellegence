@@ -22,6 +22,7 @@ const required = [
   "Evidence timeline",
   "Open on GitHub",
   "Show repository intelligence",
+  "No GitHub login needed to read any of this",
   "What your team is working on",
   "Copy work file",
   "Ask a follow-up",

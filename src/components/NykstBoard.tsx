@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Activity,
+  ArrowLeft,
   ArrowRight,
   Brain,
   Building2,
@@ -20,7 +21,7 @@ import { GUIDES, PRODUCTION_ORIGIN } from "@/lib/mcp-guides";
 import { NykstTeamPanel } from "@/components/team/NykstTeamPanel";
 import { NykstHealthPanel } from "@/components/health/NykstHealthPanel";
 import type { EvidenceReport } from "@/lib/evidence";
-import { EVIDENCE_GROUPS, FEATURE_ABOUT } from "@/lib/board-copy";
+import { EVIDENCE_GROUPS, FEATURE_ABOUT, FEATURE_TECHNICAL } from "@/lib/board-copy";
 import { cn } from "@/lib/utils";
 
 /**
@@ -39,22 +40,113 @@ export type Feature = {
 };
 
 export const FEATURES: Feature[] = [
-  { id: "map", title: "The Map", detail: "See what connects to what, across every repository.", icon: GitBranch, to: "/graph", keywords: "graph architecture code map dependencies" },
-  { id: "understand", title: "Check before changing", detail: "Understand the consequences before you touch a file.", icon: ShieldCheck, to: "/graph", keywords: "impact blast radius guard preflight before change" },
-  { id: "agents", title: "Co Work agents", detail: "Ask a question — agents answer from real company evidence.", icon: Sparkles, to: "/graph", keywords: "agents cowork ask team run agents" },
-  { id: "coding", title: "Make a change", detail: "Review an edit against the whole team's context.", icon: Code2, to: "/team", keywords: "virtual coding draft review edit deploy" },
-  { id: "memory", title: "Consequence Memory", detail: "What actually happened on each path, and what we learned.", icon: Brain, to: "/team", keywords: "consequence lessons memory outcomes break rate" },
-  { id: "report", title: "The Scorecard", detail: "How well the guard is doing, measured against CI.", icon: Activity, to: "/company/report", keywords: "report scorecard evaluation accuracy calibration" },
-  { id: "mcp", title: "Connect an agent", detail: "Claude Code, Cursor, Codex, OpenCode and more — one click.", icon: Command, to: "/mcp", keywords: "mcp claude cursor codex opencode agent connect" },
+  {
+    id: "map",
+    title: "The Map",
+    detail: "See what connects to what, across every repository.",
+    icon: GitBranch,
+    to: "/graph",
+    keywords: "graph architecture code map dependencies",
+  },
+  {
+    id: "understand",
+    title: "Check before changing",
+    detail: "Understand the consequences before you touch a file.",
+    icon: ShieldCheck,
+    to: "/graph",
+    keywords: "impact blast radius guard preflight before change",
+  },
+  {
+    id: "agents",
+    title: "Co Work agents",
+    detail: "Ask a question — agents answer from real company evidence.",
+    icon: Sparkles,
+    to: "/graph",
+    keywords: "agents cowork ask team run agents",
+  },
+  {
+    id: "coding",
+    title: "Make a change",
+    detail: "Review an edit against the whole team's context.",
+    icon: Code2,
+    to: "/team",
+    keywords: "virtual coding draft review edit deploy",
+  },
+  {
+    id: "memory",
+    title: "Consequence Memory",
+    detail: "What actually happened on each path, and what we learned.",
+    icon: Brain,
+    to: "/team",
+    keywords: "consequence lessons memory outcomes break rate",
+  },
+  {
+    id: "report",
+    title: "The Scorecard",
+    detail: "How well the guard is doing, measured against CI.",
+    icon: Activity,
+    to: "/company/report",
+    keywords: "report scorecard evaluation accuracy calibration",
+  },
+  {
+    id: "mcp",
+    title: "Connect an agent",
+    detail: "Claude Code, Cursor, Codex, OpenCode and more — one click.",
+    icon: Command,
+    to: "/mcp",
+    keywords: "mcp claude cursor codex opencode agent connect",
+  },
 ];
 
 export const TEAM_FEATURES: Feature[] = [
-  { id: "one-system", title: "One system for everyone", detail: "Every person and repository in one living model — not separate tools.", icon: Building2, to: "/team", keywords: "team system people repos" },
-  { id: "team-guard", title: "Whole-team guard", detail: "Every change is checked against the other repositories your team owns.", icon: ShieldCheck, to: "/team", keywords: "guard cross repo check change" },
-  { id: "shared-memory", title: "Shared consequence memory", detail: "One lesson, learned once from a real outcome and inherited by everyone.", icon: Brain, to: "/team", keywords: "memory lessons outcomes shared" },
-  { id: "team-agents", title: "Co Work with team context", detail: "Agents answer from your company's code, history and outcomes — with role lenses.", icon: Sparkles, to: "/team", keywords: "agents cowork roles context" },
-  { id: "team-work", title: "Your team's work", detail: "See who touched what, which areas are active, and what moved recently.", icon: GitBranch, to: "/team", keywords: "work contributors activity areas" },
-  { id: "company-report", title: "The company scorecard", detail: "How well the guard is really doing, measured against what CI went on to say.", icon: Activity, to: "/company/report", keywords: "report scorecard accuracy company" },
+  {
+    id: "one-system",
+    title: "One system for everyone",
+    detail: "Every person and repository in one living model — not separate tools.",
+    icon: Building2,
+    to: "/team",
+    keywords: "team system people repos",
+  },
+  {
+    id: "team-guard",
+    title: "Whole-team guard",
+    detail: "Every change is checked against the other repositories your team owns.",
+    icon: ShieldCheck,
+    to: "/team",
+    keywords: "guard cross repo check change",
+  },
+  {
+    id: "shared-memory",
+    title: "Shared consequence memory",
+    detail: "One lesson, learned once from a real outcome and inherited by everyone.",
+    icon: Brain,
+    to: "/team",
+    keywords: "memory lessons outcomes shared",
+  },
+  {
+    id: "team-agents",
+    title: "Co Work with team context",
+    detail: "Agents answer from your company's code, history and outcomes — with role lenses.",
+    icon: Sparkles,
+    to: "/team",
+    keywords: "agents cowork roles context",
+  },
+  {
+    id: "team-work",
+    title: "Your team's work",
+    detail: "See who touched what, which areas are active, and what moved recently.",
+    icon: GitBranch,
+    to: "/team",
+    keywords: "work contributors activity areas",
+  },
+  {
+    id: "company-report",
+    title: "The company scorecard",
+    detail: "How well the guard is really doing, measured against what CI went on to say.",
+    icon: Activity,
+    to: "/company/report",
+    keywords: "report scorecard accuracy company",
+  },
 ];
 
 export function NykstBoard({
@@ -74,7 +166,9 @@ export function NykstBoard({
   columns?: boolean;
 }) {
   const [query, setQuery] = useState("");
-  const [section, setSection] = useState<"features" | "team" | "evidence">(variant === "dashboard" ? "features" : "features");
+  const [section, setSection] = useState<"features" | "team" | "evidence">(
+    variant === "dashboard" ? "features" : "features",
+  );
   const [selectedGuide, setSelectedGuide] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
@@ -85,6 +179,9 @@ export function NykstBoard({
   const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const navigate = useNavigate();
+  // In the floating board, a tap explains the feature instead of navigating —
+  // the knowledge is available without connecting GitHub first.
+  const [explainId, setExplainId] = useState<string | null>(null);
 
   const features = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -152,8 +249,8 @@ export function NykstBoard({
         <span className="text-sm font-semibold tracking-normal">NYKST</span>
         {standalone && (
           <span className="text-muted-foreground ml-2 text-[10px]">
-          {variant === "dashboard" ? "Dashboard" : "Companion"}
-        </span>
+            {variant === "dashboard" ? "Dashboard" : "Companion"}
+          </span>
         )}
         <span className="text-muted-foreground ml-auto text-[10px]">⌘ K</span>
         {onClose && (
@@ -174,61 +271,67 @@ export function NykstBoard({
           A row opens what is inside it, so the board stays a list until you ask. */}
       {columns ? (
         <div className="min-h-0 flex-1 space-y-2.5 overflow-hidden bg-[#e8f4ec] p-3.5">
-          {(
-            [
-              { name: "Everything", items: FEATURES },
-              { name: "Team", items: TEAM_FEATURES },
-            ] as const
-          ).map((row) => (
-            <section key={row.name}>
-              <p className="mb-2.5 text-[10px] font-semibold tracking-[0.2em] text-[#0d5c3c] uppercase">
-                {row.name}
-              </p>
-              <div className="grid grid-cols-3 gap-2.5">
-                {row.items.map((feature) => {
-                  const Icon = feature.icon;
-                  return (
-                    <button
-                      key={feature.id}
-                      type="button"
-                      onClick={() => {
-                        onClose?.();
-                        void navigate({ to: feature.to as never });
-                      }}
-                      className="group flex items-center gap-2.5 rounded-2xl border border-[#cfe9da] bg-white px-3 py-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[#19a765] hover:shadow-lg"
-                    >
-                      <Icon className="size-4 shrink-0 text-[#0f8b58]" strokeWidth={1.75} />
-                      <span className="text-xs leading-tight font-medium text-[#0c2b1e]">
-                        {feature.title}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+          {explainId && <FeatureExplain id={explainId} onBack={() => setExplainId(null)} />}
+          {!explainId &&
+            (
+              [
+                { name: "Everything", items: FEATURES },
+                { name: "Team", items: TEAM_FEATURES },
+              ] as const
+            ).map((row) => (
+              <section key={row.name}>
+                <p className="mb-2.5 text-[10px] font-semibold tracking-[0.2em] text-[#0d5c3c] uppercase">
+                  {row.name}
+                </p>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {row.items.map((feature) => {
+                    const Icon = feature.icon;
+                    return (
+                      <button
+                        key={feature.id}
+                        type="button"
+                        onClick={() => setExplainId(feature.id)}
+                        aria-label={`What ${feature.title} does and how it works`}
+                        className="group flex items-center gap-2.5 rounded-2xl border border-[#cfe9da] bg-white px-3 py-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[#19a765] hover:shadow-lg"
+                      >
+                        <Icon className="size-4 shrink-0 text-[#0f8b58]" strokeWidth={1.75} />
+                        <span className="text-xs leading-tight font-medium text-[#0c2b1e]">
+                          {feature.title}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
         </div>
       ) : (
         <div className="flex gap-1 border-b border-border px-3 py-2">
           {(["features", "team", "evidence"] as const).map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => {
-              setSection(tab);
-              setQuery("");
-            }}
-            className={cn(
-              "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
-              section === tab
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
-            )}
-          >
-            {tab === "features" ? (variant === "dashboard" ? "Nykst" : "Everything") : tab === "team" ? "Team" : "Evidence"}
-          </button>
-        ))}
-      </div>
+            <button
+              key={tab}
+              type="button"
+              onClick={() => {
+                setSection(tab);
+                setQuery("");
+              }}
+              className={cn(
+                "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                section === tab
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
+              )}
+            >
+              {tab === "features"
+                ? variant === "dashboard"
+                  ? "Nykst"
+                  : "Everything"
+                : tab === "team"
+                  ? "Team"
+                  : "Evidence"}
+            </button>
+          ))}
+        </div>
       )}
 
       {!columns && section === "features" ? (
@@ -294,7 +397,8 @@ export function NykstBoard({
           {variant === "dashboard" ? (
             <>
               <p className="text-muted-foreground px-1 text-[11px] leading-relaxed">
-                Everything a team gets that a single repository cannot: one system, one memory, one guard.
+                Everything a team gets that a single repository cannot: one system, one memory, one
+                guard.
               </p>
               <div className="space-y-1">
                 {TEAM_FEATURES.map((feature) => {
@@ -377,7 +481,7 @@ export function NykstBoard({
             What Nykst cannot see — tests, traffic or cost — it says plainly instead of guessing.
           </p>
         </div>
-            ) : !columns ? (
+      ) : !columns ? (
         <div className="min-h-0 flex-1 overflow-y-auto p-3 space-y-3">
           <p className="text-muted-foreground text-[11px] leading-relaxed">
             Choose a file. Nykst shows facts and evidence — never a story.
@@ -449,6 +553,86 @@ export function NykstBoard({
           ))}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * The in-board explainer: one tap on a tile in the floating board opens what
+ * the feature does and how it works, technically, without navigating and
+ * without connecting GitHub. Every line traces to real code in this repository.
+ */
+function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
+  const feature = [...FEATURES, ...TEAM_FEATURES].find((item) => item.id === id);
+  const technical = FEATURE_TECHNICAL[id];
+  if (!feature || !technical) return null;
+  const Icon = feature.icon;
+
+  return (
+    <div className="animate-rise flex min-h-0 flex-1 flex-col">
+      <button
+        type="button"
+        onClick={onBack}
+        className="text-muted-foreground hover:text-foreground mb-2.5 inline-flex items-center gap-1.5 self-start rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors"
+      >
+        <ArrowLeft className="size-3.5" /> All features
+      </button>
+
+      <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto pr-0.5">
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-2xl border border-[#cfe9da] bg-white">
+            <Icon className="size-4.5 text-[#0f8b58]" strokeWidth={1.75} />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-[#0c2b1e]">{feature.title}</span>
+            <span className="text-muted-foreground block text-[11px] leading-relaxed">
+              {feature.detail}
+            </span>
+          </span>
+        </div>
+
+        <section>
+          <h3 className="mb-1 text-[10px] font-semibold tracking-[0.2em] text-[#0d5c3c] uppercase">
+            What it does
+          </h3>
+          <p className="text-[11px] leading-relaxed text-[#0c2b1e]">{technical.what}</p>
+        </section>
+
+        <section>
+          <h3 className="mb-1.5 text-[10px] font-semibold tracking-[0.2em] text-[#0d5c3c] uppercase">
+            How it works
+          </h3>
+          <ul className="space-y-1.5">
+            {technical.how.map((step, index) => (
+              <li key={step} className="flex gap-2 text-[11px] leading-relaxed text-[#0c2b1e]">
+                <span className="mt-0.5 shrink-0 font-mono text-[10px] text-[#0f8b58]">
+                  {index + 1}
+                </span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section>
+          <h3 className="mb-1 text-[10px] font-semibold tracking-[0.2em] text-[#0d5c3c] uppercase">
+            Where the data comes from
+          </h3>
+          <p className="text-[11px] leading-relaxed text-[#0c2b1e]">{technical.source}</p>
+        </section>
+
+        <section>
+          <h3 className="mb-1 text-[10px] font-semibold tracking-[0.2em] text-[#0d5c3c] uppercase">
+            What it cannot see
+          </h3>
+          <p className="text-[11px] leading-relaxed text-[#4a6b58]">{technical.limits}</p>
+        </section>
+
+        <p className="border-t border-[#cfe9da] pt-2.5 text-[10px] leading-relaxed text-[#4a6b58]">
+          No GitHub login needed to read any of this. Connect GitHub only when you want Nykst to
+          analyse your own repositories.
+        </p>
+      </div>
     </div>
   );
 }
