@@ -288,12 +288,11 @@ export function NykstBoard({
         )}
       </div>
 
-      {/* Three columns at once: everything, the team, and the evidence — one screen,
-          no tab hunting. The narrow popover keeps the tabs instead. */}
-      {/* Two columns: what works for one person, and what only a team gets.
-          A row opens what is inside it, so the board stays a list until you ask. */}
+      {/* Three rows at once: everything, the team, and the evidence. The
+          narrow popover keeps the tabs instead. A row opens what is inside
+          it, so the board stays a list until you ask. */}
       {columns ? (
-        <div className="min-h-0 flex-1 space-y-2.5 overflow-hidden p-3.5">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
           {explainId && <FeatureExplain id={explainId} onBack={() => setExplainId(null)} />}
           {!explainId &&
             (
@@ -327,6 +326,55 @@ export function NykstBoard({
                 </div>
               </section>
             ))}
+
+          {!explainId && (
+            <section>
+              <p className="mb-2.5 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
+                Evidence
+              </p>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {EVIDENCE_GROUPS.map((group) => {
+                  const open = expanded === group.title;
+                  return (
+                    <div
+                      key={group.title}
+                      className="rounded-2xl border border-white/10 bg-white/4 p-3"
+                    >
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        onClick={() => setExpanded(open ? null : group.title)}
+                        className="flex w-full items-center justify-between gap-2 text-left"
+                      >
+                        <span className="text-xs leading-tight font-medium text-[#f0f3f7]">
+                          {group.title}
+                        </span>
+                        <span className="text-[#8f97a3] text-[11px]">{open ? "−" : "+"}</span>
+                      </button>
+                      <p className="mt-1 text-[10px] leading-relaxed text-[#8f97a3]">
+                        {group.blurb}
+                      </p>
+                      {open && (
+                        <ul className="mt-2 space-y-1.5 border-t border-white/10 pt-2">
+                          {group.items.map((item) => (
+                            <li
+                              key={item.label}
+                              className="text-[10px] leading-relaxed text-[#8f97a3]"
+                            >
+                              <span className="text-[#f0f3f7]">{item.label}</span> {item.about}
+                              <code className="mt-0.5 block truncate font-mono text-[9px] text-cyan-300/80">
+                                {item.example}
+                              </code>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
       ) : (
         <div className="flex gap-1 border-b border-border px-3 py-2">
