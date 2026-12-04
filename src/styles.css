@@ -422,11 +422,13 @@ body:has(.nykst-landing) header {
    override here — a rule would beat the inline presentation attributes. */
 
 /*
- * The team workspace runs the same charcoal + cyan language as the dashboard.
- * The product default is a green accent; here the accent is the same cyan the
- * landing's primary action uses, so the whole experience reads as one thing.
+ * One surface language for everything that is not the landing hero: the same
+ * charcoal ground, cool near-white type, cool hairlines and cyan signal accent
+ * as the main dashboard, plus the reference's ambient light and the film grain.
+ * The team workspace, the AI providers dialog and the MCP page all run this, so
+ * a visitor never meets a second Nykst.
  */
-.nykst-team {
+.nykst-surface {
   --background: #06070a;
   --foreground: #f0f3f7;
   --surface: #0a0c11;
@@ -451,8 +453,38 @@ body:has(.nykst-landing) header {
   --border: #1e222b;
   --input: #262b35;
   --ring: #22d3ee;
+  position: relative;
   color: var(--foreground);
+  background-color: var(--background);
   color-scheme: dark;
+}
+
+/* The same ambient light as the hero: cyan from the top right, violet from the
+   lower left. Fixed, so it reads as light in the room rather than as a block. */
+.nykst-surface {
+  background-image:
+    radial-gradient(ellipse 50% 45% at 88% -6%, rgb(34 211 238 / 0.1), transparent 70%),
+    radial-gradient(ellipse 40% 40% at 4% 100%, rgb(139 92 246 / 0.09), transparent 70%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+/* Film grain, the same 4% fractal noise as the hero. */
+.nykst-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.04;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* The grain paints under the content, not over it. */
+.nykst-surface > * {
+  position: relative;
+  z-index: 1;
 }
 
 /* The floating dock is a dark panel on every page. Two legacy rules used to

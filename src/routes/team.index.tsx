@@ -526,7 +526,7 @@ function TeamWorkspacePage() {
   }
 
   return (
-    <main className="nykst-team min-h-screen bg-background text-foreground">
+    <main className="nykst-surface min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-card/50">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <Link

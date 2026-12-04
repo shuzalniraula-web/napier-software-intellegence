@@ -89,7 +89,7 @@ function McpGuidePage() {
   };
 
   return (
-    <main className="bg-background text-foreground min-h-screen">
+    <main className="nykst-surface bg-background text-foreground min-h-screen">
       <header className="border-border bg-card/80 sticky top-0 z-20 flex items-center justify-between border-b px-4 py-3 backdrop-blur sm:px-6">
         <Link to="/" className="flex items-center gap-2.5">
           <span className="glow-ring bg-primary size-2 rounded-full" />
@@ -107,24 +107,20 @@ function McpGuidePage() {
 
       <div className="mx-auto w-full max-w-3xl px-4 pt-12 pb-24 sm:px-6 sm:pt-16">
         <section className="mb-14" aria-label="The Nykst dashboard">
-          <p className="text-primary font-mono text-[10px] tracking-normal">
-            The floating Nykst
-          </p>
+          <p className="text-primary font-mono text-[10px] tracking-normal">The floating Nykst</p>
           <h2 className="mt-2 text-xl font-semibold tracking-tight">
             Everything you get — one person, one team, and the evidence
           </h2>
           <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
             This is the board your agents see. Three tabs: what works alone, what only a team gets,
-            and the facts behind any file. Here they explain Nykst; inside your coding agent they are
-            operational.
+            and the facts behind any file. Here they explain Nykst; inside your coding agent they
+            are operational.
           </p>
           <div className="mt-5 flex justify-center">
             <NykstBoard variant="dashboard" standalone />
           </div>
         </section>
-        <p className="text-primary font-mono text-[10px] tracking-normal">
-          Model Context Protocol
-        </p>
+        <p className="text-primary font-mono text-[10px] tracking-normal">Model Context Protocol</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
           Use Nykst inside your AI coding agent
         </h1>
@@ -292,8 +288,8 @@ function McpGuidePage() {
               <GitBranch className="size-4" /> Turn on protection →
             </a>
             <p className="text-muted-foreground text-xs leading-relaxed">
-              Every pull request then gets a Nykst check and a comment on the diff: what breaks, what
-              happened here before, and the tests to run. Mark{" "}
+              Every pull request then gets a Nykst check and a comment on the diff: what breaks,
+              what happened here before, and the tests to run. Mark{" "}
               <span className="text-foreground font-mono">Nykst</span> as a required check in branch
               protection and a breaking change cannot merge.
             </p>
@@ -333,11 +329,12 @@ function McpGuidePage() {
               />
             </div>
             <p className="text-muted-foreground text-xs leading-relaxed">
-              Inside a coding agent you already have this: the MCP tools return an artifact link, and
-              every artifact opens the same three-tab board. Terminal agents such as Claude Code,
-              Codex CLI and OpenCode have no browser window to float over — there, the bubble&apos;s
-              equivalent is the <span className="text-foreground font-mono">/companion</span> window
-              beside your terminal and the artifact links in your chat.
+              Inside a coding agent you already have this: the MCP tools return an artifact link,
+              and every artifact opens the same three-tab board. Terminal agents such as Claude
+              Code, Codex CLI and OpenCode have no browser window to float over — there, the
+              bubble&apos;s equivalent is the{" "}
+              <span className="text-foreground font-mono">/companion</span> window beside your
+              terminal and the artifact links in your chat.
             </p>
           </div>
         </section>

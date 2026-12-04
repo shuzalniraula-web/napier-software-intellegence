@@ -10,12 +10,7 @@ import {
   writeLocalKey,
   type KeyStatus,
 } from "@/lib/ai-client";
-import {
-  PROVIDER_GROUPS,
-  getProvider,
-  resolveProviderId,
-  searchProviders,
-} from "@/lib/providers";
+import { PROVIDER_GROUPS, getProvider, resolveProviderId, searchProviders } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
 const EMPTY_STATUS: KeyStatus = { configured: false, provider: null, last4: null };
@@ -102,9 +97,7 @@ function ApiSettingsDialog({
   const [providerId, setProviderId] = useState(initialId);
   const [endpoint, setEndpoint] = useState(status.baseUrl || initialDefinition.baseUrl);
   const [model, setModel] = useState(status.model || initialDefinition.defaultModel);
-  const [apiKey, setApiKey] = useState(
-    initialDefinition.local ? readLocalKey(initialId) : "",
-  );
+  const [apiKey, setApiKey] = useState(initialDefinition.local ? readLocalKey(initialId) : "");
   const [query, setQuery] = useState("");
   const [fetchedModels, setFetchedModels] = useState<string[]>([]);
   const [reveal, setReveal] = useState(false);
@@ -306,7 +299,7 @@ function ApiSettingsDialog({
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="border-border bg-card flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl border p-6 shadow-2xl"
+        className="nykst-surface border-border bg-card flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl border p-6 shadow-2xl"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -315,8 +308,8 @@ function ApiSettingsDialog({
             </p>
             <h2 className="mt-1 text-lg font-semibold">Connect an AI provider</h2>
             <p className="text-muted-foreground mt-1 text-xs">
-              Pick any hosted provider, an open-weight host, or a runtime on your own machine.
-              Nykst verifies the endpoint before saving it.
+              Pick any hosted provider, an open-weight host, or a runtime on your own machine. Nykst
+              verifies the endpoint before saving it.
             </p>
           </div>
           <button

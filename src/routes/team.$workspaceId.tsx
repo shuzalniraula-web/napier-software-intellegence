@@ -316,7 +316,7 @@ function TeamWorkspaceDashboardPage() {
   const ActiveIcon = activeTool.icon;
 
   return (
-    <main className="nykst-team min-h-screen bg-background text-foreground">
+    <main className="nykst-surface min-h-screen bg-background text-foreground">
       <div className="flex min-h-screen flex-col md:flex-row">
         <aside
           className={`${sidebarOpen ? "flex" : "hidden"} shrink-0 flex-col border-b border-border bg-card/50 md:min-h-screen md:w-[288px] md:border-b-0 md:border-r`}
