@@ -360,11 +360,11 @@ function Landing() {
       return;
     }
 
-    // Play the 2.5s intro, then mark as seen and show the dashboard.
+    // Play the intro, then mark as seen and show the dashboard.
     const timeout = setTimeout(() => {
       markIntroSeen();
       setIntroDone(true);
-    }, 2500);
+    }, INTRO_MS);
     return () => clearTimeout(timeout);
   }, []);
 
@@ -373,50 +373,131 @@ function Landing() {
   return <LandingContent />;
 }
 
-/** Brand entrance animation — the N mark settles in on the charcoal ground
-    with ambient light, then the Nykst wordmark slides in on the right. No
-    ring, no frame: the mark stands on its own. 2.5 seconds, once per session. */
+/** Brand entrance animation — the logo's own story, told in 2.8 seconds: a
+    signal hairline is sent, light blooms behind the mark, the signal-wave N
+    settles in, the Nykst wordmark forms letter by letter, a baseline draws
+    under the lockup, and the whole thing lifts as the dashboard takes over.
+    Charcoal ground, ambient light, film grain — the same Nykst throughout. */
+const INTRO_MS = 2800;
+
+/** Each glyph of the wordmark lands with spring weight. */
+const letterVariant = {
+  hidden: { opacity: 0, y: 18, filter: "blur(6px)" },
+  show: {
+    opacity: 1,
+    y: 0,
+    filter: "blur(0px)",
+    transition: { type: "spring" as const, stiffness: 320, damping: 22 },
+  },
+};
+
+const wordmarkParent = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.07, delayChildren: 1.15 } },
+};
+
 const IntroAnimation = () => {
   return (
     <main className="nykst-landing relative flex min-h-screen items-center justify-center overflow-hidden">
-      {/* Ambient light breathes behind the lockup while it assembles. */}
+      {/* Ambient light: cyan from above, violet from below, as on the dashboard. */}
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         initial={{ opacity: 0 }}
-        animate={{ opacity: [0, 0.85, 0.6] }}
-        transition={{ duration: 2.5, times: [0, 0.45, 1] }}
+        animate={{ opacity: [0, 0.9, 0.65] }}
+        transition={{ duration: 2.8, times: [0, 0.4, 1] }}
         style={{
           background:
-            "radial-gradient(ellipse 38% 34% at 50% 50%, rgb(34 211 238 / 0.16), transparent 70%), radial-gradient(ellipse 30% 26% at 50% 50%, rgb(167 139 250 / 0.1), transparent 70%)",
+            "radial-gradient(ellipse 40% 36% at 50% 42%, rgb(34 211 238 / 0.14), transparent 70%), radial-gradient(ellipse 34% 30% at 50% 58%, rgb(167 139 250 / 0.12), transparent 70%)",
         }}
       />
 
-      {/* The lockup: N mark, then the wordmark to the right. */}
-      <div className="relative flex items-center gap-7 sm:gap-9">
-        {/* The mark settles in — scale, fade, blur-out. The source logo is
-            black on white: invert + screen paints it near-white on charcoal. */}
-        <motion.img
-          src="/nykst-mark.png"
-          alt="Nykst"
-          width={704}
-          height={704}
-          initial={{ opacity: 0, scale: 0.68, filter: "blur(10px)" }}
-          animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-          transition={{ duration: 0.75, delay: 0.85, ease: [0.16, 1, 0.3, 1] }}
-          className="mix-blend-screen invert drop-shadow-[0_0_20px_rgba(34,211,238,0.45)] h-[84px] w-[84px] sm:h-[104px] sm:w-[104px]"
-        />
+      {/* Beat 1 — a signal is sent: one cyan hairline pulses out from the
+          centre, the way a pulse travels the system graph. */}
+      <motion.div
+        aria-hidden="true"
+        className="pointer-events-none absolute h-px w-[min(560px,80vw)]"
+        style={{
+          background: "linear-gradient(90deg, transparent, rgb(34 211 238 / 0.85), transparent)",
+        }}
+        initial={{ scaleX: 0, opacity: 0 }}
+        animate={{ scaleX: [0, 1, 1, 0.4], opacity: [0, 0.9, 0.9, 0.25] }}
+        transition={{ duration: 2.2, times: [0, 0.28, 0.55, 1], ease: [0.16, 1, 0.3, 1] }}
+      />
 
-        {/* The wordmark slides in on the right of the mark. */}
-        <motion.span
-          initial={{ opacity: 0, x: -30, filter: "blur(8px)" }}
-          animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
-          transition={{ duration: 0.85, delay: 1.25, ease: [0.16, 1, 0.3, 1] }}
-          className="font-display text-[3.4rem] leading-none font-semibold tracking-[-0.045em] text-[#f0f3f7] sm:text-[4.4rem]"
-        >
-          Nykst
-        </motion.span>
-      </div>
+      {/* Beat 2 — light blooms behind where the mark will land. */}
+      <motion.div
+        aria-hidden="true"
+        className="pointer-events-none absolute size-[420px] rounded-full"
+        style={{
+          background:
+            "radial-gradient(circle, rgb(34 211 238 / 0.22) 0%, rgb(139 92 246 / 0.1) 45%, transparent 70%)",
+        }}
+        initial={{ scale: 0.4, opacity: 0 }}
+        animate={{ scale: [0.4, 1, 1.06], opacity: [0, 0.75, 0.5] }}
+        transition={{ duration: 1.6, delay: 0.45, times: [0, 0.55, 1], ease: [0.16, 1, 0.3, 1] }}
+      />
+
+      {/* The lockup itself lifts at the very end, handing the eye to the
+          dashboard as the intro unmounts. */}
+      <motion.div
+        className="relative flex flex-col items-center"
+        initial={{ y: 26, opacity: 0 }}
+        animate={{ y: [26, 0, 0, -10], opacity: [0, 1, 1, 0.85] }}
+        transition={{
+          duration: 2.8,
+          times: [0, 0.32, 0.85, 1],
+          ease: [0.16, 1, 0.3, 1],
+        }}
+      >
+        <div className="relative flex items-center gap-7 sm:gap-9">
+          {/* Beat 3 — the signal-wave mark settles in. Black-on-white source:
+              invert + screen paints it near-white on charcoal. */}
+          <motion.img
+            src="/nykst-mark.png"
+            alt="Nykst"
+            width={704}
+            height={704}
+            initial={{ opacity: 0, scale: 0.68, filter: "blur(10px)" }}
+            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+            transition={{ duration: 0.8, delay: 0.7, ease: [0.16, 1, 0.3, 1] }}
+            className="mix-blend-screen invert drop-shadow-[0_0_20px_rgba(34,211,238,0.45)] size-[84px] sm:size-[104px]"
+          />
+
+          {/* Beat 4 — the wordmark forms letter by letter, each glyph landing
+              with spring weight instead of sliding as one block. */}
+          <motion.span
+            variants={wordmarkParent}
+            initial="hidden"
+            animate="show"
+            className="font-display flex text-[3.4rem] leading-none font-semibold tracking-[-0.045em] text-[#f0f3f7] sm:text-[4.4rem]"
+          >
+            {"Nykst".split("").map((letter, index) => (
+              <motion.span
+                key={`${letter}-${index}`}
+                variants={letterVariant}
+                className="inline-block"
+              >
+                {letter}
+              </motion.span>
+            ))}
+          </motion.span>
+        </div>
+
+        {/* Beat 5 — the baseline draws under the lockup: the system's ground
+            line, from centre outward. */}
+        <motion.div
+          aria-hidden="true"
+          className="mt-7 h-px w-[min(340px,72vw)] origin-center"
+          style={{
+            background:
+              "linear-gradient(90deg, transparent, rgb(34 211 238 / 0.55), rgb(167 139 250 / 0.35), transparent)",
+          }}
+          initial={{ scaleX: 0, opacity: 0 }}
+          animate={{ scaleX: 1, opacity: 1 }}
+          transition={{ duration: 0.9, delay: 1.5, ease: [0.16, 1, 0.3, 1] }}
+        />
+      </motion.div>
     </main>
   );
 };
