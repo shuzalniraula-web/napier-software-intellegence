@@ -16,6 +16,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { PressPhysics } from "@/components/PressPhysics";
 import { NykstDock } from "@/components/NykstDock";
+import { RouteWipe } from "@/components/brand/RouteWipe";
 import { trackOnce } from "@/lib/analytics";
 
 function NotFoundComponent() {
@@ -151,6 +152,9 @@ function RootComponent() {
       <div key={location.pathname} className="animate-page-in">
         <Outlet />
       </div>
+      {/* Destinations open with a sweep, not a swap — the sheet covers the
+          route change so every workspace, the MCP guide and the graph arrive. */}
+      <RouteWipe />
       <PressPhysics />
       {showDock && <NykstDock />}
     </QueryClientProvider>

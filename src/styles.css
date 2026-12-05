@@ -628,7 +628,7 @@ body:has(.nykst-landing) header {
 }
 
 @utility animate-page-in {
-  animation: nykst-page-in 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: nykst-page-in 400ms cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: opacity;
 }
 

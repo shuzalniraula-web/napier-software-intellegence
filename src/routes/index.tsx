@@ -341,7 +341,6 @@ const LandingContent = () => {
                 {githubConnected ? "GitHub ready" : "GitHub not connected"}
               </span>
             </span>
-            <span className="text-muted-foreground">All data stays private. Always.</span>
           </div>
         </div>
       </section>

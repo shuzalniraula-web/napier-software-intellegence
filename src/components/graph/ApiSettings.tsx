@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { motion } from "motion/react";
 import { Cpu, Eye, EyeOff, KeyRound, Loader2, Search, ShieldCheck, Trash2 } from "lucide-react";
 import {
   fetchKeyStatus,
@@ -290,16 +291,22 @@ function ApiSettingsDialog({
   );
 
   return (
-    <div
+    <motion.div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Connect an AI provider"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
     >
-      <div
+      <motion.div
         onClick={(event) => event.stopPropagation()}
         className="premium-panel nykst-surface flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl p-6"
+        initial={{ opacity: 0, scale: 0.96, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: "spring", stiffness: 320, damping: 26 }}
       >
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -509,7 +516,7 @@ function ApiSettingsDialog({
             {busy === "save" && <Loader2 className="size-3.5 animate-spin" />} Save provider
           </button>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
