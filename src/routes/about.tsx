@@ -5,8 +5,8 @@ export const Route = createFileRoute("/about")({
   component: () => (
     <PublicInfoPage
       eyebrow="About Nykst"
-      title="Nykst is an operating system for companies."
-      intro="An operating layer that keeps a company's software understandable as it changes — so teams can move quickly without losing sight of the whole system."
+      title="True clarity begins where imitation ends."
+      intro="Nykst is an operating system for companies. It keeps one living model of your software — the code, the connections, the decisions, the outcomes — so a team can move quickly without ever losing sight of the whole."
       stackedSections
       sections={[
         {

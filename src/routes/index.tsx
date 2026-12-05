@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { motion } from "motion/react";
+import { motion, type Variants } from "motion/react";
 import { SystemMapVisual } from "@/components/brand/SystemMapVisual";
 import { ProviderPicker } from "@/components/landing/ProviderPicker";
+import { ScrollStory } from "@/components/landing/ScrollStory";
 import { ApiSettingsButton } from "@/components/graph/ApiSettings";
 
 import { cn } from "@/lib/utils";
@@ -137,12 +138,12 @@ const LandingContent = () => {
         const rect = hero.getBoundingClientRect();
         hero.style.setProperty("--mx", `${((event.clientX - rect.left) / rect.width) * 100}%`);
         hero.style.setProperty("--my", `${((event.clientY - rect.top) / rect.height) * 100}%`);
-        hero.data.pointer = "on";
+        hero.dataset["pointer"] = "on";
         frame = 0;
       });
     };
     const onLeave = () => {
-      hero.data.pointer = "off";
+      hero.dataset["pointer"] = "off";
     };
     hero.addEventListener("pointermove", onMove);
     hero.addEventListener("pointerleave", onLeave);
@@ -179,7 +180,7 @@ const LandingContent = () => {
   };
 
   return (
-    <main className="nykst-landing relative min-h-screen overflow-hidden">
+    <main className="nykst-landing relative min-h-screen overflow-x-hidden">
       {menuOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/35 backdrop-blur-sm"
@@ -346,6 +347,9 @@ const LandingContent = () => {
         </div>
       </section>
 
+      {/* Two scrolls, then the closing line. No feature maze. */}
+      <ScrollStory />
+
       {/* Begin asks where the code lives before it asks for a connection. */}
       <ProviderPicker
         open={providerOpen}
@@ -452,7 +456,7 @@ const INTRO_MS = 5000;
 /** Each glyph of the wordmark drifts up and locks — the long expo-out glide
     Apple uses, not a snappy spring. The wordmark is the last thing to arrive,
     so it gets the slowest, most deliberate motion in the sequence. */
-const letterVariant = {
+const letterVariant: Variants = {
   hidden: { opacity: 0, y: 30, filter: "blur(10px)" },
   show: {
     opacity: 1,
