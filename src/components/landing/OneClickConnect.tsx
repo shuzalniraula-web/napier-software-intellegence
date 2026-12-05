@@ -30,8 +30,37 @@ type State = "idle" | "working" | "done" | "signin" | "error";
 export function OneClickConnect({ guide, context }: { guide: Guide; context: GuideContext }) {
   const [state, setState] = useState<State>("idle");
   const [message, setMessage] = useState("");
+  const [prepared, setPrepared] = useState<{ code: string; file?: string } | null>(null);
+
+  const deliver = async (code: string, file?: string) => {
+    const copied = await writeClipboard(code);
+    if (file) {
+      const blob = new Blob([code], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = file;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      setMessage(`${file} downloaded and copied — drop it in place.`);
+    } else {
+      setMessage(
+        copied
+          ? "Command copied — paste it in your terminal once."
+          : "Select the code above and copy it with Ctrl/Cmd+C.",
+      );
+    }
+  };
 
   const connect = async () => {
+    // Once connected, a second tap re-copies the exact same config — it never
+    // silently creates another access token.
+    if (state === "done" && prepared) {
+      await deliver(prepared.code, prepared.file);
+      return;
+    }
     setState("working");
     setMessage("");
     try {
@@ -53,27 +82,9 @@ export function OneClickConnect({ guide, context }: { guide: Guide; context: Gui
 
       const snippet = guide.snippets[0];
       const code = snippet ? snippet.code({ ...context, token: payload.token }) : "";
-      const copied = await writeClipboard(code);
-
       const file = CONFIG_FILE[guide.id];
-      if (file) {
-        const blob = new Blob([code], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = file;
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        URL.revokeObjectURL(url);
-        setMessage(`${file} downloaded and copied — drop it in place.`);
-      } else {
-        setMessage(
-          copied
-            ? "Command copied — paste it in your terminal once."
-            : "Select the code above and copy it with Ctrl/Cmd+C.",
-        );
-      }
+      setPrepared(file ? { code, file } : { code });
+      await deliver(code, file);
       setState("done");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Connection failed. Try again.");
