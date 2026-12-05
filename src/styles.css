@@ -427,8 +427,10 @@ body:has(.nykst-landing) header {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  opacity: 0.05;
-  mix-blend-mode: overlay;
+  opacity: 0.035;
+  /* Plain alpha instead of a blend group: on a dark ground the result is
+     visually the same and the compositor no longer builds a blend layer for
+     a full-height section on every scroll frame. */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
@@ -616,6 +618,17 @@ body:has(.nykst-landing) header {
 @utility edge-flow {
   stroke-dasharray: 6 10;
   animation: nykst-dash 1.5s linear infinite;
+}
+
+/* Off-screen story sections skip layout and paint; the browser keeps their
+   measured size once seen, so scrolling stays even all the way down. */
+.scroll-story-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 720px;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 @keyframes nykst-page-in {
@@ -1043,18 +1056,26 @@ body:has(.nykst-landing) header {
   }
 }
 
-/* A soft violet light follows the pointer behind the copy. */
+/* A soft violet light follows the pointer behind the copy. It is a fixed
+   layer moved with translate3d — the gradient is painted once and the GPU
+   composes the movement. Positioning a gradient with CSS variables repainted
+   the whole hero on every pointer frame and made scrolling feel sticky. */
 .nykst-landing-hero::after {
   content: "";
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   z-index: 0;
+  width: 44vw;
+  height: 44vh;
+  min-width: 360px;
+  min-height: 360px;
+  margin-left: -22vw;
+  margin-top: -22vh;
   pointer-events: none;
-  background: radial-gradient(
-    ellipse 22% 26% at var(--mx, 60%) var(--my, 45%),
-    rgb(139 92 246 / 0.09),
-    transparent 72%
-  );
+  background: radial-gradient(ellipse at center, rgb(139 92 246 / 0.11), transparent 70%);
+  transform: translate3d(var(--mx-px, 50vw), var(--my-px, 45vh), 0);
+  will-change: transform, opacity;
   opacity: 0;
   transition: opacity 600ms cubic-bezier(0.16, 1, 0.3, 1);
 }

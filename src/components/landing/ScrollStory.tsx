@@ -23,18 +23,18 @@ const viewport = { once: true, amount: 0.25 } as const;
 const TENETS = [
   {
     number: "01",
-    title: "See the whole",
-    body: "What connects to what. What sits behind every change — before it ships, not after.",
+    title: "Nothing is buried.",
+    body: "Every connection is visible before you reach for it. No digging through a system that has outlived the people who wrote it.",
   },
   {
     number: "02",
-    title: "Keep what was learned",
-    body: "Real outcomes, not guesses. What broke, where, and what held — remembered for the next person.",
+    title: "Nothing is lost.",
+    body: "What broke, what held, and why — still there when the next person arrives. Understanding compounds instead of evaporating.",
   },
   {
     number: "03",
-    title: "Move as one",
-    body: "One living source of truth for engineers, leads and agents. No archaeology, no tribal memory.",
+    title: "Nothing is guessed.",
+    body: "Engineers and agents read the same evidence. The map is not a picture of the system. It is the system, made legible.",
   },
 ];
 
@@ -47,7 +47,7 @@ export function ScrollStory() {
   return (
     <>
       {/* Scroll one: what the system gives a team. */}
-      <section className="relative mx-auto max-w-6xl px-5 py-24 sm:px-6 sm:py-32">
+      <section className="scroll-story-section relative mx-auto max-w-6xl px-5 py-24 sm:px-6 sm:py-32">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
         <motion.div
           variants={reveal}
@@ -60,14 +60,13 @@ export function ScrollStory() {
             One system
           </p>
           <h2 className="font-display mt-5 text-[2.25rem] leading-[1.08] font-semibold tracking-[-0.04em] text-foreground sm:text-[3.4rem]">
-            Before you change a line,
+            What you build should never
             <br />
-            you already know what it touches.
+            become a mystery to you.
           </h2>
           <p className="text-muted-foreground mt-6 max-w-2xl text-[15px] leading-[1.75]">
-            Nykst holds one living model of your company&apos;s software — the code, the
-            connections, the decisions, the outcomes. Every change is read against the whole. Every
-            lesson stays for the next person who touches it.
+            Nykst keeps one living record of your company&apos;s software — what connects, what
+            changed, what it cost. Not another dashboard. A memory the whole company can read.
           </p>
         </motion.div>
 
@@ -98,12 +97,12 @@ export function ScrollStory() {
           viewport={viewport}
           className="font-display mt-16 text-2xl font-semibold tracking-[-0.02em] text-foreground/90 sm:text-3xl"
         >
-          Less archaeology. More building.
+          True clarity begins where imitation ends.
         </motion.p>
       </section>
 
       {/* Scroll two: Nykst inside the tools people already use. */}
-      <section className="relative mx-auto max-w-6xl px-5 py-24 sm:px-6 sm:py-32">
+      <section className="scroll-story-section relative mx-auto max-w-6xl px-5 py-24 sm:px-6 sm:py-32">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
         <motion.div
           variants={reveal}
@@ -116,12 +115,13 @@ export function ScrollStory() {
             In your tools
           </p>
           <h2 className="font-display mt-5 text-[2.25rem] leading-[1.08] font-semibold tracking-[-0.04em] text-foreground sm:text-[3.4rem]">
-            Nykst works where you work.
+            Every great agent wants
+            <br />
+            the same thing you do.
           </h2>
           <p className="text-muted-foreground mt-6 max-w-2xl text-[15px] leading-[1.75]">
-            One connection. Every agent reads the same living system. Nykst opens as a board beside
-            your work — answering from evidence instead of memory, never replacing the agent you
-            chose.
+            To know what the code actually does. Not guess. Not hope. Know. Nykst is that knowing —
+            beside the agent you already use, inside the work you already do.
           </p>
         </motion.div>
 
@@ -188,9 +188,9 @@ export function ScrollStory() {
           initial="hidden"
           whileInView="visible"
           viewport={viewport}
-          className="font-display mt-20 border-t border-white/10 pt-10 text-[1.8rem] leading-[1.2] font-semibold tracking-[-0.03em] text-foreground sm:text-[2.8rem]"
+          className="font-display mt-20 border-t border-white/10 pt-10 text-center text-[1.9rem] leading-[1.2] font-semibold tracking-[-0.03em] text-foreground sm:text-[3rem]"
         >
-          Before Nykst, you helped.
+          Before Nykst, you hoped.
           <br />
           <span className="text-muted-foreground/70">After Nykst, you know.</span>
         </motion.p>

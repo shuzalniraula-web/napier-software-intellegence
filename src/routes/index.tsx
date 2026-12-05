@@ -136,8 +136,8 @@ const LandingContent = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
         const rect = hero.getBoundingClientRect();
-        hero.style.setProperty("--mx", `${((event.clientX - rect.left) / rect.width) * 100}%`);
-        hero.style.setProperty("--my", `${((event.clientY - rect.top) / rect.height) * 100}%`);
+        hero.style.setProperty("--mx-px", `${event.clientX - rect.left}px`);
+        hero.style.setProperty("--my-px", `${event.clientY - rect.top}px`);
         hero.dataset["pointer"] = "on";
         frame = 0;
       });
