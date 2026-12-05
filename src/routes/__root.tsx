@@ -16,7 +16,6 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { PressPhysics } from "@/components/PressPhysics";
 import { NykstDock } from "@/components/NykstDock";
-import { RouteWipe } from "@/components/brand/RouteWipe";
 import { trackOnce } from "@/lib/analytics";
 
 function NotFoundComponent() {
@@ -152,9 +151,9 @@ function RootComponent() {
       <div key={location.pathname} className="animate-page-in">
         <Outlet />
       </div>
-      {/* Destinations open with a sweep, not a swap — the sheet covers the
-          route change so every workspace, the MCP guide and the graph arrive. */}
-      <RouteWipe />
+      {/* No sweep on navigation: the opening motion belongs to opening Nykst,
+          which the entrance animation already owns. Moving between pages just
+          needs a quiet 400ms fade so the destination still arrives softly. */}
       <PressPhysics />
       {showDock && <NykstDock />}
     </QueryClientProvider>

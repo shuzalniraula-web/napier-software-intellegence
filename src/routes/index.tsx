@@ -358,6 +358,25 @@ const LandingContent = () => {
   );
 };
 
+/** The display faces the wordmark needs, loaded before the intro starts.
+    document.fonts.ready alone is not enough: nothing has USED the display
+    face while the charcoal hold is up, so its load has not even begun and
+    the gate resolves too early. The wordmark then renders in the fallback
+    face and swaps mid-animation — the name visibly narrows and, because the
+    lockup is centered, the whole mark-plus-word lockup drifts sideways. */
+const loadIntroFonts = async () => {
+  try {
+    if (!document.fonts) return;
+    await Promise.all([
+      document.fonts.load('600 4rem "Satoshi"'),
+      document.fonts.load('600 4rem "Space Grotesk"'),
+    ]);
+    await document.fonts.ready;
+  } catch {
+    // Fonts are polish; the entrance plays either way.
+  }
+};
+
 /** Top-level Landing component — the brand entrance plays on every open of
     Nykst, then reveals the dashboard. Three phases: waiting for the display
     font (so the wordmark never swaps faces mid-animation), the intro itself,
@@ -390,10 +409,10 @@ function Landing() {
       }, INTRO_MS);
     };
 
-    // Start as soon as the display face is ready, but never stall a cold
-    // cache on it: 450ms grace, then go anyway.
+    // Start once the display faces are truly loaded, but never stall a cold
+    // cache on them: 450ms grace, then go anyway.
     const grace = window.setTimeout(beginIntro, 450);
-    document.fonts?.ready.then(beginIntro).catch(beginIntro);
+    void loadIntroFonts().then(beginIntro);
 
     return () => {
       cancelled = true;
