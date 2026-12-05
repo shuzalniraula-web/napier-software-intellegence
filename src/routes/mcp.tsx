@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, ChevronDown, GitBranch } from "lucide-react";
+import { ChevronDown, GitBranch } from "lucide-react";
 
 import { CodeBlock } from "@/components/mcp/CodeBlock";
 import { CopyLine } from "@/components/mcp/CopyLine";
@@ -119,19 +119,12 @@ function McpGuidePage() {
           >
             <TokenPanel token={token} onCreated={setToken} />
           </Step>
+        </div>
 
-          <Step
-            n={2}
-            title="Connect your agent"
-            hint="On the main dashboard, one click connects Nykst to the agent on your machine — Claude Code, Cursor, VS Code, Codex, OpenCode and the rest."
-          >
-            <Link
-              to="/"
-              className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold"
-            >
-              Open the dashboard to connect <ArrowRight className="size-3.5" />
-            </Link>
-          </Step>
+        <div className="mt-10 space-y-7">
+          <p className="text-muted-foreground text-[11px]">
+            One token, one guard on every pull request. About a minute.
+          </p>
         </div>
 
         <div className="mt-10 space-y-6">
