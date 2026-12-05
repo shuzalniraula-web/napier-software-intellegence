@@ -22,20 +22,31 @@ export function TypedCode({ code, onDone }: { code: string; onDone?: () => void 
       return;
     }
     let frame = 0;
+    let start = 0;
     let last = 0;
     let credit = 0;
     index.current = 0;
     setCount(0);
     doneRef.current = false;
 
+    // A terminal boots before it writes. The wait lets the tap and the
+    // panel's spring arrival register before the code starts landing.
+    const BOOT_BEAT = 340;
+    // Deliberately unhurried: each character is legible, punctuation and
+    // braces hold, and a new line pauses like a system thinking.
     const delayFor = (ch: string) => {
-      if (ch === "\n") return 46;
-      if (ch === "{" || ch === "}") return 28;
-      if (ch === "," || ch === ":") return 16;
-      return 8;
+      if (ch === "\n") return 95;
+      if (ch === "{" || ch === "}") return 52;
+      if (ch === "," || ch === ":") return 34;
+      return 16;
     };
 
     const step = (now: number) => {
+      if (!start) start = now;
+      if (now - start < BOOT_BEAT) {
+        frame = requestAnimationFrame(step);
+        return;
+      }
       const delta = last ? Math.min(now - last, 80) : 0;
       last = now;
       credit += delta;
