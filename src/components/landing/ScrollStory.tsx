@@ -66,7 +66,7 @@ export function ScrollStory() {
   return (
     <>
       {/* Scroll one: what the system gives a team. */}
-      <section className="scroll-story-section relative mx-auto max-w-6xl px-5 py-24 sm:px-6 sm:py-32">
+      <section className="scroll-story-section relative mx-auto max-w-6xl px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-32">
         <motion.div
           aria-hidden="true"
           style={{ y: washY }}
@@ -128,7 +128,7 @@ export function ScrollStory() {
       </section>
 
       {/* Scroll two: Nykst inside the tools people already use. */}
-      <section className="scroll-story-section relative mx-auto max-w-6xl px-5 py-24 sm:px-6 sm:py-32">
+      <section className="scroll-story-section relative mx-auto max-w-6xl px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-32">
         <motion.div
           aria-hidden="true"
           style={{ y: washY }}
