@@ -127,7 +127,9 @@
 
   html {
     color-scheme: dark;
-    scroll-behavior: smooth;
+    /* Native scrolling only. Forced smooth behaviour adds a delay between the
+       wheel and the movement — the page feels like it is turning a leaf. */
+    scroll-behavior: auto;
     scroll-padding-top: 5rem;
     -webkit-text-size-adjust: 100%;
   }
