@@ -23,7 +23,8 @@ export interface RawImport {
 }
 
 export interface RawDataCall {
-  method: "from" | "rpc" | "storage" | "prisma";
+  /** "table" and "model" are the polyglot ORM/SQL spellings of a data use. */
+  method: "from" | "rpc" | "storage" | "prisma" | "table" | "model";
   name: string;
   receiver: string;
   line: number;
@@ -125,8 +126,7 @@ export function parseSource(path: string, content: string): ParsedSource {
         if (ts.isNamespaceImport(bindings.namedBindings)) out.namespace = true;
         else
           for (const element of bindings.namedBindings.elements)
-            if (!element.isTypeOnly)
-              out.names.push((element.propertyName ?? element.name).text);
+            if (!element.isTypeOnly) out.names.push((element.propertyName ?? element.name).text);
       }
       return out;
     }

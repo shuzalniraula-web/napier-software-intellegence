@@ -294,6 +294,20 @@ function matchesPackage(pattern: string, pkg: string) {
  */
 const CROSS_ECOSYSTEM: Record<string, string> = {
   // databases and queues
+  // ORM spellings: a table touched through any of these belongs to the same
+  // database service, whatever language declared it.
+  sqlalchemy: "postgres",
+  alembic: "postgres",
+  django: "postgres",
+  gorm: "postgres",
+  diesel: "postgres",
+  jpa: "postgres",
+  entityframework: "postgres",
+  room: "postgres",
+  slick: "postgres",
+  activerecord: "postgres",
+  ecto: "postgres",
+  sql: "postgres",
   psycopg2: "postgres",
   psycopg: "postgres",
   "psycopg2-binary": "postgres",

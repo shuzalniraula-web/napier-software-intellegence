@@ -435,6 +435,16 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
         uses.push({ id: resource("model", call.name, "prisma").id, line: call.line });
         continue;
       }
+      // Any stack's ORM: SQLAlchemy, Django, GORM, JPA, Eloquent, EF, Ecto…
+      // The receiver names the owning service, the name is the table/model.
+      if (call.method === "table" || call.method === "model") {
+        const owner = serviceForPackage(call.receiver) ?? call.receiver ?? "postgres";
+        uses.push({
+          id: resource(call.method, call.name.toLowerCase(), owner).id,
+          line: call.line,
+        });
+        continue;
+      }
       if (NON_DB_RECEIVER.test(call.receiver) || /^[A-Z]\w*$/.test(call.receiver)) continue;
       const looksLikeClient = /supabase|client|admin|\bdb\b|\bsb\b/i.test(call.receiver);
       const known = resources.has(

@@ -199,6 +199,68 @@ describe("polyglot analysis", () => {
     expect(ids).toContain("redis");
   });
 
+  test("cross-file call graph works beyond TypeScript", async () => {
+    const py = await analyze({
+      paths: ["app/services/email.py", "app/main.py"],
+      contents: {
+        "app/services/email.py": `class Mailer:\n    def send(self, msg):\n        return msg\n`,
+        "app/main.py": `from services.email import Mailer\n\ndef run():\n    m = Mailer()\n    m.send("hi")\n`,
+      },
+    });
+    expect(py.symbolRelations.some((r) => r.kind === "calls")).toBe(true);
+    expect(py.symbolRelations.some((r) => r.kind === "method-of" && r.to.endsWith("#Mailer"))).toBe(
+      true,
+    );
+
+    const go = await analyze({
+      paths: ["go.mod", "internal/db/db.go", "cmd/main.go"],
+      contents: {
+        "go.mod": `module example.com/app\n\ngo 1.21\n`,
+        "internal/db/db.go": `package db\n\nfunc Open() error { return nil }\n`,
+        "cmd/main.go": `package main\n\nimport "example.com/app/internal/db"\n\nfunc main() {\n    db.Open()\n}\n`,
+      },
+    });
+    expect(
+      go.symbolRelations.some(
+        (r) => r.kind === "calls" && r.from.includes("main.go") && r.to.includes("db.go"),
+      ),
+    ).toBe(true);
+  });
+
+  test("ORM declarations become data resources in any stack", async () => {
+    const analysis = await analyze({
+      paths: ["models.py", "blog.py", "query.go", "Account.java"],
+      contents: {
+        "models.py": `from sqlalchemy import Column\n\nclass User(Base):\n    __tablename__ = "users"\n`,
+        "blog.py": `from django.db import models\n\nclass BlogPost(models.Model):\n    pass\n`,
+        "query.go": `package main\n\nfunc all() {\n    db.Query("SELECT * FROM orders")\n}\n`,
+        "Account.java": `package app;\n\n@javax.persistence.Table(name = "accounts")\npublic class Account {}\n`,
+      },
+    });
+    const ids = analysis.resources.map((r) => r.id);
+    expect(ids).toContain("table:users");
+    expect(ids).toContain("table:blog_post");
+    expect(ids).toContain("table:orders");
+    expect(ids).toContain("table:accounts");
+    expect(analysis.dataFlows.some((f) => f.destination.includes("users"))).toBe(true);
+  });
+
+  test("strings, docstrings and comments cannot invent symbols or calls", async () => {
+    const analysis = await analyze({
+      paths: ["app.py"],
+      contents: {
+        "app.py": `# def ghost():\n#     ghost()\nmessage = "notacall() and def phantom(): pass"\n"""\ndef docstring_ghost():\n    pass\n"""\ndef real():\n    return helper()\n`,
+      },
+    });
+    const app = analysis.files[0]!;
+    expect(app.functions).not.toContain("ghost");
+    expect(app.functions).not.toContain("phantom");
+    expect(app.functions).not.toContain("docstring_ghost");
+    expect(app.functions).toContain("real");
+    expect(app.symbols.find((s) => s.name === "real")?.calls).toContain("helper");
+    expect(app.symbols.some((s) => s.calls.includes("notacall"))).toBe(false);
+  });
+
   test("typescript keeps the compiler AST path", async () => {
     const analysis = await analyze({
       paths: ["src/app.ts", "src/lib/math.ts"],

@@ -13,6 +13,7 @@
 
 import { profileForPath, type LanguageId, type LanguageProfile } from "./languages";
 import type { ParsedSource, RawDataCall, RawImport, RawSymbol } from "./parse-core";
+import { bodyLines, callsInBody, scanSource, type ScannedSource } from "./scan";
 
 const URL_PATTERN = /https?:\/\/([a-z0-9.-]+\.[a-z]{2,})(?=[/:?#]|$)/gi;
 /** Env var names in practice are SCREAMING_SNAKE; this keeps assignments,
@@ -256,66 +257,19 @@ const SYMBOL_RULES: Partial<Record<LanguageId, SymbolRules>> = {
 
 type StrippedLine = { text: string; line: number };
 
-/** Removes comments per language family. Block-comment languages track state
- *  across lines; hash languages stop at the first # (ignoring the rare "#"
- *  inside a string, an accepted imprecision documented in the limitations). */
-function stripComments(lines: string[], comment: LanguageProfile["comment"]): StrippedLine[] {
-  const out: StrippedLine[] = [];
-  let blockOpen: string | null = null;
-  for (let index = 0; index < lines.length; index += 1) {
-    const raw = lines[index] ?? "";
-    let text = raw;
-    if (blockOpen) {
-      const close = raw.indexOf(blockOpen);
-      if (close === -1) {
-        out.push({ text: "", line: index + 1 });
-        continue;
-      }
-      text = raw.slice(close + blockOpen.length);
-      blockOpen = null;
-    }
-    switch (comment) {
-      case "hash": {
-        const cut = text.indexOf("#");
-        if (cut !== -1) text = text.slice(0, cut);
-        break;
-      }
-      case "dash": {
-        const cut = text.indexOf("--");
-        if (cut !== -1) text = text.slice(0, cut);
-        break;
-      }
-      case "lisp": {
-        const cut = text.indexOf(";");
-        if (cut !== -1) text = text.slice(0, cut);
-        break;
-      }
-      case "slash": {
-        const lineCut = text.indexOf("//");
-        if (lineCut !== -1) text = text.slice(0, lineCut);
-        const block = text.indexOf("/*");
-        if (block !== -1) {
-          const close = text.indexOf("*/", block + 2);
-          if (close === -1) {
-            text = text.slice(0, block);
-            blockOpen = "*/";
-          } else {
-            text = text.slice(0, block) + text.slice(close + 2);
-          }
-        }
-        break;
-      }
-      case "html": {
-        const cut = text.indexOf("<!--");
-        if (cut !== -1) text = "";
-        break;
-      }
-      default:
-        break;
-    }
-    out.push({ text, line: index + 1 });
-  }
-  return out;
+/** How a language marks the end of a declaration body. */
+function bodyKind(id: LanguageId): "brace" | "indent" | "end-keyword" {
+  if (id === "python" || id === "haskell") return "indent";
+  if (
+    id === "ruby" ||
+    id === "elixir" ||
+    id === "lua" ||
+    id === "shell" ||
+    id === "perl" ||
+    id === "r"
+  )
+    return "end-keyword";
+  return "brace";
 }
 
 /** Go's parenthesised import block needs state, so it is scanned directly. */
@@ -429,29 +383,71 @@ function extractImports(profile: LanguageProfile, stripped: StrippedLine[]): Raw
   return imports;
 }
 
-function extractSymbols(profile: LanguageProfile, stripped: StrippedLine[]) {
+function extractSymbols(
+  profile: LanguageProfile,
+  stripped: StrippedLine[],
+  scanned: ScannedSource,
+) {
   const functions: string[] = [];
   const classes: string[] = [];
   const symbols: RawSymbol[] = [];
+  const byName = new Map<string, RawSymbol>();
   const rules = SYMBOL_RULES[profile.id];
-  if (rules) {
-    for (const { text, line } of stripped) {
-      for (const pattern of rules.functions) {
-        const match = pattern.exec(text);
-        if (match?.[1] && !functions.includes(match[1])) {
-          functions.push(match[1]);
-          symbols.push({ name: match[1], kind: "function", line, calls: [] });
-        }
-        break;
+  if (!rules) return { functions, classes, symbols };
+
+  const kind = bodyKind(profile.id);
+  // Classes first: a function declared inside one is a method, and the engine
+  // turns `Class.method` into a method-of relation for free.
+  const classRanges: { name: string; from: number; to: number }[] = [];
+  for (let index = 0; index < stripped.length; index += 1) {
+    for (const pattern of rules.classes) {
+      const match = pattern.exec(stripped[index]!.text);
+      if (match?.[1] && !classes.includes(match[1])) {
+        const name = match[1];
+        classes.push(name);
+        const body = bodyLines(scanned.callSafe, index, kind);
+        classRanges.push({ name, from: index, to: index + body.length });
+        const symbol: RawSymbol = { name, kind: "class", line: index + 1, calls: [] };
+        symbols.push(symbol);
+        byName.set(name, symbol);
       }
-      for (const pattern of rules.classes) {
-        const match = pattern.exec(text);
-        if (match?.[1] && !classes.includes(match[1])) {
-          classes.push(match[1]);
-          symbols.push({ name: match[1], kind: "class", line, calls: [] });
-        }
-        break;
-      }
+      break;
+    }
+  }
+
+  const add = (name: string, symbolKind: RawSymbol["kind"], line: number, calls: string[]) => {
+    const existing = byName.get(name);
+    if (existing) {
+      existing.calls = [...new Set([...existing.calls, ...calls])];
+      return;
+    }
+    const symbol: RawSymbol = { name, kind: symbolKind, line, calls };
+    symbols.push(symbol);
+    byName.set(name, symbol);
+    if (symbolKind === "function") functions.push(name);
+  };
+
+  for (let index = 0; index < stripped.length; index += 1) {
+    const text = stripped[index]!.text;
+    for (const pattern of rules.functions) {
+      const match = pattern.exec(text);
+      if (!match?.[1]) break;
+      const name = match[1];
+      const body = bodyLines(scanned.callSafe, index, kind);
+      // Bare callees plus qualified `Receiver.method` names, so a call to
+      // `user.find()` can resolve to either `find` or `User.find` elsewhere.
+      const calls = callsInBody(body);
+      for (const line of body)
+        for (const qualified of line.matchAll(/\b([A-Za-z_]\w*)\s*\.\s*([A-Za-z_]\w*)\s*\(/g))
+          calls.push(`${qualified[1]}.${qualified[2]}`);
+
+      const enclosing = classRanges.find((range) => index > range.from && index < range.to);
+      // Go's `func (r *T) Name` names the receiver T; Kotlin/Java methods live
+      // in a class; Python methods are indented inside one.
+      const receiver = /\((?:\w+\s+)?\*?(\w+)\)\s*\w+\s*\(/.exec(text)?.[1] ?? enclosing?.name;
+      if (receiver && receiver !== name) add(`${receiver}.${name}`, "method", index + 1, calls);
+      add(name, "function", index + 1, calls);
+      break;
     }
   }
   return { functions, classes, symbols };
@@ -482,6 +478,128 @@ function extractEnvVars(
   // function honest about where names actually come from.
   void content;
   return found;
+}
+
+interface DataRule {
+  pattern: RegExp;
+  /** Which capture group is the table/model name. */
+  group: number;
+  /** Service spelling in the catalog; also becomes the resource owner. */
+  receiver: string;
+  kind: "table" | "model";
+  /** Django/Rails/Slick style: the class name is the model, table is snake. */
+  snake?: boolean;
+}
+
+/** Table and model declarations across the ecosystems' ORMs. A raw SQL
+ *  pattern is applied to every language afterwards. */
+const DATA_RULES: Partial<Record<LanguageId, DataRule[]>> = {
+  python: [
+    {
+      pattern: /__tablename__\s*=\s*["'](\w+)["']/,
+      group: 1,
+      receiver: "sqlalchemy",
+      kind: "table",
+    },
+    { pattern: /op\.create_table\(["'](\w+)["']/, group: 1, receiver: "alembic", kind: "table" },
+    {
+      pattern: /class\s+(\w+)\s*\(\s*models\.Model\s*\)/,
+      group: 1,
+      receiver: "django",
+      kind: "table",
+      snake: true,
+    },
+  ],
+  go: [
+    { pattern: /\.Table\(["'](\w+)["']\)/, group: 1, receiver: "gorm", kind: "table" },
+    { pattern: /return\s+["'](\w+)["']\s*\n?\s*\}/, group: 1, receiver: "gorm", kind: "table" },
+  ],
+  java: [
+    {
+      pattern: /@(?:[\w.]+\.)?Table\s*\(\s*name\s*=\s*["'](\w+)["']/,
+      group: 1,
+      receiver: "jpa",
+      kind: "table",
+    },
+  ],
+  kotlin: [
+    {
+      pattern: /@Entity\s*\(\s*tableName\s*=\s*["'](\w+)["']/,
+      group: 1,
+      receiver: "room",
+      kind: "table",
+    },
+    {
+      pattern: /@(?:[\w.]+\.)?Table\s*\(\s*name\s*=\s*["'](\w+)["']/,
+      group: 1,
+      receiver: "jpa",
+      kind: "table",
+    },
+  ],
+  csharp: [
+    { pattern: /\.ToTable\(["'](\w+)["']\)/, group: 1, receiver: "entityframework", kind: "table" },
+  ],
+  ruby: [
+    { pattern: /create_table\s+:?["']?(\w+)/, group: 1, receiver: "activerecord", kind: "table" },
+    {
+      pattern: /self\.table_name\s*=\s*["'](\w+)["']/,
+      group: 1,
+      receiver: "activerecord",
+      kind: "table",
+    },
+  ],
+  php: [
+    {
+      pattern: /protected\s+\$table\s*=\s*["'](\w+)["']/,
+      group: 1,
+      receiver: "eloquent",
+      kind: "table",
+    },
+    { pattern: /Schema::create\(["'](\w+)["']/, group: 1, receiver: "eloquent", kind: "table" },
+  ],
+  scala: [
+    { pattern: /TableQuery\[(\w+)\]/, group: 1, receiver: "slick", kind: "table", snake: true },
+  ],
+  rust: [
+    { pattern: /table!\s*\{\s*(\w+)/, group: 1, receiver: "diesel", kind: "table" },
+    { pattern: /table_name\s*=\s*(\w+)/, group: 1, receiver: "diesel", kind: "table" },
+  ],
+  elixir: [{ pattern: /schema\s+["'](\w+)["']\s+do/, group: 1, receiver: "ecto", kind: "table" }],
+};
+
+/** SQL written in any language: FROM / JOIN / INTO / UPDATE <table>. */
+const RAW_SQL = /\b(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+["'`]?([a-z_]\w*)/g;
+
+function snakeCase(name: string) {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/([A-Z])([A-Z][a-z])/g, "$1_$2")
+    .toLowerCase();
+}
+
+function extractDataCalls(profile: LanguageProfile, stripped: StrippedLine[]): RawDataCall[] {
+  const out: RawDataCall[] = [];
+  const seen = new Set<string>();
+  const add = (name: string, receiver: string, kind: "table" | "model", line: number) => {
+    const key = `${kind}:${name.toLowerCase()}:${receiver}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ method: kind, name, receiver, line });
+  };
+  for (const { text, line } of stripped) {
+    for (const rule of DATA_RULES[profile.id] ?? []) {
+      const match = rule.pattern.exec(text);
+      if (!match?.[rule.group]) continue;
+      add(
+        rule.snake ? snakeCase(match[rule.group]!) : match[rule.group]!,
+        rule.receiver,
+        rule.kind,
+        line,
+      );
+    }
+    for (const match of text.matchAll(RAW_SQL)) if (match[1]) add(match[1], "sql", "table", line);
+  }
+  return out;
 }
 
 function extractUrls(stripped: StrippedLine[]): { host: string; line: number }[] {
@@ -528,20 +646,36 @@ function cFunctionDefinitions(stripped: StrippedLine[]): { name: string; line: n
 export function parseGeneric(path: string, content: string): ParsedSource {
   const profile = profileForPath(path);
   const lines = content.split("\n");
-  const stripped = stripComments(lines, profile.comment);
+  const scanned = scanSource(content, profile.comment);
+  const stripped = scanned.code.map((text, index) => ({ text, line: index + 1 }));
+  // Declarations are searched in the call-safe view: a triple-quoted docstring
+  // or any other string literal cannot smuggle in a `def` or `class`.
+  const safeLines = scanned.callSafe.map((text, index) => ({ text, line: index + 1 }));
 
   const imports = extractImports(profile, stripped);
-  const { functions, classes, symbols } = extractSymbols(profile, stripped);
+  const { functions, classes, symbols } = extractSymbols(profile, safeLines, scanned);
   if (profile.id === "c" || profile.id === "cpp" || profile.id === "objc") {
-    for (const found of cFunctionDefinitions(stripped)) {
+    for (const found of cFunctionDefinitions(safeLines)) {
       if (functions.includes(found.name)) continue;
       functions.push(found.name);
-      symbols.push({ name: found.name, kind: "function", line: found.line, calls: [] });
+      const body = bodyLines(scanned.callSafe, found.line - 1, "brace");
+      symbols.push({
+        name: found.name,
+        kind: "function",
+        line: found.line,
+        calls: callsInBody(body),
+      });
     }
   }
 
   const exportKinds: Record<string, "value" | "type"> = {};
   for (const name of [...functions, ...classes]) exportKinds[name] = "value";
+  // Interfaces and type aliases are type-only exports in the languages that
+  // have them — the guard must not treat them as runtime dependents.
+  for (const { text } of stripped) {
+    const typeName = /\b(?:interface|type)\s+(\w+)\s*(?:\{|=)/.exec(text)?.[1];
+    if (typeName) exportKinds[typeName] = "type";
+  }
 
   return {
     imports,
@@ -551,7 +685,7 @@ export function parseGeneric(path: string, content: string): ParsedSource {
     classes,
     envVars: extractEnvVars(profile, stripped, content),
     urls: extractUrls(stripped),
-    dataCalls: [] as RawDataCall[],
+    dataCalls: extractDataCalls(profile, stripped),
     symbols,
     loc: lines.filter((line) => line.trim()).length,
   };
