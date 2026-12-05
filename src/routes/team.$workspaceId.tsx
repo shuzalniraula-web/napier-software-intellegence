@@ -590,63 +590,15 @@ function TeamWorkspaceDashboardPage() {
                   </div>
                 </div>
                 {sharedMode && sharedDetail && (
-                  <>
-                    <div className="border-border flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-surface/60 px-3 py-2">
-                      <span className="flex items-center gap-2 text-xs font-medium">
-                        <GitBranch className="text-primary size-3.5" /> {sharedDetail.repository}
-                      </span>
-                      <span className="text-muted-foreground text-[10px]">
-                        shared by @{sharedDetail.owner} · {sharedDetail.collaborators.length}{" "}
-                        collaborator(s)
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {sharedDetail.collaborators.map((collaborator) => (
-                        <div
-                          key={collaborator.github_user_id}
-                          className="border-border bg-surface flex items-center gap-2 rounded-full border px-2 py-1"
-                        >
-                          <span className="bg-primary/10 text-primary grid size-6 place-items-center rounded-full text-[9px] font-semibold">
-                            {collaborator.github_login.slice(0, 2).toUpperCase()}
-                          </span>
-                          <span className="text-[11px]">@{collaborator.github_login}</span>
-                          <span className="text-muted-foreground text-[9px] capitalize">
-                            {collaborator.role.replace(/_/g, " ")}
-                            {collaborator.technical_lead ? " · tech lead" : ""}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Link
-                        to="/graph"
-                        className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold"
-                      >
-                        <GitBranch className="size-3.5" /> Open the graph
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => setTab("cowork")}
-                        className="border-border bg-surface hover:bg-surface-2 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium"
-                      >
-                        <UsersRound className="size-3.5" /> Ask the agents
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTab("coding")}
-                        className="border-border bg-surface hover:bg-surface-2 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium"
-                      >
-                        <Code2 className="size-3.5" /> Virtual Coding
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTab("issues")}
-                        className="border-border bg-surface hover:bg-surface-2 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium"
-                      >
-                        <GitPullRequest className="size-3.5" /> Issues
-                      </button>
-                    </div>
-                  </>
+                  <div className="border-border text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-surface/60 px-3 py-2 text-[11px]">
+                    <span className="text-foreground flex items-center gap-2 text-xs font-medium">
+                      <GitBranch className="text-primary size-3.5" /> {sharedDetail.repository}
+                    </span>
+                    <span>
+                      shared by @{sharedDetail.owner} · {sharedDetail.collaborators.length}{" "}
+                      collaborator(s)
+                    </span>
+                  </div>
                 )}
               </section>
             )}
