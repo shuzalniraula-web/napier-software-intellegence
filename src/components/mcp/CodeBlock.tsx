@@ -25,24 +25,70 @@ const KIND: Record<NonNullable<Props["language"]>, { label: string; tone: string
   },
 };
 
-export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
-  const [copied, setCopied] = useState(false);
+/** Clipboard API needs a secure context and permission. Browsers without it
+ *  fall back to selecting a hidden textarea; if even that is blocked the user
+ *  sees the real error and the code is selected for Ctrl+C instead of being
+ *  left with a button that does nothing. */
+export async function writeClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to the selection fallback below.
+  }
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.top = "-1000px";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export function CopyButton({
+  text,
+  label = "Copy",
+  className = "",
+}: {
+  text: string;
+  label?: string;
+  className?: string;
+}) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+
+  const copy = async () => {
+    const ok = await writeClipboard(text);
+    setState(ok ? "copied" : "failed");
+    window.setTimeout(() => setState("idle"), 2200);
+  };
+
   return (
     <button
       type="button"
-      onClick={() => {
-        void navigator.clipboard
-          .writeText(text)
-          .then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1600);
-          })
-          .catch(() => undefined);
-      }}
-      className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium transition-colors"
+      onClick={() => void copy()}
+      title={
+        state === "failed" ? "Select the code and press Ctrl/Cmd+C" : `Copy ${label.toLowerCase()}`
+      }
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+        state === "copied"
+          ? "border-primary/50 bg-primary/10 text-primary"
+          : state === "failed"
+            ? "border-amber-500/50 bg-amber-500/10 text-amber-300"
+            : "border-white/10 text-muted-foreground hover:border-primary/40 hover:text-foreground"
+      } ${className}`}
     >
-      {copied ? <Check className="text-primary size-3.5" /> : <Copy className="size-3.5" />}
-      {copied ? "Copied" : label}
+      {state === "copied" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+      {state === "copied" ? "Copied" : state === "failed" ? "Select + copy" : label}
     </button>
   );
 }
@@ -58,7 +104,11 @@ export function CodeBlock({ title, code, note, language }: Props) {
         </span>
         <CopyButton text={code} />
       </figcaption>
-      <pre className="overflow-x-auto pt-2 font-mono text-[12px] leading-relaxed whitespace-pre">
+      <pre
+        className="overflow-x-auto pt-2 font-mono text-[12px] leading-relaxed whitespace-pre"
+        title="Click to copy"
+        onClick={() => void writeClipboard(code)}
+      >
         <code>{code}</code>
       </pre>
       {note && <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">{note}</p>}

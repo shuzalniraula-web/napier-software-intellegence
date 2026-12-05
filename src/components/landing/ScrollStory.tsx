@@ -6,6 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { GUIDES, PRODUCTION_ORIGIN, TOKEN_PLACEHOLDER } from "@/lib/mcp-guides";
 import { bouncyOverlay, SPRING_SHEET, tactile } from "@/lib/motion";
 import { CodeBlock } from "@/components/mcp/CodeBlock";
+import { OneClickConnect } from "@/components/landing/OneClickConnect";
 
 /**
  * The landing page's two scrolls. Nothing here is a feature list: each scroll
@@ -168,6 +169,7 @@ export function ScrollStory() {
                 code={snippet.code(context)}
                 language={snippet.language}
               />
+              <OneClickConnect guide={guide} context={context} />
               <div className="mt-3 flex items-center gap-4 text-[11px]">
                 <Link
                   to="/mcp"
