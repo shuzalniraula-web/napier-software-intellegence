@@ -275,6 +275,75 @@ describe("polyglot analysis", () => {
     expect(app.symbols.some((s) => s.calls.includes("notacall"))).toBe(false);
   });
 
+  test("type hierarchies become extends and implements relations", async () => {
+    const analysis = await analyze({
+      paths: ["models.py", "service.java", "shape.rs", "widget.cs", "server.go", "app.ts"],
+      contents: {
+        "models.py": `class Base:\n    pass\n\nclass User(Base):\n    pass\n`,
+        "service.java": `class Base {}\ninterface Service {}\n\nclass UserService extends Base implements Service {\n    public void run() {}\n}\n`,
+        "shape.rs": `trait Draw {}\n\nstruct Circle;\n\nimpl Draw for Circle {}\n`,
+        "widget.cs": `class Base {}\ninterface IThing {}\n\nclass Widget : Base, IThing {}\n`,
+        "server.go": `type Base struct{}\n\ntype Server struct {\n    Base\n}\n`,
+        "app.ts": `class Base {}\n\nclass Child extends Base {}\n`,
+      },
+    });
+    const rels = analysis.symbolRelations.filter(
+      (r) => r.kind === "extends" || r.kind === "implements",
+    );
+    expect(
+      rels.some(
+        (r) =>
+          r.from.endsWith("models.py#User") &&
+          r.to.endsWith("models.py#Base") &&
+          r.kind === "extends",
+      ),
+    ).toBe(true);
+    expect(
+      rels.some(
+        (r) =>
+          r.from.includes("service.java#UserService") &&
+          r.to.includes("service.java#Service") &&
+          r.kind === "implements",
+      ),
+    ).toBe(true);
+    expect(
+      rels.some(
+        (r) =>
+          r.from.endsWith("shape.rs#Circle") &&
+          r.to.endsWith("shape.rs#Draw") &&
+          r.kind === "implements",
+      ),
+    ).toBe(true);
+    expect(rels.some((r) => r.from.includes("widget.cs#Widget") && r.kind === "extends")).toBe(
+      true,
+    );
+    expect(
+      rels.some((r) => r.from.endsWith("server.go#Server") && r.to.endsWith("server.go#Base")),
+    ).toBe(true);
+    expect(rels.some((r) => r.from.includes("app.ts#Child") && r.kind === "extends")).toBe(true);
+    expect(rels.some((r) => r.from === r.to)).toBe(false);
+  });
+
+  test("a client call connects to the route serving it across languages", async () => {
+    const analysis = await analyze({
+      paths: ["web/api.ts", "api/main.go", "web/one.ts", "api/two.go"],
+      contents: {
+        "web/api.ts": `export async function loadUsers() {\n  return fetch("/api/users").then((r) => r.json());\n}\n`,
+        "api/main.go": `package main\n\nfunc getUsers() {}\n\nfunc main() {\n    r := mux.NewRouter()\n    r.GET("/api/users", getUsers)\n}\n`,
+        "web/one.ts": `export function one() {\n  return fetch("/api/users/42");\n}\n`,
+        "api/two.go": `package main\n\nfunc getUser() {}\n\nfunc main() {\n    r.GET("/api/users/{id}", getUser)\n}\n`,
+      },
+    });
+    const http = analysis.symbolRelations.filter((r) => r.kind === "http");
+    expect(
+      http.some((r) => r.from.startsWith("web/api.ts") && r.to.startsWith("api/main.go")),
+    ).toBe(true);
+    expect(http.some((r) => r.from.startsWith("web/one.ts") && r.to.startsWith("api/two.go"))).toBe(
+      true,
+    );
+    expect(http.some((r) => r.from.startsWith("api/"))).toBe(false);
+  });
+
   test("typescript keeps the compiler AST path", async () => {
     const analysis = await analyze({
       paths: ["src/app.ts", "src/lib/math.ts"],

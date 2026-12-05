@@ -59,7 +59,9 @@ export interface AnalyzedSymbol {
 export interface SymbolRelation {
   from: string;
   to: string;
-  kind: "calls" | "method-of";
+  /** extends/implements are type-hierarchy edges; http connects a client call
+   *  to the route that serves it, possibly in another language entirely. */
+  kind: "calls" | "method-of" | "extends" | "implements" | "http";
 }
 
 export interface DataFlowStep {

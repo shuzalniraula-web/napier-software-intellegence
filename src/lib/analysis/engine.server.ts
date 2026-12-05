@@ -6,6 +6,7 @@ import {
   serviceForPackage,
 } from "./catalog";
 import { isJsTsPath, languageOfPath } from "./languages";
+import { scanRelationships, type RelationshipScan, type RouteDef } from "./relationships";
 import { loadParser, parseJsonc, parseSource, type ParsedSource } from "./parse";
 import {
   dirname,
@@ -502,6 +503,45 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
         if (target) symbolRelations.push({ from: symbol.id, to: target, kind: "method-of" });
       }
     }
+
+  // Type hierarchies: `class User(Base)`, `implements`, Rust traits, Go
+  // embedding. Both ends resolve through the importing file's own graph.
+  const relationshipScans = new Map<string, RelationshipScan>();
+  for (const path of sourcePaths) {
+    const text = contents.get(path);
+    if (text) relationshipScans.set(path, scanRelationships(path, text, languageOf(path)));
+  }
+  for (const [path, scan] of relationshipScans)
+    for (const ref of scan.hierarchy) {
+      const from = resolveCall(path, ref.name);
+      const to = resolveCall(path, ref.base);
+      if (from && to) symbolRelations.push({ from, to, kind: ref.kind });
+    }
+
+  // Cross-language boundaries: a client call to /api/users and the route
+  // serving it become one edge, even in different files and different stacks.
+  const routesByKey = new Map<string, { path: string; route: RouteDef }[]>();
+  for (const [path, scan] of relationshipScans)
+    for (const route of scan.routes) {
+      const key = `${route.method}:${route.path}`;
+      routesByKey.set(key, [...(routesByKey.get(key) ?? []), { path, route }]);
+    }
+  for (const [path, scan] of relationshipScans) {
+    const file = byPath.get(path);
+    for (const call of scan.httpCalls) {
+      const matches = routesByKey.get(`${call.method}:${call.path}`) ?? [];
+      if (!matches.length) continue;
+      const containing = file?.symbols
+        .filter((symbol) => symbol.line <= call.line)
+        .sort((a, b) => b.line - a.line)[0];
+      const from = containing?.id ?? `${path}#module`;
+      for (const { path: routePath, route } of matches) {
+        const handler = route.handler ? resolveCall(routePath, route.handler) : undefined;
+        const to = handler ?? `${routePath}#route:${route.method} ${route.path}`;
+        symbolRelations.push({ from, to, kind: "http" });
+      }
+    }
+  }
   const dataFlows: DataFlowStep[] = [];
   for (const file of files)
     for (const use of file.resources) {

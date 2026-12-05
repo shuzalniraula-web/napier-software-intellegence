@@ -526,8 +526,12 @@ export function ArchitecturePanel({
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
   const firstFile = analysis.files[0]?.path;
   const firstImportFile = analysis.files.find((file) => file.imports.length > 0)?.path;
-  const firstPackageFile = analysis.files.find((file) => file.imports.some((item) => item.kind === "external"))?.path;
-  const firstUnresolvedFile = analysis.files.find((file) => file.imports.some((item) => item.kind === "unresolved"))?.path;
+  const firstPackageFile = analysis.files.find((file) =>
+    file.imports.some((item) => item.kind === "external"),
+  )?.path;
+  const firstUnresolvedFile = analysis.files.find((file) =>
+    file.imports.some((item) => item.kind === "unresolved"),
+  )?.path;
   const firstCycleFile = analysis.cycles[0]?.[0];
   const symbols = analysis.files.flatMap((file) =>
     file.symbols.map((symbol) => ({ ...symbol, path: file.path })),
@@ -542,6 +546,16 @@ export function ArchitecturePanel({
   const callees = symbol
     ? analysis.symbolRelations.filter(
         (relation) => relation.from === symbol.id && relation.kind === "calls",
+      )
+    : [];
+  // Type hierarchy and cross-language HTTP boundaries, shown with the symbol.
+  const structure = symbol
+    ? analysis.symbolRelations.filter(
+        (relation) =>
+          (relation.from === symbol.id || relation.to === symbol.id) &&
+          (relation.kind === "extends" ||
+            relation.kind === "implements" ||
+            relation.kind === "http"),
       )
     : [];
 
@@ -559,18 +573,19 @@ export function ArchitecturePanel({
             ["Cycles", String(analysis.cycles.length), firstCycleFile],
             ["Workspaces", String(analysis.packages.length), firstFile],
           ].map(([label, value, target]) => (
-          <button
-            key={label}
-            type="button"
-            disabled={!target}
-            onClick={() => target && onNavigate?.(target)}
-            title={target ? `Open evidence in ${target}` : "No source evidence available"}
-            className="rounded-lg border border-transparent p-2 text-left transition hover:border-primary/40 hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {label}{" "}
-            <strong className="block text-primary">{value}</strong>
-            <span className="mt-1 block text-[9px] font-sans text-muted-foreground">{target ? "Open evidence →" : "No source path"}</span>
-          </button>
+            <button
+              key={label}
+              type="button"
+              disabled={!target}
+              onClick={() => target && onNavigate?.(target)}
+              title={target ? `Open evidence in ${target}` : "No source evidence available"}
+              className="rounded-lg border border-transparent p-2 text-left transition hover:border-primary/40 hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {label} <strong className="block text-primary">{value}</strong>
+              <span className="mt-1 block text-[9px] font-sans text-muted-foreground">
+                {target ? "Open evidence →" : "No source path"}
+              </span>
+            </button>
           ))}
         </div>
       </Card>
@@ -651,6 +666,39 @@ export function ArchitecturePanel({
                 <Empty>No analyzed callees found.</Empty>
               )}
             </div>
+            {structure.length > 0 && (
+              <div className="border-border col-span-full border-t pt-3">
+                <p className="text-muted-foreground mb-1.5">Structure &amp; routes</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {structure.map((relation, index) => {
+                    const otherId = relation.from === symbol.id ? relation.to : relation.from;
+                    const other = symbolById.get(otherId);
+                    const label =
+                      relation.kind === "extends"
+                        ? "extends"
+                        : relation.kind === "implements"
+                          ? "implements"
+                          : relation.from === symbol.id
+                            ? "calls route"
+                            : "served by";
+                    return (
+                      <button
+                        key={`${relation.kind}-${otherId}-${index}`}
+                        onClick={() => {
+                          if (other) {
+                            setSelectedSymbol(other.id);
+                            onNavigate?.(other.path);
+                          } else onNavigate?.(otherId.split("#")[0] ?? "");
+                        }}
+                        className="border-border hover:border-primary/40 rounded-full border px-2 py-1 font-mono text-[10px] transition-colors"
+                      >
+                        {label} · {other?.name ?? otherId}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </Card>
