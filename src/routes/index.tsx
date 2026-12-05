@@ -419,20 +419,22 @@ function Landing() {
     takes over. Charcoal ground, ambient light, film grain — the same Nykst. */
 const INTRO_MS = 5000;
 
-/** Each glyph of the wordmark lands with spring weight. */
+/** Each glyph of the wordmark drifts up and locks — the long expo-out glide
+    Apple uses, not a snappy spring. The wordmark is the last thing to arrive,
+    so it gets the slowest, most deliberate motion in the sequence. */
 const letterVariant = {
-  hidden: { opacity: 0, y: 18, filter: "blur(6px)" },
+  hidden: { opacity: 0, y: 30, filter: "blur(10px)" },
   show: {
     opacity: 1,
     y: 0,
     filter: "blur(0px)",
-    transition: { type: "spring" as const, stiffness: 320, damping: 22 },
+    transition: { duration: 0.95, ease: [0.16, 1, 0.3, 1] },
   },
 };
 
 const wordmarkParent = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.12, delayChildren: 2.9 } },
+  show: { transition: { staggerChildren: 0.18, delayChildren: 2.3 } },
 };
 
 const IntroAnimation = () => {
@@ -518,16 +520,17 @@ const IntroAnimation = () => {
         }}
       />
 
-      {/* The lockup itself lifts and fades at the very end, handing the eye
-          to the dashboard as the intro unmounts — a fade, never a cut. It
-          holds still from 42% to 88% so the finished logo can be absorbed. */}
+      {/* The lockup itself holds completely still from 1.4s to 4.5s — the wordmark
+          arrives slowly and then just stays, the way an Apple product shot
+          rests before the page moves on. A gentle 8px lift and fade hand the
+          eye to the dashboard at the end: a fade, never a cut. */}
       <motion.div
         className="relative flex flex-col items-center"
         initial={{ y: 26, opacity: 0 }}
-        animate={{ y: [26, 0, 0, -14], opacity: [0, 1, 1, 0] }}
+        animate={{ y: [26, 0, 0, -8], opacity: [0, 1, 1, 0] }}
         transition={{
           duration: 5,
-          times: [0, 0.3, 0.86, 1],
+          times: [0, 0.28, 0.9, 1],
           ease: [0.16, 1, 0.3, 1],
         }}
       >
