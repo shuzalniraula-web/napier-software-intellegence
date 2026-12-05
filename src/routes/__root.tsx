@@ -9,13 +9,14 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { MotionConfig } from "motion/react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { PressPhysics } from "@/components/PressPhysics";
 import { NykstDock } from "@/components/NykstDock";
+import { markNavigated } from "@/lib/entrance";
 import { trackOnce } from "@/lib/analytics";
 
 function NotFoundComponent() {
@@ -132,6 +133,18 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const location = useLocation();
+
+  // The first route this page load renders is the visitor arriving. Every
+  // later route is them moving around, which the entrance must never replay
+  // for — see src/lib/entrance.ts.
+  const firstRoute = useRef(true);
+  useEffect(() => {
+    if (firstRoute.current) {
+      firstRoute.current = false;
+      return;
+    }
+    markNavigated();
+  }, [location.pathname]);
 
   // Features belongs to the main dashboard and nowhere else. The graph carries
   // its own value in the page itself (a dock would cover the map), and the team

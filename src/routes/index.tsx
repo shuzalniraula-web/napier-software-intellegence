@@ -6,6 +6,7 @@ import { ProviderPicker } from "@/components/landing/ProviderPicker";
 import { ApiSettingsButton } from "@/components/graph/ApiSettings";
 
 import { cn } from "@/lib/utils";
+import { hasNavigatedThisPageLoad } from "@/lib/entrance";
 import { githubConnectedLocally, rememberGithubConnected } from "@/lib/github-connection";
 import { ArrowRight, Menu, X } from "lucide-react";
 
@@ -392,6 +393,14 @@ function Landing() {
       return;
     }
 
+    // Arriving by navigation (back button, the Nykst link, a deep link, then
+    // home) is not opening Nykst — the entrance already had its moment on this
+    // page load. Replaying it here is the thing that irritates.
+    if (hasNavigatedThisPageLoad()) {
+      setPhase("done");
+      return;
+    }
+
     let cancelled = false;
     let started = false;
     let introTimer = 0;
@@ -409,9 +418,12 @@ function Landing() {
       }, INTRO_MS);
     };
 
-    // Start once the display faces are truly loaded, but never stall a cold
-    // cache on them: 450ms grace, then go anyway.
-    const grace = window.setTimeout(beginIntro, 450);
+    // Start once the display faces are truly loaded. The grace is a second,
+    // not half: a cold cache that outruns it would start the wordmark in the
+    // fallback face and swap mid-animation — the name visibly narrows and the
+    // centered lockup drifts. Never stall a real user on fonts, but never let
+    // the swap happen either.
+    const grace = window.setTimeout(beginIntro, 1000);
     void loadIntroFonts().then(beginIntro);
 
     return () => {
@@ -504,40 +516,6 @@ const IntroAnimation = () => {
         }}
       />
 
-      {/* Beat 2 — the pulse reaches the far side and keeps going: a second
-          hairline travels from the lockup toward the right edge. The system
-          is awake and carrying the signal outward. */}
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none absolute h-px w-[min(280px,38vw)] origin-left"
-        style={{
-          left: "calc(50% + 2.5rem)",
-          background:
-            "linear-gradient(90deg, rgb(34 211 238 / 0.7), rgb(167 139 250 / 0.25), transparent)",
-        }}
-        initial={{ scaleX: 0, opacity: 0 }}
-        animate={{ scaleX: [0, 1], opacity: [0, 0.7, 0] }}
-        transition={{ duration: 1.6, delay: 2.6, times: [0, 0.45, 1], ease: [0.16, 1, 0.3, 1] }}
-      />
-
-      {/* Beat 3 — light blooms behind where the mark will land. */}
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none absolute size-[520px] rounded-full"
-        style={{
-          background:
-            "radial-gradient(circle, rgb(34 211 238 / 0.22) 0%, rgb(139 92 246 / 0.1) 45%, transparent 70%)",
-        }}
-        initial={{ scale: 0.4, opacity: 0 }}
-        animate={{ scale: [0.4, 1, 1.06], opacity: [0, 0.75, 0.5] }}
-        transition={{
-          duration: 2.4,
-          delay: 1.6,
-          times: [0, 0.55, 1],
-          ease: [0.16, 1, 0.3, 1],
-        }}
-      />
-
       {/* The lockup itself holds completely still from 1.4s to 4.5s — the wordmark
           arrives slowly and then just stays, the way an Apple product shot
           rests before the page moves on. A gentle 8px lift and fade hand the
@@ -553,32 +531,54 @@ const IntroAnimation = () => {
         }}
       >
         <div className="relative flex items-center gap-7 sm:gap-9">
-          {/* Beat 4 — the signal-wave mark settles in. The asset is a true
-              transparent near-white PNG, so it paints correctly on charcoal
-              with no blend-mode tricks. It breathes once at ~3.1s, the way a
-              node pulses on the living map. */}
-          <motion.img
-            src="/nykst-mark.png"
-            alt="Nykst"
-            width={704}
-            height={704}
-            fetchPriority="high"
-            initial={{ opacity: 0, scale: 0.68, filter: "blur(10px)" }}
-            animate={{
-              opacity: [0, 1, 1, 1],
-              scale: [0.68, 1, 1.03, 1],
-              filter: ["blur(10px)", "blur(0px)", "blur(0px)", "blur(0px)"],
-            }}
-            transition={{
-              duration: 5,
-              times: [0, 0.44, 0.64, 0.72],
-              ease: [0.16, 1, 0.3, 1],
-            }}
-            className="drop-shadow-[0_0_20px_rgba(34,211,238,0.45)] size-[84px] sm:size-[104px]"
-          />
+          {/* Beat 2 — light blooms behind the mark itself. The bloom lives
+              inside the mark's own box, so it is centred on the mark at every
+              screen size instead of on the gap between mark and word. */}
+          <div className="relative flex size-[84px] shrink-0 items-center justify-center sm:size-[104px]">
+            <motion.div
+              aria-hidden="true"
+              className="pointer-events-none absolute size-[460px] rounded-full"
+              style={{
+                background:
+                  "radial-gradient(circle, rgb(34 211 238 / 0.2) 0%, rgb(139 92 246 / 0.09) 45%, transparent 70%)",
+              }}
+              initial={{ scale: 0.4, opacity: 0 }}
+              animate={{ scale: [0.4, 1, 1.06], opacity: [0, 0.75, 0.5] }}
+              transition={{
+                duration: 2.4,
+                delay: 1.6,
+                times: [0, 0.55, 1],
+                ease: [0.16, 1, 0.3, 1],
+              }}
+            />
 
-          {/* Beat 5 — the wordmark forms letter by letter, each glyph landing
-              with spring weight instead of sliding as one block. */}
+            {/* Beat 3 — the signal-wave mark settles in. The asset is a true
+                transparent near-white PNG, so it paints correctly on charcoal
+                with no blend-mode tricks. It breathes once at ~3.1s, the way a
+                node pulses on the living map. */}
+            <motion.img
+              src="/nykst-mark.png"
+              alt="Nykst"
+              width={704}
+              height={704}
+              fetchPriority="high"
+              initial={{ opacity: 0, scale: 0.68, filter: "blur(10px)" }}
+              animate={{
+                opacity: [0, 1, 1, 1],
+                scale: [0.68, 1, 1.03, 1],
+                filter: ["blur(10px)", "blur(0px)", "blur(0px)", "blur(0px)"],
+              }}
+              transition={{
+                duration: 5,
+                times: [0, 0.44, 0.64, 0.72],
+                ease: [0.16, 1, 0.3, 1],
+              }}
+              className="drop-shadow-[0_0_20px_rgba(34,211,238,0.45)] relative size-full"
+            />
+          </div>
+
+          {/* Beat 4 — the wordmark forms letter by letter, each glyph landing
+              with the long expo-out glide instead of sliding as one block. */}
           <motion.span
             variants={wordmarkParent}
             initial="hidden"
@@ -595,20 +595,42 @@ const IntroAnimation = () => {
               </motion.span>
             ))}
           </motion.span>
+
+          {/* Beat 5 — the pulse keeps going past the lockup: the hairline
+              starts at the lockup's own right edge and travels outward, so it
+              reads as the system extending beyond the name — never as the
+              name itself sliding sideways. */}
+          <motion.div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-full h-px w-[52vw] origin-left"
+            style={{
+              background:
+                "linear-gradient(90deg, rgb(34 211 238 / 0.7), rgb(167 139 250 / 0.25), transparent)",
+            }}
+            initial={{ scaleX: 0, opacity: 0 }}
+            animate={{ scaleX: [0, 1], opacity: [0, 0.7, 0] }}
+            transition={{
+              duration: 1.6,
+              delay: 2.6,
+              times: [0, 0.45, 1],
+              ease: [0.16, 1, 0.3, 1],
+            }}
+          />
         </div>
 
-        {/* Beat 6 — the baseline draws under the lockup: the system's ground
-            line, from centre outward. */}
+        {/* Beat 6 — the baseline is the lockup's own width (the column is
+            content-sized, so w-full is exactly the row above), drawn from the
+            centre outward as the ground the name settles onto. */}
         <motion.div
           aria-hidden="true"
-          className="mt-7 h-px w-[min(340px,72vw)] origin-center"
+          className="mt-7 h-px w-full origin-center"
           style={{
             background:
-              "linear-gradient(90deg, transparent, rgb(34 211 238 / 0.55), rgb(167 139 250 / 0.35), transparent)",
+              "linear-gradient(90deg, transparent, rgb(34 211 238 / 0.5), rgb(167 139 250 / 0.4), transparent)",
           }}
           initial={{ scaleX: 0, opacity: 0 }}
           animate={{ scaleX: 1, opacity: 1 }}
-          transition={{ duration: 1.2, delay: 3.7, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.9, delay: 2.0, ease: [0.16, 1, 0.3, 1] }}
         />
       </motion.div>
     </main>
