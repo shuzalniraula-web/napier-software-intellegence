@@ -227,6 +227,20 @@ describe("polyglot analysis", () => {
     ).toBe(true);
   });
 
+  test("a call never resolves to a same-named symbol in an unrelated file", async () => {
+    const analysis = await analyze({
+      paths: ["app/email.py", "app/other.py", "app/main.py"],
+      contents: {
+        "app/email.py": `class Mailer:\n    def send(self):\n        pass\n`,
+        "app/other.py": `class Sender:\n    def send(self):\n        pass\n`,
+        "app/main.py": `from email import Mailer\n\ndef run():\n    m = Mailer()\n    m.send()\n`,
+      },
+    });
+    const calls = analysis.symbolRelations.filter((r) => r.kind === "calls");
+    expect(calls.some((r) => r.to.startsWith("app/other.py"))).toBe(false);
+    expect(calls.some((r) => r.to.startsWith("app/email.py"))).toBe(true);
+  });
+
   test("ORM declarations become data resources in any stack", async () => {
     const analysis = await analyze({
       paths: ["models.py", "blog.py", "query.go", "Account.java"],

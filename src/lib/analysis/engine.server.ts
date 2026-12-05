@@ -466,15 +466,39 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
   for (const file of files)
     for (const symbol of file.symbols)
       symbolsByName.set(symbol.name, [...(symbolsByName.get(symbol.name) ?? []), symbol.id]);
+
+  /**
+   * "send" can be defined in a dozen files. A call only reaches symbols in
+   * its own file or in files that file imports — picking the first name in the
+   * repository produced beautifully confident edges to the wrong place.
+   */
+  const resolveCall = (fromPath: string, called: string): string | undefined => {
+    const candidates = symbolsByName.get(called) ?? [];
+    if (candidates.length <= 1) return candidates[0];
+    // A definition in the calling file shadows any imported one.
+    const own = candidates.find((id) => id.slice(0, id.indexOf("#")) === fromPath);
+    if (own) return own;
+    const imported = new Set(
+      (byPath.get(fromPath)?.imports ?? [])
+        .filter((ref) => ref.kind === "internal" && ref.target)
+        .map((ref) => ref.target!),
+    );
+    const reachable = candidates.filter((id) => {
+      const ownerPath = id.slice(0, id.indexOf("#"));
+      return ownerPath === fromPath || imported.has(ownerPath);
+    });
+    return reachable[0];
+  };
+
   for (const file of files)
     for (const symbol of file.symbols) {
       for (const called of symbol.calls) {
-        const target = symbolsByName.get(called)?.[0];
+        const target = resolveCall(file.path, called);
         if (target) symbolRelations.push({ from: symbol.id, to: target, kind: "calls" });
       }
       if (symbol.kind === "method") {
         const owner = symbol.name.split(".")[0];
-        const target = owner ? symbolsByName.get(owner)?.[0] : undefined;
+        const target = owner ? resolveCall(file.path, owner) : undefined;
         if (target) symbolRelations.push({ from: symbol.id, to: target, kind: "method-of" });
       }
     }
