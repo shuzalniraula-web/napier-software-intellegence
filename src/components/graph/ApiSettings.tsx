@@ -74,9 +74,15 @@ export function ApiSettingsButton({ className }: { className?: string }) {
           )}
         />
       </button>
-      {open && (
-        <ApiSettingsDialog status={status} onStatus={setStatus} onClose={() => setOpen(false)} />
-      )}
+      {/* Portalled like the event-based listener: this button lives inside the
+          header's horizontally scrolling nav. A fixed dialog rendered there is
+          trapped in that chain and opens above the viewport, hiding the
+          provider list — the exact opposite of the clear first impression. */}
+      {open &&
+        createPortal(
+          <ApiSettingsDialog status={status} onStatus={setStatus} onClose={() => setOpen(false)} />,
+          document.body,
+        )}
       <span className="sr-only">{connected ? `${connected.label} connected` : ""}</span>
     </>
   );
@@ -303,7 +309,7 @@ function ApiSettingsDialog({
     >
       <motion.div
         onClick={(event) => event.stopPropagation()}
-        className="premium-panel nykst-surface flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl p-6"
+        className="premium-panel nykst-surface flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl p-6"
         initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 320, damping: 26 }}
