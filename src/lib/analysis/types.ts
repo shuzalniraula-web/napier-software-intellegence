@@ -4,6 +4,8 @@
  * inspector and the MCP endpoint. Keep this file free of server-only imports.
  */
 
+import type { LanguageId } from "./languages";
+
 export const ANALYSIS_VERSION = 1;
 
 export type FileRole =
@@ -70,7 +72,8 @@ export interface DataFlowStep {
 
 export interface AnalyzedFile {
   path: string;
-  language: "ts" | "tsx" | "js" | "jsx";
+  /** Any language in the registry — the analysis is not a TypeScript tool. */
+  language: LanguageId;
   loc: number;
   /** workspace package directory ("" for the repository root package) */
   packageDir: string;
@@ -146,7 +149,8 @@ export interface AnalysisStats {
 export interface RepoAnalysis {
   version: number;
   generatedAt: string;
-  method: "typescript-ast";
+  /** How the sources were read: the TypeScript AST for JS/TS, patterns elsewhere. */
+  method: "typescript-ast" | "polyglot-patterns";
   ref: string;
   packages: WorkspacePackage[];
   files: AnalyzedFile[];

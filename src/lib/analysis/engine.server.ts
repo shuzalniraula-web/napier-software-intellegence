@@ -5,6 +5,7 @@ import {
   serviceForHost,
   serviceForPackage,
 } from "./catalog";
+import { isJsTsPath, languageOfPath } from "./languages";
 import { loadParser, parseJsonc, parseSource, type ParsedSource } from "./parse";
 import {
   dirname,
@@ -13,6 +14,7 @@ import {
   joinPath,
   type AliasScope,
   type PackageManifest,
+  type PolyglotRoots,
 } from "./resolve";
 import {
   ANALYSIS_VERSION,
@@ -34,16 +36,30 @@ export function wantsContent(path: string, size: number) {
   if (isSourcePath(path)) return true;
   if (/(^|\/)package\.json$/.test(path) && !path.includes("node_modules/")) return true;
   if (/(^|\/)[jt]sconfig[^/]*\.json$/.test(path) && !path.includes("node_modules/")) return true;
+  // Module manifests for the other ecosystems: their maps turn import paths
+  // into files, so the resolver needs them.
+  if (/(^|\/)(go\.mod|Cargo\.toml|composer\.json|pubspec\.yaml)$/.test(path)) return true;
   if (/(^|\/)migrations\/[^/]+\.sql$/.test(path)) return true;
   if (/(^|\/)schema\.prisma$/.test(path)) return true;
   return false;
 }
 
 function languageOf(path: string): AnalyzedFile["language"] {
-  if (path.endsWith(".tsx")) return "tsx";
-  if (path.endsWith(".jsx")) return "jsx";
-  if (/\.[mc]?ts$/.test(path)) return "ts";
-  return "js";
+  return languageOfPath(path);
+}
+
+/**
+ * Java-family packages live under a source root. The layout varies (Maven,
+ * Gradle, plain), so every directory that directly holds a .java file is a
+ * candidate root, plus the standard guesses for files that do not exist yet.
+ * Resolution is exact probing, so extra candidates cost a lookup, not accuracy.
+ */
+function javaSourceRoots(paths: string[]): string[] {
+  const dirs = new Set<string>();
+  for (const path of paths) if (path.endsWith(".java")) dirs.add(dirname(path));
+  const roots = new Set<string>(["", "src/main/java", "src/test/java", "app/src/main/java", "src"]);
+  for (const dir of dirs) roots.add(dir);
+  return [...roots].sort((a, b) => b.length - a.length);
 }
 
 function roleOf(path: string, parsed: ParsedSource): FileRole {
@@ -53,10 +69,22 @@ function roleOf(path: string, parsed: ParsedSource): FileRole {
   if (/(^|\/)routes\/api\./.test(path)) return "api";
   if (
     /\.(test|spec|e2e)\.[cm]?[jt]sx?$/.test(name) ||
-    /(^|\/)(__tests__|tests?|e2e|cypress|playwright)\//.test(path)
+    /(^|\/)(__tests__|tests?|e2e|cypress|playwright|spec)\//.test(path) ||
+    // The same job spelled by other ecosystems: Go's _test.go, Python's
+    // test_*.py and *_test.py, JUnit's *Test.java, RSpec's *_spec.rb.
+    /(_test|_spec)\.(go|py|rb|rs|hs|lua|cs)$/.test(name) ||
+    /^test_.+\.py$/.test(name) ||
+    /(Test|Tests|IT)\.(java|kt|cs|scala)$/.test(name)
   )
     return "test";
   if (/(^|\/)scripts?\//.test(path)) return "script";
+  // Program entrypoints across ecosystems: these are where a service starts.
+  if (
+    /^((main|lib)\.go|(main|lib)\.rs|Program\.cs|Main\.(java|kt|scala)|(main|__main__)\.py|manage\.py|wsgi\.py|asgi\.py)$/.test(
+      name,
+    )
+  )
+    return "server";
   if (/^[^/]*\.config\.[cm]?[jt]s$|(^|\/)[^/]+\.config\.[cm]?[jt]s$/.test(path)) return "config";
   if (
     /(^|\/)(pages\/api|app\/api)\/|(^|\/)routes\/api[./]|(^|\/)api\/|(^|\/)route\.[jt]s$/.test(path)
@@ -172,8 +200,46 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
   const configs = new Map<string, Record<string, unknown>>();
   const sqlDefinitions: ReturnType<typeof sqlResources> = [];
   const prismaModels: { name: string; path: string }[] = [];
+  // What each other ecosystem's manifest says about mapping module paths.
+  const polyglot: PolyglotRoots = {
+    goModules: [],
+    psr4: [],
+    dartPackage: null,
+    rustRoots: [],
+    javaRoots: javaSourceRoots(paths),
+  };
   for (const [path, text] of contents) {
-    if (/(^|\/)package\.json$/.test(path)) {
+    if (/(^|\/)go\.mod$/.test(path)) {
+      for (const match of text.matchAll(/^\s*module\s+(\S+)/gm))
+        if (!polyglot.goModules.includes(match[1]!)) polyglot.goModules.push(match[1]!);
+    } else if (/(^|\/)Cargo\.toml$/.test(path)) {
+      const dir = dirname(path);
+      if (!polyglot.rustRoots.includes(dir)) polyglot.rustRoots.push(dir);
+    } else if (/(^|\/)composer\.json$/.test(path)) {
+      try {
+        const json = JSON.parse(text) as Record<string, unknown>;
+        const autoload = json["autoload"];
+        if (autoload && typeof autoload === "object")
+          for (const section of ["psr-4", "psr-0"]) {
+            const map = (autoload as Record<string, unknown>)[section];
+            if (!map || typeof map !== "object") continue;
+            for (const [prefix, value] of Object.entries(map as Record<string, unknown>)) {
+              for (const dir of Array.isArray(value) ? value : [value]) {
+                if (typeof dir !== "string") continue;
+                polyglot.psr4.push({
+                  prefix,
+                  dir: joinPath(dirname(path), dir),
+                });
+              }
+            }
+          }
+      } catch {
+        limitations.push(`${path} is not valid JSON; its PSR-4 map was ignored.`);
+      }
+    } else if (/(^|\/)pubspec\.yaml$/.test(path) && !polyglot.dartPackage) {
+      const name = /^\s*name:\s*['"]?([A-Za-z_][\w]*)['"]?/m.exec(text);
+      if (name) polyglot.dartPackage = name[1]!;
+    } else if (/(^|\/)package\.json$/.test(path)) {
       try {
         const json = JSON.parse(text) as Record<string, unknown>;
         manifests.push({
@@ -200,7 +266,7 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
     }
   }
 
-  const resolver = new ImportResolver(pathSet, manifests, aliasScopes(configs));
+  const resolver = new ImportResolver(pathSet, manifests, aliasScopes(configs), polyglot);
   const packageDirs = manifests.map((m) => m.dir).sort((a, b) => b.length - a.length);
   const packageDirOf = (path: string) =>
     packageDirs.find((dir) => dir === "" || path.startsWith(`${dir}/`)) ?? "";
@@ -251,8 +317,11 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
     const source = parsed.get(path);
     if (!source) continue;
     const fileServices = new Set<string>();
-    const imports = source.imports.map((raw) => {
-      const resolved = resolver.resolve(path, raw.specifier);
+    const language = languageOf(path);
+    const imports = source.imports.flatMap((raw) => {
+      const resolved = isJsTsPath(path)
+        ? resolver.resolve(path, raw.specifier)
+        : resolver.resolvePolyglot(path, raw.specifier, language);
       if (resolved.kind === "unresolved") unresolved += 1;
       if (resolved.kind === "external" && resolved.target) {
         externalPackages.add(resolved.target);
@@ -264,17 +333,25 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
           addEvidence(id, path, `imports "${raw.specifier}"`, raw.line);
         }
       }
-      return {
+      const base = {
         specifier: raw.specifier,
         line: raw.line,
         kind: resolved.kind,
-        ...(resolved.target ? { target: resolved.target } : {}),
         typeOnly: raw.typeOnly,
         dynamic: raw.dynamic,
         ...(raw.names.length ? { names: raw.names } : {}),
         ...(raw.namespace ? { namespace: true } : {}),
         ...(raw.defaultName ? { defaultImport: raw.defaultName } : {}),
       };
+      // One import can serve several files: a Go package import or a Java
+      // wildcard resolves to every source file in the target directory.
+      const targets = resolved.targets?.length
+        ? resolved.targets
+        : resolved.target
+          ? [resolved.target]
+          : [];
+      if (!targets.length) return [base];
+      return targets.map((target) => ({ ...base, target }));
     });
     for (const url of source.urls) {
       const id = serviceForHost(url.host);
@@ -296,7 +373,7 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
     }
     files.push({
       path,
-      language: languageOf(path),
+      language,
       loc: source.loc,
       packageDir: packageDirOf(path),
       role: roleOf(path, source),
@@ -478,15 +555,17 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
     limitations.push(
       `${skipped} source file(s) were skipped because they exceed ${Math.round(MAX_SOURCE_BYTES / 1000)} KB.`,
     );
+  const hasPolyglotSources = files.some((file) => !isJsTsPath(file.path));
   limitations.push(
-    "Only JavaScript/TypeScript sources are analyzed; other languages appear in the tree without dependency edges.",
-    "Imports built from runtime strings (e.g. import(variable)) and framework conventions such as file-based routing are not visible as edges.",
+    hasPolyglotSources
+      ? "Imports outside JavaScript and TypeScript are read with language patterns, not full parsers: dynamic imports built from strings, generated code and framework conventions such as dependency injection may be missed."
+      : "Imports built from runtime strings (e.g. import(variable)) and framework conventions such as file-based routing are not visible as edges.",
   );
 
   return {
     version: ANALYSIS_VERSION,
     generatedAt: new Date().toISOString(),
-    method: "typescript-ast",
+    method: hasPolyglotSources ? ("polyglot-patterns" as const) : ("typescript-ast" as const),
     ref,
     packages: resolver.workspacePackages,
     files,

@@ -1,4 +1,5 @@
 import { historyFor, indexAnalysis, levelFor } from "./analysis/impact";
+import { languageLabel } from "./analysis/languages";
 import type { AnalysisIndex } from "./analysis/impact";
 import type { AnalyzedFile, RepoAnalysis, RepoHistory } from "./analysis/types";
 import type { FileDetail, GraphNode, NodeKind } from "./graph-data";
@@ -155,15 +156,16 @@ function unique(values: string[]) {
 }
 
 function languageOf(files: AnalyzedFile[]) {
-  let ts = 0;
-  let js = 0;
+  const counts = new Map<string, number>();
   for (const file of files) {
-    if (file.language === "ts" || file.language === "tsx") ts += 1;
-    else js += 1;
+    const label = languageLabel(file.language);
+    counts.set(label, (counts.get(label) ?? 0) + 1);
   }
-  if (!ts && !js) return undefined;
-  if (ts && js) return "Mixed JavaScript / TypeScript";
-  return ts ? "TypeScript" : "JavaScript";
+  if (!counts.size) return undefined;
+  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  const [first, second] = sorted;
+  if (first && second) return `Mixed ${first[0]} / ${second[0]}`;
+  return first?.[0];
 }
 
 function pathMetrics(paths: string[], ctx: SystemContext) {
@@ -231,7 +233,7 @@ function fileNode(path: string, parentId: string, ctx: SystemContext): GraphNode
   );
   const detail: FileDetail = {
     path,
-    language: file.language.toUpperCase(),
+    language: languageLabel(file.language),
     loc: file.loc,
     classes: file.classes,
     functions: file.functions,

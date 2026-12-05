@@ -1,4 +1,5 @@
 import type { GraphNode, NodeKind } from "@/lib/graph-data";
+import { languageLabel } from "./languages";
 import { historyFor, indexAnalysis, levelFor, type AnalysisIndex } from "./impact";
 import type { AnalyzedFile, RepoAnalysis, RepoHistory } from "./types";
 
@@ -184,10 +185,10 @@ export function buildAnalysisGraph(
       dependents: edges.dependents,
       blast: blastFor([path]),
       repo: repoName,
-      language: file.language === "ts" || file.language === "tsx" ? "TypeScript" : "JavaScript",
+      language: languageLabel(file.language),
       detail: {
         path,
-        language: file.language.toUpperCase(),
+        language: languageLabel(file.language),
         loc: file.loc,
         classes: file.classes,
         functions: file.functions,

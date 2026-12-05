@@ -192,6 +192,23 @@ export const SERVICE_CATALOG: CatalogEntry[] = [
     env: ["GCP_", "GOOGLE_CLOUD_"],
   },
   {
+    id: "aws",
+    name: "Amazon Web Services",
+    category: "infra",
+    packages: [
+      "aws-sdk",
+      "@aws-sdk/",
+      "boto3",
+      "botocore",
+      "aws-sdk-go-v2",
+      "aws-sdk-php",
+      "AWSSDK",
+      "software.amazon.awssdk",
+    ],
+    env: ["AWS_"],
+    hosts: ["amazonaws.com"],
+  },
+  {
     id: "sentry",
     name: "Sentry",
     category: "observability",
@@ -270,9 +287,119 @@ function matchesPackage(pattern: string, pkg: string) {
   return pattern.endsWith("/") ? pkg.startsWith(pattern) : pkg === pattern;
 }
 
+/**
+ * The same services as other ecosystems spell them. npm names are already in
+ * the catalog entries above; these are the Python, Go, Rust, Ruby, PHP, .NET
+ * and Java spellings, so a Stripe charge is Stripe whatever language wrote it.
+ */
+const CROSS_ECOSYSTEM: Record<string, string> = {
+  // databases and queues
+  psycopg2: "postgres",
+  psycopg: "postgres",
+  "psycopg2-binary": "postgres",
+  asyncpg: "postgres",
+  "tokio-postgres": "postgres",
+  sqlx: "postgres",
+  pg: "postgres",
+  npgsql: "postgres",
+  "org.postgresql": "postgres",
+  pymongo: "mongodb",
+  mongodb: "mongodb",
+  motor: "mongodb",
+  mongoose: "mongodb",
+  mongoid: "mongodb",
+  "go.mongodb.org": "mongodb",
+  "com.mongodb": "mongodb",
+  "mongodb.driver": "mongodb",
+  "mongo-driver": "mongodb",
+  redis: "redis",
+  "redis-py": "redis",
+  "go-redis": "redis",
+  "redis-rs": "redis",
+  "stackexchange.redis": "redis",
+  "redis.clients": "redis",
+  predis: "redis",
+  // payments and email
+  stripe: "stripe",
+  "stripe-go": "stripe",
+  "stripe-python": "stripe",
+  "stripe.net": "stripe",
+  "com.stripe": "stripe",
+  "stripe-php": "stripe",
+  sendgrid: "sendgrid",
+  "sendgrid-python": "sendgrid",
+  resend: "resend",
+  "resend-python": "resend",
+  // ai
+  openai: "openai",
+  "openai-python": "openai",
+  "go-openai": "openai",
+  "async-openai": "openai",
+  "openai-go": "openai",
+  "com.openai": "openai",
+  anthropic: "anthropic",
+  "anthropic-sdk-python": "anthropic",
+  "anthropic-sdk-go": "anthropic",
+  "com.anthropic": "anthropic",
+  "google.generativeai": "gemini",
+  "generative-ai-python": "gemini",
+  // cloud and hosting
+  boto3: "aws",
+  botocore: "aws",
+  "aws-sdk-go-v2": "aws",
+  "aws-sdk-go": "aws",
+  "aws-sdk-php": "aws",
+  "aws-sdk-s3": "aws",
+  awssdk: "aws",
+  "software.amazon.awssdk": "aws",
+  "aws-config": "aws",
+  "google-cloud-storage": "gcp",
+  "google-cloud-bigquery": "gcp",
+  "google-cloud": "gcp",
+  cloudflare: "cloudflare",
+  "cloudflare-python": "cloudflare",
+  // developer services
+  PyGithub: "github",
+  pygithub: "github",
+  "go-github": "github",
+  octokit: "github",
+  "github.com/google/go-github": "github",
+  sentry: "sentry",
+  "sentry-sdk": "sentry",
+  "sentry-go": "sentry",
+  datadog: "datadog",
+  "datadog-go": "datadog",
+  datadogpy: "datadog",
+  posthog: "posthog",
+  "posthog-python": "posthog",
+  slack_sdk: "slack",
+  "slack-sdk": "slack",
+  "slack-go": "slack",
+  slackclient: "slack",
+};
+
+/** Every segment of an import path is a candidate: Go, Java and .NET name
+ *  their packages by full path, and the service name is one of its segments. */
+function segmentCandidates(specifier: string): string[] {
+  const segments = specifier
+    .split("/")
+    .flatMap((part) => part.split("."))
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+  return [...segments, specifier.toLowerCase()];
+}
+
 export function serviceForPackage(pkg: string): string | null {
   for (const entry of SERVICE_CATALOG)
     if (entry.packages?.some((pattern) => matchesPackage(pattern, pkg))) return entry.id;
+  // Other ecosystems: the exact cross-ecosystem name first, then segments.
+  const lower = pkg.toLowerCase();
+  const direct = CROSS_ECOSYSTEM[lower] ?? CROSS_ECOSYSTEM[pkg];
+  if (direct) return direct;
+  for (const candidate of segmentCandidates(pkg)) {
+    const hit = CROSS_ECOSYSTEM[candidate];
+    if (hit) return hit;
+  }
   return null;
 }
 

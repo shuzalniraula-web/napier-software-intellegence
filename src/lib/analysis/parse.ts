@@ -1,4 +1,6 @@
 import type TS from "typescript";
+import { isJsTsPath } from "./languages";
+import { parseGeneric } from "./parse-generic";
 import {
   setParser,
   parseJsonc as coreParseJsonc,
@@ -55,13 +57,18 @@ async function loadBrowserParser(): Promise<typeof TS> {
 
 export async function loadParser() {
   if (ready) return;
-  const api =
-    typeof window === "undefined" ? await loadServerParser() : await loadBrowserParser();
+  const api = typeof window === "undefined" ? await loadServerParser() : await loadBrowserParser();
   setParser(api);
   ready = true;
 }
 
+/**
+ * One entry point for every language. JavaScript and TypeScript get the real
+ * compiler AST; every other language is read with the pattern extractor and
+ * needs no compiler at all, so a Python or Go repository never downloads one.
+ */
 export function parseSource(path: string, content: string): ParsedSource {
+  if (!isJsTsPath(path)) return parseGeneric(path, content);
   if (!ready) throw new Error("The parser must be loaded before parsing source.");
   return coreParseSource(path, content);
 }
