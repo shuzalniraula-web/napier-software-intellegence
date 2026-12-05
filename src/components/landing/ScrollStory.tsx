@@ -1,10 +1,17 @@
 import { useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import {
+  AnimatePresence,
+  motion,
+  useScroll,
+  useSpring,
+  useTransform,
+  type Variants,
+} from "motion/react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 
 import { GUIDES, PRODUCTION_ORIGIN, TOKEN_PLACEHOLDER } from "@/lib/mcp-guides";
-import { bouncyOverlay, SPRING_SHEET, tactile } from "@/lib/motion";
+import { bouncyOverlay, tactile } from "@/lib/motion";
 import { CodeBlock } from "@/components/mcp/CodeBlock";
 import { OneClickConnect } from "@/components/landing/OneClickConnect";
 
@@ -14,9 +21,11 @@ import { OneClickConnect } from "@/components/landing/OneClickConnect";
  * is written for engineers who distrust marketing — precision over adjectives.
  */
 
-const reveal = {
-  hidden: { opacity: 0, y: 24 },
-  visible: { opacity: 1, y: 0, transition: SPRING_SHEET },
+/** A long, even glide — no spring bounce on scroll. A spring here reads as
+ *  the page turning; this reads as the content arriving as you arrive. */
+const reveal: Variants = {
+  hidden: { opacity: 0, y: 18 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.8, ease: [0.16, 1, 0.3, 1] } },
 };
 
 const viewport = { once: true, amount: 0.25 } as const;
@@ -41,6 +50,15 @@ const TENETS = [
 
 export function ScrollStory() {
   const [activeAgent, setActiveAgent] = useState<string | null>(null);
+  // Scroll position is smoothed by a soft spring and drives a slow parallax
+  // wash behind the story. The page itself never springs or snaps.
+  const { scrollYProgress } = useScroll();
+  const glide = useSpring(scrollYProgress, {
+    stiffness: 90,
+    damping: 26,
+    restDelta: 0.0005,
+  });
+  const washY = useTransform(glide, [0, 1], [40, -60]);
   const guide = GUIDES.find((item) => item.id === activeAgent);
   const snippet = guide?.snippets[0];
   const context = { url: `${PRODUCTION_ORIGIN}/api/mcp`, token: TOKEN_PLACEHOLDER };
@@ -49,6 +67,13 @@ export function ScrollStory() {
     <>
       {/* Scroll one: what the system gives a team. */}
       <section className="scroll-story-section relative mx-auto max-w-6xl px-5 py-24 sm:px-6 sm:py-32">
+        <motion.div
+          aria-hidden="true"
+          style={{ y: washY }}
+          className="pointer-events-none absolute inset-x-0 top-0 h-full"
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_55%_45%_at_50%_45%,rgb(139_92_246/0.07),transparent_70%)]" />
+        </motion.div>
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
         <motion.div
           variants={reveal}
@@ -79,7 +104,7 @@ export function ScrollStory() {
               initial="hidden"
               whileInView="visible"
               viewport={viewport}
-              transition={{ ...SPRING_SHEET, delay: index * 0.09 }}
+              transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] as const, delay: index * 0.09 }}
               className="border-t border-white/10 pt-5"
             >
               <p className="font-mono text-[10px] text-cyan-300/70">{tenet.number}</p>
@@ -104,6 +129,13 @@ export function ScrollStory() {
 
       {/* Scroll two: Nykst inside the tools people already use. */}
       <section className="scroll-story-section relative mx-auto max-w-6xl px-5 py-24 sm:px-6 sm:py-32">
+        <motion.div
+          aria-hidden="true"
+          style={{ y: washY }}
+          className="pointer-events-none absolute inset-x-0 top-0 h-full"
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_55%_45%_at_50%_45%,rgb(139_92_246/0.07),transparent_70%)]" />
+        </motion.div>
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
         <motion.div
           variants={reveal}
@@ -165,9 +197,11 @@ export function ScrollStory() {
                 {guide.summary}
               </p>
               <CodeBlock
+                key={`${guide.id}-${snippet.title}`}
                 title={snippet.title}
                 code={snippet.code(context)}
                 language={snippet.language}
+                reveal
               />
               <OneClickConnect guide={guide} context={context} />
               <div className="mt-3 flex items-center gap-4 text-[11px]">
@@ -190,11 +224,17 @@ export function ScrollStory() {
           initial="hidden"
           whileInView="visible"
           viewport={viewport}
-          className="font-display mt-20 border-t border-white/10 pt-10 text-center text-[1.9rem] leading-[1.2] font-semibold tracking-[-0.03em] text-foreground sm:text-[3rem]"
+          className="font-display relative mt-20 border-t border-white/10 pt-10 text-center text-[1.9rem] leading-[1.2] font-semibold tracking-[-0.03em] text-foreground sm:text-[3rem]"
         >
-          Before Nykst, you hoped.
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 -top-10 h-40 bg-[radial-gradient(ellipse_50%_60%_at_50%_50%,rgb(34_211_238/0.1),transparent_70%)]"
+          />
+          <span className="relative">Before Nykst, you hoped.</span>
           <br />
-          <span className="text-muted-foreground/70">After Nykst, you know.</span>
+          <span className="relative">
+            After Nykst, <span className="text-cyan-300">you know.</span>
+          </span>
         </motion.p>
       </section>
     </>

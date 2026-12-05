@@ -620,15 +620,12 @@ body:has(.nykst-landing) header {
   animation: nykst-dash 1.5s linear infinite;
 }
 
-/* Off-screen story sections skip layout and paint; the browser keeps their
-   measured size once seen, so scrolling stays even all the way down. */
+/* The story sections stay fully laid out. Estimated off-screen sizes made
+   the page correct itself mid-scroll — that was the "turning a page" jolt.
+   Only transforms and opacity move here, so the compositor owns the motion. */
 .scroll-story-section {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 720px;
-}
-
-html {
-  scroll-behavior: smooth;
+  will-change: transform;
+  -webkit-overflow-scrolling: touch;
 }
 
 @keyframes nykst-page-in {

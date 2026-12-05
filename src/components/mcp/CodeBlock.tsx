@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { TypedCode } from "@/components/mcp/TypedCode";
 
 type Props = {
   title?: string;
@@ -7,6 +8,8 @@ type Props = {
   note?: string | undefined;
   /** Decides the label: bash is typed into a terminal, everything else is a file's content. */
   language?: "bash" | "json" | "toml" | "markdown";
+  /** Terminal-style character reveal, used when a snippet is first chosen. */
+  reveal?: boolean;
 };
 
 const KIND: Record<NonNullable<Props["language"]>, { label: string; tone: string }> = {
@@ -93,7 +96,7 @@ export function CopyButton({
   );
 }
 
-export function CodeBlock({ title, code, note, language }: Props) {
+export function CodeBlock({ title, code, note, language, reveal }: Props) {
   const kind = language ? KIND[language] : null;
   return (
     <figure className="border-primary/25 bg-white/[0.025] border-l-2 py-3 pr-3 pl-4">
@@ -104,13 +107,15 @@ export function CodeBlock({ title, code, note, language }: Props) {
         </span>
         <CopyButton text={code} />
       </figcaption>
-      <pre
-        className="overflow-x-auto pt-2 font-mono text-[12px] leading-relaxed whitespace-pre"
-        title="Click to copy"
-        onClick={() => void writeClipboard(code)}
-      >
-        <code>{code}</code>
-      </pre>
+      <div title="Click to copy" onClick={() => void writeClipboard(code)}>
+        {reveal ? (
+          <TypedCode code={code} />
+        ) : (
+          <pre className="overflow-x-auto pt-2 font-mono text-[12px] leading-relaxed whitespace-pre">
+            <code>{code}</code>
+          </pre>
+        )}
+      </div>
       {note && <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">{note}</p>}
     </figure>
   );
