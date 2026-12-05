@@ -1,64 +1,127 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { ArrowRight, Check, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Download, Sparkles } from "lucide-react";
 
 import type { Guide, GuideContext } from "@/lib/mcp-guides";
 import { writeClipboard } from "@/components/mcp/CodeBlock";
 import { SPRING_TACTILE, tactile } from "@/lib/motion";
 
-/** Where each agent expects its MCP config. Terminal agents get the command
- *  copied instead — a file download would not connect anything. */
+/** Where each agent expects its MCP config when no install link exists. */
 const CONFIG_FILE: Record<string, string> = {
-  cursor: ".mcp.json",
-  vscode: ".vscode/mcp.json",
   opencode: "opencode.json",
-  windsurf: "mcp.json",
+  windsurf: "mcp_config.json",
   cline: "cline_mcp_settings.json",
   zed: "settings.json",
   "claude-desktop": "claude_desktop_config.json",
 };
 
+const SERVER_NAME = "nykst";
+const TERMINAL_AGENTS = new Set(["claude-code", "codex", "gemini", "other"]);
+
+/**
+ * Cursor's documented one-click install link. Its config is the server object
+ * only — the name travels in `name`, and the token rides in `headers`.
+ * cursor://anysphere.cursor-deeplink/mcp/install?name=...&config=<base64>
+ */
+function cursorInstallLink(url: string, token: string) {
+  const config = { url, headers: { Authorization: `Bearer ${token}` } };
+  return `cursor://anysphere.cursor-deeplink/mcp/install?name=${SERVER_NAME}&config=${encodeURIComponent(
+    btoa(JSON.stringify(config)),
+  )}`;
+}
+
+/**
+ * VS Code's documented link, wrapped in the official HTTPS redirect so a web
+ * page can open it. The JSON here is URL-encoded and carries its own name.
+ * vscode:mcp/install?{json}  →  vscode.dev/redirect?url=...
+ */
+function vscodeInstallLink(url: string, token: string) {
+  const config = {
+    name: SERVER_NAME,
+    type: "http",
+    url,
+    headers: { Authorization: `Bearer ${token}` },
+  };
+  const direct = `vscode:mcp/install?${encodeURIComponent(JSON.stringify(config))}`;
+  return `https://vscode.dev/redirect?url=${encodeURIComponent(direct)}`;
+}
+
+function isMac() {
+  if (typeof navigator === "undefined") return false;
+  const platform = (navigator as Navigator & { userAgentData?: { platform?: string } })
+    .userAgentData?.platform;
+  return /mac|iphone|ipad/i.test(platform ?? navigator.platform ?? navigator.userAgent);
+}
+
+function download(name: string, content: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = name;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
 type State = "idle" | "working" | "done" | "signin" | "error";
 
 /**
- * The whole connection in one click: create a real access token, render the
- * agent's exact config with it, copy it, and — for file-based agents — hand
- * over correctly named file. Browsers cannot write to a local machine, so the
- * last step is always "paste once" or "drop this file in place"; everything
- * before that happens here.
+ * Open the agent, confirm once, and Nykst is in. Cursor and VS Code have real
+ * install links that do exactly that. Terminal agents get a double-click
+ * installer containing their exact command. Everything else gets a correctly
+ * named config file — a browser cannot write to a local machine, and pretending
+ * otherwise would be the kind of claim we do not make.
  */
 export function OneClickConnect({ guide, context }: { guide: Guide; context: GuideContext }) {
   const [state, setState] = useState<State>("idle");
   const [message, setMessage] = useState("");
-  const [prepared, setPrepared] = useState<{ code: string; file?: string } | null>(null);
+  const [prepared, setPrepared] = useState<{
+    code: string;
+    install?: string;
+    file?: string;
+    terminal?: boolean;
+  } | null>(null);
 
-  const deliver = async (code: string, file?: string) => {
+  const deliver = async (
+    code: string,
+    options: { install?: string; file?: string; terminal?: boolean; token?: string; url?: string },
+  ) => {
     const copied = await writeClipboard(code);
-    if (file) {
-      const blob = new Blob([code], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = file;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
-      setMessage(`${file} downloaded and copied — drop it in place.`);
-    } else {
+    if (options.install) {
+      // The install link opens the agent, which asks for one confirmation.
+      window.location.assign(options.install);
+      setMessage(`Opening ${guide.name} — confirm Nykst in the window that appears.`);
+      return;
+    }
+    if (options.terminal && options.token && options.url) {
+      const mac = isMac();
+      const script = mac
+        ? `#!/bin/bash\n# Nykst · ${guide.name} — double-click to connect.\nset -e\n${code}\necho "Nykst connected. Restart your agent or run /mcp to confirm."\n`
+        : `# Nykst · ${guide.name} — right-click and Run with PowerShell.\n${code}\nWrite-Host "Nykst connected. Restart your agent or run /mcp to confirm."\n`;
+      download(mac ? "connect-nykst.command" : "connect-nykst.ps1", script, "text/plain");
       setMessage(
         copied
-          ? "Command copied — paste it in your terminal once."
+          ? "Installer downloaded — double-click it (or Run with PowerShell) once."
           : "Select the code above and copy it with Ctrl/Cmd+C.",
       );
+      return;
     }
+    if (options.file) {
+      download(options.file, code, "application/json");
+      setMessage(`${options.file} downloaded and copied — drop it in place.`);
+      return;
+    }
+    setMessage(
+      copied
+        ? "Command copied — paste it in your terminal once."
+        : "Select the code above and copy it with Ctrl/Cmd+C.",
+    );
   };
 
   const connect = async () => {
-    // Once connected, a second tap re-copies the exact same config — it never
-    // silently creates another access token.
     if (state === "done" && prepared) {
-      await deliver(prepared.code, prepared.file);
+      await deliver(prepared.code, prepared);
       return;
     }
     setState("working");
@@ -80,11 +143,33 @@ export function OneClickConnect({ guide, context }: { guide: Guide; context: Gui
         return;
       }
 
-      const snippet = guide.snippets[0];
-      const code = snippet ? snippet.code({ ...context, token: payload.token }) : "";
+      const token = payload.token;
+      const url = context.url;
+      // Terminal guides carry a macOS and a Windows command — choose the one
+      // that matches the machine instead of always shipping the first.
+      const snippet =
+        TERMINAL_AGENTS.has(guide.id) && !isMac()
+          ? (guide.snippets.find((item) => /windows|powershell/i.test(item.title)) ??
+            guide.snippets[0])
+          : guide.snippets[0];
+      const code = snippet ? snippet.code({ ...context, token }) : "";
+      const install =
+        guide.id === "cursor"
+          ? cursorInstallLink(url, token)
+          : guide.id === "vscode"
+            ? vscodeInstallLink(url, token)
+            : undefined;
       const file = CONFIG_FILE[guide.id];
-      setPrepared(file ? { code, file } : { code });
-      await deliver(code, file);
+      const options = {
+        code,
+        token,
+        url,
+        terminal: TERMINAL_AGENTS.has(guide.id),
+        ...(install ? { install } : {}),
+        ...(file ? { file } : {}),
+      };
+      setPrepared(options);
+      await deliver(code, options);
       setState("done");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Connection failed. Try again.");
@@ -130,7 +215,9 @@ export function OneClickConnect({ guide, context }: { guide: Guide; context: Gui
             ? "Connecting…"
             : state === "done"
               ? "Connected"
-              : "Connect in one click"}
+              : guide.id === "cursor" || guide.id === "vscode"
+                ? `Open in ${guide.name}`
+                : "Connect in one click"}
         </motion.button>
         {state === "done" && (
           <motion.span
@@ -143,6 +230,23 @@ export function OneClickConnect({ guide, context }: { guide: Guide; context: Gui
           </motion.span>
         )}
       </div>
+      {state === "done" && prepared?.install && (
+        <a
+          href={prepared.install}
+          className="text-muted-foreground mt-2 inline-flex items-center gap-1.5 text-[11px] hover:text-foreground"
+        >
+          <ArrowRight className="size-3" /> Reopen {guide.name} to finish the install
+        </a>
+      )}
+      {state === "done" && prepared?.terminal && (
+        <button
+          type="button"
+          onClick={() => void deliver(prepared.code, prepared)}
+          className="text-muted-foreground mt-2 inline-flex items-center gap-1.5 text-[11px] hover:text-foreground"
+        >
+          <Download className="size-3" /> Download the installer again
+        </button>
+      )}
       {message && (
         <p
           className={`mt-2 text-[11px] ${state === "error" ? "text-amber-300" : "text-muted-foreground"}`}
