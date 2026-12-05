@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { motion } from "motion/react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Activity,
@@ -37,6 +38,7 @@ import {
 } from "@/lib/team-perspectives";
 import { TEAM_ROLE_LABELS, teamCapabilities, type TeamRole } from "@/lib/team-roles";
 import { track, trackOnce } from "@/lib/analytics";
+import { SPRING_SHEET, SPRING_TACTILE } from "@/lib/motion";
 import type { Phase2Snapshot } from "@/lib/phase2";
 
 type Workspace = {
@@ -409,15 +411,27 @@ function TeamWorkspaceDashboardPage() {
               Workspace
             </p>
             {visibleTools.map(({ id, label, icon: Icon }) => (
-              <button
+              <motion.button
                 key={id}
                 type="button"
                 aria-current={tab === id ? "page" : undefined}
                 onClick={() => setTab(id)}
-                className={`inline-flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition-colors md:w-full ${tab === id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-background hover:text-foreground"}`}
+                data-motion-tactile=""
+                whileTap={{ scale: 0.97 }}
+                transition={SPRING_TACTILE}
+                className={`relative inline-flex shrink-0 rounded-xl px-3 py-2.5 text-left text-xs font-medium md:w-full ${tab === id ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
               >
-                <Icon className="size-4" /> {label}
-              </button>
+                {tab === id && (
+                  <motion.span
+                    layoutId="workspace-tab-indicator"
+                    className="bg-primary absolute inset-0 rounded-xl shadow-sm"
+                    transition={SPRING_SHEET}
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-2.5">
+                  <Icon className="size-4" /> {label}
+                </span>
+              </motion.button>
             ))}
           </nav>
 

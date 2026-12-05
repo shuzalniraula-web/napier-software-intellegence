@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { ExternalLink, LayoutGrid } from "lucide-react";
 import { NykstBoard } from "@/components/NykstBoard";
 import { NykstPalette } from "@/components/NykstPalette";
+import { bouncyOverlay, tactile } from "@/lib/motion";
 
 /**
  * A small floating window available on every page. The board inside it is the
@@ -36,28 +38,39 @@ export function NykstDock() {
 
   return (
     <div className="fixed right-5 bottom-5 z-[120] flex flex-col items-end gap-3">
-      {open && (
-        <div className="animate-rise flex flex-col items-end gap-2">
-          <NykstBoard onClose={() => setOpen(false)} columns />
-          <button
-            type="button"
-            onClick={openCompanion}
-            className="border-border bg-card/95 flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] text-muted-foreground backdrop-blur-xl hover:text-foreground"
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            variants={bouncyOverlay}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            style={{ originX: 1, originY: 1 }}
+            className="flex flex-col items-end gap-2"
           >
-            <ExternalLink className="size-3" /> Open as a standalone window beside your agent
-          </button>
-        </div>
-      )}
-      <button
+            <NykstBoard onClose={() => setOpen(false)} columns />
+            <motion.button
+              type="button"
+              onClick={openCompanion}
+              {...tactile}
+              className="border-border bg-card/95 flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] text-muted-foreground backdrop-blur-xl hover:text-foreground"
+            >
+              <ExternalLink className="size-3" /> Open as a standalone window beside your agent
+            </motion.button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <motion.button
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-label="Open Nykst features"
         title="Everything Nykst does, in one click"
+        {...tactile}
         className="premium-button flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold text-[#04222b]"
       >
         <LayoutGrid className="size-3.5" />
         Features
-      </button>
+      </motion.button>
       <NykstPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );

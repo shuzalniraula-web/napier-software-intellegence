@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { motion } from "motion/react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Activity,
@@ -23,6 +24,7 @@ import { NykstHealthPanel } from "@/components/health/NykstHealthPanel";
 import type { EvidenceReport } from "@/lib/evidence";
 import { EVIDENCE_GROUPS, FEATURE_ABOUT, FEATURE_TECHNICAL } from "@/lib/board-copy";
 import { cn } from "@/lib/utils";
+import { tactile } from "@/lib/motion";
 
 /**
  * Nykst's feature board. The same board lives in the floating dock and in a
@@ -309,18 +311,19 @@ export function NykstBoard({
                   {row.items.map((feature) => {
                     const Icon = feature.icon;
                     return (
-                      <button
+                      <motion.button
                         key={feature.id}
                         type="button"
                         onClick={() => setExplainId(feature.id)}
                         aria-label={`What ${feature.title} does and how it works`}
-                        className="group flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/4 px-3 py-2 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-300/40 hover:bg-white/7 hover:shadow-[0_0_24px_-8px_rgba(34,211,238,0.45)]"
+                        {...tactile}
+                        className="group flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/4 px-3 py-2 text-left hover:border-cyan-300/40 hover:bg-white/7 hover:shadow-[0_0_24px_-8px_rgba(34,211,238,0.45)]"
                       >
                         <FeatureGlyph feature={feature} />
                         <span className="text-xs leading-tight font-medium text-[#f0f3f7]">
                           {feature.title}
                         </span>
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
@@ -343,18 +346,19 @@ export function NykstBoard({
                     keywords: "",
                   };
                   return (
-                    <button
+                    <motion.button
                       key={group.title}
                       type="button"
                       onClick={() => setExplainId(evidenceFeature.id)}
                       aria-label={`What ${group.title} evidence shows and how it works`}
-                      className="group flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/4 px-3 py-2 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-300/40 hover:bg-white/7 hover:shadow-[0_0_24px_-8px_rgba(34,211,238,0.45)]"
+                      {...tactile}
+                      className="group flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/4 px-3 py-2 text-left hover:border-cyan-300/40 hover:bg-white/7 hover:shadow-[0_0_24px_-8px_rgba(34,211,238,0.45)]"
                     >
                       <FeatureGlyph feature={evidenceFeature} />
                       <span className="text-xs leading-tight font-medium text-[#f0f3f7]">
                         {group.title}
                       </span>
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>

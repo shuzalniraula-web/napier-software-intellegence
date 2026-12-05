@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { Boxes, Check, Cloud, Container, Github, Gitlab, Server, X } from "lucide-react";
+import { bouncyOverlay, shouldDismissDrag, SPRING_TACTILE, tactile } from "@/lib/motion";
 
 /**
  * Where does your code live? The first question Nykst asks, because a company
@@ -82,11 +83,10 @@ function readRequested(): string[] {
 }
 
 const cascade = {
-  hidden: { opacity: 0, y: 18, filter: "blur(6px)" },
+  hidden: { opacity: 0, y: 18 },
   show: {
     opacity: 1,
     y: 0,
-    filter: "blur(0px)",
     transition: { type: "spring" as const, stiffness: 120, damping: 18 },
   },
 };
@@ -107,8 +107,6 @@ export function ProviderPicker({
 }) {
   const [requested, setRequested] = useState<string[]>(() => readRequested());
 
-  if (!open) return null;
-
   const markRequested = (id: string) => {
     if (requested.includes(id)) return;
     const next = [...requested, id];
@@ -121,104 +119,117 @@ export function ProviderPicker({
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.25 }}
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-[#06070a]/80 p-4 backdrop-blur-md"
-      onClick={onClose}
-      role="presentation"
-    >
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 24 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ type: "spring", stiffness: 110, damping: 20 }}
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Choose where your code lives"
-        className="premium-panel nykst-surface w-full max-w-2xl overflow-hidden rounded-[26px] p-6 sm:p-8"
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="font-mono text-[10px] font-semibold tracking-[0.28em] text-cyan-300/90 uppercase">
-              Where your code lives
-            </p>
-            <h2 className="font-display mt-2 text-[1.75rem] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
-              Pick your source
-            </h2>
-            <p className="text-muted-foreground mt-2 max-w-md text-[13px] leading-relaxed">
-              A company's software rarely lives in one place. GitHub is live today — the rest are
-              joining, and Nykst reads the same git primitives everywhere.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close provider picker"
-            className="text-muted-foreground hover:text-foreground rounded-lg p-1.5 transition-colors"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-
+    <AnimatePresence>
+      {open && (
         <motion.div
-          variants={cascadeParent}
-          initial="hidden"
-          animate="show"
-          className="mt-6 grid gap-2.5 sm:grid-cols-2"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={SPRING_TACTILE}
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-[#06070a]/80 p-4 backdrop-blur-md"
+          onClick={onClose}
+          role="presentation"
         >
-          {PROVIDERS.map((provider) => {
-            const Icon = provider.icon;
-            const isRequested = requested.includes(provider.id);
-            return (
-              <motion.button
-                key={provider.id}
-                variants={cascade}
+          <motion.div
+            variants={bouncyOverlay}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            drag="y"
+            dragElastic={0.2}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            onDragEnd={(_, info) => {
+              if (shouldDismissDrag(_, info)) onClose();
+            }}
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Choose where your code lives"
+            className="premium-panel nykst-surface w-full max-w-2xl cursor-grab overflow-hidden rounded-[26px] p-6 active:cursor-grabbing sm:p-8"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="font-mono text-[10px] font-semibold tracking-[0.28em] text-cyan-300/90 uppercase">
+                  Where your code lives
+                </p>
+                <h2 className="font-display mt-2 text-[1.75rem] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
+                  Pick your source
+                </h2>
+                <p className="text-muted-foreground mt-2 max-w-md text-[13px] leading-relaxed">
+                  A company's software rarely lives in one place. GitHub is live today — the rest
+                  are joining, and Nykst reads the same git primitives everywhere.
+                </p>
+              </div>
+              <button
                 type="button"
-                onClick={() => (provider.ready ? onPickGithub() : markRequested(provider.id))}
-                className="group flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-white/25 hover:bg-white/[0.06]"
+                onClick={onClose}
+                aria-label="Close provider picker"
+                className="text-muted-foreground hover:text-foreground rounded-lg p-1.5 transition-colors"
               >
-                <span
-                  className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/10"
-                  style={{ backgroundColor: `${provider.accent}1f`, color: provider.accent }}
-                >
-                  <Icon className="size-4.5" strokeWidth={1.75} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2">
-                    <span className="text-[13px] font-semibold text-foreground">
-                      {provider.name}
-                    </span>
-                    {provider.ready ? (
-                      <span className="rounded-full bg-cyan-300/15 px-2 py-0.5 text-[9px] font-semibold tracking-wide text-cyan-300 uppercase">
-                        Ready
-                      </span>
-                    ) : isRequested ? (
-                      <span className="flex items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9px] font-semibold tracking-wide text-emerald-300 uppercase">
-                        <Check className="size-2.5" /> On the list
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground text-[9px] font-medium tracking-wide uppercase">
-                        Joining soon
-                      </span>
-                    )}
-                  </span>
-                  <span className="text-muted-foreground mt-1 block text-[11px] leading-relaxed">
-                    {provider.blurb}
-                  </span>
-                </span>
-              </motion.button>
-            );
-          })}
-        </motion.div>
+                <X className="size-4" />
+              </button>
+            </div>
 
-        <p className="text-muted-foreground mt-5 border-t border-white/10 pt-4 text-[10px] leading-relaxed">
-          {requested.length
-            ? `Thanks — ${requested.length} ${requested.length === 1 ? "provider is" : "providers are"} on your list. They join the queue in the order teams ask for them.`
-            : "Not on the list? Tell us which one your company uses — it moves up the queue."}
-        </p>
-      </motion.div>
-    </motion.div>
+            <motion.div
+              variants={cascadeParent}
+              initial="hidden"
+              animate="show"
+              className="mt-6 grid gap-2.5 sm:grid-cols-2"
+            >
+              {PROVIDERS.map((provider) => {
+                const Icon = provider.icon;
+                const isRequested = requested.includes(provider.id);
+                return (
+                  <motion.button
+                    key={provider.id}
+                    variants={cascade}
+                    type="button"
+                    onClick={() => (provider.ready ? onPickGithub() : markRequested(provider.id))}
+                    {...tactile}
+                    className="group flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 text-left hover:border-white/25 hover:bg-white/[0.06]"
+                  >
+                    <span
+                      className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/10"
+                      style={{ backgroundColor: `${provider.accent}1f`, color: provider.accent }}
+                    >
+                      <Icon className="size-4.5" strokeWidth={1.75} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="text-[13px] font-semibold text-foreground">
+                          {provider.name}
+                        </span>
+                        {provider.ready ? (
+                          <span className="rounded-full bg-cyan-300/15 px-2 py-0.5 text-[9px] font-semibold tracking-wide text-cyan-300 uppercase">
+                            Ready
+                          </span>
+                        ) : isRequested ? (
+                          <span className="flex items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9px] font-semibold tracking-wide text-emerald-300 uppercase">
+                            <Check className="size-2.5" /> On the list
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground text-[9px] font-medium tracking-wide uppercase">
+                            Joining soon
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-muted-foreground mt-1 block text-[11px] leading-relaxed">
+                        {provider.blurb}
+                      </span>
+                    </span>
+                  </motion.button>
+                );
+              })}
+            </motion.div>
+
+            <p className="text-muted-foreground mt-5 border-t border-white/10 pt-4 text-[10px] leading-relaxed">
+              {requested.length
+                ? `Thanks — ${requested.length} ${requested.length === 1 ? "provider is" : "providers are"} on your list. They join the queue in the order teams ask for them.`
+                : "Not on the list? Tell us which one your company uses — it moves up the queue."}
+            </p>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

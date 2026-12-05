@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -14,6 +15,7 @@ import {
   Brain,
 } from "lucide-react";
 import { FEATURES, TEAM_FEATURES, type Feature } from "@/components/NykstBoard";
+import { bouncyOverlay, shouldDismissDrag, SPRING_TACTILE, tactile } from "@/lib/motion";
 
 /**
  * The command palette: one keystroke, everything Nykst can do.
@@ -170,8 +172,6 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
     node?.scrollIntoView({ block: "nearest" });
   }, [active]);
 
-  if (!open) return null;
-
   const groups: Array<{ name: string; items: Array<Item & { index: number }> }> = [];
   filtered.forEach((item, index) => {
     const last = groups[groups.length - 1];
@@ -180,103 +180,123 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
   });
 
   return (
-    <div
-      className="fixed inset-0 z-[200] flex items-start justify-center bg-black/60 px-4 pt-[12vh] backdrop-blur-sm"
-      onClick={onClose}
-      role="presentation"
-    >
-      <div
-        className="premium-panel w-full max-w-lg overflow-hidden rounded-2xl border border-white/10 shadow-2xl"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Nykst command palette"
-      >
-        <div className="flex items-center gap-3 border-b border-white/10 bg-white/3 px-4 py-3">
-          <Search className="size-4 shrink-0 text-cyan-300/90" strokeWidth={1.5} />
-          <input
-            ref={inputRef}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowDown") {
-                event.preventDefault();
-                setActive((current) => Math.min(current + 1, filtered.length - 1));
-              } else if (event.key === "ArrowUp") {
-                event.preventDefault();
-                setActive((current) => Math.max(current - 1, 0));
-              } else if (event.key === "Enter") {
-                event.preventDefault();
-                filtered[active]?.run();
-              }
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={SPRING_TACTILE}
+          className="fixed inset-0 z-[200] flex items-start justify-center bg-black/60 px-4 pt-[12vh] backdrop-blur-sm"
+          onClick={onClose}
+          role="presentation"
+        >
+          <motion.div
+            variants={bouncyOverlay}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            style={{ originY: 0 }}
+            drag="y"
+            dragElastic={0.2}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            onDragEnd={(_, info) => {
+              if (shouldDismissDrag(_, info)) onClose();
             }}
-            placeholder="Search anything, or type a file path…"
-            aria-label="Search Nykst"
-            className="w-full bg-transparent text-sm text-[#e6ece9] outline-none placeholder:text-[#8b978f]"
-          />
-          <kbd className="shrink-0 rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] text-[#8b978f]">
-            esc
-          </kbd>
-        </div>
-
-        <div ref={listRef} className="max-h-[52vh] overflow-y-auto p-2">
-          {filtered.length === 0 ? (
-            <div className="px-3 py-8 text-center">
-              <p className="text-sm text-[#e6ece9]">Nothing matches "{query}"</p>
-              <p className="mt-1 text-[11px] leading-relaxed text-[#8b978f]">
-                Type a file path like <span className="font-mono">src/lib/billing.ts</span> to read
-                the real evidence behind it.
-              </p>
+            className="premium-panel w-full max-w-lg cursor-grab overflow-hidden rounded-2xl border border-white/10 shadow-2xl active:cursor-grabbing"
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Nykst command palette"
+          >
+            <div className="flex items-center gap-3 border-b border-white/10 bg-white/3 px-4 py-3">
+              <Search className="size-4 shrink-0 text-cyan-300/90" strokeWidth={1.5} />
+              <input
+                ref={inputRef}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    setActive((current) => Math.min(current + 1, filtered.length - 1));
+                  } else if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    setActive((current) => Math.max(current - 1, 0));
+                  } else if (event.key === "Enter") {
+                    event.preventDefault();
+                    filtered[active]?.run();
+                  }
+                }}
+                placeholder="Search anything, or type a file path…"
+                aria-label="Search Nykst"
+                className="w-full bg-transparent text-sm text-[#e6ece9] outline-none placeholder:text-[#8b978f]"
+              />
+              <kbd className="shrink-0 rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] text-[#8b978f]">
+                esc
+              </kbd>
             </div>
-          ) : (
-            groups.map((group) => (
-              <div key={group.name} className="mb-2">
-                <p className="px-3 py-1 text-[10px] font-semibold tracking-[0.18em] text-white/40 uppercase">
-                  {group.name}
-                </p>
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = item.index === active;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      data-index={item.index}
-                      onMouseEnter={() => setActive(item.index)}
-                      onClick={item.run}
-                      className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
-                        isActive
-                          ? "border-cyan-300/50 bg-cyan-300/10"
-                          : "border-white/10 bg-white/3 hover:bg-white/6"
-                      }`}
-                    >
-                      <Icon className="size-4 shrink-0 text-cyan-300/90" strokeWidth={1.5} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium text-[#e6ece9]">
-                          {item.label}
-                        </span>
-                        {item.hint && (
-                          <span className="block truncate text-[11px] text-[#8b978f]">
-                            {item.hint}
-                          </span>
-                        )}
-                      </span>
-                      {isActive && <ArrowRight className="size-3.5 shrink-0 text-cyan-300" />}
-                    </button>
-                  );
-                })}
-              </div>
-            ))
-          )}
-        </div>
 
-        <div className="flex items-center gap-4 border-t border-white/10 px-4 py-2 text-[10px] text-[#8b978f]">
-          <span>↑↓ move</span>
-          <span>↵ open</span>
-          <span>esc close</span>
-          <span className="ml-auto">Nykst</span>
-        </div>
-      </div>
-    </div>
+            <div ref={listRef} className="max-h-[52vh] overflow-y-auto p-2">
+              {filtered.length === 0 ? (
+                <div className="px-3 py-8 text-center">
+                  <p className="text-sm text-[#e6ece9]">Nothing matches "{query}"</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-[#8b978f]">
+                    Type a file path like <span className="font-mono">src/lib/billing.ts</span> to
+                    read the real evidence behind it.
+                  </p>
+                </div>
+              ) : (
+                groups.map((group) => (
+                  <div key={group.name} className="mb-2">
+                    <p className="px-3 py-1 text-[10px] font-semibold tracking-[0.18em] text-white/40 uppercase">
+                      {group.name}
+                    </p>
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      const isActive = item.index === active;
+                      return (
+                        <motion.button
+                          key={item.id}
+                          type="button"
+                          data-index={item.index}
+                          onMouseEnter={() => setActive(item.index)}
+                          onClick={item.run}
+                          {...tactile}
+                          className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left ${
+                            isActive
+                              ? "border-cyan-300/50 bg-cyan-300/10"
+                              : "border-white/10 bg-white/3 hover:bg-white/6"
+                          }`}
+                        >
+                          <Icon className="size-4 shrink-0 text-cyan-300/90" strokeWidth={1.5} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[13px] font-medium text-[#e6ece9]">
+                              {item.label}
+                            </span>
+                            {item.hint && (
+                              <span className="block truncate text-[11px] text-[#8b978f]">
+                                {item.hint}
+                              </span>
+                            )}
+                          </span>
+                          {isActive && <ArrowRight className="size-3.5 shrink-0 text-cyan-300" />}
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="flex items-center gap-4 border-t border-white/10 px-4 py-2 text-[10px] text-[#8b978f]">
+              <span>↑↓ move</span>
+              <span>↵ open</span>
+              <span>esc close</span>
+              <span className="ml-auto">Nykst</span>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

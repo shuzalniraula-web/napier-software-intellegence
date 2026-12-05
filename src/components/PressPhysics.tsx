@@ -32,6 +32,9 @@ const PRESSABLE_SELECTOR = [
 /** Never animate these — they own their own transform or are not really pressed. */
 function isExcluded(element: HTMLElement) {
   if (element.closest("[data-press-physics-none]")) return true;
+  // A motion component with whileTap owns its own spring — two solvers
+  // writing the same `scale` would stutter on every press.
+  if (element.closest("[data-motion-tactile]")) return true;
   if (element.getAttribute("aria-disabled") === "true") return true;
   if (element instanceof HTMLInputElement && element.type !== "button" && element.type !== "submit")
     return true;
