@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronDown, GitBranch } from "lucide-react";
+import { ArrowRight, ChevronDown, GitBranch } from "lucide-react";
 
 import { CodeBlock } from "@/components/mcp/CodeBlock";
 import { CopyLine } from "@/components/mcp/CopyLine";
@@ -107,7 +107,8 @@ function McpGuidePage() {
           Let your agent see what Nykst knows.
         </h1>
         <p className="text-muted-foreground mt-3 text-[15px] leading-relaxed">
-          One token, one question, one guard on every pull request. About a minute.
+          One token, one click to connect your agent, one guard on every pull request. About a
+          minute.
         </p>
 
         <div className="mt-10 space-y-7">
@@ -121,18 +122,15 @@ function McpGuidePage() {
 
           <Step
             n={2}
-            title="Now ask your agent"
-            hint="Connect your agent on the main dashboard, then paste this one question. This is where the value starts."
+            title="Connect your agent"
+            hint="On the main dashboard, one click connects Nykst to the agent on your machine — Claude Code, Cursor, VS Code, Codex, OpenCode and the rest."
           >
-            <CopyLine text="Using Nykst, tell me what this change would break before I write it." />
-            <p className="text-muted-foreground mt-3 text-[11px]">
-              Setup for every agent — Claude Code, Cursor, VS Code, Codex, OpenCode and the rest —
-              is one scroll down on the{" "}
-              <Link to="/" className="text-primary hover:underline">
-                home page
-              </Link>
-              .
-            </p>
+            <Link
+              to="/"
+              className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold"
+            >
+              Open the dashboard to connect <ArrowRight className="size-3.5" />
+            </Link>
           </Step>
         </div>
 
