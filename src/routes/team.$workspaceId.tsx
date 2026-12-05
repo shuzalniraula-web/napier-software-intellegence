@@ -448,41 +448,9 @@ function TeamWorkspaceDashboardPage() {
         </aside>
 
         <div className="min-w-0 flex-1">
-          {/* The hero: the company system, in numbers that are really measured. */}
-          <div className="border-border bg-foreground/[0.015] relative overflow-hidden border-b px-4 py-6 sm:px-6 lg:px-8">
-            <div className="pointer-events-none absolute -top-24 right-0 size-72 rounded-full bg-primary/10 blur-3xl" />
-            <div className="relative mx-auto max-w-[1600px]">
-              <p className="text-primary font-mono text-[10px] tracking-normal">
-                The company system
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                One memory for every person and every change.
-              </h2>
-              <p className="text-muted-foreground mt-1.5 max-w-2xl text-xs leading-relaxed">
-                Your team works in one system, not separate repositories. Every change is checked
-                against the whole team's code — and what really happened is remembered for the next
-                person who touches it.
-              </p>
-              <div className="mt-5 flex flex-wrap gap-x-8 gap-y-3">
-                {[
-                  { value: members.length, label: "people in one system" },
-                  { value: repositories.length, label: "repositories, one memory" },
-                  { value: phase2?.learning.resolved ?? 0, label: "verified outcomes" },
-                  {
-                    value: phase2?.consequence?.lessons.length ?? 0,
-                    label: "lessons the team owns",
-                  },
-                ].map((stat) => (
-                  <div key={stat.label}>
-                    <p className="text-2xl font-semibold tracking-tight">{stat.value}</p>
-                    <p className="text-muted-foreground text-[10px] tracking-normal">
-                      {stat.label}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+          {/* The company-system numbers live in the Company tab and nowhere
+              else — one place for the core facts about the company, so the map
+              and every other tab stay about their own work. */}
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
               <button
