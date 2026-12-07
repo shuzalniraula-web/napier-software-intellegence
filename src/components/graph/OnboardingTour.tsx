@@ -17,7 +17,7 @@ const STEPS = [
   },
   {
     title: "Check before you change",
-    body: "Before You Act summarizes what to inspect for the selected node. Connect AI tools gives Claude Code or Cursor the same impact data while they write code.",
+    body: "Before You Act summarizes what to inspect for the selected node. The Connectors panel gives Claude Code or Cursor the same impact data while they write code.",
   },
   {
     title: "Keep the map current",

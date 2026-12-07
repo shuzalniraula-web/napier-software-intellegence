@@ -10,7 +10,7 @@ import {
   GitBranch,
   Search,
   ShieldCheck,
-  Sparkles,
+  Users,
   Activity,
   Brain,
 } from "lucide-react";
@@ -28,7 +28,7 @@ import { bouncyOverlay, shouldDismissDrag, SPRING_TACTILE, tactile } from "@/lib
 const ICONS: Record<string, typeof GitBranch> = {
   GitBranch,
   ShieldCheck,
-  Sparkles,
+  Users,
   Code2,
   Brain,
   Activity,

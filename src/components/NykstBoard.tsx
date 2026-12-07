@@ -16,7 +16,7 @@ import {
   LoaderCircle,
   Search,
   ShieldCheck,
-  Sparkles,
+  Users,
   X,
 } from "lucide-react";
 import { GUIDES, PRODUCTION_ORIGIN } from "@/lib/mcp-guides";
@@ -74,7 +74,7 @@ export const FEATURES: Feature[] = [
     id: "agents",
     title: "Co Work agents",
     detail: "Ask a question — agents answer from real company evidence.",
-    icon: Sparkles,
+    icon: Users,
     to: "/graph",
     keywords: "agents cowork ask team run agents",
   },
@@ -144,7 +144,7 @@ export const TEAM_FEATURES: Feature[] = [
     id: "team-agents",
     title: "Co Work with team context",
     detail: "Agents answer from your company's code, history and outcomes — with role lenses.",
-    icon: Sparkles,
+    icon: Users,
     to: "/team",
     keywords: "agents cowork roles context",
   },

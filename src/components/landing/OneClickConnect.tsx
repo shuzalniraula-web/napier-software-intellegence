@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { ArrowRight, Check, ClipboardCopy, Sparkles, Terminal } from "lucide-react";
+import { ArrowRight, Check, ClipboardCopy, Terminal } from "lucide-react";
 
 import type { Guide, GuideContext } from "@/lib/mcp-guides";
 import { writeClipboard } from "@/components/mcp/CodeBlock";
@@ -278,9 +278,7 @@ export function OneClickConnect({ guide, context }: { guide: Guide; context: Gui
         >
           {state === "working" ? (
             <ClipboardCopy className="size-3.5" />
-          ) : (
-            <Sparkles className="size-3.5" />
-          )}
+          ) : null}
           {state === "working"
             ? "Preparing…"
             : deepLinked

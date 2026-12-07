@@ -4,7 +4,6 @@ import { GraphCanvas, type NodeSignal } from "@/components/graph/GraphCanvas";
 import { MentorPanel } from "@/components/graph/MentorPanel";
 import { NodeInspector } from "@/components/graph/NodeInspector";
 import { BeforeYouAct } from "@/components/graph/BeforeYouAct";
-import { ConnectAiTools } from "@/components/graph/ConnectAiTools";
 import { ConnectorsPanel } from "@/components/graph/ConnectorsPanel";
 import { OnboardingTour } from "@/components/graph/OnboardingTour";
 import { ApiSettingsListener } from "@/components/graph/ApiSettings";
@@ -23,7 +22,7 @@ import { buildSystemGraph } from "@/lib/system-graph";
 import { teamContextBrief, toTeamSnapshots, type TeamInfo } from "@/lib/team-context";
 import { perspectiveForRole, type TeamPerspectiveId } from "@/lib/team-perspectives";
 import { trackOnce } from "@/lib/analytics";
-import { ChevronDown, Github, Layers3, Sparkles, X } from "lucide-react";
+import { ChevronDown, Github, Layers3, X } from "lucide-react";
 import { nodePaths } from "@/lib/node-evidence";
 import { pathMatches, type PartHealth } from "@/lib/part-health";
 import { calibrationForPaths } from "@/lib/calibrated-risk";
@@ -79,7 +78,6 @@ function GraphPage() {
   // A wait longer than eight seconds is not a load, it is a dead end.
   const [mainLoadingSlow, setMainLoadingSlow] = useState(false);
   const [beforeYouActOpen, setBeforeYouActOpen] = useState(false);
-  const [aiToolsOpen, setAiToolsOpen] = useState(false);
   const [connectorsOpen, setConnectorsOpen] = useState(false);
   const [connectorMessage, setConnectorMessage] = useState<string | null>(null);
   const [reanalyzing, setReanalyzing] = useState(false);
@@ -513,7 +511,6 @@ function GraphPage() {
                 // The tour is decorative; storage is not required to navigate.
               }
               setActiveDossier(null);
-              setAiToolsOpen(false);
               setConnectorsOpen(false);
               setBeforeYouActOpen(false);
             }}
@@ -621,15 +618,6 @@ function GraphPage() {
               className="border-border bg-surface text-foreground hover:bg-surface-2 inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
             >
               Connectors
-            </button>
-          )}
-          {snapshot && (
-            <button
-              onClick={() => setAiToolsOpen(true)}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
-            >
-              <Sparkles className="size-3" />
-              Connect AI tools
             </button>
           )}
           {provider === "github" && !snapshot && (
@@ -914,7 +902,6 @@ function GraphPage() {
         {...(dossierConsequence ? { consequence: dossierConsequence } : {})}
         {...(phase2?.learning ? { learning: phase2.learning } : {})}
       />
-      <ConnectAiTools open={aiToolsOpen} onClose={() => setAiToolsOpen(false)} />
       <ConnectorsPanel
         open={connectorsOpen}
         message={connectorMessage}
