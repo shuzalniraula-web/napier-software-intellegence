@@ -345,7 +345,7 @@ export function MentorPanel({
       area: problem.area,
       severity: problem.severity,
       owner: problem.owner,
-      ...(problem.url ? { url: problem.url } : {}),
+      url: problem.url ?? "",
     }));
   }, [node, repositoryProblems]);
   const canCode = voice === "technical";
@@ -361,7 +361,7 @@ export function MentorPanel({
   // dependencies and the organization-wide reach, plus Mark solved.
   const deepRepository = repositorySnapshot?.repository?.full_name ?? "";
   const [deepIssue, setDeepIssue] = useState<{ number: string } | null>(null);
-  const openDeepDive = (issue: { id: string; url?: string }) => {
+  const openDeepDive = (issue: { id: string; url: string }) => {
     // Prefer the number from the GitHub URL (…/issues/42); fall back to the id.
     const fromUrl = (issue.url ?? "").match(/\/(?:issues|pull)\/(\d+)/)?.[1];
     const number = fromUrl ?? /^\d+$/.test(issue.id) ? (fromUrl ?? issue.id) : "";
@@ -538,7 +538,7 @@ export function MentorPanel({
                               >
                                 {i.title}
                               </button>
-                              {"url" in i && i.url ? (
+                              {i.url ? (
                                 <a
                                   href={i.url}
                                   target="_blank"
