@@ -42,7 +42,7 @@ const BUSINESS_MEANING: Record<string, string> = {
   "Ownership unclear — no CODEOWNERS entry": "No accountable team — incidents here have no owner.",
 };
 
-function issuesOf(_n: GraphNode): (IssueLike & { severity: string })[] {
+function issuesOf(_n: GraphNode): (IssueLike & { severity: string; url: string })[] {
   // Synthetic issue classes were removed. Without a connected repository the
   // tracker is simply empty — Nykst does not invent problems.
   return [];
