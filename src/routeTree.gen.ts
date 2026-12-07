@@ -15,6 +15,7 @@ import { Route as AdvantagesRouteImport } from './routes/advantages'
 import { Route as CompanionRouteImport } from './routes/companion'
 import { Route as CompanyRouteImport } from './routes/company'
 import { Route as GraphRouteImport } from './routes/graph'
+import { Route as ImpactRouteImport } from './routes/impact'
 import { Route as IntelligenceRouteImport } from './routes/intelligence'
 import { Route as LessonsRouteImport } from './routes/lessons'
 import { Route as LoopRouteImport } from './routes/loop'
@@ -54,6 +55,7 @@ import { Route as ApiCompanyInfrastructureRouteImport } from './routes/api.compa
 import { Route as ApiCompanyMetricsRouteImport } from './routes/api.company.metrics'
 import { Route as ApiCompanyPolicyRouteImport } from './routes/api.company.policy'
 import { Route as ApiCompanyReportRouteImport } from './routes/api.company.report'
+import { Route as ApiConsequencePourRouteImport } from './routes/api.consequence.pour'
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
 import { Route as ApiInternalContextProbeRouteImport } from './routes/api.internal.context-probe'
 import { Route as ApiInternalObserveRouteImport } from './routes/api.internal.observe'
@@ -61,6 +63,11 @@ import { Route as ApiInternalOpencodeSetupRouteImport } from './routes/api.inter
 import { Route as ApiInternalRetuneRouteImport } from './routes/api.internal.retune'
 import { Route as ApiMcpToolsRouteImport } from './routes/api.mcp.tools'
 import { Route as ApiNykstEvidenceRouteImport } from './routes/api.nykst.evidence'
+import { Route as ApiPrecommitGuardRouteImport } from './routes/api.precommit.guard'
+import { Route as ApiSelfAnalyzeRouteImport } from './routes/api.self.analyze'
+import { Route as ApiSelfBugsRouteImport } from './routes/api.self.bugs'
+import { Route as ApiSelfHealthRouteImport } from './routes/api.self.health'
+import { Route as ApiSelfScanRouteImport } from './routes/api.self.scan'
 import { Route as ApiSubscriptionAdminRouteImport } from './routes/api.subscription.admin'
 import { Route as ApiTeamContextForRepoRouteImport } from './routes/api.team.context-for-repo'
 import { Route as ApiTeamWorkspacesRouteImport } from './routes/api.team.workspaces'
@@ -91,6 +98,8 @@ import { Route as ApiIntegrationsSlackCallbackRouteImport } from './routes/api.i
 import { Route as ApiIntegrationsSlackCommandRouteImport } from './routes/api.integrations.slack.command'
 import { Route as ApiIntegrationsSlackNotifyRouteImport } from './routes/api.integrations.slack.notify'
 import { Route as ApiIntegrationsSlackStartRouteImport } from './routes/api.integrations.slack.start'
+import { Route as ApiSelfFixApplyRouteImport } from './routes/api.self.fix.apply'
+import { Route as ApiSelfFixGenerateRouteImport } from './routes/api.self.fix.generate'
 import { Route as ApiTeamInvitesTokenRouteImport } from './routes/api.team.invites.$token'
 import { Route as ApiTeamWorkspacesWorkspaceIdRouteImport } from './routes/api.team.workspaces.$workspaceId'
 import { Route as ApiTeamWorkspacesWorkspaceIdAnswerRouteImport } from './routes/api.team.workspaces.$workspaceId.answer'
@@ -147,6 +156,11 @@ const CompanionRoute = CompanionRouteImport.update({
 const CompanyRoute = CompanyRouteImport.update({
   id: '/company',
   path: '/company',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImpactRoute = ImpactRouteImport.update({
+  id: '/impact',
+  path: '/impact',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GraphRoute = GraphRouteImport.update({
@@ -350,6 +364,11 @@ const ApiCompanyReportRoute = ApiCompanyReportRouteImport.update({
   path: '/api/company/report',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiConsequencePourRoute = ApiConsequencePourRouteImport.update({
+  id: '/api/consequence/pour',
+  path: '/api/consequence/pour',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiIntegrationsConnectorsRoute =
   ApiIntegrationsConnectorsRouteImport.update({
     id: '/api/integrations/connectors',
@@ -385,6 +404,31 @@ const ApiMcpToolsRoute = ApiMcpToolsRouteImport.update({
 const ApiNykstEvidenceRoute = ApiNykstEvidenceRouteImport.update({
   id: '/api/nykst/evidence',
   path: '/api/nykst/evidence',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPrecommitGuardRoute = ApiPrecommitGuardRouteImport.update({
+  id: '/api/precommit/guard',
+  path: '/api/precommit/guard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSelfAnalyzeRoute = ApiSelfAnalyzeRouteImport.update({
+  id: '/api/self/analyze',
+  path: '/api/self/analyze',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSelfBugsRoute = ApiSelfBugsRouteImport.update({
+  id: '/api/self/bugs',
+  path: '/api/self/bugs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSelfHealthRoute = ApiSelfHealthRouteImport.update({
+  id: '/api/self/health',
+  path: '/api/self/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSelfScanRoute = ApiSelfScanRouteImport.update({
+  id: '/api/self/scan',
+  path: '/api/self/scan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSubscriptionAdminRoute = ApiSubscriptionAdminRouteImport.update({
@@ -563,6 +607,16 @@ const ApiIntegrationsSlackStartRoute =
     path: '/api/integrations/slack/start',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiSelfFixApplyRoute = ApiSelfFixApplyRouteImport.update({
+  id: '/api/self/fix/apply',
+  path: '/api/self/fix/apply',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSelfFixGenerateRoute = ApiSelfFixGenerateRouteImport.update({
+  id: '/api/self/fix/generate',
+  path: '/api/self/fix/generate',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTeamInvitesTokenRoute = ApiTeamInvitesTokenRouteImport.update({
   id: '/api/team/invites/$token',
   path: '/api/team/invites/$token',
@@ -762,6 +816,7 @@ export interface FileRoutesByFullPath {
   '/companion': typeof CompanionRoute
   '/company': typeof CompanyRouteWithChildren
   '/graph': typeof GraphRoute
+  '/impact': typeof ImpactRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
   '/loop': typeof LoopRoute
@@ -801,6 +856,7 @@ export interface FileRoutesByFullPath {
   '/api/company/metrics': typeof ApiCompanyMetricsRoute
   '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/company/report': typeof ApiCompanyReportRoute
+  '/api/consequence/pour': typeof ApiConsequencePourRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/context-probe': typeof ApiInternalContextProbeRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
@@ -808,6 +864,11 @@ export interface FileRoutesByFullPath {
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
+  '/api/precommit/guard': typeof ApiPrecommitGuardRoute
+  '/api/self/analyze': typeof ApiSelfAnalyzeRoute
+  '/api/self/bugs': typeof ApiSelfBugsRoute
+  '/api/self/health': typeof ApiSelfHealthRoute
+  '/api/self/scan': typeof ApiSelfScanRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
@@ -838,6 +899,8 @@ export interface FileRoutesByFullPath {
   '/api/integrations/slack/command': typeof ApiIntegrationsSlackCommandRoute
   '/api/integrations/slack/notify': typeof ApiIntegrationsSlackNotifyRoute
   '/api/integrations/slack/start': typeof ApiIntegrationsSlackStartRoute
+  '/api/self/fix/apply': typeof ApiSelfFixApplyRoute
+  '/api/self/fix/generate': typeof ApiSelfFixGenerateRoute
   '/api/team/invites/$token': typeof ApiTeamInvitesTokenRoute
   '/api/team/workspaces/$workspaceId': typeof ApiTeamWorkspacesWorkspaceIdRouteWithChildren
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
@@ -878,6 +941,7 @@ export interface FileRoutesByTo {
   '/companion': typeof CompanionRoute
   '/company': typeof CompanyRouteWithChildren
   '/graph': typeof GraphRoute
+  '/impact': typeof ImpactRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
   '/loop': typeof LoopRoute
@@ -916,6 +980,7 @@ export interface FileRoutesByTo {
   '/api/company/metrics': typeof ApiCompanyMetricsRoute
   '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/company/report': typeof ApiCompanyReportRoute
+  '/api/consequence/pour': typeof ApiConsequencePourRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/context-probe': typeof ApiInternalContextProbeRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
@@ -923,6 +988,11 @@ export interface FileRoutesByTo {
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
+  '/api/precommit/guard': typeof ApiPrecommitGuardRoute
+  '/api/self/analyze': typeof ApiSelfAnalyzeRoute
+  '/api/self/bugs': typeof ApiSelfBugsRoute
+  '/api/self/health': typeof ApiSelfHealthRoute
+  '/api/self/scan': typeof ApiSelfScanRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
@@ -953,6 +1023,8 @@ export interface FileRoutesByTo {
   '/api/integrations/slack/command': typeof ApiIntegrationsSlackCommandRoute
   '/api/integrations/slack/notify': typeof ApiIntegrationsSlackNotifyRoute
   '/api/integrations/slack/start': typeof ApiIntegrationsSlackStartRoute
+  '/api/self/fix/apply': typeof ApiSelfFixApplyRoute
+  '/api/self/fix/generate': typeof ApiSelfFixGenerateRoute
   '/api/team/invites/$token': typeof ApiTeamInvitesTokenRoute
   '/api/team/workspaces/$workspaceId': typeof ApiTeamWorkspacesWorkspaceIdRouteWithChildren
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
@@ -994,6 +1066,7 @@ export interface FileRoutesById {
   '/companion': typeof CompanionRoute
   '/company': typeof CompanyRouteWithChildren
   '/graph': typeof GraphRoute
+  '/impact': typeof ImpactRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
   '/loop': typeof LoopRoute
@@ -1033,6 +1106,7 @@ export interface FileRoutesById {
   '/api/company/metrics': typeof ApiCompanyMetricsRoute
   '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/company/report': typeof ApiCompanyReportRoute
+  '/api/consequence/pour': typeof ApiConsequencePourRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/context-probe': typeof ApiInternalContextProbeRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
@@ -1040,6 +1114,11 @@ export interface FileRoutesById {
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
+  '/api/precommit/guard': typeof ApiPrecommitGuardRoute
+  '/api/self/analyze': typeof ApiSelfAnalyzeRoute
+  '/api/self/bugs': typeof ApiSelfBugsRoute
+  '/api/self/health': typeof ApiSelfHealthRoute
+  '/api/self/scan': typeof ApiSelfScanRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
@@ -1070,6 +1149,8 @@ export interface FileRoutesById {
   '/api/integrations/slack/command': typeof ApiIntegrationsSlackCommandRoute
   '/api/integrations/slack/notify': typeof ApiIntegrationsSlackNotifyRoute
   '/api/integrations/slack/start': typeof ApiIntegrationsSlackStartRoute
+  '/api/self/fix/apply': typeof ApiSelfFixApplyRoute
+  '/api/self/fix/generate': typeof ApiSelfFixGenerateRoute
   '/api/team/invites/$token': typeof ApiTeamInvitesTokenRoute
   '/api/team/workspaces/$workspaceId': typeof ApiTeamWorkspacesWorkspaceIdRouteWithChildren
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
@@ -1112,6 +1193,7 @@ export interface FileRouteTypes {
     | '/companion'
     | '/company'
     | '/graph'
+    | '/impact'
     | '/intelligence'
     | '/lessons'
     | '/loop'
@@ -1151,6 +1233,7 @@ export interface FileRouteTypes {
     | '/api/company/metrics'
     | '/api/company/policy'
     | '/api/company/report'
+    | '/api/consequence/pour'
     | '/api/integrations/connectors'
     | '/api/internal/context-probe'
     | '/api/internal/observe'
@@ -1158,6 +1241,11 @@ export interface FileRouteTypes {
     | '/api/internal/retune'
     | '/api/mcp/tools'
     | '/api/nykst/evidence'
+    | '/api/precommit/guard'
+    | '/api/self/analyze'
+    | '/api/self/bugs'
+    | '/api/self/health'
+    | '/api/self/scan'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
@@ -1188,6 +1276,8 @@ export interface FileRouteTypes {
     | '/api/integrations/slack/command'
     | '/api/integrations/slack/notify'
     | '/api/integrations/slack/start'
+    | '/api/self/fix/apply'
+    | '/api/self/fix/generate'
     | '/api/team/invites/$token'
     | '/api/team/workspaces/$workspaceId'
     | '/api/team/workspaces/$workspaceId/answer'
@@ -1228,6 +1318,7 @@ export interface FileRouteTypes {
     | '/companion'
     | '/company'
     | '/graph'
+    | '/impact'
     | '/intelligence'
     | '/lessons'
     | '/loop'
@@ -1266,6 +1357,7 @@ export interface FileRouteTypes {
     | '/api/company/metrics'
     | '/api/company/policy'
     | '/api/company/report'
+    | '/api/consequence/pour'
     | '/api/integrations/connectors'
     | '/api/internal/context-probe'
     | '/api/internal/observe'
@@ -1273,6 +1365,11 @@ export interface FileRouteTypes {
     | '/api/internal/retune'
     | '/api/mcp/tools'
     | '/api/nykst/evidence'
+    | '/api/precommit/guard'
+    | '/api/self/analyze'
+    | '/api/self/bugs'
+    | '/api/self/health'
+    | '/api/self/scan'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
@@ -1303,6 +1400,8 @@ export interface FileRouteTypes {
     | '/api/integrations/slack/command'
     | '/api/integrations/slack/notify'
     | '/api/integrations/slack/start'
+    | '/api/self/fix/apply'
+    | '/api/self/fix/generate'
     | '/api/team/invites/$token'
     | '/api/team/workspaces/$workspaceId'
     | '/api/team/workspaces/$workspaceId/answer'
@@ -1343,6 +1442,7 @@ export interface FileRouteTypes {
     | '/companion'
     | '/company'
     | '/graph'
+    | '/impact'
     | '/intelligence'
     | '/lessons'
     | '/loop'
@@ -1382,6 +1482,7 @@ export interface FileRouteTypes {
     | '/api/company/metrics'
     | '/api/company/policy'
     | '/api/company/report'
+    | '/api/consequence/pour'
     | '/api/integrations/connectors'
     | '/api/internal/context-probe'
     | '/api/internal/observe'
@@ -1389,6 +1490,11 @@ export interface FileRouteTypes {
     | '/api/internal/retune'
     | '/api/mcp/tools'
     | '/api/nykst/evidence'
+    | '/api/precommit/guard'
+    | '/api/self/analyze'
+    | '/api/self/bugs'
+    | '/api/self/health'
+    | '/api/self/scan'
     | '/api/subscription/admin'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
@@ -1419,6 +1525,8 @@ export interface FileRouteTypes {
     | '/api/integrations/slack/command'
     | '/api/integrations/slack/notify'
     | '/api/integrations/slack/start'
+    | '/api/self/fix/apply'
+    | '/api/self/fix/generate'
     | '/api/team/invites/$token'
     | '/api/team/workspaces/$workspaceId'
     | '/api/team/workspaces/$workspaceId/answer'
@@ -1460,6 +1568,7 @@ export interface RootRouteChildren {
   CompanionRoute: typeof CompanionRoute
   CompanyRoute: typeof CompanyRouteWithChildren
   GraphRoute: typeof GraphRoute
+  ImpactRoute: typeof ImpactRoute
   IntelligenceRoute: typeof IntelligenceRoute
   LessonsRoute: typeof LessonsRoute
   LoopRoute: typeof LoopRoute
@@ -1496,12 +1605,18 @@ export interface RootRouteChildren {
   ApiCompanyMetricsRoute: typeof ApiCompanyMetricsRoute
   ApiCompanyPolicyRoute: typeof ApiCompanyPolicyRoute
   ApiCompanyReportRoute: typeof ApiCompanyReportRoute
+  ApiConsequencePourRoute: typeof ApiConsequencePourRoute
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
   ApiInternalContextProbeRoute: typeof ApiInternalContextProbeRoute
   ApiInternalObserveRoute: typeof ApiInternalObserveRoute
   ApiInternalOpencodeSetupRoute: typeof ApiInternalOpencodeSetupRoute
   ApiInternalRetuneRoute: typeof ApiInternalRetuneRoute
   ApiNykstEvidenceRoute: typeof ApiNykstEvidenceRoute
+  ApiPrecommitGuardRoute: typeof ApiPrecommitGuardRoute
+  ApiSelfAnalyzeRoute: typeof ApiSelfAnalyzeRoute
+  ApiSelfBugsRoute: typeof ApiSelfBugsRoute
+  ApiSelfHealthRoute: typeof ApiSelfHealthRoute
+  ApiSelfScanRoute: typeof ApiSelfScanRoute
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
   ApiTeamWorkspacesRoute: typeof ApiTeamWorkspacesRouteWithChildren
   ApiWebhooksGithubRoute: typeof ApiWebhooksGithubRoute
@@ -1531,6 +1646,8 @@ export interface RootRouteChildren {
   ApiIntegrationsSlackCommandRoute: typeof ApiIntegrationsSlackCommandRoute
   ApiIntegrationsSlackNotifyRoute: typeof ApiIntegrationsSlackNotifyRoute
   ApiIntegrationsSlackStartRoute: typeof ApiIntegrationsSlackStartRoute
+  ApiSelfFixApplyRoute: typeof ApiSelfFixApplyRoute
+  ApiSelfFixGenerateRoute: typeof ApiSelfFixGenerateRoute
   ApiTeamInvitesTokenRoute: typeof ApiTeamInvitesTokenRoute
 }
 
@@ -1576,6 +1693,13 @@ declare module '@tanstack/react-router' {
       path: '/graph'
       fullPath: '/graph'
       preLoaderRoute: typeof GraphRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/impact': {
+      id: '/impact'
+      path: '/impact'
+      fullPath: '/impact'
+      preLoaderRoute: typeof ImpactRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/intelligence': {
@@ -1851,6 +1975,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCompanyReportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/consequence/pour': {
+      id: '/api/consequence/pour'
+      path: '/api/consequence/pour'
+      fullPath: '/api/consequence/pour'
+      preLoaderRoute: typeof ApiConsequencePourRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/integrations/connectors': {
       id: '/api/integrations/connectors'
       path: '/api/integrations/connectors'
@@ -1898,6 +2029,41 @@ declare module '@tanstack/react-router' {
       path: '/api/nykst/evidence'
       fullPath: '/api/nykst/evidence'
       preLoaderRoute: typeof ApiNykstEvidenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/precommit/guard': {
+      id: '/api/precommit/guard'
+      path: '/api/precommit/guard'
+      fullPath: '/api/precommit/guard'
+      preLoaderRoute: typeof ApiPrecommitGuardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/self/analyze': {
+      id: '/api/self/analyze'
+      path: '/api/self/analyze'
+      fullPath: '/api/self/analyze'
+      preLoaderRoute: typeof ApiSelfAnalyzeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/self/bugs': {
+      id: '/api/self/bugs'
+      path: '/api/self/bugs'
+      fullPath: '/api/self/bugs'
+      preLoaderRoute: typeof ApiSelfBugsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/self/health': {
+      id: '/api/self/health'
+      path: '/api/self/health'
+      fullPath: '/api/self/health'
+      preLoaderRoute: typeof ApiSelfHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/self/scan': {
+      id: '/api/self/scan'
+      path: '/api/self/scan'
+      fullPath: '/api/self/scan'
+      preLoaderRoute: typeof ApiSelfScanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/subscription/admin': {
@@ -2108,6 +2274,20 @@ declare module '@tanstack/react-router' {
       path: '/api/integrations/slack/start'
       fullPath: '/api/integrations/slack/start'
       preLoaderRoute: typeof ApiIntegrationsSlackStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/self/fix/apply': {
+      id: '/api/self/fix/apply'
+      path: '/api/self/fix/apply'
+      fullPath: '/api/self/fix/apply'
+      preLoaderRoute: typeof ApiSelfFixApplyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/self/fix/generate': {
+      id: '/api/self/fix/generate'
+      path: '/api/self/fix/generate'
+      fullPath: '/api/self/fix/generate'
+      preLoaderRoute: typeof ApiSelfFixGenerateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/team/invites/$token': {
@@ -2539,6 +2719,7 @@ const rootRouteChildren: RootRouteChildren = {
   CompanionRoute: CompanionRoute,
   CompanyRoute: CompanyRouteWithChildren,
   GraphRoute: GraphRoute,
+  ImpactRoute: ImpactRoute,
   IntelligenceRoute: IntelligenceRoute,
   LessonsRoute: LessonsRoute,
   LoopRoute: LoopRoute,
@@ -2575,12 +2756,18 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCompanyMetricsRoute: ApiCompanyMetricsRoute,
   ApiCompanyPolicyRoute: ApiCompanyPolicyRoute,
   ApiCompanyReportRoute: ApiCompanyReportRoute,
+  ApiConsequencePourRoute: ApiConsequencePourRoute,
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,
   ApiInternalContextProbeRoute: ApiInternalContextProbeRoute,
   ApiInternalObserveRoute: ApiInternalObserveRoute,
   ApiInternalOpencodeSetupRoute: ApiInternalOpencodeSetupRoute,
   ApiInternalRetuneRoute: ApiInternalRetuneRoute,
   ApiNykstEvidenceRoute: ApiNykstEvidenceRoute,
+  ApiPrecommitGuardRoute: ApiPrecommitGuardRoute,
+  ApiSelfAnalyzeRoute: ApiSelfAnalyzeRoute,
+  ApiSelfBugsRoute: ApiSelfBugsRoute,
+  ApiSelfHealthRoute: ApiSelfHealthRoute,
+  ApiSelfScanRoute: ApiSelfScanRoute,
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,
   ApiTeamWorkspacesRoute: ApiTeamWorkspacesRouteWithChildren,
   ApiWebhooksGithubRoute: ApiWebhooksGithubRoute,
@@ -2616,6 +2803,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIntegrationsSlackCommandRoute: ApiIntegrationsSlackCommandRoute,
   ApiIntegrationsSlackNotifyRoute: ApiIntegrationsSlackNotifyRoute,
   ApiIntegrationsSlackStartRoute: ApiIntegrationsSlackStartRoute,
+  ApiSelfFixApplyRoute: ApiSelfFixApplyRoute,
+  ApiSelfFixGenerateRoute: ApiSelfFixGenerateRoute,
   ApiTeamInvitesTokenRoute: ApiTeamInvitesTokenRoute,
 }
 export const routeTree = rootRouteImport

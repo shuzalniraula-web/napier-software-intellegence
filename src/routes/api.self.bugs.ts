@@ -1,4 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { loadStoredLessons } from "@/lib/consequence-memory.server";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
 /**
  * Self-bug-detection endpoint: runs pattern checks on Nykst's own code.
@@ -156,6 +159,9 @@ export const Route = createFileRoute("/api/self/bugs")({
     handlers: {
       POST: async ({ request }) => {
         try {
+          if (rateLimited(callerKey(request)))
+            return Response.json({ error: "Too many requests. Try again shortly." }, { status: 429 });
+
           const body = await request.json();
           const { runFullScan, recall } = body as {
             runFullScan?: boolean;
@@ -164,14 +170,62 @@ export const Route = createFileRoute("/api/self/bugs")({
 
           // If recall is requested, surface previously found bugs
           if (recall) {
-            // In a full implementation, this would query consequence memory
-            // for previously found bugs and surface the high-severity ones
+            // Read what self-healing actually recorded, instead of always
+            // returning an empty list. Without this the loop's "remember" step
+            // was invisible: fixes were stored but never surfaced again.
+            const remembered: Array<{
+              id: string;
+              title: string;
+              lesson: string;
+              path: string | null;
+              confidence: number;
+              riskMultiplier: number;
+              lastAt: string;
+            }> = [];
+            let memoryUnavailable = "";
+
+            try {
+              const { data: workspace } = await supabaseAdmin
+                .from("team_workspaces")
+                .select("id")
+                .limit(1)
+                .maybeSingle();
+
+              if (workspace?.id) {
+                const lessons = await loadStoredLessons(String(workspace.id));
+                for (const lesson of lessons) {
+                  if (!lesson.path?.startsWith("self-healing/")) continue;
+                  remembered.push({
+                    id: lesson.id,
+                    title: lesson.title,
+                    lesson: lesson.lesson,
+                    path: lesson.path,
+                    confidence: lesson.confidence,
+                    riskMultiplier: lesson.riskMultiplier,
+                    lastAt: lesson.lastAt,
+                  });
+                }
+              } else {
+                memoryUnavailable =
+                  "No workspace is connected, so there is no consequence memory to recall from.";
+              }
+            } catch {
+              memoryUnavailable = "Consequence memory could not be read.";
+            }
+
+            remembered.sort((a, b) => (a.lastAt < b.lastAt ? 1 : -1));
+
             return Response.json({
               success: true,
               recallMode: true,
-              previouslyFound: [], // Would be populated from memory
-              message:
-                "Recall mode active - previously found bugs will be surfaced",
+              previouslyFound: remembered,
+              rememberedCount: remembered.length,
+              ...(memoryUnavailable ? { memoryUnavailable } : {}),
+              message: remembered.length
+                ? `${remembered.length} pattern(s) recalled from consequence memory. These are skipped on the next scan.`
+                : memoryUnavailable
+                  ? memoryUnavailable
+                  : "Nothing recalled yet. Run { runFullScan: true }, then /api/self/fix/apply to record a fix.",
               analyzedAt: new Date().toISOString(),
             });
           }

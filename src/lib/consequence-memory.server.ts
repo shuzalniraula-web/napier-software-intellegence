@@ -15,10 +15,12 @@ import {
 } from "@/lib/neural-consequence";
 import {
   joinOutcomes,
+  outcomeBreak,
   type LedgerEntry,
   type OutcomeProps,
   type PredictionProps,
 } from "@/lib/consequence-ledger";
+import { wilsonInterval } from "@/lib/consequence-calibration";
 import type { HealthSignal } from "@/lib/part-health";
 
 /**
@@ -255,29 +257,52 @@ export async function loadStoredLessons(workspaceId: string): Promise<Consequenc
       if (tableMissing(error)) memoryTableAvailable = false;
       return loadConsequenceLessons(workspaceId);
     }
-    return data.map((row) => ({
-      id: String(row["id"]).slice(String(row["id"]).indexOf(":") + 1) || String(row["id"]),
-      repository: String(row["repository"]),
-      path: typeof row["path"] === "string" ? row["path"] : null,
-      kind: row["kind"] as ConsequenceLesson["kind"],
-      title: String(row["title"]),
-      lesson: String(row["lesson"]),
-      confidence: Number(row["confidence"] ?? 0),
-      reviews: Number(row["reviews"] ?? 0),
-      resolved: Number(row["resolved"] ?? 0),
-      breaks: Number(row["breaks"] ?? 0),
-      caught: Number(row["caught"] ?? 0),
-      misses: Number(row["misses"] ?? 0),
-      falseAlarms: Number(row["false_alarms"] ?? 0),
-      breakRate: Number(row["break_rate"] ?? 0),
-      breakRatePercent: Math.round(Number(row["break_rate"] ?? 0) * 100),
-      baseRate: Number(row["base_rate"] ?? 0),
-      lift: Number(row["lift"] ?? 1),
-      riskMultiplier: Number(row["risk_multiplier"] ?? 1),
-      firstAt: String(row["first_at"] ?? row["last_at"] ?? ""),
-      lastAt: String(row["last_at"] ?? ""),
-      evidenceRefs: Array.isArray(row["evidence_refs"]) ? (row["evidence_refs"] as string[]) : [],
-    }));
+    return data.map((row) => {
+      const resolved = Number(row["resolved"] ?? 0);
+      const breaks = Number(row["breaks"] ?? 0);
+      const caught = Number(row["caught"] ?? 0);
+      const misses = Number(row["misses"] ?? 0);
+      const falseAlarms = Number(row["false_alarms"] ?? 0);
+      return {
+        id: String(row["id"]).slice(String(row["id"]).indexOf(":") + 1) || String(row["id"]),
+        repository: String(row["repository"]),
+        path: typeof row["path"] === "string" ? row["path"] : null,
+        kind: row["kind"] as ConsequenceLesson["kind"],
+        title: String(row["title"]),
+        lesson: String(row["lesson"]),
+        confidence: Number(row["confidence"] ?? 0),
+        reviews: Number(row["reviews"] ?? 0),
+        resolved,
+        breaks,
+        caught,
+        misses,
+        falseAlarms,
+        breakRate: Number(row["break_rate"] ?? 0),
+        breakRatePercent: Math.round(Number(row["break_rate"] ?? 0) * 100),
+        baseRate: Number(row["base_rate"] ?? 0),
+        lift: Number(row["lift"] ?? 1),
+        riskMultiplier: Number(row["risk_multiplier"] ?? 1),
+        firstAt: String(row["first_at"] ?? row["last_at"] ?? ""),
+        lastAt: String(row["last_at"] ?? ""),
+        evidenceRefs: Array.isArray(row["evidence_refs"]) ? (row["evidence_refs"] as string[]) : [],
+        // The durable row stores counts, not per-entry verdicts, so accuracy and
+        // Brier cannot be recomputed from it. Those stay null rather than being
+        // reconstructed from the very numbers they are supposed to check.
+        calibration: {
+          resolved,
+          breaks,
+          accuracy: null,
+          precision: caught + falseAlarms > 0 ? caught / (caught + falseAlarms) : null,
+          recall: breaks > 0 ? caught / breaks : null,
+          brier: null,
+          gateRightPercent: breaks + falseAlarms > 0 ? (caught / (breaks + falseAlarms)) * 100 : null,
+          misses,
+          falseAlarms,
+          breakRate: resolved > 0 ? wilsonInterval(breaks, resolved) : null,
+          attribution: { exact: 0, causal: 0, repository: 0 },
+        },
+      };
+    });
   } catch {
     return loadConsequenceLessons(workspaceId);
   }
@@ -317,12 +342,17 @@ export async function consequenceForecast(
  * industry layer says next to it.
  */
 export async function consequenceReport(workspaceId: string) {
-  const [overview, { industryLayerHealth }, industry, ledger] = await Promise.all([
+  const [overview, industryModule, industry, ledger] = await Promise.all([
     consequenceOverview(workspaceId),
     import("@/lib/industry-memory.server"),
     import("@/lib/industry-memory.server").then((mod) => mod.topIndustryPriors(8)),
     loadConsequenceLedger(workspaceId).catch(() => []),
   ]);
+  // industryLayerHealth is an async function, so its result has to be awaited
+  // before `.available` means anything. Destructuring the function and reading a
+  // property off it always produced undefined, which silently reported the
+  // industry layer as unavailable no matter how much data it held.
+  const industryHealth = await industryModule.industryLayerHealth();
   const resolved = ledger.filter((entry) => outcomeBreak(entry.outcome) !== null);
   const attribution = {
     exact: ledger.filter((entry) => entry.attribution === "exact").length,
@@ -353,7 +383,7 @@ export async function consequenceReport(workspaceId: string) {
     outstanding,
     verdicts,
     industry,
-    industryAvailable: industryLayerHealth.available && Boolean(industry.length),
+    industryAvailable: industryHealth.available && Boolean(industry.length),
     generatedAt: overview.generatedAt,
   };
 }

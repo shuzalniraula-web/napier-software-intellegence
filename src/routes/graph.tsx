@@ -212,7 +212,6 @@ function GraphPage() {
       .catch(() => active && setTeams([]));
     return () => {
       active = false;
-      window.clearTimeout(slowTimer);
     };
   }, [snapshot?.repository_full_name, demoMode]);
 
@@ -230,7 +229,6 @@ function GraphPage() {
       .catch(() => active && setPhase2(null));
     return () => {
       active = false;
-      window.clearTimeout(slowTimer);
     };
   }, [teams, demoMode]);
 
@@ -816,15 +814,15 @@ function GraphPage() {
 
               {intelOpen && (
                 <div className="animate-rise max-h-[30vh] overflow-y-auto">
-                  {snapshot.payload.analysis ? (
+                  {snapshot?.payload?.analysis ? (
                     <p className="text-muted-foreground mt-2 text-[11px]">
-                      Parsed {snapshot.payload.analysis.stats.analyzedFiles.toLocaleString("en-US")}{" "}
+                      Parsed {snapshot?.payload?.analysis?.stats?.analyzedFiles?.toLocaleString("en-US")}{" "}
                       source files with the TypeScript compiler ·{" "}
-                      {snapshot.payload.analysis.stats.internalEdges.toLocaleString("en-US")} import
-                      edges · {snapshot.payload.analysis.services.length} external services ·{" "}
-                      {snapshot.payload.analysis.resources.length} data resources
-                      {snapshot.payload.analysis.stats.unresolvedImports
-                        ? ` · ${snapshot.payload.analysis.stats.unresolvedImports} unresolved imports`
+                      {snapshot?.payload?.analysis?.stats?.internalEdges?.toLocaleString("en-US")} import
+                      edges · {snapshot?.payload?.analysis?.services?.length ?? 0} external services ·{" "}
+                      {snapshot?.payload?.analysis?.resources?.length ?? 0} data resources
+                      {snapshot?.payload?.analysis?.stats?.unresolvedImports
+                        ? ` · ${snapshot?.payload?.analysis?.stats?.unresolvedImports} unresolved imports`
                         : ""}
                     </p>
                   ) : (
@@ -834,12 +832,12 @@ function GraphPage() {
                     </p>
                   )}
                   <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
-                    <span>{snapshot.payload.files?.length ?? 0} files</span>
-                    <span>{snapshot.payload.commits?.length ?? 0} commits</span>
-                    <span>{snapshot.payload.branches?.length ?? 0} branches</span>
-                    <span>{snapshot.payload.pull_requests?.length ?? 0} pull requests</span>
-                    <span>{snapshot.payload.issues?.length ?? 0} issues</span>
-                    <span>{snapshot.payload.contributors?.length ?? 0} contributors</span>
+                    <span>{snapshot?.payload?.files?.length ?? 0} files</span>
+                    <span>{snapshot?.payload?.commits?.length ?? 0} commits</span>
+                    <span>{snapshot?.payload?.branches?.length ?? 0} branches</span>
+                    <span>{snapshot?.payload?.pull_requests?.length ?? 0} pull requests</span>
+                    <span>{snapshot?.payload?.issues?.length ?? 0} issues</span>
+                    <span>{snapshot?.payload?.contributors?.length ?? 0} contributors</span>
                   </div>
                   {/* Issue/PR titles are real GitHub data, but the "possible files" mapping is a
                       keyword-overlap guess — it once matched a compiled .exe to a docs PR.

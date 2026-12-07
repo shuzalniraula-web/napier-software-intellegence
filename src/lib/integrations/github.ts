@@ -187,7 +187,7 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-async function githubFetch<T>(token: string, path: string, init?: RequestInit): Promise<T> {
+export async function githubFetch<T>(token: string, path: string, init?: RequestInit): Promise<T> {
   const response = await withGithubRateLimitRetry(() =>
     fetch(`${GITHUB_API}${path}`, {
       ...init,
@@ -613,6 +613,24 @@ export async function githubAccessibleRepositories(token: string, appMode = gith
     "/user/repos?affiliation=owner,collaborator,organization_member&sort=updated",
   );
   return [...new Map(repositories.map((repository) => [repository.id, repository])).values()];
+}
+
+/**
+ * Live issue feed straight from GitHub — issues and pull requests, newest
+ * first. Used when the stored snapshot carries none, so a connected user
+ * always sees real data instead of an empty list.
+ */
+export async function githubListIssues(
+  token: string,
+  owner: string,
+  repo: string,
+  maxPages = 3,
+): Promise<Array<Record<string, unknown>>> {
+  return paginate<Record<string, unknown>>(
+    token,
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues?state=all&sort=updated&direction=desc`,
+    maxPages,
+  );
 }
 
 async function paginate<T>(token: string, path: string, maxPages = 10): Promise<T[]> {

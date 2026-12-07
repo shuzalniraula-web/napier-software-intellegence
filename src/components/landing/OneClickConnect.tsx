@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { ArrowRight, Check, Download, Sparkles } from "lucide-react";
+import { ArrowRight, Check, ClipboardCopy, Sparkles, Terminal } from "lucide-react";
 
 import type { Guide, GuideContext } from "@/lib/mcp-guides";
 import { writeClipboard } from "@/components/mcp/CodeBlock";
 import { SPRING_TACTILE, tactile } from "@/lib/motion";
 
-/** Where each agent expects its MCP config when no install link exists. */
+const SERVER_NAME = "nykst";
+const TERMINAL_AGENTS = new Set(["claude-code", "codex", "gemini", "other"]);
+
+/** Agents whose config lives in a local JSON file the user edits by hand. */
 const CONFIG_FILE: Record<string, string> = {
   opencode: "opencode.json",
   windsurf: "mcp_config.json",
@@ -14,9 +17,6 @@ const CONFIG_FILE: Record<string, string> = {
   zed: "settings.json",
   "claude-desktop": "claude_desktop_config.json",
 };
-
-const SERVER_NAME = "nykst";
-const TERMINAL_AGENTS = new Set(["claude-code", "codex", "gemini", "other"]);
 
 /**
  * Cursor's documented one-click install link. Its config is the server object
@@ -53,79 +53,49 @@ function isMac() {
   return /mac|iphone|ipad/i.test(platform ?? navigator.platform ?? navigator.userAgent);
 }
 
-function download(name: string, content: string, type: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
-}
-
 type State = "idle" | "working" | "done" | "signin" | "error";
 
+type Prepared = {
+  code: string;
+  install?: string;
+  /** Agents we can genuinely deep-link into on one click. */
+  deepLinked: boolean;
+};
+
 /**
- * Open the agent, confirm once, and Nykst is in. Cursor and VS Code have real
- * install links that do exactly that. Terminal agents get a double-click
- * installer containing their exact command. Everything else gets a correctly
- * named config file — a browser cannot write to a local machine, and pretending
- * otherwise would be the kind of claim we do not make.
+ * Connect Nykst to the agent that was clicked.
+ *
+ * Cursor and VS Code have real one-click install links — clicking "Connect"
+ * opens the agent and it asks for a single confirmation. Every other agent
+ * needs a command typed into a terminal or a config file edited by hand, and a
+ * browser cannot do that for the user. For those, "Connect" prepares the exact
+ * command and shows the numbered steps to run it — never a mystery download.
  */
 export function OneClickConnect({ guide, context }: { guide: Guide; context: GuideContext }) {
   const [state, setState] = useState<State>("idle");
   const [message, setMessage] = useState("");
-  const [prepared, setPrepared] = useState<{
-    code: string;
-    install?: string;
-    file?: string;
-    terminal?: boolean;
-  } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [prepared, setPrepared] = useState<Prepared | null>(null);
 
-  const deliver = async (
-    code: string,
-    options: { install?: string; file?: string; terminal?: boolean; token?: string; url?: string },
-  ) => {
-    const copied = await writeClipboard(code);
-    if (options.install) {
-      // The install link opens the agent, which asks for one confirmation.
-      window.location.assign(options.install);
-      setMessage(`Opening ${guide.name} — confirm Nykst in the window that appears.`);
-      return;
-    }
-    if (options.terminal && options.token && options.url) {
-      const mac = isMac();
-      const script = mac
-        ? `#!/bin/bash\n# Nykst · ${guide.name} — double-click to connect.\nset -e\n${code}\necho "Nykst connected. Restart your agent or run /mcp to confirm."\n`
-        : `# Nykst · ${guide.name} — right-click and Run with PowerShell.\n${code}\nWrite-Host "Nykst connected. Restart your agent or run /mcp to confirm."\n`;
-      download(mac ? "connect-nykst.command" : "connect-nykst.ps1", script, "text/plain");
-      setMessage(
-        copied
-          ? "Installer downloaded — double-click it (or Run with PowerShell) once."
-          : "Select the code above and copy it with Ctrl/Cmd+C.",
-      );
-      return;
-    }
-    if (options.file) {
-      download(options.file, code, "application/json");
-      setMessage(`${options.file} downloaded and copied — drop it in place.`);
-      return;
-    }
-    setMessage(
-      copied
-        ? "Command copied — paste it in your terminal once."
-        : "Select the code above and copy it with Ctrl/Cmd+C.",
-    );
+  const deepLinked = guide.id === "cursor" || guide.id === "vscode";
+  const isTerminal = TERMINAL_AGENTS.has(guide.id);
+  const configFile = CONFIG_FILE[guide.id];
+
+  const copy = async (code: string) => {
+    const ok = await writeClipboard(code);
+    setCopied(ok);
+    setMessage(ok ? "Command copied — paste it where step 2 below says." : "Copy failed — select the code and copy manually.");
   };
 
   const connect = async () => {
     if (state === "done" && prepared) {
-      await deliver(prepared.code, prepared);
+      if (prepared.deepLinked) window.location.assign(prepared.install!);
+      else await copy(prepared.code);
       return;
     }
     setState("working");
     setMessage("");
+    setCopied(false);
     try {
       const response = await fetch("/api/mcp-tokens", {
         method: "POST",
@@ -145,8 +115,6 @@ export function OneClickConnect({ guide, context }: { guide: Guide; context: Gui
 
       const token = payload.token;
       const url = context.url;
-      // Terminal guides carry a macOS and a Windows command — choose the one
-      // that matches the machine instead of always shipping the first.
       const snippet =
         TERMINAL_AGENTS.has(guide.id) && !isMac()
           ? (guide.snippets.find((item) => /windows|powershell/i.test(item.title)) ??
@@ -159,17 +127,20 @@ export function OneClickConnect({ guide, context }: { guide: Guide; context: Gui
           : guide.id === "vscode"
             ? vscodeInstallLink(url, token)
             : undefined;
-      const file = CONFIG_FILE[guide.id];
-      const options = {
+
+      const next: Prepared = {
         code,
-        token,
-        url,
-        terminal: TERMINAL_AGENTS.has(guide.id),
+        deepLinked,
         ...(install ? { install } : {}),
-        ...(file ? { file } : {}),
       };
-      setPrepared(options);
-      await deliver(code, options);
+      setPrepared(next);
+
+      if (next.deepLinked && next.install) {
+        window.location.assign(next.install);
+        setMessage(`Opening ${guide.name} — confirm Nykst in the window that appears.`);
+      } else {
+        await copy(code);
+      }
       setState("done");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Connection failed. Try again.");
@@ -200,6 +171,101 @@ export function OneClickConnect({ guide, context }: { guide: Guide; context: Gui
     );
   }
 
+  // After a successful connect, show the exact steps for THIS agent. Cursor and
+  // VS Code deep-linked already; the rest get numbered instructions with the
+  // command ready to paste.
+  if (state === "done" && prepared) {
+    const steps: string[] = prepared.deepLinked
+      ? [
+          `${guide.name} is opening now.`,
+          `Confirm "Nykst" in the permission window it shows.`,
+          guide.verify,
+        ]
+      : isTerminal
+        ? [
+            `Open your terminal.`,
+            `Paste the command below (already on your clipboard) and run it.`,
+            `Restart ${guide.name}, then ${guide.verify.toLowerCase()}`,
+          ]
+        : configFile
+          ? [
+              `Open your ${configFile} config file.`,
+              `Add the nykst server block below to it, then save.`,
+              guide.verify,
+            ]
+          : guide.steps.length
+            ? guide.steps
+            : [guide.verify];
+
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={SPRING_TACTILE}
+        className="mt-4 space-y-3"
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300">
+            <Check className="size-3.5" /> Token created
+          </span>
+          <motion.button
+            type="button"
+            {...tactile}
+            onClick={() => void (prepared.deepLinked
+              ? window.location.assign(prepared.install!)
+              : copy(prepared.code))}
+            className="border-primary/40 bg-primary/10 inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold text-primary"
+          >
+            {prepared.deepLinked ? (
+              <>
+                <ArrowRight className="size-3" /> Open {guide.name} again
+              </>
+            ) : copied ? (
+              <>
+                <Check className="size-3.5" /> Copied
+              </>
+            ) : (
+              <>
+                <ClipboardCopy className="size-3" /> Copy command again
+              </>
+            )}
+          </motion.button>
+        </div>
+
+        <ol className="text-muted-foreground space-y-2 text-[12px] leading-relaxed">
+          {steps.map((step, index) => (
+            <li key={index} className="flex gap-2.5">
+              <span className="bg-primary/10 text-primary mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold">
+                {index + 1}
+              </span>
+              <span>{step}</span>
+            </li>
+          ))}
+        </ol>
+
+        {!prepared.deepLinked && (
+          <pre className="border-border bg-surface-2 text-foreground/90 overflow-x-auto rounded-lg border p-3 text-[11px]">
+            <code>{prepared.code}</code>
+          </pre>
+        )}
+
+        {guide.caveat && (
+          <p className="text-muted-foreground text-[11px] leading-relaxed">
+            <span className="text-amber-300">Note:</span> {guide.caveat}
+          </p>
+        )}
+        {message && (
+          <p className="text-[11px] text-emerald-300/90">{message}</p>
+        )}
+        {!prepared.deepLinked && (
+          <p className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px]">
+            <Terminal className="size-3" /> After step {steps.length}, {guide.name} lists nykst and its tools.
+          </p>
+        )}
+      </motion.div>
+    );
+  }
+
   return (
     <div className="mt-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -210,49 +276,20 @@ export function OneClickConnect({ guide, context }: { guide: Guide; context: Gui
           {...tactile}
           className="premium-button inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-[#04222b] disabled:opacity-60"
         >
-          {state === "done" ? <Check className="size-3.5" /> : <Sparkles className="size-3.5" />}
+          {state === "working" ? (
+            <ClipboardCopy className="size-3.5" />
+          ) : (
+            <Sparkles className="size-3.5" />
+          )}
           {state === "working"
-            ? "Connecting…"
-            : state === "done"
-              ? "Connected"
-              : guide.id === "cursor" || guide.id === "vscode"
-                ? `Open in ${guide.name}`
-                : "Connect in one click"}
+            ? "Preparing…"
+            : deepLinked
+              ? `Connect ${guide.name} in one click`
+              : `Connect ${guide.name}`}
         </motion.button>
-        {state === "done" && (
-          <motion.span
-            initial={{ opacity: 0, x: -8 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={SPRING_TACTILE}
-            className="text-primary text-[12px]"
-          >
-            Nykst is in your agent.
-          </motion.span>
-        )}
       </div>
-      {state === "done" && prepared?.install && (
-        <a
-          href={prepared.install}
-          className="text-muted-foreground mt-2 inline-flex items-center gap-1.5 text-[11px] hover:text-foreground"
-        >
-          <ArrowRight className="size-3" /> Reopen {guide.name} to finish the install
-        </a>
-      )}
-      {state === "done" && prepared?.terminal && (
-        <button
-          type="button"
-          onClick={() => void deliver(prepared.code, prepared)}
-          className="text-muted-foreground mt-2 inline-flex items-center gap-1.5 text-[11px] hover:text-foreground"
-        >
-          <Download className="size-3" /> Download the installer again
-        </button>
-      )}
-      {message && (
-        <p
-          className={`mt-2 text-[11px] ${state === "error" ? "text-amber-300" : "text-muted-foreground"}`}
-        >
-          {message}
-        </p>
+      {state === "error" && message && (
+        <p className="mt-2 text-[11px] text-amber-300">{message}</p>
       )}
     </div>
   );

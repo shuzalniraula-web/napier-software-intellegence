@@ -390,7 +390,11 @@ async function blastRadius(identity: TeamIdentity, args: Record<string, unknown>
       const before = typeof row["before"] === "string" ? row["before"] : undefined;
       const after = typeof row["after"] === "string" ? row["after"] : undefined;
       if (before === undefined && after === undefined) continue;
-      changes.push({ path, ...(before !== undefined ? { before } : {}), after });
+      changes.push({
+        path,
+        ...(before !== undefined ? { before } : {}),
+        ...(after !== undefined ? { after } : {}),
+      });
     }
   if (Array.isArray(args["paths"]))
     for (const raw of args["paths"]) {
@@ -942,7 +946,7 @@ async function callToolCore(
 ) {
   const userId = identity.id;
   if (name === "nykst_begin")
-    return bootstrap(identity, args).then((result) => attachArtifact(userId, "nykst_begin", result));
+    return bootstrap(identity, args).then((result) => attachArtifact("nykst_begin", args, result));
   if (name === "list_repositories") return { repositories: await listRepositories(userId) };
   if (name === "nykst_latest_artifact") {
     const workspaceId = str(args["workspaceId"]) || undefined;

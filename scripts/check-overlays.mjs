@@ -1,0 +1,5 @@
+const tab = await tools.browser.tabs.open({ url: "https://nykst-software-intellegence.shuzalniraula.workers.dev/graph?v=" + Date.now(), focus: true });
+await tools.browser.wait({ tabID: tab.id, condition: "load" });
+await tools.browser.wait({ tabID: tab.id, condition: "text", text: "Acme", timeoutMs: 30000 }).catch(()=>{});
+const r = await tools.browser.evaluate({ tabID: tab.id, script: "(() => { var a = document.querySelector('a[href*=\"github/start\"]'); if(!a) return {found:false}; var rect = a.getBoundingClientRect(); var overlays = document.querySelectorAll('[style*=\"fixed\"][style*=\"z-index\"]'); var overlaysInfo = []; for(var i=0; i<overlays.length; i++) { var o = overlays[i]; var s = getComputedStyle(o); overlaysInfo.push({className: o.className, zIndex: getComputedStyle(o).zIndex, background: getComputedStyle(o).backgroundColor, opacity: getComputedStyle(o).opacity}); } return { found: true, rect: {width: rect.width, height: rect.height, top: rect.top, left: rect.left}, overlays: overlays.length, overlaysInfo: overlaysInfo } })()" });
+return JSON.stringify(r.value || r).slice(0, 800);

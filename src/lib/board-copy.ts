@@ -8,6 +8,8 @@ export const FEATURE_ABOUT: Record<string, string> = {
   map: "Nykst reads your real code with the TypeScript compiler and maps files, imports, services and data. You see what connects to what, with the exact line where the connection exists. Nothing is guessed from file names.",
   understand:
     "Before you edit, Nykst compares the exact before and after and resolves which files import what you change. A block verdict names the file and line that will break. It never claims it ran your tests.",
+  impact:
+    "The impact explorer lists every place a change actually broke something, ranked by recorded failures. Each entry carries the root cause the company learned, when and how it failed, the dependencies a failure travels along, the code and the pull requests behind it, plus recurrence, a blast-radius preview and a pre-change checklist — so the same issue never comes back.",
   agents:
     "Several agents work on one question at the same time, each with a role and a different lens. Their answers come from your company's real code, history and outcomes — and they can keep working without an API key.",
   coding:
@@ -182,6 +184,19 @@ export const FEATURE_TECHNICAL: Record<string, FeatureTechnical> = {
       "The verdict is computed from the stored analysis of your repository (60dede39 for this one) plus your diff. Try it: the companion's blast-radius tool runs on any path.",
     limits:
       "It compares exports and imports only. It does not run tests, build or deploy — CI stays the authority, and a clear verdict never proves behaviour is unchanged.",
+  },
+  impact: {
+    what: "Lists every path where a change actually broke something, ranked by recorded failures, with the full story behind each impact.",
+    how: [
+      "Real recorded outcomes are joined with consequence lessons: when each failure happened, how it surfaced, and the root cause the company already learned.",
+      "The stored analysis adds the dependency facts: who imports the path and breaks if you change it, what the path itself imports, and which services, tests and entrypoints are in scope.",
+      "Stored history adds the commits and pull requests that touched the path — the code that moved, not a guess.",
+      "Three extras close the loop: recurrence (how many times it failed and how many the gate caught), a blast-radius preview of touching it now, and a deterministic pre-change checklist.",
+    ],
+    source:
+      "Aggregated from nykst_activation_events, the consequence lessons and the repository analysis — the same stored evidence the guard and the board use.",
+    limits:
+      "Only recorded failures appear. A repository with no outcomes yet shows the neutral empty state — Nykst never invents an impact that was not observed.",
   },
   agents: {
     what: "Several agents work one question at the same time, each with a role and a different lens, answering from your company's real evidence.",

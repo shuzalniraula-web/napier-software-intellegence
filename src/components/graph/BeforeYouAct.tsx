@@ -13,7 +13,7 @@ import {
 import type { GraphNode } from "@/lib/graph-data";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import { askNykstAi, openApiSettings } from "@/lib/ai-client";
-import { buildBeforeYouActEnvelope, type ContextEnvelope } from "@/lib/before-you-act";
+import { buildBeforeYouActEnvelope, deterministicBeforeYouAct, type ContextEnvelope } from "@/lib/before-you-act";
 import type { ConsequenceLesson } from "@/lib/neural-consequence";
 import { cn } from "@/lib/utils";
 
@@ -52,14 +52,20 @@ export function BeforeYouAct({
     setEnvelope(current);
     setAiLoading(true);
     setAiAnswer(null);
-    const result = await askNykstAi(
-      `Before any code is written, explain the consequences of this intended action. Identify what must be verified, what may break, and which evidence is strongest. Do not propose code.\n\nIntent: ${current.intent}`,
-      JSON.stringify(current),
-    );
+    // Deterministic answer from stored evidence — always shown, no AI key needed.
+    const grounded = deterministicBeforeYouAct(current);
+    setAiAnswer(grounded);
     setAiLoading(false);
-    if (result.ok) setAiAnswer(result.answer);
-    else if (result.needsKey) openApiSettings();
-    else setAiAnswer(result.error);
+    // AI narrative is an optional polish layer. It never blocks the answer above.
+    try {
+      const result = await askNykstAi(
+        `Before any code is written, explain the consequences of this intended action. Identify what must be verified, what may break, and which evidence is strongest. Do not propose code.\n\nIntent: ${current.intent}`,
+        JSON.stringify(current),
+      );
+      if (result.ok) setAiAnswer(result.answer);
+    } catch {
+      // AI is optional. Keep the deterministic answer.
+    }
   };
 
   return (
@@ -139,6 +145,72 @@ export function BeforeYouAct({
   );
 }
 
+/** A fix plan created from a real issue, so the fix is never invisible here. */
+type StoredFixPlan = {
+  issueNumber: string;
+  issueTitle: string;
+  repositoryFullName: string;
+  createdAt: string;
+  files: string[];
+  dependents: string[];
+  tests: string[];
+  guardLevel: string;
+};
+
+function VerifiedFixBanner({ path }: { path: string }) {
+  const plans = useMemo(() => {
+    try {
+      const raw = localStorage.getItem("nykst:fix-plans:v1");
+      if (!raw) return [];
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      const target = path.replace(/\\/g, "/");
+      return (parsed as StoredFixPlan[]).filter((plan) =>
+        plan.files.some(
+          (file) =>
+            file === target ||
+            target.endsWith(`/${file}`) ||
+            file.endsWith(`/${target}`) ||
+            target.includes(file) ||
+            file.includes(target),
+        ),
+      );
+    } catch {
+      return [];
+    }
+  }, [path]);
+
+  if (!plans.length) return null;
+
+  return (
+    <section className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+      <p className="font-mono text-[10px] tracking-normal text-emerald-400">
+        A verified fix plan exists for this file
+      </p>
+      <div className="mt-2 space-y-2">
+        {plans.slice(0, 3).map((plan) => (
+          <div key={`${plan.repositoryFullName}#${plan.issueNumber}`}>
+            <p className="text-sm font-semibold">
+              Issue #{plan.issueNumber}: {plan.issueTitle}
+            </p>
+            <p className="text-muted-foreground text-[11px]">
+              Fix created {new Date(plan.createdAt).toLocaleDateString()} · guard level{" "}
+              {plan.guardLevel} · Files: {plan.files.slice(0, 4).join(", ")}
+              {plan.dependents.length
+                ? ` · Dependents to update: ${plan.dependents.slice(0, 3).join(", ")}`
+                : ""}
+            </p>
+          </div>
+        ))}
+      </div>
+      <p className="text-muted-foreground mt-2 text-[11px]">
+        Changing this file again touches that fix — re-run the blast-radius guard with your before/after
+        so the issue does not come back.
+      </p>
+    </section>
+  );
+}
+
 function EnvelopeBody({
   envelope,
   aiAnswer,
@@ -182,6 +254,8 @@ function EnvelopeBody({
           </span>
         </div>
       </section>
+
+      <VerifiedFixBanner path={envelope.target.path} />
       <div className="grid gap-4 lg:grid-cols-2">
         {envelope.consequence && (
           <EnvelopeSection

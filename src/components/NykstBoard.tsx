@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Activity,
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Brain,
@@ -21,6 +22,7 @@ import {
 import { GUIDES, PRODUCTION_ORIGIN } from "@/lib/mcp-guides";
 import { NykstTeamPanel } from "@/components/team/NykstTeamPanel";
 import { NykstHealthPanel } from "@/components/health/NykstHealthPanel";
+import { LegacyRiskCard } from "@/components/evidence/LegacyRiskCard";
 import type { EvidenceReport } from "@/lib/evidence";
 import { EVIDENCE_GROUPS, FEATURE_ABOUT, FEATURE_TECHNICAL } from "@/lib/board-copy";
 import { cn } from "@/lib/utils";
@@ -53,10 +55,20 @@ export const FEATURES: Feature[] = [
   {
     id: "understand",
     title: "Check before changing",
-    detail: "Understand the consequences before you touch a file.",
+    detail:
+      "Quick summary: Nykst analyzes your code changes against the compiler-based map of your repository plus the company's shared consequence memory — before you deploy.\n\nConsequence memory note: The consequence memory data sits in its dedicated place and will be available whenever you need it — it doesn't block your view here. Our promise: you will understand things before you even deploy. Other places in Nykst have their own data (the graph, team memory, evidence reports) and will work independently. If you need the detailed consequence analysis, it's available in the Memory section or via the /mcp tools in your agent.\n\nHow it works: Nykst reads the real code and answers one question: does this break anyone? It names the exact file and line that breaks — or gives you the green light.",
     icon: ShieldCheck,
     to: "/graph",
     keywords: "impact blast radius guard preflight before change",
+  },
+  {
+    id: "impact",
+    title: "Impact",
+    detail:
+      "Every change that actually broke something — ranked, with the root cause, when and how it happened, its dependencies, the code and the pull requests behind it.",
+    icon: AlertTriangle,
+    to: "/impact",
+    keywords: "impact failure root cause dependencies error broken outage incident",
   },
   {
     id: "agents",
@@ -99,6 +111,9 @@ export const FEATURES: Feature[] = [
     keywords: "mcp claude cursor codex opencode agent connect",
   },
 ];
+
+/** Tracks navigation history for the "back" button. */
+type NavEntry = "features" | "team" | "evidence" | string;
 
 export const TEAM_FEATURES: Feature[] = [
   {
@@ -180,7 +195,30 @@ export function NykstBoard({
   const [evidence, setEvidence] = useState<EvidenceReport | null>(null);
   const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
+  /** Team workspace layout: single list, or Company beside Map & More. */
+  const [twoColumn, setTwoColumn] = useState<boolean>(false);
+  /** Where the user has been, so Back can return them. */
+  const [navigationHistory, setNavigationHistory] = useState<NavEntry[]>([]);
   const navigate = useNavigate();
+
+  /** Record where we are so a later Back returns here. Keeps the last 5. */
+  const pushHistory = (entry: NavEntry) => {
+    setNavigationHistory((prev) => {
+      const next = prev.slice(-4).concat(entry);
+      return next.length > 5 ? next.slice(next.length - 5) : next;
+    });
+  };
+
+  /** Return to the previous view and drop it from history. */
+  const popHistory = (): NavEntry | null => {
+    let last: NavEntry | null = null;
+    setNavigationHistory((prev) => {
+      if (!prev.length) return prev;
+      last = prev[prev.length - 1]!;
+      return prev.slice(0, -1);
+    });
+    return last;
+  };
   // In the floating board, a tap explains the feature instead of navigating —
   // the knowledge is available without connecting GitHub first.
   const [explainId, setExplainId] = useState<string | null>(null);
@@ -288,6 +326,34 @@ export function NykstBoard({
             <X className="size-4" />
           </button>
         )}
+        {/* ── Back: return to where the user was ───────────────────────── */}
+        {navigationHistory.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              const last = popHistory();
+              if (!last) return;
+              if (last === "features" || last === "team" || last === "evidence")
+                setSection(last);
+              else if (!standalone) void navigate({ to: last as never });
+            }}
+            aria-label="Go back one step"
+            className="bg-primary/10 hover:bg-primary/20 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-primary"
+          >
+            <ArrowLeft className="size-3" /> Back
+          </button>
+        )}
+        {/* ── Team layout: one list, or Company beside Map & More ──────── */}
+        {section === "team" && (
+          <button
+            type="button"
+            onClick={() => setTwoColumn((current) => !current)}
+            aria-label="Toggle two-column layout"
+            className="bg-primary/10 hover:bg-primary/20 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-primary"
+          >
+            {twoColumn ? "Single column" : "Two column"}
+          </button>
+        )}
       </div>
 
       {/* Three rows at once: everything, the team, and the evidence. The
@@ -372,6 +438,7 @@ export function NykstBoard({
               key={tab}
               type="button"
               onClick={() => {
+                pushHistory(section);
                 setSection(tab);
                 setQuery("");
               }}
@@ -455,43 +522,93 @@ export function NykstBoard({
       ) : !columns && section === "team" ? (
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
           {variant === "dashboard" ? (
-            <>
-              <p className="text-muted-foreground px-1 text-[11px] leading-relaxed">
-                Everything a team gets that a single repository cannot: one system, one memory, one
-                guard.
-              </p>
-              <div className="space-y-1">
-                {TEAM_FEATURES.map((feature) => {
-                  const Icon = feature.icon;
-                  return (
-                    <div key={feature.id}>
-                      <button
-                        type="button"
-                        aria-expanded={expanded === feature.id}
-                        onClick={() => setExpanded(expanded === feature.id ? null : feature.id)}
-                        className="hover:bg-primary/5 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors"
-                      >
-                        <Icon className="text-primary size-4 shrink-0" />
-                        <span className="min-w-0">
+            twoColumn ? (
+              /* Company beside Map & More, so a lead sees both angles at once. */
+              <div className="grid gap-3 md:grid-cols-2">
+                <section>
+                  <p className="mb-2 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
+                    Company
+                  </p>
+                  <div className="space-y-1">
+                    {TEAM_FEATURES.map((feature) => {
+                      const Icon = feature.icon;
+                      return (
+                        <div
+                          key={feature.id}
+                          className="rounded-xl border border-white/10 bg-white/5 p-3"
+                        >
+                          <Icon className="text-primary size-4 shrink-0" />
                           <span className="block text-xs font-semibold">{feature.title}</span>
                           <span className="text-muted-foreground block text-[11px] leading-relaxed">
                             {feature.detail}
                           </span>
-                        </span>
-                        <span className="text-muted-foreground ml-auto text-[10px]">
-                          {expanded === feature.id ? "−" : "+"}
-                        </span>
-                      </button>
-                      {expanded === feature.id && (
-                        <p className="text-muted-foreground border-primary/20 mx-3 mb-2 border-l pl-3 text-[11px] leading-relaxed">
-                          {FEATURE_ABOUT[feature.id]}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+                <section>
+                  <p className="mb-2 text-[10px] font-semibold tracking-[0.2em] text-white/40 uppercase">
+                    Map & More
+                  </p>
+                  <div className="space-y-1">
+                    {FEATURES.map((feature) => {
+                      const Icon = feature.icon;
+                      return (
+                        <div
+                          key={feature.id}
+                          className="rounded-xl border border-white/10 bg-white/5 p-3"
+                        >
+                          <Icon className="text-primary size-4 shrink-0" />
+                          <span className="block text-xs font-semibold">{feature.title}</span>
+                          <span className="text-muted-foreground block text-[11px] leading-relaxed">
+                            {feature.detail}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
               </div>
-            </>
+            ) : (
+              <>
+                <p className="text-muted-foreground px-1 text-[11px] leading-relaxed">
+                  Everything a team gets that a single repository cannot: one system, one memory, one
+                  guard.
+                </p>
+                <div className="space-y-1">
+                  {TEAM_FEATURES.map((feature) => {
+                    const Icon = feature.icon;
+                    return (
+                      <div key={feature.id}>
+                        <button
+                          type="button"
+                          aria-expanded={expanded === feature.id}
+                          onClick={() => setExpanded(expanded === feature.id ? null : feature.id)}
+                          className="hover:bg-primary/5 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors"
+                        >
+                          <Icon className="text-primary size-4 shrink-0" />
+                          <span className="min-w-0">
+                            <span className="block text-xs font-semibold">{feature.title}</span>
+                            <span className="text-muted-foreground block text-[11px] leading-relaxed">
+                              {feature.detail}
+                            </span>
+                          </span>
+                          <span className="text-muted-foreground ml-auto text-[10px]">
+                            {expanded === feature.id ? "−" : "+"}
+                          </span>
+                        </button>
+                        {expanded === feature.id && (
+                          <p className="text-muted-foreground border-primary/20 mx-3 mb-2 border-l pl-3 text-[11px] leading-relaxed">
+                            {FEATURE_ABOUT[feature.id]}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )
           ) : (
             <>
               <NykstTeamPanel />
@@ -590,20 +707,26 @@ export function NykstBoard({
             <section key={section.title} className="border-border rounded-xl border p-3">
               <h3 className="text-xs font-semibold">{section.title}</h3>
               <p className="text-muted-foreground mt-0.5 text-[10px]">{section.blurb}</p>
+              {/* Legacy/history leads with one scannable card, not a wall of text. */}
+              {section.title === "Risk" && evidence?.legacy && (
+                <div className="mt-2">
+                  <LegacyRiskCard legacy={evidence.legacy} />
+                </div>
+              )}
               <div className="mt-2 space-y-1.5">
                 {section.lines.length ? (
                   section.lines.map((line, i) => (
                     <div key={i}>
                       <p className="text-[11px] leading-relaxed">· {line.text}</p>
                       {line.detail && (
-                        <p className="text-muted-foreground mt-0.5 truncate text-[10px]">
-                          {line.detail}
-                        </p>
+                        <p className="text-muted-foreground mt-0.5 text-[10px]">{line.detail}</p>
                       )}
                     </div>
                   ))
                 ) : (
-                  <p className="text-muted-foreground text-[10px]">{section.empty}</p>
+                  !(section.title === "Risk" && evidence?.legacy) && (
+                    <p className="text-muted-foreground text-[10px]">{section.empty}</p>
+                  )
                 )}
               </div>
             </section>
@@ -622,6 +745,7 @@ export function NykstBoard({
 const FEATURE_ACCENTS: Record<string, string> = {
   map: "#22d3ee",
   understand: "#fbbf24",
+  impact: "#fb7185",
   agents: "#a78bfa",
   coding: "#e879f9",
   memory: "#60a5fa",

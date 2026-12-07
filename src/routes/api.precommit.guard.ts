@@ -54,7 +54,7 @@ export const Route = createFileRoute("/api/precommit/guard")({
               });
 
               // If any file returns "block", the whole commit is blocked
-              if (blastResult === "block") {
+              if (blastResult.verdict === "block") {
                 return Response.json({
                   blocked: true,
                   reason: `Nykst blast_radius guard blocked commit.`,

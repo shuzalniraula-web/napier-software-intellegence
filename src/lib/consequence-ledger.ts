@@ -1,25 +1,25 @@
 /** Pure matching and scoring for the consequence ledger. */
 
 export type PredictionProps = {
-  repository?: string;
-  path?: string;
-  verdict?: string;
-  score?: number;
-  teamRepos?: number;
-  reasons?: string[];
+  repository?: string | undefined;
+  path?: string | undefined;
+  verdict?: string | undefined;
+  score?: number | undefined;
+  teamRepos?: number | undefined;
+  reasons?: string[] | undefined;
   /** Stable artifact/draft/PR reference used to resolve the right outcome. */
-  ref?: string;
+  ref?: string | undefined;
 };
 
 export type OutcomeProps = {
-  repository?: string;
-  eventType?: string;
-  severity?: string;
-  summary?: string;
-  deliveryId?: string;
-  ref?: string;
+  repository?: string | undefined;
+  eventType?: string | undefined;
+  severity?: string | undefined;
+  summary?: string | undefined;
+  deliveryId?: string | undefined;
+  ref?: string | undefined;
   /** Files the outcome's event actually touched. Used for causal path matching. */
-  paths?: string[];
+  paths?: string[] | undefined;
 };
 
 /** How confidently an outcome was attributed to a prediction. */
@@ -89,7 +89,7 @@ export function joinOutcomes(
         outcome.props.ref === prediction.props.ref,
     );
     if (sameRef.length) {
-      const match = sameRef.reduce<(typeof sameRef)[number]>(
+      const match = sameRef.reduce<(typeof sameRef)[number] | undefined>(
         (best, outcome) =>
           !best || Date.parse(outcome.at) < Date.parse(best.at) ? outcome : best,
         undefined,
@@ -107,7 +107,7 @@ export function joinOutcomes(
         outcomeTouchesPath(outcome.props, prediction.props.path),
     );
     if (samePath.length) {
-      const match = samePath.reduce<(typeof samePath)[number]>(
+      const match = samePath.reduce<(typeof samePath)[number] | undefined>(
         (best, outcome) =>
           !best || Date.parse(outcome.at) < Date.parse(best.at) ? outcome : best,
         undefined,
@@ -115,7 +115,7 @@ export function joinOutcomes(
       return {
         at: prediction.at,
         prediction: prediction.props,
-        outcome: match?.props ?? null,
+        outcome: (match as ({ at: string; props: OutcomeProps } | null) | undefined)?.props ?? null,
         attribution: "path" as const,
       };
     }

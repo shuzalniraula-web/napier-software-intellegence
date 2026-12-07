@@ -1,0 +1,25 @@
+{
+  "name": "nykst-overlay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A transparent, always-on-top Nykst verdict overlay that floats over any coding agent.",
+  "productName": "Nykst Overlay",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "lint": "eslint .",
+    "test": "echo \"No tests configured\" && exit 0"
+  },
+  "author": "Nykst",
+  "license": "MIT",
+  "config": {
+    "electronBuild": {
+      "nodeIntegration": false,
+      "preload": "./preload.cjs"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}

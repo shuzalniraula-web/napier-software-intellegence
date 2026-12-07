@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 import type { GraphNode } from "@/lib/graph-data";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import {
@@ -104,6 +106,7 @@ function ShowMore<T>({
 
 /** What breaks if this node changes — computed from the compiler-based import graph. */
 export function ImpactPanel({ snapshot, node }: { snapshot: RepositorySnapshot; node: GraphNode }) {
+  const navigate = useNavigate();
   const analysis = snapshot.analysis!;
   const link = useLinks(snapshot);
   const seeds = useMemo(() => node.analysisRef?.paths ?? [], [node.analysisRef]);
@@ -150,13 +153,25 @@ export function ImpactPanel({ snapshot, node }: { snapshot: RepositorySnapshot; 
 
   return (
     <div className="space-y-4">
-      <section className={cn("min-w-0 max-w-full rounded-xl border p-4", LEVEL_TONE[report.level])}>
+      {/* The whole verdict is the door into the impact explorer: one click opens
+          every recorded failure with its root cause, dependencies, code and
+          pull requests. */}
+      <button
+        type="button"
+        onClick={() => void navigate({ to: "/impact" })}
+        title="Open the impact explorer — every recorded failure with its root cause, dependencies, code and pull requests"
+        className={cn(
+          "min-w-0 max-w-full w-full rounded-xl border p-4 text-left transition-transform hover:brightness-110 active:scale-[0.99]",
+          LEVEL_TONE[report.level],
+        )}
+      >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="font-mono text-[11px] font-semibold tracking-normal">
             {report.level} impact
           </span>
-          <span className="text-[10px] opacity-80">
+          <span className="flex items-center gap-1.5 text-[10px] opacity-80">
             {seeds.length === 1 ? seeds[0] : `${seeds.length} files`}
+            <ArrowRight className="size-3" />
           </span>
         </div>
         <p className="text-foreground mt-2 break-words text-sm leading-relaxed">
@@ -175,8 +190,11 @@ export function ImpactPanel({ snapshot, node }: { snapshot: RepositorySnapshot; 
           {report.tests.length
             ? `${report.tests.length} test file${report.tests.length === 1 ? "" : "s"} import it directly or indirectly.`
             : "No test file imports it, directly or indirectly."}
+          <span className="mt-2 block text-[10px] font-semibold tracking-wide uppercase opacity-80">
+            Open the impact explorer →
+          </span>
         </p>
-      </section>
+      </button>
 
       {node.analysisRef?.type === "resource" && index.resources.get(node.analysisRef.key) && (
         <Card title="Where it is used" hint="reads, writes and definitions">

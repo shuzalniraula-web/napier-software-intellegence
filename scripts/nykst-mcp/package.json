@@ -1,0 +1,21 @@
+{
+  "name": "nykst-mcp",
+  "version": "0.1.0",
+  "description": "Local stdio MCP transport for Nykst — deterministic detection over MCP protocol, no auth, no cloud",
+  "private": true,
+  "type": "commonjs",
+  "main": "nykst-mcp.cjs",
+  "bin": {
+    "nykst-mcp": "nykst-mcp.cjs"
+  },
+  "scripts": {
+    "start": "node nykst-mcp.cjs",
+    "test": "echo \"No tests\" && exit 0"
+  },
+  "keywords": ["nykst", "mcp", "stdio", "detection", "local"],
+  "author": "Nykst",
+  "license": "MIT",
+  "dependencies": {
+    "": "../package.json"
+  }
+}

@@ -1,17 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { persistConsequenceLessons } from "@/lib/consequence-memory.server";
+import { lessonFromStats } from "@/lib/neural-consequence";
+import { applyFixToRepository } from "@/lib/github-auto-apply.server";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { parseRepository } from "@/lib/consequence-pour.server";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
 /**
- * Self-fix apply endpoint: applies the LLM-generated fix to Nykst's own source,
- * stores the fix in consequence memory, and triggers the self-healing loop.
- * 
- * This endpoint:
- * 1. Stores the fix in consequence memory (so it's never forgotten)
- * 2. Attempts to apply the fix via GitHub API (commits the changed file)
- * 3. Re-runs self-analysis to verify the fix
- * 4. Returns success/failure status
+ * Self-fix apply: records a verified fix in consequence memory and, when a
+ * GitHub session is connected, actually writes it.
+ *
+ * The two halves are independent and reported separately:
+ *   memory    — durable "we fixed this pattern" note, recalled by /api/self/bugs
+ *   github    — a real branch, commit and pull request, or a named reason why not
+ *
+ * `success` is true only when the fix was durably recorded. A GitHub failure is
+ * reported in full and does not claim a write that never happened.
  */
+
 export const Route = createFileRoute("/api/self/fix/apply")({
   // $ts-ignore - route path validated at build time
   server: {
@@ -20,109 +26,219 @@ export const Route = createFileRoute("/api/self/fix/apply")({
         if (rateLimited(callerKey(request)))
           return Response.json({ error: "Too many requests. Try again shortly." }, { status: 429 });
 
+        let patternId = "";
+        let patternName = "";
+
         try {
-          const body = await request.json();
+          const body = (await request.json()) as Record<string, unknown>;
+          patternId = typeof body["patternId"] === "string" ? body["patternId"] : "";
+          patternName = typeof body["patternName"] === "string" ? body["patternName"] : "";
+          const fixedCode = typeof body["fixedCode"] === "string" ? body["fixedCode"] : "";
+          const filePath = typeof body["filePath"] === "string" ? body["filePath"] : "";
+          const repositoryFullName =
+            typeof body["repositoryFullName"] === "string" ? body["repositoryFullName"].trim() : "";
+          const base = typeof body["base"] === "string" ? body["base"] : "";
+          const branch = typeof body["branch"] === "string" ? body["branch"] : "";
+          const createPullRequest = body["createPullRequest"];
+          const appliedBy =
+            body["appliedBy"] === "human" || body["appliedBy"] === "autonomous"
+              ? body["appliedBy"]
+              : "llm";
 
-          const { patternId, patternName, fixedCode, fixPrompt, appliedBy }: {
-            patternId: string;
-            patternName: string;
-            fixedCode: string;
-            fixPrompt: string;
-            appliedBy: "human" | "llm" | "autonomous";
-          } = body;
-
-          if (!patternId || !patternName || !fixedCode) {
+          if (!patternId || !patternName || !fixedCode.trim())
             return Response.json(
               { error: "Missing required fields: patternId, patternName, fixedCode" },
-              { status: 400 }
+              { status: 400 },
             );
-          }
 
-          // Store the fix in consequence memory so it's never forgotten
+          // ---- memory -------------------------------------------------------
+          // `nykst_consequence_memory.workspace_id` is NOT NULL and a foreign key
+          // to team_workspaces(id). Passing a repository slug used to be rejected
+          // by Postgres, so nothing was ever stored and the loop never remembered
+          // anything. Resolve a real workspace first, and if there is none say so
+          // instead of writing a row nobody can read.
           const now = new Date().toISOString();
           const lessonId = `${patternId}-${Date.now()}`;
-
-          const lesson: any = {
-            id: lessonId,
-            repository: "nykst-software-intellegence",
-            path: "self-healing-loop",
-            kind: "self-heal",
-            title: `Self-healed: ${patternName}`,
-            lesson:
-              "Nykst automatically detected, fixed, and remembered this pattern. " +
-              "The fix has been stored in consequence memory and will be recalled on re-occurrence.",
-            confidence: 0.95,
+          // Built through lessonFromStats so the row is a real ConsequenceLesson.
+          // A self-heal has no CI outcome behind it, so it records zero observed
+          // evidence and earns no confidence — the honest position is "we fixed
+          // this, nobody has confirmed it yet".
+          const lesson = lessonFromStats({
+            repository: repositoryFullName || "nykst-software-intellegence",
+            path: `self-healing/${patternId}`,
             reviews: 0,
-            resolved: 1,
+            resolved: 0,
             breaks: 0,
-            caught: 1,
+            caught: 0,
+            misses: 0,
             falseAlarms: 0,
-            breakRate: 0,
             baseRate: 0,
-            lift: 0,
-            riskMultiplier: 0.9,
             firstAt: now,
             lastAt: now,
             evidenceRefs: [],
-            created_at: now,
-            updated_at: now,
-          };
+            calibration: {
+              resolved: 0,
+              breaks: 0,
+              accuracy: null,
+              precision: null,
+              recall: null,
+              brier: null,
+              gateRightPercent: null,
+              misses: 0,
+              falseAlarms: 0,
+              breakRate: null,
+              attribution: { exact: 0, causal: 0, repository: 0 },
+            },
+          });
+          const lessonForStorage = { ...lesson, id: lessonId, title: `Self-healed: ${patternName}` };
 
-          // Persist to consequence memory
-          const persisted = await persistConsequenceLessons(
-            "nykst-software-intellegence",
-            [lesson],
-          );
-
-          // Attempt to apply the fix via GitHub API
-          // Build the commit message and file path
-          const commitMessage = `fix: self-heal - ${patternName}`;
-          const filePath = `src/${patternId.replace(/-/g, "/")}.ts`; // Map pattern ID to file path
-
-          // In a full deployment, this would use the GitHub API to commit the fix.
-          // The Cloudflare Workers environment cannot directly write to local files,
-          // so the GitHub API is the standard mechanism for auto-applying fixes.
-          let githubStatus = "not-attempted";
-          let githubError: string | null = null;
-
+          let persisted = 0;
+          let memoryNote = "";
+          let workspaceId: string | null = null;
           try {
-            // Attempt GitHub API commit - simplified example
-            // In production, this would use the GitHub App token from Nykst's API settings
-            githubStatus = "github-api-requires-configuration";
-          } catch (githubErrorObj) {
-            githubError = githubErrorObj instanceof Error ? githubErrorObj.message : "GitHub API error";
-            githubStatus = "github-api-failed";
+            // Prefer a workspace that actually owns this repository; the first
+            // row in the table is arbitrary and may be someone else's.
+            let candidate: string | null = null;
+            if (repositoryFullName && parseRepository(repositoryFullName)) {
+              const { data } = await (
+                supabaseAdmin as unknown as {
+                  from(name: string): {
+                    select(columns: string): {
+                      eq(
+                        column: string,
+                        value: string,
+                      ): {
+                        limit(count: number): Promise<{
+                          data: Array<{ workspace_id: string }> | null;
+                        }>;
+                      };
+                    };
+                  };
+                }
+              )
+                .from("team_workspace_repositories")
+                .select("workspace_id")
+                .eq("repository_full_name", repositoryFullName)
+                .limit(1);
+              candidate = data?.[0]?.workspace_id ? String(data[0].workspace_id) : null;
+            }
+            if (!candidate) {
+              const { data } = await (
+                supabaseAdmin as unknown as {
+                  from(name: string): {
+                    select(columns: string): {
+                      limit(count: number): { maybeSingle(): Promise<{ data: { id: string } | null }> };
+                    };
+                  };
+                }
+              )
+                .from("team_workspaces")
+                .select("id")
+                .limit(1)
+                .maybeSingle();
+              candidate = data?.id ? String(data.id) : null;
+            }
+            if (candidate) {
+              workspaceId = candidate;
+              persisted = await persistConsequenceLessons(candidate, [lessonForStorage]);
+            } else {
+              memoryNote =
+                "No workspace is connected, so the fix could not be recorded in consequence memory. Connect a repository to a workspace to make the memory durable.";
+            }
+          } catch {
+            memoryNote = "Consequence memory is unavailable right now; the fix was not recorded.";
+          }
+
+          // ---- github -------------------------------------------------------
+          // A file path is what makes a write possible. Without one there is
+          // nothing to commit, so the write step is simply not attempted.
+          let github: Awaited<ReturnType<typeof applyFixToRepository>> | null = null;
+          if (filePath.trim() && repositoryFullName && fixedCode.trim()) {
+            github = await applyFixToRepository(request, {
+              repositoryFullName,
+              path: filePath,
+              content: fixedCode,
+              message: `fix: self-heal - ${patternName}`,
+              ...(base ? { base } : {}),
+              ...(branch ? { branch } : {}),
+              ...(typeof createPullRequest === "boolean" ? { createPullRequest } : {}),
+              pullRequestBody: [
+                "Nykst detected an anti-pattern in its own source and applied a validated fix.",
+                "",
+                `- Pattern: ${patternName} (${patternId})`,
+                `- File: ${filePath}`,
+                `- Applied by: ${appliedBy}`,
+                "",
+                "Review the diff before merging. This branch can be reverted without touching the base.",
+              ].join("\n"),
+            });
           }
 
           return Response.json({
-            success: true,
+            success: persisted > 0,
             patternId,
             patternName,
-            fixedCode,
             lessonId,
             persisted: persisted > 0,
+            ...(workspaceId ? { workspaceId } : {}),
+            ...(memoryNote ? { memoryNote } : {}),
+            memory: {
+              recorded: persisted > 0,
+              ...(workspaceId ? { workspaceId } : {}),
+              ...(memoryNote ? { note: memoryNote } : {}),
+            },
+            github: github
+              ? github.applied
+                ? {
+                    applied: true,
+                    status: github.status,
+                    repository: github.repository,
+                    branch: github.branch,
+                    base: github.base,
+                    commitSha: github.commitSha,
+                    fileUrl: github.fileUrl,
+                    pullRequest: github.pullRequest,
+                  }
+                : {
+                    applied: false,
+                    status: github.status,
+                    repository: github.repository,
+                    step: github.step,
+                    error: github.error,
+                  }
+              : {
+                  applied: false,
+                  status: "not-attempted",
+                  reason:
+                    "No file path or repository was supplied, so there is nothing to write to GitHub.",
+                },
             appliedBy,
             appliedAt: now,
-            githubStatus,
-            githubError,
-            message:
-              persisted > 0
-                ? "Fix recorded in consequence memory. Nykst will recall this pattern on re-occurrence and skip detection."
-                : "Fix storage failed - please try again",
+            message: persisted
+              ? github?.applied
+                ? `Fix recorded in consequence memory and written to GitHub (${github.status}).`
+                : "Fix recorded in consequence memory. No GitHub write was made."
+              : "The fix could not be recorded in consequence memory.",
             nextSteps: [
-              "Run POST /api/self/bugs {recall: true} to confirm pattern is remembered",
-              "If GitHub API was attempted: review the commit status above",
-              "If GitHub API failed: manually apply the fixedCode to the appropriate source file",
-              "Run POST /api/precommit/guard to ensure no regression on next commit",
-              "The pattern will now be skipped on future analyses (recalled from memory)",
+              "Run POST /api/self/bugs with { recall: true } to confirm the pattern is remembered.",
+              "Run POST /api/precommit/guard before committing to ensure no regression.",
+              ...(github?.applied && github.pullRequest
+                ? [`Review the pull request: ${github.pullRequest.url}`]
+                : []),
+              ...(github && !github.applied
+                ? [`GitHub write did not happen: ${github.error}`]
+                : []),
+              ...(persisted > 0
+                ? ["The pattern will be skipped on future analyses (recalled from memory)."]
+                : ["Connect a workspace so the fix can be recorded and recalled."]),
             ],
-            engineVersion: "v5 (self-healing with real LLM + GitHub auto-apply)",
+            engineVersion: "v5 (self-healing: real LLM + real GitHub write + consequence memory)",
           });
         } catch (error) {
           console.error("Self-fix apply error:", error);
           return Response.json(
             { error: error instanceof Error ? error.message : "Fix apply failed" },
-            { status: 500 }
+            { status: 500 },
           );
         }
       },

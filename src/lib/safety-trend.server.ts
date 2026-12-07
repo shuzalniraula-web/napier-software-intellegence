@@ -133,7 +133,7 @@ export async function loadSafetyTrend(repository: string): Promise<SafetyTrend> 
       unattributed += 1;
       continue;
     }
-    const start = startOfWeek(Date.parse(entry.outcome ? entry.at : Date.now())).getTime();
+    const start = startOfWeek(Date.parse(entry.outcome ? entry.at : new Date().toISOString())).getTime();
     const bucket = buckets.get(start);
     if (!bucket) continue;
     bucket.resolved += 1;

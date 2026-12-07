@@ -364,3 +364,79 @@ export function buildBeforeYouActEnvelope(
     confidence,
   };
 }
+
+/**
+ * Deterministic "check before changing" answer.
+ *
+ * Reads the envelope that was built from stored repository evidence and
+ * states, in plain language: what this area is connected to, what the company
+ * already learned on this path, what to inspect first, and what the evidence
+ * does not cover. No AI key, no network — the envelope already holds the facts.
+ */
+export function deterministicBeforeYouAct(envelope: ContextEnvelope): string {
+  const parts: string[] = [];
+  const { target, connected, historicalChanges, coChanged, inspectBeforeActing, consequence } =
+    envelope;
+
+  parts.push(
+    `This is a ${target.kind} named ${target.label}${target.path ? ` at ${target.path}` : ""}.`,
+  );
+  if (target.summary) parts.push(`${target.summary}`);
+
+  if (connected.length) {
+    parts.push(
+      `Connected to ${connected.length} other part(s): ${connected
+        .slice(0, 5)
+        .map((c) => `${c.label} (${c.relation})`)
+        .join(", ")}${connected.length > 5 ? ` and ${connected.length - 5} more` : ""}.`,
+    );
+  } else {
+    parts.push("Nothing in the stored map connects to this area yet.");
+  }
+
+  if (historicalChanges?.length) {
+    parts.push(
+      `History: ${historicalChanges?.length} recorded change(s). Most recent: "${
+        historicalChanges?.[0]?.title
+      }" on ${historicalChanges?.[0]?.date} by ${historicalChanges?.[0]?.actor}.`,
+    );
+  }
+
+  if (coChanged.length) {
+    parts.push(
+      `Moves with: ${coChanged
+        .slice(0, 4)
+        .map((c) => c.label)
+        .join(", ")}${coChanged.length > 4 ? " and others" : ""}.`,
+    );
+  }
+
+  if (consequence) {
+    parts.push(
+      `Consequence memory: ${consequence.title}. ${consequence.detail}`,
+    );
+    if (consequence.calibrated) parts.push(`Calibrated: ${consequence.calibrated}.`);
+    if (consequence.gateAccuracy) parts.push(`Guard record: ${consequence.gateAccuracy}.`);
+    parts.push(
+      `Confidence ${Math.round(consequence.confidence * 100)}% — the guard applies a risk ` +
+        `multiplier to future checks here based on these observed outcomes.`,
+    );
+  } else {
+    parts.push(
+      "No consequence memory is stored for this path yet, so Nykst cannot say what has broken here before. The next real outcome records it.",
+    );
+  }
+
+  if (inspectBeforeActing.length) {
+    parts.push("Inspect before acting:");
+    for (const item of inspectBeforeActing.slice(0, 5))
+      parts.push(`· [${item.severity}] ${item.title} — ${item.reason}`);
+  }
+
+  if (envelope.confidence === "limited")
+    parts.push(
+      "Note: evidence for this area is limited. Nykst states what it cannot prove rather than guessing.",
+    );
+
+  return parts.join("\n\n");
+}

@@ -19,7 +19,7 @@ export type LoopStage = ReturnType<typeof buildStages>[number];
 export type LoopLink = {
   at: string;
   stage: LoopStageId;
-  repository: string;
+  repository: string | undefined;
   path: string | null;
   ref: string | null;
   detail: string;
@@ -127,7 +127,7 @@ export async function loadLoopStatus(repository: string): Promise<LoopStatus> {
       eventType: str(row.props["eventType"]) ?? "",
       severity: str(row.props["severity"]) ?? "",
       summary: str(row.props["summary"]) ?? "",
-      ref: str(row.props["ref"]),
+      ref: str(row.props["ref"]) ?? undefined,
       paths: Array.isArray(row.props["paths"]) ? (row.props["paths"] as string[]) : [],
     },
   }));

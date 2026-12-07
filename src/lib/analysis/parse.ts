@@ -11,6 +11,7 @@ import {
 export type { ParsedSource } from "./parse-core";
 
 let ready = false;
+let loadedModule: typeof TS | null = null;
 
 /**
  * The Worker loads the compiler through its bundled Node-compatible module.
@@ -59,7 +60,21 @@ export async function loadParser() {
   if (ready) return;
   const api = typeof window === "undefined" ? await loadServerParser() : await loadBrowserParser();
   setParser(api);
+  loadedModule = api;
   ready = true;
+}
+
+/**
+ * The loaded compiler module, or null before loadParser() has run.
+ *
+ * Callers that need the compiler itself (to build a SourceFile and read
+ * syntax diagnostics) must go through loadParser() first. Importing the module
+ * independently produces a different object on the edge — one whose methods
+ * exist but whose internals are undefined — so sharing this instance is the
+ * only way to get a working compiler.
+ */
+export function loadedTsModule(): typeof TS | null {
+  return loadedModule;
 }
 
 /**

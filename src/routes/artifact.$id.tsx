@@ -43,7 +43,9 @@ function label(value: unknown) {
   if (typeof value === "string") return value;
   if (value && typeof value === "object") {
     const object = value as Record<string, unknown>;
-    return String(object.path ?? object.name ?? object.label ?? JSON.stringify(object));
+    return String(
+      object["path"] ?? object["name"] ?? object["label"] ?? JSON.stringify(object),
+    );
   }
   return String(value ?? "—");
 }
@@ -84,16 +86,16 @@ function ArtifactPage() {
   const { artifact, createdAt } = data;
   const payload = artifact.payload ?? {};
   const title = artifact.title || artifact.tool;
-  const verdict = typeof payload.verdict === "string" ? payload.verdict : null;
-  const reasons = rows(payload.reasons as unknown);
-  const breaks = rows(payload.breaks as unknown);
-  const impact = (payload.impact ?? {}) as Record<string, unknown>;
-  const consequence = (payload.consequence ?? {}) as Record<string, unknown>;
-  const crossRepo = (payload.crossRepo ?? {}) as Record<string, unknown>;
-  const verification = (payload.verification ?? {}) as Record<string, unknown>;
-  const tests = rows(verification.tests as unknown);
-  const entrypoints = rows(impact.entrypoints as unknown);
-  const limits = rows(payload.limitations as unknown);
+  const verdict = typeof payload["verdict"] === "string" ? payload["verdict"] : null;
+  const reasons = rows(payload["reasons"]);
+  const breaks = rows(payload["breaks"]);
+  const impact = (payload["impact"] ?? {}) as Record<string, unknown>;
+  const consequence = (payload["consequence"] ?? {}) as Record<string, unknown>;
+  const crossRepo = (payload["crossRepo"] ?? {}) as Record<string, unknown>;
+  const verification = (payload["verification"] ?? {}) as Record<string, unknown>;
+  const tests = rows(verification["tests"]);
+  const entrypoints = rows(impact["entrypoints"]);
+  const limits = rows(payload["limitations"]);
 
   return (
     <main className="mx-auto max-w-6xl px-5 py-12 sm:px-6">
@@ -137,7 +139,8 @@ function ArtifactPage() {
             <Section icon={GitBranch} title="What breaks" blurb="Files and exact import lines.">
               {breaks.map((item, i) => (
                 <p key={i} className="font-mono text-[11px]">
-                  {String(item.path)}:{String(item.line)} · {String(item.message ?? item.note ?? "")}
+                  {String(item["path"])}:{String(item["line"])} ·{" "}
+                  {String(item["message"] ?? item["note"] ?? "")}
                 </p>
               ))}
             </Section>
@@ -145,8 +148,10 @@ function ArtifactPage() {
 
           <Section icon={Activity} title="Impact" blurb="The real graph, not a guess.">
             <p className="text-xs">
-              Level {String(impact.level ?? "—")} · {String(impact.runtimeDependents ?? 0)} runtime
-              dependents · {String(impact.typeOnlyDependents ?? impact.type_only_dependents ?? 0)} type-only dependents
+              Level {String(impact["level"] ?? "—")} · {String(impact["runtimeDependents"] ?? 0)} runtime
+              dependents ·{" "}
+              {String(impact["typeOnlyDependents"] ?? impact["type_only_dependents"] ?? 0)} type-only
+              dependents
             </p>
             {entrypoints.length > 0 && (
               <p className="text-muted-foreground text-[11px]">
@@ -160,16 +165,16 @@ function ArtifactPage() {
             )}
           </Section>
 
-          {consequence.headline ? (
+          {consequence["headline"] ? (
             <Section
               icon={Brain}
               title="Consequence memory"
               blurb="What your company already paid for on this path."
             >
-              <p className="text-xs">{String(consequence.headline)}</p>
-              {consequence.lesson ? (
+              <p className="text-xs">{String(consequence["headline"])}</p>
+              {consequence["lesson"] ? (
                 <p className="text-muted-foreground mt-1 text-[11px]">
-                  {String((consequence.lesson as Record<string, unknown>).lesson ?? "")}
+                  {String((consequence["lesson"] as Record<string, unknown>)["lesson"] ?? "")}
                 </p>
               ) : null}
             </Section>

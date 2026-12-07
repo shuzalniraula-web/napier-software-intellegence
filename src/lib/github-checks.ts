@@ -75,7 +75,7 @@ export function checkForReport(report: BlastReport, extraAnnotations?: CheckAnno
         : "Clear: no dependent imports or calls an export this change removes.";
   const summary = [
     headline,
-    report.summary,
+    gateSummary(report),
     reasons,
     tests.length ? `\nTests that cover the changed files (CI still runs them):\n${tests.map((t) => `- ${t}`).join("\n")}` : "",
     "\nDeterministic over the repository graph and the exact before/after contents. Nykst did not run tests or deploy.",

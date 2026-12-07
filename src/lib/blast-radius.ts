@@ -28,14 +28,20 @@ export interface TeamRepo {
 }
 
 export interface BlastInput {
-  analysis: RepoAnalysis;
-  history?: RepoHistory;
-  repository: string;
-  changes: BlastChange[];
+  analysis?: RepoAnalysis | undefined;
+  history?: RepoHistory | undefined;
+  repository?: string | undefined;
+  changes?: BlastChange[] | undefined;
   /** other repositories in the workspace, for cross-repo importers and contracts */
-  teamRepos?: TeamRepo[];
+  teamRepos?: TeamRepo[] | undefined;
   /** what company consequence memory says about these paths */
-  consequence?: { headline: string; riskMultiplier: number; confidence: number } | null;
+  consequence?: { headline: string; riskMultiplier: number; confidence: number } | null | undefined;
+  /** path of the file being analyzed, for display in UI narratives */
+  filePath?: string | undefined;
+  /** current file contents; omit for a brand-new file */
+  before?: string | undefined;
+  /** proposed file contents; omit for a deletion */
+  after?: string | undefined;
 }
 
 export interface ExportFact {
@@ -280,12 +286,42 @@ function breaksFor(
 /** Runs the full gate: diff every change, resolve breakage, verdict with evidence. */
 export async function blastRadiusCheck(input: BlastInput): Promise<BlastReport> {
   await loadParser();
+  // Without a stored analysis there is no import graph to resolve dependents
+  // against — say so honestly instead of pretending there is nothing to check.
+  if (!input.analysis) {
+    return {
+      verdict: "clear",
+      reasons: [
+        "No stored analysis was provided, so no dependents could be resolved. Run the analysis first for a real verdict.",
+      ],
+      changes: [],
+      breaks: [],
+      impact: {
+        level: "Low",
+        runtimeDependents: 0,
+        typeOnlyDependents: 0,
+        entrypoints: [],
+        tests: [],
+      },
+      crossRepo: {
+        importers: [],
+        contractsTouched: 0,
+        crossRepoConsumers: [],
+        services: [],
+        resources: [],
+      },
+      consequence: input.consequence ?? null,
+      verification: { tests: [], expectedFailures: [], entrypoints: [], notChecked: [] },
+      needsReanalysis: true,
+      limitations: ["No stored analysis was provided — dependents unresolved."],
+    };
+  }
   const index = indexAnalysis(input.analysis);
   const limitations = [...input.analysis.limitations];
 
   const changes: SurfaceDiff[] = [];
   const breaks: BreakEvidence[] = [];
-  for (const change of input.changes.slice(0, 40)) {
+  for (const change of (input.changes ?? []).slice(0, 40)) {
     const diff = await diffChange(change);
     changes.push(diff);
     if (!diff.parsed) {
@@ -297,9 +333,12 @@ export async function blastRadiusCheck(input: BlastInput): Promise<BlastReport> 
     breaks.push(...breaksFor(index, change.path, diff.removed, diff.changed));
   }
 
-  const briefing = impactBriefing(input.analysis, input.history, input.changes.map((c) => c.path), {
-    maxItems: 40,
-  });
+  const briefing = impactBriefing(
+    input.analysis,
+    input.history,
+    (input.changes ?? []).map((c) => c.path),
+    { maxItems: 40 },
+  );
 
   // Cross-repo: importers in the team's other repositories, and the contracts
   // (exports/services/resources) whose consumers live outside this repository.
@@ -307,7 +346,7 @@ export async function blastRadiusCheck(input: BlastInput): Promise<BlastReport> 
   const services = new Set<string>();
   const resources = new Set<string>();
   const crossRepoConsumers: { contract: string; consumer: string }[] = [];
-  const changedPaths = input.changes.map((change) => change.path);
+  const changedPaths = (input.changes ?? []).map((change) => change.path);
   const removedNames = new Set(changes.flatMap((change) => [...change.removed, ...change.changed]).map((fact) => fact.name));
   for (const repo of input.teamRepos ?? []) {
     for (const file of repo.analysis.files ?? []) {
@@ -421,4 +460,73 @@ export function gateSummary(report: BlastReport) {
     return `Do not commit yet: ${report.reasons[0] ?? "a dependent imports an export this change removes"}`;
   if (report.verdict === "warn") return `Check before committing: ${report.reasons[0] ?? ""}`;
   return "Safe to commit on the graph: no dependent imports or calls a removed or re-shaped export. CI still decides.";
+}
+
+/**
+ * Narrative analysis for display in UI — explains the blast radius in
+ * human-readable terms: what breaks, which importers are affected, what the
+ * runtime impact is, what consequence memory holds, and what to do about it.
+ *
+ * Uses only the stored analysis the report was built from. No AI key, no
+ * network — the facts are already computed, this only joins them into prose.
+ */
+export function blastNarrative(report: BlastReport): string {
+  const verdictLabel =
+    report.verdict === "block" ? "BLOCK" : report.verdict === "warn" ? "WARN" : "CLEAR";
+  const parts: string[] = [`Verdict: ${verdictLabel}.`];
+
+  // Why — the first reason is the strongest one.
+  if (report.reasons.length) parts.push(report.reasons[0]!);
+
+  // Which files break, with the export that caused it.
+  const certain = report.breaks.filter((item) => item.certainty === "certain");
+  if (certain.length) {
+    parts.push(
+      `This will break ${certain.length} dependent(s): ${certain
+        .slice(0, 5)
+        .map((item) => `${item.path}${item.line ? `:${item.line}` : ""} (imports ${item.exports.join(", ")})`)
+        .join("; ")}${certain.length > 5 ? ` and ${certain.length - 5} more` : ""}.`,
+    );
+  } else if (report.breaks.length) {
+    parts.push(`${report.breaks.length} possible break(s) were found but could not be confirmed.`);
+  }
+
+  // Cross-repo consumers the importer's own repo cannot see.
+  if (report.crossRepo.crossRepoConsumers.length) {
+    parts.push(
+      `Linked across ${report.crossRepo.crossRepoConsumers.length} shared contract(s) used by ` +
+        `other team repository(ies).`,
+    );
+  }
+
+  // Runtime and test surface.
+  if (report.impact.runtimeDependents > 0) {
+    parts.push(
+      `${report.impact.runtimeDependents} runtime dependent(s)${report.impact.tests.length ? ` and ${report.impact.tests.length} test(s)` : ""} are in scope.`,
+    );
+  }
+
+  // Consequence memory — the company's own history on this path.
+  if (report.consequence) {
+    parts.push(
+      `Consequence memory: ${report.consequence.headline} Risk multiplier ×${report.consequence.riskMultiplier}, ` +
+        `confidence ${Math.round(report.consequence.confidence * 100)}%.`,
+    );
+  }
+
+  // What to do about it.
+  if (certain.length) {
+    parts.push(
+      `Fix: keep or re-export ${certain[0]!.exports.join(", ")} from ${certain[0]!.path}${certain[0]!.line ? `:${certain[0]!.line}` : ""} to restore those dependents.`,
+    );
+  } else if (report.verdict === "block") {
+    parts.push("Fix: update every dependent import statement before committing.");
+  } else {
+    parts.push("No confirmed break was found — CI still decides.");
+  }
+
+  // What this check could not see.
+  if (report.limitations.length) parts.push(report.limitations[0]!);
+
+  return parts.join("\n\n");
 }

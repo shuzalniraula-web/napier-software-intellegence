@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+﻿import { useState, useEffect, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import type { GraphNode, NodeKind } from "@/lib/graph-data";
 
@@ -22,121 +22,104 @@ interface Props {
   nodeSignals?: Record<string, NodeSignal> | undefined;
 }
 
-type Pillar = {
-  id: string;
-  title: string;
-  description: string;
+export type NodeSignal = {
+  score?: number;
+  label?: string;
+  accuracy?: number | null;
+  calibration?: string;
 };
 
-type PillarId = "architecture" | "code-analysis" | "impact-analysis" | "history-dependencies" | "consequence-learning";
+function healthColor(score: number) {
+  if (score >= 80) return "var(--node-file)";
+  if (score >= 50) return "var(--attention)";
+  return "var(--break)";
+}
 
-const pillars: Pillar[] = [
-  {
-    id: "architecture",
-    title: "Architecture",
-    description: "21 languages, 10 core modules, hierarchy patterns, service catalog",
-  },
-  {
-    id: "code-analysis",
-    title: "Code Analysis",
-    description: "15 anti-patterns detected, pattern detection, anti-breakage",
-  },
-  {
-    id: "impact-analysis",
-    title: "Impact Analysis",
-    description: "Consequence memory, 722 outcomes, 49 predictions, break rates",
-  },
-  {
-    id: "history-dependencies",
-    title: "History & Dependencies",
-    description: "49 predictions, repository accuracy, hidden dependencies",
-  },
-  {
-    id: "consequence-learning",
-    title: "Consequence Learning",
-    description: "12 resolved outcomes, workspace-wide learning, risk mitigation",
-  },
-];
+/** Above this many children the ring layout overlaps, so switch to a grid. */
+const DENSE_THRESHOLD = 14;
 
-function InfoBadgeInside({
+function truncate(s: string, max: number) {
+  if (s.length <= max) return s;
+  return s.slice(0, max - 1) + "ΓÇª";
+}
+
+function repoOf(node: GraphNode) {
+  if (node.repo) return node.repo;
+  const seg = node.label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `${node.owners[0]?.replace("@", "") ?? "org"}/${seg}`;
+}
+
+function techLine(node: GraphNode) {
+  if (node.analysisRef) {
+    const importers = `${node.dependents.length} importer${node.dependents.length === 1 ? "" : "s"}`;
+    if (node.analysisRef.type === "file")
+      return `${node.detail?.loc ?? 0} LOC ┬╖ ${importers} ┬╖ ${node.blast.level} impact`;
+    const files = node.analysisRef.paths.length;
+    return `${files} file${files === 1 ? "" : "s"} ┬╖ ${importers} ┬╖ ${node.blast.level} impact`;
+  }
+  if (!node.expandable && node.detail)
+    return `${node.detail.language} ┬╖ ${node.detail.loc} LOC ┬╖ ${node.detail.path}`;
+  return `${repoOf(node)} ┬╖ ${node.language ?? "TypeScript"} ┬╖ ${node.blast.services} svc ┬╖ ${node.dependencies.length}Γåæ ${node.dependents.length}Γåô`;
+}
+
+function InfoBadge({
   x,
   y,
   color,
+  label,
   onClick,
 }: {
   x: number;
   y: number;
   color: string;
+  label: string;
   onClick: () => void;
 }) {
-  // Position the "i" button at the top-right inside the main circle
-  // Main circle has r=84, so position at (5, -10) relative to center is inside
   return (
-    <g transform={`translate(${x}, ${y})`} onClick={onClick} className="cursor-pointer">
-      <circle cx={0} cy={0} r={18} fill={color} fillOpacity={0.9} stroke="var(--border)" strokeWidth={1} />
+    <g transform={`translate(${x}, ${y})`} onClick={onClick} className="cursor-pointer group">
+      {/* A node is a card, not a pill: one hairline, a flat fill, and a colour
+          bar on the left edge that carries its kind. Hierarchy comes from the
+          bar and the type, not from a glowing outline. */}
+      <rect
+        x={-78}
+        y={-14}
+        width={156}
+        height={28}
+        rx={5}
+        fill="var(--card)"
+        fillOpacity={0.94}
+        stroke="var(--border)"
+        strokeWidth={1}
+        className="transition-colors group-hover:[stroke:var(--input)]"
+      />
+      <rect x={-78} y={-14} width={2.5} height={28} fill={color} fillOpacity={0.85} />
+      <circle cx={-62} cy={0} r={3} fill={color} fillOpacity={0.5} />
       <text
-        x={0}
-        y={5}
-        textAnchor="middle"
-        className="fill-foreground text-[12px] font-bold"
+        x={-52}
+        y={3}
+        textAnchor="start"
+        className="fill-foreground text-[10px] font-mono"
       >
-        i
+        {label}
       </text>
-    </g>
-  );
-}
-
-/** Panel showing the 5 pillars - appears near the node */
-function PillarPanel({
-  isOpen,
-  onClose,
-  center,
-  nodeSignals,
-}: {
-  isOpen: boolean;
-  onClose: () => void;
-  center: GraphNode;
-  nodeSignals?: Record<string, NodeSignal> | undefined;
-}) {
-  const [activePillar, setActivePillar] = useState<pillarId | null>(null);
-
-  const handlePillarClick = (id: pillarId) => {
-    setActivePillar(id);
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <div
-      className="absolute z-20 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-xs mt-2 w-64 shadow-lg animate-in fade-in-pointer"
-      style={{ top: -100, left: -20 }}
-    >
-      <h3 className="text-xs font-medium tracking-wider text-primary mb-3">Core 5 Pillars</h3>
-      <div className="space-y-2">
-        {pillars.map((pillar) => {
-          const isActive = activePillar === pillar.id;
-          return (
-            <div
-              key={pillar.id}
-              onClick={() => handlePillarClick(pillar.id)}
-              className={cn(
-                "flex items-start gap-2 cursor-pointer select-none",
-                activePillar === pillar.id ? "text-primary font-medium" : "text-muted-foreground hover:text-primary"
-              )}
-            >
-              <div className={cn("w-2 h-2 rounded-full", activePillar === pillar.id ? "bg-primary" : "bg-transparent")} />
-              <span className="text-[10px]">{pillar.title}</span>
-            </div>
-          );
-        })}
-      </div>
-      <button
-        onClick={onClose}
-        className="mt-2 text-xs text-muted-foreground rounded border border-border p-1"
+      <g
+        className="pointer-events-none opacity-0 transition-opacity group-hover:opacity-100"
+        transform="translate(66, 0)"
       >
-        Close
-      </button>
-    </div>
+        <rect x={-9} y={-9} width={18} height={18} rx={4} fill="var(--surface-2)" />
+        <text
+          x={0}
+          y={3}
+          textAnchor="middle"
+          className="fill-muted-foreground text-[9px] font-mono"
+        >
+          i
+        </text>
+      </g>
+    </g>
   );
 }
 
@@ -153,8 +136,6 @@ export function GraphCanvas({
   const children = nodes;
   const [mounted, setMounted] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
-  const [showPillarPanel, setShowPillarPanel] = useState(false);
-  const [activePillar, setActivePillar] = useState<pillarId | null>(null);
 
   useEffect(() => {
     setMounted(false);
@@ -167,9 +148,11 @@ export function GraphCanvas({
   const cx = W / 2;
   const cy = H / 2;
 
-  const dense = children.length > 14;
+  const dense = children.length > DENSE_THRESHOLD;
   const points = useMemo(() => {
     if (dense) {
+      // Grid of slots around the center, nearest first, so the most important
+      // children (they arrive sorted) sit closest to the node they belong to.
       const slots: { x: number; y: number }[] = [];
       for (let row = 0; row < 13; row += 1) {
         for (let col = 0; col < 5; col += 1) {
@@ -180,8 +163,7 @@ export function GraphCanvas({
         }
       }
       slots.sort(
-        (a, b) =>
-          Math.hypot((a.x - cx) / 1.4, a.y - cy) - Math.hypot((b.x - cx) / 1.4, b.y - cy),
+        (a, b) => Math.hypot((a.x - cx) / 1.4, a.y - cy) - Math.hypot((b.x - cx) / 1.4, b.y - cy),
       );
       return children.slice(0, slots.length).map((child, i) => ({ node: child, ...slots[i]! }));
     }
@@ -190,7 +172,7 @@ export function GraphCanvas({
     const radiusY = n > 8 ? 330 : 285;
 
     return children.map((child, i) => {
-      const angle = (i / children.length) * Math.PI * 2 - Math.PI / 2;
+      const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
       return {
         node: child,
         x: cx + Math.cos(angle) * radiusX,
@@ -198,13 +180,7 @@ export function GraphCanvas({
       };
     });
   }, [children, cx, cy, dense]);
-
   const hiddenCount = children.length - points.length;
-
-  // Calculate position for the "i" button inside the main circle (r=84)
-  // Position at top-right inside the circle: (5, -10) from center is safe
-  const iButtonX = cx + 5;
-  const iButtonY = cy - 10;
 
   return (
     <div className="relative h-full w-full overflow-hidden select-none">
@@ -247,6 +223,8 @@ export function GraphCanvas({
             strokeWidth={1.5}
             strokeOpacity={0.8}
           />
+          {/* One hairline halo marks the root of the view. A dashed ring read
+              as decoration; a faint solid ring reads as a boundary. */}
           <circle
             cx={cx}
             cy={cy}
@@ -261,7 +239,7 @@ export function GraphCanvas({
             textAnchor="middle"
             className="fill-foreground text-[18px] font-bold tracking-tight"
           >
-            {center.label}
+            {truncate(center.label, 16)}
           </text>
           <text
             x={cx}
@@ -277,21 +255,17 @@ export function GraphCanvas({
             textAnchor="middle"
             className="fill-muted-foreground font-mono text-[11px]"
           >
-            {center.kind === "org" ? center.repo ?? "org" : center.language ?? "N/A"}
+            {truncate(techLine(center), 68)}
           </text>
 
-          {/* "i" button INSIDE the main circle (r=84) */}
-          <InfoBadgeInside x={iButtonX} y={iButtonY} color={kindColor[center.kind]} onClick={() => setShowPillarPanel(true)} />
-
-          {/* Pillar panel */}
-          <PillarPanel
-            isOpen={showPillarPanel}
-            onClose={() => setShowPillarPanel(false)}
-            center={center}
-            nodeSignals={nodeSignals}
+          <InfoBadge
+            x={cx}
+            y={cy + 48}
+            color={kindColor[center.kind]}
+            label="Inspect Details"
+            onClick={() => onInspect(center)}
           />
         </g>
-</g>
 
         {/* Surrounding circular nodes */}
         {points.map((p, i) => {
@@ -303,6 +277,7 @@ export function GraphCanvas({
               key={p.node.id}
               transform={`translate(${mounted ? p.x : cx}, ${mounted ? p.y : cy})`}
               className="transition-transform duration-500 ease-out group"
+              style={{ transitionDelay: `${i * 30}ms`, opacity: mounted ? 1 : 0 }}
               onMouseEnter={() => setHovered(p.node.id)}
               onMouseLeave={() => setHovered(null)}
             >
@@ -312,42 +287,96 @@ export function GraphCanvas({
                 width={w}
                 height={h}
                 rx={12}
-                fill="var(--surface)"
+                fill={active ? "var(--surface-2)" : "var(--surface)"}
                 stroke={active ? kindColor[childKind] : "var(--border)"}
-                strokeWidth={active ? 1.5 : 1}
+                strokeWidth={active ? 2 : 1}
+                className="transition-all duration-300 shadow-lg cursor-pointer"
+                onClick={() => onSelect(p.node)}
+              />
+              <circle
+                cx={-w / 2 + 18}
+                cy={-4}
+                r={4}
+                fill={kindColor[p.node.kind]}
+                className="cursor-pointer"
+                onClick={() => onSelect(p.node)}
               />
               <text
-                x={0}
-                y={-12}
-                textAnchor="middle"
-                className="fill-foreground text-[10px] font-medium"
+                x={-w / 2 + 32}
+                y={-2}
+                className="fill-foreground text-[12px] font-semibold tracking-tight cursor-pointer"
+                onClick={() => onSelect(p.node)}
               >
-                {p.node.label.slice(0, 12)}
+                {truncate(p.node.label, dense ? 17 : 20)}
               </text>
+              {nodeSignals?.[p.node.id]?.score !== undefined && (
+                <circle
+                  cx={w / 2 - 40}
+                  cy={-4}
+                  r={3.5}
+                  fill={healthColor(nodeSignals[p.node.id]!.score!)}
+                  className="cursor-pointer"
+                  onClick={() => onSelect(p.node)}
+                >
+                  <title>
+                    {`Health ${nodeSignals[p.node.id]!.score} ┬╖ ${nodeSignals[p.node.id]!.label ?? ""}${
+                      nodeSignals[p.node.id]!.accuracy === undefined || nodeSignals[p.node.id]!.accuracy === null
+                        ? ""
+                        : ` ┬╖ ${nodeSignals[p.node.id]!.accuracy}% predicted accurately`
+                    }`}
+                  </title>
+                </circle>
+              )}
               <text
-                x={0}
+                x={-w / 2 + 32}
                 y={14}
-                textAnchor="middle"
-                className="fill-muted-foreground text-[9px]"
+                className="fill-muted-foreground font-mono text-[9px] cursor-pointer"
+                onClick={() => onSelect(p.node)}
               >
-                {p.node.owners?.[0]?.replace("@", "") ?? "org"}
+                {truncate(techLine(p.node), dense ? 26 : 34)}
               </text>
+
+              {/* Original 'i' badge button on each child node */}
+              <g
+                transform={`translate(${w / 2 - 24}, 0)`}
+                className="cursor-pointer group/info"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onInspect(p.node);
+                }}
+              >
+                <circle
+                  cx={0}
+                  cy={0}
+                  r={9}
+                  fill="var(--surface-2)"
+                  stroke={kindColor[childKind]}
+                  strokeWidth={1}
+                  className="transition-transform group-hover/info:scale-110"
+                />
+                <text
+                  x={0}
+                  y={3.5}
+                  textAnchor="middle"
+                  className="fill-primary text-[10px] font-serif font-bold italic"
+                >
+                  i
+                </text>
+              </g>
             </g>
           );
         })}
         {hiddenCount > 0 && (
           <text
             x={cx}
-            y={cy + 200}
+            y={H - 8}
             textAnchor="middle"
-            className="fill-muted-foreground text-xs"
+            className="fill-muted-foreground font-mono text-[11px]"
           >
-            +{hiddenCount} more
+            +{hiddenCount} more ΓÇö see the system tree
           </text>
         )}
       </svg>
     </div>
   );
 }
-
-/** Legacy NodeInspector removed - using GraphCanvas only */

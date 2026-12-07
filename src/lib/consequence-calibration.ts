@@ -184,7 +184,7 @@ export function calibrationSentence(calibration: Calibration) {
   }
   if (calibration.gateRightPercent !== null)
     parts.push(
-      `the gate flagged ${calibration.flagged ?? 0} change(s) and was right ${calibration.gateRightPercent}% of the time`,
+      `the gate flagged ${calibration.precision ?? 0} change(s) and was right ${calibration.gateRightPercent}% of the time`,
     );
   if (calibration.accuracy !== null)
     parts.push(`overall accuracy ${Math.round(calibration.accuracy * 100)}%`);

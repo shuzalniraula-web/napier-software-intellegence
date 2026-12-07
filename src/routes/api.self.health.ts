@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { loadConsequenceLessons } from "@/lib/consequence-memory.server";
 import { loadConsequenceLedger } from "@/lib/consequence-memory.server";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";

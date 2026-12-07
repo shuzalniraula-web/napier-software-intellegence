@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { buildEvidence, type PeerRepo } from "@/lib/evidence";
+import { aggregateImpacts, impactDetail } from "@/lib/impact-explorer";
 import { loadConsequenceLessons } from "@/lib/consequence-memory.server";
 import { cachedRead } from "@/lib/read-cache";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
@@ -72,7 +73,8 @@ export const Route = createFileRoute("/api/nykst/evidence")({
         const url = new URL(request.url);
         const repository = url.searchParams.get("repository") ?? "";
         const path = url.searchParams.get("path") ?? "";
-        if (!path)
+        // Impact mode lists every recorded failure, so a path is optional there.
+        if (!path && url.searchParams.get("impact") !== "1")
           return Response.json({ error: "Pass a path." }, { status: 400 });
 
         // With no repository chosen, use the most recently analysed one — the
@@ -147,13 +149,13 @@ export const Route = createFileRoute("/api/nykst/evidence")({
                 p_workspace_id: workspaceId,
                 p_repository_names: null,
               }),
-            { data: null },
+            { data: null, error: null },
           );
           for (const row of (shared as { data: SharedContextRow[] | null }).data ?? [])
             if (row.repository_full_name && row.context) peers.push(peerFromRow(row));
         }
 
-        const outcomeRows = await attempt(
+        const outcomeRows = await attempt<Array<{ props: unknown; created_at: string }>>(
           "outcomes",
           () =>
             client
@@ -192,11 +194,38 @@ export const Route = createFileRoute("/api/nykst/evidence")({
             };
           });
 
+        // Impact mode: every recorded failure, ranked, with the full story — root
+        // cause, when, how, dependencies, PRs and commits. Same stored data,
+        // one aggregate call, no AI key.
+        if (url.searchParams.get("impact") === "1") {
+          if (path) {
+            const detail = impactDetail(
+              payload.analysis!,
+              lessons,
+              outcomeRows as Array<{ props: Record<string, unknown>; created_at: string }>,
+              repoName,
+              path,
+              payload.history,
+              (payload as { pull_requests?: Array<Record<string, unknown>> }).pull_requests,
+            );
+            if (!detail) return Response.json({ error: "No impact recorded for this path." }, { status: 404 });
+            return Response.json(detail);
+          }
+          const impacts = aggregateImpacts(
+            payload.analysis!,
+            lessons,
+            outcomeRows as Array<{ props: Record<string, unknown>; created_at: string }>,
+            repoName,
+          );
+          return Response.json({ impacts, repository: repoName });
+        }
+
         return Response.json(
           await cachedRead(`evidence:${repoName}:${path}`, () =>
             Promise.resolve(
               buildEvidence({
                 ...payload,
+                analysis: payload.analysis!,
                 repository: repoName,
                 path,
                 lessons,

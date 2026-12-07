@@ -254,7 +254,7 @@ async function deepTypeCheck(input: {
     repoPaths: (input.analysis.files ?? []).map((file) => file.path),
     budgetMs: 9_000,
     diagnostics: {
-      aliasMap: compilerOptions?.paths ? "loaded" : "missing",
+      aliasMap: compilerOptions?.["paths"] ? "loaded" : "missing",
       strictness: compilerOptions
         ? Object.keys(compilerOptions).length > 1
           ? "loaded"
@@ -330,7 +330,7 @@ function compilerOptionsFor(input: {
   tsconfig: Record<string, unknown> | null;
 }) {
   const fromTsconfig = strictOptionsFrom(input.tsconfig);
-  if (fromTsconfig?.paths) return fromTsconfig;
+  if (fromTsconfig?.["paths"]) return fromTsconfig;
   const hasSrc = (input.analysis.files ?? []).some((file) => file.path.startsWith("src/"));
   return {
     ...(fromTsconfig ?? {}),
@@ -432,6 +432,7 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
   if (!githubAppConfigured()) return { skipped: true };
   if (!["opened", "synchronize", "reopened"].includes(event.action)) return { skipped: true };
   const [owner, repo] = event.repositoryFullName.split("/");
+  if (!owner || !repo) return { skipped: true };
   const token = await installationToken(event.installationId);
   const files = (await (async () => {
     const response = await fetch(
@@ -517,7 +518,7 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
       buildGuardComment({
         verdict: report.verdict,
         reasons: report.reasons,
-        breaks: report.breaks,
+        breaks: report.breaks.map((item) => item.path),
         impact: { tests: report.impact.tests },
         consequence: consequence?.lesson
           ? {

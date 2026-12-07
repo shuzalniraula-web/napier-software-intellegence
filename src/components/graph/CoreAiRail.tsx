@@ -19,6 +19,7 @@ import {
 import type { GraphNode } from "@/lib/graph-data";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import { askNykstAi, openApiSettings } from "@/lib/ai-client";
+import { deterministicAnswer } from "@/lib/deterministic-answer";
 import {
   buildCoreAiEvidence,
   coreAiPrompt,
@@ -358,6 +359,49 @@ export function CoreAiRail({
       setAsking(false);
       return;
     }
+    // ── Deterministic answer first ──────────────────────────────────
+    // Stored evidence is enough to answer. No AI key, no modal, no wait.
+    const deterministic = deterministicAnswer(pillar, bundle, question);
+    const baseAnswer: AnswerState = {
+      question,
+      answer: deterministic.answer,
+      provider: "deterministic",
+      platformFallback: false,
+      createdAt: Date.now(),
+      repository,
+      nodeId: node.id,
+      nodeLabel: node.label,
+      ...(filePath ? { filePath } : {}),
+      pillar,
+      sources: bundle.sources,
+      citedSourceIds: bundle.sources.map((source) => source.id),
+      exactSourceCount: bundle.exactSourceCount,
+      verifiedFileCount: bundle.verifiedFileCount,
+      evidenceRef: bundle.ref,
+    };
+    setAnswer(baseAnswer);
+    setQuery("");
+    setAsking(false);
+
+    // AI narrative is an optional layer on top of the deterministic answer.
+    // It is tried silently; it never blocks the answer above.
+    try {
+      const result = await askNykstAi(
+        coreAiPrompt({ question, pillar, sources: bundle.sources }),
+        bundle.context,
+      );
+      setAnswer((current) => {
+        if (!current || current.createdAt !== baseAnswer.createdAt) return current;
+        if (result.ok)
+          return { ...current, answer: result.answer, provider: result.provider };
+        return current;
+      });
+    } catch {
+      // AI is optional. Keep the deterministic answer.
+    }
+    return;
+
+    // Legacy AI-only path kept for reference — no longer reached.
     const controller = new AbortController();
     const requestScope = scopeKeyRef.current;
     requestRef.current = controller;
@@ -369,16 +413,16 @@ export function CoreAiRail({
       );
       if (controller.signal.aborted || scopeKeyRef.current !== requestScope) return;
       if (!result.ok) {
-        setError(result.error);
-        if (result.needsKey) openApiSettings();
+        setError((result as { ok: false; error: string; needsKey: boolean }).error);
+        if ((result as { ok: false; error: string; needsKey: boolean }).needsKey) openApiSettings();
         return;
       }
-      const cited = extractGroundedCitations(result.answer, bundle.sources);
+      const cited = extractGroundedCitations((result as { ok: true; answer: string; provider: string; platformFallback: boolean }).answer, bundle.sources);
       const next: AnswerState = {
         question,
-        answer: result.answer,
-        provider: result.provider,
-        platformFallback: result.platformFallback,
+        answer: (result as { ok: true; answer: string; provider: string; platformFallback: boolean }).answer,
+        provider: (result as { ok: true; answer: string; provider: string; platformFallback: boolean }).provider,
+        platformFallback: (result as { ok: true; answer: string; provider: string; platformFallback: boolean }).platformFallback,
         createdAt: Date.now(),
         repository,
         nodeId: node.id,

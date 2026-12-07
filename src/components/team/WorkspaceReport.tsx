@@ -334,7 +334,10 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
           </p>
           <ul className="space-y-2">
             {report.industry.map((prior) => (
-              <li key={prior.bucket.key} className="border-border bg-surface rounded-xl border px-4 py-3">
+              <li
+              key={`${prior.bucket.role}-${prior.bucket.domain}-${prior.bucket.kind}`}
+              className="border-border bg-surface rounded-xl border px-4 py-3"
+            >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                   <span className="text-xs font-medium">
                     {prior.bucket.domain === "other" ? prior.bucket.role : `${prior.bucket.role} · ${prior.bucket.domain}`}

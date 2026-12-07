@@ -148,7 +148,8 @@ async function fetchLibChain(start: string): Promise<Map<string, string>> {
     const text = await response.text();
     if (!text) continue;
     map.set(file, text);
-    for (const match of text.matchAll(/<reference lib="([^"]+)"\s*\/>/g)) queue.push(match[1]);
+    for (const match of text.matchAll(/<reference lib="([^"]+)"\s*\/>/g))
+      if (match[1]) queue.push(match[1]);
   }
   return map;
 }
@@ -289,11 +290,11 @@ export function buildProgramForDebug(
 // TS.ScriptKind: Unknown=0, JS=1, JSX=2, TS=3, TSX=4 — read live from the
 // compiler so a future enum change cannot silently mis-parse a file.
 function scriptKindOf(ts: typeof TS, fileName: string) {
-  const kind = (ts.ScriptKind ?? {}) as Record<string, number>;
-  if (fileName.endsWith(".tsx")) return kind.TSX ?? 4;
-  if (fileName.endsWith(".jsx")) return kind.JSX ?? 2;
-  if (/\.[mc]?ts$/.test(fileName)) return kind.TS ?? 3;
-  return kind.JS ?? 1;
+  const kind = (ts.ScriptKind ?? {}) as unknown as Record<string, number>;
+  if (fileName.endsWith(".tsx")) return kind["TSX"] ?? 4;
+  if (fileName.endsWith(".jsx")) return kind["JSX"] ?? 2;
+  if (/\.[mc]?ts$/.test(fileName)) return kind["TS"] ?? 3;
+  return kind["JS"] ?? 1;
 }
 
 /** Exported symbols of one file, found through the checker. */

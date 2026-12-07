@@ -82,6 +82,7 @@ export function NykstTeamPanel({
       <div className="flex flex-wrap gap-3 text-xs">
         <Link
           to="/team"
+          search={{ workspaceId: undefined }}
           className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-lg px-3 py-2 font-semibold"
         >
           Open Team Workspace <ArrowRight className="size-3.5" />

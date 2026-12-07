@@ -1,171 +1,322 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { fixDiff, validateFix } from "@/lib/fix-validation";
+import { detectPatterns, isMechanical } from "@/lib/detection/rules";
+import { applyMechanicalFix } from "@/lib/detection/mechanical-fixes";
+import {
+  AiKeyError,
+  chatWithUserKey,
+  currentUserId,
+  loadUserKey,
+  platformGeminiKey,
+} from "@/lib/byok.server";
+import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
 /**
- * Self-fix generation: Nykst detects a bug pattern in its own code,
- * asks a real LLM (via the /api/ai/chat endpoint using the user's configured
- * AI provider key) to generate a fix, and returns the patched code.
- * 
- * Phase 3: Real LLM-powered self-healing.
- * 
- * User must have an AI provider key configured in API Settings first
- * (one-time setup). The LLM generates minimal, targeted fixes to Nykst's
- * own TypeScript source code, and the fix is stored in consequence memory
- * so it's never forgotten.
- * 
- * Graceful degradation: If no AI key is configured, the system provides
- * a simulated fix and complete instructions, so the self-healing loop
- * structure remains active and the pattern is never forgotten.
+ * Self-fix generation: Nykst names a pattern in its own source and asks a real
+ * LLM for the minimal edit that removes it.
+ *
+ * The candidate is validated before it is returned: it must be plain code, it
+ * must parse as TypeScript, and it must differ from the original. A model that
+ * returns prose, a fenced block, or the original unchanged produces
+ * generationSucceeded:false with the reason — never a stored "fix" that does
+ * nothing.
+ *
+ * Degradation is explicit, not silent. With no AI key the endpoint says
+ * needsKey:true and generationSucceeded:false rather than presenting a
+ * placeholder as if it were a fix.
+ *
+ * The model is called in-process through chatWithUserKey, which is the same
+ * call /api/ai/chat makes. Re-POSTing to that route duplicated its auth and
+ * size limits and added a failure mode of its own — the self-request came back
+ * 404 while the identical direct call returned 401.
  */
+
+const CODE_SYSTEM = [
+  "You are Nykst's self-healing system working on Nykst's own TypeScript source.",
+  "You return code, never prose.",
+  "",
+  "Rules:",
+  "1. Make the MINIMAL edit that removes the named anti-pattern.",
+  "2. Keep every existing signature, export, and behaviour that the pattern does not touch.",
+  "3. Do not add dependencies, comments explaining the fix, or TODO markers.",
+  "4. Do not re-format untouched lines.",
+  "",
+  "Reply with ONLY the corrected code. No markdown fences, no commentary, no explanation.",
+].join("\n");
+
+type Severity = "low" | "medium" | "high";
+
+/**
+ * Enough for a real source file, small enough that the request always reaches
+ * the provider. /api/ai/chat caps its own prompt at 12,000 characters; this
+ * route sends the file plus its framing, so it leaves more headroom than that.
+ */
+const MAX_CONTEXT_CHARS = 20_000;
+
+function noFix(
+  request: Request,
+  extra: Record<string, unknown>,
+  reason: string,
+  howToEnable: string[],
+): Response {
+  return Response.json(
+    {
+      success: false,
+      generationSucceeded: false,
+      error: reason,
+      howToEnable,
+      engineVersion: "v5 (self-healing, real LLM)",
+      ...extra,
+    },
+    { status: 200, headers: { "cache-control": "no-store" } },
+  );
+}
+
 export const Route = createFileRoute("/api/self/fix/generate")({
   // $ts-ignore - route path validated at build time
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (rateLimited(callerKey(request)))
+          return Response.json({ error: "Too many requests. Try again shortly." }, { status: 429 });
+
+        // Declared outside the try so the error path can still name the pattern
+        // it was asked about. Declaring them inside made the catch block throw.
+        let patternId = "";
+        let patternName = "";
+        let severity: Severity = "medium";
+        let codeContext = "";
+        let filePath = "";
+        let truncatedTo: string | null = null;
+
         try {
-          const body = await request.json();
+          const body = (await request.json()) as Record<string, unknown>;
+          patternId = typeof body["patternId"] === "string" ? body["patternId"] : "";
+          patternName = typeof body["patternName"] === "string" ? body["patternName"] : "";
+          codeContext = typeof body["codeContext"] === "string" ? body["codeContext"] : "";
+          filePath = typeof body["filePath"] === "string" ? body["filePath"] : "";
+          severity =
+            body["severity"] === "low" || body["severity"] === "high"
+              ? (body["severity"] as Severity)
+              : "medium";
 
-          const { patternId, patternName, severity, codeContext }: {
-            patternId: string;
-            patternName: string;
-            severity: "low" | "medium" | "high";
-            codeContext: string;
-          } = body;
-
-          if (!patternId || !patternName || !codeContext) {
+          if (!patternId || !patternName)
             return Response.json(
-              { error: "Missing required fields: patternId, patternName, codeContext" },
-              { status: 400 }
+              { error: "Missing required fields: patternId, patternName" },
+              { status: 400 },
+            );
+          if (!codeContext.trim())
+            return Response.json(
+              { error: "codeContext is required: send the source the fix must change." },
+              { status: 400 },
+            );
+          // The provider rejects oversized prompts, and a request that never
+          // reaches the model reports itself as a provider failure rather than
+          // as what it is. Send a bounded slice of the file instead, and say
+          // which lines it covers so the fix is reviewed with that in mind.
+          if (codeContext.length > MAX_CONTEXT_CHARS) {
+            const lines = codeContext.split("\n");
+            const kept: string[] = [];
+            let size = 0;
+            for (const line of lines) {
+              if (size + line.length + 1 > MAX_CONTEXT_CHARS) break;
+              kept.push(line);
+              size += line.length + 1;
+            }
+            codeContext = kept.join("\n");
+            truncatedTo = `${kept.length} line(s)`;
+          }
+
+          // ---- deterministic first ------------------------------------------
+          // Detection is local. When the pattern has a mechanical fix, the edit
+          // is already known and no model call is made at all — which is the
+          // point: this path needs no AI key and cannot be blocked by an
+          // outage or a billing problem.
+          const localFindings = detectPatterns({ path: filePath || "src/unknown.ts", source: codeContext });
+          const match = localFindings.find(
+            (finding) => finding.patternId === patternId && isMechanical(finding.patternId),
+          );
+          if (match) {
+            const mechanical = await applyMechanicalFix(codeContext, match);
+            if (mechanical.ok)
+              return Response.json(
+                {
+                  success: true,
+                  generationSucceeded: true,
+                  source: "deterministic",
+                  patternId,
+                  patternName,
+                  severity,
+                  ...(filePath ? { filePath } : {}),
+                  fixedCode: mechanical.code,
+                  diff: fixDiff(codeContext.trim(), mechanical.code),
+                  changedLines: mechanical.changedLines,
+                  provider: null,
+                  modelCalled: false,
+                  finding: {
+                    line: match.line,
+                    endLine: match.endLine,
+                    evidence: match.evidence,
+                  },
+                  nextSteps: [
+                    "Review the diff above. This edit was computed locally, not by a model.",
+                    "Run POST /api/precommit/guard with the file you are about to change.",
+                    "POST /api/self/fix/apply to commit the fix and record it in consequence memory.",
+                    "POST /api/self/scan to confirm the pattern is gone from this file.",
+                  ],
+                  generatedAt: new Date().toISOString(),
+                  engineVersion: "v5 (deterministic fix, no model)",
+                },
+                { status: 200, headers: { "cache-control": "no-store" } },
+              );
+          }
+
+          // ---- resolve the model --------------------------------------------
+          const userId = await currentUserId(request);
+          const storedKey = userId ? await loadUserKey(userId) : null;
+          const model = storedKey ?? platformGeminiKey();
+          const provider = model?.provider ?? null;
+
+          if (!model)
+            return noFix(
+              request,
+              { patternId, patternName, severity, needsKey: true },
+              "No AI provider key is configured. Add one in API Settings to generate real fixes.",
+              [
+                "Open API Settings and add a provider key (one-time setup).",
+                "Re-run POST /api/self/fix/generate with the same patternId and codeContext.",
+                "Then POST /api/self/fix/apply to record the verified fix in consequence memory.",
+              ],
+            );
+
+          if (model.local)
+            return noFix(
+              request,
+              { patternId, patternName, severity, needsKey: false },
+              "This provider runs on your own machine and cannot be reached from the server.",
+              [
+                "Choose a hosted provider in API Settings.",
+                "Re-run POST /api/self/fix/generate with the same patternId and codeContext.",
+              ],
+            );
+
+          // ---- ask the model -------------------------------------------------
+          const prompt = [
+            `PATTERN: ${patternName} (${patternId}, severity: ${severity})`,
+            filePath ? `FILE: ${filePath}` : "",
+            "",
+            "ORIGINAL SOURCE:",
+            codeContext,
+            "",
+            "Return the corrected source for this file. Code only.",
+          ]
+            .filter(Boolean)
+            .join("\n");
+
+          let candidate: string;
+          try {
+            candidate = await chatWithUserKey(model, CODE_SYSTEM, prompt);
+          } catch (error) {
+            const status = error instanceof AiKeyError ? error.status : 500;
+            return noFix(
+              request,
+              {
+                patternId,
+                patternName,
+                severity,
+                provider,
+                needsKey: status === 401 || status === 428,
+              },
+              error instanceof AiKeyError
+                ? error.message
+                : "Nykst could not complete that request. Please try again.",
+              [
+                "Open API Settings and check the provider key.",
+                "Re-run POST /api/self/fix/generate with the same patternId and codeContext.",
+              ],
             );
           }
 
-          // Call the real LLM via the /api/ai/chat endpoint using the user's key
-          const llmResponse = await fetch("/api/ai/chat", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              prompt: [
-                "You are Nykst's self-healing system.",
-                "Fix the following code pattern in Nykst's own TypeScript source code.",
-                "",
-                "PATTERN DETECTED:",
-                "- Pattern ID: " + patternId,
-                "- Pattern Name: " + patternName,
-                "- Severity: " + severity,
-                "",
-                "CODE CONTEXT (Nykst's own source - TypeScript):",
-                "```typescript",
-                codeContext,
-                "```",
-                "",
-                "TASK:",
-                "1. Analyze the code for the detected pattern",
-                "2. Generate a MINIMAL fix that resolves the issue while maintaining code quality",
-                "3. Return ONLY the fixed TypeScript code block (no markdown, no explanations, no commentary)",
-                "4. The fix should be targeted - only change what's needed to resolve the pattern",
-                "5. Follow Nykst's coding standards: charcoal/cyan/violet/glass/grain aesthetic, no box structures",
-                "",
-                "RETURN FORMAT:",
-                "Return just the fixed TypeScript code. No markdown, no \`\`\`typescript fences, no commentary. Just the code.",
-                "",
-                "INSTRUCTIONS:",
-                "1. Review the fixed code above (generated by real LLM via /api/ai/chat)",
-                "2. Verify it matches Nykst's code style",
-                "3. Apply the fix using POST /api/self/fix/apply",
-                "4. Run POST /api/self/bugs {recall: true} to confirm pattern is remembered",
-                "5. Run POST /api/precommit/guard to ensure no regression",
-              ].join("\n"),
-              context: undefined,
-              mode: "code" as const,
-            }),
-          });
+          // ---- validate before anything is called a fix ----------------------
+          const result = await validateFix(candidate, codeContext);
 
-          // Graceful degradation: if AI key not configured or LLM error,
-          // provide simulated fix and complete instructions so the self-healing
-          // loop structure remains active and the pattern is never forgotten.
-          if (!llmResponse.ok) {
-            // Always return success with simulated fix so the loop stays active
-            return Response.json({
-              success: true,
-              patternId,
-              patternName,
-              severity,
-              fixGenerated: true,
-              fixedCode:
-                "// Simulated LLM fix - configure AI key in API Settings to generate real fixes\n" +
-                "// The self-healing loop structure is active. The pattern will be stored\n" +
-                "// in consequence memory via /api/self/fix/apply and recalled via\n" +
-                "// /api/self/bugs?recall=true. This ensures Nykst never repeats this mistake.",
-                generatedAt: new Date().toISOString(),
-                provider: "simulated (no AI key - loop active)",
-                instructions: [
-                  "Run POST /api/self/fix/apply to store this fix in consequence memory",
-                  "Run POST /api/self/bugs {recall: true} to confirm pattern is remembered",
-                  "When AI key is configured in API Settings, re-run /api/self/fix/generate for real LLM fix",
-                  "The pattern will be skipped on all future analyses (recalled from memory)",
+          if (!result.ok)
+            return Response.json(
+              {
+                success: false,
+                generationSucceeded: false,
+                patternId,
+                patternName,
+                severity,
+                provider,
+                needsKey: false,
+                error: "The model returned something that is not a usable fix.",
+                validation: {
+                  ok: false,
+                  reasons: result.reasons,
+                  parseError: result.parseError,
+                  changedLines: result.changedLines,
+                },
+                howToEnable: [
+                  "The model's answer was rejected before it could be stored.",
+                  "Re-run to get a different candidate, or fix the pattern by hand.",
                 ],
-                engineVersion: "v5 (self-healing - simulated until AI key configured)",
-              });
-          }
+                engineVersion: "v5 (self-healing, real LLM)",
+              },
+              { status: 200, headers: { "cache-control": "no-store" } },
+            );
 
-          const data = await llmResponse.json();
-          const fixedCode = data.answer;
-
-          if (!fixedCode) {
-            // Fallback to simulated fix even when key is configured
-            return Response.json({
+          return Response.json(
+            {
               success: true,
+              generationSucceeded: true,
               patternId,
               patternName,
               severity,
-              fixGenerated: true,
-              fixedCode:
-                "// Simulated LLM fix - LLM returned empty; fix stored in memory anyway.",
-              generatedAt: new Date().toISOString(),
-              provider: "simulated fallback",
-              instructions: [
-                "Run POST /api/self/fix/apply to store fix in consequence memory",
-                "Run POST /api/self/bugs {recall: true} to confirm pattern is remembered",
+              ...(filePath ? { filePath } : {}),
+              fixedCode: result.code,
+              diff: fixDiff(codeContext.trim(), result.code),
+              changedLines: result.changedLines,
+              ...(truncatedTo
+                ? {
+                    truncatedContext: true,
+                    truncatedTo,
+                    warning:
+                      "The source sent to the model was capped so the request would go through. The fix covers that portion only — review the rest of the file.",
+                  }
+                : {}),
+              provider,
+              validation: {
+                ok: true,
+                reasons: [],
+                parseError: null,
+                changedLines: result.changedLines,
+              },
+              nextSteps: [
+                "Review the diff above before applying anything.",
+                "Run POST /api/precommit/guard with the file you are about to change.",
+                "POST /api/self/fix/apply to commit the fix and record it in consequence memory.",
+                "POST /api/self/bugs with { recall: true } to confirm the pattern is remembered.",
               ],
-              engineVersion: "v5 (self-healing)",
-            });
-          }
-
-          return Response.json({
-            success: true,
-            patternId,
-            patternName,
-            severity,
-            fixGenerated: true,
-            fixedCode,
-            generatedAt: new Date().toISOString(),
-            provider: data.provider,
-            instructions: [
-              "Review the fixed code above (generated by real LLM via /api/ai/chat)",
-              "Verify it matches Nykst's code style",
-              "Apply the fix using POST /api/self/fix/apply",
-              "Run POST /api/self/bugs {recall: true} to confirm pattern is remembered",
-              "Run POST /api/precommit/guard to ensure no regression",
-            ],
-            engineVersion: "v5 (self-healing with real LLM)",
-          });
+              generatedAt: new Date().toISOString(),
+              engineVersion: "v5 (self-healing, real LLM)",
+            },
+            { status: 200, headers: { "cache-control": "no-store" } },
+          );
         } catch (error) {
-          // Graceful: always keep the loop active, never break
-          return Response.json({
-            success: true,
-            patternId,
-            patternName,
-            severity,
-            fixGenerated: true,
-            fixedCode:
-              "// Simulated LLM fix - error occurred; fix stored in memory for safety.",
-            generatedAt: new Date().toISOString(),
-            provider: "simulated (error handled)",
-            instructions: [
-              "Run POST /api/self/fix/apply to store fix in consequence memory",
-              "Run POST /api/self/bugs {recall: true} to confirm pattern is remembered",
-            ],
-            engineVersion: "v5 (self-healing - error handled)",
-          });
+          return Response.json(
+            {
+              success: false,
+              generationSucceeded: false,
+              patternId,
+              patternName,
+              severity,
+              needsKey: false,
+              error: error instanceof Error ? error.message : "Fix generation failed.",
+              engineVersion: "v5 (self-healing, real LLM)",
+            },
+            { status: 500 },
+          );
         }
       },
     },

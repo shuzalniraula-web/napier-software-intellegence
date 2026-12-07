@@ -657,7 +657,9 @@ export function CoworkAgents({
             : "Co Work could not complete this run.";
       persistTranscript(cancelled ? "stopped" : "interrupted");
       setError(cancelled ? "Stopped. Any completed reports are preserved above." : message);
-      if (runError instanceof CoworkRequestError && runError.needsKey) openApiSettings();
+      // Co Work runs AI agents. Without a key it explains what is missing and
+      // leaves the API settings button visible for the user to choose — it does
+      // not force the modal over the transcript they already have.
       setRun((current) =>
         current
           ? { ...current, status: cancelled ? "cancelled" : "failed", error: message }

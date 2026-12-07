@@ -9,7 +9,7 @@
  */
 
 import { outcomeBreak, type LedgerEntry } from "@/lib/consequence-ledger";
-import { calibrate, type Calibration } from "@/lib/consequence-calibration";
+import { calibrate, wilsonInterval, type Calibration } from "@/lib/consequence-calibration";
 import type { CalibratedArea } from "@/lib/calibrated-risk";
 
 export type ConsequenceKind =
@@ -389,6 +389,9 @@ export function forecastFromArea(
   baseRate = 0.25,
   now = Date.now(),
 ): ConsequenceForecast {
+  const caught = area.breaks > 0 ? Math.min(area.breaks, area.correct) : 0;
+  const misses = Math.max(0, area.breaks - caught);
+  const falseAlarms = Math.max(0, area.reviews - area.resolved - area.correct + area.breaks);
   const lesson = lessonFromStats(
     {
       repository: area.repository,
@@ -396,13 +399,30 @@ export function forecastFromArea(
       reviews: area.reviews,
       resolved: area.resolved,
       breaks: area.breaks,
-      caught: area.breaks > 0 ? Math.min(area.breaks, area.correct) : 0,
-      misses: Math.max(0, area.breaks - Math.min(area.breaks, area.correct)),
-      falseAlarms: Math.max(0, area.reviews - area.resolved - area.correct + area.breaks),
+      caught,
+      misses,
+      falseAlarms,
       baseRate,
       firstAt: area.lastAt,
       lastAt: area.lastAt,
       evidenceRefs: [],
+      // A CalibratedArea carries aggregates, not the individual verdicts
+      // `calibrate()` reads, so the accuracy and Brier fields cannot be derived
+      // from it. They stay null instead of being computed from the totals they
+      // are meant to measure.
+      calibration: {
+        resolved: area.resolved,
+        breaks: area.breaks,
+        accuracy: null,
+        precision: caught + falseAlarms > 0 ? caught / (caught + falseAlarms) : null,
+        recall: area.breaks > 0 ? caught / area.breaks : null,
+        brier: null,
+        gateRightPercent: area.breaks + falseAlarms > 0 ? (caught / (area.breaks + falseAlarms)) * 100 : null,
+        misses,
+        falseAlarms,
+        breakRate: area.resolved > 0 ? wilsonInterval(area.breaks, area.resolved) : null,
+        attribution: { exact: 0, causal: 0, repository: 0 },
+      },
     },
     now,
   );
