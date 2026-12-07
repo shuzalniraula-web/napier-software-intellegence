@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ExternalLink } from "lucide-react";
 import { childKindLabel, childrenOf, kindLabel, type GraphNode } from "@/lib/graph-data";
 import type { RoleDef } from "@/lib/access";
 import { knownRemedy, stepsFor, useRemediation, type IssueLike } from "@/lib/remediation";
@@ -6,6 +7,7 @@ import { useChatMemory } from "@/lib/chat-memory";
 import type { ProblemTrace, RepositorySnapshot } from "@/lib/repository-graph";
 import { CoworkAgents } from "./CoworkAgents";
 import { VirtualCodeLab } from "./VirtualCodeLab";
+import { IssueDeepDive } from "@/components/team/IssueDeepDive";
 import { cn } from "@/lib/utils";
 
 /* deterministic scoring, identical approach to the dossier */
@@ -343,6 +345,7 @@ export function MentorPanel({
       area: problem.area,
       severity: problem.severity,
       owner: problem.owner,
+      ...(problem.url ? { url: problem.url } : {}),
     }));
   }, [node, repositoryProblems]);
   const canCode = voice === "technical";
@@ -353,6 +356,18 @@ export function MentorPanel({
   const [thread, setThread] = useState<{ q: string; a: string; evidence: Evidence[] }[]>([]);
   const { resolve, remedies, resolvedIds } = useRemediation();
   const memory = useChatMemory(node.label);
+
+  // The deep dive into one issue: where the problem is, its code, the
+  // dependencies and the organization-wide reach, plus Mark solved.
+  const deepRepository = repositorySnapshot?.repository?.full_name ?? "";
+  const [deepIssue, setDeepIssue] = useState<{ number: string } | null>(null);
+  const openDeepDive = (issue: { id: string; url?: string }) => {
+    // Prefer the number from the GitHub URL (…/issues/42); fall back to the id.
+    const fromUrl = (issue.url ?? "").match(/\/(?:issues|pull)\/(\d+)/)?.[1];
+    const number = fromUrl ?? /^\d+$/.test(issue.id) ? (fromUrl ?? issue.id) : "";
+    if (!deepRepository || !number) return;
+    setDeepIssue({ number });
+  };
 
   const trackers = useMemo(
     () => trackersFor(voice, node, related, issues, resolvedIds, repositorySnapshot),
@@ -514,7 +529,27 @@ export function MentorPanel({
                             style={{ background: sevTone[i.severity] ?? "var(--primary)" }}
                           />
                           <div className="min-w-0">
-                            <div className="text-[13px] leading-snug font-medium">{i.title}</div>
+                            <div className="text-[13px] leading-snug font-medium">
+                              <button
+                                type="button"
+                                onClick={() => openDeepDive(i)}
+                                className="text-left hover:text-primary hover:underline"
+                                title="Open the deep dive — where the problem is, its dependencies, the logic and the organization-wide impact"
+                              >
+                                {i.title}
+                              </button>
+                              {"url" in i && i.url ? (
+                                <a
+                                  href={i.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-muted-foreground hover:text-primary ml-1.5 inline"
+                                  aria-label="Open on GitHub"
+                                >
+                                  <ExternalLink className="inline size-3" />
+                                </a>
+                              ) : null}
+                            </div>
                             <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
                               {voice === "executive" ? i.area : `${i.area} · ${i.owner}`}
                             </p>
@@ -700,6 +735,15 @@ export function MentorPanel({
           />
         </div>
       </div>
+    {/* The deep dive for the clicked issue — one screen, every fact. */}
+      {deepIssue && teamWorkspaceId && deepRepository && (
+        <IssueDeepDive
+          workspaceId={teamWorkspaceId}
+          repositoryFullName={deepRepository}
+          issueNumber={deepIssue.number}
+          onClose={() => setDeepIssue(null)}
+        />
+      )}
     </aside>
   );
 }
