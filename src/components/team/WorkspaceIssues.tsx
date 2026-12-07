@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
+  Building2,
   CircleAlert,
   ExternalLink,
+  FileCode2,
   GitCommit,
   LoaderCircle,
   RefreshCw,
@@ -70,6 +72,11 @@ type IssueDetail = {
     entrypoints: string[];
   };
   impact: { level: "Low" | "Moderate" | "High" | "Critical"; runtimeDependents: number; verdict: string };
+  organizationImpact: {
+    repositories: Array<{ repository: string; importers: DependencyEdge[]; sharedServices: string[] }>;
+    totalImporters: number;
+  };
+  areas: Array<{ area: string; files: string[] }>;
   codeLink: string;
 };
 
@@ -379,6 +386,45 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
               )}
             </div>
 
+            {/* WHERE the problem is — touched code grouped by area */}
+            {detail.areas.length > 0 && (
+              <section className="rounded-xl border border-border p-4">
+                <h3 className="flex items-center gap-2 text-sm font-semibold">
+                  <FileCode2 className="size-4" /> Where the problem is
+                </h3>
+                <p className="text-muted-foreground mt-0.5 text-[11px]">
+                  The code this issue actually touched, grouped by area of the codebase.
+                </p>
+                <div className="mt-3 space-y-2">
+                  {detail.areas.map((area) => (
+                    <div key={area.area} className="border-border/60 bg-background/40 rounded-lg border p-2.5">
+                      <p className="font-mono text-[11px] font-semibold">
+                        {area.area} · {area.files.length} file(s)
+                      </p>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {area.files.slice(0, 8).map((file) => (
+                          <a
+                            key={file}
+                            href={detail.codeLink.replace(/\/[^/]*$/, `/${file}`)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] hover:text-primary"
+                          >
+                            {file.split("/").pop()}
+                          </a>
+                        ))}
+                        {area.files.length > 8 && (
+                          <span className="text-muted-foreground text-[10px]">
+                            +{area.files.length - 8} more
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {/* The code behind this issue */}
             <section className="rounded-xl border border-border p-4">
               <h3 className="flex items-center gap-2 text-sm font-semibold">
@@ -529,6 +575,101 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
                     </div>
                   )}
                 </div>
+              )}
+            </section>
+
+            {/* The logic — how the impact travels from this code to the rest */}
+            <section className="rounded-xl border border-border p-4">
+              <h3 className="flex items-center gap-2 text-sm font-semibold">
+                <ShieldCheck className="size-4" /> The logic of the impact
+              </h3>
+              <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
+                The issue touches{" "}
+                <span className="text-foreground font-medium">{detail.touchedPaths.length} file(s)</span> in{" "}
+                <span className="text-foreground font-medium">{detail.areas.length} area(s)</span>. Those
+                files are imported by{" "}
+                <span className="text-foreground font-medium">{detail.dependencies.directCount}</span>{" "}
+                dependent file(s), which themselves import{" "}
+                <span className="text-foreground font-medium">{detail.dependencies.micro.length}</span>{" "}
+                other file(s)
+                {detail.dependencies.entrypoints.length > 0
+                  ? ` — and the chain reaches ${detail.dependencies.entrypoints.length} page/API entry point(s)`
+                  : ""}
+                {detail.dependencies.services.length > 0
+                  ? ` and ${detail.dependencies.services.length} service(s)`
+                  : ""}
+                . That is the path a failure travels along: a change in the touched code propagates
+                through its importers to those endpoints, and anything upstream of them breaks with it.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
+                  {detail.dependencies.directCount} direct dependents
+                </span>
+                <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
+                  {detail.dependencies.micro.length} micro-dependencies
+                </span>
+                <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
+                  {detail.dependencies.tests.length} covering tests
+                </span>
+                <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
+                  {detail.dependencies.entrypoints.length} entry points
+                </span>
+                <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
+                  {detail.dependencies.services.length} services
+                </span>
+              </div>
+            </section>
+
+            {/* Organization-wide impact — what a single repository cannot see */}
+            <section className="rounded-xl border border-border p-4">
+              <h3 className="flex items-center gap-2 text-sm font-semibold">
+                <Building2 className="size-4" /> Impact on the organization
+              </h3>
+              <p className="text-muted-foreground mt-0.5 text-[11px]">
+                Other team repositories whose code imports the code behind this issue — visible only at
+                the workspace level.
+              </p>
+              {detail.organizationImpact.repositories.length ? (
+                <div className="mt-3 space-y-3">
+                  {detail.organizationImpact.repositories.map((entry) => (
+                    <div
+                      key={entry.repository}
+                      className="border-border/60 bg-background/40 rounded-lg border p-3"
+                    >
+                      <p className="text-[11px] font-semibold">{entry.repository}</p>
+                      <p className="text-muted-foreground text-[10px]">
+                        {entry.importers.length} file(s) import this code
+                        {entry.sharedServices.length
+                          ? ` · shared services: ${entry.sharedServices.join(", ")}`
+                          : ""}
+                      </p>
+                      <ul className="mt-1.5 divide-y divide-border/50">
+                        {entry.importers.slice(0, 6).map((edge) => (
+                          <li key={edge.path} className="flex items-center justify-between gap-2 py-1">
+                            <span className="truncate font-mono text-[11px]">{edge.path}</span>
+                            <span className="text-muted-foreground shrink-0 rounded-full border border-border px-2 py-0.5 text-[9px]">
+                              {edge.role}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                  <p className="text-[11px]">
+                    <span className="text-foreground font-semibold">
+                      {detail.organizationImpact.totalImporters}
+                    </span>{" "}
+                    file(s) across{" "}
+                    <span className="text-foreground font-semibold">
+                      {detail.organizationImpact.repositories.length}
+                    </span>{" "}
+                    other repository(ies) depend on this code — a fix must consider all of them.
+                  </p>
+                </div>
+              ) : (
+                <p className="text-muted-foreground mt-3 text-[11px]">
+                  No other team repository imports this code in the stored analyses.
+                </p>
               )}
             </section>
 

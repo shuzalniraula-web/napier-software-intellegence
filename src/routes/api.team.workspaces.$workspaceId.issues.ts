@@ -79,6 +79,17 @@ type IssueDetail = {
     runtimeDependents: number;
     verdict: string;
   };
+  /** Cross-repo impact: other team repositories whose code imports this. */
+  organizationImpact: {
+    repositories: Array<{
+      repository: string;
+      importers: DependencyEdge[];
+      sharedServices: string[];
+    }>;
+    totalImporters: number;
+  };
+  /** The touched paths grouped by directory — where in the codebase it lives. */
+  areas: Array<{ area: string; files: string[] }>;
   codeLink: string;
 };
 
@@ -178,6 +189,7 @@ async function issueDetail(
   token: string,
   repo: string,
   number: string,
+  workspaceId: string,
 ): Promise<IssueDetail> {
   const [owner, name] = repo.split("/");
   if (!owner || !name) throw new Error("Repository must look like owner/name.");
@@ -344,6 +356,68 @@ async function issueDetail(
     ? (issue["labels"] as Array<{ name?: string }>).map((label) => str(label?.name)).filter(Boolean)
     : [];
 
+  // Organization-wide: other team repositories whose stored analysis imports
+  // the code this issue touched — the impact a single repository cannot see.
+  const organizationRepositories: IssueDetail["organizationImpact"]["repositories"] = [];
+  const links = await supabaseAdmin
+    .from("team_workspace_repositories")
+    .select("repository_full_name")
+    .eq("workspace_id", workspaceId)
+    .order("repository_full_name", { ascending: true })
+    .limit(20);
+  const otherRepositories = [
+    ...new Set(
+      ((links.data ?? []) as Array<{ repository_full_name: string }>)
+        .map((row) => str(row.repository_full_name))
+        .filter((item) => item && item !== repo),
+    ),
+  ].slice(0, 6);
+
+  for (const otherRepo of otherRepositories) {
+    const ingestion = await supabaseAdmin
+      .from("repository_ingestions")
+      .select("payload")
+      .eq("provider", "github")
+      .eq("repository_full_name", otherRepo)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const otherAnalysis = (ingestion.data?.payload as { analysis?: RepoAnalysis } | null)?.analysis;
+    if (!otherAnalysis) continue;
+    const otherIndex = indexAnalysis(otherAnalysis);
+    const importers: DependencyEdge[] = [];
+    for (const [filePath] of otherIndex.files)
+      for (const edge of otherIndex.dependents.get(filePath) ?? []) {
+        const importer = edge.path;
+        if (![...touchedPaths].some((item) => nearby(item, filePath))) continue;
+        if (importers.some((item) => item.path === importer)) continue;
+        importers.push({
+          path: importer,
+          role: str(otherIndex.files.get(importer)?.role, "other"),
+          line: edge.line,
+        });
+      }
+    if (importers.length === 0) continue;
+    const shared = [...new Set(importers.flatMap((item) => otherIndex.files.get(item.path)?.services ?? []))];
+    organizationRepositories.push({
+      repository: otherRepo,
+      importers: importers.slice(0, 20),
+      sharedServices: shared.map((service) => str(service)).slice(0, 8),
+    });
+  }
+
+  // Touched paths grouped by directory — "where in the codebase" in one glance.
+  const areaMap = new Map<string, string[]>();
+  for (const file of [...touchedPaths].slice(0, 60)) {
+    const parts = file.split("/");
+    const area = parts.length > 1 ? parts.slice(0, -1).join("/") : "(root)";
+    areaMap.set(area, [...(areaMap.get(area) ?? []), file]);
+  }
+  const areas = [...areaMap.entries()]
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, 6)
+    .map(([area, files]) => ({ area, files }));
+
   return {
     issue: {
       number: str(issue["number"], number),
@@ -380,6 +454,11 @@ async function issueDetail(
             ? `Changing this code reaches ${runtimeDependents} runtime dependent(s).`
             : "No runtime dependents found in the stored analysis.",
     },
+    organizationImpact: {
+      repositories: organizationRepositories,
+      totalImporters: organizationRepositories.reduce((sum, item) => sum + item.importers.length, 0),
+    },
+    areas,
     codeLink:
       touchedPaths.size > 0
         ? `https://github.com/${owner}/${name}/blob/HEAD/${[...touchedPaths][0]}`
@@ -402,7 +481,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/issues")
           if (detailRepo && detailNumber) {
             const token = githubToken(request);
             if (!token) return json({ error: "Connect GitHub first." }, { status: 401 });
-            return json(await issueDetail(token, detailRepo, detailNumber));
+            return json(await issueDetail(token, detailRepo, detailNumber, params.workspaceId));
           }
 
           const rawOffset = Number(url.searchParams.get("offset") ?? 0);
