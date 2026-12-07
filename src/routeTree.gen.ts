@@ -66,6 +66,7 @@ import { Route as ApiNykstEvidenceRouteImport } from './routes/api.nykst.evidenc
 import { Route as ApiPrecommitGuardRouteImport } from './routes/api.precommit.guard'
 import { Route as ApiSelfAnalyzeRouteImport } from './routes/api.self.analyze'
 import { Route as ApiSelfBugsRouteImport } from './routes/api.self.bugs'
+import { Route as ApiSelfHealRouteImport } from './routes/api.self.heal'
 import { Route as ApiSelfHealthRouteImport } from './routes/api.self.health'
 import { Route as ApiSelfScanRouteImport } from './routes/api.self.scan'
 import { Route as ApiSubscriptionAdminRouteImport } from './routes/api.subscription.admin'
@@ -419,6 +420,11 @@ const ApiSelfAnalyzeRoute = ApiSelfAnalyzeRouteImport.update({
 const ApiSelfBugsRoute = ApiSelfBugsRouteImport.update({
   id: '/api/self/bugs',
   path: '/api/self/bugs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSelfHealRoute = ApiSelfHealRouteImport.update({
+  id: '/api/self/heal',
+  path: '/api/self/heal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSelfHealthRoute = ApiSelfHealthRouteImport.update({
@@ -867,6 +873,7 @@ export interface FileRoutesByFullPath {
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/self/analyze': typeof ApiSelfAnalyzeRoute
   '/api/self/bugs': typeof ApiSelfBugsRoute
+  '/api/self/heal': typeof ApiSelfHealRoute
   '/api/self/health': typeof ApiSelfHealthRoute
   '/api/self/scan': typeof ApiSelfScanRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
@@ -991,6 +998,7 @@ export interface FileRoutesByTo {
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/self/analyze': typeof ApiSelfAnalyzeRoute
   '/api/self/bugs': typeof ApiSelfBugsRoute
+  '/api/self/heal': typeof ApiSelfHealRoute
   '/api/self/health': typeof ApiSelfHealthRoute
   '/api/self/scan': typeof ApiSelfScanRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
@@ -1117,6 +1125,7 @@ export interface FileRoutesById {
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/self/analyze': typeof ApiSelfAnalyzeRoute
   '/api/self/bugs': typeof ApiSelfBugsRoute
+  '/api/self/heal': typeof ApiSelfHealRoute
   '/api/self/health': typeof ApiSelfHealthRoute
   '/api/self/scan': typeof ApiSelfScanRoute
   '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
@@ -1244,6 +1253,7 @@ export interface FileRouteTypes {
     | '/api/precommit/guard'
     | '/api/self/analyze'
     | '/api/self/bugs'
+    | '/api/self/heal'
     | '/api/self/health'
     | '/api/self/scan'
     | '/api/subscription/admin'
@@ -1368,6 +1378,7 @@ export interface FileRouteTypes {
     | '/api/precommit/guard'
     | '/api/self/analyze'
     | '/api/self/bugs'
+    | '/api/self/heal'
     | '/api/self/health'
     | '/api/self/scan'
     | '/api/subscription/admin'
@@ -1493,6 +1504,7 @@ export interface FileRouteTypes {
     | '/api/precommit/guard'
     | '/api/self/analyze'
     | '/api/self/bugs'
+    | '/api/self/heal'
     | '/api/self/health'
     | '/api/self/scan'
     | '/api/subscription/admin'
@@ -1615,6 +1627,7 @@ export interface RootRouteChildren {
   ApiPrecommitGuardRoute: typeof ApiPrecommitGuardRoute
   ApiSelfAnalyzeRoute: typeof ApiSelfAnalyzeRoute
   ApiSelfBugsRoute: typeof ApiSelfBugsRoute
+  ApiSelfHealRoute: typeof ApiSelfHealRoute
   ApiSelfHealthRoute: typeof ApiSelfHealthRoute
   ApiSelfScanRoute: typeof ApiSelfScanRoute
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
@@ -2050,6 +2063,13 @@ declare module '@tanstack/react-router' {
       path: '/api/self/bugs'
       fullPath: '/api/self/bugs'
       preLoaderRoute: typeof ApiSelfBugsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/self/heal': {
+      id: '/api/self/heal'
+      path: '/api/self/heal'
+      fullPath: '/api/self/heal'
+      preLoaderRoute: typeof ApiSelfHealRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/self/health': {
@@ -2766,6 +2786,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPrecommitGuardRoute: ApiPrecommitGuardRoute,
   ApiSelfAnalyzeRoute: ApiSelfAnalyzeRoute,
   ApiSelfBugsRoute: ApiSelfBugsRoute,
+  ApiSelfHealRoute: ApiSelfHealRoute,
   ApiSelfHealthRoute: ApiSelfHealthRoute,
   ApiSelfScanRoute: ApiSelfScanRoute,
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,

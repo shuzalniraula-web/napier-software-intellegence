@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { loadStoredLessons } from "@/lib/consequence-memory.server";
+import { decodeSelfHealFix } from "@/lib/self-heal/memory";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
@@ -181,6 +182,14 @@ export const Route = createFileRoute("/api/self/bugs")({
               confidence: number;
               riskMultiplier: number;
               lastAt: string;
+              /** Present when a full fix payload was stored for this pattern. */
+              fix?: {
+                filePath: string;
+                changedLines: number;
+                provider: string | null;
+                reuseCount: number;
+                origin: string;
+              };
             }> = [];
             let memoryUnavailable = "";
 
@@ -195,14 +204,31 @@ export const Route = createFileRoute("/api/self/bugs")({
                 const lessons = await loadStoredLessons(String(workspace.id));
                 for (const lesson of lessons) {
                   if (!lesson.path?.startsWith("self-healing/")) continue;
+                  // Lessons written by the self-heal loop carry their fix as a
+                  // JSON payload; older rows carry plain prose. Both are shown,
+                  // and the JSON is never shown raw.
+                  const stored = decodeSelfHealFix(lesson);
                   remembered.push({
                     id: lesson.id,
                     title: lesson.title,
-                    lesson: lesson.lesson,
+                    lesson: stored
+                      ? `Fixed ${stored.filePath} (${stored.changedLines} line(s) changed) via ${stored.origin}.`
+                      : lesson.lesson,
                     path: lesson.path,
                     confidence: lesson.confidence,
                     riskMultiplier: lesson.riskMultiplier,
                     lastAt: lesson.lastAt,
+                    ...(stored
+                      ? {
+                          fix: {
+                            filePath: stored.filePath,
+                            changedLines: stored.changedLines,
+                            provider: stored.provider,
+                            reuseCount: stored.reuseCount,
+                            origin: stored.origin,
+                          },
+                        }
+                      : {}),
                   });
                 }
               } else {
