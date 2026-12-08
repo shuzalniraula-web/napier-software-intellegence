@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { loadStoredLessons } from "@/lib/consequence-memory.server";
 import { decodeSelfHealFix } from "@/lib/self-heal/memory";
+import { detectPatterns, isGeneratedPath, mechanicalPatternIds } from "@/lib/detection/rules";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
@@ -256,34 +257,77 @@ export const Route = createFileRoute("/api/self/bugs")({
             });
           }
 
-          // Full scan mode: check against actual source files
+          // Full scan mode: check against actual source files.
+          //
+          // This branch used to return the pattern catalogue with
+          // `selfScore: 50, hint: null` per entry and the comment "would be
+          // based on actual code analysis". It read no file, so it reported the
+          // same twelve patterns with the same made-up score on every repository
+          // — a scanner that cannot find anything. It now delegates to the real
+          // engine: the caller sends source, the rules read it, findings carry a
+          // file, a line range and their evidence, and it says what it skipped.
           if (runFullScan) {
-            // In a full implementation, this would parse the source files
-            // and check each pattern against the actual code.
-            // For now, we return the pattern catalog with recall capability
+            const source = typeof body["source"] === "string" ? body["source"] : "";
+            const path = typeof body["path"] === "string" ? body["path"].trim() : "";
+
+            if (!source.trim() || !path) {
+              return Response.json(
+                {
+                  success: false,
+                  error:
+                    "Run a real scan with { runFullScan: true, path, source }. Nykst reads the source you send — earlier versions returned a pattern catalogue with a placeholder score and found nothing.",
+                  howToEnable: [
+                    "Send the file's path and its contents to scan exactly that file.",
+                    "Or POST /api/self/heal with { repositoryFullName } to have Nykst walk the repository itself.",
+                  ],
+                  patternsChecked: bugPatterns.length,
+                },
+                { status: 400 },
+              );
+            }
+
+            const findings = detectPatterns({ path, source });
+            const mechanical = findings.filter((f) => f.mechanical).length;
+            const highSeverity = findings.filter(
+              (f) => f.severity === "high" || f.severity === "critical",
+            ).length;
+
             return Response.json({
               success: true,
-              scanType: "full-source-analysis",
-              patternsChecked: bugPatterns.length,
-              scanResults: bugPatterns.map((pattern) => ({
-                patternId: pattern.id,
-                patternName: pattern.name,
-                severity: pattern.severity,
-                category: pattern.category,
-                recallable: true,
-                selfScore: 50, // Would be based on actual code analysis
-                hint: null,
+              scanType: "real-source-analysis",
+              path,
+              patternsChecked: mechanicalPatternIds().length,
+              scanned: {
+                lines: source.split("\n").length,
+                findings: findings.length,
+                mechanical,
+                needingModel: findings.length - mechanical,
+                highSeverity,
+              },
+              findings: findings.map((finding) => ({
+                patternId: finding.patternId,
+                patternName: finding.patternName,
+                severity: finding.severity,
+                category: finding.category,
+                line: finding.line,
+                endLine: finding.endLine,
+                snippet: finding.snippet,
+                evidence: finding.evidence,
+                mechanical: finding.mechanical,
               })),
-              totalHighSeverity: bugPatterns.filter(
-                (r) => r.severity === "high" || r.severity === "critical",
-              ).length,
-              message:
-                bugPatterns.filter(
-                  (r) => r.severity === "high" || r.severity === "critical",
-                ).length > 0
-                  ? "High-severity patterns detected - storing in memory for future recall"
-                  : "No high-severity patterns detected this scan",
+              summary: findings.length
+                ? `${findings.length} finding(s) in ${path}: ${mechanical} with a deterministic fix, ${highSeverity} high or critical.`
+                : `No anti-patterns found in ${path}.`,
+              // Generated and vendored files are skipped by the rules, and the
+              // scan says so instead of reporting an empty file as clean.
+              ...(isGeneratedPath(path)
+                ? {
+                    skipped: true,
+                    note: `${path} is generated or vendored, so it is not scanned. No findings here does not mean no findings.`,
+                  }
+                : {}),
               analyzedAt: new Date().toISOString(),
+              engineVersion: "v6 (real detection over the source you send)",
             });
           }
 
