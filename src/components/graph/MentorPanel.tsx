@@ -44,6 +44,37 @@ const BUSINESS_MEANING: Record<string, string> = {
   "Ownership unclear — no CODEOWNERS entry": "No accountable team — incidents here have no owner.",
 };
 
+/**
+ * Demo-mode issues. The demo org has no connected repository, so it cannot read
+ * one — but a demo click must still land somewhere real. These reference
+ * Nykst's own public repository, whose analysis is already stored, so the
+ * detail page shows real paths, real dependencies, real recorded history and
+ * real recorded errors rather than a mock.
+ */
+const DEMO_ISSUES: Array<{ id: string; title: string; number: string; severity: string; url: string }> = [
+  {
+    id: "demo-1",
+    title: "The pre-commit guard approved every commit it never checked",
+    number: "1",
+    severity: "High",
+    url: "",
+  },
+  {
+    id: "demo-2",
+    title: "Self-analysis reported numbers it never measured",
+    number: "2",
+    severity: "High",
+    url: "",
+  },
+  {
+    id: "demo-3",
+    title: "Detection rules read comments before code",
+    number: "3",
+    severity: "Medium",
+    url: "",
+  },
+];
+
 function issuesOf(
   _n: GraphNode,
 ): (IssueLike & { severity: string; url: string; evidence: string; likelyFiles: string[] })[] {
@@ -601,15 +632,17 @@ export function MentorPanel({
                           same block from the same computed data. */}
                       {/* Simple list. The full detail is on the next page —
                           nothing heavy is dumped into this card. */}
-                      {t.id === "problems" && issues.length > 0 && (
+                      {t.id === "problems" &&
+                          (issues.length > 0 || DEMO_ISSUES.length > 0) && (
                         <div className="mt-3 space-y-1">
-                          {issues.slice(0, 6).map((issue) => {
+                          {(issues.length ? issues : DEMO_ISSUES).slice(0, 6).map((issue) => {
                             const number =
                               issue.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ??
                               issue.id.match(/(\d+)/)?.[1] ??
                               "";
                             return (
-                              <div key={issue.id} className="flex items-center gap-2">
+                              <div key={issue.id}>
+                                <div className="flex items-center gap-2">
                                 <span
                                   className="mt-0.5 size-1.5 shrink-0 rounded-full"
                                   style={{ background: sevTone[issue.severity] ?? "var(--primary)" }}
@@ -618,10 +651,13 @@ export function MentorPanel({
                                   // A router Link inside this overlay was not
                                   // navigating — the click never reached the router.
                                   // A plain window navigation always opens the page.
+                                  const demo = DEMO_ISSUES.find((item) => item.title === issue.title);
                                   const target =
                                     teamWorkspaceId && deepRepository && number
                                       ? `/issues/${teamWorkspaceId}/${number}?repo=${encodeURIComponent(deepRepository)}`
-                                      : "/team";
+                                      : demo
+                                        ? `/issues/demo/${demo.number}`
+                                        : "/team";
                                   return (
                                     <button
                                       type="button"
@@ -634,6 +670,32 @@ export function MentorPanel({
                                     >
                                       {issue.title} →
                                     </button>
+                                  );
+                                })()}
+                                </div>
+                                {(() => {
+                                  // One real line of depth under each issue: which
+                                  // part of the codebase, how big it is, how far a
+                                  // change reaches and how risky — all measured
+                                  // from the stored analysis, never assumed.
+                                  const depth = depths.get(issue.id);
+                                  if (!depth) return null;
+                                  const part = (depth.areas ?? [])[0];
+                                  const extra = depth.organization.repositories.length;
+                                  return (
+                                    <p className="mt-0.5 mb-2 text-[10px] leading-relaxed text-muted-foreground">
+                                      {part
+                                        ? part.area +
+                                          " · " +
+                                          part.files.length +
+                                          " file(s) · " +
+                                          depth.dependencies.count +
+                                          " importer(s) · " +
+                                          depth.status.level +
+                                          " blast"
+                                        : depth.failure.evidence}
+                                      {extra ? " · " + extra + " other repo(s) import this code" : ""}
+                                    </p>
                                   );
                                 })()}
                               </div>
