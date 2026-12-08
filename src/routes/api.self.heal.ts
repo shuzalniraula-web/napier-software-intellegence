@@ -4,6 +4,7 @@ import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import { parseRepository } from "@/lib/consequence-pour.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { runSelfHeal, type HealFile, type HealFinding } from "@/lib/self-heal/orchestrator";
+import { readRepositorySources, DEFAULT_MAX_FILES } from "@/lib/self-heal/repository";
 import { storeSelfHealFix } from "@/lib/self-heal/memory";
 import { generateModelFix } from "@/lib/self-heal/generate";
 import type { StoredKey } from "@/lib/byok.server";
@@ -12,13 +13,20 @@ import type { StoredKey } from "@/lib/byok.server";
  * Self-heal: one call that understands, finds, remembers, fixes, and says what
  * it could not fix.
  *
- *   POST /api/self/heal  { files: [{ path, source }] }
- *   POST /api/self/heal  { files: [...], generate: true }   // ask a model too
- *   POST /api/self/heal  { files: [...], apply: true, repositoryFullName }
+ *   POST /api/self/heal  { files: [{ path, source }] }              → run the loop
+ *   POST /api/self/heal  { repositoryFullName }                     → walk the repo itself
+ *   POST /api/self/heal  { files: [...], generate: true }           → ask a model too
+ *   POST /api/self/heal  { repositoryFullName, apply: true, ... }   → + real GitHub write
+ *
+ * Either input works. Supplying `files` scans exactly what you send — useful
+ * when you have an uncommitted change and want it checked before you commit.
+ * Supplying only `repositoryFullName` makes Nykst fetch the repository's own
+ * source itself and walk it, so it finds bugs in itself without being handed
+ * anything.
  *
  * The loop runs in a fixed order, and the order is the product:
  *
- *   understand   the real rule engine reads every supplied file
+ *   understand   the real rule engine reads every file
  *   find         findings carry a file, a line range and their evidence
  *   remember     a fix already recorded for the same pattern in the same file is
  *                reused — and only when the file still reads as it did then
@@ -67,7 +75,9 @@ async function workspaceForRepository(repositoryFullName: string): Promise<strin
 function readFiles(body: Record<string, unknown>): { files: HealFile[]; error?: string } {
   const raw = body["files"];
   if (!Array.isArray(raw) || raw.length === 0) {
-    return { files: [], error: "files is required: an array of { path, source } to inspect." };
+    // No files supplied is not an error on its own: the repository walk fills
+    // this in, and the handler decides which input mode is in play.
+    return { files: [] };
   }
   if (raw.length > MAX_FILES) {
     return { files: [], error: `A run reads at most ${MAX_FILES} files; batch the rest.` };
@@ -81,7 +91,6 @@ function readFiles(body: Record<string, unknown>): { files: HealFile[]; error?: 
       files.push({ path: path.trim(), source });
     }
   }
-  if (!files.length) return { files: [], error: "No usable files were supplied." };
   return { files };
 }
 
@@ -95,11 +104,77 @@ export const Route = createFileRoute("/api/self/heal")({
 
         try {
           const body = (await request.json()) as Record<string, unknown>;
-          const { files, error: filesError } = readFiles(body);
+          const { files: supplied, error: filesError } = readFiles(body);
           if (filesError) return Response.json({ error: filesError }, { status: 400 });
 
           const repositoryFullName =
             typeof body["repositoryFullName"] === "string" ? body["repositoryFullName"].trim() : "";
+          const maxFiles =
+            typeof body["maxFiles"] === "number" && Number.isFinite(body["maxFiles"])
+              ? Math.max(1, Math.min(Math.floor(body["maxFiles"]), 200))
+              : DEFAULT_MAX_FILES;
+          const paths = Array.isArray(body["paths"])
+            ? (body["paths"] as unknown[]).filter((p): p is string => typeof p === "string")
+            : undefined;
+
+          // Which input mode: handed source, or fetch the repository's own.
+          let files = supplied;
+          let walked: Awaited<ReturnType<typeof readRepositorySources>> | null = null;
+          let walkError = "";
+          if (!files.length) {
+            if (!repositoryFullName) {
+              return Response.json(
+                {
+                  error:
+                    "Nothing to read: send files: [{ path, source }] to scan specific source, or repositoryFullName to have Nykst walk the repository itself.",
+                },
+                { status: 400 },
+              );
+            }
+            try {
+              walked = await readRepositorySources(request, repositoryFullName, {
+                maxFiles,
+                ...(paths?.length ? { paths } : {}),
+              });
+              files = walked.files;
+            } catch (error) {
+              walkError = error instanceof Error ? error.message : "The repository could not be read.";
+              // A missing GitHub session is the ordinary case and has an ordinary
+              // answer, so it is not reported as a failure of the loop.
+              return Response.json(
+                {
+                  success: false,
+                  error: walkError,
+                  howToEnable: [
+                    "Connect GitHub in Nykst so a self-heal has a repository to read.",
+                    "Then re-run with only repositoryFullName — Nykst fetches the source itself.",
+                  ],
+                },
+                { status: 200, headers: { "cache-control": "no-store" } },
+              );
+            }
+            if (!files.length) {
+              return Response.json(
+                {
+                  success: true,
+                  walked: {
+                    repository: repositoryFullName,
+                    branch: walked.branch,
+                    commitSha: walked.commitSha,
+                    available: walked.available,
+                    omitted: walked.omitted,
+                  },
+                  scanned: { files: 0, findings: 0, mechanical: 0, needingModel: 0 },
+                  findings: [],
+                  summary: walked.available
+                    ? `Read ${walked.branch} at ${walked.commitSha ?? "an unrecorded commit"}: ${walked.available} source file(s) exist, but none were within this run's file ceiling. Send maxFiles or paths to widen the selection.`
+                    : "No source files were found in this repository to read.",
+                  analysedAt: new Date().toISOString(),
+                },
+                { status: 200, headers: { "cache-control": "no-store" } },
+              );
+            }
+          }
           const base = typeof body["base"] === "string" ? body["base"] : "";
           const branch = typeof body["branch"] === "string" ? body["branch"] : "";
           const createPullRequest = body["createPullRequest"];
@@ -306,6 +381,26 @@ void staleReason;
           return Response.json(
             {
               success: true,
+              ...(walked
+                ? {
+                    walked: {
+                      repository: repositoryFullName,
+                      branch: walked.branch,
+                      commitSha: walked.commitSha,
+                      available: walked.available,
+                      read: walked.files.length,
+                      truncated: walked.truncated,
+                      omitted: walked.omitted,
+                    },
+                    // A bounded run has to say it is bounded, or the absence of
+                    // a finding in the unread files reads as an absence of bugs.
+                    ...(walked.truncated
+                      ? {
+                          boundedRunNote: `This run read ${walked.files.length} of ${walked.available} source file(s). Send maxFiles up to 200, or paths, to cover the rest.`,
+                        }
+                      : {}),
+                  }
+                : {}),
               scanned: report.scanned,
               fixed,
               stillNeedsHelp,

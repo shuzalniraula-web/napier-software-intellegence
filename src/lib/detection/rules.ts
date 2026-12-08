@@ -424,6 +424,18 @@ const RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3
 const GENERATED = /(?:^|\/)(?:[^/]*\.(?:gen|generated|min|bundle)\.[cm]?[jt]sx?|vendor\/|\.d\.ts)$/;
 
 /**
+ * True for a path the rules deliberately skip.
+ *
+ * Exported because the repository walker has to apply the same filter before it
+ * downloads anything: reading generated files and then discarding them is a
+ * wasted round trip, and skipping them at a different boundary than the rules
+ * would mean reporting findings for files the rules would never examine.
+ */
+export function isGeneratedPath(path: string) {
+  return GENERATED.test(path);
+}
+
+/**
  * Runs every rule over one source file and returns the findings, worst first.
  *
  * A file is never re-read, and every rule is pure: the same source produces the
