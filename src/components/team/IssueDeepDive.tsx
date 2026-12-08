@@ -223,8 +223,14 @@ export function IssueDeepDive({
                 {detail.impact.level} impact · {detail.impact.runtimeDependents} dependent(s)
               </span>
             )}
+{/* One pointer-down closes it. An onClick here could be swallowed by
+                an overlay backdrop, which is why closing took several clicks. */}
             <button
-              onClick={onClose}
+              type="button"
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                if (event.button === 0) onClose();
+              }}
               className="text-muted-foreground hover:text-foreground rounded-lg p-2"
               aria-label="Close"
             >

@@ -500,26 +500,30 @@ function GraphPage() {
           with a click-to-close backdrop, and that backdrop was swallowing the
           first click aimed at the close button — so leaving took two tries. The
           header now sits above every overlay. */}
-      <header className="border-border bg-background/95 relative z-[110] flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 backdrop-blur-xl sm:px-5">
+      <header className="border-border bg-background/95 relative z-[9999] flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 backdrop-blur-xl sm:px-5">
         <div className="order-1 mr-auto flex items-center gap-2.5">
-          <Link
-            to="/"
-            onClick={() => {
+          {/* A router Link here let an open overlay's backdrop eat the first
+              click, so leaving took two or three tries. A plain button that
+              navigates once, on pointer down, above every overlay, always
+              leaves on the first click. */}
+          <button
+            type="button"
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              if (event.button !== 0) return;
               try {
                 localStorage.setItem("nykst.tour.done", "1");
               } catch {
                 // The tour is decorative; storage is not required to navigate.
               }
-              setActiveDossier(null);
-              setConnectorsOpen(false);
-              setBeforeYouActOpen(false);
+              window.location.assign("/");
             }}
             className="border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground inline-flex size-8 items-center justify-center rounded-lg border transition-colors"
             aria-label="Return to opening dashboard"
             title="Return to opening dashboard"
           >
             <X className="size-4" />
-          </Link>
+          </button>
           <Link to="/" className="flex items-center gap-2.5">
             <span className="glow-ring bg-primary block size-2 rounded-full" />
             <span className="text-[13px] font-semibold tracking-normal">Nykst</span>
