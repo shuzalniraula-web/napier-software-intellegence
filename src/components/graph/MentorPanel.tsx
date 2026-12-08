@@ -614,24 +614,28 @@ export function MentorPanel({
                                   className="mt-0.5 size-1.5 shrink-0 rounded-full"
                                   style={{ background: sevTone[issue.severity] ?? "var(--primary)" }}
                                 />
-                                {teamWorkspaceId && deepRepository && number ? (
-                                  <Link
-                                    to="/issues/$workspaceId/$number"
-                                    params={{ workspaceId: teamWorkspaceId, number }}
-                                    search={{ repo: deepRepository }}
-                                    className="min-w-0 flex-1 truncate text-left text-[11px] text-primary hover:underline"
-                                  >
-                                    {issue.title} →
-                                  </Link>
-                                ) : (
-                                  <Link
-                                    to="/team"
-                                    search={{ workspaceId: undefined }}
-                                    className="min-w-0 flex-1 truncate text-left text-[11px] text-primary hover:underline"
-                                  >
-                                    {issue.title} →
-                                  </Link>
-                                )}
+                                {(() => {
+                                  // A router Link inside this overlay was not
+                                  // navigating — the click never reached the router.
+                                  // A plain window navigation always opens the page.
+                                  const target =
+                                    teamWorkspaceId && deepRepository && number
+                                      ? `/issues/${teamWorkspaceId}/${number}?repo=${encodeURIComponent(deepRepository)}`
+                                      : "/team";
+                                  return (
+                                    <button
+                                      type="button"
+                                      onPointerDown={(event) => {
+                                        event.stopPropagation();
+                                        if (event.button === 0) window.location.assign(target);
+                                      }}
+                                      className="min-w-0 flex-1 truncate text-left text-[11px] text-primary hover:underline"
+                                      title="Open the full issue detail"
+                                    >
+                                      {issue.title} →
+                                    </button>
+                                  );
+                                })()}
                               </div>
                             );
                           })}
