@@ -4,6 +4,7 @@ import { ChevronDown, GitBranch } from "lucide-react";
 
 import { CodeBlock } from "@/components/mcp/CodeBlock";
 import { CopyLine } from "@/components/mcp/CopyLine";
+import { FloatingInstall } from "@/components/mcp/FloatingInstall";
 import { TokenPanel } from "@/components/mcp/TokenPanel";
 import { AGENT_RULES, GITHUB_APP_INSTALL_URL, RULE_FILES } from "@/lib/mcp-guides";
 
@@ -111,6 +112,14 @@ function McpGuidePage() {
           minute.
         </p>
 
+        {/* The widget used to be discoverable only by reading a comment inside
+            nykst-float.js, and this page repeated its own intro in a stray
+            paragraph. The install is now the first thing on the page: try the
+            bubble here, then copy the one line that puts it on any site. */}
+        <div className="mt-8">
+          <FloatingInstall />
+        </div>
+
         <div className="mt-10 space-y-7">
           <Step
             n={1}
@@ -119,12 +128,6 @@ function McpGuidePage() {
           >
             <TokenPanel token={token} onCreated={setToken} />
           </Step>
-        </div>
-
-        <div className="mt-10 space-y-7">
-          <p className="text-muted-foreground text-[11px]">
-            One token, one guard on every pull request. About a minute.
-          </p>
         </div>
 
         <div className="mt-10 space-y-6">
