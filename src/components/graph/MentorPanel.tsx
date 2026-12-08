@@ -593,7 +593,7 @@ export function MentorPanel({
                             </li>
                           ))
                         ) : (
-                          <li className="text-muted-foreground text-[11px]">Nothing tracked.</li>
+                          <li className="text-muted-foreground text-[11px]">{t.id === "problems" ? null : "Nothing tracked."}</li>
                         )}
                       </ul>
                       {/* The first card people look at carries the full depth,
@@ -606,7 +606,8 @@ export function MentorPanel({
                           {issues.slice(0, 6).map((issue) => {
                             const number =
                               issue.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ??
-                              (/^\d+$/.test(issue.id) ? issue.id : "");
+                              issue.id.match(/(\d+)/)?.[1] ??
+                              "";
                             return (
                               <div key={issue.id} className="flex items-center gap-2">
                                 <span
@@ -618,12 +619,18 @@ export function MentorPanel({
                                     to="/issues/$workspaceId/$number"
                                     params={{ workspaceId: teamWorkspaceId, number }}
                                     search={{ repo: deepRepository }}
-                                    className="min-w-0 flex-1 truncate text-left text-[11px] hover:text-primary hover:underline"
+                                    className="min-w-0 flex-1 truncate text-left text-[11px] text-primary hover:underline"
                                   >
-                                    {issue.title}
+                                    {issue.title} →
                                   </Link>
                                 ) : (
-                                  <span className="min-w-0 flex-1 truncate text-[11px]">{issue.title}</span>
+                                  <Link
+                                    to="/team"
+                                    search={{ workspaceId: undefined }}
+                                    className="min-w-0 flex-1 truncate text-left text-[11px] text-primary hover:underline"
+                                  >
+                                    {issue.title} →
+                                  </Link>
                                 )}
                               </div>
                             );
