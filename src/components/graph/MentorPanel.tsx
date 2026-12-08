@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
 import { childKindLabel, childrenOf, kindLabel, type GraphNode } from "@/lib/graph-data";
 import type { RoleDef } from "@/lib/access";
 import { knownRemedy, stepsFor, useRemediation, type IssueLike } from "@/lib/remediation";
@@ -8,6 +8,7 @@ import type { ProblemTrace, RepositorySnapshot } from "@/lib/repository-graph";
 import { CoworkAgents } from "./CoworkAgents";
 import { VirtualCodeLab } from "./VirtualCodeLab";
 import { IssueDeepDive } from "@/components/team/IssueDeepDive";
+import { issueDepth, type IssueDepth } from "@/lib/issue-depth";
 import { cn } from "@/lib/utils";
 
 /* deterministic scoring, identical approach to the dossier */
@@ -42,7 +43,9 @@ const BUSINESS_MEANING: Record<string, string> = {
   "Ownership unclear — no CODEOWNERS entry": "No accountable team — incidents here have no owner.",
 };
 
-function issuesOf(_n: GraphNode): (IssueLike & { severity: string; url: string })[] {
+function issuesOf(
+  _n: GraphNode,
+): (IssueLike & { severity: string; url: string; evidence: string; likelyFiles: string[] })[] {
   // Synthetic issue classes were removed. Without a connected repository the
   // tracker is simply empty — Nykst does not invent problems.
   return [];
@@ -339,14 +342,18 @@ export function MentorPanel({
           problem.likelyFiles.length === 0 ||
           problem.likelyFiles.some((path) => path === nodePath || path.startsWith(`${nodePath}/`))),
     );
-    return scoped.map((problem) => ({
-      id: problem.id,
-      title: problem.title,
-      area: problem.area,
-      severity: problem.severity,
-      owner: problem.owner,
-      url: problem.url ?? "",
-    }));
+    // Keep the detector's own evidence and likely files. The panel used to drop
+      // both here, which is why an "open issue" showed only a title and an area.
+      return scoped.map((problem) => ({
+        id: problem.id,
+        title: problem.title,
+        area: problem.area,
+        severity: problem.severity,
+        owner: problem.owner,
+        url: problem.url ?? "",
+        evidence: problem.evidence ?? "",
+        likelyFiles: problem.likelyFiles ?? [],
+      }));
   }, [node, repositoryProblems]);
   const canCode = voice === "technical";
   const [tab, setTab] = useState<"brief" | "ask" | "code">("brief");
@@ -368,6 +375,25 @@ export function MentorPanel({
     if (!deepRepository || !number) return;
     setDeepIssue({ number });
   };
+
+  // The depth shown inside the panel itself, not only behind a modal click.
+  // Computed from the stored analysis, so it is identical to the deep dive.
+  const depths = useMemo(() => {
+    const map = new Map<string, IssueDepth>();
+    for (const issue of issues) {
+      map.set(
+        issue.id,
+        issueDepth({
+          issue,
+          node,
+          ...(repositorySnapshot ? { snapshot: repositorySnapshot } : {}),
+          ...(teamSnapshots?.length ? { teamSnapshots } : {}),
+        }),
+      );
+    }
+    return map;
+  }, [issues, node, repositorySnapshot, teamSnapshots]);
+  const [openDepth, setOpenDepth] = useState<string | null>(issues[0]?.id ?? null);
 
   const trackers = useMemo(
     () => trackersFor(voice, node, related, issues, resolvedIds, repositorySnapshot),
@@ -569,6 +595,96 @@ export function MentorPanel({
                             Pattern already solved on {known.provenOn} — needs approval.
                           </p>
                         )}
+
+                        {/* The depth, in the panel itself — not hidden behind the modal. */}
+                        {(() => {
+                          const depth = depths.get(i.id);
+                          if (!depth) return null;
+                          const expanded = openDepth === i.id;
+                          return (
+                            <div className="border-border/70 mt-2 ml-3.5 overflow-hidden rounded-lg border">
+                              <button
+                                type="button"
+                                onClick={() => setOpenDepth(expanded ? null : i.id)}
+                                className="bg-background/40 flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[10px] font-semibold"
+                                aria-expanded={expanded}
+                              >
+                                <span className="text-primary">Where · why · dependencies · impact</span>
+                                <span className="text-muted-foreground ml-auto font-normal">
+                                  {depth.areas.length} area(s) · {depth.dependencies.count} importer(s)
+                                </span>
+                                <ChevronDown className={cn("text-muted-foreground size-3 transition-transform", expanded && "rotate-180")} />
+                              </button>
+                              {expanded && (
+                                <div className="space-y-2.5 border-t border-border/70 px-2.5 py-2.5">
+                                  <div>
+                                    <p className="text-[9px] font-semibold tracking-wide uppercase">Where the problem is</p>
+                                    {depth.areas.length ? depth.areas.map((area) => (
+                                      <p key={area.area} className="text-muted-foreground mt-0.5 font-mono text-[10px]">
+                                        {area.area} · {area.files.join(", ")}
+                                      </p>
+                                    )) : (
+                                      <p className="text-muted-foreground mt-0.5 text-[10px]">{node.detail?.path ?? node.label}</p>
+                                    )}
+                                  </div>
+                                  <div>
+                                    <p className="text-[9px] font-semibold tracking-wide uppercase">What the issue is · where it fails</p>
+                                    <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">{depth.failure.evidence}</p>
+                                    {depth.failure.incidents.length > 0 && (
+                                      <p className="text-primary mt-0.5 text-[10px]">
+                                        Failed before: {depth.failure.incidents.slice(0, 3).join(" · ")}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <div>
+                                    <p className="text-[9px] font-semibold tracking-wide uppercase">Dependencies</p>
+                                    {depth.dependencies.direct.length ? (
+                                      depth.dependencies.direct.slice(0, 6).map((edge, index) => (
+                                        <p key={index} className="text-muted-foreground mt-0.5 font-mono text-[10px]">
+                                          {edge.path}{edge.line ? `:${edge.line}` : ""} · {edge.role}
+                                        </p>
+                                      ))
+                                    ) : (
+                                      <p className="text-muted-foreground mt-0.5 text-[10px]">No stored importers for this file.</p>
+                                    )}
+                                    {(depth.dependencies.tests.length > 0 || depth.dependencies.services.length > 0 || depth.dependencies.entrypoints.length > 0) && (
+                                      <p className="text-muted-foreground mt-1 text-[10px]">
+                                        {depth.dependencies.entrypoints.length} endpoint(s) · {depth.dependencies.services.length} service(s) · {depth.dependencies.tests.length} test(s)
+                                      </p>
+                                    )}
+                                  </div>
+                                  <div>
+                                    <p className="text-[9px] font-semibold tracking-wide uppercase">The logic of the impact</p>
+                                    <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">{depth.logic}</p>
+                                  </div>
+                                  <div>
+                                    <p className="text-[9px] font-semibold tracking-wide uppercase">Impact on the codebase · the organization</p>
+                                    <p className="text-muted-foreground mt-0.5 text-[10px]">
+                                      {depth.status.level} blast · {depth.status.services} service(s) · {depth.status.teams} team(s)
+                                    </p>
+                                    {depth.organization.repositories.length ? (
+                                      depth.organization.repositories.slice(0, 4).map((repo) => (
+                                        <p key={repo.repository} className="text-muted-foreground mt-0.5 text-[10px]">
+                                          {repo.repository} · {repo.importers.length} importer(s)
+                                          {repo.services.length ? ` · ${repo.services.join(", ")}` : ""}
+                                        </p>
+                                      ))
+                                    ) : (
+                                      <p className="text-muted-foreground mt-0.5 text-[10px]">No other team repository imports this code in the stored analyses.</p>
+                                    )}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => openDeepDive(i)}
+                                    className="text-primary inline-flex items-center gap-1 text-[10px] hover:underline"
+                                  >
+                                    Open full detail + Mark solved <ChevronRight className="size-3" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
 
                         <div className="ml-3.5">
                           <EvidenceStrip items={evidence} onOpen={onOpen} />
