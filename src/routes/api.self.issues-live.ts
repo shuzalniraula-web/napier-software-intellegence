@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { githubListIssues, requireGithubToken } from "@/lib/integrations/github";
+import { asError } from "@/lib/self-heal/repository";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
 /**
@@ -98,8 +99,9 @@ export const Route = createFileRoute("/api/self/issues-live")({
             { status: 200, headers: { "cache-control": "no-store" } },
           );
         } catch (cause) {
-          const message =
-            cause instanceof Error ? cause.message : "Could not read live issues from GitHub.";
+          // requireGithubToken throws a Response. Unwrap it so an unconnected
+          // user sees the real instruction instead of a generic failure.
+          const message = (await asError(cause)).message;
           const needsLogin = /connect github first/i.test(message);
           return Response.json(
             {
