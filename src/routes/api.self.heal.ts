@@ -4,7 +4,7 @@ import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import { parseRepository } from "@/lib/consequence-pour.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { runSelfHeal, type HealFile, type HealFinding } from "@/lib/self-heal/orchestrator";
-import { readRepositorySources, DEFAULT_MAX_FILES } from "@/lib/self-heal/repository";
+import { readRepositorySources, DEFAULT_MAX_FILES, MAX_RUN_FILES } from "@/lib/self-heal/repository";
 import { storeSelfHealFix } from "@/lib/self-heal/memory";
 import { generateModelFix } from "@/lib/self-heal/generate";
 import type { StoredKey } from "@/lib/byok.server";
@@ -111,7 +111,7 @@ export const Route = createFileRoute("/api/self/heal")({
             typeof body["repositoryFullName"] === "string" ? body["repositoryFullName"].trim() : "";
           const maxFiles =
             typeof body["maxFiles"] === "number" && Number.isFinite(body["maxFiles"])
-              ? Math.max(1, Math.min(Math.floor(body["maxFiles"]), 200))
+              ? Math.max(1, Math.min(Math.floor(body["maxFiles"]), MAX_RUN_FILES))
               : DEFAULT_MAX_FILES;
           const paths = Array.isArray(body["paths"])
             ? (body["paths"] as unknown[]).filter((p): p is string => typeof p === "string")

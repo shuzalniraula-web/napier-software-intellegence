@@ -41,8 +41,17 @@ async function asError(cause: unknown): Promise<Error> {
   return new Error("The repository could not be read.");
 }
 
-/** Files one request will read. Bounded by the loop's own per-run ceiling. */
-export const DEFAULT_MAX_FILES = 40;
+/**
+ * Files one request reads.
+ *
+ * The ceiling here is memory and the reply size, not subrequests: the whole
+ * repository arrives as one tarball request, and the loop's own per-run ceiling
+ * already counts what was read. This repository parses to 437 eligible files,
+ * so the default covers most of it in one pass while leaving headroom for a
+ * repository several times larger. `maxFiles` raises it to MAX_RUN_FILES.
+ */
+export const DEFAULT_MAX_FILES = 150;
+export const MAX_RUN_FILES = 200;
 
 export type RepositoryRead = {
   files: HealFile[];
@@ -96,7 +105,7 @@ export async function readRepositorySources(
   const paths = archive.paths ?? [];
 
   const only = new Set((options.paths ?? []).map((p) => p.trim()).filter(Boolean));
-  const maxFiles = Math.max(1, Math.min(options.maxFiles ?? DEFAULT_MAX_FILES, 200));
+  const maxFiles = Math.max(1, Math.min(options.maxFiles ?? DEFAULT_MAX_FILES, MAX_RUN_FILES));
 
   let generated = 0;
   let tooLarge = 0;
