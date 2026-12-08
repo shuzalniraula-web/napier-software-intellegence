@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
 import { childKindLabel, childrenOf, kindLabel, type GraphNode } from "@/lib/graph-data";
 import type { RoleDef } from "@/lib/access";
-import { knownRemedy, stepsFor, useRemediation, type IssueLike } from "@/lib/remediation";
+import { knownRemedy, useRemediation, type IssueLike } from "@/lib/remediation";
 import { useChatMemory } from "@/lib/chat-memory";
 import type { ProblemTrace, RepositorySnapshot } from "@/lib/repository-graph";
 import { CoworkAgents } from "./CoworkAgents";
@@ -164,10 +164,6 @@ function trackersFor(
   const { nodes, files } = evidenceSources(node, kids);
   const incidents = incidentsOf(node, repositorySnapshot);
   const open = issues.filter((i) => !resolvedIds.includes(i.id));
-  const errorPaths = issues.filter(
-    (i) => i.area === "Reliability" || i.area === "Quality" || i.title.includes("error"),
-  );
-  const security = issues.filter((i) => i.area === "Security" || i.area === "Governance");
   const nodeEv: Evidence[] = nodes.map((n) => ({ kind: "node", label: n.label, node: n }));
   const fileEv: Evidence[] = files.map((f) => ({ kind: "file", label: f }));
 
@@ -183,20 +179,7 @@ function trackersFor(
       detail: open.slice(0, 4).map((i) => `${i.title} · ${i.area}`),
       evidence: [...nodeEv, ...fileEv.slice(0, 2)],
     },
-    {
-      id: "errors",
-      title: "Failures to check",
-      count: `${errorPaths.length}`,
-      tone: "var(--node-capability)",
-      headline: errorPaths.length
-        ? voice === "executive"
-          ? "Failures here can reach customers before anyone is paged."
-          : `${errorPaths.length} finding${errorPaths.length === 1 ? "" : "s"} sit on failure handling paths.`
-        : "No unguarded failure paths flagged.",
-      detail: errorPaths.slice(0, 3).map((i) => `${i.title} — ${stepsFor(i)[0]}`),
-      evidence: fileEv.length ? fileEv : nodeEv,
-    },
-    {
+        {
       id: "blast",
       title: "What this touches",
       count: b.level,
@@ -221,12 +204,9 @@ function trackersFor(
       count: `${incidents.length}`,
       tone: "var(--node-service)",
       headline: incidents.length
-        ? `Recurring trigger: ${incidents[0]!.pattern}.`
-        : "No incident history recorded here.",
-      detail: incidents.map(
-        (i) =>
-          `${i.pattern} · ${i.when}${i.minutes === undefined ? " · duration unavailable" : ` · ${i.minutes}m impact`}`,
-      ),
+        ? `${incidents.length} closed issue${incidents.length === 1 ? "" : "s"} recorded on this path.`
+        : "No closed issues recorded here.",
+      detail: incidents.map((i) => `${i.pattern} · ${i.when}`),
       evidence: [
         ...incidents.map((i) => ({ kind: "incident" as const, label: `${i.pattern} (${i.when})` })),
         ...nodeEv.slice(0, 1),
@@ -237,15 +217,12 @@ function trackersFor(
       title: "People involved",
       count: `${node.owners.length}`,
       tone: "var(--node-domain)",
-      headline: security.length
-        ? voice === "executive"
-          ? "There is a compliance-shaped risk with no clear accountable team."
-          : `${security.length} security/governance finding${security.length === 1 ? "" : "s"} in scope.`
-        : `Accountable: ${node.owners.join(" and ")}.`,
-      detail: [
-        `Owners: ${node.owners.join(", ")}`,
-        ...security.slice(0, 2).map((i) => `${i.title} — ${i.owner}`),
-      ],
+      // Ownership only. A security count belongs to the issue list, not to a
+        // card that claims to be about people.
+        headline: node.owners.length
+          ? `Accountable: ${node.owners.join(" and ")}.`
+          : "No owner recorded for this area.",
+      detail: [`Owners: ${node.owners.join(", ") || "none recorded"}`],
       evidence: [
         ...node.owners.map((o) => ({ kind: "metric" as const, label: o })),
         ...nodeEv.slice(0, 2),
@@ -310,12 +287,15 @@ function IssueDepthBlock({
   expanded,
   onToggle,
   onOpenDeep,
+  action,
 }: {
   issue: { id: string; title: string };
   depth: IssueDepth;
   expanded: boolean;
   onToggle: () => void;
   onOpenDeep: () => void;
+  /** Real stored actions only — never generic advice. */
+  action?: React.ReactNode;
 }) {
   return (
     <div className="border-border/70 mt-2 overflow-hidden rounded-lg border">
@@ -389,12 +369,13 @@ function IssueDepthBlock({
               <p className="text-muted-foreground mt-0.5 text-[10px]">No other team repository imports this code in the stored analyses.</p>
             )}
           </div>
+          {action && <div className="border-t border-border/70 pt-2">{action}</div>}
           <button
             type="button"
             onClick={onOpenDeep}
             className="text-primary inline-flex items-center gap-1 text-[10px] hover:underline"
           >
-            Open full detail + Mark solved <ChevronRight className="size-3" />
+            Open full detail <ChevronRight className="size-3" />
           </button>
         </div>
       )}
@@ -496,6 +477,7 @@ export function MentorPanel({
     return map;
   }, [issues, node, repositorySnapshot, teamSnapshots]);
   const [openDepth, setOpenDepth] = useState<string | null>(issues[0]?.id ?? null);
+  const [focusedIssue, setFocusedIssue] = useState<string | null>(null);
 
   const trackers = useMemo(
     () => trackersFor(voice, node, related, issues, resolvedIds, repositorySnapshot),
@@ -616,25 +598,70 @@ export function MentorPanel({
                           not just a headline. The Fix queue below repeats the
                           same block from the same computed data. */}
                       {t.id === "problems" && issues.length > 0 && (() => {
-                        const first = issues.find((i) => !resolvedIds.includes(i.id)) ?? issues[0]!;
-                        const depth = depths.get(first.id);
+                        const openIssues = issues.filter((i) => !resolvedIds.includes(i.id));
+                        const current = openIssues.find((i) => i.id === focusedIssue) ?? openIssues[0] ?? issues[0]!;
+                        const depth = depths.get(current.id);
                         if (!depth) return null;
+                        const solved = resolvedIds.includes(current.id);
+                        const known = knownRemedy(current);
+                        const canAct = solved ? false : known ? role.can.approveAutoFix : role.can.resolveIssues;
                         return (
                           <div className="mt-3">
-                            <p className="text-muted-foreground mb-1 text-[10px] font-semibold">
-                              {first.title}
-                            </p>
+                            {openIssues.length > 1 && (
+                              <div className="mb-2 flex flex-wrap gap-1">
+                                {openIssues.map((i) => (
+                                  <button
+                                    key={i.id}
+                                    type="button"
+                                    onClick={() => setFocusedIssue(i.id)}
+                                    className={cn(
+                                      "rounded-full border px-2 py-0.5 text-[10px] transition-colors",
+                                      i.id === current.id
+                                        ? "border-primary/50 bg-primary/10 text-primary"
+                                        : "border-border bg-surface text-muted-foreground hover:text-foreground",
+                                    )}
+                                  >
+                                    {i.title.length > 42 ? `${i.title.slice(0, 41)}…` : i.title}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            <p className="mb-1 text-[11px] font-medium">{current.title}</p>
                             <IssueDepthBlock
-                              issue={first}
+                              issue={current}
                               depth={depth}
-                              expanded={openDepth === first.id}
-                              onToggle={() => setOpenDepth(openDepth === first.id ? null : first.id)}
-                              onOpenDeep={() => openDeepDive(first)}
+                              expanded={openDepth === current.id}
+                              onToggle={() => setOpenDepth(openDepth === current.id ? null : current.id)}
+                              onOpenDeep={() => openDeepDive(current)}
+                              action={
+                                solved ? (
+                                  <span className="text-muted-foreground text-[11px]">
+                                    Resolved · pattern stored{known ? ` (${known.appliedCount}×)` : ""}
+                                  </span>
+                                ) : canAct ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => resolve(current, node)}
+                                    className="border-border bg-surface-2 hover:bg-secondary rounded-md border px-2.5 py-1 text-[11px]"
+                                  >
+                                    {known ? "Approve known fix" : "Mark solved"}
+                                  </button>
+                                ) : (
+                                  <span className="text-muted-foreground text-[11px]">
+                                    Needs {known ? "approver" : "an engineer"} — outside your role
+                                  </span>
+                                )
+                              }
                             />
-                            {issues.length > 1 && (
-                              <p className="text-muted-foreground mt-1.5 text-[10px]">
-                                +{issues.length - 1} more open issue(s) below in the Fix queue
-                              </p>
+                            {current.url && (
+                              <a
+                                href={current.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-muted-foreground hover:text-primary mt-1.5 inline-flex items-center gap-1 text-[10px]"
+                              >
+                                Open on GitHub <ExternalLink className="size-3" />
+                              </a>
                             )}
                           </div>
                         );
@@ -645,125 +672,6 @@ export function MentorPanel({
                 </div>
               );
             })}
-
-            {voice !== "guided" && (
-              <div className="pt-2">
-                <h3 className="text-muted-foreground text-[10px] tracking-normal">
-                  {voice === "executive" ? "Decisions waiting on you" : "Fix queue"}
-                </h3>
-                <ul className="mt-2 space-y-2">
-                  {issues.map((i) => {
-                    const solved = resolvedIds.includes(i.id);
-                    const known = knownRemedy(i);
-                    const canAct = solved
-                      ? false
-                      : known
-                        ? role.can.approveAutoFix
-                        : role.can.resolveIssues;
-                    const { files } = evidenceSources(node, related);
-                    const evidence: Evidence[] = [
-                      { kind: "node", label: node.label, node },
-                      ...files.slice(0, 2).map((f) => ({ kind: "file" as const, label: f })),
-                      ...(known
-                        ? [
-                            {
-                              kind: "incident" as const,
-                              label: `Pattern proven on ${known.provenOn}`,
-                            },
-                          ]
-                        : []),
-                    ];
-                    return (
-                      <li
-                        key={i.id}
-                        className="border-border bg-surface rounded-lg border px-3 py-2.5"
-                      >
-                        <div className="flex items-start gap-2">
-                          <span
-                            className="mt-1.5 size-1.5 shrink-0 rounded-full"
-                            style={{ background: sevTone[i.severity] ?? "var(--primary)" }}
-                          />
-                          <div className="min-w-0">
-                            <div className="text-[13px] leading-snug font-medium">
-                              <button
-                                type="button"
-                                onClick={() => openDeepDive(i)}
-                                className="text-left hover:text-primary hover:underline"
-                                title="Open the deep dive — where the problem is, its dependencies, the logic and the organization-wide impact"
-                              >
-                                {i.title}
-                              </button>
-                              {i.url ? (
-                                <a
-                                  href={i.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="text-muted-foreground hover:text-primary ml-1.5 inline"
-                                  aria-label="Open on GitHub"
-                                >
-                                  <ExternalLink className="inline size-3" />
-                                </a>
-                              ) : null}
-                            </div>
-                            <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
-                              {voice === "executive" ? i.area : `${i.area} · ${i.owner}`}
-                            </p>
-                          </div>
-                        </div>
-
-                        {voice === "technical" && !solved && (
-                          <ol className="text-muted-foreground mt-2 ml-3.5 list-decimal space-y-0.5 pl-2 text-[11px]">
-                            {stepsFor(i).map((s) => (
-                              <li key={s}>{s}</li>
-                            ))}
-                          </ol>
-                        )}
-
-                        {known && !solved && (
-                          <p className="text-primary mt-2 ml-3.5 text-[11px]">
-                            Pattern already solved on {known.provenOn} — needs approval.
-                          </p>
-                        )}
-
-                        <IssueDepthBlock
-                          issue={i}
-                          depth={depths.get(i.id)!}
-                          expanded={openDepth === i.id}
-                          onToggle={() => setOpenDepth(openDepth === i.id ? null : i.id)}
-                          onOpenDeep={() => openDeepDive(i)}
-                        />
-
-                        <div className="ml-3.5">
-                          <EvidenceStrip items={evidence} onOpen={onOpen} />
-                        </div>
-
-                        <div className="mt-2 ml-3.5">
-                          {solved ? (
-                            <span className="text-muted-foreground text-[11px]">
-                              Resolved · pattern stored
-                              {remedies[`${i.area}::${i.title}`]
-                                ? ` (${remedies[`${i.area}::${i.title}`]!.appliedCount}×)`
-                                : ""}
-                            </span>
-                          ) : canAct ? (
-                            <button
-                              onClick={() => resolve(i, node)}
-                              className="border-border bg-surface-2 hover:bg-secondary rounded-md border px-2.5 py-1 text-[11px] transition-colors"
-                            >
-                              {known ? "Approve known fix" : "Mark solved"}
-                            </button>
-                          ) : (
-                            <span className="text-muted-foreground text-[11px]">
-                              Needs {known ? "approver" : "an engineer"} — outside your role
-                            </span>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
 
             {related.length > 0 && (
               <div className="pt-2">
