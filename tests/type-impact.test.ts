@@ -33,24 +33,35 @@ const BEFORE_CALLER = [
 ].join("\n");
 
 describe("type-checker-grade breakage", () => {
-  test("a call site that stops compiling is reported with its line", async () => {
-    const report = await typeImpactOf({
-      changes: [
-        {
-          path: UTIL,
-          before: BEFORE_UTIL,
-          after: BEFORE_UTIL.replace("cents: number", "cents: number, tax: number"),
-        },
-      ],
-      contextFiles: [{ path: CALLER, content: BEFORE_CALLER }],
-    });
-    expect(report.introduced.length).toBeGreaterThan(0);
-    const error = report.introduced.find((item) => item.path === CALLER);
-    expect(error?.path).toBe(CALLER);
-    expect(error?.line).toBe(3);
-    expect(error?.message.toLowerCase()).toMatch(/expected|argument/);
-    expect(report.completed).toBe(true);
-  });
+  // The first call in this file pays for loading the TypeScript compiler into
+  // the Worker bundle — measured at ~7.5s on a cold run, against bun's default
+  // 5s per-test timeout. Every later test in the file reuses it and finishes in
+  // milliseconds. Raising the timeout on this one test is the honest fix: the
+  // feature works, the suite's default budget was simply smaller than a cold
+  // parser load. (Before this, the test failed with "timed out after 5000ms"
+  // while all the type-impact tests after it passed.)
+  test(
+    "a call site that stops compiling is reported with its line",
+    async () => {
+      const report = await typeImpactOf({
+        changes: [
+          {
+            path: UTIL,
+            before: BEFORE_UTIL,
+            after: BEFORE_UTIL.replace("cents: number", "cents: number, tax: number"),
+          },
+        ],
+        contextFiles: [{ path: CALLER, content: BEFORE_CALLER }],
+      });
+      expect(report.introduced.length).toBeGreaterThan(0);
+      const error = report.introduced.find((item) => item.path === CALLER);
+      expect(error?.path).toBe(CALLER);
+      expect(error?.line).toBe(3);
+      expect(error?.message.toLowerCase()).toMatch(/expected|argument/);
+      expect(report.completed).toBe(true);
+    },
+    30_000,
+  );
 
   test("an unchanged change produces no introduced errors", async () => {
     const report = await typeImpactOf({

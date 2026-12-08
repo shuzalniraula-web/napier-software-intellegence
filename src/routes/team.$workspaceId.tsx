@@ -351,7 +351,7 @@ function TeamWorkspaceDashboardPage() {
                 {workspace?.name ?? "Company workspace"}
               </p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
-                {repositories.length} / 100 repositories · {members.length} members
+                {repositories.length} / 1000 repositories · {members.length} members
               </p>
             </div>
             <div className="grid size-9 shrink-0 place-items-center rounded-xl border border-border bg-background text-primary">

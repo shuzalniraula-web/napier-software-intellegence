@@ -16,6 +16,8 @@ import { requireWorkspacePermission } from "@/lib/workspace-permissions.server";
 import { appendDecision } from "@/lib/decision-ledger.server";
 import { consequenceForecast, consequenceOutstanding, consequenceOverview } from "@/lib/consequence-memory.server";
 import { retuneScore } from "@/lib/neural-consequence";
+import { loadWorkspacePolicy } from "@/lib/workspace-policy.server";
+import { isProtected, DEFAULT_POLICY, type WorkspacePolicy } from "@/lib/workspace-policy";
 
 /**
  * A stateless Model Context Protocol server (streamable HTTP, JSON responses) that
@@ -870,6 +872,44 @@ async function workspaceSnapshot(
  * company's lessons, the guard policy, the debt list and the one next step, in
  * the order a person would want to hear it.
  */
+/**
+ * The guard position, as the workspace actually configured it.
+ *
+ * `nykst_begin` used to return the literal `riskScore: 60`, never consulting
+ * `team_workspace_policies`. A workspace whose owner had raised the ceiling to 90
+ * was still told 60, so an agent that trusted it was working from the wrong
+ * limit while believing it had the real one. The threshold is now read from the
+ * policy, and the protected-path count is measured against the policy's own list
+ * rather than inferred from consequence lessons.
+ */
+async function guardSummaryForWorkspace(
+  workspaceId: string,
+  analysis: RepoAnalysis | undefined,
+  lessons: Array<{ kind: string }>,
+) {
+  let policy: WorkspacePolicy | null = null;
+  try {
+    policy = await loadWorkspacePolicy(workspaceId);
+  } catch {
+    policy = null;
+  }
+
+  const policyPaths = policy?.protectedPaths ?? [];
+  const matched = analysis
+    ? analysis.files.filter((file) => isProtected(policy ?? DEFAULT_POLICY, file.path)).length
+    : 0;
+
+  return {
+    riskScore: policy?.maxRiskScore ?? DEFAULT_POLICY.maxRiskScore,
+    riskScoreSource: policy ? "workspace policy" : "default (no policy set)",
+    requireReviewForHighBlast: policy?.requireReviewForHighBlast ?? DEFAULT_POLICY.requireReviewForHighBlast,
+    protectedPaths: policyPaths.length,
+    protectedPathsMatched: matched,
+    learnedFromOutcomes: lessons.length,
+    blindSpots: lessons.filter((lesson) => lesson.kind === "blind-spot").length,
+  };
+}
+
 async function bootstrap(identity: TeamIdentity, args: Record<string, unknown>) {
   const userId = identity.id;
   const repository = str(args["repository"]) || "";
@@ -925,12 +965,7 @@ async function bootstrap(identity: TeamIdentity, args: Record<string, unknown>) 
       : null,
     services,
     resources,
-    guard: {
-      riskScore: 60,
-      learnedFromOutcomes: lessons.length,
-      protectedPaths: lessons.filter((lesson) => lesson.kind === "protected-path").length,
-      blindSpots: lessons.filter((lesson) => lesson.kind === "blind-spot").length,
-    },
+    guard: await guardSummaryForWorkspace(workspaceId, analysis, lessons),
     lessons,
     debt: openOutcome,
     next: analysis

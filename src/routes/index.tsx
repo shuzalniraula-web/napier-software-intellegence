@@ -163,6 +163,21 @@ const LandingContent = () => {
     ],
     ["/value", "Value that Nykst gives", "What becomes easier, safer, and more explainable."],
     ["/lessons", "Insights", "What software organizations learn from their systems."],
+    // These pages were fully built and reading real stored data, but nothing in
+    // the app linked to any of them: a visitor could not reach /loop, /safer or
+    // /intelligence from any navigation, so three finished features were
+    // invisible. They are listed here, where the rest of the reading lives.
+    [
+      "/loop",
+      "The loop",
+      "What Nykst predicted, what happened, and what it is still waiting on.",
+    ],
+    ["/safer", "Getting safer over time", "The break-rate trend, measured against CI."],
+    [
+      "/intelligence",
+      "Repository intelligence",
+      "Structure, dependencies and services read from your own code.",
+    ],
   ] as const;
 
   const connect = async () => {

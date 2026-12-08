@@ -326,20 +326,12 @@ function IntelligencePage() {
   const [loading, setLoading] = useState(true);
 
   const loadLatest = useCallback(async (repository?: string | null) => {
-    const loadSelf = async () => {
-      const response = await fetch("/api/analysis/self", { cache: "no-store" });
-      if (!response.ok) return false;
-      const data = (await response.json()) as {
-        repository?: string;
-        snapshotPayload?: RepositorySnapshot;
-      };
-      if (!data.snapshotPayload) return false;
-      setSnapshot(data.snapshotPayload);
-      setActiveRepo(data.repository ?? data.snapshotPayload.repository?.full_name ?? null);
-      return true;
-    };
+    // This used to call `/api/analysis/self` first. That route does not exist —
+    // no `api.analysis.*` file, absent from the generated route tree — so every
+    // request 404'd and the failure was swallowed at `if (!response.ok) return
+    // false`. The fallback below is the path that ever worked, so it is now the
+    // only path: no round trip is spent on an endpoint that cannot answer.
     try {
-      if (!repository && (await loadSelf())) return;
       const query = repository ? `?repo=${encodeURIComponent(repository)}` : "";
       const response = await fetch(`/api/integrations/github/latest${query}`, {
         cache: "no-store",
@@ -356,10 +348,8 @@ function IntelligencePage() {
               data.ingestion.payload.repository?.full_name ??
               null,
           );
-          return;
         }
       }
-      await loadSelf();
     } finally {
       setLoading(false);
     }

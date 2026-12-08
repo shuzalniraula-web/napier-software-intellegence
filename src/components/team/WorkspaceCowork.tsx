@@ -360,7 +360,7 @@ export function WorkspaceCowork({
                 Select every workspace repository (up to 100) for a company-wide reading.
               </p>
             </div>
-            <span className="text-xs text-muted-foreground">{selectedRepos.size} / 100</span>
+            <span className="text-xs text-muted-foreground">{selectedRepos.size} / 1000</span>
           </div>
           {repositories.length ? (
             <div className="mt-3 grid max-h-52 gap-1 overflow-y-auto sm:grid-cols-2">
