@@ -152,7 +152,7 @@ const ARTIFACT_TOOL = {
   name: "nykst_latest_artifact",
   title: "Latest guarded artifact",
   description:
-    "Returns the most recent reviewed or review-required artifact from this user's Nykst workspace, with its guard verdict, score, owner and the CI-authoritative limit. Use it before acting on a change so the agent works from the same evidence as the team.",
+    "Returns the most recent reviewed or review-required artifacts from this user's Nykst workspace — up to five, newest first — each with its guard verdict, score, owner and the CI-authoritative limit. Use them before acting on a change so the agent works from the same evidence as the team.",
   inputSchema: {
     type: "object",
     properties: { workspaceId: { type: "string" } },

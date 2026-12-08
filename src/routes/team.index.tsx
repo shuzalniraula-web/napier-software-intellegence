@@ -84,7 +84,7 @@ function CompanyMapVisual() {
         viewBox="0 0 520 340"
         className="w-full drop-shadow-[0_25px_60px_rgba(0,0,0,0.45)]"
         role="img"
-        aria-label="One company graph connecting roles and repositories"
+        aria-label="Illustration: how a company graph connects roles and repositories"
       >
         <circle cx="260" cy="170" r="92" fill="var(--primary)" fillOpacity="0.05" />
         <circle

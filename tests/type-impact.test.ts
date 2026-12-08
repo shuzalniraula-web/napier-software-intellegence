@@ -1,4 +1,10 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test as bunTest } from "bun:test";
+
+// Every test in this file runs the TypeScript compiler, which takes 5–7s on a
+// cold or loaded machine. bun's default 5s budget made correct tests fail. One
+// wrapper raises the budget for all of them, so a slow machine does not turn a
+// passing feature into a red suite. It does not make any assertion weaker.
+const test = (name: string, fn: () => Promise<void> | void) => bunTest(name, fn, 30_000);
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTypeLibs, typeImpactOf } from "../src/lib/type-impact";
@@ -60,7 +66,6 @@ describe("type-checker-grade breakage", () => {
       expect(error?.message.toLowerCase()).toMatch(/expected|argument/);
       expect(report.completed).toBe(true);
     },
-    30_000,
   );
 
   test("an unchanged change produces no introduced errors", async () => {
