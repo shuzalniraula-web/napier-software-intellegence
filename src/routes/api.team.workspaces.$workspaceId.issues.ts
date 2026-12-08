@@ -498,29 +498,47 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/issues")
           if (error) throw new Error("Could not load workspace GitHub issues.");
           const snapshotIssues = (data ?? []) as IssueRow[];
 
-          // Live fallback only for the first page: an empty snapshot list is
-          // usually a sync that predates issue capture, not a quiet repo.
-          if (snapshotIssues.length === 0 && offset === 0) {
-            const token = githubToken(request);
-            if (token) {
-              const live = await liveIssueFeed(token, params.workspaceId);
-              if (live.issues.length > 0)
-                return json({
-                  issues: live.issues,
-                  nextOffset: 0,
-                  hasMore: false,
-                  source: "github-live",
-                  repositoriesSearched: live.repositories,
-                });
-              if (live.repositories.length === 0)
-                return json({
-                  issues: [],
-                  nextOffset: 0,
-                  hasMore: false,
-                  source: "no-linked-repositories",
-                  hint: "Connect a repository to this workspace, then sync it.",
-                });
+          // A stored snapshot is a point in time, not a live issue feed. This used
+          // to fetch from GitHub only when the snapshot list was EMPTY — so a
+          // workspace with one old issue from three months ago was stuck with
+          // that single row forever, no matter how many issues existed now.
+          // With a connected session, always read live on the first page and
+          // merge it with the stored rows, newest first, one row per issue.
+          const token = githubToken(request);
+          if (offset === 0 && token) {
+            const live = await liveIssueFeed(token, params.workspaceId);
+            const merged = new Map<string, IssueRow>();
+            for (const row of live.issues)
+              merged.set(`${row.repository_full_name}#${row.issue_number}`, row);
+            for (const row of snapshotIssues) {
+              const key = `${row.repository_full_name}#${row.issue_number}`;
+              const existing = merged.get(key);
+              // Live GitHub data wins a tie. A snapshot only replaces it when
+              // that snapshot is genuinely newer.
+              if (!existing) merged.set(key, row);
+              else if (existing.issue_updated_at < row.issue_updated_at) merged.set(key, row);
             }
+            const issues = [...merged.values()].sort(
+              (a, b) => b.issue_updated_at.localeCompare(a.issue_updated_at),
+            );
+            if (issues.length > 0)
+              return json({
+                issues,
+                nextOffset: snapshotIssues.length,
+                hasMore: snapshotIssues.length === PAGE_SIZE,
+                source: live.issues.length ? "github-live+merged" : "github-snapshots",
+                repositoriesSearched: live.repositories,
+                liveCount: live.issues.length,
+                storedCount: snapshotIssues.length,
+              });
+            if (live.repositories.length === 0)
+              return json({
+                issues: [],
+                nextOffset: 0,
+                hasMore: false,
+                source: "no-linked-repositories",
+                hint: "Connect a repository to this workspace, then sync it.",
+              });
           }
 
           return json({
@@ -528,6 +546,12 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/issues")
             nextOffset: offset + snapshotIssues.length,
             hasMore: snapshotIssues.length === PAGE_SIZE,
             source: "github-snapshots",
+            ...(token
+              ? {}
+              : {
+                  hint:
+                    "Connect GitHub in this workspace to read live issues in addition to stored snapshots.",
+                }),
           });
         } catch (error) {
           return apiError(error);
