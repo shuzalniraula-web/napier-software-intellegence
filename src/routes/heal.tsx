@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ShieldCheck } from "lucide-react";
 import { SelfHealPanel } from "@/components/heal/SelfHealPanel";
 import { SelfFailurePatterns } from "@/components/heal/SelfFailurePatterns";
+import { SelfErrors } from "@/components/heal/SelfErrors";
 
 /**
  * Heal my system — Nykst fixing its own kind, from inside Nykst.
@@ -58,6 +59,7 @@ function HealPage() {
         </p>
 
         <div className="mt-8 space-y-5">
+          <SelfErrors />
           <SelfFailurePatterns />
           <SelfHealPanel />
         </div>
