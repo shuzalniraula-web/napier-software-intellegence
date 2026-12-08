@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
 import { childKindLabel, childrenOf, kindLabel, type GraphNode } from "@/lib/graph-data";
@@ -510,6 +510,43 @@ export function MentorPanel({
     return map;
   }, [issues, node, repositorySnapshot, teamSnapshots]);
   const [openDepth, setOpenDepth] = useState<string | null>(issues[0]?.id ?? null);
+
+  // Connecting GitHub must visibly change this panel. The snapshot's issues
+  // can be stale or absent, so with a connected repository we read GitHub
+  // directly — no workspace membership needed — and prefer those rows.
+  const [liveIssues, setLiveIssues] = useState<typeof issues>([]);
+  useEffect(() => {
+    const repo = repositorySnapshot?.repository?.full_name ?? "";
+    if (!repo) {
+      setLiveIssues([]);
+      return;
+    }
+    let alive = true;
+    setLiveIssues([]);
+    fetch(`/api/self/issues-live?repo=${encodeURIComponent(repo)}`)
+      .then(async (response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (!alive || !data?.success || !Array.isArray(data.issues)) return;
+        setLiveIssues(
+          data.issues.map((item: Record<string, unknown>) => ({
+            id: String(item["id"] ?? ""),
+            title: String(item["title"] ?? ""),
+            area: String(item["area"] ?? ""),
+            severity: String(item["severity"] ?? ""),
+            owner: String(item["owner"] ?? ""),
+            url: String(item["url"] ?? ""),
+            evidence: String(item["evidence"] ?? ""),
+            likelyFiles: [],
+          })),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [repositorySnapshot?.repository?.full_name]);
+
+  const panelIssues = liveIssues.length ? liveIssues : issues;
   const [focusedIssue, setFocusedIssue] = useState<string | null>(null);
 
   const trackers = useMemo(
@@ -633,9 +670,9 @@ export function MentorPanel({
                       {/* Simple list. The full detail is on the next page —
                           nothing heavy is dumped into this card. */}
                       {t.id === "problems" &&
-                          (issues.length > 0 || DEMO_ISSUES.length > 0) && (
+                          (panelIssues.length > 0 || DEMO_ISSUES.length > 0) && (
                         <div className="mt-3 space-y-1">
-                          {(issues.length ? issues : DEMO_ISSUES).slice(0, 6).map((issue) => {
+                          {(panelIssues.length ? panelIssues : DEMO_ISSUES).slice(0, 6).map((issue) => {
                             const number =
                               issue.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ??
                               issue.id.match(/(\d+)/)?.[1] ??
@@ -701,8 +738,8 @@ export function MentorPanel({
                               </div>
                             );
                           })}
-                          {issues.length > 6 && (
-                            <p className="text-muted-foreground text-[10px]">+{issues.length - 6} more in the team Issues tab</p>
+                          {panelIssues.length > 6 && (
+                            <p className="text-muted-foreground text-[10px]">+{panelIssues.length - 6} more in the team Issues tab</p>
                           )}
                         </div>
                       )}
