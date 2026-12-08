@@ -598,91 +598,41 @@ export function MentorPanel({
                       {/* The first card people look at carries the full depth,
                           not just a headline. The Fix queue below repeats the
                           same block from the same computed data. */}
-                      {t.id === "problems" && issues.length > 0 && (() => {
-                        const openIssues = issues.filter((i) => !resolvedIds.includes(i.id));
-                        const current = openIssues.find((i) => i.id === focusedIssue) ?? openIssues[0] ?? issues[0]!;
-                        const depth = depths.get(current.id);
-                        if (!depth) return null;
-                        const solved = resolvedIds.includes(current.id);
-                        const known = knownRemedy(current);
-                        const canAct = solved ? false : known ? role.can.approveAutoFix : role.can.resolveIssues;
-                        return (
-                          <div className="mt-3">
-                            {openIssues.length > 1 && (
-                              <div className="mb-2 flex flex-wrap gap-1">
-                                {openIssues.map((i) => (
-                                  <button
-                                    key={i.id}
-                                    type="button"
-                                    onClick={() => setFocusedIssue(i.id)}
-                                    className={cn(
-                                      "rounded-full border px-2 py-0.5 text-[10px] transition-colors",
-                                      i.id === current.id
-                                        ? "border-primary/50 bg-primary/10 text-primary"
-                                        : "border-border bg-surface text-muted-foreground hover:text-foreground",
-                                    )}
-                                  >
-                                    {i.title.length > 42 ? `${i.title.slice(0, 41)}…` : i.title}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                            <p className="mb-1 text-[11px] font-medium">{current.title}</p>
-                            <IssueDepthBlock
-                              issue={current}
-                              depth={depth}
-                              expanded={openDepth === current.id}
-                              onToggle={() => setOpenDepth(openDepth === current.id ? null : current.id)}
-                              onOpenDeep={() => openDeepDive(current)}
-                              action={
-                                solved ? (
-                                  <span className="text-muted-foreground text-[11px]">
-                                    Resolved · pattern stored{known ? ` (${known.appliedCount}×)` : ""}
-                                  </span>
-                                ) : canAct ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => resolve(current, node)}
-                                    className="border-border bg-surface-2 hover:bg-secondary rounded-md border px-2.5 py-1 text-[11px]"
-                                  >
-                                    {known ? "Approve known fix" : "Mark solved"}
-                                  </button>
-                                ) : (
-                                  <span className="text-muted-foreground text-[11px]">
-                                    Needs {known ? "approver" : "an engineer"} — outside your role
-                                  </span>
-                                )
-                              }
-                            />
-                            <div className="mt-1.5 flex flex-wrap items-center gap-3">
-                              {current.url && (
-                                <a
-                                  href={current.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="text-muted-foreground hover:text-primary inline-flex items-center gap-1 text-[10px]"
-                                >
-                                  On GitHub <ExternalLink className="size-3" />
-                                </a>
-                              )}
-                              {teamWorkspaceId && deepRepository && (() => {
-                                const n = (current.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ?? (current.id.match(/^\d+$/) ? current.id : ""));
-                                if (!n) return null;
-                                return (
+                      {/* Simple list. The full detail is on the next page —
+                          nothing heavy is dumped into this card. */}
+                      {t.id === "problems" && issues.length > 0 && (
+                        <div className="mt-3 space-y-1">
+                          {issues.slice(0, 6).map((issue) => {
+                            const number =
+                              issue.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ??
+                              (/^\d+$/.test(issue.id) ? issue.id : "");
+                            return (
+                              <div key={issue.id} className="flex items-center gap-2">
+                                <span
+                                  className="mt-0.5 size-1.5 shrink-0 rounded-full"
+                                  style={{ background: sevTone[issue.severity] ?? "var(--primary)" }}
+                                />
+                                {teamWorkspaceId && deepRepository && number ? (
                                   <Link
                                     to="/issues/$workspaceId/$number"
-                                    params={{ workspaceId: teamWorkspaceId, number: n }}
+                                    params={{ workspaceId: teamWorkspaceId, number }}
                                     search={{ repo: deepRepository }}
-                                    className="text-primary inline-flex items-center gap-1 text-[10px] hover:underline"
+                                    className="min-w-0 flex-1 truncate text-left text-[11px] hover:text-primary hover:underline"
                                   >
-                                    Open full issue workspace <ArrowRight className="size-3" />
+                                    {issue.title}
                                   </Link>
-                                );
-                              })()}
-                            </div>
-                          </div>
-                        );
-                      })()}
+                                ) : (
+                                  <span className="min-w-0 flex-1 truncate text-[11px]">{issue.title}</span>
+                                )}
+                              </div>
+                            );
+                          })}
+                          {issues.length > 6 && (
+                            <p className="text-muted-foreground text-[10px]">+{issues.length - 6} more in the team Issues tab</p>
+                          )}
+                        </div>
+                      )}
+                      
                       <EvidenceStrip items={t.evidence} onOpen={onOpen} />
                     </div>
                   )}
