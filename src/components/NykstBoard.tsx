@@ -110,6 +110,14 @@ export const FEATURES: Feature[] = [
     to: "/mcp",
     keywords: "mcp claude cursor codex opencode agent connect",
   },
+  {
+    id: "heal",
+    title: "Heal my system",
+    detail: "Find bugs in your own repository and fix them from remembered evidence.",
+    icon: ShieldCheck,
+    to: "/heal",
+    keywords: "self heal fix bugs errors repository generate solution llm",
+  },
 ];
 
 /** Tracks navigation history for the "back" button. */

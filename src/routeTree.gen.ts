@@ -15,6 +15,7 @@ import { Route as AdvantagesRouteImport } from './routes/advantages'
 import { Route as CompanionRouteImport } from './routes/companion'
 import { Route as CompanyRouteImport } from './routes/company'
 import { Route as GraphRouteImport } from './routes/graph'
+import { Route as HealRouteImport } from './routes/heal'
 import { Route as ImpactRouteImport } from './routes/impact'
 import { Route as IntelligenceRouteImport } from './routes/intelligence'
 import { Route as LessonsRouteImport } from './routes/lessons'
@@ -161,6 +162,11 @@ const CompanyRoute = CompanyRouteImport.update({
 const GraphRoute = GraphRouteImport.update({
   id: '/graph',
   path: '/graph',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HealRoute = HealRouteImport.update({
+  id: '/heal',
+  path: '/heal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImpactRoute = ImpactRouteImport.update({
@@ -815,6 +821,7 @@ export interface FileRoutesByFullPath {
   '/companion': typeof CompanionRoute
   '/company': typeof CompanyRouteWithChildren
   '/graph': typeof GraphRoute
+  '/heal': typeof HealRoute
   '/impact': typeof ImpactRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
@@ -940,6 +947,7 @@ export interface FileRoutesByTo {
   '/companion': typeof CompanionRoute
   '/company': typeof CompanyRouteWithChildren
   '/graph': typeof GraphRoute
+  '/heal': typeof HealRoute
   '/impact': typeof ImpactRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
@@ -1065,6 +1073,7 @@ export interface FileRoutesById {
   '/companion': typeof CompanionRoute
   '/company': typeof CompanyRouteWithChildren
   '/graph': typeof GraphRoute
+  '/heal': typeof HealRoute
   '/impact': typeof ImpactRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
@@ -1192,6 +1201,7 @@ export interface FileRouteTypes {
     | '/companion'
     | '/company'
     | '/graph'
+    | '/heal'
     | '/impact'
     | '/intelligence'
     | '/lessons'
@@ -1317,6 +1327,7 @@ export interface FileRouteTypes {
     | '/companion'
     | '/company'
     | '/graph'
+    | '/heal'
     | '/impact'
     | '/intelligence'
     | '/lessons'
@@ -1441,6 +1452,7 @@ export interface FileRouteTypes {
     | '/companion'
     | '/company'
     | '/graph'
+    | '/heal'
     | '/impact'
     | '/intelligence'
     | '/lessons'
@@ -1567,6 +1579,7 @@ export interface RootRouteChildren {
   CompanionRoute: typeof CompanionRoute
   CompanyRoute: typeof CompanyRouteWithChildren
   GraphRoute: typeof GraphRoute
+  HealRoute: typeof HealRoute
   ImpactRoute: typeof ImpactRoute
   IntelligenceRoute: typeof IntelligenceRoute
   LessonsRoute: typeof LessonsRoute
@@ -1692,6 +1705,13 @@ declare module '@tanstack/react-router' {
       path: '/graph'
       fullPath: '/graph'
       preLoaderRoute: typeof GraphRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/heal': {
+      id: '/heal'
+      path: '/heal'
+      fullPath: '/heal'
+      preLoaderRoute: typeof HealRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/impact': {
@@ -2718,6 +2738,7 @@ const rootRouteChildren: RootRouteChildren = {
   CompanionRoute: CompanionRoute,
   CompanyRoute: CompanyRouteWithChildren,
   GraphRoute: GraphRoute,
+  HealRoute: HealRoute,
   ImpactRoute: ImpactRoute,
   IntelligenceRoute: IntelligenceRoute,
   LessonsRoute: LessonsRoute,
