@@ -27,8 +27,12 @@ import type { HealFile } from "./orchestrator";
  * Error. Collapsing that into a generic message would replace an actionable
  * "Connect GitHub first." with "something went wrong", so it is unwrapped into a
  * real Error carrying the reason the API actually produced.
+ *
+ * Exported because every route that reaches GitHub hits this: the guard, the
+ * self-heal walk and self-analysis all need the same conversion, and each one
+ * rediscovering it is how three different generic messages end up in production.
  */
-async function asError(cause: unknown): Promise<Error> {
+export async function asError(cause: unknown): Promise<Error> {
   if (cause instanceof Response) {
     try {
       const payload = (await cause.json()) as { error?: string };

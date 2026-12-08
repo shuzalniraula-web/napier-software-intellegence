@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { analyzeRepository, type AnalyzeInput } from "@/lib/analysis/engine.server";
-import { readRepositorySources } from "@/lib/self-heal/repository";
+import { asError, readRepositorySources } from "@/lib/self-heal/repository";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import { githubFetch, requireGithubToken } from "@/lib/integrations/github";
 
@@ -151,9 +151,12 @@ export const Route = createFileRoute("/api/self/analyze")({
             },
             { status: 200, headers: { "cache-control": "no-store" } },
           );
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "Self-analysis failed.";
-          const notConnected = /Connect GitHub first/i.test(message);
+        } catch (cause) {
+          // Nykst's GitHub helpers throw a Response for "not connected"; without
+          // unwrapping it every failure here reads as "self-analysis failed".
+          const error = await asError(cause);
+          const message = error.message;
+          const notConnected = /connect github first/i.test(message);
           return Response.json(
             {
               success: false,
