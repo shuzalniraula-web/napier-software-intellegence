@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
+  ArrowRight,
   Building2,
   CircleAlert,
   ExternalLink,
@@ -363,6 +365,19 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
                   </a>
                 )}
               </h2>
+              {/* The full issue workspace is the same team-scoped data in a
+                  two-column view: code on the left, dependencies, impact, root
+                  cause and the context-rich fix on the right. It matters that
+                  it is reachable from the team, where the cross-repository
+                  consequence memory actually lives. */}
+              <Link
+                to="/issues/$workspaceId/$number"
+                params={{ workspaceId, number: detail.issue.number }}
+                search={{ repo: detail.issue.repositoryFullName }}
+                className="text-primary inline-flex items-center gap-1 text-[11px] hover:underline"
+              >
+                Open full issue workspace <ArrowRight className="size-3" />
+              </Link>
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${
