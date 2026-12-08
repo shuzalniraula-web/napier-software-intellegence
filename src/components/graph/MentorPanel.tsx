@@ -174,10 +174,11 @@ function trackersFor(
       title: "Open issues",
       count: `${open.length}`,
       tone: open.length ? "var(--primary)" : "var(--node-file)",
-      headline: open.length
-        ? `${open[0]!.title} · ${open[0]!.area}`
-        : "Nothing open in this area.",
-      detail: open.slice(0, 4).map((i) => `${i.title} · ${i.area}`),
+      // The card used to repeat the first issue in the headline, again in
+      // the detail list, and again in the clickable list below — three
+      // copies of one row. Only the clickable list renders it now.
+      headline: open.length ? `${open.length} open issue(s)` : "Nothing open in this area.",
+      detail: [],
       evidence: [...nodeEv, ...fileEv.slice(0, 2)],
     },
         {

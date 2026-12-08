@@ -889,13 +889,14 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
                       {issue.is_pull_request ? "Pull request" : "Issue"} #{issue.issue_number}
                     </p>
                     <h3 className="mt-1 text-sm font-medium leading-snug">
-                      <button
-                        type="button"
-                        onClick={() => void openIssue(issue)}
+                      <Link
+                        to="/issues/$workspaceId/$number"
+                        params={{ workspaceId, number: issue.issue_number }}
+                        search={{ repo: issue.repository_full_name }}
                         className="text-left hover:text-primary hover:underline"
                       >
                         {issue.title}
-                      </button>
+                      </Link>
                     </h3>
                     <p className="text-muted-foreground mt-1 text-[11px]">{context}</p>
                   </div>
