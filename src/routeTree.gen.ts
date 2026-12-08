@@ -73,6 +73,7 @@ import { Route as ApiSubscriptionAdminRouteImport } from './routes/api.subscript
 import { Route as ApiTeamContextForRepoRouteImport } from './routes/api.team.context-for-repo'
 import { Route as ApiTeamWorkspacesRouteImport } from './routes/api.team.workspaces'
 import { Route as ApiWebhooksGithubRouteImport } from './routes/api.webhooks.github'
+import { Route as IssuesWorkspaceIdNumberRouteImport } from './routes/issues.$workspaceId.$number'
 import { Route as ApiIntegrationsGithubAllRepositoriesRouteImport } from './routes/api.integrations.github.all-repositories'
 import { Route as ApiIntegrationsGithubArchiveRouteImport } from './routes/api.integrations.github.archive'
 import { Route as ApiIntegrationsGithubCallbackRouteImport } from './routes/api.integrations.github.callback'
@@ -454,6 +455,11 @@ const ApiTeamWorkspacesRoute = ApiTeamWorkspacesRouteImport.update({
 const ApiWebhooksGithubRoute = ApiWebhooksGithubRouteImport.update({
   id: '/api/webhooks/github',
   path: '/api/webhooks/github',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IssuesWorkspaceIdNumberRoute = IssuesWorkspaceIdNumberRouteImport.update({
+  id: '/issues/$workspaceId/$number',
+  path: '/issues/$workspaceId/$number',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiIntegrationsGithubAllRepositoriesRoute =
@@ -879,6 +885,7 @@ export interface FileRoutesByFullPath {
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
+  '/issues/$workspaceId/$number': typeof IssuesWorkspaceIdNumberRoute
   '/api/integrations/github/all-repositories': typeof ApiIntegrationsGithubAllRepositoriesRoute
   '/api/integrations/github/archive': typeof ApiIntegrationsGithubArchiveRoute
   '/api/integrations/github/callback': typeof ApiIntegrationsGithubCallbackRoute
@@ -1004,6 +1011,7 @@ export interface FileRoutesByTo {
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
+  '/issues/$workspaceId/$number': typeof IssuesWorkspaceIdNumberRoute
   '/api/integrations/github/all-repositories': typeof ApiIntegrationsGithubAllRepositoriesRoute
   '/api/integrations/github/archive': typeof ApiIntegrationsGithubArchiveRoute
   '/api/integrations/github/callback': typeof ApiIntegrationsGithubCallbackRoute
@@ -1131,6 +1139,7 @@ export interface FileRoutesById {
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
+  '/issues/$workspaceId/$number': typeof IssuesWorkspaceIdNumberRoute
   '/api/integrations/github/all-repositories': typeof ApiIntegrationsGithubAllRepositoriesRoute
   '/api/integrations/github/archive': typeof ApiIntegrationsGithubArchiveRoute
   '/api/integrations/github/callback': typeof ApiIntegrationsGithubCallbackRoute
@@ -1259,6 +1268,7 @@ export interface FileRouteTypes {
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/webhooks/github'
+    | '/issues/$workspaceId/$number'
     | '/api/integrations/github/all-repositories'
     | '/api/integrations/github/archive'
     | '/api/integrations/github/callback'
@@ -1384,6 +1394,7 @@ export interface FileRouteTypes {
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/webhooks/github'
+    | '/issues/$workspaceId/$number'
     | '/api/integrations/github/all-repositories'
     | '/api/integrations/github/archive'
     | '/api/integrations/github/callback'
@@ -1510,6 +1521,7 @@ export interface FileRouteTypes {
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/webhooks/github'
+    | '/issues/$workspaceId/$number'
     | '/api/integrations/github/all-repositories'
     | '/api/integrations/github/archive'
     | '/api/integrations/github/callback'
@@ -1632,6 +1644,7 @@ export interface RootRouteChildren {
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
   ApiTeamWorkspacesRoute: typeof ApiTeamWorkspacesRouteWithChildren
   ApiWebhooksGithubRoute: typeof ApiWebhooksGithubRoute
+  IssuesWorkspaceIdNumberRoute: typeof IssuesWorkspaceIdNumberRoute
   ApiIntegrationsGithubAllRepositoriesRoute: typeof ApiIntegrationsGithubAllRepositoriesRoute
   ApiIntegrationsGithubArchiveRoute: typeof ApiIntegrationsGithubArchiveRoute
   ApiIntegrationsGithubCallbackRoute: typeof ApiIntegrationsGithubCallbackRoute
@@ -2111,6 +2124,13 @@ declare module '@tanstack/react-router' {
       path: '/api/webhooks/github'
       fullPath: '/api/webhooks/github'
       preLoaderRoute: typeof ApiWebhooksGithubRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/issues/$workspaceId/$number': {
+      id: '/issues/$workspaceId/$number'
+      path: '/issues/$workspaceId/$number'
+      fullPath: '/issues/$workspaceId/$number'
+      preLoaderRoute: typeof IssuesWorkspaceIdNumberRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/integrations/github/all-repositories': {
@@ -2791,6 +2811,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,
   ApiTeamWorkspacesRoute: ApiTeamWorkspacesRouteWithChildren,
   ApiWebhooksGithubRoute: ApiWebhooksGithubRoute,
+  IssuesWorkspaceIdNumberRoute: IssuesWorkspaceIdNumberRoute,
   ApiIntegrationsGithubAllRepositoriesRoute:
     ApiIntegrationsGithubAllRepositoriesRoute,
   ApiIntegrationsGithubArchiveRoute: ApiIntegrationsGithubArchiveRoute,

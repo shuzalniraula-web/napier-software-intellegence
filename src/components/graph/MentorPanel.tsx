@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
 import { childKindLabel, childrenOf, kindLabel, type GraphNode } from "@/lib/graph-data";
 import type { RoleDef } from "@/lib/access";
 import { knownRemedy, useRemediation, type IssueLike } from "@/lib/remediation";
@@ -653,16 +654,32 @@ export function MentorPanel({
                                 )
                               }
                             />
-                            {current.url && (
-                              <a
-                                href={current.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-muted-foreground hover:text-primary mt-1.5 inline-flex items-center gap-1 text-[10px]"
-                              >
-                                Open on GitHub <ExternalLink className="size-3" />
-                              </a>
-                            )}
+                            <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                              {current.url && (
+                                <a
+                                  href={current.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-muted-foreground hover:text-primary inline-flex items-center gap-1 text-[10px]"
+                                >
+                                  On GitHub <ExternalLink className="size-3" />
+                                </a>
+                              )}
+                              {teamWorkspaceId && deepRepository && (() => {
+                                const n = (current.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ?? (current.id.match(/^\d+$/) ? current.id : ""));
+                                if (!n) return null;
+                                return (
+                                  <Link
+                                    to="/issues/$workspaceId/$number"
+                                    params={{ workspaceId: teamWorkspaceId, number: n }}
+                                    search={{ repo: deepRepository }}
+                                    className="text-primary inline-flex items-center gap-1 text-[10px] hover:underline"
+                                  >
+                                    Open full issue workspace <ArrowRight className="size-3" />
+                                  </Link>
+                                );
+                              })()}
+                            </div>
                           </div>
                         );
                       })()}
