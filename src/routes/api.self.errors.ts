@@ -49,7 +49,7 @@ function str(value: unknown, fallback = "") {
 
 function pathsOf(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return [...new Set(value.filter((item): item is string => typeof item === "string" && item.trim()))].slice(0, 12);
+  return [...new Set(value.filter((item): item is string => typeof item === "string" && item.trim().length > 0))].slice(0, 12);
 }
 
 function isBreak(props: Record<string, unknown>) {
@@ -183,7 +183,7 @@ export const Route = createFileRoute("/api/self/errors")({
                 .filter((path) => owner && repo)
                 .map((path) => ({
                   path,
-                  url: `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/blob/main/${path.split("/").map(encodeURIComponent).join("/")}`,
+                  url: `https://github.com/${encodeURIComponent(owner ?? "")}/${encodeURIComponent(repo ?? "")}/blob/main/${path.split("/").map(encodeURIComponent).join("/")}`,
                 })),
             };
           });
