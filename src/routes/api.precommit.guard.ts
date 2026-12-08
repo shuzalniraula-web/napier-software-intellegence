@@ -84,45 +84,76 @@ type IngestRow = {
 };
 
 /**
- * The most recent analysis for any repository, plus the other repositories of a
- * workspace so cross-repo importers are part of the verdict.
+ * The analysis to check against, plus the other ingested repositories so
+ * cross-repo importers are part of the verdict.
  *
- * Nothing here invents a repository: when nothing is stored the caller is told,
- * and a guard with no map does not claim to have checked anything.
+ * A git hook has no Nykst session, so this cannot resolve "your" analysis the
+ * way a signed-in request does. It therefore checks the repository named in the
+ * request — `git remote get-url origin` is a normal thing for a hook to know —
+ * and refuses to guess when it is not given one. Falling back to whatever
+ * ingestion happened to be latest would check one team's change against
+ * another team's map and report a confident answer about the wrong repository.
  */
-async function loadAnalysis(): Promise<{
+async function loadAnalysis(repository: string): Promise<{
   repository: string;
   analysis: RepoAnalysis;
   history?: RepoHistory;
   teamRepos: TeamRepo[];
 } | null> {
-  try {
-    const { data, error } = await (
-      supabaseAdmin as unknown as {
-        from(name: string): {
-          select(columns: string): {
-            eq(column: string, value: string): {
-              order(
-                column: string,
-                options: { ascending: boolean },
-              ): { limit(count: number): Promise<{ data: IngestRow[] | null; error: unknown }> };
+  const table = (
+    supabaseAdmin as unknown as {
+      from(name: string): {
+        select(columns: string): {
+          eq(column: string, value: string): {
+            order(
+              column: string,
+              options: { ascending: boolean },
+            ): {
+              limit(count: number): Promise<{ data: IngestRow[] | null; error: unknown }>;
             };
           };
         };
-      }
-    )
-      .from("repository_ingestions")
-      .select("repository_full_name, payload")
-      .eq("provider", "github")
-      .order("created_at", { ascending: false })
-      .limit(20);
-    if (error) return null;
+      };
+    }
+  ).from("repository_ingestions");
 
-    const withAnalysis = (data ?? []).filter((row) => row.payload?.analysis?.files);
+  try {
+    let rows: IngestRow[];
+    if (repository) {
+      const { data, error } = await table
+        .select("repository_full_name, payload")
+        .eq("provider", "github")
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (error) return null;
+      // Filtered in code rather than by a second `eq`: Supabase's fluent surface
+      // types this chain one level deep, and the repository filter is one line.
+      rows = (data ?? []).filter((row) => row.repository_full_name === repository).slice(0, 1);
+    } else {
+      const { data, error } = await table
+        .select("repository_full_name, payload")
+        .eq("provider", "github")
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (error) return null;
+      rows = data ?? [];
+    }
+
+    const withAnalysis = rows.filter((row) => row.payload?.analysis?.files);
     if (!withAnalysis.length) return null;
+
+    // Without a named repository the guard only proceeds when every stored
+    // analysis is the same repository; otherwise it would be guessing whose
+    // map it is using.
+    if (!repository) {
+      const names = new Set(withAnalysis.map((row) => row.repository_full_name));
+      if (names.size > 1) return null;
+    }
+
     const head = withAnalysis[0]!;
     const teamRepos: TeamRepo[] = withAnalysis
       .slice(1)
+      .filter((row) => row.repository_full_name !== head.repository_full_name)
       .map((row) => ({
         repository: row.repository_full_name,
         analysis: row.payload!.analysis!,
@@ -148,6 +179,7 @@ export const Route = createFileRoute("/api/precommit/guard")({
 
         try {
           const body = (await request.json()) as Record<string, unknown>;
+          const repository = typeof body["repository"] === "string" ? body["repository"].trim() : "";
           const { changes, unverifiable } = readChanges(body);
 
           if (!changes.length) {
@@ -169,7 +201,7 @@ export const Route = createFileRoute("/api/precommit/guard")({
             );
           }
 
-          const stored = await loadAnalysis();
+          const stored = await loadAnalysis(repository);
           if (!stored) {
             return Response.json(
               {
@@ -177,10 +209,12 @@ export const Route = createFileRoute("/api/precommit/guard")({
                 verdict: "no-analysis",
                 checkedFiles: 0,
                 unverifiable,
-                reason:
-                  "No repository analysis is stored yet, so Nykst has no import graph to check this change against. Map and analyze a repository first — until then this guard cannot say anything about your change.",
+                reason: repository
+                  ? `No analysis is stored for ${repository}, so Nykst has no import graph to check this change against. Analyze that repository first — until then this guard cannot say anything about your change.`
+                  : "No repository analysis is stored, or more than one repository has been analyzed and this request did not say which one. Either way Nykst has no single map to check against, so it is not approving your change.",
                 howToEnable: [
-                  "Map a repository from the dashboard so Nykst can build its compiler-backed map.",
+                  "Analyze the repository you are changing, so Nykst can build its compiler-backed map.",
+                  "Pass repository: \"owner/name\" in the request — a hook gets it from `git remote get-url origin`.",
                   "Then re-run the guard with the same contents.",
                 ],
               },
