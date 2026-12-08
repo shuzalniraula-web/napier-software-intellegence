@@ -22,6 +22,25 @@ import { githubFetch, requireGithubToken } from "@/lib/integrations/github";
 import { parseRepository } from "@/lib/consequence-pour.server";
 import type { HealFile } from "./orchestrator";
 
+/**
+ * Nykst's GitHub helpers signal "not connected" by throwing a Response, not an
+ * Error. Collapsing that into a generic message would replace an actionable
+ * "Connect GitHub first." with "something went wrong", so it is unwrapped into a
+ * real Error carrying the reason the API actually produced.
+ */
+async function asError(cause: unknown): Promise<Error> {
+  if (cause instanceof Response) {
+    try {
+      const payload = (await cause.json()) as { error?: string };
+      return new Error(payload.error || `GitHub access failed with status ${cause.status}.`);
+    } catch {
+      return new Error(`GitHub access failed with status ${cause.status}.`);
+    }
+  }
+  if (cause instanceof Error) return cause;
+  return new Error("The repository could not be read.");
+}
+
 /** Files one request will read. Bounded by the loop's own per-run ceiling. */
 export const DEFAULT_MAX_FILES = 40;
 
@@ -54,7 +73,14 @@ export async function readRepositorySources(
     throw new Error("Repository must be in owner/repo form, for example owner/repository.");
   }
   // An unauthenticated caller must be told to connect, not shown a token error.
-  const token = requireGithubToken(request);
+  // requireGithubToken throws a Response carrying that exact instruction, and it
+  // is unwrapped rather than replaced with a generic failure.
+  let token: string;
+  try {
+    token = requireGithubToken(request);
+  } catch (cause) {
+    throw await asError(cause);
+  }
   const { owner, repo } = parsed;
 
   const repository = await githubFetch<{ default_branch?: string }>(
