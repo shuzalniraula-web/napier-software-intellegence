@@ -229,7 +229,7 @@ export function PastErrorsTab({ repository }: { repository: string }) {
                     )}
                     {!error.fixed && (
                       <p className="border-t border-rose-500/20 px-3 py-1.5 text-[10px] text-rose-300">
-                        UNSOLVED — no remembered fix. Click to open the full impact detail and write one.
+                        UNSOLVED — no saved fix. Click to open the full impact detail and write one.
                       </p>
                     )}
                     {isOpen && (

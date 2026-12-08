@@ -152,7 +152,7 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
       </header>
 
       {/* WHERE IT LIVES — the one addition to the Impact template */}
-      <Card icon={LevelIcon} title="Where the issue is faced">
+      <Card icon={LevelIcon} title="Where it is">
         <p className="flex items-center gap-2">
           <span className="text-foreground rounded-full border border-border px-2 py-0.5 text-[10px] font-bold">
             {level}
@@ -179,7 +179,7 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
         )}
       </Card>
 
-      <Card icon={ShieldCheck} title="Why we faced this — the root cause">
+      <Card icon={ShieldCheck} title="Why it broke">
         {view.rootCause ? (
           <div className="space-y-2">
             <p className="text-sm font-medium text-foreground">{view.rootCause.title}</p>
@@ -194,7 +194,7 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
         )}
       </Card>
 
-      <Card icon={Clock} title="When and how it happened">
+      <Card icon={Clock} title="When it happened">
         {view.failures.length ? (
           <ol className="space-y-2">
             {view.failures.slice(0, 12).map((failure, index) => (
@@ -213,10 +213,10 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
         )}
       </Card>
 
-      <Card icon={ShieldAlert} title="Dependencies & the logic behind the impact">
+      <Card icon={ShieldAlert} title="What depends on it">
         <p className="text-[11px]">
           Changing this code reaches {view.dependentsCount} dependent file(s); the code itself imports{" "}
-          {view.micro.length} other file(s). That is the chain a failure travels along.
+          {view.micro.length} other file(s). That is the path a break follows.
         </p>
         <div className="mt-3 grid gap-5 lg:grid-cols-2">
           <div>
@@ -258,7 +258,7 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
         </div>
         {view.cycles.length > 0 && (
           <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
-            <p className="text-[10px] font-semibold text-amber-400">Import cycles — hard to change safely</p>
+            <p className="text-[10px] font-semibold text-amber-400">Import cycles — harder to change</p>
             {view.cycles.map((cycle, i) => (
               <p key={i} className="text-muted-foreground mt-1 font-mono text-[10px]">{cycle.join(" → ")}</p>
             ))}
@@ -280,7 +280,7 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
         </p>
       </Card>
 
-      <Card icon={FileCode2} title="The code — commits & pull requests">
+      <Card icon={FileCode2} title="The code">
         {view.commits.length === 0 && view.pulls.length === 0 ? (
           <p>No stored commits or pull requests touched this path yet.</p>
         ) : (
@@ -316,7 +316,7 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
         )}
       </Card>
 
-      <Card icon={Wrench} title="So it never happens again">
+      <Card icon={Wrench} title="Stop it happening again">
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="border-border/60 bg-background/40 rounded-lg border p-3">
             <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wide uppercase"><Repeat className="size-3.5" /> Recurrence</p>
@@ -335,7 +335,7 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
           </div>
         </div>
         <div className="mt-4">
-          <p className="text-[10px] font-semibold tracking-wide uppercase">Before you change this — the deterministic checklist</p>
+          <p className="text-[10px] font-semibold tracking-wide uppercase">Before you change it</p>
           <ol className="mt-2 space-y-1.5">
             {view.checklist.map((item, index) => (
               <li key={index} className="flex gap-2 text-[11px] leading-relaxed">
