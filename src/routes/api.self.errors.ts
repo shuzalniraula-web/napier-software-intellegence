@@ -85,9 +85,13 @@ export const Route = createFileRoute("/api/self/errors")({
             .limit(400);
           if (error) throw new Error(error.message);
 
+          const scope = new URL(request.url).searchParams.get("repository")?.trim() ?? "";
           const breaks = (data ?? []).filter((row) => {
             const props = row.props ?? {};
-            return row.event === "change_outcome" && isBreak(props);
+            if (row.event !== "change_outcome" || !isBreak(props)) return false;
+            // A single-repo or team issue view asks for its own repository's
+            // history. With no scope, show the whole system.
+            return !scope || str(props["repository"]) === scope;
           });
 
           // The fix memory belongs to a workspace. Pick the one that owns the

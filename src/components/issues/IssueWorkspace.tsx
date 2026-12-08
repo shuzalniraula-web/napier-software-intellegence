@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ImpactStyleIssue, type IssueView } from "@/components/issues/ImpactStyleIssue";
+import { PastErrorsTab } from "@/components/issues/PastErrorsTab";
 
 /**
  * One issue, one workspace.
@@ -539,6 +540,10 @@ export function IssueWorkspace({
         {/* RIGHT — dependencies, impact, root cause, history, logic, fix */}
         <div className="min-w-0 space-y-4">
           <ImpactStyleIssue view={buildIssueView(detail, evidence, source)} />
+
+          {/* Past errors sit directly below the open issue, with the same
+              Impact-style detail behind each row. */}
+          <PastErrorsTab repository={detail.issue.repositoryFullName} />
 
           <section className="border-border bg-card/50 rounded-xl border p-5">
             <h2 className="flex items-center gap-2 text-sm font-semibold">
