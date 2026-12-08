@@ -98,7 +98,11 @@ export function SelfFailurePatterns() {
       ) : (
         <>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Metric label="Break rate" value={trend?.safetyRate ?? "—"} tone={trend?.degradationAlert ? "text-rose-400" : undefined} />
+            <Metric
+              label="Break rate"
+              value={trend?.safetyRate ?? "—"}
+              {...(trend?.degradationAlert ? { tone: "text-rose-400" } : {})}
+            />
             <Metric label="Breaks" value={trend?.totalBreaks ?? 0} />
             <Metric label="Resolved" value={trend?.totalResolved ?? 0} />
             <Metric label="Lessons" value={trend?.lessonsNow ?? 0} />
