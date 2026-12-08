@@ -77,7 +77,6 @@ type WorkspaceTab =
   | "signals"
   | "issues"
   | "cowork"
-  | "coding"
   | "consequence"
   | "report"
   | "policy";
@@ -121,13 +120,7 @@ const TOOL_ITEMS = [
       "Co Work agents answer questions from your company's real code, history and outcomes — no guesswork.",
     icon: UsersRound,
   },
-  {
-    id: "coding",
-    label: "Make a Change",
-    blurb: "Write or review an edit in the browser and see its verdict before anyone merges it.",
-    icon: Code2,
-  },
-  {
+    {
     id: "consequence",
     label: "Consequence Memory",
     blurb:
@@ -247,12 +240,7 @@ function TeamWorkspaceDashboardPage() {
     void loadWorkspace();
   }, [loadWorkspace]);
 
-  useEffect(() => {
-    if (tab === "coding" && workspace && !teamCapabilities(workspace.role).canUseVirtualCoding)
-      setTab("company");
-  }, [tab, workspace]);
-
-  useEffect(() => {
+    useEffect(() => {
     setSharedMode(repositories.length === 1);
   }, [repositories.length]);
 
@@ -325,10 +313,9 @@ function TeamWorkspaceDashboardPage() {
     }
   }
 
-  const canUseVirtualCoding = workspace
-    ? teamCapabilities(workspace.role).canUseVirtualCoding
-    : false;
-  const visibleTools = TOOL_ITEMS.filter((item) => item.id !== "coding" || canUseVirtualCoding);
+  // "Make a Change" used to be a separate tab that duplicated Co Work's
+  // review-and-change flow. Keeping one tab means one place to do the job.
+  const visibleTools = TOOL_ITEMS;
   const activeTool = visibleTools.find((item) => item.id === tab) ?? visibleTools[0]!;
   const ActiveIcon = activeTool.icon;
 
@@ -650,10 +637,7 @@ function TeamWorkspaceDashboardPage() {
                     perspective={perspective}
                   />
                 )}
-                {tab === "coding" && canUseVirtualCoding && (
-                  <WorkspaceVirtualCoding workspaceId={workspaceId} repositories={repositories} />
-                )}
-                {tab === "consequence" && <WorkspaceConsequence workspaceId={workspaceId} />}
+                                {tab === "consequence" && <WorkspaceConsequence workspaceId={workspaceId} />}
                 {tab === "report" && <WorkspaceReport workspaceId={workspaceId} />}
                 {tab === "policy" && <WorkspacePolicy workspaceId={workspaceId} />}
               </div>
