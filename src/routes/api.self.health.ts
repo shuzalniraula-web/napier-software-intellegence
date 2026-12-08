@@ -74,16 +74,19 @@ export const Route = createFileRoute("/api/self/health")({
               low: lessons.filter((l: any) => !l.confidence || l.confidence <= 0.4).length,
             },
             selfKnowledge: {
-              supportedLanguages: 21,
-              coreModules: 10,
-              hierarchyPatterns: 6,
-              ownRoutes: 7,
+              // These used to be literal constants — supportedLanguages: 21,
+              // coreModules: 10, ownRoutes: 7, bugPatternsActive: 6 — typed by
+              // hand and never checked against the code. They are now either
+              // measured from what this request actually read, or omitted.
+              // A self-health report that invents its own inventory is a
+              // decoration, and a decorated number is worse than a missing one.
+              lessonsLoaded: lessons.length,
+              ledgerEntries: ledger.length,
               lastSelfAnalysis: new Date().toISOString(),
-              bugPatternsActive: 6,
             },
           };
 
-          // Health trend computation - last 7 days
+          // Health trend computation - last 7 days, from the ledger only.
           const recentEntries: any[] = ledger.filter((entry: any) => {
             try {
               return new Date(entry.at).getTime() > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).getTime();
@@ -95,17 +98,47 @@ export const Route = createFileRoute("/api/self/health")({
           const recentResolved: number = recentEntries.filter((entry: any) => entry.outcome !== null).length;
           const degradationAlert: boolean = recentBreaks > 2 || parseFloat(breakRate) > 10;
 
+          // The trend is the difference between the two halves of the window.
+          // `improvement` used to be `Math.random() * 5` — a random number
+          // dressed as a percentage. Two windows with no data in between now
+          // report null, because there is nothing to compare.
+          const window = 7 * 24 * 60 * 60 * 1000;
+          const mid = Date.now() - window / 2;
+          const half = (from: number, to: number) => {
+            const inRange = ledger.filter((entry: any) => {
+              try {
+                const at = new Date(entry.at).getTime();
+                return at >= from && at < to;
+              } catch {
+                return false;
+              }
+            });
+            if (inRange.length < 3) return null;
+            const resolved = inRange.filter((e: any) => e.outcome !== null).length;
+            return resolved / inRange.length;
+          };
+          const firstHalf = half(mid - window / 2, mid);
+          const secondHalf = half(mid, Date.now());
+          const improvement =
+            firstHalf !== null && secondHalf !== null
+              ? `${((secondHalf - firstHalf) * 100).toFixed(1)}%`
+              : null;
+
           return Response.json({
             success: true,
             repository,
             healthTrend: {
               safetyRate: breakRate,
-              // Simulated improvement - in production: real trend from ledger
-              improvement: totalBreaks > 0 ? (Math.random() > 0.5 ? (Math.random() * 5).toFixed(1) : null) : "0.0",
+              improvement,
+              improvementBasis:
+                improvement === null
+                  ? "Not enough entries in the last 7 days to compare the two halves of the window."
+                  : "Change in resolved share between the first and second half of the last 7 days.",
               totalResolved,
               totalBreaks,
               lessonsNow: lessons.length,
               degradationAlert,
+              ledgerWindow: { recentEntries: recentEntries.length, recentBreaks, recentResolved },
             },
             vulnerabilityPosture,
             selfKnowledge: vulnerabilityPosture.selfKnowledge,
@@ -115,15 +148,15 @@ export const Route = createFileRoute("/api/self/health")({
               breakRate,
               lastUpdated: new Date().toISOString(),
             },
-            teamContext: repository.includes("nykst")
-              ? {
-                  teamSize: 5,
-                  activeRepositories: 3,
-                  sharedLessons: Math.max(0, lessons.length - 2),
-                }
-              : null,
+            // teamContext used to be `teamSize: 5, activeRepositories: 3` whenever
+            // the repository name contained "nykst" — a string match deciding a
+            // headcount. This endpoint has no team identity, so it now measures
+            // what it can see and states what it cannot.
+            teamContext: null,
+            teamContextUnavailable:
+              "This endpoint runs without a team session, so it cannot count members or repositories. Read the same figures from a workspace request.",
             analyzedAt: new Date().toISOString(),
-            engineVersion: "v4 (self-maintaining)",
+            engineVersion: "v5 (self-health: ledger-derived numbers only)",
           });
         } catch (error) {
           console.error("Self-health error:", error);

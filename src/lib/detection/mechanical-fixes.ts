@@ -57,16 +57,6 @@ function fixUnusedImport(source: string, finding: Finding): string[] | null {
   return [];
 }
 
-/** `as any` → `as unknown` is still an escape hatch, so this is reported, not fixed. */
-function fixAnyCast(source: string, finding: Finding): string[] | null {
-  const lines = source.split("\n");
-  const statement = lines[finding.line - 1];
-  if (statement === undefined) return null;
-  // `as any` asserts both directions of the type. There is no safe mechanical
-  // replacement without knowing what the value really is, so no fix is offered.
-  return null;
-}
-
 /**
  * Wraps an unguarded `fetch` in a try/catch that logs the failure.
  * The call itself is untouched: only its surrounding structure changes.

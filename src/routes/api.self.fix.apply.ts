@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { persistConsequenceLessons } from "@/lib/consequence-memory.server";
 import { lessonFromStats } from "@/lib/neural-consequence";
+import { validateFix } from "@/lib/fix-validation";
 import { applyFixToRepository } from "@/lib/github-auto-apply.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { parseRepository } from "@/lib/consequence-pour.server";
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/api/self/fix/apply")({
           const body = (await request.json()) as Record<string, unknown>;
           patternId = typeof body["patternId"] === "string" ? body["patternId"] : "";
           patternName = typeof body["patternName"] === "string" ? body["patternName"] : "";
-          const fixedCode = typeof body["fixedCode"] === "string" ? body["fixedCode"] : "";
+          const suppliedFix = typeof body["fixedCode"] === "string" ? body["fixedCode"] : "";
           const filePath = typeof body["filePath"] === "string" ? body["filePath"] : "";
           const repositoryFullName =
             typeof body["repositoryFullName"] === "string" ? body["repositoryFullName"].trim() : "";
@@ -45,11 +46,60 @@ export const Route = createFileRoute("/api/self/fix/apply")({
               ? body["appliedBy"]
               : "llm";
 
-          if (!patternId || !patternName || !fixedCode.trim())
+          if (!patternId || !patternName || !suppliedFix.trim())
             return Response.json(
               { error: "Missing required fields: patternId, patternName, fixedCode" },
               { status: 400 },
             );
+
+          // ---- prove it is a fix before it is recorded -----------------------
+          // This route used to accept any non-empty string. There was no parse,
+          // no comparison against the original, and no `originalCode` in the
+          // request at all — so `fixedCode: "looks good to me"` was stored in
+          // consequence memory as a verified fix and pushed to GitHub as a
+          // commit and pull request. The route's own contract calls the fix
+          // "verified", so it has to verify it.
+          //
+          // The original is supplied by the caller. When it is not, there is no
+          // way to know whether anything changed, so the fix is rejected rather
+          // than waved through: an unverifiable fix must not be recorded as a
+          // verified one.
+          const originalCode = typeof body["originalCode"] === "string" ? body["originalCode"] : "";
+          if (!originalCode.trim()) {
+            return Response.json(
+              {
+                error:
+                  "originalCode is required: the source this fix was computed against. Without it Nykst cannot tell a real fix from prose, and it will not record or commit one.",
+                howToEnable: [
+                  "Send the file's current contents as originalCode alongside fixedCode.",
+                  "Generate the pair with POST /api/self/fix/generate, which validates the candidate before returning it.",
+                ],
+              },
+              { status: 400 },
+            );
+          }
+          const verified = await validateFix(suppliedFix, originalCode);
+          if (!verified.ok) {
+            return Response.json(
+              {
+                success: false,
+                recorded: false,
+                error: "The supplied fixedCode is not a usable fix, so nothing was recorded or committed.",
+                validation: {
+                  ok: false,
+                  reasons: verified.reasons,
+                  parseError: verified.parseError,
+                  changedLines: verified.changedLines,
+                },
+                howToEnable: [
+                  "Send a candidate that parses as code and actually differs from originalCode.",
+                  "POST /api/self/fix/generate returns candidates already validated this way.",
+                ],
+              },
+              { status: 200, headers: { "cache-control": "no-store" } },
+            );
+          }
+          const fixedCode = verified.code;
 
           // ---- memory -------------------------------------------------------
           // `nykst_consequence_memory.workspace_id` is NOT NULL and a foreign key
