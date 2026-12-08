@@ -212,7 +212,8 @@ export function ScrollStory() {
                   Create a token + full guide <ArrowRight className="size-3" />
                 </Link>
                 <Link
-                  to="/mcp#floating-nykst"
+                  to="/mcp"
+                  hash="floating-nykst"
                   className="text-muted-foreground hover:text-foreground"
                 >
                   Get the floating Nykst
