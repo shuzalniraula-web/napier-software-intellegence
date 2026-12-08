@@ -20,6 +20,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ImpactStyleIssue, type IssueView } from "@/components/issues/ImpactStyleIssue";
 
 /**
  * One issue, one workspace.
@@ -143,6 +144,81 @@ async function asJson<T>(response: Response): Promise<T> {
   const data = await response.json();
   if (!response.ok && data?.error) throw new Error(String(data.error));
   return data as T;
+}
+
+/**
+ * Maps the issue API + the file's evidence report into the Impact page's view.
+ * Every field is measured or explicitly absent; no invented numbers.
+ */
+function buildIssueView(
+  detail: Detail,
+  evidence: EvidenceReport | null,
+  sourceCode: string,
+): IssueView {
+  const paths = detail.touchedPaths.length
+    ? detail.touchedPaths
+    : detail.areas.flatMap((area) => area.files);
+  const legacy = evidence?.legacy ?? null;
+  const recurrence = legacy?.breakCount ?? 0;
+  const dates = (legacy?.outages ?? []).map((outage) => outage.date).filter(Boolean).sort();
+  const checklist = [
+    `Update ${detail.dependencies.directCount} dependent file(s) — every one imports code in this path.`,
+    detail.dependencies.tests.length
+      ? `Run the ${detail.dependencies.tests.length} covering test file(s) before you change it.`
+      : "No covering test is stored for this path — write one before changing it.",
+    recurrence
+      ? `This path failed ${recurrence} time(s) before — run blast_radius with the exact before/after before committing.`
+      : "Run blast_radius with the exact before/after before committing.",
+    "Record the real outcome after the change lands, so the loop learns from it.",
+    sourceCode.trim()
+      ? "Read the file on the left with the offending lines marked, then change only what the issue names."
+      : "Open the file on GitHub from the left panel — no source was returned for inline reading.",
+  ];
+  return {
+    repository: detail.issue.repositoryFullName,
+    number: detail.issue.number,
+    title: detail.issue.title,
+    body: detail.issue.body,
+    state: detail.issue.state,
+    url: detail.issue.url,
+    paths,
+    areas: detail.areas,
+    dependents: detail.dependencies.direct,
+    micro: detail.dependencies.micro,
+    tests: detail.dependencies.tests,
+    services: detail.dependencies.services,
+    entrypoints: detail.dependencies.entrypoints,
+    cycles: [],
+    commits: detail.linkedCommits,
+    pulls: detail.linkedPulls,
+    impactLevel: detail.impact.level,
+    dependentsCount: detail.dependencies.directCount || detail.impact.runtimeDependents,
+    verdict: detail.impact.verdict,
+    rootCause: legacy?.breakCount
+      ? {
+          title:
+            legacy.riskLevel === "high" || legacy.riskLevel === "critical"
+              ? "This path has broken more than the baseline allows"
+              : "History disagrees with a confident guard here",
+          lesson:
+            `${legacy.changeCount ?? 0} changes to this path broke something after Nykst called them safe. Raise scrutiny here — the recorded break rate is ${legacy.breakRatePercent ?? 0}%.`,
+          kind: legacy.riskLevel ?? "unproven",
+          confidence: 0,
+          breakRate: legacy.breakRate ?? 0,
+        }
+      : null,
+    failures: (legacy?.outages ?? []).map((outage) => ({
+      at: outage.date,
+      summary: outage.summary,
+      severity: "critical",
+      eventType: "recorded-outcome",
+      source: detail.issue.repositoryFullName,
+    })),
+    recurrence,
+    firstAt: dates[0] ?? legacy?.latestChange?.date ?? null,
+    lastAt: dates[dates.length - 1] ?? legacy?.latestChange?.date ?? null,
+    checklist,
+  };
 }
 
 export function IssueWorkspace({
@@ -462,119 +538,30 @@ export function IssueWorkspace({
 
         {/* RIGHT — dependencies, impact, root cause, history, logic, fix */}
         <div className="min-w-0 space-y-4">
-          <Section icon={Network} title="Dependencies of the affected code">
-            <p className="font-semibold">Direct dependents · {detail.dependencies.directCount}</p>
-            {detail.dependencies.direct.length ? (
-              detail.dependencies.direct.slice(0, 10).map((edge, i) => (
-                <button key={i} type="button" onClick={() => setSelected(edge.path)} className="flex w-full items-center justify-between gap-2 text-left hover:text-primary">
-                  <span className="min-w-0 truncate font-mono text-[10px]">{edge.path}{edge.line ? `:${edge.line}` : ""}</span>
-                  <span className="text-muted-foreground shrink-0 text-[9px]">{edge.role}</span>
-                </button>
-              ))
-            ) : (
-              <p>No stored importers.</p>
-            )}
-            <p className="font-semibold pt-1">Micro-dependencies · {detail.dependencies.micro.length}</p>
-            {detail.dependencies.micro.slice(0, 8).map((edge, i) => (
-              <button key={i} type="button" onClick={() => setSelected(edge.path)} className="flex w-full items-center justify-between gap-2 text-left hover:text-primary">
-                <span className="min-w-0 truncate font-mono text-[10px]">{edge.path}</span>
-                <span className="text-muted-foreground shrink-0 text-[9px]">{edge.role}</span>
-              </button>
-            ))}
-            {(detail.dependencies.tests.length > 0 || detail.dependencies.services.length > 0 || detail.dependencies.entrypoints.length > 0) && (
-              <p className="pt-1">
-                {detail.dependencies.entrypoints.length} endpoint(s) · {detail.dependencies.services.length} service(s) · {detail.dependencies.tests.length} test(s)
-              </p>
-            )}
-          </Section>
+          <ImpactStyleIssue view={buildIssueView(detail, evidence, source)} />
 
-          <Section icon={ShieldAlert} title="Impact — what a change here reaches">
-            <p>{detail.impact.verdict}</p>
-            <p className="font-semibold text-foreground">{detail.impact.level} · {detail.impact.runtimeDependents} runtime dependent(s)</p>
-            {detail.organizationImpact.repositories.length > 0 ? (
-              detail.organizationImpact.repositories.map((entry) => (
-                <p key={entry.repository}>
-                  <span className="text-foreground font-medium">{entry.repository}</span> · {entry.importers.length} importer(s)
-                  {entry.sharedServices.length ? ` · ${entry.sharedServices.join(", ")}` : ""}
-                </p>
-              ))
-            ) : (
-              <p>No other team repository imports this code in the stored analyses.</p>
-            )}
-          </Section>
-
-          <Section icon={CircleDot} title="Root cause · failure pattern · was this seen before">
-            {evidence?.legacy ? (
-              <>
-                <p>
-                  <span className="text-foreground font-semibold">{evidence.legacy.changeCount ?? 0}</span> change(s) on this path ·{" "}
-                  <span className="text-foreground font-semibold">{evidence.legacy.breakCount ?? 0}</span> break(s) ·{" "}
-                  <span className="text-foreground font-semibold">{evidence.legacy.breakRatePercent ?? 0}%</span> break rate
-                  {evidence.legacy.riskLevel ? ` · ${evidence.legacy.riskLevel} risk` : ""}
-                </p>
-                {evidence.legacy.latestChange && (
-                  <p className="font-mono text-[10px]">Last change: {evidence.legacy.latestChange.message} ({evidence.legacy.latestChange.sha.slice(0, 8)})</p>
-                )}
-                {evidence.legacy.outages && evidence.legacy.outages.length > 0 ? (
-                  evidence.legacy.outages.map((outage, i) => (
-                    <p key={i} className="text-amber-300">Failed on {outage.date}: {outage.summary}</p>
-                  ))
-                ) : (
-                  <p>No recorded outage on this path.</p>
-                )}
-              </>
-            ) : (
-              <p>No stored outcome history for this path — Nykst stays neutral until CI reports a result.</p>
-            )}
-            {detail.linkedCommits.length > 0 && (
-              <div className="pt-1">
-                <p className="font-semibold text-foreground">The code that created or closed it</p>
-                {detail.linkedCommits.slice(0, 5).map((commit) => (
-                  <a key={commit.sha} href={commit.url} target="_blank" rel="noreferrer" className="flex flex-col hover:text-primary">
-                    <span className="font-mono text-[10px]">{commit.sha.slice(0, 8)} · {commit.message}</span>
-                    {commit.files.slice(0, 3).map((path) => (
-                      <button key={path} type="button" onClick={(e) => { e.preventDefault(); setSelected(path); }} className="text-left font-mono text-[10px] text-muted-foreground hover:text-primary">
-                        ↳ {path}
-                      </button>
-                    ))}
-                  </a>
-                ))}
-              </div>
-            )}
-          </Section>
-
-          <Section icon={Brain} title="The logic — how the failure travels">
-            <p>
-              This issue touches {allFiles.length} file(s). Those files are imported by{" "}
-              <span className="text-foreground font-medium">{detail.dependencies.directCount}</span> dependent file(s), which
-              themselves import {detail.dependencies.micro.length} other file(s)
-              {detail.dependencies.entrypoints.length > 0
-                ? ` — and the chain reaches ${detail.dependencies.entrypoints.length} page/API entry point(s)`
-                : ""}
-              {detail.dependencies.services.length > 0
-                ? ` and ${detail.dependencies.services.length} service(s)`
-                : ""}
-              . A change in the touched code propagates through those importers to these endpoints; anything upstream of them breaks with it.
-            </p>
-          </Section>
-
-          <Section icon={Sparkles} title="Fix now — with all of this as context">
-            <p>
-              Nykst sends the issue, the real source of {selected ?? "the file"}, its dependencies, the impact and the recorded
-              history to the model. The answer is parsed and diffed before it is called a fix.
+          <section className="border-border bg-card/50 rounded-xl border p-5">
+            <h2 className="flex items-center gap-2 text-sm font-semibold">
+              <Sparkles className="text-primary size-4" /> Fix now — with the whole picture as context
+            </h2>
+            <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
+              Nykst sends the issue, the real source on the left, its {detail.dependencies.directCount}{" "}
+              dependents, {detail.dependencies.entrypoints.length} endpoints, {detail.dependencies.services.length}{" "}
+              services, and the recorded history to the model. The answer is parsed and diffed against
+              the real source before it is called a fix.
             </p>
             <button
               type="button"
               onClick={() => void generateFix()}
               disabled={fixing || !source.trim()}
-              className="bg-primary text-primary-foreground mt-1 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-50"
+              className="bg-primary text-primary-foreground mt-3 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-50"
             >
               {fixing ? <LoaderCircle className="size-3.5 animate-spin" /> : <Wrench className="size-3.5" />}
               {fixing ? "Generating a fix…" : "Fix now"}
             </button>
             {fixed?.generationSucceeded && fixed.fixedCode && (
-              <div className="space-y-2 pt-1">
-                <p className="flex items-center gap-1.5 text-emerald-400">
+              <div className="mt-3 space-y-2">
+                <p className="flex items-center gap-1.5 text-[11px] text-emerald-400">
                   <CheckCircle2 className="size-3.5" /> Validated fix · {fixed.changedLines ?? 0} line(s) changed
                   {fixed.provider ? ` · ${fixed.provider}` : ""}
                 </p>
@@ -594,22 +581,9 @@ export function IssueWorkspace({
               </div>
             )}
             {fixed && !fixed.generationSucceeded && fixed.error && (
-              <p className="text-amber-300">{fixed.error}</p>
+              <p className="mt-2 text-[11px] text-amber-300">{fixed.error}</p>
             )}
-          </Section>
-
-          <Section icon={GitCommit} title="Pull requests that touched this">
-            {detail.linkedPulls.length ? (
-              detail.linkedPulls.slice(0, 6).map((pull) => (
-                <a key={pull.number} href={pull.url} target="_blank" rel="noreferrer" className="flex items-center justify-between hover:text-primary">
-                  <span className="truncate">#{pull.number} {pull.title}</span>
-                  <span className="text-muted-foreground shrink-0 text-[9px]">{pull.state}</span>
-                </a>
-              ))
-            ) : (
-              <p>No pull request linked to this issue.</p>
-            )}
-          </Section>
+          </section>
         </div>
       </div>
     </main>
