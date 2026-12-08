@@ -201,11 +201,19 @@ export const Route = createFileRoute("/api/self/fix/generate")({
             );
 
           // ---- ask the model -------------------------------------------------
+          // Whole-context fixes: an issue workspace knows who depends on this file,
+          // what a change reaches, what broke here before and why. That context
+          // belongs in the prompt — but it must never enter `codeContext`, which
+          // is the exact text the answer is parsed and diffed against. Sending
+          // prose as the baseline would make a good answer fail validation, or
+          // worse, make a prose answer look like a fix.
+          const extraContext = typeof body["extraContext"] === "string" ? body["extraContext"].trim() : "";
           const prompt = [
             `PATTERN: ${patternName} (${patternId}, severity: ${severity})`,
             filePath ? `FILE: ${filePath}` : "",
             "",
-            "ORIGINAL SOURCE:",
+            ...(extraContext ? ["CONTEXT FROM THE ISSUE AND THE CODEBASE:", extraContext, ""] : []),
+            "ORIGINAL SOURCE (edit only this):",
             codeContext,
             "",
             "Return the corrected source for this file. Code only.",

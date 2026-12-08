@@ -263,6 +263,23 @@ export function IssueWorkspace({
             severity: (detail?.impact.level ?? "Moderate").toLowerCase(),
             filePath: selected,
             codeContext: source,
+            // Everything the panel knows, sent as background — the model sees
+            // why this file matters before it edits it. The validator still
+            // diffs only against the real source above.
+            extraContext: [
+              `Issue: ${detail?.issue.title ?? ""}`,
+              `Issue body: ${(detail?.issue.body ?? "").slice(0, 800)}`,
+              `Direct dependents (${detail?.dependencies.directCount ?? 0}): ${(detail?.dependencies.direct ?? []).slice(0, 12).map((e) => `${e.path}${e.line ? `:${e.line}` : ""}`).join(", ") || "none recorded"}`,
+              `Micro-dependencies: ${(detail?.dependencies.micro ?? []).slice(0, 12).map((e) => e.path).join(", ") || "none recorded"}`,
+              `Entry points: ${(detail?.dependencies.entrypoints ?? []).slice(0, 10).join(", ") || "none recorded"}`,
+              `Services: ${(detail?.dependencies.services ?? []).slice(0, 10).join(", ") || "none recorded"}`,
+              `Tests that cover this: ${(detail?.dependencies.tests ?? []).slice(0, 10).join(", ") || "none recorded"}`,
+              `Impact: ${detail?.impact.level ?? "unknown"}, ${detail?.impact.runtimeDependents ?? 0} runtime dependents. ${detail?.impact.verdict ?? ""}`,
+              `Other repositories importing this code: ${(detail?.organizationImpact.repositories ?? []).map((r) => `${r.repository} (${r.importers.length} importers)`).join("; ") || "none recorded"}`,
+              `Recorded history on this path: ${evidence?.legacy ? `${evidence.legacy.changeCount ?? 0} changes, ${evidence.legacy.breakCount ?? 0} breaks, ${evidence.legacy.breakRatePercent ?? 0}% break rate${evidence.legacy.riskLevel ? `, ${evidence.legacy.riskLevel} risk` : ""}` : "no outcomes recorded"}`,
+              `Past failures: ${(evidence?.legacy?.outages ?? []).map((o) => `${o.date}: ${o.summary}`).join("; ") || "none recorded"}`,
+              `Last change: ${evidence?.legacy?.latestChange ? `${evidence.legacy.latestChange.message} (${evidence.legacy.latestChange.sha.slice(0, 8)})` : "not recorded"}`,
+            ].filter(Boolean).join("\n"),
           }),
         }),
       );
