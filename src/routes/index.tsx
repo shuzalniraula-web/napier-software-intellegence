@@ -223,18 +223,21 @@ const LandingContent = () => {
             </div>
             <nav className="mt-5 space-y-2">
               {menuItems.map(([to, label, hint]) => (
-                <Link
+                <button
                   key={to}
-                  to={to}
-                  onClick={() => setMenuOpen(false)}
-                  className="group block rounded-xl border border-border p-4 transition hover:border-primary/50 hover:bg-primary/5"
+                  type="button"
+                  onPointerDown={(event) => {
+                    event.stopPropagation();
+                    if (event.button === 0) window.location.assign(to);
+                  }}
+                  className="group block w-full rounded-xl border border-border p-4 text-left transition hover:border-primary/50 hover:bg-primary/5"
                 >
                   <span className="font-medium group-hover:text-primary">{label}</span>
                   <span className="text-muted-foreground mt-1 block text-xs leading-relaxed">
                     {hint}
                   </span>
                   <span className="text-primary mt-3 block text-[11px] font-mono">Open page →</span>
-                </Link>
+                </button>
               ))}
             </nav>
           </aside>
