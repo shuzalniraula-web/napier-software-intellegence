@@ -565,53 +565,6 @@ function TeamWorkspaceDashboardPage() {
                 )}
               </section>
             )}
-            {!loading && !error && workspace && repositories.length > 0 && (
-              <section className="border-border bg-card/70 animate-rise space-y-4 rounded-2xl border p-4 sm:p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-primary text-[10px] font-mono tracking-normal">
-                      Company shared
-                    </p>
-                    <h2 className="mt-1 text-base font-semibold">
-                      One codebase. One graph. The whole team.
-                    </h2>
-                    <p className="text-muted-foreground mt-1 max-w-2xl text-xs leading-relaxed">
-                      Small teams share a single repository. Everyone here can understand the same
-                      graph, ask the agents and prepare changes with the whole company in context.
-                    </p>
-                  </div>
-                  <div className="border-border bg-surface inline-flex rounded-lg border p-1 text-[11px]">
-                    <button
-                      type="button"
-                      aria-pressed={sharedMode}
-                      onClick={() => setSharedMode(true)}
-                      className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${sharedMode ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                    >
-                      Shared repo
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={!sharedMode}
-                      onClick={() => setSharedMode(false)}
-                      className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${!sharedMode ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                    >
-                      Company graph · {repositories.length}
-                    </button>
-                  </div>
-                </div>
-                {sharedMode && sharedDetail && (
-                  <div className="border-border text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-surface/60 px-3 py-2 text-[11px]">
-                    <span className="text-foreground flex items-center gap-2 text-xs font-medium">
-                      <GitBranch className="text-primary size-3.5" /> {sharedDetail.repository}
-                    </span>
-                    <span>
-                      shared by @{sharedDetail.owner} · {sharedDetail.collaborators.length}{" "}
-                      collaborator(s)
-                    </span>
-                  </div>
-                )}
-              </section>
-            )}
             {!loading && !error && workspace && (
               <div key={tab} className="animate-page-in">
                 {tab === "company" && (
@@ -624,6 +577,53 @@ function TeamWorkspaceDashboardPage() {
                 )}
                 {tab === "graph" && (
                   <>
+                    {!loading && !error && workspace && repositories.length > 0 && (
+                      <section className="border-border bg-card/70 animate-rise space-y-4 rounded-2xl border p-4 sm:p-5 mb-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <p className="text-primary text-[10px] font-mono tracking-normal">
+                              Company shared
+                            </p>
+                            <h2 className="mt-1 text-base font-semibold">
+                              One codebase. One graph. The whole team.
+                            </h2>
+                            <p className="text-muted-foreground mt-1 max-w-2xl text-xs leading-relaxed">
+                              Small teams share a single repository. Everyone here can understand the same
+                              graph, ask the agents and prepare changes with the whole company in context.
+                            </p>
+                          </div>
+                          <div className="border-border bg-surface inline-flex rounded-lg border p-1 text-[11px]">
+                            <button
+                              type="button"
+                              aria-pressed={sharedMode}
+                              onClick={() => setSharedMode(true)}
+                              className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${sharedMode ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                            >
+                              Shared repo
+                            </button>
+                            <button
+                              type="button"
+                              aria-pressed={!sharedMode}
+                              onClick={() => setSharedMode(false)}
+                              className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${!sharedMode ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                            >
+                              Company graph · {repositories.length}
+                            </button>
+                          </div>
+                        </div>
+                        {sharedMode && sharedDetail && (
+                          <div className="border-border text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-surface/60 px-3 py-2 text-[11px]">
+                            <span className="text-foreground flex items-center gap-2 text-xs font-medium">
+                              <GitBranch className="text-primary size-3.5" /> {sharedDetail.repository}
+                            </span>
+                            <span>
+                              shared by @{sharedDetail.owner} · {sharedDetail.collaborators.length}{" "}
+                              collaborator(s)
+                            </span>
+                          </div>
+                        )}
+                      </section>
+                    )}
                     <TeamWorkspaceGraph
                       workspaceId={workspaceId}
                       workspaceName={workspace.name}
