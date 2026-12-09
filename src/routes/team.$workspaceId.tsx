@@ -547,22 +547,33 @@ function TeamWorkspaceDashboardPage() {
                   <p className="text-sm font-semibold">Your company dashboard is ready</p>
                   <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">
                     Add repositories to populate the company system model, Issues feed and
-                    cross-repository Co Work.
+                    cross-repository Co Work. Or upload your own code directly.
                   </p>
                 </div>
-                {teamCapabilities(workspace.role).canManageRepositories ? (
-                  <Link
-                    to="/team"
-                    search={{ workspaceId }}
-                    className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-primary px-3.5 py-2.5 text-xs font-semibold text-primary-foreground"
-                  >
-                    <Layers3 className="size-3.5" /> Add repositories
-                  </Link>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Ask a workspace manager to add repositories.
-                  </p>
-                )}
+                <div className="flex items-center gap-2">
+                  {teamCapabilities(workspace.role).canManageRepositories ? (
+                    <>
+                      <Link
+                        to="/team"
+                        search={{ workspaceId }}
+                        className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-primary px-3.5 py-2.5 text-xs font-semibold text-primary-foreground"
+                      >
+                        <Layers3 className="size-3.5" /> Add repositories
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setTab("files")}
+                        className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-border bg-background px-3.5 py-2.5 text-xs font-semibold text-foreground hover:bg-background hover:border-primary/40"
+                      >
+                        <Folder className="size-3.5" /> Upload files
+                      </button>
+                    </>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Ask a workspace manager to add repositories.
+                    </p>
+                  )}
+                </div>
               </section>
             )}
             {!loading && !error && workspace && (
