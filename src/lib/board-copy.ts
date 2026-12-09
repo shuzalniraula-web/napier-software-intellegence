@@ -13,7 +13,7 @@ export const FEATURE_ABOUT: Record<string, string> = {
   agents:
     "Several agents work on one question at the same time, each with a role and a different lens. Their answers come from your company's real code, history and outcomes — and they can keep working without an API key.",
   coding:
-    "A draft is the reviewed record of an exact edit: the guard verdict, the blast result, the reasons and the score. Drafts flow to the team and back into the consequence loop, so the next change starts from what you learned.",
+    "Virtual Coding writes the change only after it has read the code that made this part what it is. Before a single line is written it shows the previous version of the file, who touched it, the pull request and commit behind it, the files that import it, the services and endpoints it reaches, and the company lessons on that path. The code it then writes is shaped by all of that — it fits the repository it is going into, not a generic example.",
   memory:
     "Every reviewed change is a prediction. When CI reports what actually happened, Nykst joins the two and derives a lesson with a confidence score. Only observed outcomes count — a path with no history stays neutral.",
   report:
@@ -212,12 +212,12 @@ export const FEATURE_TECHNICAL: Record<string, FeatureTechnical> = {
       "It answers from what the analysis can prove. Tests, traffic and cost are outside the graph and are reported as blind spots, not estimated.",
   },
   coding: {
-    what: "Turns a reviewed edit into a durable draft — the guard verdict, the blast result, the reasons and the score travel with the change.",
+    what: "Writes the change virtually first: it reads the previous code, its dependencies, its pull requests and commits, and the team's recorded outcomes — then produces an edit that already understands what it touches.",
     how: [
-      "A draft records the exact before and after contents, so the reviewed artifact is reproducible weeks later.",
-      "The guard runs on those exact contents; the verdict and score are stored with the draft.",
-      "When a repository is connected, the draft can be pushed as a real branch and pull request through the GitHub API, with Nykst's summary posted as a comment.",
-      "Every draft flows back into the consequence loop, so the next change on that path starts from what the team already learned.",
+      "Before writing, Nykst shows the earlier code of this part and the commits and pull requests that created it — you can see why it looks the way it does.",
+      "It lists what the file imports and what imports it, the services and endpoints the change can reach, and the lessons recorded on that path.",
+      "The generated edit is validated: it must parse as code, differ from the original and keep the existing exports and signatures.",
+      "The result becomes a reviewed draft with the guard verdict and score, and can be pushed as a real branch and pull request when GitHub is connected.",
     ],
     source:
       "Drafts live in your team workspace (team_workspace_code_drafts) and are visible to the whole team, not one laptop.",

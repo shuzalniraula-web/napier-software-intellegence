@@ -479,8 +479,10 @@ export function VirtualCodeLab({
           />
           <div className="mt-2.5 flex items-center justify-between">
             <p className="text-muted-foreground text-[10px] leading-relaxed">
-              Nykst checks the five pillars — code analysis, architecture, impact, history
-              and memory — before writing a line. Generate, review, then deploy only when safe.
+              Before writing a line, Nykst reads the code that made this part what it is —
+              the earlier file, the pull request and commit behind it, what imports it and what
+              it reaches, and the lessons recorded on that path. The edit is written from all
+              of that, then reviewed.
             </p>
             <button
               onClick={generate}
@@ -960,7 +962,7 @@ export function VirtualCodeLab({
 
               <section>
                 <h3 className="text-muted-foreground mb-2 text-[10px] tracking-normal">
-                  Checks before writing
+                  What Nykst read before writing this code
                 </h3>
                 <ul className="space-y-1.5">
                   {review.checks.map((item) => (

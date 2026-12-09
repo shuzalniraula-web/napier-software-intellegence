@@ -62,16 +62,7 @@ export const FEATURES: Feature[] = [
     to: "/graph",
     keywords: "impact blast radius guard preflight before change",
   },
-  {
-    id: "impact",
-    title: "Impact",
-    detail:
-      "Every change that actually broke something — ranked, with the root cause, when and how it happened, its dependencies, the code and the pull requests behind it.",
-    icon: AlertTriangle,
-    to: "/impact",
-    keywords: "impact failure root cause dependencies error broken outage incident",
-  },
-  {
+    {
     id: "agents",
     title: "Co Work agents",
     detail: "Ask a question — agents answer from real company evidence.",
@@ -81,11 +72,13 @@ export const FEATURES: Feature[] = [
   },
   {
     id: "coding",
-    title: "Make a change",
-    detail: "Review an edit against the whole team's context.",
+    title: "Virtual Coding",
+    detail:
+      "Before a single line is written, Nykst shows the code that made this part what it is, the files behind it, the real dependencies, and the pull request and commit it came from. Then it writes the change — code that already understands what it touches.",
     icon: Code2,
     to: "/team",
-    keywords: "virtual coding draft review edit deploy",
+    keywords:
+      "virtual coding write code before writing show previous code dependencies pull request commit context-aware edit",
   },
   {
     id: "memory",
