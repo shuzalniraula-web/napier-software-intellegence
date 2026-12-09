@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdvantagesRouteImport } from './routes/advantages'
+import { Route as AnalyzeRouteImport } from './routes/analyze'
 import { Route as CompanionRouteImport } from './routes/companion'
 import { Route as CompanyRouteImport } from './routes/company'
 import { Route as ConnectRouteImport } from './routes/connect'
@@ -25,6 +26,7 @@ import { Route as LoopRouteImport } from './routes/loop'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SaferRouteImport } from './routes/safer'
+import { Route as ScanRouteImport } from './routes/scan'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as ValueRouteImport } from './routes/value'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known.$'
@@ -149,6 +151,11 @@ const AdvantagesRoute = AdvantagesRouteImport.update({
   path: '/advantages',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AnalyzeRoute = AnalyzeRouteImport.update({
+  id: '/analyze',
+  path: '/analyze',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CompanionRoute = CompanionRouteImport.update({
   id: '/companion',
   path: '/companion',
@@ -212,6 +219,11 @@ const RegisterRoute = RegisterRouteImport.update({
 const SaferRoute = SaferRouteImport.update({
   id: '/safer',
   path: '/safer',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScanRoute = ScanRouteImport.update({
+  id: '/scan',
+  path: '/scan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TeamRoute = TeamRouteImport.update({
@@ -817,6 +829,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/advantages': typeof AdvantagesRoute
+  '/analyze': typeof AnalyzeRoute
   '/companion': typeof CompanionRoute
   '/company': typeof CompanyRouteWithChildren
   '/connect': typeof ConnectRoute
@@ -830,6 +843,7 @@ export interface FileRoutesByFullPath {
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
+  '/scan': typeof ScanRoute
   '/team': typeof TeamRouteWithChildren
   '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
@@ -943,6 +957,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/advantages': typeof AdvantagesRoute
+  '/analyze': typeof AnalyzeRoute
   '/companion': typeof CompanionRoute
   '/company': typeof CompanyRouteWithChildren
   '/connect': typeof ConnectRoute
@@ -956,6 +971,7 @@ export interface FileRoutesByTo {
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
+  '/scan': typeof ScanRoute
   '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/activation': typeof AdminActivationRoute
@@ -1069,6 +1085,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/advantages': typeof AdvantagesRoute
+  '/analyze': typeof AnalyzeRoute
   '/companion': typeof CompanionRoute
   '/company': typeof CompanyRouteWithChildren
   '/connect': typeof ConnectRoute
@@ -1082,6 +1099,7 @@ export interface FileRoutesById {
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
+  '/scan': typeof ScanRoute
   '/team': typeof TeamRouteWithChildren
   '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
@@ -1197,6 +1215,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/advantages'
+    | '/analyze'
     | '/companion'
     | '/company'
     | '/connect'
@@ -1210,6 +1229,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/register'
     | '/safer'
+    | '/scan'
     | '/team'
     | '/value'
     | '/.well-known/$'
@@ -1323,6 +1343,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/advantages'
+    | '/analyze'
     | '/companion'
     | '/company'
     | '/connect'
@@ -1336,6 +1357,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/register'
     | '/safer'
+    | '/scan'
     | '/value'
     | '/.well-known/$'
     | '/admin/activation'
@@ -1448,6 +1470,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/advantages'
+    | '/analyze'
     | '/companion'
     | '/company'
     | '/connect'
@@ -1461,6 +1484,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/register'
     | '/safer'
+    | '/scan'
     | '/team'
     | '/value'
     | '/.well-known/$'
@@ -1575,6 +1599,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
   AdvantagesRoute: typeof AdvantagesRoute
+  AnalyzeRoute: typeof AnalyzeRoute
   CompanionRoute: typeof CompanionRoute
   CompanyRoute: typeof CompanyRouteWithChildren
   ConnectRoute: typeof ConnectRoute
@@ -1588,6 +1613,7 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   RegisterRoute: typeof RegisterRoute
   SaferRoute: typeof SaferRoute
+  ScanRoute: typeof ScanRoute
   TeamRoute: typeof TeamRouteWithChildren
   ValueRoute: typeof ValueRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
@@ -1687,6 +1713,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdvantagesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/analyze': {
+      id: '/analyze'
+      path: '/analyze'
+      fullPath: '/analyze'
+      preLoaderRoute: typeof AnalyzeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/companion': {
       id: '/companion'
       path: '/companion'
@@ -1776,6 +1809,13 @@ declare module '@tanstack/react-router' {
       path: '/safer'
       fullPath: '/safer'
       preLoaderRoute: typeof SaferRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/scan': {
+      id: '/scan'
+      path: '/scan'
+      fullPath: '/scan'
+      preLoaderRoute: typeof ScanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/team': {
@@ -2721,6 +2761,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   AdvantagesRoute: AdvantagesRoute,
+  AnalyzeRoute: AnalyzeRoute,
   CompanionRoute: CompanionRoute,
   CompanyRoute: CompanyRouteWithChildren,
   ConnectRoute: ConnectRoute,
@@ -2734,6 +2775,7 @@ const rootRouteChildren: RootRouteChildren = {
   McpRoute: McpRoute,
   RegisterRoute: RegisterRoute,
   SaferRoute: SaferRoute,
+  ScanRoute: ScanRoute,
   TeamRoute: TeamRouteWithChildren,
   ValueRoute: ValueRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,

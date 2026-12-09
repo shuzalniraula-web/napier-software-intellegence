@@ -900,7 +900,6 @@ function GraphPage() {
       </div>
 
       <OnboardingTour />
-      <ApiSettingsListener />
       <FirstRunGuide hasSnapshot={Boolean(snapshot)} />
 
       <NodeInspector

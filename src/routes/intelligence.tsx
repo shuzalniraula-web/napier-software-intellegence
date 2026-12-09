@@ -441,6 +441,15 @@ function IntelligencePage() {
         >
           switch repo
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            void navigator.clipboard?.writeText(window.location.href);
+          }}
+          className="border-border text-muted-foreground hover:text-foreground rounded-lg border px-3 py-2 font-mono text-[10px]"
+        >
+          Copy link
+        </button>
       </header>
 
       <section className="mx-auto w-full max-w-5xl px-3 py-6 sm:px-6 sm:py-10">

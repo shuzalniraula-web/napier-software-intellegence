@@ -827,19 +827,29 @@ function TeamWorkspacePage() {
                         )}
                       </div>
                       {inviteUrl && (
-                        <div className="mt-4 flex gap-2">
-                          <input
-                            aria-label="Workspace invite link"
-                            readOnly
-                            value={inviteUrl}
-                            className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-xs"
-                          />
-                          <button
-                            onClick={() => void copyInvite()}
-                            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 text-xs"
+                        <div className="mt-4 flex flex-col gap-2">
+                          <div className="flex gap-2">
+                            <input
+                              aria-label="Workspace invite link"
+                              readOnly
+                              value={inviteUrl}
+                              className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                            />
+                            <button
+                              onClick={() => void copyInvite()}
+                              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 text-xs"
+                            >
+                              <Copy className="size-3.5" /> Copy
+                            </button>
+                          </div>
+                          <a
+                            href={inviteUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium hover:bg-primary/5"
                           >
-                            <Copy className="size-3.5" /> Copy
-                          </button>
+                            <ExternalLink className="size-3.5" /> Open invite link
+                          </a>
                         </div>
                       )}
                       <div className="mt-4 flex flex-wrap gap-2">

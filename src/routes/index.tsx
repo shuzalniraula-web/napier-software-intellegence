@@ -169,6 +169,11 @@ const LandingContent = () => {
     // /intelligence from any navigation, so three finished features were
     // invisible. They are listed here, where the rest of the reading lives.
     [
+      "/graph?demo=1",
+      "Demo company",
+      "See Nykst on a real repository without connecting GitHub.",
+    ],
+    [
       "/loop",
       "The loop",
       "What Nykst predicted, what happened, and what it is still waiting on.",
@@ -178,6 +183,16 @@ const LandingContent = () => {
       "/intelligence",
       "Repository intelligence",
       "Structure, dependencies and services read from your own code.",
+    ],
+    [
+      "/scan",
+      "Scan any file for bugs",
+      "Paste source, get real findings with line numbers — no AI key.",
+    ],
+    [
+      "/analyze",
+      "Analyze any repository",
+      "Run Nykst's engine over any public GitHub repo. Measured, not invented.",
     ],
   ] as const;
 

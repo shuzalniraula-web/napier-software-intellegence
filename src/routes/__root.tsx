@@ -15,6 +15,7 @@ import { MotionConfig } from "motion/react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { PressPhysics } from "@/components/PressPhysics";
+import { ApiSettingsListener } from "@/components/graph/ApiSettings";
 import { NykstDock } from "@/components/NykstDock";
 import { markNavigated } from "@/lib/entrance";
 import { trackOnce } from "@/lib/analytics";
@@ -169,6 +170,7 @@ function RootComponent() {
           needs a quiet 400ms fade so the destination still arrives softly. */}
       <PressPhysics />
       {showDock && <NykstDock />}
+      <ApiSettingsListener />
     </QueryClientProvider>
   );
 }
