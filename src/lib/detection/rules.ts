@@ -47,7 +47,12 @@ export type Finding = {
  * known. `as any` is deliberately absent: replacing it needs to know what the
  * value really is, so it stays a model-assisted finding and is reported as one.
  */
-const MECHANICAL = new Set(["empty-catch", "unused-import", "unguarded-fetch"]);
+const MECHANICAL = new Set([
+  "empty-catch",
+  "unused-import",
+  "unguarded-fetch",
+  "exposed-secret",
+]);
 
 /** Truncates a long line so the section stays readable. */
 function clip(text: string, max = 200) {
@@ -382,6 +387,47 @@ const unusedImport: Detector = ({ path, lines }) => {
   return out;
 };
 
+/**
+ * An exposed secret: a literal credential assigned in source.
+ *
+ * This is the anti-hack case. The literal is never kept in the finding —
+ * evidence names the kind of secret and the line, not the value — so Nykst
+ * does not become another place the credential is stored.
+ */
+const SECRET_NAME =
+  /\b(api[_-]?key|secret|token|password|passwd|credential|private[_-]?key|access[_-]?key)\b\s*[:=]\s*["'`]([^"'`]{12,})["'`]/i;
+const SECRET_SHAPE = /["'`](sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{16,}|AKIA[A-Z0-9]{12,})["'`]/;
+
+const exposedSecret: Detector = ({ path, lines }) => {
+  const out: Finding[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    const match = SECRET_NAME.exec(line) ?? SECRET_SHAPE.exec(line);
+    if (!match) continue;
+    const kind = SECRET_NAME.test(line) ? "named credential" : "credential-shaped literal";
+    const variable = /^(?:const|let|var)\s+([A-Za-z_$][\w$]*)/.exec(line)?.[1] ?? "";
+    const envName = (variable || match[1] || "NYKST_SECRET")
+      .replace(/([a-z])([A-Z])/g, "$1_$2")
+      .toUpperCase()
+      .replace(/[^A-Z0-9_]+/g, "_")
+      .replace(/^_|_$/g, "");
+    out.push({
+      patternId: "exposed-secret",
+      patternName: "Exposed credential in source",
+      severity: "critical",
+      category: "security",
+      path,
+      line: i + 1,
+      endLine: i + 1,
+      // Never store the secret itself in the snippet or the evidence.
+      snippet: line.replace(/(["'`])([^"'`]{12,})\1/g, "$1<redacted>$1"),
+      evidence: `${kind} at ${path}:${i + 1} — value redacted; read it from process.env.${envName}`,
+      mechanical: true,
+    });
+  }
+  return out;
+};
+
 /** `http://` — a plaintext transport literal. */
 const insecureUrl: Detector = ({ path, lines, parsed }) => {
   const out: Finding[] = [];
@@ -405,6 +451,7 @@ const insecureUrl: Detector = ({ path, lines, parsed }) => {
 };
 
 const DETECTORS: Detector[] = [
+  exposedSecret,
   emptyCatch,
   silentCatch,
   unguardedFetch,

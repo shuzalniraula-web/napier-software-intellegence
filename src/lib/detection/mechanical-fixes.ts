@@ -23,6 +23,32 @@ function indentOf(line: string) {
   return /^\s*/.exec(line)?.[0] ?? "";
 }
 
+/**
+ * Exposed credential → an environment read.
+ *
+ * The literal is replaced with process.env.<NAME>; the actual value is never
+ * written anywhere by Nykst. A human still has to set that environment
+ * variable, and the fix says so in the stored evidence.
+ */
+function fixExposedSecret(source: string, finding: Finding): string[] | null {
+  const lines = source.split("\n");
+  const original = lines[finding.line - 1];
+  if (!original) return null;
+  const variable = /^(?:const|let|var)\s+([A-Za-z_$][\w$]*)/.exec(original)?.[1] ?? "";
+  const named = /\b(api[_-]?key|secret|token|password|passwd|credential|private[_-]?key|access[_-]?key)\b\s*[:=]/i.exec(original)?.[1];
+  const envName = (variable || named || "NYKST_SECRET")
+    .replace(/([a-z])([A-Z])/g, "$1_$2")
+    .toUpperCase()
+    .replace(/[^A-Z0-9_]+/g, "_")
+    .replace(/^_|_$/g, "");
+  return [
+    original.replace(
+      /(["'`])([^"'`]{12,})\1/g,
+      `process.env.${envName} ?? ""`,
+    ),
+  ];
+}
+
 /** `catch (e) {}` → logs the error and rethrows nothing it cannot handle. */
 function fixEmptyCatch(source: string, finding: Finding): string[] {
   const lines = source.split("\n");
@@ -81,6 +107,7 @@ function fixUnguardedFetch(source: string, finding: Finding): string[] | null {
 }
 
 const FIXERS: Record<string, (source: string, finding: Finding) => string[] | null> = {
+  "exposed-secret": fixExposedSecret,
   "empty-catch": fixEmptyCatch,
   "unused-import": fixUnusedImport,
   "unguarded-fetch": fixUnguardedFetch,
