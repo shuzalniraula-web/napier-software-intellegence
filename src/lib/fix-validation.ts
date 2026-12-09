@@ -14,6 +14,36 @@
 import type TS from "typescript";
 import { loadParser, loadedTsModule } from "@/lib/analysis/parse";
 
+/** Names a file exports, in source order, from real syntax — not a regex guess. */
+function exportedNames(source: string, tsModule: typeof TS): string[] {
+  const file = tsModule.createSourceFile(
+    "exports.tsx",
+    source,
+    tsModule.ScriptTarget.Latest,
+    true,
+    tsModule.ScriptKind.TSX,
+  );
+  const names: string[] = [];
+  for (const statement of file.statements) {
+    const exported = tsModule.canHaveModifiers(statement)
+      ? (tsModule.getModifiers(statement) ?? []).some(
+          (modifier) => modifier.kind === tsModule.SyntaxKind.ExportKeyword,
+        )
+      : false;
+    if (!exported) continue;
+    if (tsModule.isFunctionDeclaration(statement) && statement.name) {
+      names.push(statement.name.text);
+    } else if (tsModule.isClassDeclaration(statement) && statement.name) {
+      names.push(statement.name.text);
+    } else if (tsModule.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (tsModule.isIdentifier(declaration.name)) names.push(declaration.name.text);
+      }
+    }
+  }
+  return names.sort();
+}
+
 export type FixValidation = {
   /** True only when the candidate is code, parses, and differs from the original. */
   ok: boolean;
@@ -86,7 +116,11 @@ function changedLineCount(before: string, after: string): number {
  * is reported as a validation failure with the reason, never as a pass: an
  * unchecked fix must not be stored as a checked one.
  */
-export async function validateFix(candidate: string, original: string): Promise<FixValidation> {
+export async function validateFix(
+  candidate: string,
+  original: string,
+  options: { findingsBefore?: number; findingsAfter?: number } = {},
+): Promise<FixValidation> {
   const reasons: string[] = [];
   const code = stripCodeFences(candidate);
 
@@ -106,8 +140,9 @@ export async function validateFix(candidate: string, original: string): Promise<
     reasons.push("The fix is too short to be a code change.");
 
   let parseError: string | null = null;
+  let tsModule: typeof TS | null = null;
   try {
-    const tsModule = await ts();
+    tsModule = await ts();
     if (!tsModule) throw new Error("The TypeScript compiler could not be loaded.");
     const sourceFile = tsModule.createSourceFile(
       "fix-candidate.tsx",
@@ -142,7 +177,37 @@ export async function validateFix(candidate: string, original: string): Promise<
   if (trimmedOriginal === code.trim())
     reasons.push("The fix is identical to the original, so it changes nothing.");
 
-  const ok = !parseError && changedLines > 0 && !/```/.test(code) && code.length > 0;
+  // Exports must survive. Losing an export silently breaks every importer —
+  // the exact failure Nykst exists to prevent.
+  if (!parseError && tsModule) {
+    const before = exportedNames(trimmedOriginal, tsModule);
+    const after = exportedNames(code, tsModule);
+    const lost = before.filter((name) => !after.includes(name));
+    if (lost.length)
+      reasons.push(`The fix removes exported name(s) ${lost.join(", ")} — other files import them.`);
+  }
+
+  // The bug must actually be gone. A change that parses but leaves the finding
+  // in place is not a fix, however different the file looks.
+  if (
+    options.findingsBefore !== undefined &&
+    options.findingsAfter !== undefined &&
+    options.findingsAfter >= options.findingsBefore
+  )
+    reasons.push(
+      `The fix does not remove the problem: ${options.findingsBefore} finding(s) before, ${options.findingsAfter} after.`,
+    );
+
+  const ok =
+    !parseError &&
+    changedLines > 0 &&
+    !/```/.test(code) &&
+    code.length > 0 &&
+    !reasons.some(
+      (reason) =>
+        reason.startsWith("The fix removes exported") ||
+        reason.startsWith("The fix does not remove the problem"),
+    );
   return { ok, code, reasons, parseError, changedLines };
 }
 

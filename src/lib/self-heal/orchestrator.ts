@@ -19,6 +19,7 @@ import {
   applyMechanicalFix,
   type MechanicalResult,
 } from "@/lib/detection/mechanical-fixes";
+import { validateFix } from "@/lib/fix-validation";
 import { detectPatterns, isMechanical, type Finding, type Severity } from "@/lib/detection/rules";
 import {
   recallSelfHealFixes,
@@ -194,6 +195,23 @@ export async function runSelfHeal(input: RunSelfHealInput): Promise<SelfHealRepo
     if (isMechanical(finding.patternId)) {
       const result: MechanicalResult = await applyMechanicalFix(source, finding);
       if (result.ok) {
+        // Tiny but critical: prove the fix actually removed this pattern and
+        // kept every export. A change that merely parses is not a fix.
+        const after = detectPatterns({ path: finding.path, source: result.code });
+        const samePattern = after.filter((item) => item.patternId === finding.patternId).length;
+        const verified = await validateFix(result.code, source, {
+          findingsBefore: 1,
+          findingsAfter: samePattern,
+        });
+        if (!verified.ok) {
+          results.push({
+            ...finding,
+            fixSource: "llm-needed",
+            fixError: verified.reasons.slice(0, 2).join(" "),
+            recurrence,
+          });
+          continue;
+        }
         results.push({
           ...finding,
           fixSource: "deterministic",

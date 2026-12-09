@@ -589,6 +589,10 @@ async function shareFinding(identity: TeamIdentity, args: Record<string, unknown
   const title = str(args["title"]).slice(0, 400);
   const detail = str(args["detail"]).slice(0, 4000);
   if (!title || !detail) throw new Error("A title and detail are required.");
+  // One person pasting a token into a shared signal exposes it to the whole
+  // workspace. The same guard used for proposed code must cover shared text.
+  if (containsSecretMaterial(title) || containsSecretMaterial(detail))
+    throw new Error("The finding contains credential-like data. Remove the secret before sharing.");
   const repository = str(args["repository"]) || null;
   const path = str(args["path"]) || null;
   const { error } = await insertSignal({

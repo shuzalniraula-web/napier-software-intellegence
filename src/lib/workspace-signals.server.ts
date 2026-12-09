@@ -1,6 +1,26 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { loadWorkspaceContext } from "@/lib/team-workspaces.server";
 
+/**
+ * Every signal in a workspace passes through here. Redacting at this one
+ * boundary means a credential pasted into any source — MCP, a webhook, a
+ * Gmail sync, a cowork run — cannot be written to a table everyone reads.
+ * The original is still shown to the person who wrote it, where it matters.
+ */
+const SECRET_VALUE =
+  /(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{16,}|AKIA[A-Z0-9]{12,}|\b(?:api[_-]?key|secret|token|password|private[_-]?key)\b\s*[:=]\s*["'`]?[^\s"'`]{16,})/gi;
+
+function redact(row: InsertRow): InsertRow {
+  const clean = (value: string) => value.replace(SECRET_VALUE, "<redacted>");
+  return {
+    ...row,
+    title: clean(row.title),
+    summary: clean(row.summary),
+    actor: row.actor ? clean(row.actor) : row.actor,
+    payload: JSON.parse(clean(JSON.stringify(row.payload))) as Record<string, unknown>,
+  };
+}
+
 export type WorkspaceSignal = {
   id: string;
   source: string;
@@ -37,7 +57,7 @@ export async function insertWorkspaceSignal(row: InsertRow) {
     const client = supabaseAdmin as unknown as {
       from(name: string): { insert(value: Record<string, unknown>): Promise<{ error: { message: string } | null }> };
     };
-    const { error } = await client.from(TABLE).insert(row as unknown as Record<string, unknown>);
+    const { error } = await client.from(TABLE).insert(redact(row) as unknown as Record<string, unknown>);
     if (error) return false;
     return true;
   } catch {
