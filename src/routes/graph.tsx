@@ -11,6 +11,8 @@ import { FirstRunGuide } from "@/components/graph/FirstRunGuide";
 import { useCoreAiMemory } from "@/lib/core-ai-memory";
 import { rankIssues } from "@/lib/issue-priority";
 import { TreePanel } from "@/components/graph/TreePanel";
+import { UploadModal } from "@/components/graph/UploadModal";
+import { WorkspaceUpload } from "@/components/team/WorkspaceUpload";
 import { canView, useRole } from "@/lib/access";
 import { childKindLabel, childrenOf, getOrg, kindLabel, type GraphNode } from "@/lib/graph-data";
 import {
@@ -22,7 +24,7 @@ import { buildSystemGraph } from "@/lib/system-graph";
 import { teamContextBrief, toTeamSnapshots, type TeamInfo } from "@/lib/team-context";
 import { perspectiveForRole, type TeamPerspectiveId } from "@/lib/team-perspectives";
 import { trackOnce } from "@/lib/analytics";
-import { ChevronDown, Github, Layers3, X } from "lucide-react";
+import { ChevronDown, Github, Layers3, Upload, X, Zap, Database } from "lucide-react";
 import { nodePaths } from "@/lib/node-evidence";
 import { pathMatches, type PartHealth } from "@/lib/part-health";
 import { calibrationForPaths } from "@/lib/calibrated-risk";
@@ -83,6 +85,7 @@ function GraphPage() {
   const [reanalyzing, setReanalyzing] = useState(false);
   const [reanalyzeError, setReanalyzeError] = useState<string | null>(null);
   const [intelOpen, setIntelOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   const activePathIds = graphView === "system" ? systemPathIds : pathIds;
   const setActivePathIds = graphView === "system" ? setSystemPathIds : setPathIds;
@@ -625,6 +628,15 @@ function GraphPage() {
             </button>
           )}
           {provider === "github" && !snapshot && (
+            <button
+              type="button"
+              onClick={() => setUploadOpen(true)}
+              className="border-border bg-surface text-foreground hover:bg-surface-2 inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
+            >
+              <Upload className="size-3" /> Upload files
+            </button>
+          )}
+          {provider === "github" && !snapshot && (
             <a
               href="/api/integrations/github/start"
               className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
@@ -677,7 +689,7 @@ function GraphPage() {
       )}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
-        {workspaceMode !== "mentor" && (
+        {workspaceMode !== "mentor" && snapshot && (
           <>
             <TreePanel
               root={root}
@@ -731,17 +743,57 @@ function GraphPage() {
               )}
 
               {!snapshot && (
-                <div className="mt-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[12px]">
-                  <p className="font-semibold text-amber-400">Sample data</p>
-                  <p className="text-muted-foreground mt-1">
-                    This is a generated example organization, not a real system. Map a repository
-                    from the{" "}
-                    <Link to="/" className="text-primary underline">
-                      dashboard
-                    </Link>{" "}
-                    to map your own repository.
+                <section className="flex flex-col items-center justify-center gap-6 p-8 sm:p-12 max-w-2xl mx-auto">
+                  <div className="flex items-center justify-center w-full">
+                    <div className="bg-primary/10 rounded-2xl p-4">
+                      <Upload className="size-8 text-primary" />
+                    </div>
+                  </div>
+                  <h1 className="text-3xl font-bold tracking-tight text-center text-foreground sm:text-4xl">
+                    Bring your code to Nykst
+                  </h1>
+                  <p className="text-muted-foreground text-center text-sm leading-relaxed max-w-md sm:text-base">
+                    Analyze your codebase, see what connects to what, and get real impact
+                    analysis before you change anything.
                   </p>
-                </div>
+
+                  <div className="grid w-full gap-3 sm:grid-cols-3 sm:max-w-md sm:mx-auto">
+                    <button
+                      type="button"
+                      onClick={() => setUploadOpen(true)}
+                      className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                    >
+                      <Upload className="size-5 text-primary" />
+                      <span className="font-semibold">Upload files</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        Zip your code and analyze it directly
+                      </span>
+                    </button>
+                    <a
+                      href="/api/integrations/github/start"
+                      className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                    >
+                      <Github className="size-5 text-primary" />
+                      <span className="font-semibold">Connect GitHub</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        Map a repository from GitHub
+                      </span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        window.location.assign("/graph?demo=1");
+                      }}
+                      className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                    >
+                      <Zap className="size-5 text-primary" />
+                      <span className="font-semibold">Try demo</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        See Nykst on a real codebase
+                      </span>
+                    </button>
+                  </div>
+                </section>
               )}
 
               {snapshot && !intelOpen && (
@@ -871,7 +923,7 @@ function GraphPage() {
           </>
         )}
 
-        {workspaceMode !== "graph" && (
+        {workspaceMode !== "graph" && snapshot && (
           <MentorPanel
             node={inspected}
             role={role}
@@ -901,6 +953,7 @@ function GraphPage() {
 
       <OnboardingTour />
       <FirstRunGuide hasSnapshot={Boolean(snapshot)} />
+      <UploadModal open={uploadOpen} onClose={() => setUploadOpen(false)} />
 
       <NodeInspector
         node={activeDossier}

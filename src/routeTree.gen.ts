@@ -71,6 +71,7 @@ import { Route as ApiSelfHealRouteImport } from './routes/api.self.heal'
 import { Route as ApiSelfHealthRouteImport } from './routes/api.self.health'
 import { Route as ApiSelfIssuesLiveRouteImport } from './routes/api.self.issues-live'
 import { Route as ApiSelfScanRouteImport } from './routes/api.self.scan'
+import { Route as ApiSelfUploadRouteImport } from './routes/api.self.upload'
 import { Route as ApiTeamContextForRepoRouteImport } from './routes/api.team.context-for-repo'
 import { Route as ApiTeamWorkspacesRouteImport } from './routes/api.team.workspaces'
 import { Route as ApiWebhooksGithubRouteImport } from './routes/api.webhooks.github'
@@ -447,6 +448,11 @@ const ApiSelfIssuesLiveRoute = ApiSelfIssuesLiveRouteImport.update({
 const ApiSelfScanRoute = ApiSelfScanRouteImport.update({
   id: '/api/self/scan',
   path: '/api/self/scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSelfUploadRoute = ApiSelfUploadRouteImport.update({
+  id: '/api/self/upload',
+  path: '/api/self/upload',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTeamContextForRepoRoute = ApiTeamContextForRepoRouteImport.update({
@@ -895,6 +901,7 @@ export interface FileRoutesByFullPath {
   '/api/self/health': typeof ApiSelfHealthRoute
   '/api/self/issues-live': typeof ApiSelfIssuesLiveRoute
   '/api/self/scan': typeof ApiSelfScanRoute
+  '/api/self/upload': typeof ApiSelfUploadRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
@@ -1023,6 +1030,7 @@ export interface FileRoutesByTo {
   '/api/self/health': typeof ApiSelfHealthRoute
   '/api/self/issues-live': typeof ApiSelfIssuesLiveRoute
   '/api/self/scan': typeof ApiSelfScanRoute
+  '/api/self/upload': typeof ApiSelfUploadRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
@@ -1153,6 +1161,7 @@ export interface FileRoutesById {
   '/api/self/health': typeof ApiSelfHealthRoute
   '/api/self/issues-live': typeof ApiSelfIssuesLiveRoute
   '/api/self/scan': typeof ApiSelfScanRoute
+  '/api/self/upload': typeof ApiSelfUploadRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
@@ -1284,6 +1293,7 @@ export interface FileRouteTypes {
     | '/api/self/health'
     | '/api/self/issues-live'
     | '/api/self/scan'
+    | '/api/self/upload'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/webhooks/github'
@@ -1412,6 +1422,7 @@ export interface FileRouteTypes {
     | '/api/self/health'
     | '/api/self/issues-live'
     | '/api/self/scan'
+    | '/api/self/upload'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/webhooks/github'
@@ -1541,6 +1552,7 @@ export interface FileRouteTypes {
     | '/api/self/health'
     | '/api/self/issues-live'
     | '/api/self/scan'
+    | '/api/self/upload'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/webhooks/github'
@@ -1667,6 +1679,7 @@ export interface RootRouteChildren {
   ApiSelfHealthRoute: typeof ApiSelfHealthRoute
   ApiSelfIssuesLiveRoute: typeof ApiSelfIssuesLiveRoute
   ApiSelfScanRoute: typeof ApiSelfScanRoute
+  ApiSelfUploadRoute: typeof ApiSelfUploadRoute
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
   ApiTeamWorkspacesRoute: typeof ApiTeamWorkspacesRouteWithChildren
   ApiWebhooksGithubRoute: typeof ApiWebhooksGithubRoute
@@ -2137,6 +2150,13 @@ declare module '@tanstack/react-router' {
       path: '/api/self/scan'
       fullPath: '/api/self/scan'
       preLoaderRoute: typeof ApiSelfScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/self/upload': {
+      id: '/api/self/upload'
+      path: '/api/self/upload'
+      fullPath: '/api/self/upload'
+      preLoaderRoute: typeof ApiSelfUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/team/context-for-repo': {
@@ -2839,6 +2859,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSelfHealthRoute: ApiSelfHealthRoute,
   ApiSelfIssuesLiveRoute: ApiSelfIssuesLiveRoute,
   ApiSelfScanRoute: ApiSelfScanRoute,
+  ApiSelfUploadRoute: ApiSelfUploadRoute,
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,
   ApiTeamWorkspacesRoute: ApiTeamWorkspacesRouteWithChildren,
   ApiWebhooksGithubRoute: ApiWebhooksGithubRoute,
