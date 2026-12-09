@@ -689,20 +689,22 @@ function GraphPage() {
       )}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
-        {workspaceMode !== "mentor" && snapshot && (
+        {workspaceMode !== "mentor" && (
           <>
-            <TreePanel
-              root={root}
-              openIds={openIds}
-              activeId={inspected.id}
-              onSelect={jumpTo}
-              visible={(n) => canView(role, n)}
-            />
+            {snapshot ? (
+              <>
+                <TreePanel
+                  root={root}
+                  openIds={openIds}
+                  activeId={inspected.id}
+                  onSelect={jumpTo}
+                  visible={(n) => canView(role, n)}
+                />
 
-            <section
-              key={`${workspaceMode}-${center.id}`}
-              className="animate-page-in flex min-h-[calc(100vh-150px)] min-w-0 flex-1 flex-col overflow-y-auto p-2 sm:p-3 md:min-h-0"
-            >
+                <section
+                  key={`${workspaceMode}-${center.id}`}
+                  className="animate-page-in flex min-h-[calc(100vh-150px)] min-w-0 flex-1 flex-col overflow-y-auto p-2 sm:p-3 md:min-h-0"
+                >
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <span className="text-primary text-[10px] tracking-normal font-mono">
@@ -740,60 +742,6 @@ function GraphPage() {
                     </div>
                   ))}
                 </div>
-              )}
-
-              {!snapshot && (
-                <section className="flex flex-col items-center justify-center gap-6 p-8 sm:p-12 max-w-2xl mx-auto">
-                  <div className="flex items-center justify-center w-full">
-                    <div className="bg-primary/10 rounded-2xl p-4">
-                      <Upload className="size-8 text-primary" />
-                    </div>
-                  </div>
-                  <h1 className="text-3xl font-bold tracking-tight text-center text-foreground sm:text-4xl">
-                    Bring your code to Nykst
-                  </h1>
-                  <p className="text-muted-foreground text-center text-sm leading-relaxed max-w-md sm:text-base">
-                    Analyze your codebase, see what connects to what, and get real impact
-                    analysis before you change anything.
-                  </p>
-
-                  <div className="grid w-full gap-3 sm:grid-cols-3 sm:max-w-md sm:mx-auto">
-                    <button
-                      type="button"
-                      onClick={() => setUploadOpen(true)}
-                      className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
-                    >
-                      <Upload className="size-5 text-primary" />
-                      <span className="font-semibold">Upload files</span>
-                      <span className="text-[10px] text-muted-foreground">
-                        Zip your code and analyze it directly
-                      </span>
-                    </button>
-                    <a
-                      href="/api/integrations/github/start"
-                      className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
-                    >
-                      <Github className="size-5 text-primary" />
-                      <span className="font-semibold">Connect GitHub</span>
-                      <span className="text-[10px] text-muted-foreground">
-                        Map a repository from GitHub
-                      </span>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        window.location.assign("/graph?demo=1");
-                      }}
-                      className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
-                    >
-                      <Zap className="size-5 text-primary" />
-                      <span className="font-semibold">Try demo</span>
-                      <span className="text-[10px] text-muted-foreground">
-                        See Nykst on a real codebase
-                      </span>
-                    </button>
-                  </div>
-                </section>
               )}
 
               {snapshot && !intelOpen && (
@@ -920,6 +868,60 @@ function GraphPage() {
                 <span>Choose a node or tree item to drill deeper</span>
               </div>
             </section>
+              </>
+            ) : (
+              <section className="flex flex-col items-center justify-center gap-6 p-8 sm:p-12 max-w-2xl mx-auto">
+                <div className="flex items-center justify-center w-full">
+                  <div className="bg-primary/10 rounded-2xl p-4">
+                    <Upload className="size-8 text-primary" />
+                  </div>
+                </div>
+                <h1 className="text-3xl font-bold tracking-tight text-center text-foreground sm:text-4xl">
+                  Bring your code to Nykst
+                </h1>
+                <p className="text-muted-foreground text-center text-sm leading-relaxed max-w-md sm:text-base">
+                  Analyze your codebase, see what connects to what, and get real impact
+                  analysis before you change anything.
+                </p>
+
+                <div className="grid w-full gap-3 sm:grid-cols-3 sm:max-w-md sm:mx-auto">
+                  <button
+                    type="button"
+                    onClick={() => setUploadOpen(true)}
+                    className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                  >
+                    <Upload className="size-5 text-primary" />
+                    <span className="font-semibold">Upload files</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      Zip your code and analyze it directly
+                    </span>
+                  </button>
+                  <a
+                    href="/api/integrations/github/start"
+                    className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                  >
+                    <Github className="size-5 text-primary" />
+                    <span className="font-semibold">Connect GitHub</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      Map a repository from GitHub
+                    </span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.location.assign("/graph?demo=1");
+                    }}
+                    className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                  >
+                    <Zap className="size-5 text-primary" />
+                    <span className="font-semibold">Try demo</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      See Nykst on a real codebase
+                    </span>
+                  </button>
+                </div>
+              </section>
+            )}
           </>
         )}
 
