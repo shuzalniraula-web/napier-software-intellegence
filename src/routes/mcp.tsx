@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronDown, GitBranch } from "lucide-react";
 
@@ -85,6 +85,30 @@ function More({
 
 function McpGuidePage() {
   const [token, setToken] = useState<string | null>(null);
+  // The tool list is read from the live public discovery endpoint, so this
+  // page can never drift from what the server actually exposes.
+  const [tools, setTools] = useState<string[]>([]);
+  const [toolsLoading, setToolsLoading] = useState(true);
+  const endpoint =
+    typeof window === "undefined"
+      ? "https://nykst-software-intellegence.shuzalniraula.workers.dev/api/mcp"
+      : `${window.location.origin}/api/mcp`;
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/mcp/tools")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (alive && Array.isArray(data?.tools)) setTools(data.tools as string[]);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (alive) setToolsLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   return (
     <main className="nykst-surface bg-background text-foreground min-h-screen">
@@ -130,7 +154,51 @@ function McpGuidePage() {
           </Step>
         </div>
 
-        <div className="mt-10 space-y-6">
+        {/* The two things a person actually needs to paste into an agent:
+            the endpoint and the exact tools it exposes. */}
+        <section className="border-border bg-card/50 mt-10 rounded-2xl border p-5">
+            <h2 className="text-sm font-semibold">The endpoint and the tools</h2>
+            <p className="text-muted-foreground mt-1 text-[12px] leading-relaxed">
+              Paste this URL into your agent's MCP config and send the token as{" "}
+              <code className="font-mono text-[11px]">Authorization: Bearer &lt;token&gt;</code>.
+            </p>
+            <div className="border-border bg-background mt-3 flex items-center gap-2 rounded-lg border px-3 py-2">
+              <code className="min-w-0 flex-1 truncate font-mono text-[11px]">{endpoint}</code>
+              <button
+                type="button"
+                onClick={() => void navigator.clipboard?.writeText(endpoint)}
+                className="text-primary shrink-0 text-[11px] hover:underline"
+              >
+                Copy
+              </button>
+            </div>
+            <div className="mt-4">
+              <p className="text-[10px] font-semibold tracking-wide uppercase">
+                Tools available now
+                {tools.length ? ` · ${tools.length}` : ""}
+              </p>
+              {toolsLoading ? (
+                <p className="text-muted-foreground mt-2 text-[11px]">Reading the live tool list…</p>
+              ) : tools.length ? (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {tools.map((tool) => (
+                    <span
+                      key={tool}
+                      className="border-border bg-surface rounded-full border px-2.5 py-1 font-mono text-[10px]"
+                    >
+                      {tool}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-muted-foreground mt-2 text-[11px]">
+                  The tool list could not be read. The endpoint is still live.
+                </p>
+              )}
+            </div>
+          </section>
+
+          <div className="mt-10 space-y-6">
           <More
             title="Protect every pull request"
             hint="One paste gives your agent the whole picture. A required check stops a breaking edit before it merges."

@@ -85,10 +85,10 @@ function SubscribePage() {
     }
   };
 
-  const selectedPlan = data?.plans?.[plan] ?? {
-    label: plan === "monthly" ? "Monthly" : "Annual",
-    amountNpr: plan === "monthly" ? 999 : 9999,
-  };
+  // Every price shown below comes from /api/subscription. When the API has not
+  // answered yet there is no price to show — a hardcoded fallback would be a
+  // number the business never approved.
+  const selectedPlan = data?.plans?.[plan] ?? null;
   const active = data?.subscription?.status === "active" || data?.submission?.status === "approved";
   const pending = data?.submission?.status === "pending";
 
@@ -175,7 +175,8 @@ function SubscribePage() {
               <p className="text-sm font-semibold">Nepal subscription</p>
             </div>
             <p className="text-muted-foreground mt-1 text-xs">
-              Nepal subscriptions are handled through eSewa. The monthly plan is NPR 999.
+              Nepal subscriptions are handled through eSewa. Prices come from the live subscription
+              configuration — select a plan below to see the current amount.
             </p>
           </div>
 
@@ -217,7 +218,9 @@ function SubscribePage() {
                           {item === "monthly" ? "Monthly" : "Annual"}
                         </span>
                         <span className="text-primary mt-1 block text-lg font-semibold">
-                          NPR {item === "monthly" ? "999" : "9,999"}
+                          {data?.plans?.[item]
+                            ? `NPR ${data.plans[item].amountNpr.toLocaleString()}`
+                            : "Price unavailable"}
                         </span>
                       </button>
                     ))}
@@ -225,7 +228,9 @@ function SubscribePage() {
 
                   <div className="border-border bg-surface mt-5 rounded-xl border p-4">
                     <p className="text-muted-foreground text-[10px] font-mono tracking-normal">
-                      Scan to pay NPR {selectedPlan.amountNpr.toLocaleString()}
+                      {selectedPlan
+                        ? `Scan to pay NPR ${selectedPlan.amountNpr.toLocaleString()}`
+                        : "Price unavailable — reload to get the current plan"}
                     </p>
                     <div className="mt-4 grid gap-4 sm:grid-cols-[160px_1fr] sm:items-center">
                       <div className="border-border bg-white rounded-xl border p-2">
