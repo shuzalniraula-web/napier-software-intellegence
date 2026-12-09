@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Check,
   Code2,
+  Eye,
   FileCode2,
+  GitPullRequest,
   LoaderCircle,
   MessageSquareText,
   RefreshCw,
@@ -79,6 +81,20 @@ export function WorkspaceVirtualCoding({
   const [reviewNote, setReviewNote] = useState("");
   const [updatingReview, setUpdatingReview] = useState(false);
   const [keyStatus, setKeyStatus] = useState<KeyStatus | null>(null);
+
+  // What Nykst reads before a line is written — with the whole workspace, not
+  // just this file: other repositories that import it, shared services and the
+  // company lessons recorded on this path.
+  const [prewrite, setPrewrite] = useState<{
+    code: string;
+    commits: Array<{ sha: string; message: string; url: string }>;
+    pulls: Array<{ number: string; title: string; url: string; state: string }>;
+    importers: string[];
+    imports: string[];
+    rootCause: string;
+    teamRepos: string[];
+  } | null>(null);
+  const [prewriteLoading, setPrewriteLoading] = useState(false);
   const availableSignature = repositories
     .filter((repo) => repo.ingestion_id)
     .map((repo) => repo.repository_full_name)
@@ -160,6 +176,78 @@ export function WorkspaceVirtualCoding({
     });
   }
 
+  // Read the target file before writing about it — and include the workspace.
+  useEffect(() => {
+    if (!targetRepo || !path) {
+      setPrewrite(null);
+      return;
+    }
+    let alive = true;
+    setPrewriteLoading(true);
+    const [owner, repo] = targetRepo.split("/");
+    void Promise.allSettled([
+      fetch(
+        `/api/integrations/github/file-evidence?${new URLSearchParams({
+          owner: owner ?? "",
+          repo: repo ?? "",
+          path,
+          branch: baseBranch || "main",
+        })}`,
+      ).then((r) => (r.ok ? r.json() : null)),
+      fetch(
+        `/api/nykst/evidence?${new URLSearchParams({ repository: targetRepo, path })}`,
+      ).then((r) => (r.ok ? r.json() : null)),
+      fetch(
+        `/api/team/workspaces/${encodeURIComponent(workspaceId)}/context`,
+      ).then((r) => (r.ok ? r.json() : null)),
+    ]).then(([fileResult, evidenceResult, contextResult]) => {
+      if (!alive) return;
+      const fd = fileResult.status === "fulfilled" ? fileResult.value : null;
+      const ev = evidenceResult.status === "fulfilled" ? evidenceResult.value : null;
+      const ctx = contextResult.status === "fulfilled" ? contextResult.value : null;
+      const root = (ev?.sections ?? []).find((s: { title?: string }) =>
+        /root cause/i.test(s.title ?? ""),
+      );
+      const teamRows = Array.isArray(ctx)
+        ? ctx
+        : Array.isArray(ctx?.context)
+          ? ctx.context
+          : [];
+      setPrewrite({
+        code: fd?.evidence?.content ?? "",
+        commits: (fd?.evidence?.commits ?? []).slice(0, 6).map((c: Record<string, unknown>) => ({
+          sha: String(c["sha"] ?? ""),
+          message: String(c["message"] ?? ""),
+          url: String(c["url"] ?? ""),
+        })),
+        pulls: (ev?.pullRequests ?? []).slice(0, 6).map((p: Record<string, unknown>) => ({
+          number: String(p["number"] ?? ""),
+          title: String(p["title"] ?? ""),
+          url: String(p["url"] ?? ""),
+          state: String(p["state"] ?? ""),
+        })),
+        importers: (ev?.dependents ?? [])
+          .map((d: { path?: string }) => String(d?.path ?? ""))
+          .filter(Boolean),
+        imports: (fd?.evidence?.imports ?? [])
+          .map((i: { target?: string }) => String(i?.target ?? ""))
+          .filter(Boolean),
+        rootCause: (root?.lines ?? []).join(" ") || "No recorded root cause for this path.",
+        teamRepos: [...new Set(
+          teamRows
+            .map((row: Record<string, unknown>) =>
+              String(row["repository_full_name"] ?? row["repository"] ?? ""),
+            )
+            .filter((name: string) => name && name !== targetRepo),
+        )].slice(0, 10) as string[],
+      });
+      setPrewriteLoading(false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [workspaceId, targetRepo, path, baseBranch]);
+
   async function generatePreview(event: React.FormEvent) {
     event.preventDefault();
     if (!targetRepo || !path || !prompt.trim()) return;
@@ -175,7 +263,20 @@ export function WorkspaceVirtualCoding({
             repository: targetRepo,
             path,
             baseBranch,
-            prompt,
+            prompt: prewrite
+              ? [
+                  prompt,
+                  "",
+                  "BEFORE YOU WRITE — WHAT NYKST READ (real stored evidence, not assumptions):",
+                  `Previous code of ${path}:\n${prewrite.code || "not returned — do not assume its contents."}`,
+                  `Commits that made it: ${prewrite.commits.map((c) => `${c.sha.slice(0, 8)} ${c.message}`).join(" | ") || "none stored"}`,
+                  `Pull requests: ${prewrite.pulls.map((p) => `#${p.number} ${p.title} (${p.state})`).join(" | ") || "none stored"}`,
+                  `Importers in this repository: ${prewrite.importers.join(", ") || "none stored"}`,
+                  `What this file imports: ${prewrite.imports.join(", ") || "none stored"}`,
+                  `Recorded root cause on this path: ${prewrite.rootCause}`,
+                  `Other repositories in the workspace: ${prewrite.teamRepos.join(", ") || "none linked"} — do not break them.`,
+                ].join("\n")
+              : prompt,
             repositoryNames: [...repositoryNames],
           }),
         }),
@@ -280,14 +381,97 @@ export function WorkspaceVirtualCoding({
             <Code2 className="size-4" />
           </div>
           <div>
-            <h2 className="text-base font-semibold">Make a change</h2>
+            <h2 className="text-base font-semibold">Virtual Coding</h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              Preview a change in one repository, grounded in the rest of the workspace. Save it as
-              a shared draft for review.
+              Before a line is written, Nykst reads the code that made this part what it is — its
+              commits, pull requests, dependencies, the company lessons on this path, and every other
+              repository in the workspace that could be affected. Then it writes a change that fits.
             </p>
           </div>
         </div>
-        <form onSubmit={(event) => void generatePreview(event)} className="mt-4 space-y-4">
+        {/* The 10x team difference: the single-repo view reads one file. The
+              workspace view reads that file AND every repository that shares
+              its context, before writing anything. */}
+          {(targetRepo && path) && (
+            <div className="border-border bg-background/40 mt-4 rounded-xl border p-3">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold">
+                <Eye className="size-3.5 text-primary" /> Read before writing
+                <span className="text-muted-foreground ml-auto font-mono text-[9px] font-normal">
+                  {targetRepo} · {path}
+                </span>
+              </p>
+              {prewriteLoading ? (
+                <p className="text-muted-foreground mt-2 flex items-center gap-1.5 text-[10px]">
+                  <LoaderCircle className="size-3 animate-spin" /> Reading the file, its history,
+                  its dependencies and the other workspace repositories…
+                </p>
+              ) : prewrite ? (
+                <div className="mt-2 space-y-2 text-[10px]">
+                  {prewrite.code ? (
+                    <details open className="border-border rounded-lg border">
+                      <summary className="text-muted-foreground cursor-pointer px-2 py-1 font-semibold">
+                        Previous code · {prewrite.code.split("\n").length} lines
+                      </summary>
+                      <pre className="border-border max-h-32 overflow-auto border-t bg-black/20 p-2 font-mono text-[10px] whitespace-pre-wrap">
+                        {prewrite.code}
+                      </pre>
+                    </details>
+                  ) : (
+                    <p className="text-muted-foreground">No source was returned for this file.</p>
+                  )}
+                  <div>
+                    <p className="font-semibold">What made it</p>
+                    {prewrite.commits.length ? (
+                      prewrite.commits.slice(0, 4).map((commit) => (
+                        <p key={commit.sha} className="text-muted-foreground truncate font-mono">
+                          {commit.sha.slice(0, 8)} · {commit.message}
+                        </p>
+                      ))
+                    ) : (
+                      <p className="text-muted-foreground">No stored commit touched this file.</p>
+                    )}
+                    {prewrite.pulls.map((pull) => (
+                      <a key={pull.number} href={pull.url} target="_blank" rel="noreferrer" className="text-primary inline-flex items-center gap-1 hover:underline">
+                        <GitPullRequest className="size-2.5" /> #{pull.number} {pull.title} · {pull.state}
+                      </a>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1">
+                    <p>
+                      <span className="font-semibold">Importers: </span>
+                      <span className="text-muted-foreground font-mono">
+                        {prewrite.importers.slice(0, 4).join(", ") || "none stored"}
+                      </span>
+                    </p>
+                    <p>
+                      <span className="font-semibold">It imports: </span>
+                      <span className="text-muted-foreground font-mono">
+                        {prewrite.imports.slice(0, 4).join(", ") || "none stored"}
+                      </span>
+                    </p>
+                  </div>
+                  <p>
+                    <span className="font-semibold">Recorded root cause: </span>
+                    <span className="text-muted-foreground">{prewrite.rootCause}</span>
+                  </p>
+                  <p className="border-t border-border pt-2">
+                    <span className="font-semibold">Workspace reach: </span>
+                    <span className="text-muted-foreground">
+                      {prewrite.teamRepos.length
+                        ? `${prewrite.teamRepos.length} other repository(ies) share context and must not break: ${prewrite.teamRepos.slice(0, 4).join(", ")}`
+                        : "no other repository is linked to this workspace yet"}
+                    </span>
+                  </p>
+                </div>
+              ) : (
+                <p className="text-muted-foreground mt-2 text-[10px]">
+                  Choose a repository and file to read their context.
+                </p>
+              )}
+            </div>
+          )}
+
+          <form onSubmit={(event) => void generatePreview(event)} className="mt-4 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-xs text-muted-foreground">
               Target repository
