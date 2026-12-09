@@ -69,6 +69,21 @@ export function VirtualCodeLab({
   const [deploying, setDeploying] = useState(false);
   const [deployResult, setDeployResult] = useState<string | null>(null);
   const [deployError, setDeployError] = useState<string | null>(null);
+
+  // What Nykst reads BEFORE a line is written: the current file, the commits
+  // and pull requests that made it, what imports it and what it imports, and
+  // the lessons recorded on that path. All from stored analysis + GitHub.
+  const [preflight, setPreflight] = useState<{
+    code: string;
+    commits: Array<{ message: string; sha: string; date: string; url: string; files: string[] }>;
+    pullRequests: Array<{ number: string; title: string; url: string; state: string }>;
+    importers: string[];
+    imports: string[];
+    rootCause: string;
+    repository: string;
+    path: string;
+  } | null>(null);
+  const [preflightLoading, setPreflightLoading] = useState(false);
   const streamRef = useRef<number | null>(null);
   const promptRef = useRef<HTMLTextAreaElement>(null);
 
@@ -109,6 +124,68 @@ export function VirtualCodeLab({
     })();
     return () => controller.abort();
   }, [repositoryFullName, node.id, node.label, relatedIds, targetPath]);
+
+  // Read the target file before writing anything about it.
+  useEffect(() => {
+    const path = targetPath || suggestedPath;
+    if (!repositoryFullName || !path) {
+      setPreflight(null);
+      return;
+    }
+    let alive = true;
+    setPreflightLoading(true);
+    const [owner, repo] = repositoryFullName.split("/");
+    const fileUrl = `/api/integrations/github/file-evidence?${new URLSearchParams({
+      owner: owner ?? "",
+      repo: repo ?? "",
+      path,
+      branch,
+    })}`;
+    const evidenceUrl = `/api/nykst/evidence?${new URLSearchParams({
+      repository: repositoryFullName,
+      path,
+    })}`;
+    void Promise.allSettled([
+      fetch(fileUrl).then((r) => (r.ok ? r.json() : null)),
+      fetch(evidenceUrl).then((r) => (r.ok ? r.json() : null)),
+    ]).then(([fileResult, evidenceResult]) => {
+      if (!alive) return;
+      const fileData = fileResult.status === "fulfilled" ? fileResult.value : null;
+      const evData = evidenceResult.status === "fulfilled" ? evidenceResult.value : null;
+      const root = (evData?.sections ?? []).find((s: { title?: string }) =>
+        /root cause/i.test(s.title ?? ""),
+      );
+      setPreflight({
+        code: fileData?.evidence?.content ?? "",
+        commits: (fileData?.evidence?.commits ?? []).slice(0, 8).map((c: Record<string, unknown>) => ({
+          message: String(c["message"] ?? ""),
+          sha: String(c["sha"] ?? ""),
+          date: String(c["date"] ?? ""),
+          url: String(c["url"] ?? ""),
+          files: Array.isArray(c["files"]) ? (c["files"] as string[]) : [],
+        })),
+        pullRequests: (evData?.pullRequests ?? []).slice(0, 8).map((p: Record<string, unknown>) => ({
+          number: String(p["number"] ?? ""),
+          title: String(p["title"] ?? ""),
+          url: String(p["url"] ?? ""),
+          state: String(p["state"] ?? ""),
+        })),
+        importers: (evData?.dependents ?? [])
+          .map((d: { path?: string }) => String(d?.path ?? ""))
+          .filter(Boolean),
+        imports: (fileData?.evidence?.imports ?? [])
+          .map((i: { target?: string }) => String(i?.target ?? ""))
+          .filter(Boolean),
+        rootCause: (root?.lines ?? []).join(" ") || "No recorded root cause for this path.",
+        repository: repositoryFullName,
+        path,
+      });
+      setPreflightLoading(false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [repositoryFullName, targetPath, suggestedPath, branch]);
 
   const reviewDraft = useCallback(
     async (source: string, preferredPath?: string) => {
@@ -257,6 +334,20 @@ export function VirtualCodeLab({
         ].join("\n"),
       ...(teamBrief
         ? [`SECOND CONTEXT — THE WHOLE TEAM (use it to avoid breaking other repositories):\n${teamBrief}`]
+        : []),
+      ...(preflight
+        ? [
+            [
+              `BEFORE YOU WRITE — THE CODE THAT MADE THIS PART WHAT IT IS (${preflight.path}):`,
+              preflight.code || "Current source was not returned — do not assume its contents.",
+              "",
+              `COMMITS THAT TOUCHED IT: ${preflight.commits.map((c) => `${c.sha.slice(0, 8)} ${c.message}`).join(" | ") || "none stored"}`,
+              `PULL REQUESTS: ${preflight.pullRequests.map((p) => `#${p.number} ${p.title} (${p.state})`).join(" | ") || "none stored"}`,
+              `IMPORTERS OF THIS FILE: ${preflight.importers.join(", ") || "none stored"}`,
+              `WHAT THIS FILE IMPORTS: ${preflight.imports.join(", ") || "none stored"}`,
+              `RECORDED ROOT CAUSE ON THIS PATH: ${preflight.rootCause}`,
+            ].join("\n"),
+          ]
         : []),
     ].join("\n\n");
     try {
@@ -451,6 +542,78 @@ export function VirtualCodeLab({
       {/* prompt overlay */}
       {showPrompt && (
         <div className="border-border bg-surface/80 border-b px-4 py-4">
+          {/* What Nykst reads before writing a single line. Shown first so the
+              person can see the previous code, what made it and what it touches. */}
+          <div className="border-border bg-background/40 mb-4 rounded-xl border p-3">
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold">
+              <Eye className="text-primary size-3.5" /> Read before writing
+              <span className="text-muted-foreground ml-auto font-mono text-[9px] font-normal">
+                {preflight?.path ?? targetPath ?? suggestedPath ?? "no file selected"}
+              </span>
+            </p>
+            {preflightLoading ? (
+              <p className="text-muted-foreground mt-2 flex items-center gap-1.5 text-[10px]">
+                <Loader2 className="size-3 animate-spin" /> Reading the file, its commits and its
+                dependencies…
+              </p>
+            ) : preflight ? (
+              <div className="mt-2 space-y-2 text-[10px]">
+                {preflight.code ? (
+                  <details open className="border-border rounded-lg border">
+                    <summary className="text-muted-foreground cursor-pointer px-2 py-1 font-semibold">
+                      Previous code · {preflight.code.split("\n").length} lines
+                    </summary>
+                    <pre className="border-border max-h-32 overflow-auto border-t bg-black/20 p-2 font-mono text-[10px] whitespace-pre-wrap">
+                      {preflight.code}
+                    </pre>
+                  </details>
+                ) : (
+                  <p className="text-muted-foreground">
+                    No source was returned for this file — Nykst will not assume its contents.
+                  </p>
+                )}
+                <div>
+                  <p className="font-semibold">What made it</p>
+                  {preflight.commits.length ? (
+                    preflight.commits.slice(0, 4).map((commit) => (
+                      <p key={commit.sha} className="text-muted-foreground truncate font-mono">
+                        {commit.sha.slice(0, 8)} · {commit.message}
+                      </p>
+                    ))
+                  ) : (
+                    <p className="text-muted-foreground">No stored commit touched this file.</p>
+                  )}
+                  {preflight.pullRequests.map((pull) => (
+                    <a key={pull.number} href={pull.url} target="_blank" rel="noreferrer" className="text-primary inline-flex items-center gap-1 hover:underline">
+                      <GitPullRequest className="size-2.5" /> #{pull.number} {pull.title} · {pull.state}
+                    </a>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  <p>
+                    <span className="font-semibold">Importers: </span>
+                    <span className="text-muted-foreground font-mono">
+                      {preflight.importers.slice(0, 4).join(", ") || "none stored"}
+                    </span>
+                  </p>
+                  <p>
+                    <span className="font-semibold">It imports: </span>
+                    <span className="text-muted-foreground font-mono">
+                      {preflight.imports.slice(0, 4).join(", ") || "none stored"}
+                    </span>
+                  </p>
+                </div>
+                <p>
+                  <span className="font-semibold">Recorded root cause: </span>
+                  <span className="text-muted-foreground">{preflight.rootCause}</span>
+                </p>
+              </div>
+            ) : (
+              <p className="text-muted-foreground mt-2 text-[10px]">
+                Connect a repository to read the code before writing.
+              </p>
+            )}
+          </div>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <PenLine className="text-primary size-4" />
