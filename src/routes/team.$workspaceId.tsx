@@ -9,6 +9,8 @@ import {
   Check,
   ChevronDown,
   Code2,
+  FileText,
+  Folder,
   GitBranch,
   GitPullRequest,
   Layers3,
@@ -28,6 +30,7 @@ import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
 import { WorkspacePolicy } from "@/components/team/WorkspacePolicy";
 import { WorkspaceConsequence } from "@/components/team/WorkspaceConsequence";
 import { WorkspaceReport } from "@/components/team/WorkspaceReport";
+import { WorkspaceUpload } from "@/components/team/WorkspaceUpload";
 import {
   getTeamPerspective,
   normalizeTeamPerspectiveId,
@@ -78,7 +81,8 @@ type WorkspaceTab =
   | "cowork"
   | "consequence"
   | "report"
-  | "policy";
+  | "policy"
+  | "files";
 
 /**
  * Plain names and one-line explanations. Every tab answers one question
@@ -137,6 +141,12 @@ const TOOL_ITEMS = [
     label: "Guard Policy",
     blurb: "The risk limits your team agreed on, and exactly when the guard will block a change.",
     icon: ShieldCheck,
+  },
+  {
+    id: "files",
+    label: "Upload files",
+    blurb: "Bring your own code — zip it up and Nykst analyzes it like any other repository.",
+    icon: Folder,
   },
 ] as const;
 
@@ -639,6 +649,9 @@ function TeamWorkspaceDashboardPage() {
                                 {tab === "consequence" && <WorkspaceConsequence workspaceId={workspaceId} />}
                 {tab === "report" && <WorkspaceReport workspaceId={workspaceId} />}
                 {tab === "policy" && <WorkspacePolicy workspaceId={workspaceId} />}
+                {tab === "files" && (
+                  <WorkspaceUpload workspaceId={workspaceId} />
+                )}
               </div>
             )}
           </div>
