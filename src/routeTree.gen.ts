@@ -25,19 +25,16 @@ import { Route as LoopRouteImport } from './routes/loop'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SaferRouteImport } from './routes/safer'
-import { Route as SubscribeRouteImport } from './routes/subscribe'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as ValueRouteImport } from './routes/value'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known.$'
 import { Route as AdminActivationRouteImport } from './routes/admin.activation'
-import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as ApiDiagnosisRouteImport } from './routes/api.diagnosis'
 import { Route as ApiLoopRouteImport } from './routes/api.loop'
 import { Route as ApiMcpRouteImport } from './routes/api.mcp'
 import { Route as ApiMcpTokensRouteImport } from './routes/api.mcp-tokens'
 import { Route as ApiPreRegistrationRouteImport } from './routes/api.pre-registration'
 import { Route as ApiSaferRouteImport } from './routes/api.safer'
-import { Route as ApiSubscriptionRouteImport } from './routes/api.subscription'
 import { Route as ArtifactIdRouteImport } from './routes/artifact.$id'
 import { Route as CompanyReportRouteImport } from './routes/company.report'
 import { Route as TeamIndexRouteImport } from './routes/team.index'
@@ -72,7 +69,6 @@ import { Route as ApiSelfHealRouteImport } from './routes/api.self.heal'
 import { Route as ApiSelfHealthRouteImport } from './routes/api.self.health'
 import { Route as ApiSelfIssuesLiveRouteImport } from './routes/api.self.issues-live'
 import { Route as ApiSelfScanRouteImport } from './routes/api.self.scan'
-import { Route as ApiSubscriptionAdminRouteImport } from './routes/api.subscription.admin'
 import { Route as ApiTeamContextForRepoRouteImport } from './routes/api.team.context-for-repo'
 import { Route as ApiTeamWorkspacesRouteImport } from './routes/api.team.workspaces'
 import { Route as ApiWebhooksGithubRouteImport } from './routes/api.webhooks.github'
@@ -218,11 +214,6 @@ const SaferRoute = SaferRouteImport.update({
   path: '/safer',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SubscribeRoute = SubscribeRouteImport.update({
-  id: '/subscribe',
-  path: '/subscribe',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const TeamRoute = TeamRouteImport.update({
   id: '/team',
   path: '/team',
@@ -241,11 +232,6 @@ const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
 const AdminActivationRoute = AdminActivationRouteImport.update({
   id: '/admin/activation',
   path: '/admin/activation',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
-  id: '/admin/payments',
-  path: '/admin/payments',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiDiagnosisRoute = ApiDiagnosisRouteImport.update({
@@ -276,11 +262,6 @@ const ApiPreRegistrationRoute = ApiPreRegistrationRouteImport.update({
 const ApiSaferRoute = ApiSaferRouteImport.update({
   id: '/api/safer',
   path: '/api/safer',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiSubscriptionRoute = ApiSubscriptionRouteImport.update({
-  id: '/api/subscription',
-  path: '/api/subscription',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArtifactIdRoute = ArtifactIdRouteImport.update({
@@ -454,11 +435,6 @@ const ApiSelfScanRoute = ApiSelfScanRouteImport.update({
   id: '/api/self/scan',
   path: '/api/self/scan',
   getParentRoute: () => rootRouteImport,
-} as any)
-const ApiSubscriptionAdminRoute = ApiSubscriptionAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => ApiSubscriptionRoute,
 } as any)
 const ApiTeamContextForRepoRoute = ApiTeamContextForRepoRouteImport.update({
   id: '/api/team/context-for-repo',
@@ -854,19 +830,16 @@ export interface FileRoutesByFullPath {
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
-  '/subscribe': typeof SubscribeRoute
   '/team': typeof TeamRouteWithChildren
   '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/activation': typeof AdminActivationRoute
-  '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
   '/api/loop': typeof ApiLoopRoute
   '/api/mcp': typeof ApiMcpRouteWithChildren
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/safer': typeof ApiSaferRoute
-  '/api/subscription': typeof ApiSubscriptionRouteWithChildren
   '/artifact/$id': typeof ArtifactIdRoute
   '/company/report': typeof CompanyReportRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
@@ -901,7 +874,6 @@ export interface FileRoutesByFullPath {
   '/api/self/health': typeof ApiSelfHealthRoute
   '/api/self/issues-live': typeof ApiSelfIssuesLiveRoute
   '/api/self/scan': typeof ApiSelfScanRoute
-  '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
@@ -984,18 +956,15 @@ export interface FileRoutesByTo {
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
-  '/subscribe': typeof SubscribeRoute
   '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/activation': typeof AdminActivationRoute
-  '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
   '/api/loop': typeof ApiLoopRoute
   '/api/mcp': typeof ApiMcpRouteWithChildren
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/safer': typeof ApiSaferRoute
-  '/api/subscription': typeof ApiSubscriptionRouteWithChildren
   '/artifact/$id': typeof ArtifactIdRoute
   '/company/report': typeof CompanyReportRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
@@ -1030,7 +999,6 @@ export interface FileRoutesByTo {
   '/api/self/health': typeof ApiSelfHealthRoute
   '/api/self/issues-live': typeof ApiSelfIssuesLiveRoute
   '/api/self/scan': typeof ApiSelfScanRoute
-  '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
@@ -1114,19 +1082,16 @@ export interface FileRoutesById {
   '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
-  '/subscribe': typeof SubscribeRoute
   '/team': typeof TeamRouteWithChildren
   '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/activation': typeof AdminActivationRoute
-  '/admin/payments': typeof AdminPaymentsRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
   '/api/loop': typeof ApiLoopRoute
   '/api/mcp': typeof ApiMcpRouteWithChildren
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/safer': typeof ApiSaferRoute
-  '/api/subscription': typeof ApiSubscriptionRouteWithChildren
   '/artifact/$id': typeof ArtifactIdRoute
   '/company/report': typeof CompanyReportRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
@@ -1161,7 +1126,6 @@ export interface FileRoutesById {
   '/api/self/health': typeof ApiSelfHealthRoute
   '/api/self/issues-live': typeof ApiSelfIssuesLiveRoute
   '/api/self/scan': typeof ApiSelfScanRoute
-  '/api/subscription/admin': typeof ApiSubscriptionAdminRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
@@ -1246,19 +1210,16 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/register'
     | '/safer'
-    | '/subscribe'
     | '/team'
     | '/value'
     | '/.well-known/$'
     | '/admin/activation'
-    | '/admin/payments'
     | '/api/diagnosis'
     | '/api/loop'
     | '/api/mcp'
     | '/api/mcp-tokens'
     | '/api/pre-registration'
     | '/api/safer'
-    | '/api/subscription'
     | '/artifact/$id'
     | '/company/report'
     | '/team/$workspaceId'
@@ -1293,7 +1254,6 @@ export interface FileRouteTypes {
     | '/api/self/health'
     | '/api/self/issues-live'
     | '/api/self/scan'
-    | '/api/subscription/admin'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/webhooks/github'
@@ -1376,18 +1336,15 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/register'
     | '/safer'
-    | '/subscribe'
     | '/value'
     | '/.well-known/$'
     | '/admin/activation'
-    | '/admin/payments'
     | '/api/diagnosis'
     | '/api/loop'
     | '/api/mcp'
     | '/api/mcp-tokens'
     | '/api/pre-registration'
     | '/api/safer'
-    | '/api/subscription'
     | '/artifact/$id'
     | '/company/report'
     | '/team/$workspaceId'
@@ -1422,7 +1379,6 @@ export interface FileRouteTypes {
     | '/api/self/health'
     | '/api/self/issues-live'
     | '/api/self/scan'
-    | '/api/subscription/admin'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/webhooks/github'
@@ -1505,19 +1461,16 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/register'
     | '/safer'
-    | '/subscribe'
     | '/team'
     | '/value'
     | '/.well-known/$'
     | '/admin/activation'
-    | '/admin/payments'
     | '/api/diagnosis'
     | '/api/loop'
     | '/api/mcp'
     | '/api/mcp-tokens'
     | '/api/pre-registration'
     | '/api/safer'
-    | '/api/subscription'
     | '/artifact/$id'
     | '/company/report'
     | '/team/$workspaceId'
@@ -1552,7 +1505,6 @@ export interface FileRouteTypes {
     | '/api/self/health'
     | '/api/self/issues-live'
     | '/api/self/scan'
-    | '/api/subscription/admin'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/webhooks/github'
@@ -1636,19 +1588,16 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   RegisterRoute: typeof RegisterRoute
   SaferRoute: typeof SaferRoute
-  SubscribeRoute: typeof SubscribeRoute
   TeamRoute: typeof TeamRouteWithChildren
   ValueRoute: typeof ValueRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   AdminActivationRoute: typeof AdminActivationRoute
-  AdminPaymentsRoute: typeof AdminPaymentsRoute
   ApiDiagnosisRoute: typeof ApiDiagnosisRoute
   ApiLoopRoute: typeof ApiLoopRoute
   ApiMcpRoute: typeof ApiMcpRouteWithChildren
   ApiMcpTokensRoute: typeof ApiMcpTokensRoute
   ApiPreRegistrationRoute: typeof ApiPreRegistrationRoute
   ApiSaferRoute: typeof ApiSaferRoute
-  ApiSubscriptionRoute: typeof ApiSubscriptionRouteWithChildren
   ArtifactIdRoute: typeof ArtifactIdRoute
   ApiAdminActivationRoute: typeof ApiAdminActivationRoute
   ApiAiChangeReviewRoute: typeof ApiAiChangeReviewRoute
@@ -1829,13 +1778,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SaferRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/subscribe': {
-      id: '/subscribe'
-      path: '/subscribe'
-      fullPath: '/subscribe'
-      preLoaderRoute: typeof SubscribeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/team': {
       id: '/team'
       path: '/team'
@@ -1862,13 +1804,6 @@ declare module '@tanstack/react-router' {
       path: '/admin/activation'
       fullPath: '/admin/activation'
       preLoaderRoute: typeof AdminActivationRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin/payments': {
-      id: '/admin/payments'
-      path: '/admin/payments'
-      fullPath: '/admin/payments'
-      preLoaderRoute: typeof AdminPaymentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/diagnosis': {
@@ -1911,13 +1846,6 @@ declare module '@tanstack/react-router' {
       path: '/api/safer'
       fullPath: '/api/safer'
       preLoaderRoute: typeof ApiSaferRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/subscription': {
-      id: '/api/subscription'
-      path: '/api/subscription'
-      fullPath: '/api/subscription'
-      preLoaderRoute: typeof ApiSubscriptionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/artifact/$id': {
@@ -2157,13 +2085,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/self/scan'
       preLoaderRoute: typeof ApiSelfScanRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/api/subscription/admin': {
-      id: '/api/subscription/admin'
-      path: '/admin'
-      fullPath: '/api/subscription/admin'
-      preLoaderRoute: typeof ApiSubscriptionAdminRouteImport
-      parentRoute: typeof ApiSubscriptionRoute
     }
     '/api/team/context-for-repo': {
       id: '/api/team/context-for-repo'
@@ -2650,18 +2571,6 @@ const ApiMcpRouteChildren: ApiMcpRouteChildren = {
 const ApiMcpRouteWithChildren =
   ApiMcpRoute._addFileChildren(ApiMcpRouteChildren)
 
-interface ApiSubscriptionRouteChildren {
-  ApiSubscriptionAdminRoute: typeof ApiSubscriptionAdminRoute
-}
-
-const ApiSubscriptionRouteChildren: ApiSubscriptionRouteChildren = {
-  ApiSubscriptionAdminRoute: ApiSubscriptionAdminRoute,
-}
-
-const ApiSubscriptionRouteWithChildren = ApiSubscriptionRoute._addFileChildren(
-  ApiSubscriptionRouteChildren,
-)
-
 interface ApiTeamWorkspacesWorkspaceIdDecisionsRouteChildren {
   ApiTeamWorkspacesWorkspaceIdDecisionsExportRoute: typeof ApiTeamWorkspacesWorkspaceIdDecisionsExportRoute
   ApiTeamWorkspacesWorkspaceIdDecisionsSettingsRoute: typeof ApiTeamWorkspacesWorkspaceIdDecisionsSettingsRoute
@@ -2825,19 +2734,16 @@ const rootRouteChildren: RootRouteChildren = {
   McpRoute: McpRoute,
   RegisterRoute: RegisterRoute,
   SaferRoute: SaferRoute,
-  SubscribeRoute: SubscribeRoute,
   TeamRoute: TeamRouteWithChildren,
   ValueRoute: ValueRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   AdminActivationRoute: AdminActivationRoute,
-  AdminPaymentsRoute: AdminPaymentsRoute,
   ApiDiagnosisRoute: ApiDiagnosisRoute,
   ApiLoopRoute: ApiLoopRoute,
   ApiMcpRoute: ApiMcpRouteWithChildren,
   ApiMcpTokensRoute: ApiMcpTokensRoute,
   ApiPreRegistrationRoute: ApiPreRegistrationRoute,
   ApiSaferRoute: ApiSaferRoute,
-  ApiSubscriptionRoute: ApiSubscriptionRouteWithChildren,
   ArtifactIdRoute: ArtifactIdRoute,
   ApiAdminActivationRoute: ApiAdminActivationRoute,
   ApiAiChangeReviewRoute: ApiAiChangeReviewRoute,
