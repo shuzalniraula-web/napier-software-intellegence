@@ -13,6 +13,7 @@ import {
   Users,
   Activity,
   Brain,
+  Play,
 } from "lucide-react";
 import { FEATURES, TEAM_FEATURES, type Feature } from "@/components/NykstBoard";
 import { bouncyOverlay, shouldDismissDrag, SPRING_TACTILE, tactile } from "@/lib/motion";
@@ -29,6 +30,7 @@ const ICONS: Record<string, typeof GitBranch> = {
   GitBranch,
   ShieldCheck,
   Users,
+  Play,
   Code2,
   Brain,
   Activity,

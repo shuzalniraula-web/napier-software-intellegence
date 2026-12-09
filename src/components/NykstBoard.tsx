@@ -14,6 +14,7 @@ import {
   Copy,
   GitBranch,
   LoaderCircle,
+  Play,
   Search,
   ShieldCheck,
   Users,
@@ -109,6 +110,14 @@ export const FEATURES: Feature[] = [
     icon: Command,
     to: "/mcp",
     keywords: "mcp claude cursor codex opencode agent connect",
+  },
+  {
+    id: "demo",
+    title: "See how it works",
+    detail: "Click through five real steps — the map, impact, issue detail, past errors and healing.",
+    icon: Play,
+    to: "/demo",
+    keywords: "demo walkthrough see how it works guide tutorial",
   },
   {
     id: "heal",

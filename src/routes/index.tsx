@@ -155,6 +155,7 @@ const LandingContent = () => {
   }, []);
 
   const menuItems = [
+    ["/demo", "See how it works", "Five real steps — click through the whole product."],
     ["/about", "About Nykst", "The intelligence layer above your software."],
     [
       "/advantages",
