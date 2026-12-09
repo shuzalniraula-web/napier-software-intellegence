@@ -26,7 +26,6 @@ import { WorkspaceSignals, type Feed as SignalFeed } from "@/components/team/Wor
 import { WorkspaceCowork } from "@/components/team/WorkspaceCowork";
 import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
 import { WorkspacePolicy } from "@/components/team/WorkspacePolicy";
-import { WorkspaceVirtualCoding } from "@/components/team/WorkspaceVirtualCoding";
 import { WorkspaceConsequence } from "@/components/team/WorkspaceConsequence";
 import { WorkspaceReport } from "@/components/team/WorkspaceReport";
 import {
