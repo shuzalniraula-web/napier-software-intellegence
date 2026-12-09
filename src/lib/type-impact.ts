@@ -399,12 +399,14 @@ export async function typeImpactOf(input: TypeImpactInput): Promise<TypeImpactRe
   const signatureChanges: TypeImpactReport["signatureChanges"] = [];
   const beforeChecker = beforeProgram.getTypeChecker();
   const afterChecker = afterProgram.getTypeChecker();
+  // This loop is deliberately not gated by the shared budget: both type
+  // checkers already exist, and this only reads up to 24 exports per changed
+  // file. The expensive work (program construction + diagnostics) is bounded
+  // above. Gating here made silent signature changes disappear whenever the
+  // diagnostics pass happened to consume the whole budget, which is exactly
+  // the case these checks exist to catch.
   for (const change of input.changes) {
     if (change.before === undefined || change.after === undefined) continue;
-    if (Date.now() - started > budget) {
-      limitations.push(`Signature comparison stopped after ${budget}ms.`);
-      break;
-    }
     const beforeFile = beforeProgram.getSourceFile(change.path);
     const afterFile = afterProgram.getSourceFile(change.path);
     if (!beforeFile || !afterFile) continue;
