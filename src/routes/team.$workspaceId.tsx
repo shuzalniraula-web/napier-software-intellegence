@@ -542,41 +542,76 @@ function TeamWorkspaceDashboardPage() {
               </section>
             )}
             {!loading && !error && workspace && repositories.length === 0 && (
-              <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:p-5">
-                <div>
-                  <p className="text-sm font-semibold">Your company dashboard is ready</p>
-                  <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">
-                    Add repositories to populate the company system model, Issues feed and
-                    cross-repository Co Work. Or upload your own code directly.
-                  </p>
+              <section className="flex flex-col items-center justify-center gap-6 p-8 sm:p-12 max-w-2xl mx-auto">
+                <div className="flex items-center justify-center w-full">
+                  <div className="bg-primary/10 rounded-2xl p-4">
+                    <Layers3 className="size-8 text-primary" />
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <h1 className="text-3xl font-bold tracking-tight text-center text-foreground sm:text-4xl">
+                  Your workspace is ready
+                </h1>
+                <p className="text-muted-foreground text-center text-sm leading-relaxed max-w-md sm:text-base">
+                  Add repositories to populate the company system model, Issues feed, and
+                  cross-repository Co Work. Teammates won't see anything until you add it.
+                </p>
+
+                <div className="grid w-full gap-3 sm:grid-cols-3 sm:max-w-md sm:mx-auto">
                   {teamCapabilities(workspace.role).canManageRepositories ? (
                     <>
                       <Link
                         to="/team"
                         search={{ workspaceId }}
-                        className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-primary px-3.5 py-2.5 text-xs font-semibold text-primary-foreground"
+                        className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
                       >
-                        <Layers3 className="size-3.5" /> Add repositories
+                        <Layers3 className="size-5 text-primary" />
+                        <span className="font-semibold">Add repositories</span>
+                        <span className="text-[10px] text-muted-foreground">
+                          Connect GitHub repositories
+                        </span>
                       </Link>
                       <button
                         type="button"
                         onClick={() => setTab("files")}
-                        className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-border bg-background px-3.5 py-2.5 text-xs font-semibold text-foreground hover:bg-background hover:border-primary/40"
+                        className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
                       >
-                        <Folder className="size-3.5" /> Upload files
+                        <Folder className="size-5 text-primary" />
+                        <span className="font-semibold">Upload files</span>
+                        <span className="text-[10px] text-muted-foreground">
+                          Zip your code and analyze it
+                        </span>
                       </button>
                     </>
                   ) : (
-                    <p className="text-xs text-muted-foreground">
-                      Ask a workspace manager to add repositories.
-                    </p>
+                    <button
+                      type="button"
+                      disabled
+                      className="flex flex-col items-center gap-2 rounded-xl border border-border bg-background/50 px-4 py-4 text-left"
+                    >
+                      <Layers3 className="size-5 text-muted-foreground" />
+                      <span className="font-semibold text-muted-foreground">Add repositories</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        Ask a workspace manager
+                      </span>
+                    </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab("files");
+                    }}
+                    className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                  >
+                    <FileText className="size-5 text-primary" />
+                    <span className="font-semibold">Upload files</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      Zip your code and analyze it
+                    </span>
+                  </button>
                 </div>
               </section>
             )}
-            {!loading && !error && workspace && (
+            {!loading && !error && workspace && repositories.length > 0 && (
               <div key={tab} className="animate-page-in">
                 {tab === "company" && (
                   <WorkspaceCompany

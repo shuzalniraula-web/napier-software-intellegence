@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   Check,
   Copy,
-  Cloud,
   ExternalLink,
   GitBranch,
   LoaderCircle,
@@ -68,83 +67,6 @@ async function readResponse<T>(response: Response): Promise<T> {
 }
 
 export const Route = createFileRoute("/team/")({ component: TeamWorkspacePage });
-
-function CompanyMapVisual() {
-  const nodes = [
-    { x: 86, y: 66, label: "CEO", color: "var(--primary)" },
-    { x: 424, y: 66, label: "CTO", color: "var(--node-capability)" },
-    { x: 70, y: 258, label: "Architect", color: "var(--node-service)" },
-    { x: 446, y: 258, label: "Engineer", color: "var(--node-module)" },
-    { x: 148, y: 168, label: "acme/api", color: "var(--node-file)" },
-    { x: 372, y: 168, label: "acme/web", color: "var(--node-file)" },
-  ];
-  return (
-    <div className="relative mx-auto w-full max-w-lg">
-      <svg
-        viewBox="0 0 520 340"
-        className="w-full drop-shadow-[0_25px_60px_rgba(0,0,0,0.45)]"
-        role="img"
-        aria-label="Illustration: how a company graph connects roles and repositories"
-      >
-        <circle cx="260" cy="170" r="92" fill="var(--primary)" fillOpacity="0.05" />
-        <circle
-          cx="260"
-          cy="170"
-          r="72"
-          fill="none"
-          stroke="var(--primary)"
-          strokeOpacity="0.35"
-          className="animate-halo"
-        />
-        {nodes.map((node) => (
-          <g key={node.label}>
-            <line
-              x1="260"
-              y1="170"
-              x2={node.x}
-              y2={node.y}
-              stroke="var(--primary)"
-              strokeOpacity="0.28"
-              strokeWidth="1"
-              className="edge-flow"
-            />
-            <circle cx={node.x} cy={node.y} r="9" fill={node.color} fillOpacity="0.18" />
-            <circle cx={node.x} cy={node.y} r="3.5" fill={node.color} />
-            <text
-              x={node.x}
-              y={node.y + 24}
-              textAnchor="middle"
-              className="fill-muted-foreground font-mono"
-              fontSize="11"
-            >
-              {node.label}
-            </text>
-          </g>
-        ))}
-        <circle
-          cx="260"
-          cy="170"
-          r="34"
-          fill="var(--card)"
-          stroke="var(--primary)"
-          strokeWidth="1.5"
-        />
-        <text
-          x="260"
-          y="166"
-          textAnchor="middle"
-          className="fill-foreground font-semibold"
-          fontSize="12"
-        >
-          ONE
-        </text>
-        <text x="260" y="182" textAnchor="middle" className="fill-primary font-mono" fontSize="10">
-          GRAPH
-        </text>
-      </svg>
-    </div>
-  );
-}
 
 function TeamWorkspacePage() {
   const { workspaceId: requestedWorkspaceId } = TeamLayoutRoute.useSearch();
@@ -644,7 +566,6 @@ function TeamWorkspacePage() {
                   <span>Role-aware by design</span>
                 </div>
               </div>
-              <CompanyMapVisual />
             </div>
           </section>
         )}
@@ -689,15 +610,6 @@ function TeamWorkspacePage() {
               >
                 <Mail className="size-4" /> Continue with Gmail
               </button>
-              <a
-                href={CLOUDFLARE_PAGES_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold hover:border-primary/40"
-              >
-                <Cloud className="size-4 text-orange-500" /> Cloudflare Pages
-                <ExternalLink className="size-3.5 text-muted-foreground" />
-              </a>
             </div>
           </section>
         ) : (
