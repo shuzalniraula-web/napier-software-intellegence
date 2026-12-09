@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdvantagesRouteImport } from './routes/advantages'
 import { Route as CompanionRouteImport } from './routes/companion'
 import { Route as CompanyRouteImport } from './routes/company'
+import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as GraphRouteImport } from './routes/graph'
 import { Route as HealRouteImport } from './routes/heal'
@@ -59,7 +60,6 @@ import { Route as ApiCompanyPolicyRouteImport } from './routes/api.company.polic
 import { Route as ApiCompanyReportRouteImport } from './routes/api.company.report'
 import { Route as ApiConsequencePourRouteImport } from './routes/api.consequence.pour'
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
-import { Route as ApiInternalContextProbeRouteImport } from './routes/api.internal.context-probe'
 import { Route as ApiInternalObserveRouteImport } from './routes/api.internal.observe'
 import { Route as ApiInternalRetuneRouteImport } from './routes/api.internal.retune'
 import { Route as ApiMcpToolsRouteImport } from './routes/api.mcp.tools'
@@ -134,7 +134,6 @@ import { Route as ApiTeamWorkspacesWorkspaceIdSnapshotRouteImport } from './rout
 import { Route as ApiTeamWorkspacesWorkspaceIdDecisionsExportRouteImport } from './routes/api.team.workspaces.$workspaceId.decisions.export'
 import { Route as ApiTeamWorkspacesWorkspaceIdDecisionsSettingsRouteImport } from './routes/api.team.workspaces.$workspaceId.decisions.settings'
 import { Route as ApiTeamWorkspacesWorkspaceIdDraftsActRouteImport } from './routes/api.team.workspaces.$workspaceId.drafts.act'
-import { Route as ApiTeamWorkspacesWorkspaceIdDraftsFromArtifactRouteImport } from './routes/api.team.workspaces.$workspaceId.drafts.from-artifact'
 import { Route as ApiTeamWorkspacesWorkspaceIdDraftsPrepareRouteImport } from './routes/api.team.workspaces.$workspaceId.drafts.prepare'
 import { Route as ApiTeamWorkspacesWorkspaceIdMembersGithubUserIdRouteImport } from './routes/api.team.workspaces.$workspaceId.members.$githubUserId'
 import { Route as ApiTeamWorkspacesWorkspaceIdSignalsSyncRouteImport } from './routes/api.team.workspaces.$workspaceId.signals.sync'
@@ -162,6 +161,11 @@ const CompanionRoute = CompanionRouteImport.update({
 const CompanyRoute = CompanyRouteImport.update({
   id: '/company',
   path: '/company',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConnectRoute = ConnectRouteImport.update({
+  id: '/connect',
+  path: '/connect',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DemoRoute = DemoRouteImport.update({
@@ -391,11 +395,6 @@ const ApiIntegrationsConnectorsRoute =
     path: '/api/integrations/connectors',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiInternalContextProbeRoute = ApiInternalContextProbeRouteImport.update({
-  id: '/api/internal/context-probe',
-  path: '/api/internal/context-probe',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiInternalObserveRoute = ApiInternalObserveRouteImport.update({
   id: '/api/internal/observe',
   path: '/api/internal/observe',
@@ -819,12 +818,6 @@ const ApiTeamWorkspacesWorkspaceIdDraftsActRoute =
     path: '/act',
     getParentRoute: () => ApiTeamWorkspacesWorkspaceIdDraftsRoute,
   } as any)
-const ApiTeamWorkspacesWorkspaceIdDraftsFromArtifactRoute =
-  ApiTeamWorkspacesWorkspaceIdDraftsFromArtifactRouteImport.update({
-    id: '/from-artifact',
-    path: '/from-artifact',
-    getParentRoute: () => ApiTeamWorkspacesWorkspaceIdDraftsRoute,
-  } as any)
 const ApiTeamWorkspacesWorkspaceIdDraftsPrepareRoute =
   ApiTeamWorkspacesWorkspaceIdDraftsPrepareRouteImport.update({
     id: '/prepare',
@@ -850,6 +843,7 @@ export interface FileRoutesByFullPath {
   '/advantages': typeof AdvantagesRoute
   '/companion': typeof CompanionRoute
   '/company': typeof CompanyRouteWithChildren
+  '/connect': typeof ConnectRoute
   '/demo': typeof DemoRoute
   '/graph': typeof GraphRoute
   '/heal': typeof HealRoute
@@ -895,7 +889,6 @@ export interface FileRoutesByFullPath {
   '/api/company/report': typeof ApiCompanyReportRoute
   '/api/consequence/pour': typeof ApiConsequencePourRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
-  '/api/internal/context-probe': typeof ApiInternalContextProbeRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
@@ -970,7 +963,6 @@ export interface FileRoutesByFullPath {
   '/api/team/workspaces/$workspaceId/decisions/export': typeof ApiTeamWorkspacesWorkspaceIdDecisionsExportRoute
   '/api/team/workspaces/$workspaceId/decisions/settings': typeof ApiTeamWorkspacesWorkspaceIdDecisionsSettingsRoute
   '/api/team/workspaces/$workspaceId/drafts/act': typeof ApiTeamWorkspacesWorkspaceIdDraftsActRoute
-  '/api/team/workspaces/$workspaceId/drafts/from-artifact': typeof ApiTeamWorkspacesWorkspaceIdDraftsFromArtifactRoute
   '/api/team/workspaces/$workspaceId/drafts/prepare': typeof ApiTeamWorkspacesWorkspaceIdDraftsPrepareRoute
   '/api/team/workspaces/$workspaceId/members/$githubUserId': typeof ApiTeamWorkspacesWorkspaceIdMembersGithubUserIdRoute
   '/api/team/workspaces/$workspaceId/signals/sync': typeof ApiTeamWorkspacesWorkspaceIdSignalsSyncRoute
@@ -981,6 +973,7 @@ export interface FileRoutesByTo {
   '/advantages': typeof AdvantagesRoute
   '/companion': typeof CompanionRoute
   '/company': typeof CompanyRouteWithChildren
+  '/connect': typeof ConnectRoute
   '/demo': typeof DemoRoute
   '/graph': typeof GraphRoute
   '/heal': typeof HealRoute
@@ -1025,7 +1018,6 @@ export interface FileRoutesByTo {
   '/api/company/report': typeof ApiCompanyReportRoute
   '/api/consequence/pour': typeof ApiConsequencePourRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
-  '/api/internal/context-probe': typeof ApiInternalContextProbeRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
@@ -1100,7 +1092,6 @@ export interface FileRoutesByTo {
   '/api/team/workspaces/$workspaceId/decisions/export': typeof ApiTeamWorkspacesWorkspaceIdDecisionsExportRoute
   '/api/team/workspaces/$workspaceId/decisions/settings': typeof ApiTeamWorkspacesWorkspaceIdDecisionsSettingsRoute
   '/api/team/workspaces/$workspaceId/drafts/act': typeof ApiTeamWorkspacesWorkspaceIdDraftsActRoute
-  '/api/team/workspaces/$workspaceId/drafts/from-artifact': typeof ApiTeamWorkspacesWorkspaceIdDraftsFromArtifactRoute
   '/api/team/workspaces/$workspaceId/drafts/prepare': typeof ApiTeamWorkspacesWorkspaceIdDraftsPrepareRoute
   '/api/team/workspaces/$workspaceId/members/$githubUserId': typeof ApiTeamWorkspacesWorkspaceIdMembersGithubUserIdRoute
   '/api/team/workspaces/$workspaceId/signals/sync': typeof ApiTeamWorkspacesWorkspaceIdSignalsSyncRoute
@@ -1112,6 +1103,7 @@ export interface FileRoutesById {
   '/advantages': typeof AdvantagesRoute
   '/companion': typeof CompanionRoute
   '/company': typeof CompanyRouteWithChildren
+  '/connect': typeof ConnectRoute
   '/demo': typeof DemoRoute
   '/graph': typeof GraphRoute
   '/heal': typeof HealRoute
@@ -1157,7 +1149,6 @@ export interface FileRoutesById {
   '/api/company/report': typeof ApiCompanyReportRoute
   '/api/consequence/pour': typeof ApiConsequencePourRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
-  '/api/internal/context-probe': typeof ApiInternalContextProbeRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
@@ -1232,7 +1223,6 @@ export interface FileRoutesById {
   '/api/team/workspaces/$workspaceId/decisions/export': typeof ApiTeamWorkspacesWorkspaceIdDecisionsExportRoute
   '/api/team/workspaces/$workspaceId/decisions/settings': typeof ApiTeamWorkspacesWorkspaceIdDecisionsSettingsRoute
   '/api/team/workspaces/$workspaceId/drafts/act': typeof ApiTeamWorkspacesWorkspaceIdDraftsActRoute
-  '/api/team/workspaces/$workspaceId/drafts/from-artifact': typeof ApiTeamWorkspacesWorkspaceIdDraftsFromArtifactRoute
   '/api/team/workspaces/$workspaceId/drafts/prepare': typeof ApiTeamWorkspacesWorkspaceIdDraftsPrepareRoute
   '/api/team/workspaces/$workspaceId/members/$githubUserId': typeof ApiTeamWorkspacesWorkspaceIdMembersGithubUserIdRoute
   '/api/team/workspaces/$workspaceId/signals/sync': typeof ApiTeamWorkspacesWorkspaceIdSignalsSyncRoute
@@ -1245,6 +1235,7 @@ export interface FileRouteTypes {
     | '/advantages'
     | '/companion'
     | '/company'
+    | '/connect'
     | '/demo'
     | '/graph'
     | '/heal'
@@ -1290,7 +1281,6 @@ export interface FileRouteTypes {
     | '/api/company/report'
     | '/api/consequence/pour'
     | '/api/integrations/connectors'
-    | '/api/internal/context-probe'
     | '/api/internal/observe'
     | '/api/internal/retune'
     | '/api/mcp/tools'
@@ -1365,7 +1355,6 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/decisions/export'
     | '/api/team/workspaces/$workspaceId/decisions/settings'
     | '/api/team/workspaces/$workspaceId/drafts/act'
-    | '/api/team/workspaces/$workspaceId/drafts/from-artifact'
     | '/api/team/workspaces/$workspaceId/drafts/prepare'
     | '/api/team/workspaces/$workspaceId/members/$githubUserId'
     | '/api/team/workspaces/$workspaceId/signals/sync'
@@ -1376,6 +1365,7 @@ export interface FileRouteTypes {
     | '/advantages'
     | '/companion'
     | '/company'
+    | '/connect'
     | '/demo'
     | '/graph'
     | '/heal'
@@ -1420,7 +1410,6 @@ export interface FileRouteTypes {
     | '/api/company/report'
     | '/api/consequence/pour'
     | '/api/integrations/connectors'
-    | '/api/internal/context-probe'
     | '/api/internal/observe'
     | '/api/internal/retune'
     | '/api/mcp/tools'
@@ -1495,7 +1484,6 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/decisions/export'
     | '/api/team/workspaces/$workspaceId/decisions/settings'
     | '/api/team/workspaces/$workspaceId/drafts/act'
-    | '/api/team/workspaces/$workspaceId/drafts/from-artifact'
     | '/api/team/workspaces/$workspaceId/drafts/prepare'
     | '/api/team/workspaces/$workspaceId/members/$githubUserId'
     | '/api/team/workspaces/$workspaceId/signals/sync'
@@ -1506,6 +1494,7 @@ export interface FileRouteTypes {
     | '/advantages'
     | '/companion'
     | '/company'
+    | '/connect'
     | '/demo'
     | '/graph'
     | '/heal'
@@ -1551,7 +1540,6 @@ export interface FileRouteTypes {
     | '/api/company/report'
     | '/api/consequence/pour'
     | '/api/integrations/connectors'
-    | '/api/internal/context-probe'
     | '/api/internal/observe'
     | '/api/internal/retune'
     | '/api/mcp/tools'
@@ -1626,7 +1614,6 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/decisions/export'
     | '/api/team/workspaces/$workspaceId/decisions/settings'
     | '/api/team/workspaces/$workspaceId/drafts/act'
-    | '/api/team/workspaces/$workspaceId/drafts/from-artifact'
     | '/api/team/workspaces/$workspaceId/drafts/prepare'
     | '/api/team/workspaces/$workspaceId/members/$githubUserId'
     | '/api/team/workspaces/$workspaceId/signals/sync'
@@ -1638,6 +1625,7 @@ export interface RootRouteChildren {
   AdvantagesRoute: typeof AdvantagesRoute
   CompanionRoute: typeof CompanionRoute
   CompanyRoute: typeof CompanyRouteWithChildren
+  ConnectRoute: typeof ConnectRoute
   DemoRoute: typeof DemoRoute
   GraphRoute: typeof GraphRoute
   HealRoute: typeof HealRoute
@@ -1680,7 +1668,6 @@ export interface RootRouteChildren {
   ApiCompanyReportRoute: typeof ApiCompanyReportRoute
   ApiConsequencePourRoute: typeof ApiConsequencePourRoute
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
-  ApiInternalContextProbeRoute: typeof ApiInternalContextProbeRoute
   ApiInternalObserveRoute: typeof ApiInternalObserveRoute
   ApiInternalRetuneRoute: typeof ApiInternalRetuneRoute
   ApiNykstEvidenceRoute: typeof ApiNykstEvidenceRoute
@@ -1763,6 +1750,13 @@ declare module '@tanstack/react-router' {
       path: '/company'
       fullPath: '/company'
       preLoaderRoute: typeof CompanyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connect': {
+      id: '/connect'
+      path: '/connect'
+      fullPath: '/connect'
+      preLoaderRoute: typeof ConnectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/demo': {
@@ -2078,13 +2072,6 @@ declare module '@tanstack/react-router' {
       path: '/api/integrations/connectors'
       fullPath: '/api/integrations/connectors'
       preLoaderRoute: typeof ApiIntegrationsConnectorsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/internal/context-probe': {
-      id: '/api/internal/context-probe'
-      path: '/api/internal/context-probe'
-      fullPath: '/api/internal/context-probe'
-      preLoaderRoute: typeof ApiInternalContextProbeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/internal/observe': {
@@ -2605,13 +2592,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdDraftsActRouteImport
       parentRoute: typeof ApiTeamWorkspacesWorkspaceIdDraftsRoute
     }
-    '/api/team/workspaces/$workspaceId/drafts/from-artifact': {
-      id: '/api/team/workspaces/$workspaceId/drafts/from-artifact'
-      path: '/from-artifact'
-      fullPath: '/api/team/workspaces/$workspaceId/drafts/from-artifact'
-      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdDraftsFromArtifactRouteImport
-      parentRoute: typeof ApiTeamWorkspacesWorkspaceIdDraftsRoute
-    }
     '/api/team/workspaces/$workspaceId/drafts/prepare': {
       id: '/api/team/workspaces/$workspaceId/drafts/prepare'
       path: '/prepare'
@@ -2702,7 +2682,6 @@ const ApiTeamWorkspacesWorkspaceIdDecisionsRouteWithChildren =
 
 interface ApiTeamWorkspacesWorkspaceIdDraftsRouteChildren {
   ApiTeamWorkspacesWorkspaceIdDraftsActRoute: typeof ApiTeamWorkspacesWorkspaceIdDraftsActRoute
-  ApiTeamWorkspacesWorkspaceIdDraftsFromArtifactRoute: typeof ApiTeamWorkspacesWorkspaceIdDraftsFromArtifactRoute
   ApiTeamWorkspacesWorkspaceIdDraftsPrepareRoute: typeof ApiTeamWorkspacesWorkspaceIdDraftsPrepareRoute
 }
 
@@ -2710,8 +2689,6 @@ const ApiTeamWorkspacesWorkspaceIdDraftsRouteChildren: ApiTeamWorkspacesWorkspac
   {
     ApiTeamWorkspacesWorkspaceIdDraftsActRoute:
       ApiTeamWorkspacesWorkspaceIdDraftsActRoute,
-    ApiTeamWorkspacesWorkspaceIdDraftsFromArtifactRoute:
-      ApiTeamWorkspacesWorkspaceIdDraftsFromArtifactRoute,
     ApiTeamWorkspacesWorkspaceIdDraftsPrepareRoute:
       ApiTeamWorkspacesWorkspaceIdDraftsPrepareRoute,
   }
@@ -2837,6 +2814,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdvantagesRoute: AdvantagesRoute,
   CompanionRoute: CompanionRoute,
   CompanyRoute: CompanyRouteWithChildren,
+  ConnectRoute: ConnectRoute,
   DemoRoute: DemoRoute,
   GraphRoute: GraphRoute,
   HealRoute: HealRoute,
@@ -2879,7 +2857,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCompanyReportRoute: ApiCompanyReportRoute,
   ApiConsequencePourRoute: ApiConsequencePourRoute,
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,
-  ApiInternalContextProbeRoute: ApiInternalContextProbeRoute,
   ApiInternalObserveRoute: ApiInternalObserveRoute,
   ApiInternalRetuneRoute: ApiInternalRetuneRoute,
   ApiNykstEvidenceRoute: ApiNykstEvidenceRoute,

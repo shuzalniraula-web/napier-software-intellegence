@@ -633,6 +633,15 @@ function GraphPage() {
               Connect GitHub
             </a>
           )}
+          {provider === "github" && !snapshot && (
+            <Link
+              to="/connect"
+              className="border-border bg-surface text-foreground hover:bg-surface-2 inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
+              title="Alternative: connect with a personal access token instead of OAuth"
+            >
+              Use a token
+            </Link>
+          )}
           <span className="text-muted-foreground hidden max-w-[240px] shrink-0 truncate font-mono text-xs lg:inline">
             {snapshot ? snapshot.repository_full_name : `${orgSlug} · ${provider}`}
           </span>

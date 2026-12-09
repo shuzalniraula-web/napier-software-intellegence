@@ -117,6 +117,19 @@ export function WorkspaceSignals({
   const [answering, setAnswering] = useState(false);
   const [searching, setSearching] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [diagnosing, setDiagnosing] = useState<string | null>(null);
+  const [diagnosis, setDiagnosis] = useState<{
+    id: string;
+    payload: {
+      title?: string;
+      confidence?: string;
+      explanation?: string;
+      evidence?: Array<{ source: string; detail: string }>;
+      dependencies?: string[];
+      recommendedNextSteps?: string[];
+    };
+  } | null>(null);
+  const [diagnosisError, setDiagnosisError] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -247,6 +260,32 @@ export function WorkspaceSignals({
         </span>
       );
     });
+
+  // Diagnose one real signal: Nykst joins it to the stored repository evidence
+  // and asks for a root-cause candidate with every claim sourced.
+  const diagnose = useCallback(
+    async (signalId: string) => {
+      setDiagnosing(signalId);
+      setDiagnosisError("");
+      setDiagnosis(null);
+      try {
+        const response = await fetch("/api/diagnosis", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ signalId }),
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok)
+          throw new Error(data.error ?? "Could not diagnose this signal.");
+        setDiagnosis({ id: signalId, payload: data });
+      } catch (cause) {
+        setDiagnosisError(cause instanceof Error ? cause.message : "Diagnosis failed.");
+      } finally {
+        setDiagnosing(null);
+      }
+    },
+    [],
+  );
 
   // Relevance stays silent: important signals simply move up the feed.
   const orderedVisible = useMemo(() => {
@@ -476,9 +515,50 @@ export function WorkspaceSignals({
                         {signal.actor && <span>@{signal.actor}</span>}
                       </p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => void diagnose(signal.id)}
+                      disabled={diagnosing === signal.id}
+                      className="text-primary inline-flex shrink-0 items-center gap-1 text-[10px] hover:underline disabled:opacity-50"
+                      title="Find the root cause from stored evidence"
+                    >
+                      {diagnosing === signal.id ? (
+                        <Activity className="size-3 animate-spin" />
+                      ) : (
+                        <Activity className="size-3" />
+                      )}
+                      Diagnose
+                    </button>
                     <span className="text-muted-foreground shrink-0 text-[10px]">
                       {timeAgo(signal.occurred_at)}
                     </span>
+                    {diagnosis?.id === signal.id && (
+                      <div className="border-border bg-background/40 w-full rounded-lg border p-3">
+                        <p className="text-[11px] font-semibold">
+                          {diagnosis.payload.title ?? "Root-cause candidate"} ·{" "}
+                          <span className="text-muted-foreground font-normal capitalize">
+                            {diagnosis.payload.confidence ?? "low"} confidence
+                          </span>
+                        </p>
+                        <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+                          {diagnosis.payload.explanation ?? "No explanation was returned."}
+                        </p>
+                        {(diagnosis.payload.evidence ?? []).length > 0 && (
+                          <ul className="mt-2 space-y-0.5">
+                            {diagnosis.payload.evidence!.slice(0, 6).map((item, index) => (
+                              <li key={index} className="text-muted-foreground text-[10px]">
+                                {item.source}: {item.detail}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {(diagnosis.payload.recommendedNextSteps ?? []).length > 0 && (
+                          <p className="text-muted-foreground mt-2 text-[10px]">
+                            Next: {diagnosis.payload.recommendedNextSteps!.slice(0, 3).join(" · ")}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
