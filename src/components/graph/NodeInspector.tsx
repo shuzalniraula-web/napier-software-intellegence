@@ -136,6 +136,8 @@ export function NodeInspector({
     count: number;
     engine: "rust" | "typescript";
     level: string;
+    /** Non-empty only when Rust was unavailable and TypeScript answered instead. */
+    limitations: string[];
   } | null>(null);
   const memory = useCoreAiMemory(node?.repo ?? repositorySnapshot?.repository?.full_name ?? "");
   const filePath = selectedPath ?? node?.detail?.path ?? node?.analysisRef?.paths?.[0] ?? "";
@@ -194,15 +196,22 @@ export function NodeInspector({
     void (async () => {
       const indexed = await indexedImpactWithRust({ edges, roles, seeds, maxDepth: 12 });
       if (!active) return;
-      if (indexed) {
-        const runtime = indexed.filter((item) => !item.typeOnly && item.role !== 2).length;
-        const entrypoints = [...new Set([...seeds, ...indexed.map((item) => item.pathIndex)])].filter(
-          (i: number) => roles[i] === 1,
-        ).length;
+      if (indexed.impacts) {
+        const runtime = indexed.impacts.filter((item) => !item.typeOnly && item.role !== 2).length;
+        const entrypoints = [
+          ...new Set([...seeds, ...indexed.impacts.map((item) => item.pathIndex)]),
+        ].filter((i: number) => roles[i] === 1).length;
         const code = (await rustLevelFor(runtime, entrypoints, paths.length)) ?? 0;
-        setImpactEngine({ count: indexed.length, engine: "rust", level: levelNames[code] ?? "Low" });
+        setImpactEngine({
+          count: indexed.impacts.length,
+          engine: "rust",
+          level: levelNames[code] ?? "Low",
+          limitations: indexed.limitations,
+        });
         return;
       }
+      // Rust was unavailable. The fallback is allowed here (a dossier should
+      // still open), but the limitation is recorded and shown visibly below.
       const result = await impactPathsWithRust(
         paths,
         edges.map((edge) => ({ from: paths[edge.from]!, to: paths[edge.to]! })),
@@ -210,7 +219,12 @@ export function NodeInspector({
       );
       if (!active) return;
       const level = levelFor(result.paths.length, 0, paths.length);
-      setImpactEngine({ count: result.paths.length, engine: result.engine, level });
+      setImpactEngine({
+        count: result.paths.length,
+        engine: result.engine,
+        level,
+        limitations: [...indexed.limitations, ...result.limitations],
+      });
     })();
     return () => {
       active = false;
@@ -1386,9 +1400,20 @@ export function NodeInspector({
               <p className="mt-1 text-[10px] text-muted-foreground">
                 {live ? "GitHub-grounded" : "No connected evidence"}
                 {impactEngine && (
-                  <span className="text-muted-foreground mt-0.5 block text-[9px]">
-                    {impactEngine.engine === "rust" ? "Rust" : "TypeScript"} engine ·{" "}
-                    {impactEngine.count} impacted · {impactEngine.level}
+                  <span className="mt-0.5 block text-[9px]">
+                    <span className={impactEngine.engine === "rust" ? "text-positive" : "text-amber-400"}>
+                      {impactEngine.engine === "rust"
+                        ? "Rust engine"
+                        : "TypeScript fallback · Rust unavailable"}
+                    </span>{" "}
+                    <span className="text-muted-foreground">
+                      · {impactEngine.count} impacted · {impactEngine.level}
+                    </span>
+                    {impactEngine.limitations.length > 0 && (
+                      <span className="mt-1 block leading-relaxed text-amber-400/90">
+                        {impactEngine.limitations[0]}
+                      </span>
+                    )}
                   </span>
                 )}
               </p>

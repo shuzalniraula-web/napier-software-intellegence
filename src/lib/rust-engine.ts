@@ -1,7 +1,37 @@
 /**
- * Optional Rust/WASM compute core. The TypeScript implementation stays the
- * fallback, so a missing or failed WASM module can never break the product.
+ * Rust/WASM compute core — authoritative by default.
+ *
+ * TypeScript is NEVER a silent substitution. When the authoritative engine is
+ * unavailable, every result:
+ *   - reports `engine: "typescript"`,
+ *   - sets `ok: false`, and
+ *   - carries an explicit `limitations[]` entry saying the answer came from a
+ *     fallback and is not authoritative.
+ *
+ * Callers that must not answer without Rust (guards, verdicts) pass
+ * `requireRust: true` and receive a thrown `RustEngineUnavailableError`.
  */
+
+export type EngineKind = "rust" | "typescript";
+
+export class RustEngineUnavailableError extends Error {
+  readonly reason: string;
+  constructor(reason: string) {
+    super(
+      `Rust/WASM engine unavailable (${reason}). Refusing to substitute TypeScript silently — pass requireRust: false only when a non-authoritative answer is acceptable.`,
+    );
+    this.name = "RustEngineUnavailableError";
+    this.reason = reason;
+  }
+}
+
+export type EngineResult = {
+  engine: EngineKind;
+  /** False when the authoritative engine was unavailable and a fallback answered. */
+  ok: boolean;
+  /** Visible, human-readable reasons why this result is not authoritative. */
+  limitations: string[];
+};
 
 type Exports = {
   memory: WebAssembly.Memory;
@@ -36,17 +66,68 @@ type Exports = {
   ) => number;
 };
 
-let modulePromise: Promise<WebAssembly.Instance | null> | null = null;
+type EngineState =
+  | { status: "ready"; instance: WebAssembly.Instance }
+  | { status: "unavailable"; reason: string };
 
-async function instance(): Promise<WebAssembly.Instance | null> {
+const REQUIRED_EXPORTS: Array<keyof Exports> = ["memory", "impact_paths", "impact_indexed"];
+
+let modulePromise: Promise<EngineState> | null = null;
+
+async function loadEngine(): Promise<EngineState> {
   if (!modulePromise) {
-    modulePromise = fetch("/engine.wasm")
-      .then((response) => (response.ok ? response.arrayBuffer() : null))
-      .then((buffer) => (buffer ? WebAssembly.instantiate(buffer) : null))
-      .then((result) => result?.instance as WebAssembly.Instance | undefined ?? null)
-      .catch(() => null);
+    modulePromise = (async () => {
+      try {
+        const response = await fetch("/engine.wasm");
+        if (!response.ok)
+          return {
+            status: "unavailable",
+            reason: `/engine.wasm returned HTTP ${response.status}`,
+          };
+        const buffer = await response.arrayBuffer();
+        const result = await WebAssembly.instantiate(buffer);
+        const exports = result.instance.exports as unknown as Partial<Exports>;
+        const missing = REQUIRED_EXPORTS.filter((key) => !exports[key]);
+        if (missing.length)
+          return {
+            status: "unavailable",
+            reason: `/engine.wasm is missing required exports: ${missing.join(", ")}`,
+          };
+        return { status: "ready", instance: result.instance };
+      } catch (error) {
+        return {
+          status: "unavailable",
+          reason: error instanceof Error ? error.message : String(error),
+        };
+      }
+    })();
   }
   return modulePromise;
+}
+
+/** Test-only: clears the cached engine state so a mocked fetch can be retried. */
+export function resetRustEngineCache(): void {
+  modulePromise = null;
+}
+
+/** Reports whether the authoritative Rust engine can answer. Never throws. */
+export async function rustEngineStatus(): Promise<{
+  available: boolean;
+  engine: EngineKind;
+  reason?: string;
+}> {
+  const state = await loadEngine();
+  return state.status === "ready"
+    ? { available: true, engine: "rust" }
+    : { available: false, engine: "typescript", reason: state.reason };
+}
+
+function fallbackLimitation(reason: string): string {
+  return `Rust/WASM engine unavailable (${reason}). Result computed with the TypeScript fallback — not authoritative.`;
+}
+
+function requireAuthoritative(state: EngineState): asserts state is { status: "ready"; instance: WebAssembly.Instance } {
+  if (state.status !== "ready") throw new RustEngineUnavailableError(state.reason);
 }
 
 /** Resolves paths to indices, writes arrays into WASM memory, returns pointers. */
@@ -94,21 +175,32 @@ export async function impactPathsWithRust(
   edges: Array<{ from: string; to: string }>,
   seeds: string[],
   hops = 3,
-): Promise<{ paths: string[]; engine: "rust" | "typescript" }> {
+  requireRust = false,
+): Promise<{ paths: string[] } & EngineResult> {
   const index = new Map(paths.map((path, i) => [path, i]));
   const encoded = edges
     .map((edge) => [index.get(edge.from), index.get(edge.to)] as const)
     .filter((pair): pair is [number, number] => pair[0] !== undefined && pair[1] !== undefined);
-  const seedIndices = [...new Set(seeds.map((seed) => index.get(seed)).filter(
-    (value): value is number => typeof value === "number",
-  ))];
+  const seedIndices = [
+    ...new Set(
+      seeds.map((seed) => index.get(seed)).filter(
+        (value): value is number => typeof value === "number",
+      ),
+    ),
+  ];
 
-  const loaded = await instance();
-  const exports = loaded?.exports as unknown as Exports | undefined;
-  if (!exports?.memory || !exports.impact_paths) {
-    return { paths: typescriptImpact(encoded, seedIndices, hops).map((i) => paths[i]!), engine: "typescript" };
+  const state = await loadEngine();
+  if (state.status !== "ready") {
+    if (requireRust) throw new RustEngineUnavailableError(state.reason);
+    return {
+      paths: typescriptImpact(encoded, seedIndices, hops).map((i) => paths[i]!),
+      engine: "typescript",
+      ok: false,
+      limitations: [fallbackLimitation(state.reason)],
+    };
   }
 
+  const exports = state.instance.exports as unknown as Exports;
   try {
     const edgePtr = allocateU32(exports.memory, new Uint32Array(encoded.flat()));
     const seedPtr = allocateU32(exports.memory, new Uint32Array(seedIndices));
@@ -126,11 +218,15 @@ export async function impactPathsWithRust(
     const found = Array.from(new Uint32Array(exports.memory.buffer, outPtr, count)).map(
       (i) => paths[i]!,
     );
-    return { paths: found, engine: "rust" };
-  } catch {
+    return { paths: found, engine: "rust", ok: true, limitations: [] };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    if (requireRust) throw new RustEngineUnavailableError(reason);
     return {
       paths: typescriptImpact(encoded, seedIndices, hops).map((i) => paths[i]!),
       engine: "typescript",
+      ok: false,
+      limitations: [fallbackLimitation(reason)],
     };
   }
 }
@@ -149,10 +245,20 @@ export async function indexedImpactWithRust(args: {
   roles: number[];
   seeds: number[];
   maxDepth?: number;
-}): Promise<IndexedImpact[] | null> {
-  const loaded = await instance();
-  const exports = loaded?.exports as unknown as Exports | undefined;
-  if (!exports?.impact_indexed || !exports.memory) return null;
+  requireRust?: boolean;
+}): Promise<{ impacts: IndexedImpact[] | null } & EngineResult> {
+  const state = await loadEngine();
+  if (state.status !== "ready") {
+    if (args.requireRust) throw new RustEngineUnavailableError(state.reason);
+    return {
+      impacts: null,
+      engine: "typescript",
+      ok: false,
+      limitations: [fallbackLimitation(state.reason)],
+    };
+  }
+
+  const exports = state.instance.exports as unknown as Exports;
   try {
     const flat = new Uint32Array(args.edges.length * 4);
     args.edges.forEach((edge, index) => {
@@ -178,7 +284,7 @@ export async function indexedImpactWithRust(args: {
       cap,
     );
     const data = new Uint32Array(exports.memory.buffer, outPtr, count * 6);
-    return Array.from({ length: count }, (_, index) => ({
+    const impacts = Array.from({ length: count }, (_, index) => ({
       pathIndex: data[index * 6]!,
       depth: data[index * 6 + 1]!,
       viaIndex: data[index * 6 + 2]!,
@@ -186,22 +292,36 @@ export async function indexedImpactWithRust(args: {
       typeOnly: data[index * 6 + 4] === 1,
       role: data[index * 6 + 5]!,
     }));
-  } catch {
-    return null;
+    return { impacts, engine: "rust", ok: true, limitations: [] };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    if (args.requireRust) throw new RustEngineUnavailableError(reason);
+    return {
+      impacts: null,
+      engine: "typescript",
+      ok: false,
+      limitations: [fallbackLimitation(reason)],
+    };
   }
 }
 
-export async function rustHealthStatus(score: number) {
-  const loaded = await instance();
-  const exports = loaded?.exports as unknown as Exports | undefined;
-  if (!exports?.health_status) return null;
+export async function rustHealthStatus(score: number): Promise<number | null> {
+  const state = await loadEngine();
+  if (state.status !== "ready") return null;
+  const exports = state.instance.exports as unknown as Exports;
+  if (!exports.health_status) return null;
   return exports.health_status(score);
 }
 
-export async function rustPartHealthScore(penalties: number[], times: number[], nowMs: number) {
-  const loaded = await instance();
-  const exports = loaded?.exports as unknown as Exports | undefined;
-  if (!exports?.part_health_score || !exports.memory) return null;
+export async function rustPartHealthScore(
+  penalties: number[],
+  times: number[],
+  nowMs: number,
+): Promise<number | null> {
+  const state = await loadEngine();
+  if (state.status !== "ready") return null;
+  const exports = state.instance.exports as unknown as Exports;
+  if (!exports.part_health_score || !exports.memory) return null;
   try {
     const penaltyPtr = allocateF64(exports.memory, new Float64Array(penalties));
     const timePtr = allocateF64(exports.memory, new Float64Array(times));
@@ -211,9 +331,14 @@ export async function rustPartHealthScore(penalties: number[], times: number[], 
   }
 }
 
-export async function rustLevelFor(runtimeCount: number, entrypoints: number, totalFiles: number) {
-  const loaded = await instance();
-  const exports = loaded?.exports as unknown as Exports | undefined;
-  if (!exports?.level_for) return null;
+export async function rustLevelFor(
+  runtimeCount: number,
+  entrypoints: number,
+  totalFiles: number,
+): Promise<number | null> {
+  const state = await loadEngine();
+  if (state.status !== "ready") return null;
+  const exports = state.instance.exports as unknown as Exports;
+  if (!exports.level_for) return null;
   return exports.level_for(runtimeCount, entrypoints, totalFiles);
 }
