@@ -53,39 +53,38 @@ when there is not enough evidence Nykst says so and stays neutral.
 Lesson kinds: `protected-path`, `blind-spot`, `over-guard`, `stable-path`, `unproven`.
 Only the first four change behaviour; `unproven` means the guard stays neutral.
 
-## Current architecture
+## Technology Engineering allocation — Non-negotiable responsibility
 
-This is a hybrid system. Earlier commits in this repository were TypeScript-only; the current `main` branch is the architecture below.
+This allocation is exact, enforced by `npm run verify:stack` in CI, and cannot drift without a failing build.
 
-| Layer | Technology | Role |
+| Technology | Allocation | Responsibility |
 |---|---|---|
-| Product shell | TypeScript, React 19, TanStack Start/Router/Query, Tailwind, Radix | UI, APIs, OAuth, SSE, MCP, policy and orchestration |
-| Compute core | **Rust → WASM** (`rust-engine/`) | Fast dependency/impact traversal; TypeScript engine is the automatic fallback |
-| Learning layer | **Python** (`python/`) | Offline risk-model training and DuckDB analytics; never in the request path |
-| Primary data | Supabase Postgres | Signals, graph snapshots, ledger, policies, drafts, tokens, pgvector memory |
-| Deployment | Cloudflare Workers via Nitro | `npm run ship` builds, deploys and verifies live |
+| Rust | 30% | Code intelligence and deterministic analysis |
+| Go | 20% | Distributed backend and orchestration |
+| TypeScript + React | 12% | Product interface and visualization |
+| PostgreSQL | 12% | Authoritative system model and transactions |
+| ClickHouse | 10% | Runtime telemetry and historical analytics |
+| Qdrant | 6% | Semantic retrieval |
+| Python | 4% | ML experimentation and evaluation |
+| Redis | 3% | Caching |
+| Security, testing and reliability engineering | 3% | System-wide assurance |
+| **Total** | **100%** | |
 
-### Optional scale services (all adapter-based, all with fallbacks)
-
-| Service | Env | Fallback |
-|---|---|---|
-| Qdrant / Milvus | `QDRANT_URL` | Supabase pgvector |
-| ClickHouse | `CLICKHOUSE_URL` | Supabase event counts |
-| Durable Go worker | `NYKST_DURABLE_WORKER=1` + `go-worker/` | In-Worker learning |
-| DuckDB | `python -m pip install -r python/requirements.txt` | Pure-Python trainer |
-
-No AI key is required for the core value. BYOK providers, local runtimes and a platform fallback add model-written prose and generated previews.
+Full details: [TECH-STACK.md](TECH-STACK.md) · Automation: [AUTOMATION.md](AUTOMATION.md)
 
 ## Run it
 
 ```bash
 npm install
 npm run dev
-npm test                 # Bun tests
-python -m unittest discover -s python/tests
-npm run build:engine     # Rust → public/engine.wasm (optional)
+npm test                 # 319 TypeScript tests
+npm run verify:stack     # assert the exact 100% allocation and every layer
+npm run verify:rust      # build + test the Rust engine (30%)
+npm run verify:go        # build + test the Go backend (20%)
 npm run ship             # build → Cloudflare deploy → live verification
 ```
+
+No AI key is required for the core value. The Rust engine and Go backend build and test automatically in CI on every push; see [AUTOMATION.md](AUTOMATION.md).
 
 ## Supabase migrations
 

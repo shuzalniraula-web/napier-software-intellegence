@@ -41,8 +41,14 @@ On every change, CI runs 7 independent jobs — one per allocation group:
 npm run verify:stack   # verify the exact 100% allocation and all layers
 npm run verify:rust    # build + test the Rust engine
 npm run verify:go      # build + test the Go backend
+npm run verify:all     # one command: allocation + Rust + Go + TS tests + tsc
 npm test               # TypeScript unit tests
 npm run ship           # build + deploy the product + live verification
+
+**Do you need to do anything manually for Go?** No. Go 1.21+ is installed on the
+machine, `go.sum` is committed, and CI installs Go itself. Every push runs
+`go mod tidy`, `gofmt`, `go vet`, `go build` and `go test` automatically. Locally
+you only run `npm run verify:go` if you want an immediate check before pushing.
 ```
 
 All commands are non-interactive and exit non-zero on failure, so they can be
