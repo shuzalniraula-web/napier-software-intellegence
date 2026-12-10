@@ -3,6 +3,9 @@ import { applyFixToRepository } from "@/lib/github-auto-apply.server";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import { parseRepository } from "@/lib/consequence-pour.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { apiError } from "@/lib/team-workspaces.server";
+import { json } from "@/lib/integrations/github";
+import { requireGithubToken, githubUser } from "@/lib/integrations/github";
 import { runSelfHeal, type HealFile, type HealFinding } from "@/lib/self-heal/orchestrator";
 import { readRepositorySources, DEFAULT_MAX_FILES, MAX_RUN_FILES } from "@/lib/self-heal/repository";
 import { storeSelfHealFix } from "@/lib/self-heal/memory";
@@ -98,11 +101,18 @@ export const Route = createFileRoute("/api/self/heal")({
   // $ts-ignore - route path validated at build time
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: async ({ request, params, context }) => {
         if (rateLimited(callerKey(request)))
           return Response.json({ error: "Too many requests. Try again shortly." }, { status: 429 });
 
         try {
+          const token = requireGithubToken(request);
+          await githubUser(token); // validate token
+
+          const env = (context as any).env as any;
+          const queue = env.NYKST_SELF_HEAL;
+          const jobTracker = env.JOB_TRACKER;
+
           const body = (await request.json()) as Record<string, unknown>;
           const { files: supplied, error: filesError } = readFiles(body);
           if (filesError) return Response.json({ error: filesError }, { status: 400 });
@@ -116,11 +126,58 @@ export const Route = createFileRoute("/api/self/heal")({
           const paths = Array.isArray(body["paths"])
             ? (body["paths"] as unknown[]).filter((p): p is string => typeof p === "string")
             : undefined;
+          const workspaceId =
+            typeof body["workspaceId"] === "string" && body["workspaceId"].trim()
+              ? body["workspaceId"].trim()
+              : null;
+          const createPullRequest = body["createPullRequest"] === true;
+          const apply = body["apply"] === true;
+          const escalate = body["generate"] !== false;
 
-          // Which input mode: handed source, or fetch the repository's own.
+          // If a repository is specified (and no inline files), enqueue a background
+          // job so repo walks never time out the Workers CPU budget.
+          if (repositoryFullName && !supplied.length) {
+            if (!queue || !jobTracker) {
+              return json(
+                { error: "Background job system not configured." },
+                { status: 503 },
+              );
+            }
+
+            const jobId = crypto.randomUUID();
+            const now = new Date().toISOString();
+
+            const doId = jobTracker.idFromName(jobId);
+            const stub = jobTracker.get(doId);
+            await stub.fetch("http://do/internal/job", {
+              method: "PUT",
+              body: JSON.stringify({
+                id: jobId,
+                status: "queued",
+                createdAt: now,
+                updatedAt: now,
+              }),
+            });
+
+            await queue.send({
+              jobId,
+              workspaceId: workspaceId || undefined,
+              repository: repositoryFullName,
+              filePath: undefined,
+              token,
+              createPullRequest,
+              apply,
+              escalate,
+              maxFiles,
+              ...(paths?.length ? { paths } : {}),
+            });
+
+            return json({ jobId, status: "queued", repository: repositoryFullName }, { status: 202 });
+          }
+
+          // Direct file uploads: run inline (fast, small payloads).
           let files = supplied;
           let walked: Awaited<ReturnType<typeof readRepositorySources>> | null = null;
-          let walkError = "";
           if (!files.length) {
             if (!repositoryFullName) {
               return Response.json(
@@ -138,9 +195,7 @@ export const Route = createFileRoute("/api/self/heal")({
               });
               files = walked.files;
             } catch (error) {
-              walkError = error instanceof Error ? error.message : "The repository could not be read.";
-              // A missing GitHub session is the ordinary case and has an ordinary
-              // answer, so it is not reported as a failure of the loop.
+              const walkError = error instanceof Error ? error.message : "The repository could not be read.";
               return Response.json(
                 {
                   success: false,
@@ -175,29 +230,18 @@ export const Route = createFileRoute("/api/self/heal")({
               );
             }
           }
-          const base = typeof body["base"] === "string" ? body["base"] : "";
-          const branch = typeof body["branch"] === "string" ? body["branch"] : "";
-          const createPullRequest = body["createPullRequest"];
-          const apply = body["apply"] === true;
-          const escalate = body["generate"] !== false;
 
-          // Workspace first: without one there is no memory to recall from, and
-          // the loop says so instead of silently forgetting every fix it made.
-          let workspaceId =
-            typeof body["workspaceId"] === "string" && body["workspaceId"].trim()
-              ? body["workspaceId"].trim()
-              : null;
-          if (!workspaceId && repositoryFullName) {
-            workspaceId = await workspaceForRepository(repositoryFullName);
+          // Workspace first: without one there is no memory to recall from.
+          let resolvedWorkspaceId = workspaceId;
+          if (!resolvedWorkspaceId && repositoryFullName) {
+            resolvedWorkspaceId = await workspaceForRepository(repositoryFullName);
           }
 
           // ---- understand → find → remember → fix locally --------------------
-          const report = await runSelfHeal({ files, workspaceId });
+          const report = await runSelfHeal({ files, workspaceId: resolvedWorkspaceId });
           const findings: HealFinding[] = [...report.findings];
 
           // ---- escalate to a model, when one is configured ------------------
-          // Only findings the deterministic and memory paths could not resolve
-          // reach here, so a run with no key still completes and reports.
           let escalated = 0;
           let escalationNote = "";
           const pending = findings.filter((f) => f.fixSource === "llm-needed");
@@ -234,14 +278,10 @@ export const Route = createFileRoute("/api/self/heal")({
                     f.line === finding.line,
                 );
                 if (index < 0) continue;
-                // The stale "no safe automatic fix" reason goes: a fix now exists, and
-// carrying both would read as a contradiction to a reviewer.
-const { fixError: staleReason, ...base } = findings[index]!;
-void staleReason;
+                const { fixError: staleReason, ...base } = findings[index]!;
+                void staleReason;
                 const patched: HealFinding = {
                   ...base,
-                  // A model fix is its own source of truth: it is never filed
-                  // under "deterministic", so a reviewer knows to read the diff.
                   fixSource: "llm",
                   fixedCode: generated.fixedCode,
                   provider: generated.provider ?? model.provider,
@@ -251,8 +291,8 @@ void staleReason;
                 };
                 findings[index] = patched;
                 escalated += 1;
-                if (workspaceId) {
-                  await storeSelfHealFix(workspaceId, {
+                if (resolvedWorkspaceId) {
+                  await storeSelfHealFix(resolvedWorkspaceId, {
                     patternId: finding.patternId,
                     patternName: finding.patternName,
                     severity: finding.severity,
@@ -275,11 +315,6 @@ void staleReason;
           const stillNeedsHelp = findings.length - fixed;
 
           // ---- write, when asked --------------------------------------------
-          // One write per file. When a file has several findings, the first fix
-          // in line order is written and the rest are deferred rather than
-          // stacked blindly: each fix is a whole-file replacement computed
-          // against the original, and stacking them is how an edited file
-          // reverts a fix applied one line earlier.
           const perPath = new Map<string, HealFinding[]>();
           for (const finding of findings) {
             if (!finding.fixedCode) continue;
@@ -288,153 +323,101 @@ void staleReason;
             perPath.set(finding.path, list);
           }
 
-          type WriteRow = { path: string; applied: boolean; deferred?: number } & (
-            | {
-                applied: true;
-                status: string;
-                repository: string;
-                branch: string;
-                base: string;
-                commitSha: string | null;
-                fileUrl: string | null;
-                pullRequest: { number: number; url: string; title: string } | null;
-              }
-            | { applied: false; status: string; repository: string; error: string; step: string }
-          );
-          const writes: WriteRow[] = [];
+          const results: Array<{ path: string; applied: boolean; deferred?: number } & (
+            | { applied: true; status: string; repository: string; branch: string }
+            | { applied: false; reason: string }
+          )> = [];
 
-          if (apply) {
-            if (!repositoryFullName) {
-              writes.push({
-                path: files[0]?.path ?? "",
-                applied: false,
-                status: "rejected",
-                repository: "",
-                error: "apply needs repositoryFullName so Nykst knows which repository to write to.",
-                step: "input",
-              });
-            } else {
-              for (const [path, list] of perPath) {
-                const ordered = [...list].sort((a, b) => a.line - b.line);
-                const head = ordered[0]!;
-                const deferred = ordered.length - 1;
-                const result = await applyFixToRepository(request, {
+          if (apply && repositoryFullName) {
+            for (const [path, findingsForPath] of perPath) {
+              const first = findingsForPath[0];
+              if (!first || !first.fixedCode) continue;
+              try {
+                const commit = await applyFixToRepository(request, {
                   repositoryFullName,
                   path,
-                  content: head.fixedCode!,
-                  message: "fix: self-heal — Nykst removed anti-patterns from its own source",
-                  ...(base ? { base } : {}),
-                  ...(branch ? { branch } : {}),
-                  ...(typeof createPullRequest === "boolean" ? { createPullRequest } : {}),
-                  pullRequestBody: [
-                    "Nykst read its own source, found anti-patterns, and applied the fixes it could verify.",
-                    "",
-                    `- ${head.patternName} (${head.patternId}) at ${head.path}:${head.line} — fixed via ${
-                      head.fixSource === "memory"
-                        ? "consequence memory"
-                        : head.fixSource === "llm"
-                          ? `model (${head.provider ?? "unreported"})`
-                          : "deterministic edit"
-                    }`,
-                    ...(deferred
-                      ? [
-                          "",
-                          `${deferred} further fix(es) in this file are deferred to the next run, because each fix is a whole-file replacement computed against the original.`,
-                        ]
-                      : []),
-                    "",
-                    "Review the diff before merging.",
-                  ].join("\n"),
+                  content: first.fixedCode,
+                  message: `fix: Nykst self-heal: ${first.patternName}`,
+                  base: typeof body["base"] === "string" ? body["base"] : "",
+                  branch: typeof body["branch"] === "string" ? body["branch"] : "",
+                  createPullRequest,
                 });
-                writes.push(
-                  result.applied
-                    ? {
-                        path,
-                        applied: true,
-                        deferred,
-                        status: result.status,
-                        repository: result.repository,
-                        branch: result.branch,
-                        base: result.base,
-                        commitSha: result.commitSha,
-                        fileUrl: result.fileUrl,
-                        pullRequest: result.pullRequest,
-                      }
-                    : {
-                        path,
-                        applied: false,
-                        deferred,
-                        status: result.status,
-                        repository: result.repository,
-                        error: result.error,
-                        step: result.step,
-                      },
-                );
+                if (commit.applied) {
+                  results.push({
+                    path,
+                    applied: true,
+                    status: commit.status,
+                    repository: commit.repository,
+                    branch: (commit as { branch?: string }).branch ?? "",
+                  });
+                } else {
+                  results.push({
+                    path,
+                    applied: false,
+                    reason: commit.error,
+                  });
+                }
+              } catch (err) {
+                results.push({
+                  path,
+                  applied: false,
+                  reason: err instanceof Error ? err.message : "Unknown error",
+                });
               }
             }
           }
 
-          const summary = stillNeedsHelp
-            ? `${report.summary} ${escalated ? `${escalated} produced by the model. ` : ""}${stillNeedsHelp} still need a human decision.`
-            : `${report.summary}${escalated ? ` ${escalated} produced by the model.` : ""}`;
-
           return Response.json(
             {
               success: true,
-              ...(walked
-                ? {
-                    walked: {
-                      repository: repositoryFullName,
-                      branch: walked.branch,
-                      commitSha: walked.commitSha,
-                      available: walked.available,
-                      read: walked.files.length,
-                      truncated: walked.truncated,
-                      omitted: walked.omitted,
-                    },
-                    // A bounded run has to say it is bounded, or the absence of
-                    // a finding in the unread files reads as an absence of bugs.
-                    ...(walked.truncated
-                      ? {
-                          boundedRunNote: `This run read ${walked.files.length} of ${walked.available} source file(s). Send maxFiles up to 200, or paths, to cover the rest.`,
-                        }
-                      : {}),
-                  }
-                : {}),
-              scanned: report.scanned,
-              fixed,
-              stillNeedsHelp,
-              escalated,
+              repository: repositoryFullName,
+              scanned: {
+                files: files.length,
+                findings: findings.length,
+                mechanical: findings.filter((f) => f.fixSource === "deterministic").length,
+                needingModel: findings.filter((f) => f.fixSource === "llm-needed").length,
+              },
               findings,
-              recurrence: report.recurrence,
-              memory: report.memory,
-              ...(escalationNote ? { escalationNote } : {}),
-              ...(apply
-                ? writes.length
-                  ? { writes, written: writes.filter((w) => w.applied).length }
-                  : {
-                      written: 0,
-                      writeNote:
-                        "Nothing was written: no file in this run had a verified fix.",
-                    }
-                : {}),
-              summary,
-              verifiedNext: [
-                "POST /api/self/scan with the fixed source to confirm the patterns are gone from the file.",
-                "POST /api/precommit/guard with the file you are about to change.",
-                "POST /api/self/bugs with { recall: true } to confirm the fixes are remembered.",
-              ],
-              analysedAt: report.analysedAt,
-              engineVersion: report.engineVersion,
+              escalated,
+              escalationNote,
+              applied: results.filter((r) => r.applied).length,
+              results,
+              analysedAt: new Date().toISOString(),
             },
             { status: 200, headers: { "cache-control": "no-store" } },
           );
         } catch (error) {
-          console.error("Self-heal error:", error);
-          return Response.json(
-            { success: false, error: error instanceof Error ? error.message : "Self-heal failed." },
-            { status: 500 },
-          );
+          return apiError(error);
+        }
+      },
+      GET: async ({ request, context }) => {
+        try {
+          const token = requireGithubToken(request);
+          await githubUser(token);
+
+          const env = (context as any).env as any;
+          const jobTracker = env.JOB_TRACKER;
+
+          if (!jobTracker) {
+            return json({ error: "Background job system not configured." }, { status: 503 });
+          }
+
+          const jobId = new URL(request.url).searchParams.get("jobId") as string;
+          if (!jobId) {
+            return json({ error: "jobId is required." }, { status: 400 });
+          }
+
+          const doId = jobTracker.idFromName(jobId);
+          const stub = jobTracker.get(doId);
+          const state = await stub.fetch(`http://do/internal/job?id=${jobId}`);
+
+          if (state.status === 404) {
+            return json({ error: "Job not found." }, { status: 404 });
+          }
+
+          return state.json();
+        } catch (error) {
+          return apiError(error);
         }
       },
     },

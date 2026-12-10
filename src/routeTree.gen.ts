@@ -105,6 +105,7 @@ import { Route as ApiIntegrationsSlackNotifyRouteImport } from './routes/api.int
 import { Route as ApiIntegrationsSlackStartRouteImport } from './routes/api.integrations.slack.start'
 import { Route as ApiSelfFixApplyRouteImport } from './routes/api.self.fix.apply'
 import { Route as ApiSelfFixGenerateRouteImport } from './routes/api.self.fix.generate'
+import { Route as ApiSelfJobsHealRouteImport } from './routes/api.self.jobs.heal'
 import { Route as ApiTeamInvitesTokenRouteImport } from './routes/api.team.invites.$token'
 import { Route as ApiTeamWorkspacesWorkspaceIdRouteImport } from './routes/api.team.workspaces.$workspaceId'
 import { Route as ApiTeamWorkspacesWorkspaceIdAnswerRouteImport } from './routes/api.team.workspaces.$workspaceId.answer'
@@ -119,6 +120,7 @@ import { Route as ApiTeamWorkspacesWorkspaceIdDeliveriesRouteImport } from './ro
 import { Route as ApiTeamWorkspacesWorkspaceIdDraftsRouteImport } from './routes/api.team.workspaces.$workspaceId.drafts'
 import { Route as ApiTeamWorkspacesWorkspaceIdGmailRouteImport } from './routes/api.team.workspaces.$workspaceId.gmail'
 import { Route as ApiTeamWorkspacesWorkspaceIdIssuesRouteImport } from './routes/api.team.workspaces.$workspaceId.issues'
+import { Route as ApiTeamWorkspacesWorkspaceIdJobsRouteImport } from './routes/api.team.workspaces.$workspaceId.jobs'
 import { Route as ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRouteImport } from './routes/api.team.workspaces.$workspaceId.knowledge-gaps'
 import { Route as ApiTeamWorkspacesWorkspaceIdMemorySearchRouteImport } from './routes/api.team.workspaces.$workspaceId.memory-search'
 import { Route as ApiTeamWorkspacesWorkspaceIdMeteringRouteImport } from './routes/api.team.workspaces.$workspaceId.metering'
@@ -646,6 +648,11 @@ const ApiSelfFixGenerateRoute = ApiSelfFixGenerateRouteImport.update({
   path: '/api/self/fix/generate',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSelfJobsHealRoute = ApiSelfJobsHealRouteImport.update({
+  id: '/api/self/jobs/heal',
+  path: '/api/self/jobs/heal',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTeamInvitesTokenRoute = ApiTeamInvitesTokenRouteImport.update({
   id: '/api/team/invites/$token',
   path: '/api/team/invites/$token',
@@ -727,6 +734,12 @@ const ApiTeamWorkspacesWorkspaceIdIssuesRoute =
   ApiTeamWorkspacesWorkspaceIdIssuesRouteImport.update({
     id: '/issues',
     path: '/issues',
+    getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
+  } as any)
+const ApiTeamWorkspacesWorkspaceIdJobsRoute =
+  ApiTeamWorkspacesWorkspaceIdJobsRouteImport.update({
+    id: '/jobs',
+    path: '/jobs',
     getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
   } as any)
 const ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute =
@@ -935,6 +948,7 @@ export interface FileRoutesByFullPath {
   '/api/integrations/slack/start': typeof ApiIntegrationsSlackStartRoute
   '/api/self/fix/apply': typeof ApiSelfFixApplyRoute
   '/api/self/fix/generate': typeof ApiSelfFixGenerateRoute
+  '/api/self/jobs/heal': typeof ApiSelfJobsHealRoute
   '/api/team/invites/$token': typeof ApiTeamInvitesTokenRoute
   '/api/team/workspaces/$workspaceId': typeof ApiTeamWorkspacesWorkspaceIdRouteWithChildren
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
@@ -949,6 +963,7 @@ export interface FileRoutesByFullPath {
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
+  '/api/team/workspaces/$workspaceId/jobs': typeof ApiTeamWorkspacesWorkspaceIdJobsRoute
   '/api/team/workspaces/$workspaceId/knowledge-gaps': typeof ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute
   '/api/team/workspaces/$workspaceId/memory-search': typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRoute
   '/api/team/workspaces/$workspaceId/metering': typeof ApiTeamWorkspacesWorkspaceIdMeteringRoute
@@ -1064,6 +1079,7 @@ export interface FileRoutesByTo {
   '/api/integrations/slack/start': typeof ApiIntegrationsSlackStartRoute
   '/api/self/fix/apply': typeof ApiSelfFixApplyRoute
   '/api/self/fix/generate': typeof ApiSelfFixGenerateRoute
+  '/api/self/jobs/heal': typeof ApiSelfJobsHealRoute
   '/api/team/invites/$token': typeof ApiTeamInvitesTokenRoute
   '/api/team/workspaces/$workspaceId': typeof ApiTeamWorkspacesWorkspaceIdRouteWithChildren
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
@@ -1078,6 +1094,7 @@ export interface FileRoutesByTo {
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
+  '/api/team/workspaces/$workspaceId/jobs': typeof ApiTeamWorkspacesWorkspaceIdJobsRoute
   '/api/team/workspaces/$workspaceId/knowledge-gaps': typeof ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute
   '/api/team/workspaces/$workspaceId/memory-search': typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRoute
   '/api/team/workspaces/$workspaceId/metering': typeof ApiTeamWorkspacesWorkspaceIdMeteringRoute
@@ -1195,6 +1212,7 @@ export interface FileRoutesById {
   '/api/integrations/slack/start': typeof ApiIntegrationsSlackStartRoute
   '/api/self/fix/apply': typeof ApiSelfFixApplyRoute
   '/api/self/fix/generate': typeof ApiSelfFixGenerateRoute
+  '/api/self/jobs/heal': typeof ApiSelfJobsHealRoute
   '/api/team/invites/$token': typeof ApiTeamInvitesTokenRoute
   '/api/team/workspaces/$workspaceId': typeof ApiTeamWorkspacesWorkspaceIdRouteWithChildren
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
@@ -1209,6 +1227,7 @@ export interface FileRoutesById {
   '/api/team/workspaces/$workspaceId/drafts': typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   '/api/team/workspaces/$workspaceId/gmail': typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
   '/api/team/workspaces/$workspaceId/issues': typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
+  '/api/team/workspaces/$workspaceId/jobs': typeof ApiTeamWorkspacesWorkspaceIdJobsRoute
   '/api/team/workspaces/$workspaceId/knowledge-gaps': typeof ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute
   '/api/team/workspaces/$workspaceId/memory-search': typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRoute
   '/api/team/workspaces/$workspaceId/metering': typeof ApiTeamWorkspacesWorkspaceIdMeteringRoute
@@ -1327,6 +1346,7 @@ export interface FileRouteTypes {
     | '/api/integrations/slack/start'
     | '/api/self/fix/apply'
     | '/api/self/fix/generate'
+    | '/api/self/jobs/heal'
     | '/api/team/invites/$token'
     | '/api/team/workspaces/$workspaceId'
     | '/api/team/workspaces/$workspaceId/answer'
@@ -1341,6 +1361,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/drafts'
     | '/api/team/workspaces/$workspaceId/gmail'
     | '/api/team/workspaces/$workspaceId/issues'
+    | '/api/team/workspaces/$workspaceId/jobs'
     | '/api/team/workspaces/$workspaceId/knowledge-gaps'
     | '/api/team/workspaces/$workspaceId/memory-search'
     | '/api/team/workspaces/$workspaceId/metering'
@@ -1456,6 +1477,7 @@ export interface FileRouteTypes {
     | '/api/integrations/slack/start'
     | '/api/self/fix/apply'
     | '/api/self/fix/generate'
+    | '/api/self/jobs/heal'
     | '/api/team/invites/$token'
     | '/api/team/workspaces/$workspaceId'
     | '/api/team/workspaces/$workspaceId/answer'
@@ -1470,6 +1492,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/drafts'
     | '/api/team/workspaces/$workspaceId/gmail'
     | '/api/team/workspaces/$workspaceId/issues'
+    | '/api/team/workspaces/$workspaceId/jobs'
     | '/api/team/workspaces/$workspaceId/knowledge-gaps'
     | '/api/team/workspaces/$workspaceId/memory-search'
     | '/api/team/workspaces/$workspaceId/metering'
@@ -1586,6 +1609,7 @@ export interface FileRouteTypes {
     | '/api/integrations/slack/start'
     | '/api/self/fix/apply'
     | '/api/self/fix/generate'
+    | '/api/self/jobs/heal'
     | '/api/team/invites/$token'
     | '/api/team/workspaces/$workspaceId'
     | '/api/team/workspaces/$workspaceId/answer'
@@ -1600,6 +1624,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/drafts'
     | '/api/team/workspaces/$workspaceId/gmail'
     | '/api/team/workspaces/$workspaceId/issues'
+    | '/api/team/workspaces/$workspaceId/jobs'
     | '/api/team/workspaces/$workspaceId/knowledge-gaps'
     | '/api/team/workspaces/$workspaceId/memory-search'
     | '/api/team/workspaces/$workspaceId/metering'
@@ -1713,6 +1738,7 @@ export interface RootRouteChildren {
   ApiIntegrationsSlackStartRoute: typeof ApiIntegrationsSlackStartRoute
   ApiSelfFixApplyRoute: typeof ApiSelfFixApplyRoute
   ApiSelfFixGenerateRoute: typeof ApiSelfFixGenerateRoute
+  ApiSelfJobsHealRoute: typeof ApiSelfJobsHealRoute
   ApiTeamInvitesTokenRoute: typeof ApiTeamInvitesTokenRoute
 }
 
@@ -2390,6 +2416,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSelfFixGenerateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/self/jobs/heal': {
+      id: '/api/self/jobs/heal'
+      path: '/api/self/jobs/heal'
+      fullPath: '/api/self/jobs/heal'
+      preLoaderRoute: typeof ApiSelfJobsHealRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/team/invites/$token': {
       id: '/api/team/invites/$token'
       path: '/api/team/invites/$token'
@@ -2486,6 +2519,13 @@ declare module '@tanstack/react-router' {
       path: '/issues'
       fullPath: '/api/team/workspaces/$workspaceId/issues'
       preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdIssuesRouteImport
+      parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
+    }
+    '/api/team/workspaces/$workspaceId/jobs': {
+      id: '/api/team/workspaces/$workspaceId/jobs'
+      path: '/jobs'
+      fullPath: '/api/team/workspaces/$workspaceId/jobs'
+      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdJobsRouteImport
       parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
     }
     '/api/team/workspaces/$workspaceId/knowledge-gaps': {
@@ -2715,6 +2755,7 @@ interface ApiTeamWorkspacesWorkspaceIdRouteChildren {
   ApiTeamWorkspacesWorkspaceIdDraftsRoute: typeof ApiTeamWorkspacesWorkspaceIdDraftsRouteWithChildren
   ApiTeamWorkspacesWorkspaceIdGmailRoute: typeof ApiTeamWorkspacesWorkspaceIdGmailRoute
   ApiTeamWorkspacesWorkspaceIdIssuesRoute: typeof ApiTeamWorkspacesWorkspaceIdIssuesRoute
+  ApiTeamWorkspacesWorkspaceIdJobsRoute: typeof ApiTeamWorkspacesWorkspaceIdJobsRoute
   ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute: typeof ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute
   ApiTeamWorkspacesWorkspaceIdMemorySearchRoute: typeof ApiTeamWorkspacesWorkspaceIdMemorySearchRoute
   ApiTeamWorkspacesWorkspaceIdMeteringRoute: typeof ApiTeamWorkspacesWorkspaceIdMeteringRoute
@@ -2756,6 +2797,8 @@ const ApiTeamWorkspacesWorkspaceIdRouteChildren: ApiTeamWorkspacesWorkspaceIdRou
       ApiTeamWorkspacesWorkspaceIdGmailRoute,
     ApiTeamWorkspacesWorkspaceIdIssuesRoute:
       ApiTeamWorkspacesWorkspaceIdIssuesRoute,
+    ApiTeamWorkspacesWorkspaceIdJobsRoute:
+      ApiTeamWorkspacesWorkspaceIdJobsRoute,
     ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute:
       ApiTeamWorkspacesWorkspaceIdKnowledgeGapsRoute,
     ApiTeamWorkspacesWorkspaceIdMemorySearchRoute:
@@ -2899,6 +2942,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIntegrationsSlackStartRoute: ApiIntegrationsSlackStartRoute,
   ApiSelfFixApplyRoute: ApiSelfFixApplyRoute,
   ApiSelfFixGenerateRoute: ApiSelfFixGenerateRoute,
+  ApiSelfJobsHealRoute: ApiSelfJobsHealRoute,
   ApiTeamInvitesTokenRoute: ApiTeamInvitesTokenRoute,
 }
 export const routeTree = rootRouteImport

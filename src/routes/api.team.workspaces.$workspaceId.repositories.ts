@@ -34,9 +34,9 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/reposito
           return apiError(error);
         }
       },
-      POST: async ({ request, params }) => {
+      POST: async ({ request, params, context }) => {
         try {
-          const { token, github, identity } = await getTeamIdentity(request);
+          const { token, identity } = await getTeamIdentity(request);
           await requireWorkspaceCapability(params.workspaceId, identity, "canManageRepositories");
           const body = await readTeamJson<{ repository?: string; ingestionId?: string }>(request);
           const fullName = body.repository?.trim() ?? "";
@@ -69,16 +69,46 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/reposito
             if (savedError || !saved || saved.repository_full_name !== fullName)
               throw new Error("That analysis is not in your account. Map the repository again.");
           } else {
-            // Legacy fallback for clients that still call the server pipeline.
-            const payload = await ingestGithubRepository(token, owner!, repo!);
-            const ingestUser = github ?? {
-              id: Number.parseInt(identity.id, 10) || 0,
-              login: identity.login,
-              name: null,
-              avatar_url: "",
-            };
-            ingestionId = await saveIngestion(ingestUser, payload);
-            repository = payload.repository.full_name;
+            // Enqueue background job for CPU-heavy ingestion instead of running inline.
+            const env = (context as any).env as any;
+            const queue = env.NYKST_REPO_ANALYSIS;
+            const jobTracker = env.JOB_TRACKER;
+            if (!queue || !jobTracker) {
+              return json(
+                { error: "Background job system not configured." },
+                { status: 503 },
+              );
+            }
+
+            const jobId = crypto.randomUUID();
+            const now = new Date().toISOString();
+
+            // Create job in Durable Object
+            const doId = jobTracker.idFromName(jobId);
+            const stub = jobTracker.get(doId);
+            await stub.fetch("http://do/internal/job", {
+              method: "PUT",
+              body: JSON.stringify({
+                id: jobId,
+                status: "queued",
+                createdAt: now,
+                updatedAt: now,
+              }),
+            });
+
+            // Enqueue to Cloudflare Queue
+            await queue.send({
+              jobId,
+              workspaceId: params.workspaceId,
+              repository: fullName,
+              userId: identity.id,
+              token,
+            });
+
+            return json(
+              { jobId, status: "queued", repository: fullName },
+              { status: 202 },
+            );
           }
           const { error: linkError } = await supabaseAdmin
             .from("team_workspace_repositories")
