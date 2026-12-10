@@ -25,7 +25,7 @@ func (s *Service) Analyze(ctx context.Context, req *AnalyzeRequest) (*AnalyzeRes
 		return nil, fmt.Errorf("rust engine analysis failed: %w", err)
 	}
 	return &AnalyzeResponse{
-		Status:  result["status"].(string),
+		Status:    result["status"].(string),
 		FileCount: int32(result["count"].(int)),
 	}, nil
 }

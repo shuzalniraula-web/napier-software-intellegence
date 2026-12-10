@@ -22,9 +22,9 @@ type Job struct {
 }
 
 type Orchestrator struct {
-	pool     *pgxpool.Pool
-	rdb      *redis.Client
-	rust     *rustclient.Client
+	pool *pgxpool.Pool
+	rdb  *redis.Client
+	rust *rustclient.Client
 }
 
 func NewOrchestrator(pool *pgxpool.Pool, rdb *redis.Client, rust *rustclient.Client) *Orchestrator {
