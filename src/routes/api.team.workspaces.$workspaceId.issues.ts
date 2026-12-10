@@ -140,6 +140,72 @@ function toIssueRow(item: Record<string, unknown>, repositoryFullName: string): 
   };
 }
 
+/** Files an issue touched, computed from its linked commits and pull requests.
+ * Real GitHub data only — never guessed. */
+async function touchedPathsForIssue(
+  token: string,
+  owner: string,
+  repo: string,
+  issueNumber: string,
+): Promise<string[]> {
+  const touchedPaths = new Set<string>();
+  try {
+    const timeline = await githubFetch<Array<Record<string, unknown>>>(
+      token,
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${encodeURIComponent(issueNumber)}/timeline?per_page=50`,
+    );
+    const commitShas = new Set<string>();
+    const pullNumbers = new Set<string>();
+    for (const event of timeline) {
+      const eventName = str(event["event"]);
+      const source = (event["source"] ?? {}) as Record<string, unknown>;
+      const referenced = Object.keys(source).length ? source : event;
+      if (eventName === "closed" || eventName === "referenced") {
+        const sha = str(event["commit_id"]) || str(referenced["commit_id"]);
+        if (sha) commitShas.add(sha);
+      }
+      if (eventName === "cross-referenced") {
+        const sha = str(referenced["commit_id"]);
+        if (sha) commitShas.add(sha);
+        const pullNumber = str(referenced["number"]);
+        if (pullNumber && referenced["pull_request"]) pullNumbers.add(pullNumber);
+      }
+    }
+    for (const sha of [...commitShas].slice(0, 8)) {
+      try {
+        const commit = await githubFetch<Record<string, unknown>>(
+          token,
+          `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits/${encodeURIComponent(sha)}`,
+        );
+        const files = Array.isArray(commit["files"])
+          ? (commit["files"] as Array<Record<string, unknown>>)
+              .map((file) => normPath(file["filename"]))
+              .filter(Boolean)
+          : [];
+        for (const file of files) touchedPaths.add(file);
+      } catch {
+        // Skip silently.
+      }
+    }
+    for (const pullNumber of [...pullNumbers].slice(0, 5)) {
+      try {
+        const files = await githubFetch<Array<Record<string, unknown>>>(
+          token,
+          `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${encodeURIComponent(pullNumber)}/files?per_page=50`,
+        )
+          .then((rows) => rows.map((row) => normPath(row["filename"])).filter(Boolean))
+          .catch(() => [] as string[]);
+        for (const file of files) touchedPaths.add(file);
+      } catch {
+        // Skip silently.
+      }
+    }
+  } catch {
+    // Timeline may not be available; return empty.
+  }
+  return [...touchedPaths].slice(0, 30);
+}
+
 /**
  * Live fallback: read the workspace's linked repositories and fetch their
  * issues straight from GitHub. A connected user should never stare at an empty
@@ -184,7 +250,26 @@ async function liveIssueFeed(
     .flat()
     .sort((a, b) => (a.issue_updated_at < b.issue_updated_at ? 1 : -1))
     .slice(0, 200);
-  return { issues, repositories };
+
+  // Populate touchedPaths for domain filtering. Real GitHub data from commits
+  // and pull requests — nothing invented. Limited to keep requests bounded.
+  const firstBatch = issues.slice(0, 12);
+  const rest = issues.slice(12);
+  const pathResults = await Promise.allSettled(
+    firstBatch.map(async (issue) => {
+      const [owner, repo] = issue.repository_full_name.split("/");
+      if (!owner || !repo) return issue;
+      const paths = await touchedPathsForIssue(token, owner, repo, issue.issue_number);
+      return { ...issue, touchedPaths: paths };
+    }),
+  );
+  const resolvedFirstBatch = pathResults.map((result, index) => {
+    if (result.status === "fulfilled") return result.value;
+    return firstBatch[index];
+  }) as IssueRow[];
+  const finalIssues = [...resolvedFirstBatch, ...rest];
+
+  return { issues: finalIssues, repositories };
 }
 
 /** Issue intelligence: the issue, its code, its dependencies, its impact. */
@@ -501,6 +586,12 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/issues")
           if (error) throw new Error("Could not load workspace GitHub issues.");
           const snapshotIssues = (data ?? []) as IssueRow[];
 
+          // Ensure every row has touchedPaths (the RPC may predate this field).
+          const normalizedSnapshotIssues = snapshotIssues.map((issue) => ({
+            ...issue,
+            touchedPaths: issue.touchedPaths ?? [],
+          }));
+
           // A stored snapshot is a point in time, not a live issue feed. This used
           // to fetch from GitHub only when the snapshot list was EMPTY — so a
           // workspace with one old issue from three months ago was stuck with
@@ -513,7 +604,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/issues")
             const merged = new Map<string, IssueRow>();
             for (const row of live.issues)
               merged.set(`${row.repository_full_name}#${row.issue_number}`, row);
-            for (const row of snapshotIssues) {
+            for (const row of normalizedSnapshotIssues) {
               const key = `${row.repository_full_name}#${row.issue_number}`;
               const existing = merged.get(key);
               // Live GitHub data wins a tie. A snapshot only replaces it when
@@ -527,12 +618,12 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/issues")
             if (issues.length > 0)
               return json({
                 issues,
-                nextOffset: snapshotIssues.length,
-                hasMore: snapshotIssues.length === PAGE_SIZE,
+                nextOffset: normalizedSnapshotIssues.length,
+                hasMore: normalizedSnapshotIssues.length === PAGE_SIZE,
                 source: live.issues.length ? "github-live+merged" : "github-snapshots",
                 repositoriesSearched: live.repositories,
                 liveCount: live.issues.length,
-                storedCount: snapshotIssues.length,
+                storedCount: normalizedSnapshotIssues.length,
               });
             if (live.repositories.length === 0)
               return json({
@@ -545,9 +636,9 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/issues")
           }
 
           return json({
-            issues: snapshotIssues,
-            nextOffset: offset + snapshotIssues.length,
-            hasMore: snapshotIssues.length === PAGE_SIZE,
+            issues: normalizedSnapshotIssues,
+            nextOffset: offset + normalizedSnapshotIssues.length,
+            hasMore: normalizedSnapshotIssues.length === PAGE_SIZE,
             source: "github-snapshots",
             ...(token
               ? {}
