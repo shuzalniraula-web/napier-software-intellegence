@@ -37,6 +37,8 @@ type IssueRow = {
   author_login: string;
   contributor_github_login: string;
   snapshot_created_at: string;
+  /** Files this issue actually touched — used for domain/path filtering in the panel. */
+  touchedPaths: string[];
 };
 
 type DependencyEdge = { path: string; role: string; line: number };
@@ -134,6 +136,7 @@ function toIssueRow(item: Record<string, unknown>, repositoryFullName: string): 
     author_login: str(user["login"]).slice(0, 100),
     contributor_github_login: "",
     snapshot_created_at: new Date().toISOString(),
+    touchedPaths: [],
   };
 }
 

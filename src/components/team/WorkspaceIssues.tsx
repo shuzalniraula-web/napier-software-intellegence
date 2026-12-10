@@ -30,6 +30,8 @@ type WorkspaceIssue = {
   author_login: string;
   contributor_github_login: string;
   snapshot_created_at: string;
+  /** Files this issue actually touched — used for domain/path filtering. */
+  touchedPaths: string[];
 };
 
 type DependencyEdge = { path: string; role: string; line: number };
@@ -190,6 +192,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
   const [search, setSearch] = useState("");
   const [openOnly, setOpenOnly] = useState(true);
   const [repoFilter, setRepoFilter] = useState("all");
+  const [domainFilter, setDomainFilter] = useState("all");
 
   // The open issue's full picture: code, dependencies, impact, PRs, commits.
   const [selected, setSelected] = useState<{ repo: string; number: string; title: string } | null>(null);
@@ -246,20 +249,21 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId]);
 
-  // Domains: each connected repository, with its live open/closed counts.
+  // Domains: top-level directories that issues touch, with open/closed counts.
+  // Clicking a domain shows only issues whose code lives in that part of the system.
   const domains = useMemo(() => {
-    const map = new Map<string, { repo: string; total: number; open: number }>();
+    const map = new Map<string, { domain: string; total: number; open: number }>();
     for (const issue of issues) {
-      const row = map.get(issue.repository_full_name) ?? {
-        repo: issue.repository_full_name,
-        total: 0,
-        open: 0,
-      };
-      row.total += 1;
-      if (issue.state.toLowerCase() === "open") row.open += 1;
-      map.set(issue.repository_full_name, row);
+      for (const path of issue.touchedPaths) {
+        const parts = path.split("/");
+        const domain = parts.length > 1 ? parts.slice(0, -1).join("/") : "(root)";
+        const row = map.get(domain) ?? { domain, total: 0, open: 0 };
+        row.total += 1;
+        if (issue.state.toLowerCase() === "open") row.open += 1;
+        map.set(domain, row);
+      }
     }
-    return [...map.values()].sort((a, b) => b.open - a.open || a.repo.localeCompare(b.repo));
+    return [...map.values()].sort((a, b) => b.open - a.open || a.domain.localeCompare(b.domain));
   }, [issues]);
 
   const visible = useMemo(() => {
@@ -268,6 +272,13 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
       .filter((issue) => {
         if (openOnly && issue.state.toLowerCase() !== "open") return false;
         if (repoFilter !== "all" && issue.repository_full_name !== repoFilter) return false;
+        if (domainFilter !== "all") {
+          const inDomain = issue.touchedPaths.some(
+            (path) =>
+              path === domainFilter || path.startsWith(`${domainFilter}/`) || path.startsWith(domainFilter + "/"),
+          );
+          if (!inDomain) return false;
+        }
         return (
           !query ||
           `${issue.repository_full_name} ${issue.issue_number} ${issue.title} ${issue.body} ${issue.author_login}`
@@ -276,7 +287,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
         );
       })
       .sort((a, b) => issuePriority(b, topics) - issuePriority(a, topics));
-  }, [issues, openOnly, repoFilter, search, topics]);
+  }, [issues, openOnly, repoFilter, domainFilter, search, topics]);
 
   async function openIssue(issue: WorkspaceIssue) {
     setSelected({ repo: issue.repository_full_name, number: issue.issue_number, title: issue.title });
@@ -789,32 +800,32 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
         </button>
       </header>
 
-      {/* Domains: the whole repo, or one domain at a time */}
-      {domains.length > 1 && (
+      {/* Domains: all system issues, or one domain/path at a time */}
+      {domains.length > 0 && (
         <div className="flex flex-wrap gap-2 border-b border-border px-4 py-3 sm:px-5">
           <button
             type="button"
-            onClick={() => setRepoFilter("all")}
+            onClick={() => setDomainFilter("all")}
             className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
-              repoFilter === "all"
+              domainFilter === "all"
                 ? "border-primary/40 bg-primary/10 text-primary"
                 : "border-border text-muted-foreground hover:text-foreground"
             }`}
           >
-            All domains · {issues.filter((i) => i.state.toLowerCase() === "open").length} open
+            All system issues · {issues.filter((i) => i.state.toLowerCase() === "open").length} open
           </button>
           {domains.map((domain) => (
             <button
-              key={domain.repo}
+              key={domain.domain}
               type="button"
-              onClick={() => setRepoFilter(repoFilter === domain.repo ? "all" : domain.repo)}
+              onClick={() => setDomainFilter(domainFilter === domain.domain ? "all" : domain.domain)}
               className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
-                repoFilter === domain.repo
+                domainFilter === domain.domain
                   ? "border-primary/40 bg-primary/10 text-primary"
                   : "border-border text-muted-foreground hover:text-foreground"
               }`}
             >
-              {domain.repo} · {domain.open} open
+              {domain.domain} · {domain.open} open
             </button>
           ))}
         </div>
@@ -844,15 +855,15 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
         </button>
         {domains.length <= 1 && (
           <select
-            value={repoFilter}
-            onChange={(event) => setRepoFilter(event.target.value)}
-            aria-label="Repository"
+            value={domainFilter}
+            onChange={(event) => setDomainFilter(event.target.value)}
+            aria-label="Domain"
             className="max-w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
           >
-            <option value="all">All repositories</option>
+            <option value="all">All system issues</option>
             {domains.map((domain) => (
-              <option key={domain.repo} value={domain.repo}>
-                {domain.repo}
+              <option key={domain.domain} value={domain.domain}>
+                {domain.domain}
               </option>
             ))}
           </select>
@@ -949,7 +960,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-[11px] text-muted-foreground sm:px-5">
         <span>
           {visible.length} from saved GitHub snapshots
-          {repoFilter !== "all" && ` · ${repoFilter}`}
+          {domainFilter !== "all" && ` · ${domainFilter}`}
         </span>
         {hasMore && (
           <button
