@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package nykst.engine;
+
+option go_package = "nykst.engine";
+
+service NykstEngine {
+  // Analyze source files for bugs, dependencies, and blast radius.
+  rpc Analyze(AnalyzeRequest) returns (AnalyzeResponse);
+
+  // Run self-heal deterministic fixes.
+  rpc Heal(HealRequest) returns (HealResponse);
+
+  // Detect type impact changes (async→sync, removed exports, etc.).
+  rpc TypeImpact(TypeImpactRequest) returns (TypeImpactResponse);
+}
+
+message SourceFile {
+  string path = 1;
+  string language = 2;
+  string content = 3;
+}
+
+message AnalyzeRequest {
+  repeated SourceFile files = 1;
+}
+
+message AnalyzeResponse {
+  repeated Finding findings = 1;
+  repeated BlastRadius blast_radii = 2;
+  repeated DeterministicFix fixes = 3;
+}
+
+message Finding {
+  string rule_id = 1;
+  string severity = 2;
+  string path = 3;
+  int32 line = 4;
+  int32 end_line = 5;
+  string snippet = 6;
+  string evidence = 7;
+  bool fixable = 8;
+}
+
+message BlastRadius {
+  string changed_file = 1;
+  repeated string dependents = 2;
+  repeated string transitive_dependents = 3;
+  string level = 4;
+  int32 runtime_dependents = 5;
+}
+
+message DeterministicFix {
+  string path = 1;
+  string original_code = 2;
+  string fixed_code = 3;
+  int32 changed_lines = 4;
+  string rule_id = 5;
+}
+
+message HealRequest {
+  repeated SourceFile files = 1;
+}
+
+message HealResponse {
+  repeated DeterministicFix fixes = 1;
+  string summary = 2;
+}
+
+message TypeImpactRequest {
+  repeated FileChange changes = 1;
+}
+
+message FileChange {
+  string path = 1;
+  string before = 2;
+  string after = 3;
+}
+
+message TypeImpactResponse {
+  repeated SignatureChange signature_changes = 1;
+}
+
+message SignatureChange {
+  string path = 1;
+  string export = 2;
+  string before = 3;
+  string after = 4;
+}

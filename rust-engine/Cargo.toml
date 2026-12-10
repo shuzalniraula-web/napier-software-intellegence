@@ -1,12 +1,46 @@
 [package]
-name = "nykst_engine"
+name = "nykst-engine"
 version = "0.1.0"
 edition = "2021"
 
+[dependencies]
+# AST parsing
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Graph analysis
+petgraph = "0.6"
+
+# CLI
+clap = { version = "4", features = ["derive"] }
+
+# HTTP server for gRPC/JSON bridge
+tokio = { version = "1", features = ["full"] }
+tonic = "0.10"
+prost = { version = "0.11", features = ["derive"] }
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Security
+sha2 = "0.10"
+hmac = "0.12"
+
+[dev-dependencies]
+anyhow = "1"
+tonic-build = "0.10"
+
+[[bin]]
+name = "nykst-engine"
+path = "src/main.rs"
+
 [lib]
-crate-type = ["cdylib", "rlib"]
+name = "nykst_engine"
+path = "src/lib.rs"
 
 [profile.release]
 opt-level = 3
 lto = true
-strip = true
+codegen-units = 1
+panic = "abort"

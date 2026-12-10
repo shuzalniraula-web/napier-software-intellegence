@@ -1,0 +1,109 @@
+version: "3.8"
+
+services:
+  # ── PostgreSQL 12% — Authoritative system model and transactions ──
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: nykst
+      POSTGRES_USER: nykst
+      POSTGRES_PASSWORD: nykst_dev_change_me
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./supabase/migrations:/docker-entrypoint-initdb.d
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nykst -d nykst"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis 3% — Caching ──
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── ClickHouse 10% — Runtime telemetry and historical analytics ──
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    volumes:
+      - ./clickhouse/schema.sql:/etc/clickhouse-server/schema.sql
+      - clickhouse_data:/var/lib/clickhouse
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    healthcheck:
+      test: ["CMD", "curl", "-s", "http://localhost:8123/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Qdrant 6% — Semantic retrieval ──
+  qdrant:
+    image: qdrant/qdrant:latest
+    volumes:
+      - ./qdrant/collections.json:/qdrant/collections.json
+      - qdrant_data:/qdrant/storage
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    healthcheck:
+      test: ["CMD", "curl", "-s", "http://localhost:6333/collections"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Rust Engine 30% — Code intelligence and deterministic analysis ──
+  rust-engine:
+    build:
+      context: ./rust-engine
+      dockerfile: Dockerfile
+    ports:
+      - "50051:50051"
+    environment:
+      - RUST_LOG=info
+    depends_on:
+      - postgres
+    healthcheck:
+      test: ["CMD", "grpc_health_probe", "-addr=localhost:50051"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Go Backend 20% — Distributed backend and orchestration ──
+  go-backend:
+    build:
+      context: ./go-backend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+      - "50052:50052"
+    environment:
+      - DATABASE_URL=postgres://nykst:nykst_dev_change_me@postgres:5432/nykst?sslmode=disable
+      - REDIS_ADDR=redis:6379
+      - RUST_ENGINE_ADDR=rust-engine:50051
+    depends_on:
+      - postgres
+      - redis
+      - rust-engine
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+  redis_data:
+  clickhouse_data:
+  qdrant_data:

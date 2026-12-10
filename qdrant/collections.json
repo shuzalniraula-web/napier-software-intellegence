@@ -1,0 +1,60 @@
+{
+  "collections": [
+    {
+      "name": "code_embeddings",
+      "vectors": {
+        "size": 768,
+        "distance": "Cosine"
+      },
+      "description": "Code embeddings for semantic retrieval — 'find code that handles retry logic'",
+      "hnsw_config": {
+        "m": 16,
+        "ef_construct": 100,
+        "full_scan_threshold": 10000
+      },
+      "payload_indexes": [
+        { "field_name": "repository", "type": "keyword" },
+        { "field_name": "file_path", "type": "keyword" },
+        { "field_name": "language", "type": "keyword" },
+        { "field_name": "workspace_id", "type": "keyword" }
+      ]
+    },
+    {
+      "name": "issue_embeddings",
+      "vectors": {
+        "size": 768,
+        "distance": "Cosine"
+      },
+      "description": "Issue/PR embeddings for finding similar past incidents",
+      "hnsw_config": {
+        "m": 16,
+        "ef_construct": 100,
+        "full_scan_threshold": 10000
+      },
+      "payload_indexes": [
+        { "field_name": "repository", "type": "keyword" },
+        { "field_name": "workspace_id", "type": "keyword" },
+        { "field_name": "state", "type": "keyword" },
+        { "field_name": "severity", "type": "keyword" }
+      ]
+    },
+    {
+      "name": "consequence_embeddings",
+      "vectors": {
+        "size": 768,
+        "distance": "Cosine"
+      },
+      "description": "Consequence memory embeddings — past error patterns and fixes",
+      "hnsw_config": {
+        "m": 16,
+        "ef_construct": 100,
+        "full_scan_threshold": 10000
+      },
+      "payload_indexes": [
+        { "field_name": "pattern_id", "type": "keyword" },
+        { "field_name": "repository", "type": "keyword" },
+        { "field_name": "fixed", "type": "keyword" }
+      ]
+    }
+  ]
+}
