@@ -1,0 +1,142 @@
+name: Verify Nykst Stack
+
+# Runs on every push and pull request. Each job owns one non-negotiable
+# allocation from TECH-STACK.md. A failure in any layer blocks the merge.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ── Rust 30% — Code intelligence and deterministic analysis ──
+  rust-engine:
+    name: Rust 30% · code intelligence
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust-engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-engine
+      - name: Install protoc
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - name: Format check
+        run: cargo fmt --all -- --check
+      - name: Clippy (deny warnings)
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Build release
+        run: cargo build --release
+      - name: Test release
+        run: cargo test --release
+
+  # ── Go 20% — Distributed backend and orchestration ──
+  go-backend:
+    name: Go 20% · orchestration
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: go-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.21"
+          cache-dependency-path: go-backend/go.mod
+      - name: Resolve dependencies
+        run: go mod tidy
+      - name: Format check
+        run: test -z "$(gofmt -l .)"
+      - name: Vet
+        run: go vet ./...
+      - name: Build
+        run: go build ./...
+      - name: Test
+        run: go test ./...
+
+  # ── TypeScript + React 12% — Product interface and visualization ──
+  product-ui:
+    name: TypeScript+React 12% · product
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - uses: oven-sh/setup-bun@v1
+        with:
+          bun-version: latest
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Unit tests
+        run: bun test ./tests
+      - name: Build
+        run: npx vite build
+      - name: Type check after route generation
+        run: npx tsc --noEmit
+
+  # ── Data + infra layers 12% + 10% + 6% + 3% ──
+  data-and-infra:
+    name: PostgreSQL 12% · ClickHouse 10% · Qdrant 6% · Redis 3%
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate PostgreSQL migrations
+        run: |
+          for f in supabase/migrations/*.sql; do
+            test -s "$f" || { echo "empty migration: $f"; exit 1; }
+          done
+          echo "PostgreSQL migrations: $(ls supabase/migrations/*.sql | wc -l) files"
+      - name: Validate ClickHouse schema
+        run: |
+          grep -q "CREATE TABLE" clickhouse/schema.sql
+          grep -q "guard_verdicts" clickhouse/schema.sql
+          echo "ClickHouse schema OK"
+      - name: Validate Qdrant collections JSON
+        run: node -e "const c=require('./qdrant/collections.json'); if(!c.collections.length) process.exit(1); console.log('Qdrant collections:', c.collections.map(x=>x.name).join(', '))"
+      - name: Validate Redis + all services in docker-compose
+        run: |
+          for svc in postgres redis clickhouse qdrant rust-engine go-backend; do
+            grep -q "  $svc:" docker-compose.yml || { echo "missing service: $svc"; exit 1; }
+          done
+          echo "All 6 services present"
+
+  # ── Python 4% — ML experimentation and evaluation ──
+  python-ml:
+    name: Python 4% · ML evaluation
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: python-ml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Run evaluation
+        run: python evaluate_fixes.py
+
+  # ── Security, testing, reliability 3% — System-wide assurance ──
+  assurance:
+    name: Assurance 3% · system-wide
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - uses: oven-sh/setup-bun@v1
+      - run: npm ci
+      - name: Stack allocation contract
+        run: npm run verify:stack
+      - name: Deterministic gate
+        run: npm run gate

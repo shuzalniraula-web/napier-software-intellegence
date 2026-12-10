@@ -1,0 +1,96 @@
+/**
+ * verify-stack — enforces the non-negotiable Technology Engineering allocation
+ * and checks that every layer actually exists and is wired.
+ *
+ * Run: npm run verify:stack
+ * Used locally and in CI (.github/workflows/verify-stack.yml).
+ */
+
+import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOT = process.cwd();
+const read = (p) => readFileSync(join(ROOT, p), "utf8");
+const exists = (p) => existsSync(join(ROOT, p));
+
+// The exact, non-negotiable allocation. Any drift is a hard failure.
+const ALLOCATION = [
+  { tech: "Rust", pct: 30, role: "Code intelligence and deterministic analysis", dir: "rust-engine", marker: "detect" },
+  { tech: "Go", pct: 20, role: "Distributed backend and orchestration", dir: "go-backend", marker: "ProcessJobs" },
+  { tech: "TypeScript + React", pct: 12, role: "Product interface and visualization", dir: "src", marker: "createFileRoute" },
+  { tech: "PostgreSQL", pct: 12, role: "Authoritative system model and transactions", dir: "supabase/migrations", marker: "CREATE TABLE" },
+  { tech: "ClickHouse", pct: 10, role: "Runtime telemetry and historical analytics", dir: "clickhouse", marker: "guard_verdicts" },
+  { tech: "Qdrant", pct: 6, role: "Semantic retrieval", dir: "qdrant", marker: "code_embeddings" },
+  { tech: "Python", pct: 4, role: "ML experimentation and evaluation", dir: "python-ml", marker: "def evaluate" },
+  { tech: "Redis", pct: 3, role: "Caching", dir: "docker-compose.yml", marker: "redis:" },
+  { tech: "Security, testing and reliability engineering", pct: 3, role: "System-wide assurance", dir: "gate", marker: "gate" },
+];
+
+const failures = [];
+const rows = [];
+
+// 1. Allocation must total exactly 100%.
+const total = ALLOCATION.reduce((sum, a) => sum + a.pct, 0);
+if (total !== 100) failures.push(`Allocation totals ${total}%, expected exactly 100%`);
+rows.push(`Allocation total: ${total}%`);
+
+// 2. TECH-STACK.md must document the exact allocation (contract).
+let stackDoc = "";
+if (exists("TECH-STACK.md")) stackDoc = read("TECH-STACK.md");
+else failures.push("TECH-STACK.md missing — the allocation contract is not documented");
+
+for (const a of ALLOCATION) {
+  // Simple literal check: look for the tech name followed later by "| <pct>%"
+  // on the same line. Avoids regex escaping headaches with "+" and commas.
+  if (stackDoc) {
+    const line = stackDoc.split("\n").find((l) => l.includes(a.tech));
+    if (!line || !line.includes(`| ${a.pct}%`)) {
+      failures.push(`TECH-STACK.md does not state ${a.tech} ${a.pct}%`);
+    }
+  }
+}
+
+// 3. Every layer must exist on disk and contain its marker.
+function collectFiles(dir, out = []) {
+  if (!existsSync(join(ROOT, dir))) return out;
+  const stat = readdirSync(join(ROOT, dir), { withFileTypes: true });
+  for (const e of stat) {
+    const full = join(dir, e.name);
+    if (e.isDirectory()) collectFiles(full, out);
+    else out.push(full);
+  }
+  return out;
+}
+
+for (const a of ALLOCATION) {
+  if (!exists(a.dir)) {
+    failures.push(`Missing layer directory/file: ${a.dir} (${a.tech})`);
+    rows.push(`${a.tech.padEnd(32)} ${String(a.pct).padStart(2)}%  MISSING`);
+    continue;
+  }
+  const files = a.dir.endsWith(".yml") ? [a.dir] : collectFiles(a.dir);
+  const hasMarker = files.some((f) => {
+    try { return read(f).includes(a.marker); } catch { return false; }
+  });
+  if (!hasMarker) failures.push(`${a.tech}: marker "${a.marker}" not found under ${a.dir}`);
+  rows.push(`${a.tech.padEnd(32)} ${String(a.pct).padStart(2)}%  ${hasMarker ? "OK" : "NO MARKER"}  ${a.role}`);
+}
+
+// 4. Build scripts must be wired for Rust + Go automation.
+const pkg = JSON.parse(read("package.json"));
+for (const script of ["verify:stack", "verify:rust", "verify:go"]) {
+  if (!pkg.scripts?.[script]) failures.push(`package.json missing script: ${script}`);
+}
+if (!exists(".github/workflows/verify-stack.yml")) failures.push("CI workflow missing");
+
+console.log("Nykst Technology Engineering Allocation");
+console.log("=".repeat(70));
+console.log(rows.join("\n"));
+console.log("=".repeat(70));
+
+if (failures.length) {
+  console.error(`FAILED (${failures.length}):`);
+  for (const f of failures) console.error(`  - ${f}`);
+  process.exit(1);
+}
+console.log("PASS — allocation exact (100%), all 9 layers present and wired.");

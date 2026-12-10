@@ -2,9 +2,7 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log"
-	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -13,11 +11,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"google.golang.org/grpc"
 
 	"nykst-go-backend/internal/api"
 	"nykst-go-backend/internal/job"
-	"nykst-go-backend/internal/mcp"
 	"nykst-go-backend/internal/rustclient"
 )
 
@@ -52,24 +48,11 @@ func main() {
 	// Start background job processor
 	go orchestrator.ProcessJobs(ctx)
 
-	// gRPC server for MCP
-	grpcListener, err := net.Listen("tcp", ":50052")
-	if err != nil {
-		log.Fatalf("Failed to listen on gRPC port: %v\n", err)
-	}
-	grpcServer := grpc.NewServer()
-	mcp.RegisterMCPServiceServer(grpcServer, mcp.NewService(rustClient, orchestrator))
-	go func() {
-		log.Println("gRPC MCP server listening on :50052")
-		if err := grpcServer.Serve(grpcListener); err != nil {
-			log.Fatalf("gRPC server failed: %v", err)
-		}
-	}()
-
-	// HTTP API server
+	// HTTP API server — MCP, jobs, health and orchestration are served here.
+	log.Println("Nykst Go backend listening on :8080")
 	httpServer := &http.Server{
 		Addr:    ":8080",
-		Handler: api.NewRouter(orchestrator, pool, rdb),
+		Handler: api.NewRouter(orchestrator, pool, rdb, rustClient),
 	}
 
 	// Graceful shutdown
@@ -84,6 +67,5 @@ func main() {
 	if err := httpServer.Shutdown(ctx); err != nil {
 		log.Fatalf("HTTP shutdown failed: %v", err)
 	}
-	grpcServer.Stop()
 	log.Println("Server exited")
 }

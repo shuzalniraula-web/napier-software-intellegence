@@ -14,6 +14,9 @@
     "format": "prettier --write .",
     "test": "bun test ./tests",
     "verify:live": "node scripts/verify-live.mjs",
+    "verify:stack": "node scripts/verify-stack.mjs",
+    "verify:rust": "cd rust-engine && cargo build --release && cargo test --release",
+    "verify:go": "cd go-backend && go build ./... && go test ./...",
     "gate": "node gate/nykst-gate.mjs",
     "nykst:hook": "node gate/install-hook.mjs",
     "ship": "npm run build && npx wrangler deploy && npm run verify:live"
