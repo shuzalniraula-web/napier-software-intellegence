@@ -7,15 +7,9 @@
 //!   - LLM escalation for non-deterministic cases
 //!   - Applied PR path (creates a PR with the fix)
 
-//! A deterministic fix for a finding.
-#[derive(Debug, Clone)]
-pub struct DeterministicFix {
-    pub path: std::path::PathBuf,
-    pub original_code: String,
-    pub fixed_code: String,
-    pub changed_lines: usize,
-    pub rule_id: String,
-}
+//! A deterministic fix is defined once at the crate root (crate::DeterministicFix)
+//! so every module shares one type.
+use crate::DeterministicFix;
 
 /// Try to produce a deterministic fix for a finding.
 ///
@@ -61,7 +55,7 @@ fn fix_hardcoded_credential(finding: &crate::Finding, files: &std::collections::
     Some(DeterministicFix {
         path: finding.path.clone(),
         original_code: original.trim().to_string(),
-        fixed_code,
+        fixed_code: fixed.clone(),
         changed_lines: 1,
         rule_id: finding.rule_id.clone(),
     })
@@ -69,8 +63,8 @@ fn fix_hardcoded_credential(finding: &crate::Finding, files: &std::collections::
 
 /// Extract the variable name from a code snippet like "const api_key = ...".
 fn extract_var_name(snippet: &str) -> Option<String> {
-    let re = regex_lite::regex!(r#"(?:const|let|var)\s+([\w_]+)\s*="#);
-    caps.get(1).map(|m| m.as_str().to_string())
+    let re = regex::Regex::new(r#"(?:const|let|var)\s+([\w_]+)\s*="#).ok()?;
+    re.captures(snippet).and_then(|caps| caps.get(1).map(|m| m.as_str().to_string()))
 }
 
 /// A self-heal run report.
@@ -87,13 +81,21 @@ pub struct HealReport {
 
 /// Run the self-heal loop over a set of files.
 pub fn run_heal(files: &[crate::SourceFile], memory: &crate::consequence::ConsequenceMemory) -> HealReport {
-    let findings = crate::detection::detect_files(files);
+    let mut findings = Vec::new();
+    for file in files {
+        findings.extend(crate::detection::detect(file));
+    }
+
+    // Build a lookup map of files by path for fix generation.
+    let files_map: std::collections::HashMap<std::path::PathBuf, crate::SourceFile> =
+        files.iter().map(|f| (f.path.clone(), f.clone())).collect();
+
     let mut fixes_applied = Vec::new();
     let mut memory_reused = 0;
     let mut needs_model = 0;
 
     for finding in &findings {
-        if let Some(fix) = deterministic_fix(finding, &crate::engine::Engine::new().files) {
+        if let Some(fix) = deterministic_fix(finding, &files_map) {
             // Check memory first
             let pattern_id = format!("{}:{}", finding.rule_id, finding.path.display());
             if memory.recall_fix(&pattern_id).is_some() {

@@ -19,6 +19,7 @@ pub mod consequence;
 pub mod self_heal;
 pub mod type_impact;
 
+use petgraph::visit::EdgeRef;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -151,7 +152,7 @@ impl Engine {
     pub fn add_file(&mut self, file: SourceFile) {
         let path = file.path.clone();
         let node = self.graph.add_node(path.clone());
-        self.node_map.insert(path, node);
+        self.node_map.insert(path.clone(), node);
         self.files.insert(path, file);
     }
 
@@ -169,7 +170,7 @@ impl Engine {
 
         while let Some(current) = stack.pop() {
             if let Some(node) = self.node_map.get(&current) {
-                for edge in self.graph.edges_directed(*node, petgraph::graph::Incoming) {
+                for edge in self.graph.edges_directed(*node, petgraph::Direction::Incoming) {
                     let source = self.graph.node_weight(edge.source()).unwrap();
                     if visited.insert(source.clone()) {
                         result.push(source.clone());
@@ -179,6 +180,18 @@ impl Engine {
             }
         }
 
+        result
+    }
+
+    /// Get all files that directly import the given file.
+    fn direct_dependents(&self, path: &PathBuf) -> Vec<PathBuf> {
+        let mut result = Vec::new();
+        if let Some(node) = self.node_map.get(path) {
+            for edge in self.graph.edges_directed(*node, petgraph::Direction::Incoming) {
+                let source = self.graph.node_weight(edge.source()).unwrap();
+                result.push(source.clone());
+            }
+        }
         result
     }
 
@@ -194,7 +207,9 @@ impl Engine {
             .filter(|p| !direct_set.contains(p))
             .collect();
 
-        let level = match transitive_only.len() {
+                let direct_len = direct.len();
+        let transitive_len = transitive_only.len();
+        let level = match transitive_len {
             0 => BlastLevel::Low,
             1..=3 => BlastLevel::Moderate,
             4..=10 => BlastLevel::High,
@@ -207,28 +222,15 @@ impl Engine {
             transitive_dependents: transitive_only,
             affected_services: Vec::new(), // populated by service detection
             level,
-            runtime_dependents: direct.len() + transitive_only.len(),
+            runtime_dependents: direct_len + transitive_len,
         }
-    }
-
-    fn direct_dependents(&self, path: &PathBuf) -> Vec<PathBuf> {
-        let mut result = Vec::new();
-        if let Some(node) = self.node_map.get(path) {
-            for edge in self.graph.edges_directed(*node, petgraph::graph::Incoming) {
-                let source = self.graph.node_weight(edge.source()).unwrap();
-                result.push(source.clone());
-            }
-        }
-        result
     }
 
     /// Run deterministic detection rules over all files.
     pub fn detect(&self) -> Vec<Finding> {
         let mut findings = Vec::new();
-        for (path, file) in &self.files {
-            findings.extend(detection::detect_secrets(file));
-            findings.extend(detection::detect_async_sync_mismatch(file));
-            findings.extend(detection::detect_export_removal(file));
+        for (_, file) in &self.files {
+            findings.extend(detection::detect(file));
         }
         findings
     }

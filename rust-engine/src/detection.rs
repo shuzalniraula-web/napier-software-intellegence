@@ -13,7 +13,7 @@
 //!   - Secrets read at module scope
 
 use crate::{Finding, Severity, SourceFile};
-use std::path::PathBuf;
+use regex::Regex;
 
 /// Run all detection rules over a single file.
 pub fn detect(file: &SourceFile) -> Vec<Finding> {
@@ -27,7 +27,7 @@ pub fn detect(file: &SourceFile) -> Vec<Finding> {
 }
 
 /// Detect exposed secrets — API keys, tokens, passwords assigned directly.
-fn detect_exposed_secret(file: &SourceFile) -> Vec<Finding> {
+pub fn detect_exposed_secret(file: &SourceFile) -> Vec<Finding> {
     let mut findings = Vec::new();
     let secret_patterns = [
         ("api_key", "API_KEY"),
@@ -46,22 +46,24 @@ fn detect_exposed_secret(file: &SourceFile) -> Vec<Finding> {
         for (var_name, env_var) in &secret_patterns {
             // Match: const api_key = "sk-..." or const API_KEY = "sk-..."
             let pattern = format!(r#"(?i){}\s*=\s*["']([^"']+)["']"#, var_name);
-            if let Some(caps) = regex_lite::regex!(&pattern).captures(line) {
-                let value = caps.get(1).map(|m| m.as_str()).unwrap_or("");
-                if !value.is_empty() && !value.starts_with("process.env") && !value.starts_with("import.meta.env") {
-                    findings.push(Finding {
-                        rule_id: "exposed-secret".to_string(),
-                        severity: Severity::Critical,
-                        path: file.path.clone(),
-                        line: line_num,
-                        end_line: line_num,
-                        snippet: line.trim().to_string(),
-                        evidence: format!(
-                            "Secret '{}' assigned directly instead of using {}",
-                            var_name, env_var
-                        ),
-                        fixable: true,
-                    });
+            if let Ok(re) = Regex::new(&pattern) {
+                if let Some(caps) = re.captures(line) {
+                    let value = caps.get(1).map(|m| m.as_str()).unwrap_or("");
+                    if !value.is_empty() && !value.starts_with("process.env") && !value.starts_with("import.meta.env") {
+                        findings.push(Finding {
+                            rule_id: "exposed-secret".to_string(),
+                            severity: Severity::Critical,
+                            path: file.path.clone(),
+                            line: line_num,
+                            end_line: line_num,
+                            snippet: line.trim().to_string(),
+                            evidence: format!(
+                                "Secret '{}' assigned directly instead of using {}",
+                                var_name, env_var
+                            ),
+                            fixable: true,
+                        });
+                    }
                 }
             }
         }
@@ -72,38 +74,17 @@ fn detect_exposed_secret(file: &SourceFile) -> Vec<Finding> {
 
 /// Detect async→sync signature changes that break callers.
 /// This is detected by comparing before/after — called from type_impact.
-pub fn detect_async_sync_mismatch(file: &SourceFile) -> Vec<Finding> {
-    let mut findings = Vec::new();
-
-    for (line_num, line) in file.content.lines().enumerate() {
-        let line_num = line_num + 1;
-        // An async function that lost its async keyword would show as
-        // "async fn" → "fn" or "async function" → "function"
-        // This is detected by comparing before/after snapshots,
-        // not from a single file. Here we flag potential async boundaries.
-        if line.contains("async ") && line.contains("fn ") || line.contains("async function ") {
-            // This is informational — the actual mismatch is detected
-            // by comparing before/after programs.
-        }
-    }
-
-    findings
+pub fn detect_async_sync_mismatch(_file: &SourceFile) -> Vec<Finding> {
+    // Async→sync mismatches are detected by type_impact::compare, which
+    // diffs before/after program text. A single file cannot reveal it.
+    Vec::new()
 }
 
 /// Detect removed exports that break importers.
 /// Also detected by comparing before/after programs.
-pub fn detect_export_removal(file: &SourceFile) -> Vec<Finding> {
-    let mut findings = Vec::new();
-
-    for (line_num, line) in file.content.lines().enumerate() {
-        let line_num = line_num + 1;
-        // Export statements that could be removed
-        if line.contains("export ") {
-            // Informational only — actual removal detected by diff
-        }
-    }
-
-    findings
+pub fn detect_export_removal(_file: &SourceFile) -> Vec<Finding> {
+    // Export removal is detected by type_impact::compare (before/after diff).
+    Vec::new()
 }
 
 /// Detect hardcoded credentials.
@@ -118,30 +99,33 @@ fn detect_hardcoded_credential(file: &SourceFile) -> Vec<Finding> {
         let credential_patterns = [
             ("password", "password"),
             ("passwd", "password"),
+            ("db_password", "password"),
             ("secret", "secret"),
             ("token", "token"),
             ("key", "key"),
         ];
 
         for (var_name, label) in &credential_patterns {
-            let pattern = format!(r#"(?i)(const|let|var)\s+{}\s*="'"#, var_name);
-            if let Some(caps) = regex_lite::regex!(&pattern).captures(trimmed) {
-                let value = caps.get(1).map(|m| m.as_str()).unwrap_or("");
-                if !value.is_empty() && value.len() > 8 {
-                    // Likely a real credential, not a placeholder
-                    findings.push(Finding {
-                        rule_id: "hardcoded-credential".to_string(),
-                        severity: Severity::High,
-                        path: file.path.clone(),
-                        line: line_num,
-                        end_line: line_num,
-                        snippet: trimmed.to_string(),
-                        evidence: format!(
-                            "Hardcoded {} value detected — should use environment variable",
-                            label
-                        ),
-                        fixable: true,
-                    });
+            let pattern = format!(r#"(?i)(?:const|let|var)\s+{}\s*=\s*["']([^"']+)["']"#, var_name);
+            if let Ok(re) = Regex::new(&pattern) {
+                if let Some(caps) = re.captures(trimmed) {
+                    let value = caps.get(1).map(|m| m.as_str()).unwrap_or("");
+                    if !value.is_empty() && value.len() > 8 {
+                        // Likely a real credential, not a placeholder
+                        findings.push(Finding {
+                            rule_id: "hardcoded-credential".to_string(),
+                            severity: Severity::High,
+                            path: file.path.clone(),
+                            line: line_num,
+                            end_line: line_num,
+                            snippet: trimmed.to_string(),
+                            evidence: format!(
+                                "Hardcoded {} value detected — should use environment variable",
+                                label
+                            ),
+                            fixable: true,
+                        });
+                    }
                 }
             }
         }
@@ -161,20 +145,22 @@ fn detect_module_scope_secret(file: &SourceFile) -> Vec<Finding> {
 
         for var_name in &secret_vars {
             let pattern = format!(r#"(?i)(?:const|let|var)\s+{}\s*="#, var_name);
-            if regex_lite::regex!(&pattern).is_match(trimmed) {
-                findings.push(Finding {
-                    rule_id: "module-scope-secret".to_string(),
-                    severity: Severity::High,
-                    path: file.path.clone(),
-                    line: line_num,
-                    end_line: line_num,
-                    snippet: trimmed.to_string(),
-                    evidence: format!(
-                        "Secret '{}' read at module scope — should be lazy-loaded",
-                        var_name
-                    ),
-                    fixable: false,
-                });
+            if let Ok(re) = Regex::new(&pattern) {
+                if re.is_match(trimmed) {
+                    findings.push(Finding {
+                        rule_id: "module-scope-secret".to_string(),
+                        severity: Severity::High,
+                        path: file.path.clone(),
+                        line: line_num,
+                        end_line: line_num,
+                        snippet: trimmed.to_string(),
+                        evidence: format!(
+                            "Secret '{}' read at module scope — should be lazy-loaded",
+                            var_name
+                        ),
+                        fixable: false,
+                    });
+                }
             }
         }
     }

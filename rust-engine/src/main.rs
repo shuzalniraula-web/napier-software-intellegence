@@ -3,10 +3,15 @@
 //! Runs the code intelligence engine as a gRPC service consumed by the
 //! Go backend.
 
-use nykst_engine::{graph, blast_radius, detection, consequence, self_heal, type_impact};
+use nykst_engine::graph;
+use nykst_engine::type_impact;
 use nykst_engine::{Engine, SourceFile, Language};
 use std::collections::HashMap;
 use std::path::PathBuf;
+
+pub mod nykst_engine_proto {
+    tonic::include_proto!("nykst.engine");
+}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -25,9 +30,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[derive(Default)]
-struct EngineService {
-    engine: Engine,
-}
+struct EngineService;
 
 #[tonic::async_trait]
 impl nykst_engine_proto::nykst_engine_server::NykstEngine for EngineService {
@@ -59,12 +62,15 @@ impl nykst_engine_proto::nykst_engine_server::NykstEngine for EngineService {
             engine.add_file(sf);
         }
 
-        // Build graph from imports
-        for file in engine.files.values() {
-            let edges = graph::parse_imports(&file.content, &file.path);
-            for edge in &edges {
-                engine.add_edge(edge.clone());
-            }
+        // Build graph from imports — collect first to avoid borrowing `engine`
+        // immutably (files.values()) while mutating it (add_edge).
+        let import_edges: Vec<_> = engine
+            .files
+            .values()
+            .flat_map(|file| graph::parse_imports(&file.content, &file.path))
+            .collect();
+        for edge in &import_edges {
+            engine.add_edge(edge.clone());
         }
 
         // Run detection
@@ -79,10 +85,10 @@ impl nykst_engine_proto::nykst_engine_server::NykstEngine for EngineService {
                 dependents: radius.dependents.iter().map(|p| p.to_string_lossy().to_string()).collect(),
                 transitive_dependents: radius.transitive_dependents.iter().map(|p| p.to_string_lossy().to_string()).collect(),
                 level: match radius.level {
-                    blast_radius::BlastLevel::Low => "low".to_string(),
-                    blast_radius::BlastLevel::Moderate => "moderate".to_string(),
-                    blast_radius::BlastLevel::High => "high".to_string(),
-                    blast_radius::BlastLevel::Critical => "critical".to_string(),
+                    nykst_engine::BlastLevel::Low => "low".to_string(),
+                    nykst_engine::BlastLevel::Moderate => "moderate".to_string(),
+                    nykst_engine::BlastLevel::High => "high".to_string(),
+                    nykst_engine::BlastLevel::Critical => "critical".to_string(),
                 },
                 runtime_dependents: radius.runtime_dependents as i32,
             });
@@ -96,11 +102,11 @@ impl nykst_engine_proto::nykst_engine_server::NykstEngine for EngineService {
             .map(|f| nykst_engine_proto::Finding {
                 rule_id: f.rule_id.clone(),
                 severity: match f.severity {
-                    crate::Severity::Info => "info".to_string(),
-                    crate::Severity::Low => "low".to_string(),
-                    crate::Severity::Moderate => "moderate".to_string(),
-                    crate::Severity::High => "high".to_string(),
-                    crate::Severity::Critical => "critical".to_string(),
+                    nykst_engine::Severity::Info => "info".to_string(),
+                    nykst_engine::Severity::Low => "low".to_string(),
+                    nykst_engine::Severity::Moderate => "moderate".to_string(),
+                    nykst_engine::Severity::High => "high".to_string(),
+                    nykst_engine::Severity::Critical => "critical".to_string(),
                 },
                 path: f.path.to_string_lossy().to_string(),
                 line: f.line as i32,

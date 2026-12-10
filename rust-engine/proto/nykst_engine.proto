@@ -73,8 +73,8 @@ message TypeImpactRequest {
 
 message FileChange {
   string path = 1;
-  string before = 2;
-  string after = 3;
+  optional string before = 2;
+  optional string after = 3;
 }
 
 message TypeImpactResponse {

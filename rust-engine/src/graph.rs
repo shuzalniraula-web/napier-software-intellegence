@@ -4,8 +4,9 @@
 //! enabling reachability analysis, cycle detection, and service boundary
 //! identification.
 
-use crate::{ImportEdge, ImportKind, Language, SourceFile};
+use crate::{ImportEdge, ImportKind, Language};
 use std::path::{Path, PathBuf};
+use regex::Regex;
 
 /// Detect the language of a file from its extension.
 pub fn language_of(path: &Path) -> Language {
@@ -32,42 +33,23 @@ pub fn parse_imports(content: &str, path: &Path) -> Vec<ImportEdge> {
         line_num += 1;
         let trimmed = line.trim();
 
-        // TypeScript/JavaScript imports
-        if let Some(captures) = parse_ts_import(trimmed) {
-            edges.push(ImportEdge {
-                from: path.to_path_buf(),
-                to: resolve_import(path, &captures),
-                kind: classify_import(&captures),
-                line: line_num,
-            });
-        }
+        // One edge per line — check parsers in priority order.
+        let parsed = parse_ts_import(trimmed)
+            .map(|spec| (spec, ImportKind::Relative))
+            .or_else(|| parse_py_import(trimmed).map(|spec| (spec, ImportKind::Internal)))
+            .or_else(|| parse_go_import(trimmed).map(|spec| (spec, ImportKind::External)))
+            .or_else(|| parse_rs_import(trimmed).map(|spec| (spec, ImportKind::Internal)));
 
-        // Python imports
-        if let Some(captures) = parse_py_import(trimmed) {
+        if let Some((spec, kind)) = parsed {
+            let kind = if kind == ImportKind::Relative {
+                classify_import(&spec)
+            } else {
+                kind
+            };
             edges.push(ImportEdge {
                 from: path.to_path_buf(),
-                to: resolve_import(path, &captures),
-                kind: ImportKind::Internal,
-                line: line_num,
-            });
-        }
-
-        // Go imports
-        if let Some(captures) = parse_go_import(trimmed) {
-            edges.push(ImportEdge {
-                from: path.to_path_buf(),
-                to: resolve_import(path, &captures),
-                kind: ImportKind::External,
-                line: line_num,
-            });
-        }
-
-        // Rust imports
-        if let Some(captures) = parse_rs_import(trimmed) {
-            edges.push(ImportEdge {
-                from: path.to_path_buf(),
-                to: resolve_import(path, &captures),
-                kind: ImportKind::Internal,
+                to: resolve_import(path, &spec),
+                kind,
                 line: line_num,
             });
         }
@@ -79,12 +61,12 @@ pub fn parse_imports(content: &str, path: &Path) -> Vec<ImportEdge> {
 /// Parse a TypeScript/JavaScript import/require statement.
 fn parse_ts_import(line: &str) -> Option<String> {
     // import ... from "..."
-    let re = regex_lite::regex!(r#"import\s+(?:[\w*,\s{}]+\s+from\s+)["']([^"']+)["']"#);
+    let re = Regex::new(r#"import\s+(?:[\w*,\s{}]+\s+from\s+)["']([^"']+)["']"#).ok()?;
     if let Some(caps) = re.captures(line) {
         return Some(caps.get(1)?.as_str().to_string());
     }
     // require("...")
-    let re = regex_lite::regex!(r#"require\(\s*["']([^"']+)["']\s*\)"#);
+    let re = Regex::new(r#"require\(\s*["']([^"']+)["']\s*\)"#).ok()?;
     if let Some(caps) = re.captures(line) {
         return Some(caps.get(1)?.as_str().to_string());
     }
@@ -94,12 +76,12 @@ fn parse_ts_import(line: &str) -> Option<String> {
 /// Parse a Python import statement.
 fn parse_py_import(line: &str) -> Option<String> {
     // import foo
-    let re = regex_lite::regex!(r#"^\s*import\s+([\w.]+)"#);
+    let re = Regex::new(r#"^\s*import\s+([\w.]+)"#).ok()?;
     if let Some(caps) = re.captures(line) {
         return Some(caps.get(1)?.as_str().to_string());
     }
     // from foo import bar
-    let re = regex_lite::regex!(r#"^\s*from\s+([\w.]+)\s+import"#);
+    let re = Regex::new(r#"^\s*from\s+([\w.]+)\s+import"#).ok()?;
     if let Some(caps) = re.captures(line) {
         return Some(caps.get(1)?.as_str().to_string());
     }
@@ -108,7 +90,7 @@ fn parse_py_import(line: &str) -> Option<String> {
 
 /// Parse a Go import statement.
 fn parse_go_import(line: &str) -> Option<String> {
-    let re = regex_lite::regex!(r#"["']([^"']+)["']"#);
+    let re = Regex::new(r#"["']([^"']+)["']"#).ok()?;
     if let Some(caps) = re.captures(line) {
         let s = caps.get(1)?.as_str();
         if s.contains('.') || s.starts_with('/') {
@@ -120,7 +102,7 @@ fn parse_go_import(line: &str) -> Option<String> {
 
 /// Parse a Rust use statement.
 fn parse_rs_import(line: &str) -> Option<String> {
-    let re = regex_lite::regex!(r#"^\s*use\s+([\w:]+)"#);
+    let re = Regex::new(r#"^\s*use\s+([\w:]+)"#).ok()?;
     if let Some(caps) = re.captures(line) {
         return Some(caps.get(1)?.as_str().to_string());
     }
@@ -164,35 +146,6 @@ pub fn find_cycles(edges: &[ImportEdge]) -> Vec<Vec<PathBuf>> {
     let mut rec_stack: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
     let mut path: Vec<PathBuf> = Vec::new();
 
-    fn dfs(
-        node: &PathBuf,
-        graph: &std::collections::HashMap<PathBuf, Vec<PathBuf>>,
-        visited: &mut std::collections::HashSet<PathBuf>,
-        rec_stack: &mut std::collections::HashSet<PathBuf>,
-        path: &mut Vec<PathBuf>,
-        cycles: &mut Vec<Vec<PathBuf>>,
-    ) {
-        visited.insert(node.clone());
-        rec_stack.insert(node.clone());
-        path.push(node.clone());
-
-        if let Some(neighbors) = graph.get(node) {
-            for neighbor in neighbors {
-                if rec_stack.contains(neighbor) {
-                    // Found a cycle
-                    let cycle_start = path.iter().position(|p| p == neighbor).unwrap_or(0);
-                    let cycle: Vec<PathBuf> = path[cycle_start..].to_vec();
-                    cycles.push(cycle);
-                } else if !visited.contains(neighbor) {
-                    dfs(neighbor, graph, visited, rec_stack, path, cycles);
-                }
-            }
-        }
-
-        path.pop();
-        rec_stack.remove(node);
-    }
-
     for node in graph.keys() {
         if !visited.contains(node) {
             dfs(node, &graph, &mut visited, &mut rec_stack, &mut path, &mut cycles);
@@ -200,6 +153,35 @@ pub fn find_cycles(edges: &[ImportEdge]) -> Vec<Vec<PathBuf>> {
     }
 
     cycles
+}
+
+fn dfs(
+    node: &PathBuf,
+    graph: &std::collections::HashMap<PathBuf, Vec<PathBuf>>,
+    visited: &mut std::collections::HashSet<PathBuf>,
+    rec_stack: &mut std::collections::HashSet<PathBuf>,
+    path: &mut Vec<PathBuf>,
+    cycles: &mut Vec<Vec<PathBuf>>,
+) {
+    visited.insert(node.clone());
+    rec_stack.insert(node.clone());
+    path.push(node.clone());
+
+    if let Some(neighbors) = graph.get(node) {
+        for neighbor in neighbors {
+            if rec_stack.contains(neighbor) {
+                // Found a cycle
+                let cycle_start = path.iter().position(|p| p == neighbor).unwrap_or(0);
+                let cycle: Vec<PathBuf> = path[cycle_start..].to_vec();
+                cycles.push(cycle);
+            } else if !visited.contains(neighbor) {
+                dfs(neighbor, graph, visited, rec_stack, path, cycles);
+            }
+        }
+    }
+
+    path.pop();
+    rec_stack.remove(node);
 }
 
 /// Identify service boundaries based on directory structure and import patterns.

@@ -7,7 +7,7 @@
 //!   - changed parameter types
 //!   - alias specifier changes
 
-use crate::{SourceFile, Severity, Finding};
+use crate::{SourceFile, Finding};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -34,7 +34,7 @@ pub fn compare(
     after_files: &HashMap<PathBuf, SourceFile>,
 ) -> TypeImpactReport {
     let mut signature_changes = Vec::new();
-    let mut introduced_errors = Vec::new();
+    let introduced_errors = Vec::new();
 
     for (path, before_file) in before_files {
         if let Some(after_file) = after_files.get(path) {
@@ -126,7 +126,7 @@ mod tests {
     #[test]
     fn test_export_removal() {
         let mut before = std::collections::HashMap::new();
-        before.insert("src/lib/util.ts".to_string(), crate::SourceFile {
+        before.insert(std::path::PathBuf::from("src/lib/util.ts"), crate::SourceFile {
             path: std::path::PathBuf::from("src/lib/util.ts"),
             language: crate::Language::TypeScript,
             content: "export function formatTotal(cents: number) { return cents / 100; }".to_string(),
@@ -136,7 +136,7 @@ mod tests {
         });
 
         let mut after = std::collections::HashMap::new();
-        after.insert("src/lib/util.ts".to_string(), crate::SourceFile {
+        after.insert(std::path::PathBuf::from("src/lib/util.ts"), crate::SourceFile {
             path: std::path::PathBuf::from("src/lib/util.ts"),
             language: crate::Language::TypeScript,
             content: "export function formatTotal(cents: number, tax: number) { return cents / 100 + tax; }".to_string(),
@@ -154,7 +154,7 @@ mod tests {
     #[test]
     fn test_export_removed() {
         let mut before = std::collections::HashMap::new();
-        before.insert("src/lib/util.ts".to_string(), crate::SourceFile {
+        before.insert(std::path::PathBuf::from("src/lib/util.ts"), crate::SourceFile {
             path: std::path::PathBuf::from("src/lib/util.ts"),
             language: crate::Language::TypeScript,
             content: "export function formatTotal(cents: number) { return cents / 100; }\nexport function helper() { return 1; }".to_string(),
@@ -164,7 +164,7 @@ mod tests {
         });
 
         let mut after = std::collections::HashMap::new();
-        after.insert("src/lib/util.ts".to_string(), crate::SourceFile {
+        after.insert(std::path::PathBuf::from("src/lib/util.ts"), crate::SourceFile {
             path: std::path::PathBuf::from("src/lib/util.ts"),
             language: crate::Language::TypeScript,
             content: "export function formatTotal(cents: number) { return cents / 100; }".to_string(),

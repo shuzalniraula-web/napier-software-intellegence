@@ -29,48 +29,19 @@ impl Engine {
             _ => BlastLevel::Critical,
         };
 
+        let direct_len = direct.len();
+        let transitive_len = transitive_only.len();
+
         BlastRadius {
             changed_file: changed_file.clone(),
             dependents: direct,
             transitive_dependents: transitive_only,
             affected_services: Vec::new(),
             level,
-            runtime_dependents: direct.len() + transitive_only.len(),
+            runtime_dependents: direct_len + transitive_len,
         }
     }
 
-    /// Direct dependents — files that import the changed file.
-    fn direct_dependents(&self, path: &std::path::PathBuf) -> Vec<std::path::PathBuf> {
-        let mut result = Vec::new();
-        if let Some(node) = self.node_map.get(path) {
-            for edge in self.graph.edges_directed(*node, petgraph::graph::Incoming) {
-                let source = self.graph.node_weight(edge.source()).unwrap();
-                result.push(source.clone());
-            }
-        }
-        result
-    }
-
-    /// All transitive dependents — files that import something that imports the changed file.
-    fn dependents_of(&self, path: &std::path::PathBuf) -> Vec<std::path::PathBuf> {
-        let mut visited = std::collections::HashSet::new();
-        let mut result = Vec::new();
-        let mut stack = vec![path.clone()];
-
-        while let Some(current) = stack.pop() {
-            if let Some(node) = self.node_map.get(&current) {
-                for edge in self.graph.edges_directed(*node, petgraph::graph::Incoming) {
-                    let source = self.graph.node_weight(edge.source()).unwrap();
-                    if visited.insert(source.clone()) {
-                        result.push(source.clone());
-                        stack.push(source.clone());
-                    }
-                }
-            }
-        }
-
-        result
-    }
 }
 
 /// Verdict for a proposed change.
