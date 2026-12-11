@@ -26,7 +26,19 @@ import { buildSystemGraph } from "@/lib/system-graph";
 import { teamContextBrief, toTeamSnapshots, type TeamInfo } from "@/lib/team-context";
 import { perspectiveForRole, type TeamPerspectiveId } from "@/lib/team-perspectives";
 import { trackOnce } from "@/lib/analytics";
-import { ChevronDown, CircleAlert, Code2, CheckCircle2, Github, Gauge, Layers3, Upload, X, Database, UsersRound } from "lucide-react";
+import {
+  ChevronDown,
+  CircleAlert,
+  Code2,
+  CheckCircle2,
+  Github,
+  Gauge,
+  Layers3,
+  Upload,
+  X,
+  Database,
+  UsersRound,
+} from "lucide-react";
 import { nodePaths } from "@/lib/node-evidence";
 import { pathMatches, type PartHealth } from "@/lib/part-health";
 import { calibrationForPaths } from "@/lib/calibrated-risk";
@@ -59,6 +71,9 @@ export const Route = createFileRoute("/graph")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    // The opening film (public/opening.mp4) plays while the snapshot loads;
+    // preload it with the page so the first paint is never a blank dot.
+    links: [{ rel: "preload", href: "/opening.mp4", as: "video", fetchPriority: "low" }],
   }),
   component: GraphPage,
 });
@@ -82,6 +97,15 @@ function GraphPage() {
   const [snapshotLoading, setSnapshotLoading] = useState(true);
   // A wait longer than eight seconds is not a load, it is a dead end.
   const [mainLoadingSlow, setMainLoadingSlow] = useState(false);
+  // The opening film never plays for people who asked their OS for less motion.
+  const [reduceMotion, setReduceMotion] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReduceMotion(query.matches);
+    const onChange = (event: MediaQueryListEvent) => setReduceMotion(event.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
   const [beforeYouActOpen, setBeforeYouActOpen] = useState(false);
   const [connectorsOpen, setConnectorsOpen] = useState(false);
   const [connectorMessage, setConnectorMessage] = useState<string | null>(null);
@@ -475,18 +499,49 @@ function GraphPage() {
         : childKindLabel[center.kind];
 
   // Never paint the fallback demo graph while a real repository is loading —
-  // that flash reads as a watermark and destroys trust on first connect.
-  // Never paint the fallback demo graph while a real repository is loading —
-  // that flash reads as a watermark and destroys trust on first connect. A wait
-  // must have an end: after eight seconds the screen says what is happening and
-  // offers the next step instead of spinning forever.
+  // that flash reads as a watermark and destroys trust on first connect. The
+  // wait itself is the opening film: the pill animation (recolored to the
+  // Napier duotone, its baked "LOADING" dissolved into the glow) with
+  // OPENING set live over the glow bar. A wait must have an end: after eight
+  // seconds the screen says what is happening and offers the next step.
   if (!demoMode && snapshotLoading)
     return (
-      <main className="graph-shell bg-background flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
-        {mainLoadingSlow ? null : <span className="bg-primary size-2 rounded-full" />}
-        <p className="text-muted-foreground font-mono text-[11px]">
-          {mainLoadingSlow ? "Still reading your repository…" : "Opening your system…"}
-        </p>
+      <main
+        className="graph-shell flex min-h-screen flex-col items-center justify-center gap-5 px-6 text-center"
+        style={{ backgroundColor: "#06070a" }}
+        role="status"
+        aria-label="Opening Napier"
+      >
+        {/* The glow bar sits at 50.9% / 62.3% of the processed film; the
+            OPENING word is positioned over it in container-query units so
+            it tracks the film at any display size. */}
+        <div className="relative w-[min(80vw,360px)] [container-type:inline-size]">
+          {reduceMotion ? (
+            <img
+              src="/opening-poster.jpg"
+              alt=""
+              className="block w-full rounded-[2rem] shadow-[0_0_90px_rgba(34,211,238,0.28)] ring-1 ring-white/10"
+            />
+          ) : (
+            <video
+              autoPlay
+              muted
+              loop
+              playsInline
+              poster="/opening-poster.jpg"
+              aria-hidden="true"
+              className="block w-full rounded-[2rem] shadow-[0_0_90px_rgba(34,211,238,0.28)] ring-1 ring-white/10"
+            >
+              <source src="/opening.mp4" type="video/mp4" />
+            </video>
+          )}
+          <span
+            aria-hidden="true"
+            className="absolute top-[62.3%] left-[50.9%] -translate-x-1/2 -translate-y-1/2 text-[5.6cqw] font-bold tracking-[0.22em] whitespace-nowrap text-white [text-shadow:0_0_18px_rgba(34,211,238,0.5)]"
+          >
+            OPENING
+          </span>
+        </div>
         {mainLoadingSlow && (
           <p className="text-muted-foreground/70 max-w-sm text-[11px] leading-relaxed">
             A large repository takes a moment, and a connection can still be pending. You can start
@@ -723,9 +778,10 @@ function GraphPage() {
                     path.length === 1 &&
                     snapshot?.payload.analysis && (
                       <p className="text-muted-foreground mt-2 max-w-3xl text-[11px] leading-relaxed">
-                        Source ref {snapshot.payload.analysis.ref.slice(0, 8)} · areas come from actual
-                        route/API files, internal imports, detected services and data resources. This is
-                        a repository code map, not runtime or cross-repository topology.
+                        Source ref {snapshot.payload.analysis.ref.slice(0, 8)} · areas come from
+                        actual route/API files, internal imports, detected services and data
+                        resources. This is a repository code map, not runtime or cross-repository
+                        topology.
                       </p>
                     )}
 
@@ -815,19 +871,25 @@ function GraphPage() {
                     <div className="animate-rise max-h-[30vh] overflow-y-auto">
                       {snapshot?.payload?.analysis ? (
                         <p className="text-muted-foreground mt-2 text-[11px]">
-                          Parsed {snapshot?.payload?.analysis?.stats?.analyzedFiles?.toLocaleString("en-US")}{" "}
+                          Parsed{" "}
+                          {snapshot?.payload?.analysis?.stats?.analyzedFiles?.toLocaleString(
+                            "en-US",
+                          )}{" "}
                           source files with the TypeScript compiler ·{" "}
-                          {snapshot?.payload?.analysis?.stats?.internalEdges?.toLocaleString("en-US")} import
-                          edges · {snapshot?.payload?.analysis?.services?.length ?? 0} external services ·{" "}
-                          {snapshot?.payload?.analysis?.resources?.length ?? 0} data resources
+                          {snapshot?.payload?.analysis?.stats?.internalEdges?.toLocaleString(
+                            "en-US",
+                          )}{" "}
+                          import edges · {snapshot?.payload?.analysis?.services?.length ?? 0}{" "}
+                          external services · {snapshot?.payload?.analysis?.resources?.length ?? 0}{" "}
+                          data resources
                           {snapshot?.payload?.analysis?.stats?.unresolvedImports
                             ? ` · ${snapshot?.payload?.analysis?.stats?.unresolvedImports} unresolved imports`
                             : ""}
                         </p>
                       ) : (
                         <p className="mt-2 text-[11px] text-amber-400">
-                          This snapshot predates the code analysis engine — the map below only reflects
-                          folder names. Re-analyze to get real dependencies and impact.
+                          This snapshot predates the code analysis engine — the map below only
+                          reflects folder names. Re-analyze to get real dependencies and impact.
                         </p>
                       )}
                       <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
@@ -910,8 +972,8 @@ function GraphPage() {
                   Bring your code to Napier
                 </h1>
                 <p className="text-muted-foreground text-center text-sm leading-relaxed max-w-md sm:text-base">
-                  Analyze your codebase, see what connects to what, and get real impact
-                  analysis before you change anything.
+                  Analyze your codebase, see what connects to what, and get real impact analysis
+                  before you change anything.
                 </p>
 
                 <div className="grid w-full gap-3 sm:grid-cols-3 sm:max-w-md sm:mx-auto">
@@ -959,7 +1021,9 @@ function GraphPage() {
           <MentorPanel
             node={inspected}
             role={role}
-            related={inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []}
+            related={
+              inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
+            }
             onOpen={drill}
             activeWorkspaceTab="brief"
             expanded={true}
@@ -985,7 +1049,9 @@ function GraphPage() {
           <MentorPanel
             node={inspected}
             role={role}
-            related={inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []}
+            related={
+              inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
+            }
             onOpen={drill}
             activeWorkspaceTab="ask"
             expanded={true}
@@ -1011,7 +1077,9 @@ function GraphPage() {
           <MentorPanel
             node={inspected}
             role={role}
-            related={inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []}
+            related={
+              inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
+            }
             onOpen={drill}
             activeWorkspaceTab="code"
             expanded={true}
@@ -1066,7 +1134,8 @@ function GraphPage() {
                     : "Co Work"}
             </h2>
             <p className="text-muted-foreground max-w-sm text-sm leading-relaxed">
-              Connect a repository in Overview first. These views run on the evidence your mapped code provides.
+              Connect a repository in Overview first. These views run on the evidence your mapped
+              code provides.
             </p>
             <button
               type="button"
