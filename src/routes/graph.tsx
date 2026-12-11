@@ -844,7 +844,7 @@ function GraphPage() {
                     </div>
                   )}
 
-                  <div className="relative mt-2 min-h-[340px] flex-1 sm:min-h-[440px]">
+                  <div className="relative mt-2 min-h-[340px] w-full flex-1 sm:min-h-[440px]">
                     <GraphCanvas
                       key={`${center.id}-${role.id}`}
                       center={center}
@@ -866,6 +866,38 @@ function GraphPage() {
                     <span>Choose a node or tree item to drill deeper</span>
                   </div>
                 </section>
+
+                {/* Right rail in Overview: the four issue categories
+                    (Open · Blast Risk · Silent Drift · Ready & Blocked)
+                    always visible beside the graph, never a blank area.
+                    Hidden below lg — mobile uses the Issues rail view. */}
+                <MentorPanel
+                  node={inspected}
+                  role={role}
+                  related={
+                    inspected.expandable
+                      ? childrenOf(inspected).filter((n) => canView(role, n))
+                      : []
+                  }
+                  onOpen={drill}
+                  activeWorkspaceTab="brief"
+                  expanded={false}
+                  {...(snapshot ? { repositoryProblems: orderedProblems } : {})}
+                  {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
+                  {...(teamSnapshots.length ? { teamSnapshots } : {})}
+                  {...(teamBrief ? { teamBrief } : {})}
+                  {...(teams[0] ? { teamWorkspaceId: teams[0].workspaceId } : {})}
+                  {...(teams[0]
+                    ? { perspectiveId: perspectiveForRole(teams[0].role) as TeamPerspectiveId }
+                    : {})}
+                  {...(teams[0]?.repositories.length
+                    ? {
+                        teamRepositoryNames: teams[0].repositories.map(
+                          (repo) => repo.repository_full_name,
+                        ),
+                      }
+                    : {})}
+                />
               </>
             ) : (
               <section className="flex flex-col items-center justify-center gap-6 p-8 sm:p-12 max-w-2xl mx-auto">
@@ -930,7 +962,7 @@ function GraphPage() {
             related={inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []}
             onOpen={drill}
             activeWorkspaceTab="brief"
-            expanded={false}
+            expanded={true}
             {...(snapshot ? { repositoryProblems: orderedProblems } : {})}
             {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
             {...(teamSnapshots.length ? { teamSnapshots } : {})}
