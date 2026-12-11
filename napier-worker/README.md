@@ -73,6 +73,9 @@ fly auth login
 fly apps create napier-issues-native        # skip if apps create prompts with the name from fly.toml
 fly secrets set SANDBOX_SHARED_SECRET=$(openssl rand -hex 32)
 fly secrets set GITHUB_TOKEN=<read-only fine-grained PAT: Contents read>
+# Optional, only for the Buildspace coding-agent runner (your keys, your billing):
+fly secrets set ANTHROPIC_API_KEY=<key>     # enables the Claude Code agent
+fly secrets set OPENAI_API_KEY=<key>        # enables the Codex agent (and OpenCode with an OpenAI model)
 fly deploy                                  # uses fly.toml + Dockerfile here
 ```
 

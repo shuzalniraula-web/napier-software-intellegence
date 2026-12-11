@@ -12,14 +12,18 @@
 //! URLs are restricted to `https://github.com/…` without embedded
 //! credentials; the optional `GITHUB_TOKEN` is injected server-side only.
 
-use axum::extract::{DefaultBodyLimit, State};
+pub mod agent;
+
+use axum::extract::{DefaultBodyLimit, Path as AxumPath, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use napier_core::{ClassifyRequest, VerificationProof};
 use napier_orchestrator::sandbox::{self, GateCommand};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tower_http::cors::CorsLayer;
 
@@ -27,17 +31,27 @@ use tower_http::cors::CorsLayer;
 pub struct GatesConfig {
     pub shared_secret: Option<String>,
     pub github_token: Option<String>,
+    pub anthropic_api_key: Option<String>,
+    pub openai_api_key: Option<String>,
 }
 
 impl GatesConfig {
     pub fn from_env() -> Self {
+        let secret = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
         Self {
-            shared_secret: std::env::var("SANDBOX_SHARED_SECRET")
-                .ok()
-                .filter(|v| !v.is_empty()),
-            github_token: std::env::var("GITHUB_TOKEN").ok().filter(|v| !v.is_empty()),
+            shared_secret: secret("SANDBOX_SHARED_SECRET"),
+            github_token: secret("GITHUB_TOKEN"),
+            anthropic_api_key: secret("ANTHROPIC_API_KEY"),
+            openai_api_key: secret("OPENAI_API_KEY"),
         }
     }
+}
+
+/// Shared router state: config plus the in-memory agent job store.
+#[derive(Clone)]
+pub struct ServerState {
+    pub cfg: GatesConfig,
+    pub jobs: agent::AgentJobs,
 }
 
 /// Fail-closed authorization for the gates endpoint.
@@ -174,7 +188,7 @@ pub fn autodetect_commands(repo: &Path) -> (Vec<GateCommand>, Vec<GateCommand>) 
     (setup, gates)
 }
 
-fn validate_clone_url(url: &str) -> Result<(), (StatusCode, String)> {
+pub(crate) fn validate_clone_url(url: &str) -> Result<(), (StatusCode, String)> {
     let ok = url.starts_with("https://github.com/")
         && !url.contains('@')
         && url.chars().all(|c| !c.is_whitespace());
@@ -189,7 +203,7 @@ fn validate_clone_url(url: &str) -> Result<(), (StatusCode, String)> {
     }
 }
 
-fn url_with_token(url: &str, token: Option<&str>) -> String {
+pub(crate) fn url_with_token(url: &str, token: Option<&str>) -> String {
     match token {
         Some(token) if !token.is_empty() => {
             let trimmed = url.trim_end_matches('/');
@@ -208,7 +222,7 @@ fn url_with_token(url: &str, token: Option<&str>) -> String {
     }
 }
 
-fn unique_temp_dir(prefix: &str) -> PathBuf {
+pub(crate) fn unique_temp_dir(prefix: &str) -> PathBuf {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
@@ -216,7 +230,11 @@ fn unique_temp_dir(prefix: &str) -> PathBuf {
     std::env::temp_dir().join(format!("{prefix}-{}-{nanos}", std::process::id()))
 }
 
-async fn run_git(args: &[&str], cwd: Option<&Path>, timeout_secs: u64) -> Result<String, String> {
+pub(crate) async fn run_git(
+    args: &[&str],
+    cwd: Option<&Path>,
+    timeout_secs: u64,
+) -> Result<String, String> {
     let mut command = tokio::process::Command::new("git");
     if let Some(dir) = cwd {
         command.current_dir(dir);
@@ -420,7 +438,23 @@ async fn run_gates_inner(
     })
 }
 
-async fn health_handler(State(cfg): State<GatesConfig>) -> Json<serde_json::Value> {
+fn require_sandbox(
+    cfg: &GatesConfig,
+    headers: &HeaderMap,
+) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+    let provided = headers
+        .get("x-napier-sandbox-key")
+        .and_then(|v| v.to_str().ok());
+    check_sandbox_key(cfg.shared_secret.as_deref(), provided).map_err(|(code, msg)| {
+        (
+            code,
+            Json(serde_json::json!({ "error": msg, "sandboxEnabled": false })),
+        )
+    })
+}
+
+async fn health_handler(State(state): State<ServerState>) -> Json<serde_json::Value> {
+    let cfg = &state.cfg;
     Json(serde_json::json!({
         "ok": true,
         "service": "napier-issues-native",
@@ -428,6 +462,11 @@ async fn health_handler(State(cfg): State<GatesConfig>) -> Json<serde_json::Valu
         "treeSitterSourceScan": cfg!(feature = "tree-sitter"),
         "sandboxExecution": cfg!(feature = "sandbox") && cfg.shared_secret.is_some(),
         "sandboxConfigured": cfg.shared_secret.is_some(),
+        "agents": ["claude", "codex", "opencode"],
+        "agentKeysConfigured": {
+            "anthropic": cfg.anthropic_api_key.is_some(),
+            "openai": cfg.openai_api_key.is_some(),
+        },
     }))
 }
 
@@ -439,23 +478,15 @@ async fn classify_handler(Json(req): Json<ClassifyRequest>) -> Json<serde_json::
 }
 
 async fn gates_handler(
-    State(cfg): State<GatesConfig>,
+    State(state): State<ServerState>,
     headers: HeaderMap,
     req: axum::extract::Request,
 ) -> Result<Json<GatesRunResponse>, (StatusCode, Json<serde_json::Value>)> {
     // Authenticate BEFORE parsing the body: unauthenticated requests must
     // not reach the JSON extractor, let alone execution.
-    let provided = headers
-        .get("x-napier-sandbox-key")
-        .and_then(|v| v.to_str().ok());
-    check_sandbox_key(cfg.shared_secret.as_deref(), provided).map_err(|(code, msg)| {
-        (
-            code,
-            Json(serde_json::json!({ "error": msg, "sandboxEnabled": false })),
-        )
-    })?;
+    require_sandbox(&state.cfg, &headers)?;
     use axum::extract::FromRequest;
-    let Json(payload) = Json::<GatesRunRequest>::from_request(req, &cfg)
+    let Json(payload) = Json::<GatesRunRequest>::from_request(req, &state)
         .await
         .map_err(|e| {
             (
@@ -463,10 +494,56 @@ async fn gates_handler(
                 Json(serde_json::json!({ "error": format!("invalid gates request: {e}") })),
             )
         })?;
-    run_gates(payload, &cfg)
+    run_gates(payload, &state.cfg)
         .await
         .map(Json)
         .map_err(|(code, msg)| (code, Json(serde_json::json!({ "error": msg }))))
+}
+
+async fn agent_start_handler(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    req: axum::extract::Request,
+) -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, Json<serde_json::Value>)> {
+    require_sandbox(&state.cfg, &headers)?;
+    use axum::extract::FromRequest;
+    let Json(payload) = Json::<agent::AgentRunRequest>::from_request(req, &state)
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": format!("invalid agent request: {e}") })),
+            )
+        })?;
+    if agent::AgentKind::parse(&payload.agent).is_none() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "agent must be one of: claude, codex, opencode" })),
+        ));
+    }
+    let run_id = agent::start_agent_job(payload, state.cfg.clone(), state.jobs.clone());
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(serde_json::json!({ "runId": run_id, "status": "running" })),
+    ))
+}
+
+async fn agent_status_handler(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    AxumPath(run_id): AxumPath<String>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    require_sandbox(&state.cfg, &headers)?;
+    let job = state.jobs.lock().expect("jobs lock").get(&run_id).cloned();
+    match job {
+        Some(job) => Ok(Json(serde_json::to_value(&job).unwrap_or_else(
+            |e| serde_json::json!({ "error": format!("serialization failed: {e}") }),
+        ))),
+        None => Err((
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "unknown runId" })),
+        )),
+    }
 }
 
 pub fn router(cfg: GatesConfig) -> Router {
@@ -474,7 +551,12 @@ pub fn router(cfg: GatesConfig) -> Router {
         .route("/health", get(health_handler))
         .route("/classify", post(classify_handler))
         .route("/gates/run", post(gates_handler))
-        .with_state(cfg)
+        .route("/agent/run", post(agent_start_handler))
+        .route("/agent/status/{run_id}", get(agent_status_handler))
+        .with_state(ServerState {
+            cfg,
+            jobs: Arc::new(Mutex::new(HashMap::new())),
+        })
         .layer(CorsLayer::permissive())
         .layer(DefaultBodyLimit::max(8 * 1024 * 1024))
 }
@@ -562,6 +644,8 @@ mod tests {
         let app = router(GatesConfig {
             shared_secret: None,
             github_token: None,
+            anthropic_api_key: None,
+            openai_api_key: None,
         });
         let health = app
             .clone()
@@ -603,6 +687,8 @@ mod tests {
         let app = router(GatesConfig {
             shared_secret: None,
             github_token: None,
+            anthropic_api_key: None,
+            openai_api_key: None,
         });
         let body = serde_json::json!({
             "repository": "example/repo",
@@ -621,5 +707,45 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(res.status(), StatusCode::SERVICE_UNAVAILABLE);
+    }
+
+    #[tokio::test]
+    async fn agent_routes_fail_closed_without_secret() {
+        let app = router(GatesConfig {
+            shared_secret: None,
+            github_token: None,
+            anthropic_api_key: None,
+            openai_api_key: None,
+        });
+        let body = serde_json::json!({
+            "repository": "example/repo",
+            "cloneUrl": "https://github.com/example/repo",
+            "agent": "claude",
+            "prompt": "fix it"
+        });
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/agent/run")
+                    .header("content-type", "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::SERVICE_UNAVAILABLE);
+
+        let status = app
+            .oneshot(
+                Request::builder()
+                    .uri("/agent/status/run-unknown")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(status.status(), StatusCode::SERVICE_UNAVAILABLE);
     }
 }

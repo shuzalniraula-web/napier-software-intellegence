@@ -15,9 +15,11 @@ import { nodePaths } from "@/lib/node-evidence";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 
 /** Deployed Rust issue worker. Override at build time for other stages. */
-export const ISSUES_WORKER_URL: string = (
-  (import.meta.env?.["VITE_NAPIER_ISSUES_WORKER_URL"] as string | undefined) ?? ""
-).replace(/\/$/, "") || "https://napier-issues.shuzalniraula.workers.dev";
+export const ISSUES_WORKER_URL: string =
+  ((import.meta.env?.["VITE_NAPIER_ISSUES_WORKER_URL"] as string | undefined) ?? "").replace(
+    /\/$/,
+    "",
+  ) || "https://napier-issues.shuzalniraula.workers.dev";
 
 export type IssueTabId = "open" | "blast" | "drift" | "ready";
 
@@ -201,12 +203,19 @@ export function classifySeedPaths(input: {
   return [...new Set(candidates)].filter((path) => have.has(path)).slice(0, 20);
 }
 
+export type CandidateForClassify = {
+  issueId: string;
+  verifiedPatchDiff: string;
+  verificationProof: VerificationProof;
+};
+
 export function buildClassifyRequest(input: {
   repository: string;
   snapshot: RepositorySnapshot;
   node: GraphNode;
   openIssues: OpenIssueForClassify[];
   sources?: SourceForClassify[];
+  candidates?: CandidateForClassify[];
 }): Record<string, unknown> | null {
   const analysis = input.snapshot.analysis;
   if (!analysis?.files?.length) return null;
@@ -237,7 +246,12 @@ export function buildClassifyRequest(input: {
     const file = byPath.get(path)!;
     const symbols = file.exports.length
       ? file.exports.slice(0, 5)
-      : [path.split("/").pop()?.replace(/\.[^.]+$/, "") || path];
+      : [
+          path
+            .split("/")
+            .pop()
+            ?.replace(/\.[^.]+$/, "") || path,
+        ];
     return symbols.map((symbol) => ({
       file: path,
       symbol,
@@ -261,7 +275,7 @@ export function buildClassifyRequest(input: {
     baselineFanout: [],
     sources: input.sources ?? [],
     openIssues: input.openIssues,
-    candidates: [],
+    candidates: input.candidates ?? [],
   };
 }
 

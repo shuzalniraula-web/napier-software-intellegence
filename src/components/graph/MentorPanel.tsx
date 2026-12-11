@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
+  Bot,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   CircleAlert,
   ExternalLink,
+  Loader2,
 } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion, type Variants } from "motion/react";
 import { SPRING_BOUNCY, SPRING_SHEET, SPRING_TACTILE } from "@/lib/motion";
@@ -25,6 +27,7 @@ import {
   classifySeedPaths,
   ISSUE_TABS,
   ISSUES_WORKER_URL,
+  type CandidateForClassify,
   type ClassifyResponse,
   type IssueTabId,
   type SourceForClassify,
@@ -1062,6 +1065,281 @@ function ReadyBlockedList({ data }: { data: ClassifyResponse }) {
   );
 }
 
+/* ---------------- coding-agent runner (Buildspace) ---------------- */
+
+type AgentRunWire = {
+  agent: string;
+  issueId?: string;
+  appliedPatch: boolean;
+  patchDiff: string;
+  outputTail: string;
+  proof: VerificationProof;
+  gates: Array<{ label: string; passed: boolean; outputTail: string }>;
+  blastClear?: boolean;
+  driftClear?: boolean;
+};
+
+/**
+ * Runs an external coding agent (Claude Code / Codex / OpenCode) inside
+ * Napier's native sandbox server against a disposable clone, with this
+ * issue's evidence and blast context in the prompt. The returned diff is
+ * handed to the orchestrator as a candidate — it becomes Ready only if
+ * Napier's four gates actually pass. Nothing here runs in the browser.
+ */
+function AgentRunnerCard({
+  repositoryFullName,
+  issues,
+  blastSummary,
+  onCandidate,
+}: {
+  repositoryFullName: string;
+  issues: Array<{ id: string; title: string; file?: string; evidence: string }>;
+  blastSummary: string;
+  onCandidate: (candidate: CandidateForClassify) => void;
+}) {
+  const [agent, setAgent] = useState<"claude" | "codex" | "opencode">("claude");
+  const [issueId, setIssueId] = useState(issues[0]?.id ?? "");
+  const [prompt, setPrompt] = useState("");
+  const [running, setRunning] = useState(false);
+  const [statusText, setStatusText] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<AgentRunWire | null>(null);
+  const pollRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (pollRef.current) window.clearTimeout(pollRef.current);
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!issues.some((i) => i.id === issueId)) setIssueId(issues[0]?.id ?? "");
+  }, [issues, issueId]);
+
+  const selected = issues.find((i) => i.id === issueId);
+  const effectivePrompt =
+    prompt.trim() || (selected ? `Fix: ${selected.title}` : "Improve the selected code");
+
+  const run = async () => {
+    if (!repositoryFullName || running) return;
+    setRunning(true);
+    setError(null);
+    setResult(null);
+    setStatusText("Starting agent in the Napier sandbox…");
+    try {
+      const res = await fetch("/api/issues/agent", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          repository: repositoryFullName,
+          cloneUrl: `https://github.com/${repositoryFullName}`,
+          agent,
+          ...(issueId ? { issueId } : {}),
+          prompt: effectivePrompt,
+          context: {
+            title: selected?.title ?? "",
+            evidence: selected?.evidence ?? "",
+            files: selected?.file ? [selected.file] : [],
+            blastSummary,
+          },
+        }),
+      });
+      const started = (await res.json().catch(() => null)) as {
+        runId?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !started?.runId)
+        throw new Error(started?.error ?? `Agent start failed (HTTP ${res.status})`);
+      const runId = started.runId;
+      let polls = 0;
+      const poll = async (): Promise<void> => {
+        polls += 1;
+        if (polls > 300) {
+          setRunning(false);
+          setStatusText(null);
+          setError("Agent run timed out waiting (over 15 minutes).");
+          return;
+        }
+        try {
+          const sres = await fetch(`/api/issues/agent?runId=${encodeURIComponent(runId)}`);
+          const job = (await sres.json().catch(() => null)) as {
+            status?: string;
+            result?: AgentRunWire;
+            error?: string;
+          } | null;
+          if (!sres.ok) throw new Error(job?.error ?? `Status check failed (HTTP ${sres.status})`);
+          if (job?.status === "done" && job.result) {
+            setResult(job.result);
+            setRunning(false);
+            setStatusText(null);
+            if (job.result.appliedPatch && job.result.patchDiff) {
+              onCandidate({
+                issueId: job.result.issueId ?? issueId,
+                verifiedPatchDiff: job.result.patchDiff,
+                verificationProof: job.result.proof,
+              });
+            }
+            return;
+          }
+          if (job?.status === "failed")
+            throw new Error(job.error ?? "Agent run failed on the sandbox server.");
+          setStatusText(`Agent is working in the sandbox… (${polls * 3}s)`);
+          pollRef.current = window.setTimeout(() => {
+            void poll();
+          }, 3000);
+        } catch (cause) {
+          setRunning(false);
+          setStatusText(null);
+          setError(cause instanceof Error ? cause.message : "Agent run failed.");
+        }
+      };
+      pollRef.current = window.setTimeout(() => {
+        void poll();
+      }, 1500);
+    } catch (cause) {
+      setRunning(false);
+      setStatusText(null);
+      setError(cause instanceof Error ? cause.message : "Agent run failed to start.");
+    }
+  };
+
+  return (
+    <motion.div
+      variants={cardIn}
+      initial="hidden"
+      animate="show"
+      className="border-border bg-surface space-y-2.5 rounded-xl border px-4 py-3"
+    >
+      <div className="flex items-center gap-2">
+        <Bot className="text-primary size-4 shrink-0" />
+        <h3 className="text-[13px] font-semibold">Coding agent · Claude Code / Codex / OpenCode</h3>
+      </div>
+      <p className="text-muted-foreground text-[11px] leading-relaxed">
+        The agent runs in Napier&apos;s sandbox clone with this issue&apos;s evidence and blast
+        context — not in your browser. Its diff becomes Ready only after Napier&apos;s four gates
+        pass; the agent gets no shortcut.
+      </p>
+      {!repositoryFullName ? (
+        <p className="text-muted-foreground text-[11px]">
+          Connect a GitHub repository to run an agent against its code.
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <select
+              value={agent}
+              onChange={(e) => setAgent(e.target.value as "claude" | "codex" | "opencode")}
+              aria-label="Coding agent"
+              className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+            >
+              <option value="claude">Claude Code</option>
+              <option value="codex">Codex</option>
+              <option value="opencode">OpenCode</option>
+            </select>
+            {issues.length > 0 && (
+              <select
+                value={issueId}
+                onChange={(e) => setIssueId(e.target.value)}
+                aria-label="Issue for the agent to fix"
+                className="border-border bg-surface-2 min-w-0 flex-1 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+              >
+                {issues.map((issue) => (
+                  <option key={issue.id} value={issue.id}>
+                    {issue.title}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          <textarea
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            rows={2}
+            placeholder={selected ? `Fix: ${selected.title}` : "What should the agent do?"}
+            aria-label="Agent instructions"
+            className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+          />
+          <motion.button
+            type="button"
+            data-motion-tactile=""
+            whileTap={{ scale: 0.97 }}
+            transition={SPRING_TACTILE}
+            onClick={() => void run()}
+            disabled={running}
+            className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60"
+          >
+            {running ? <Loader2 className="size-3.5 animate-spin" /> : <Bot className="size-3.5" />}
+            {running
+              ? "Agent running…"
+              : `Run ${agent === "claude" ? "Claude Code" : agent === "codex" ? "Codex" : "OpenCode"}`}
+          </motion.button>
+          {statusText && (
+            <p role="status" className="text-muted-foreground text-[11px]">
+              {statusText}
+            </p>
+          )}
+          {error && (
+            <div
+              role="alert"
+              className="border-rose-400/30 bg-rose-400/5 rounded-lg border px-3 py-2 text-[11px] leading-relaxed text-rose-300"
+            >
+              {error}
+            </div>
+          )}
+          {result && (
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-medium">
+                {result.appliedPatch
+                  ? "Agent produced a change — sent to the orchestrator as a candidate."
+                  : "Agent finished without changing any files."}
+              </p>
+              {result.gates.length > 0 && (
+                <ul className="space-y-0.5">
+                  {result.gates.map((gate) => (
+                    <li key={gate.label} className="flex items-center gap-1.5 text-[10px]">
+                      {gate.passed ? (
+                        <CheckCircle2 className="size-3 shrink-0 text-emerald-500" />
+                      ) : (
+                        <CircleAlert className="size-3 shrink-0 text-rose-400" />
+                      )}
+                      <span className={gate.passed ? "" : "text-muted-foreground"}>
+                        {gate.label}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {result.patchDiff && (
+                <details>
+                  <summary className="text-primary cursor-pointer text-[10px] hover:underline">
+                    Agent diff ({result.patchDiff.split("\n").length} lines)
+                  </summary>
+                  <pre className="bg-background/60 mt-1 max-h-56 overflow-auto rounded border border-border p-2 font-mono text-[9px] leading-relaxed">
+                    {result.patchDiff}
+                  </pre>
+                </details>
+              )}
+              {result.outputTail && (
+                <details>
+                  <summary className="text-muted-foreground cursor-pointer text-[10px] hover:underline">
+                    Agent output (tail)
+                  </summary>
+                  <pre className="bg-background/60 text-muted-foreground mt-1 max-h-40 overflow-auto rounded border border-border p-2 font-mono text-[9px] leading-relaxed">
+                    {result.outputTail}
+                  </pre>
+                </details>
+              )}
+              <p className="text-muted-foreground text-[10px]">
+                Open the Issues tab → Ready &amp; Blocked to see the orchestrator verdict.
+              </p>
+            </div>
+          )}
+        </>
+      )}
+    </motion.div>
+  );
+}
+
 export function MentorPanel({
   node,
   role,
@@ -1228,6 +1506,9 @@ export function MentorPanel({
     | { status: "done"; data: ClassifyResponse }
   >({ status: "idle" });
   const [sourcesNote, setSourcesNote] = useState<string | null>(null);
+  // A verified agent diff from Buildspace, fed to the orchestrator as a
+  // candidate on the next classify — Ready only if all four gates pass.
+  const [agentCandidate, setAgentCandidate] = useState<CandidateForClassify | null>(null);
 
   useEffect(() => {
     if (visibleTab !== "brief" || !repositorySnapshot) return;
@@ -1295,6 +1576,7 @@ export function MentorPanel({
         node,
         openIssues: openForClassify,
         sources,
+        candidates: agentCandidate ? [agentCandidate] : [],
       });
       if (!request) return;
       try {
@@ -1311,7 +1593,7 @@ export function MentorPanel({
     return () => controller.abort();
     // panelIssues identity is the data version; node/snapshot scope the call.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visibleTab, repositorySnapshot, node, panelIssues]);
+  }, [visibleTab, repositorySnapshot, node, panelIssues, agentCandidate]);
 
   const trackers = useMemo(
     () => trackersFor(voice, node, related, issues, resolvedIds, repositorySnapshot),
@@ -1765,12 +2047,25 @@ export function MentorPanel({
 
         {visibleTab === "code" &&
           (canCode ? (
-            <VirtualCodeLab
-              node={node}
-              {...(repositorySnapshot ? { snapshot: repositorySnapshot } : {})}
-              {...(teamSnapshots?.length ? { teamSnapshots } : {})}
-              {...(teamBrief ? { teamBrief } : {})}
-            />
+            <>
+              <AgentRunnerCard
+                repositoryFullName={deepRepository}
+                issues={panelIssues.map((issue) => ({
+                  id: issue.id,
+                  title: issue.title,
+                  ...(issue.likelyFiles?.[0] ? { file: issue.likelyFiles[0] } : {}),
+                  evidence: issue.evidence,
+                }))}
+                blastSummary={`${node.blast.level} blast · ${node.blast.services} service(s) · ${node.blast.files} file(s) · ${node.blast.teams} team(s)`}
+                onCandidate={setAgentCandidate}
+              />
+              <VirtualCodeLab
+                node={node}
+                {...(repositorySnapshot ? { snapshot: repositorySnapshot } : {})}
+                {...(teamSnapshots?.length ? { teamSnapshots } : {})}
+                {...(teamBrief ? { teamBrief } : {})}
+              />
+            </>
           ) : (
             <p className="text-muted-foreground rounded-xl border border-border bg-surface p-4 text-sm">
               Virtual Coding is available to engineering roles.

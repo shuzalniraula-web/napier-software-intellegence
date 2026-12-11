@@ -19,6 +19,7 @@ FROM debian:bookworm-slim
 # need them record a failed gate with the spawn error as evidence.)
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates git nodejs npm \
+ && npm install -g @anthropic-ai/claude-code @openai/codex opencode-ai \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /usr/local/bin/napier-issues-serve /usr/local/bin/napier-issues-serve
 ENV PORT=8080
