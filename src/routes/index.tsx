@@ -485,22 +485,24 @@ function Landing() {
   return <LandingContent />;
 }
 
-/** Napier entrance animation — modelled on the reference reveal.
+/** Napier entrance animation — the reference reveal in Napier's native palette.
  *
- * Beats (6s total, same pace as the reference):
- * 0.0 — Dark forest ground holds.
- * 0.4 — Four golden ovals orbit the centre, wobbling on different axes.
- * 2.6 — They spiral inward and collapse into one bright golden point.
+ * Beats (7s total, so the name lands and holds long enough to be remembered):
+ * 0.4 — Four cyan ovals orbit the centre, wobbling on different axes.
+ * 2.6 — They spiral inward and collapse into one bright cyan point.
  * 3.0 — A green ring blooms out of the point and spins.
- * 3.5 — The Napier N mark rises out of the ring in gold.
- * 4.4 — "Napier" stamps in letter by letter with a hard 3D shadow.
- * 5.4 — Lockup lifts and fades into the dashboard. Never a cut.
+ * 3.4 — The Napier N mark rises out of the ring in cyan.
+ * 4.2 — "Napier" stamps in letter by letter with a hard 3D shadow.
+ * 5.0 — "SOFTWARE INTELLIGENCE" subline fades in under the name.
+ * 6.2 — Lockup lifts and fades into the dashboard. Never a cut.
  */
-const INTRO_MS = 6000;
+const INTRO_MS = 7000;
 
-/** The reference ground: dark forest green (RGB 24, 41, 17). */
-const INTRO_GROUND = "#182911";
-const GOLD = "#FFD124";
+/** Napier's native colours from the design system (styles.css). */
+const INTRO_GROUND = "#06070a"; // --background
+const PRIMARY = "#22d3ee"; // --primary
+const GLOW = "#67e8f9"; // --primary-glow
+const POSITIVE = "#22c55e"; // --positive
 
 /** Build one orbiting oval's keyframes: spirals inward as it spins. */
 function orbitKeys(phase: number, radius: number) {
@@ -544,9 +546,29 @@ const stampParent = {
   show: { transition: { staggerChildren: 0.09, delayChildren: 4.4 } },
 };
 
+// The lockup stays at full opacity while every beat plays, then lifts away at
+// the very end. Keyframes keep the name visible long enough to be remembered.
 const liftVariant: Variants = {
   hidden: { y: 0, opacity: 1 },
-  show: { y: -16, opacity: 0, transition: { duration: 0.9, ease: [0.25, 1, 0.3, 1] } },
+  show: {
+    y: [0, 0, -16],
+    opacity: [1, 1, 0],
+    transition: {
+      duration: INTRO_MS / 1000,
+      times: [0, 0.88, 1],
+      ease: [0.25, 1, 0.3, 1],
+    },
+  },
+};
+
+const sublineVariant: Variants = {
+  hidden: { opacity: 0, y: 10, filter: "blur(6px)" },
+  show: {
+    opacity: 1,
+    y: 0,
+    filter: "blur(0px)",
+    transition: { duration: 0.6, delay: 5.0, ease: [0.25, 1, 0.3, 1] },
+  },
 };
 
 const IntroAnimation = () => {
@@ -555,7 +577,7 @@ const IntroAnimation = () => {
       className="napier-landing relative flex min-h-screen items-center justify-center overflow-hidden"
       style={{ backgroundColor: INTRO_GROUND }}
     >
-      {/* Golden particles layer — centred, independent of the lockup. */}
+      {/* Cyan particles layer — centred, independent of the lockup. */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 flex items-center justify-center"
@@ -565,8 +587,8 @@ const IntroAnimation = () => {
             key={i}
             className="absolute size-[46px] rounded-[50%] sm:size-[56px]"
             style={{
-              background: "linear-gradient(145deg, #FFF0A8 0%, #FFD124 45%, #F5A300 100%)",
-              boxShadow: "0 0 26px rgba(255, 209, 36, 0.35)",
+              background: `linear-gradient(145deg, ${GLOW} 0%, ${PRIMARY} 50%, #0891b2 100%)`,
+              boxShadow: `0 0 26px ${PRIMARY}59`,
             }}
             initial={{ x: p.xs[0]!, y: p.ys[0]!, opacity: 0, scale: 0.5, rotate: 0 }}
             animate={{
@@ -580,19 +602,19 @@ const IntroAnimation = () => {
           />
         ))}
 
-        {/* The convergence point — one bright golden spark. */}
+        {/* The convergence point — one bright cyan spark. */}
         <motion.div
           className="absolute size-[10px] rounded-full"
-          style={{ background: GOLD, boxShadow: `0 0 34px 12px rgba(255, 209, 36, 0.65)` }}
+          style={{ background: GLOW, boxShadow: `0 0 34px 12px ${PRIMARY}a6` }}
           initial={{ scale: 0, opacity: 0 }}
           animate={{ scale: [0, 1.7, 1], opacity: [0, 1, 1] }}
           transition={{ duration: 0.55, delay: 2.75, ease: [0.25, 1, 0.3, 1] }}
         />
 
-        {/* The green ring blooms out of the point and spins. */}
+        {/* The positive-green ring blooms out of the point and spins. */}
         <motion.div
-          className="absolute h-[30px] w-[230px] rounded-[50%] border-2 border-[#8BC34A]"
-          style={{ boxShadow: "0 0 22px rgba(139, 195, 74, 0.35)" }}
+          className="absolute h-[30px] w-[230px] rounded-[50%] border-2"
+          style={{ borderColor: POSITIVE, boxShadow: `0 0 22px ${POSITIVE}59` }}
           initial={{ scaleX: 0, scaleY: 0.3, opacity: 0, rotate: -14 }}
           animate={{
             scaleX: [0, 1.05, 1],
@@ -604,7 +626,7 @@ const IntroAnimation = () => {
         />
       </div>
 
-      {/* The lockup — gold N mark + stamped wordmark, rises out of the ring. */}
+      {/* The lockup — cyan N mark + stamped wordmark, rises out of the ring. */}
       <motion.div
         variants={liftVariant}
         initial="hidden"
@@ -614,7 +636,7 @@ const IntroAnimation = () => {
         <motion.div
           className="size-[124px] sm:size-[150px]"
           style={{
-            background: "linear-gradient(160deg, #FFF6B0 0%, #FFD124 48%, #F2A000 100%)",
+            background: `linear-gradient(160deg, ${GLOW} 0%, ${PRIMARY} 48%, #0891b2 100%)`,
             WebkitMaskImage: "url(/nykst-mark.png)",
             maskImage: "url(/nykst-mark.png)",
             WebkitMaskSize: "contain",
@@ -623,8 +645,7 @@ const IntroAnimation = () => {
             maskRepeat: "no-repeat",
             WebkitMaskPosition: "center",
             maskPosition: "center",
-            filter:
-              "drop-shadow(0 5px 0 rgba(92, 58, 0, 0.75)) drop-shadow(0 0 32px rgba(255, 209, 36, 0.45))",
+            filter: `drop-shadow(0 5px 0 ${PRIMARY}2e) drop-shadow(0 0 32px ${PRIMARY}73)`,
           }}
           initial={{ scale: 0.2, opacity: 0, y: 26 }}
           animate={{ scale: [0.2, 1.08, 1], opacity: [0, 1, 1], y: [26, -8, 0] }}
@@ -639,13 +660,13 @@ const IntroAnimation = () => {
         >
           {"Napier".split("").map((letter, index) => (
             <motion.span key={`${letter}-${index}`} variants={stampLetter} className="relative inline-block">
-              <span className="absolute inset-0 translate-y-[6px] text-[#6b4600]" aria-hidden="true">
+              <span className="absolute inset-0 translate-y-[6px] text-[#04222b]" aria-hidden="true">
                 {letter}
               </span>
               <span
                 className="relative bg-clip-text text-transparent"
                 style={{
-                  backgroundImage: "linear-gradient(180deg, #FFF6B0 0%, #FFD124 55%, #F2A000 100%)",
+                  backgroundImage: `linear-gradient(180deg, ${GLOW} 0%, ${PRIMARY} 55%, #0891b2 100%)`,
                 }}
               >
                 {letter}
@@ -653,6 +674,17 @@ const IntroAnimation = () => {
             </motion.span>
           ))}
         </motion.div>
+
+        {/* The company line — fades in last so the name is what stays in memory. */}
+        <motion.span
+          variants={sublineVariant}
+          initial="hidden"
+          animate="show"
+          className="mt-4 font-mono text-[10px] font-medium tracking-[0.42em] uppercase sm:text-xs"
+          style={{ color: GLOW }}
+        >
+          Software Intelligence
+        </motion.span>
       </motion.div>
     </main>
   );
