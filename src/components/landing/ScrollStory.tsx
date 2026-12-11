@@ -66,7 +66,7 @@ export function ScrollStory() {
   return (
     <>
       {/* Scroll one: what the system gives a team. */}
-      <section className="scroll-story-section relative mx-auto max-w-6xl px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-32">
+      <section className="scroll-story-section relative w-full px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-32 lg:px-10">
         <motion.div
           aria-hidden="true"
           style={{ y: washY }}
@@ -80,7 +80,7 @@ export function ScrollStory() {
           initial="hidden"
           whileInView="visible"
           viewport={viewport}
-          className="max-w-3xl"
+          className="mx-auto max-w-3xl"
         >
           <p className="font-mono text-[10px] font-semibold tracking-[0.24em] text-cyan-300/80 uppercase">
             One system
@@ -128,7 +128,7 @@ export function ScrollStory() {
       </section>
 
       {/* Scroll two: Nykst inside the tools people already use. */}
-      <section className="scroll-story-section relative mx-auto max-w-6xl px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-32">
+      <section className="scroll-story-section relative w-full px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-32 lg:px-10">
         <motion.div
           aria-hidden="true"
           style={{ y: washY }}
@@ -142,7 +142,7 @@ export function ScrollStory() {
           initial="hidden"
           whileInView="visible"
           viewport={viewport}
-          className="max-w-3xl"
+          className="mx-auto max-w-3xl"
         >
           <p className="font-mono text-[10px] font-semibold tracking-[0.24em] text-cyan-300/80 uppercase">
             In your tools
@@ -191,7 +191,7 @@ export function ScrollStory() {
               animate="visible"
               exit="exit"
               style={{ originY: 0 }}
-              className="mt-6 max-w-2xl"
+              className="mx-auto mt-6 max-w-2xl"
             >
               <p className="text-muted-foreground mb-3 text-[13px] leading-relaxed">
                 {guide.summary}

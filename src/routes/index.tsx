@@ -262,41 +262,44 @@ const LandingContent = () => {
       {/* No aurora blobs, no grid overlay, no hero gradient: three coloured
           circles and a texture read as noise on a white ground, and they pull
           the eye off the type. The one tint lives on the hero section. */}
-      <header className="premium-header relative mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-6">
-        <div className="flex flex-col leading-none">
-          <span className="font-display text-[19px] font-semibold tracking-[-0.03em] text-foreground">
-            Napier
-          </span>
-          <span className="mt-1 font-mono text-[8px] tracking-[0.34em] text-white/40 uppercase">
-            Software Intelligence
-          </span>
+      <header className="premium-header relative w-full">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-6 lg:px-10">
+          <div className="flex flex-col leading-none">
+            <span className="font-display text-[19px] font-semibold tracking-[-0.03em] text-foreground">
+              Napier
+            </span>
+            <span className="mt-1 font-mono text-[8px] tracking-[0.34em] text-white/40 uppercase">
+              Software Intelligence
+            </span>
+          </div>
+          <nav className="flex w-full items-center gap-2 overflow-x-auto pb-0.5 text-xs sm:w-auto sm:gap-4 sm:text-sm">
+            <Link
+              to="/membership"
+              className="text-muted-foreground hover:text-foreground shrink-0 whitespace-nowrap rounded-lg px-2 py-2 font-medium transition-colors"
+            >
+              Membership
+            </Link>
+            <ApiSettingsButton />
+            <Link
+              to="/mcp"
+              className="text-muted-foreground hover:text-foreground shrink-0 whitespace-nowrap rounded-lg px-2 py-2 font-medium transition-colors"
+            >
+              AI agents (MCP)
+            </Link>
+            <button
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open information menu"
+              className="border-border bg-surface hover:bg-surface-2 shrink-0 rounded-lg border p-2.5 transition-colors"
+            >
+              <Menu className="size-4" />
+            </button>
+          </nav>
         </div>
-        <nav className="flex w-full items-center gap-2 overflow-x-auto pb-0.5 text-xs sm:w-auto sm:gap-4 sm:text-sm">
-          <Link
-            to="/membership"
-            className="text-muted-foreground hover:text-foreground shrink-0 whitespace-nowrap rounded-lg px-2 py-2 font-medium transition-colors"
-          >
-            Membership
-          </Link>
-          <ApiSettingsButton />
-          <Link
-            to="/mcp"
-            className="text-muted-foreground hover:text-foreground shrink-0 whitespace-nowrap rounded-lg px-2 py-2 font-medium transition-colors"
-          >
-            AI agents (MCP)
-          </Link>
-          <button
-            onClick={() => setMenuOpen(true)}
-            aria-label="Open information menu"
-            className="border-border bg-surface hover:bg-surface-2 shrink-0 rounded-lg border p-2.5 transition-colors"
-          >
-            <Menu className="size-4" />
-          </button>
-        </nav>
       </header>
 
-      <section className="napier-landing-hero relative mx-auto max-w-6xl px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-28">
+      <section className="napier-landing-hero relative w-full">
         <div className="napier-ambient-drift" aria-hidden="true" />
+        <div className="mx-auto max-w-7xl px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-28 lg:px-10">
         <div className="grid items-center gap-10 md:grid-cols-[1.05fr_0.95fr] lg:gap-16">
           <motion.div
             variants={cascadeParent}
@@ -384,6 +387,7 @@ const LandingContent = () => {
               </span>
             </span>
           </div>
+        </div>
         </div>
       </section>
 

@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { motion, AnimatePresence } from "motion/react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { motion } from "motion/react";
 import { useEffect, useState } from "react";
-import { Crown, Rocket, ShieldCheck, Sparkles, Target, Zap } from "lucide-react";
+import { ArrowLeft, Crown, Rocket, ShieldCheck, Sparkles, Target, X, Zap } from "lucide-react";
 import { PaymentReceipt } from "@/components/graph/PaymentReceipt";
 
 export const Route = createFileRoute("/membership")({
@@ -48,6 +48,24 @@ export const Route = createFileRoute("/membership")({
         </div>
 
         <div className="relative mx-auto max-w-7xl">
+          {/* Always-visible way out: a back link and an X close button. */}
+          <div className="flex items-center justify-between gap-3">
+            <Link
+              to="/"
+              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium transition-colors"
+            >
+              <ArrowLeft className="size-4" /> Back to Napier
+            </Link>
+            <Link
+              to="/"
+              aria-label="Close membership page"
+              title="Close"
+              className="border-border bg-surface/60 hover:bg-surface-2 text-muted-foreground hover:text-foreground rounded-full border p-2.5 transition-colors"
+            >
+              <X className="size-4" />
+            </Link>
+          </div>
+
           <header className="text-center mb-16">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
