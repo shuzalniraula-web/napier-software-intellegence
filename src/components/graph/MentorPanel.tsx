@@ -8,7 +8,8 @@ import {
   CircleAlert,
   ExternalLink,
 } from "lucide-react";
-import { motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, type Variants } from "motion/react";
+import { SPRING_BOUNCY, SPRING_SHEET, SPRING_TACTILE } from "@/lib/motion";
 import { childKindLabel, childrenOf, kindLabel, type GraphNode } from "@/lib/graph-data";
 import type { RoleDef } from "@/lib/access";
 import { knownRemedy, useRemediation, type IssueLike } from "@/lib/remediation";
@@ -70,7 +71,13 @@ const BUSINESS_MEANING: Record<string, string> = {
  * detail page shows real paths, real dependencies, real recorded history and
  * real recorded errors rather than a mock.
  */
-const DEMO_ISSUES: Array<{ id: string; title: string; number: string; severity: string; url: string }> = [
+const DEMO_ISSUES: Array<{
+  id: string;
+  title: string;
+  number: string;
+  severity: string;
+  url: string;
+}> = [
   {
     id: "demo-1",
     title: "The pre-commit guard approved every commit it never checked",
@@ -231,7 +238,7 @@ function trackersFor(
       detail: [],
       evidence: [...nodeEv, ...fileEv.slice(0, 2)],
     },
-        {
+    {
       id: "blast",
       title: "What this touches",
       count: b.level,
@@ -270,10 +277,10 @@ function trackersFor(
       count: `${node.owners.length}`,
       tone: "var(--node-domain)",
       // Ownership only. A security count belongs to the issue list, not to a
-        // card that claims to be about people.
-        headline: node.owners.length
-          ? `Accountable: ${node.owners.join(" and ")}.`
-          : "No owner recorded for this area.",
+      // card that claims to be about people.
+      headline: node.owners.length
+        ? `Accountable: ${node.owners.join(" and ")}.`
+        : "No owner recorded for this area.",
       detail: [`Owners: ${node.owners.join(", ") || "none recorded"}`],
       evidence: [
         ...node.owners.map((o) => ({ kind: "metric" as const, label: o })),
@@ -289,9 +296,7 @@ function EvidenceStrip({ items, onOpen }: { items: Evidence[]; onOpen: (n: Graph
   if (items.length === 0) return null;
   return (
     <div className="mt-2.5">
-      <div className="text-muted-foreground text-[9px] tracking-normal">
-        Source evidence
-      </div>
+      <div className="text-muted-foreground text-[9px] tracking-normal">Source evidence</div>
       <div className="mt-1.5 flex flex-wrap gap-1">
         {items.map((e, i) => {
           const inner = (
@@ -361,23 +366,34 @@ function IssueDepthBlock({
         <span className="text-muted-foreground ml-auto font-normal">
           {depth.areas.length} area(s) · {depth.dependencies.count} importer(s)
         </span>
-        <ChevronDown className={cn("text-muted-foreground size-3 transition-transform", expanded && "rotate-180")} />
+        <ChevronDown
+          className={cn(
+            "text-muted-foreground size-3 transition-transform",
+            expanded && "rotate-180",
+          )}
+        />
       </button>
       {expanded && (
         <div className="space-y-2.5 border-t border-border/70 px-2.5 py-2.5">
           <div>
             <p className="text-[9px] font-semibold tracking-wide uppercase">Where the problem is</p>
-            {depth.areas.length ? depth.areas.map((area) => (
-              <p key={area.area} className="text-muted-foreground mt-0.5 font-mono text-[10px]">
-                {area.area} · {area.files.join(", ")}
-              </p>
-            )) : (
+            {depth.areas.length ? (
+              depth.areas.map((area) => (
+                <p key={area.area} className="text-muted-foreground mt-0.5 font-mono text-[10px]">
+                  {area.area} · {area.files.join(", ")}
+                </p>
+              ))
+            ) : (
               <p className="text-muted-foreground mt-0.5 text-[10px]">{issue.title}</p>
             )}
           </div>
           <div>
-            <p className="text-[9px] font-semibold tracking-wide uppercase">What the issue is · where it fails</p>
-            <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">{depth.failure.evidence}</p>
+            <p className="text-[9px] font-semibold tracking-wide uppercase">
+              What the issue is · where it fails
+            </p>
+            <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
+              {depth.failure.evidence}
+            </p>
             {depth.failure.incidents.length > 0 && (
               <p className="text-primary mt-0.5 text-[10px]">
                 Failed before: {depth.failure.incidents.slice(0, 3).join(" · ")}
@@ -389,26 +405,40 @@ function IssueDepthBlock({
             {depth.dependencies.direct.length ? (
               depth.dependencies.direct.slice(0, 6).map((edge, index) => (
                 <p key={index} className="text-muted-foreground mt-0.5 font-mono text-[10px]">
-                  {edge.path}{edge.line ? `:${edge.line}` : ""} · {edge.role}
+                  {edge.path}
+                  {edge.line ? `:${edge.line}` : ""} · {edge.role}
                 </p>
               ))
             ) : (
-              <p className="text-muted-foreground mt-0.5 text-[10px]">No stored importers for this file.</p>
+              <p className="text-muted-foreground mt-0.5 text-[10px]">
+                No stored importers for this file.
+              </p>
             )}
-            {(depth.dependencies.tests.length > 0 || depth.dependencies.services.length > 0 || depth.dependencies.entrypoints.length > 0) && (
+            {(depth.dependencies.tests.length > 0 ||
+              depth.dependencies.services.length > 0 ||
+              depth.dependencies.entrypoints.length > 0) && (
               <p className="text-muted-foreground mt-1 text-[10px]">
-                {depth.dependencies.entrypoints.length} endpoint(s) · {depth.dependencies.services.length} service(s) · {depth.dependencies.tests.length} test(s)
+                {depth.dependencies.entrypoints.length} endpoint(s) ·{" "}
+                {depth.dependencies.services.length} service(s) · {depth.dependencies.tests.length}{" "}
+                test(s)
               </p>
             )}
           </div>
           <div>
-            <p className="text-[9px] font-semibold tracking-wide uppercase">The logic of the impact</p>
-            <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">{depth.logic}</p>
+            <p className="text-[9px] font-semibold tracking-wide uppercase">
+              The logic of the impact
+            </p>
+            <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
+              {depth.logic}
+            </p>
           </div>
           <div>
-            <p className="text-[9px] font-semibold tracking-wide uppercase">Impact on the codebase · the organization</p>
+            <p className="text-[9px] font-semibold tracking-wide uppercase">
+              Impact on the codebase · the organization
+            </p>
             <p className="text-muted-foreground mt-0.5 text-[10px]">
-              {depth.status.level} blast · {depth.status.services} service(s) · {depth.status.teams} team(s)
+              {depth.status.level} blast · {depth.status.services} service(s) · {depth.status.teams}{" "}
+              team(s)
             </p>
             {depth.organization.repositories.length ? (
               depth.organization.repositories.slice(0, 4).map((repo) => (
@@ -418,7 +448,9 @@ function IssueDepthBlock({
                 </p>
               ))
             ) : (
-              <p className="text-muted-foreground mt-0.5 text-[10px]">No other team repository imports this code in the stored analyses.</p>
+              <p className="text-muted-foreground mt-0.5 text-[10px]">
+                No other team repository imports this code in the stored analyses.
+              </p>
             )}
           </div>
           {action && <div className="border-t border-border/70 pt-2">{action}</div>}
@@ -437,11 +469,68 @@ function IssueDepthBlock({
 
 /* ---------------- Rust issue-engine tab lists ---------------- */
 
+/* One motion vocabulary for the whole panel: cards land with SPRING_BOUNCY,
+   rows follow in a tight stagger, tab panels travel on SPRING_SHEET.
+   MotionConfig reducedMotion="user" (brief tab root) collapses transforms
+   for people who ask their OS for less motion. */
+const listStagger: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.055, delayChildren: 0.03 } },
+};
+
+const cardIn: Variants = {
+  hidden: { opacity: 0, y: 14, scale: 0.985 },
+  show: { opacity: 1, y: 0, scale: 1, transition: SPRING_BOUNCY },
+  exit: { opacity: 0, y: -6, transition: { ...SPRING_TACTILE, duration: 0.14 } },
+};
+
+const rowIn: Variants = {
+  hidden: { opacity: 0, x: -8 },
+  show: { opacity: 1, x: 0, transition: SPRING_BOUNCY },
+};
+
+const tabPanelVariants: Variants = {
+  enter: (dir: number) => ({ opacity: 0, x: 26 * dir, scale: 0.995 }),
+  center: { opacity: 1, x: 0, scale: 1, transition: SPRING_SHEET },
+  exit: (dir: number) => ({
+    opacity: 0,
+    x: -18 * dir,
+    transition: { ...SPRING_TACTILE, duration: 0.15 },
+  }),
+};
+
 function TabEmpty({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-muted-foreground border-border bg-surface rounded-lg border border-dashed px-3 py-3 text-[11px] leading-relaxed">
+    <motion.p
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={SPRING_BOUNCY}
+      className="text-muted-foreground border-border bg-surface rounded-lg border border-dashed px-3 py-3 text-[11px] leading-relaxed"
+    >
       {children}
-    </p>
+    </motion.p>
+  );
+}
+
+function SeverityBadge({ severity }: { severity: string }) {
+  const color =
+    severity === "Critical"
+      ? "var(--break)"
+      : severity === "High"
+        ? "var(--node-capability)"
+        : severity === "Medium"
+          ? "var(--attention)"
+          : "var(--node-file)";
+  return (
+    <motion.span
+      initial={{ scale: 0.8, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      transition={SPRING_BOUNCY}
+      className="border-border bg-surface-2 shrink-0 rounded-full border px-2 py-0.5 text-[9px] font-semibold"
+      style={{ color }}
+    >
+      {severity}
+    </motion.span>
   );
 }
 
@@ -451,24 +540,28 @@ function BlastRiskList({ data }: { data: ClassifyResponse }) {
   if (!data.blastRisk.length)
     return (
       <TabEmpty>
-        No downstream exposure: nothing in the stored import graph depends on the changed
-        symbols in this area within 5 hops.
+        No downstream exposure: nothing in the stored import graph depends on the changed symbols in
+        this area within 5 hops.
       </TabEmpty>
     );
   return (
-    <div className="space-y-2">
+    <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-2">
       {data.blastRisk.map((issue) => {
         const report = issue.blast;
         if (!report) return null;
         return (
-          <div key={issue.id} className="border-border bg-surface rounded-lg border px-3 py-2.5">
+          <motion.div
+            key={issue.id}
+            variants={cardIn}
+            whileHover={{ y: -1 }}
+            transition={SPRING_TACTILE}
+            className="border-border bg-surface hover:border-primary/30 rounded-lg border px-3 py-2.5 transition-colors"
+          >
             <div className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
                 {report.originSymbol}
               </span>
-              <span className="border-border bg-surface-2 rounded-full border px-2 py-0.5 text-[9px] font-medium">
-                {issue.severity}
-              </span>
+              <SeverityBadge severity={issue.severity} />
             </div>
             <p className="text-muted-foreground mt-0.5 truncate font-mono text-[10px]">
               {report.originFile} · {report.changeType.replace(/_/g, " ")}
@@ -478,9 +571,18 @@ function BlastRiskList({ data }: { data: ClassifyResponse }) {
               {report.totalImpactedFiles} file(s) exposed:
             </p>
             <ul className="mt-1 space-y-1">
-              {report.affectedNodes.slice(0, MAX_ROWS_SHOWN).map((node) => (
-                <li key={`${node.filePath}-${node.hopDistance}`} className="flex items-baseline gap-1.5">
-                  <span
+              {report.affectedNodes.slice(0, MAX_ROWS_SHOWN).map((node, nodeIndex) => (
+                <motion.li
+                  key={`${node.filePath}-${node.hopDistance}`}
+                  initial={{ opacity: 0, x: -8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ ...SPRING_BOUNCY, delay: 0.04 * nodeIndex }}
+                  className="flex items-center gap-1.5"
+                >
+                  <motion.span
+                    initial={{ scale: 0.6, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ ...SPRING_BOUNCY, delay: 0.04 * nodeIndex }}
                     className={cn(
                       "shrink-0 rounded px-1 py-px font-mono text-[9px] font-semibold",
                       node.hopDistance === 1
@@ -489,14 +591,30 @@ function BlastRiskList({ data }: { data: ClassifyResponse }) {
                     )}
                   >
                     hop {node.hopDistance}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate font-mono text-[10px]" title={node.breakageReason}>
+                  </motion.span>
+                  <span
+                    className="min-w-0 flex-1 truncate font-mono text-[10px]"
+                    title={node.breakageReason}
+                  >
                     {node.filePath}
                   </span>
-                  <span className="text-muted-foreground shrink-0 font-mono text-[9px]">
-                    {Math.round(node.confidence * 100)}%
+                  <span className="flex shrink-0 flex-col items-end gap-0.5">
+                    <span className="text-muted-foreground font-mono text-[9px]">
+                      {Math.round(node.confidence * 100)}%
+                    </span>
+                    <span className="bg-surface-2 block h-1 w-10 overflow-hidden rounded-full">
+                      <motion.span
+                        initial={{ width: 0 }}
+                        animate={{ width: `${Math.round(node.confidence * 100)}%` }}
+                        transition={{ ...SPRING_SHEET, delay: 0.08 + 0.04 * nodeIndex }}
+                        className={cn(
+                          "block h-full rounded-full",
+                          node.hopDistance === 1 ? "bg-primary" : "bg-primary/50",
+                        )}
+                      />
+                    </span>
                   </span>
-                </li>
+                </motion.li>
               ))}
             </ul>
             {report.affectedNodes.length > MAX_ROWS_SHOWN && (
@@ -505,10 +623,10 @@ function BlastRiskList({ data }: { data: ClassifyResponse }) {
                 response
               </p>
             )}
-          </div>
+          </motion.div>
         );
       })}
-    </div>
+    </motion.div>
   );
 }
 
@@ -523,24 +641,28 @@ function SilentDriftList({ data }: { data: ClassifyResponse }) {
   if (!data.silentDrift.length)
     return (
       <TabEmpty>
-        No silent drift found: no new import cycles, layer violations or fan-out regressions
-        in the stored analysis.
+        No silent drift found: no new import cycles, layer violations or fan-out regressions in the
+        stored analysis.
       </TabEmpty>
     );
   return (
-    <div className="space-y-2">
+    <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-2">
       {data.silentDrift.slice(0, MAX_ROWS_SHOWN).map((issue) => {
         const drift = issue.drift;
         if (!drift) return null;
         return (
-          <div key={issue.id} className="border-border bg-surface rounded-lg border px-3 py-2.5">
+          <motion.div
+            key={issue.id}
+            variants={cardIn}
+            whileHover={{ y: -1 }}
+            transition={SPRING_TACTILE}
+            className="border-border bg-surface hover:border-[var(--attention)]/40 rounded-lg border px-3 py-2.5 transition-colors"
+          >
             <div className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
                 {humanDriftType(drift.driftType)}
               </span>
-              <span className="border-border bg-surface-2 rounded-full border px-2 py-0.5 text-[9px] font-medium">
-                {issue.severity}
-              </span>
+              <SeverityBadge severity={issue.severity} />
             </div>
             <p className="text-muted-foreground mt-0.5 truncate font-mono text-[10px]">
               {drift.file} · rule {drift.violatedRuleId}
@@ -549,7 +671,7 @@ function SilentDriftList({ data }: { data: ClassifyResponse }) {
                 : ""}
             </p>
             <p className="mt-1 text-[11px] leading-relaxed">{drift.detail}</p>
-          </div>
+          </motion.div>
         );
       })}
       {data.silentDrift.length > MAX_ROWS_SHOWN && (
@@ -557,7 +679,7 @@ function SilentDriftList({ data }: { data: ClassifyResponse }) {
           +{data.silentDrift.length - MAX_ROWS_SHOWN} more drift finding(s) in the Rust response
         </p>
       )}
-    </div>
+    </motion.div>
   );
 }
 
@@ -572,28 +694,44 @@ function ReadyBlockedList({ data }: { data: ClassifyResponse }) {
     ] as const;
   };
   return (
-    <div className="space-y-4">
+    <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-4">
       <section className="space-y-2">
         <h3 className="text-[10px] font-semibold tracking-normal text-emerald-500">
           Ready · {data.ready.length}
         </h3>
         {data.ready.length ? (
           data.ready.map((issue) => (
-            <div
+            <motion.div
               key={issue.id}
-              className="border-emerald-500/30 bg-surface rounded-lg border px-3 py-2.5"
+              variants={cardIn}
+              whileHover={{ y: -1 }}
+              transition={SPRING_TACTILE}
+              className="border-emerald-500/30 bg-surface hover:border-emerald-500/50 rounded-lg border px-3 py-2.5 transition-colors"
             >
               <p className="text-[12px] font-medium">{issue.title}</p>
               <ul className="mt-1.5 space-y-0.5">
-                {gateRows(issue.resolution?.verificationProof).map(([label, passed]) => (
-                  <li key={label} className="flex items-center gap-1.5 text-[10px]">
-                    {passed ? (
-                      <CheckCircle2 className="size-3 shrink-0 text-emerald-500" />
-                    ) : (
-                      <CircleAlert className="size-3 shrink-0 text-rose-400" />
-                    )}
+                {gateRows(issue.resolution?.verificationProof).map(([label, passed], gateIndex) => (
+                  <motion.li
+                    key={label}
+                    initial={{ opacity: 0, x: -6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ ...SPRING_BOUNCY, delay: 0.15 + 0.09 * gateIndex }}
+                    className="flex items-center gap-1.5 text-[10px]"
+                  >
+                    <motion.span
+                      initial={{ scale: 0, rotate: -30 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ ...SPRING_BOUNCY, delay: 0.15 + 0.09 * gateIndex }}
+                      className="inline-flex shrink-0"
+                    >
+                      {passed ? (
+                        <CheckCircle2 className="size-3 text-emerald-500" />
+                      ) : (
+                        <CircleAlert className="size-3 text-rose-400" />
+                      )}
+                    </motion.span>
                     <span className={passed ? "" : "text-muted-foreground"}>{label}</span>
-                  </li>
+                  </motion.li>
                 ))}
               </ul>
               {issue.resolution?.verifiedPatchDiff && (
@@ -606,12 +744,12 @@ function ReadyBlockedList({ data }: { data: ClassifyResponse }) {
                   </pre>
                 </details>
               )}
-            </div>
+            </motion.div>
           ))
         ) : (
           <TabEmpty>
-            Nothing is Ready: no issue carries a candidate patch with all four verification
-            gates passing.
+            Nothing is Ready: no issue carries a candidate patch with all four verification gates
+            passing.
           </TabEmpty>
         )}
       </section>
@@ -624,7 +762,13 @@ function ReadyBlockedList({ data }: { data: ClassifyResponse }) {
           data.blocked.slice(0, MAX_ROWS_SHOWN).map((issue) => {
             const blocker = issue.resolution?.blocker;
             return (
-              <div key={issue.id} className="border-border bg-surface rounded-lg border px-3 py-2.5">
+              <motion.div
+                key={issue.id}
+                variants={cardIn}
+                whileHover={{ y: -1 }}
+                transition={SPRING_TACTILE}
+                className="border-border bg-surface hover:border-rose-400/40 rounded-lg border px-3 py-2.5 transition-colors"
+              >
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
                     {issue.title}
@@ -641,11 +785,17 @@ function ReadyBlockedList({ data }: { data: ClassifyResponse }) {
                       {blocker.summary}
                     </p>
                     <ul className="mt-1.5 space-y-1">
-                      {blocker.options.map((option) => (
-                        <li key={option.id} className="text-[10px] leading-relaxed">
+                      {blocker.options.map((option, optionIndex) => (
+                        <motion.li
+                          key={option.id}
+                          initial={{ opacity: 0, x: -6 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ ...SPRING_BOUNCY, delay: 0.1 + 0.07 * optionIndex }}
+                          className="text-[10px] leading-relaxed"
+                        >
                           <span className="font-medium">{option.label}</span>
                           <span className="text-muted-foreground"> — {option.impactSummary}</span>
-                        </li>
+                        </motion.li>
                       ))}
                     </ul>
                     {blocker.downstreamImpactedFiles > 0 && (
@@ -655,7 +805,7 @@ function ReadyBlockedList({ data }: { data: ClassifyResponse }) {
                     )}
                   </>
                 )}
-              </div>
+              </motion.div>
             );
           })
         ) : (
@@ -667,7 +817,7 @@ function ReadyBlockedList({ data }: { data: ClassifyResponse }) {
           </p>
         )}
       </section>
-    </div>
+    </motion.div>
   );
 }
 
@@ -714,17 +864,17 @@ export function MentorPanel({
           problem.likelyFiles.some((path) => path === nodePath || path.startsWith(`${nodePath}/`))),
     );
     // Keep the detector's own evidence and likely files. The panel used to drop
-      // both here, which is why an "open issue" showed only a title and an area.
-      return scoped.map((problem) => ({
-        id: problem.id,
-        title: problem.title,
-        area: problem.area,
-        severity: problem.severity,
-        owner: problem.owner,
-        url: problem.url ?? "",
-        evidence: problem.evidence ?? "",
-        likelyFiles: problem.likelyFiles ?? [],
-      }));
+    // both here, which is why an "open issue" showed only a title and an area.
+    return scoped.map((problem) => ({
+      id: problem.id,
+      title: problem.title,
+      area: problem.area,
+      severity: problem.severity,
+      owner: problem.owner,
+      url: problem.url ?? "",
+      evidence: problem.evidence ?? "",
+      likelyFiles: problem.likelyFiles ?? [],
+    }));
   }, [node, repositoryProblems]);
   const canCode = voice === "technical";
   const [tab, setTab] = useState<"brief" | "ask" | "code">("brief");
@@ -742,7 +892,7 @@ export function MentorPanel({
   const openDeepDive = (issue: { id: string; url: string }) => {
     // Prefer the number from the GitHub URL (…/issues/42); fall back to the id.
     const fromUrl = (issue.url ?? "").match(/\/(?:issues|pull)\/(\d+)/)?.[1];
-    const number = fromUrl ?? /^\d+$/.test(issue.id) ? (fromUrl ?? issue.id) : "";
+    const number = (fromUrl ?? /^\d+$/.test(issue.id)) ? (fromUrl ?? issue.id) : "";
     if (!deepRepository || !number) return;
     setDeepIssue({ number });
   };
@@ -808,6 +958,13 @@ export function MentorPanel({
      classified server-side in Rust. The selected tab is sticky — clicking
      Blast Risk stays on Blast Risk until another tab is clicked. */
   const [issueTab, setIssueTab] = useState<IssueTabId>("open");
+  const [tabDir, setTabDir] = useState(1);
+  const selectIssueTab = (next: IssueTabId) => {
+    const from = ISSUE_TABS.findIndex((t) => t.id === issueTab);
+    const to = ISSUE_TABS.findIndex((t) => t.id === next);
+    setTabDir(to >= from ? 1 : -1);
+    setIssueTab(next);
+  };
   const [classifyState, setClassifyState] = useState<
     | { status: "idle" }
     | { status: "loading" }
@@ -867,7 +1024,8 @@ export function MentorPanel({
           if (data?.error) note = `Source fetch: ${data.error}`;
           else if (data?.skipped?.length)
             note = `${data.skipped.length} seed file(s) skipped by the source fetch (unsupported type, too large, or unreadable) — the scan covers the rest.`;
-          else if (!res.ok) note = `Source fetch failed (HTTP ${res.status}) — tree-sitter scan will not run for this area.`;
+          else if (!res.ok)
+            note = `Source fetch failed (HTTP ${res.status}) — tree-sitter scan will not run for this area.`;
         } catch {
           if (controller.signal.aborted) return;
           note = "Source fetch failed — tree-sitter scan will not run for this area.";
@@ -972,10 +1130,10 @@ export function MentorPanel({
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-5">
         {visibleTab === "brief" && (
-          <>
+          <MotionConfig reducedMotion="user">
             <p className="text-muted-foreground text-[11px] leading-relaxed">
-              Tracked signals for this {kindLabel[node.kind].toLowerCase()}, classified by the
-              Rust issue engine. Click a category — it stays selected until you click another.
+              Tracked signals for this {kindLabel[node.kind].toLowerCase()}, classified by the Rust
+              issue engine. Click a category — it stays selected until you click another.
             </p>
 
             {/* Horizontal category tabs: Open · Blast Risk · Silent Drift · Ready & Blocked */}
@@ -997,38 +1155,63 @@ export function MentorPanel({
                           : classifyState.data.ready.length + classifyState.data.blocked.length
                       : "—";
                 return (
-                  <button
+                  <motion.button
                     key={tab.id}
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    onClick={() => setIssueTab(tab.id)}
+                    data-motion-tactile=""
+                    whileTap={{ scale: 0.96 }}
+                    transition={SPRING_TACTILE}
+                    onClick={() => selectIssueTab(tab.id)}
                     className={cn(
-                      "relative flex-1 rounded-lg px-2 py-2 text-[10px] font-semibold whitespace-nowrap transition-colors",
+                      "relative flex-1 cursor-pointer rounded-lg px-2 py-2 text-[10px] font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-1 focus-visible:ring-primary/50",
                       active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {active && (
                       <motion.span
                         layoutId="issue-tab-active"
-                        transition={{ type: "spring", stiffness: 500, damping: 38, mass: 0.9 }}
+                        transition={SPRING_BOUNCY}
                         className="border-primary/20 bg-primary/10 absolute inset-0 rounded-lg border"
                       />
                     )}
                     <span className="relative">{tab.label}</span>
-                    <span className="border-border bg-surface-2 relative ml-1.5 rounded-full border px-1.5 py-px font-mono text-[9px]">
+                    <motion.span
+                      key={String(count)}
+                      initial={{ scale: 0.55, opacity: 0.3 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={SPRING_BOUNCY}
+                      className="border-border bg-surface-2 relative ml-1.5 inline-block rounded-full border px-1.5 py-px font-mono text-[9px]"
+                    >
                       {count}
-                    </span>
-                  </button>
+                    </motion.span>
+                  </motion.button>
                 );
               })}
             </div>
 
-            <p className="text-muted-foreground text-[11px] leading-relaxed">
-              {ISSUE_TABS.find((tab) => tab.id === issueTab)?.description}
-            </p>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.p
+                key={issueTab}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={SPRING_TACTILE}
+                className="text-muted-foreground text-[11px] leading-relaxed"
+              >
+                {ISSUE_TABS.find((tab) => tab.id === issueTab)?.description}
+              </motion.p>
+            </AnimatePresence>
             {sourcesNote && (
-              <p className="text-[11px] leading-relaxed text-amber-400/90">{sourcesNote}</p>
+              <motion.p
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={SPRING_TACTILE}
+                className="text-[11px] leading-relaxed text-amber-400/90"
+              >
+                {sourcesNote}
+              </motion.p>
             )}
 
             {classifyState.status === "loading" && (
@@ -1036,142 +1219,170 @@ export function MentorPanel({
                 role="status"
                 className="text-muted-foreground flex items-center gap-2 text-[11px]"
               >
-                <span className="glow-ring bg-primary size-1.5 rounded-full" /> Rust issue engine
-                is classifying the stored analysis…
+                <motion.span
+                  animate={{ scale: [1, 1.45, 1], opacity: [1, 0.55, 1] }}
+                  transition={{ duration: 1.1, repeat: Infinity, ease: "easeInOut" }}
+                  className="glow-ring bg-primary size-1.5 shrink-0 rounded-full"
+                />{" "}
+                Rust issue engine is classifying the stored analysis…
               </p>
             )}
             {classifyState.status === "error" && (
-              <div
+              <motion.div
                 role="alert"
+                initial={{ opacity: 0, scale: 0.97, y: 6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={SPRING_BOUNCY}
                 className="border-rose-400/30 bg-rose-400/5 rounded-lg border px-3 py-2.5 text-[11px] leading-relaxed"
               >
                 <span className="font-semibold text-rose-300">Rust issue engine unreachable</span>{" "}
                 <span className="text-muted-foreground">
-                  ({ISSUES_WORKER_URL}): {classifyState.message}. Open issues below still come
-                  from GitHub. Blast Risk, Silent Drift and Ready &amp; Blocked are not computed
-                  — no fallback numbers are invented.
+                  ({ISSUES_WORKER_URL}): {classifyState.message}. Open issues below still come from
+                  GitHub. Blast Risk, Silent Drift and Ready &amp; Blocked are not computed — no
+                  fallback numbers are invented.
                 </span>
-              </div>
+              </motion.div>
             )}
 
-            {issueTab === "open" && (
-              <div className="border-border bg-surface rounded-lg border px-3 py-2.5">
-                <div className="space-y-1">
-                  {(panelIssues.length ? panelIssues : DEMO_ISSUES).slice(0, 6).map((issue) => {
-                    const number =
-                      issue.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ??
-                      issue.id.match(/(\d+)/)?.[1] ??
-                      "";
-                    return (
-                      <div key={issue.id}>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="mt-0.5 size-1.5 shrink-0 rounded-full"
-                            style={{ background: sevTone[issue.severity] ?? "var(--primary)" }}
-                          />
-                          {(() => {
-                            // A router Link inside this overlay was not
-                            // navigating — the click never reached the router.
-                            // A plain window navigation always opens the page.
-                            const demo = DEMO_ISSUES.find((item) => item.title === issue.title);
-                            const target =
-                              teamWorkspaceId && deepRepository && number
-                                ? `/issues/${teamWorkspaceId}/${number}?repo=${encodeURIComponent(deepRepository)}`
-                                : demo
-                                  ? `/issues/demo/${demo.number}`
-                                  : "/team";
-                            return (
-                              <button
-                                type="button"
-                                onPointerDown={(event) => {
-                                  event.stopPropagation();
-                                  if (event.button === 0) window.location.assign(target);
-                                }}
-                                className="text-primary min-w-0 flex-1 truncate text-left text-[11px] hover:underline"
-                                title="Open the full issue detail"
-                              >
-                                {issue.title} →
-                              </button>
-                            );
-                          })()}
-                        </div>
-                        {(() => {
-                          // One real line of depth under each issue: which
-                          // part of the codebase, how big it is, how far a
-                          // change reaches and how risky — all measured
-                          // from the stored analysis, never assumed.
-                          const depth = depths.get(issue.id);
-                          if (!depth) return null;
-                          const part = (depth.areas ?? [])[0];
-                          const extra = depth.organization.repositories.length;
-                          return (
-                            <p className="text-muted-foreground mt-0.5 mb-2 text-[10px] leading-relaxed">
-                              {part
-                                ? part.area +
-                                  " · " +
-                                  part.files.length +
-                                  " file(s) · " +
-                                  depth.dependencies.count +
-                                  " importer(s) · " +
-                                  depth.status.level +
-                                  " blast"
-                                : depth.failure.evidence}
-                              {extra ? " · " + extra + " other repo(s) import this code" : ""}
-                            </p>
-                          );
-                        })()}
-                      </div>
-                    );
-                  })}
-                  {panelIssues.length > 6 && (
-                    <p className="text-muted-foreground text-[10px]">
-                      +{panelIssues.length - 6} more in the team Issues tab
-                    </p>
-                  )}
-                </div>
-                <EvidenceStrip
-                  items={trackers.find((t) => t.id === "problems")?.evidence ?? []}
-                  onOpen={onOpen}
-                />
-              </div>
-            )}
+            <AnimatePresence mode="wait" initial={false} custom={tabDir}>
+              <motion.div
+                key={issueTab}
+                custom={tabDir}
+                variants={tabPanelVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+              >
+                {issueTab === "open" && (
+                  <div className="border-border bg-surface rounded-lg border px-3 py-2.5">
+                    <motion.div
+                      variants={listStagger}
+                      initial="hidden"
+                      animate="show"
+                      className="space-y-1"
+                    >
+                      {(panelIssues.length ? panelIssues : DEMO_ISSUES).slice(0, 6).map((issue) => {
+                        const number =
+                          issue.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ??
+                          issue.id.match(/(\d+)/)?.[1] ??
+                          "";
+                        return (
+                          <motion.div key={issue.id} variants={rowIn}>
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="mt-0.5 size-1.5 shrink-0 rounded-full"
+                                style={{ background: sevTone[issue.severity] ?? "var(--primary)" }}
+                              />
+                              {(() => {
+                                // A router Link inside this overlay was not
+                                // navigating — the click never reached the router.
+                                // A plain window navigation always opens the page.
+                                const demo = DEMO_ISSUES.find((item) => item.title === issue.title);
+                                const target =
+                                  teamWorkspaceId && deepRepository && number
+                                    ? `/issues/${teamWorkspaceId}/${number}?repo=${encodeURIComponent(deepRepository)}`
+                                    : demo
+                                      ? `/issues/demo/${demo.number}`
+                                      : "/team";
+                                return (
+                                  <button
+                                    type="button"
+                                    onPointerDown={(event) => {
+                                      event.stopPropagation();
+                                      if (event.button === 0) window.location.assign(target);
+                                    }}
+                                    className="text-primary min-w-0 flex-1 truncate text-left text-[11px] hover:underline"
+                                    title="Open the full issue detail"
+                                  >
+                                    {issue.title} →
+                                  </button>
+                                );
+                              })()}
+                            </div>
+                            {(() => {
+                              // One real line of depth under each issue: which
+                              // part of the codebase, how big it is, how far a
+                              // change reaches and how risky — all measured
+                              // from the stored analysis, never assumed.
+                              const depth = depths.get(issue.id);
+                              if (!depth) return null;
+                              const part = (depth.areas ?? [])[0];
+                              const extra = depth.organization.repositories.length;
+                              return (
+                                <p className="text-muted-foreground mt-0.5 mb-2 text-[10px] leading-relaxed">
+                                  {part
+                                    ? part.area +
+                                      " · " +
+                                      part.files.length +
+                                      " file(s) · " +
+                                      depth.dependencies.count +
+                                      " importer(s) · " +
+                                      depth.status.level +
+                                      " blast"
+                                    : depth.failure.evidence}
+                                  {extra ? " · " + extra + " other repo(s) import this code" : ""}
+                                </p>
+                              );
+                            })()}
+                          </motion.div>
+                        );
+                      })}
+                      {panelIssues.length > 6 && (
+                        <p className="text-muted-foreground text-[10px]">
+                          +{panelIssues.length - 6} more in the team Issues tab
+                        </p>
+                      )}
+                    </motion.div>
+                    <EvidenceStrip
+                      items={trackers.find((t) => t.id === "problems")?.evidence ?? []}
+                      onOpen={onOpen}
+                    />
+                  </div>
+                )}
 
-            {issueTab === "blast" &&
-              (classifyState.status === "done" ? (
-                <BlastRiskList data={classifyState.data} />
-              ) : classifyState.status === "idle" ? (
-                <TabEmpty>
-                  Blast Risk is computed by the Rust engine from the stored import graph. This
-                  area has no stored analysis yet — connect or re-analyze a repository first.
-                </TabEmpty>
-              ) : null)}
+                {issueTab === "blast" &&
+                  (classifyState.status === "done" ? (
+                    <BlastRiskList data={classifyState.data} />
+                  ) : classifyState.status === "idle" ? (
+                    <TabEmpty>
+                      Blast Risk is computed by the Rust engine from the stored import graph. This
+                      area has no stored analysis yet — connect or re-analyze a repository first.
+                    </TabEmpty>
+                  ) : null)}
 
-            {issueTab === "drift" &&
-              (classifyState.status === "done" ? (
-                <SilentDriftList data={classifyState.data} />
-              ) : classifyState.status === "idle" ? (
-                <TabEmpty>
-                  Silent Drift is computed by the Rust engine from the stored import graph. This
-                  area has no stored analysis yet — connect or re-analyze a repository first.
-                </TabEmpty>
-              ) : null)}
+                {issueTab === "drift" &&
+                  (classifyState.status === "done" ? (
+                    <SilentDriftList data={classifyState.data} />
+                  ) : classifyState.status === "idle" ? (
+                    <TabEmpty>
+                      Silent Drift is computed by the Rust engine from the stored import graph. This
+                      area has no stored analysis yet — connect or re-analyze a repository first.
+                    </TabEmpty>
+                  ) : null)}
 
-            {issueTab === "ready" &&
-              (classifyState.status === "done" ? (
-                <ReadyBlockedList data={classifyState.data} />
-              ) : classifyState.status === "idle" ? (
-                <TabEmpty>
-                  Ready &amp; Blocked routing needs the Rust engine verdicts above. This area has
-                  no stored analysis yet — connect or re-analyze a repository first.
-                </TabEmpty>
-              ) : null)}
+                {issueTab === "ready" &&
+                  (classifyState.status === "done" ? (
+                    <ReadyBlockedList data={classifyState.data} />
+                  ) : classifyState.status === "idle" ? (
+                    <TabEmpty>
+                      Ready &amp; Blocked routing needs the Rust engine verdicts above. This area
+                      has no stored analysis yet — connect or re-analyze a repository first.
+                    </TabEmpty>
+                  ) : null)}
+              </motion.div>
+            </AnimatePresence>
 
             {classifyState.status === "done" && (
-              <div className="space-y-1">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ ...SPRING_TACTILE, delay: 0.15 }}
+                className="space-y-1"
+              >
                 <p className="text-muted-foreground font-mono text-[9px] leading-relaxed">
                   Rust napier-issues · {classifyState.data.generatedAt} ·{" "}
-                  {classifyState.data.engine.files} files · {classifyState.data.engine.edges}{" "}
-                  edges · {classifyState.data.engine.blastGroups} blast group(s) · source scan{" "}
+                  {classifyState.data.engine.files} files · {classifyState.data.engine.edges} edges
+                  · {classifyState.data.engine.blastGroups} blast group(s) · source scan{" "}
                   {classifyState.data.engine.treeSitterSourceScan
                     ? "tree-sitter on"
                     : "off in this build"}
@@ -1179,13 +1390,16 @@ export function MentorPanel({
                 {classifyState.data.engine.limitations.length > 0 && (
                   <ul className="list-disc space-y-0.5 pl-4">
                     {classifyState.data.engine.limitations.map((limitation) => (
-                      <li key={limitation} className="text-muted-foreground text-[9px] leading-relaxed">
+                      <li
+                        key={limitation}
+                        className="text-muted-foreground text-[9px] leading-relaxed"
+                      >
                         {limitation}
                       </li>
                     ))}
                   </ul>
                 )}
-              </div>
+              </motion.div>
             )}
 
             {trackers
@@ -1193,10 +1407,22 @@ export function MentorPanel({
               .map((t) => {
                 const open = openCard === t.id;
                 return (
-                  <div key={t.id} className="border-border bg-surface rounded-lg border">
-                    <button
+                  <motion.div
+                    key={t.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, margin: "-40px" }}
+                    transition={SPRING_BOUNCY}
+                    className="border-border bg-surface rounded-lg border"
+                  >
+                    <motion.button
+                      type="button"
+                      data-motion-tactile=""
+                      whileTap={{ scale: 0.99 }}
+                      transition={SPRING_TACTILE}
                       onClick={() => setOpenCard(open ? null : t.id)}
-                      className="hover:bg-surface-2 flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left transition-colors"
+                      aria-expanded={open}
+                      className="hover:bg-surface-2 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
                     >
                       <span
                         className="size-1.5 shrink-0 rounded-full"
@@ -1211,25 +1437,38 @@ export function MentorPanel({
                       <span className="border-border bg-surface-2 rounded-full border px-2 py-0.5 text-[10px]">
                         {t.count}
                       </span>
-                    </button>
+                    </motion.button>
 
-                    {open && (
-                      <div className="border-border border-t px-3 py-2.5">
-                        <ul className="space-y-1">
-                          {t.detail.length ? (
-                            t.detail.map((d) => (
-                              <li key={d} className="text-[11px] leading-relaxed">
-                                {d}
-                              </li>
-                            ))
-                          ) : (
-                            <li className="text-muted-foreground text-[11px]">Nothing tracked.</li>
-                          )}
-                        </ul>
-                        <EvidenceStrip items={t.evidence} onOpen={onOpen} />
-                      </div>
-                    )}
-                  </div>
+                    <AnimatePresence initial={false}>
+                      {open && (
+                        <motion.div
+                          key="body"
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={SPRING_SHEET}
+                          className="overflow-hidden"
+                        >
+                          <div className="border-border border-t px-3 py-2.5">
+                            <ul className="space-y-1">
+                              {t.detail.length ? (
+                                t.detail.map((d) => (
+                                  <li key={d} className="text-[11px] leading-relaxed">
+                                    {d}
+                                  </li>
+                                ))
+                              ) : (
+                                <li className="text-muted-foreground text-[11px]">
+                                  Nothing tracked.
+                                </li>
+                              )}
+                            </ul>
+                            <EvidenceStrip items={t.evidence} onOpen={onOpen} />
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </motion.div>
                 );
               })}
 
@@ -1252,7 +1491,7 @@ export function MentorPanel({
                 </ul>
               </div>
             )}
-          </>
+          </MotionConfig>
         )}
 
         {visibleTab === "code" &&
@@ -1366,7 +1605,7 @@ export function MentorPanel({
           />
         </div>
       </div>
-    {/* The deep dive for the clicked issue — one screen, every fact. */}
+      {/* The deep dive for the clicked issue — one screen, every fact. */}
       {deepIssue && teamWorkspaceId && deepRepository && (
         <IssueDeepDive
           workspaceId={teamWorkspaceId}
