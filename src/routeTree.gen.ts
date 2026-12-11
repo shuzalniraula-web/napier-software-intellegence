@@ -24,6 +24,7 @@ import { Route as IntelligenceRouteImport } from './routes/intelligence'
 import { Route as LessonsRouteImport } from './routes/lessons'
 import { Route as LoopRouteImport } from './routes/loop'
 import { Route as McpRouteImport } from './routes/mcp'
+import { Route as MembershipRouteImport } from './routes/membership'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SaferRouteImport } from './routes/safer'
 import { Route as ScanRouteImport } from './routes/scan'
@@ -213,6 +214,11 @@ const LoopRoute = LoopRouteImport.update({
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MembershipRoute = MembershipRouteImport.update({
+  id: '/membership',
+  path: '/membership',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RegisterRoute = RegisterRouteImport.update({
@@ -867,6 +873,7 @@ export interface FileRoutesByFullPath {
   '/lessons': typeof LessonsRoute
   '/loop': typeof LoopRoute
   '/mcp': typeof McpRoute
+  '/membership': typeof MembershipRoute
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
   '/scan': typeof ScanRoute
@@ -999,6 +1006,7 @@ export interface FileRoutesByTo {
   '/lessons': typeof LessonsRoute
   '/loop': typeof LoopRoute
   '/mcp': typeof McpRoute
+  '/membership': typeof MembershipRoute
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
   '/scan': typeof ScanRoute
@@ -1131,6 +1139,7 @@ export interface FileRoutesById {
   '/lessons': typeof LessonsRoute
   '/loop': typeof LoopRoute
   '/mcp': typeof McpRoute
+  '/membership': typeof MembershipRoute
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
   '/scan': typeof ScanRoute
@@ -1265,6 +1274,7 @@ export interface FileRouteTypes {
     | '/lessons'
     | '/loop'
     | '/mcp'
+    | '/membership'
     | '/register'
     | '/safer'
     | '/scan'
@@ -1397,6 +1407,7 @@ export interface FileRouteTypes {
     | '/lessons'
     | '/loop'
     | '/mcp'
+    | '/membership'
     | '/register'
     | '/safer'
     | '/scan'
@@ -1528,6 +1539,7 @@ export interface FileRouteTypes {
     | '/lessons'
     | '/loop'
     | '/mcp'
+    | '/membership'
     | '/register'
     | '/safer'
     | '/scan'
@@ -1661,6 +1673,7 @@ export interface RootRouteChildren {
   LessonsRoute: typeof LessonsRoute
   LoopRoute: typeof LoopRoute
   McpRoute: typeof McpRoute
+  MembershipRoute: typeof MembershipRoute
   RegisterRoute: typeof RegisterRoute
   SaferRoute: typeof SaferRoute
   ScanRoute: typeof ScanRoute
@@ -1847,6 +1860,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/mcp'
       preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/membership': {
+      id: '/membership'
+      path: '/membership'
+      fullPath: '/membership'
+      preLoaderRoute: typeof MembershipRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/register': {
@@ -2859,6 +2879,7 @@ const rootRouteChildren: RootRouteChildren = {
   LessonsRoute: LessonsRoute,
   LoopRoute: LoopRoute,
   McpRoute: McpRoute,
+  MembershipRoute: MembershipRoute,
   RegisterRoute: RegisterRoute,
   SaferRoute: SaferRoute,
   ScanRoute: ScanRoute,

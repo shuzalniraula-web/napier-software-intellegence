@@ -272,6 +272,12 @@ const LandingContent = () => {
           </span>
         </div>
         <nav className="flex w-full items-center gap-2 overflow-x-auto pb-0.5 text-xs sm:w-auto sm:gap-4 sm:text-sm">
+          <Link
+            to="/membership"
+            className="text-muted-foreground hover:text-foreground shrink-0 whitespace-nowrap rounded-lg px-2 py-2 font-medium transition-colors"
+          >
+            Membership
+          </Link>
           <ApiSettingsButton />
           <Link
             to="/mcp"
