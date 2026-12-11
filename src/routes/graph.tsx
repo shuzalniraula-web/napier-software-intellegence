@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { GraphCanvas, type NodeSignal } from "@/components/graph/GraphCanvas";
 import { MentorPanel } from "@/components/graph/MentorPanel";
 import { NodeInspector } from "@/components/graph/NodeInspector";
@@ -106,6 +106,39 @@ function GraphPage() {
     query.addEventListener("change", onChange);
     return () => query.removeEventListener("change", onChange);
   }, []);
+  // Real opening progress. The percentage only ever claims stages that
+  // actually completed in the snapshot effect below (fetch issued ->
+  // response received -> snapshot applied); the elapsed clock is the
+  // real wall time since loading began. Remaining time is not shown —
+  // it cannot be known honestly.
+  const [openingStage, setOpeningStage] = useState(0);
+  const [openingPct, setOpeningPct] = useState(0);
+  const [openingElapsed, setOpeningElapsed] = useState(0);
+  const openingStartedAt = useRef<number>(Date.now());
+  useEffect(() => {
+    if (!snapshotLoading) return;
+    openingStartedAt.current = Date.now();
+    const timer = window.setInterval(() => {
+      setOpeningElapsed((Date.now() - openingStartedAt.current) / 1000);
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [snapshotLoading]);
+  useEffect(() => {
+    if (!snapshotLoading) return;
+    const targets = [5, 35, 75, 100];
+    let raf = 0;
+    const tick = () => {
+      const target = targets[openingStage] ?? 5;
+      setOpeningPct((prev) => {
+        if (reduceMotion) return target;
+        const next = prev + (target - prev) * 0.07;
+        return Math.abs(target - next) < 0.4 ? target : next;
+      });
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [snapshotLoading, openingStage, reduceMotion]);
   const [beforeYouActOpen, setBeforeYouActOpen] = useState(false);
   const [connectorsOpen, setConnectorsOpen] = useState(false);
   const [connectorMessage, setConnectorMessage] = useState<string | null>(null);
@@ -188,6 +221,7 @@ function GraphPage() {
 
     let active = true;
     setSnapshotLoading(true);
+    setOpeningStage(1);
     setMainLoadingSlow(false);
     const slowTimer = window.setTimeout(() => {
       if (active) setMainLoadingSlow(true);
@@ -204,7 +238,9 @@ function GraphPage() {
       })
       .then((ingestion) => {
         if (!active) return;
+        setOpeningStage(2);
         setSnapshot(ingestion);
+        setOpeningStage(3);
         setSnapshotLoading(false);
         trackOnce(`repo-${ingestion?.repository_full_name ?? "none"}`, "repo_loaded", {
           hasSnapshot: Boolean(ingestion),
@@ -213,6 +249,7 @@ function GraphPage() {
       .catch(() => {
         if (active) {
           setSnapshot(null);
+          setOpeningStage(3);
           setSnapshotLoading(false);
         }
       });
@@ -501,9 +538,10 @@ function GraphPage() {
   // Never paint the fallback demo graph while a real repository is loading —
   // that flash reads as a watermark and destroys trust on first connect. The
   // wait itself is the opening film: the pill animation (recolored to the
-  // Napier duotone, its baked "LOADING" dissolved into the glow) with
-  // OPENING set live over the glow bar. A wait must have an end: after eight
-  // seconds the screen says what is happening and offers the next step.
+  // Napier duotone, its baked percentage and "LOADING" dissolved into the
+  // glow) with the REAL stage progress and OPENING set live over it. A wait
+  // must have an end: after eight seconds the screen says what is happening
+  // and offers the next step.
   if (!demoMode && snapshotLoading)
     return (
       <main
@@ -512,9 +550,11 @@ function GraphPage() {
         role="status"
         aria-label="Opening Napier"
       >
-        {/* The glow bar sits at 50.9% / 62.3% of the processed film; the
-            OPENING word is positioned over it in container-query units so
-            it tracks the film at any display size. */}
+        {/* The number sits at 50.9% / 39.7% and the glow bar at 62.3% of the
+            processed film; both live texts are positioned in container-query
+            units so they track the film at any display size. The percentage
+            is real stage progress (see openingStage), eased toward the last
+            completed stage — it never claims work that has not happened. */}
         <div className="relative w-[min(80vw,360px)] [container-type:inline-size]">
           {reduceMotion ? (
             <img
@@ -537,11 +577,21 @@ function GraphPage() {
           )}
           <span
             aria-hidden="true"
+            className="absolute top-[39.7%] left-[50.9%] -translate-x-1/2 -translate-y-1/2 text-[20cqw] leading-none font-bold text-white [text-shadow:0_0_24px_rgba(34,211,238,0.45)] tabular-nums"
+          >
+            {Math.round(openingPct)}%
+          </span>
+          <span
+            aria-hidden="true"
             className="absolute top-[62.3%] left-[50.9%] -translate-x-1/2 -translate-y-1/2 text-[5.6cqw] font-bold tracking-[0.22em] whitespace-nowrap text-white [text-shadow:0_0_18px_rgba(34,211,238,0.5)]"
           >
             OPENING
           </span>
         </div>
+        <p className="text-muted-foreground font-mono text-[11px] tabular-nums">
+          {openingStage >= 2 ? "Building your graph" : "Reading your repository"} ·{" "}
+          {openingElapsed.toFixed(1)}s elapsed
+        </p>
         {mainLoadingSlow && (
           <p className="text-muted-foreground/70 max-w-sm text-[11px] leading-relaxed">
             A large repository takes a moment, and a connection can still be pending. You can start
@@ -928,38 +978,6 @@ function GraphPage() {
                     <span>Choose a node or tree item to drill deeper</span>
                   </div>
                 </section>
-
-                {/* Right rail in Overview: the four issue categories
-                    (Open · Blast Risk · Silent Drift · Ready & Blocked)
-                    always visible beside the graph, never a blank area.
-                    Hidden below lg — mobile uses the Issues rail view. */}
-                <MentorPanel
-                  node={inspected}
-                  role={role}
-                  related={
-                    inspected.expandable
-                      ? childrenOf(inspected).filter((n) => canView(role, n))
-                      : []
-                  }
-                  onOpen={drill}
-                  activeWorkspaceTab="brief"
-                  expanded={false}
-                  {...(snapshot ? { repositoryProblems: orderedProblems } : {})}
-                  {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
-                  {...(teamSnapshots.length ? { teamSnapshots } : {})}
-                  {...(teamBrief ? { teamBrief } : {})}
-                  {...(teams[0] ? { teamWorkspaceId: teams[0].workspaceId } : {})}
-                  {...(teams[0]
-                    ? { perspectiveId: perspectiveForRole(teams[0].role) as TeamPerspectiveId }
-                    : {})}
-                  {...(teams[0]?.repositories.length
-                    ? {
-                        teamRepositoryNames: teams[0].repositories.map(
-                          (repo) => repo.repository_full_name,
-                        ),
-                      }
-                    : {})}
-                />
               </>
             ) : (
               <section className="flex flex-col items-center justify-center gap-6 p-8 sm:p-12 max-w-2xl mx-auto">
