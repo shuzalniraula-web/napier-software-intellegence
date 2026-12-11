@@ -44,6 +44,34 @@ jobs:
       - name: Deterministic structural gate (tokenless)
         run: node ../scripts/gate-offline.mjs
 
+  # ── Rust · Napier issue engines + standalone worker (Option 2) ──
+  napier-issues-worker:
+    name: Rust · napier-issues engines + worker
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: napier-worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: napier-worker
+      - name: Format check
+        run: cargo fmt --all -- --check
+      - name: Clippy (deny warnings, all engine features)
+        run: cargo clippy --workspace --all-targets --features napier-blast/tree-sitter,napier-drift/tree-sitter,napier-orchestrator/sandbox,napier-issues-worker/tree-sitter -- -D warnings
+      - name: Tests (graph engines + worker pipeline)
+        run: cargo test --workspace
+      - name: Tests (tree-sitter AST extraction + source scan)
+        run: |
+          cargo test -p napier-blast -p napier-drift --features tree-sitter
+          cargo test -p napier-issues-worker --features tree-sitter
+      - name: Tests (tokio sandbox gates in git worktree)
+        run: cargo test -p napier-orchestrator --features sandbox
+
   # ── Go 20% — Distributed backend and orchestration ──
   go-backend:
     name: Go 20% · orchestration

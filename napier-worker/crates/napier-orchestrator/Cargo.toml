@@ -1,0 +1,24 @@
+[package]
+name = "napier-orchestrator"
+version = "0.1.0"
+edition = "2021"
+description = "Napier resolution orchestrator: ambiguity gate and 4-gate Ready/Blocked routing"
+license = "MIT"
+
+[dependencies]
+napier-core = { path = "../napier-core" }
+serde.workspace = true
+thiserror.workspace = true
+
+# Native-only sandbox execution (git worktree + gate commands). In the
+# wasm32 worker build patches arrive with their proofs instead — a worker
+# cannot run git or arbitrary commands.
+tokio = { workspace = true, optional = true }
+
+[features]
+default = []
+sandbox = ["dep:tokio"]
+
+[lib]
+name = "napier_orchestrator"
+path = "src/lib.rs"

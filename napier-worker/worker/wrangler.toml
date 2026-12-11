@@ -1,0 +1,11 @@
+# Napier issue-intelligence worker (Option 2: standalone Rust worker).
+# Deploy: worker-build --release && wrangler deploy
+# The main Napier worker is untouched by this deployment.
+name = "napier-issues"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-09-28"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[build]
+command = "worker-build --release"

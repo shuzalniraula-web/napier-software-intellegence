@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  CircleAlert,
+  ExternalLink,
+} from "lucide-react";
+import { motion } from "motion/react";
 import { childKindLabel, childrenOf, kindLabel, type GraphNode } from "@/lib/graph-data";
 import type { RoleDef } from "@/lib/access";
 import { knownRemedy, useRemediation, type IssueLike } from "@/lib/remediation";
@@ -10,6 +18,15 @@ import { CoworkAgents } from "./CoworkAgents";
 import { VirtualCodeLab } from "./VirtualCodeLab";
 import { IssueDeepDive } from "@/components/team/IssueDeepDive";
 import { issueDepth, type IssueDepth } from "@/lib/issue-depth";
+import {
+  buildClassifyRequest,
+  classifyIssues,
+  ISSUE_TABS,
+  ISSUES_WORKER_URL,
+  type ClassifyResponse,
+  type IssueTabId,
+  type VerificationProof,
+} from "@/lib/issue-intelligence";
 import { cn } from "@/lib/utils";
 
 /* deterministic scoring, identical approach to the dossier */
@@ -416,6 +433,242 @@ function IssueDepthBlock({
   );
 }
 
+/* ---------------- Rust issue-engine tab lists ---------------- */
+
+function TabEmpty({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="text-muted-foreground border-border bg-surface rounded-lg border border-dashed px-3 py-3 text-[11px] leading-relaxed">
+      {children}
+    </p>
+  );
+}
+
+const MAX_ROWS_SHOWN = 15;
+
+function BlastRiskList({ data }: { data: ClassifyResponse }) {
+  if (!data.blastRisk.length)
+    return (
+      <TabEmpty>
+        No downstream exposure: nothing in the stored import graph depends on the changed
+        symbols in this area within 5 hops.
+      </TabEmpty>
+    );
+  return (
+    <div className="space-y-2">
+      {data.blastRisk.map((issue) => {
+        const report = issue.blast;
+        if (!report) return null;
+        return (
+          <div key={issue.id} className="border-border bg-surface rounded-lg border px-3 py-2.5">
+            <div className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
+                {report.originSymbol}
+              </span>
+              <span className="border-border bg-surface-2 rounded-full border px-2 py-0.5 text-[9px] font-medium">
+                {issue.severity}
+              </span>
+            </div>
+            <p className="text-muted-foreground mt-0.5 truncate font-mono text-[10px]">
+              {report.originFile} · {report.changeType.replace(/_/g, " ")}
+              {report.originCommit ? ` · ${report.originCommit.slice(0, 7)}` : ""}
+            </p>
+            <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
+              {report.totalImpactedFiles} file(s) exposed:
+            </p>
+            <ul className="mt-1 space-y-1">
+              {report.affectedNodes.slice(0, MAX_ROWS_SHOWN).map((node) => (
+                <li key={`${node.filePath}-${node.hopDistance}`} className="flex items-baseline gap-1.5">
+                  <span
+                    className={cn(
+                      "shrink-0 rounded px-1 py-px font-mono text-[9px] font-semibold",
+                      node.hopDistance === 1
+                        ? "bg-primary/15 text-primary"
+                        : "bg-surface-2 text-muted-foreground",
+                    )}
+                  >
+                    hop {node.hopDistance}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate font-mono text-[10px]" title={node.breakageReason}>
+                    {node.filePath}
+                  </span>
+                  <span className="text-muted-foreground shrink-0 font-mono text-[9px]">
+                    {Math.round(node.confidence * 100)}%
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {report.affectedNodes.length > MAX_ROWS_SHOWN && (
+              <p className="text-muted-foreground mt-1 text-[10px]">
+                +{report.affectedNodes.length - MAX_ROWS_SHOWN} more exposed file(s) in the Rust
+                response
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function humanDriftType(driftType: string) {
+  return driftType
+    .split("_")
+    .map((word) => word[0]?.toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+function SilentDriftList({ data }: { data: ClassifyResponse }) {
+  if (!data.silentDrift.length)
+    return (
+      <TabEmpty>
+        No silent drift found: no new import cycles, layer violations or fan-out regressions
+        in the stored analysis.
+      </TabEmpty>
+    );
+  return (
+    <div className="space-y-2">
+      {data.silentDrift.slice(0, MAX_ROWS_SHOWN).map((issue) => {
+        const drift = issue.drift;
+        if (!drift) return null;
+        return (
+          <div key={issue.id} className="border-border bg-surface rounded-lg border px-3 py-2.5">
+            <div className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
+                {humanDriftType(drift.driftType)}
+              </span>
+              <span className="border-border bg-surface-2 rounded-full border px-2 py-0.5 text-[9px] font-medium">
+                {issue.severity}
+              </span>
+            </div>
+            <p className="text-muted-foreground mt-0.5 truncate font-mono text-[10px]">
+              {drift.file} · rule {drift.violatedRuleId}
+              {drift.baselineValue !== undefined
+                ? ` · baseline ${drift.baselineValue} → current ${drift.currentValue}`
+                : ""}
+            </p>
+            <p className="mt-1 text-[11px] leading-relaxed">{drift.detail}</p>
+          </div>
+        );
+      })}
+      {data.silentDrift.length > MAX_ROWS_SHOWN && (
+        <p className="text-muted-foreground text-[10px]">
+          +{data.silentDrift.length - MAX_ROWS_SHOWN} more drift finding(s) in the Rust response
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ReadyBlockedList({ data }: { data: ClassifyResponse }) {
+  const gateRows = (proof: VerificationProof | undefined) => {
+    if (!proof) return [];
+    return [
+      ["Typecheck / build", proof.typecheckOrBuildPassed],
+      ["Tests", proof.testsPassed],
+      ["Downstream blast clear", proof.downstreamBlastClear],
+      ["Zero new drift", proof.zeroNewDrift],
+    ] as const;
+  };
+  return (
+    <div className="space-y-4">
+      <section className="space-y-2">
+        <h3 className="text-[10px] font-semibold tracking-normal text-emerald-500">
+          Ready · {data.ready.length}
+        </h3>
+        {data.ready.length ? (
+          data.ready.map((issue) => (
+            <div
+              key={issue.id}
+              className="border-emerald-500/30 bg-surface rounded-lg border px-3 py-2.5"
+            >
+              <p className="text-[12px] font-medium">{issue.title}</p>
+              <ul className="mt-1.5 space-y-0.5">
+                {gateRows(issue.resolution?.verificationProof).map(([label, passed]) => (
+                  <li key={label} className="flex items-center gap-1.5 text-[10px]">
+                    {passed ? (
+                      <CheckCircle2 className="size-3 shrink-0 text-emerald-500" />
+                    ) : (
+                      <CircleAlert className="size-3 shrink-0 text-rose-400" />
+                    )}
+                    <span className={passed ? "" : "text-muted-foreground"}>{label}</span>
+                  </li>
+                ))}
+              </ul>
+              {issue.resolution?.verifiedPatchDiff && (
+                <details className="mt-2">
+                  <summary className="text-primary cursor-pointer text-[10px] hover:underline">
+                    Verified patch (1-click merge)
+                  </summary>
+                  <pre className="bg-background/60 mt-1 max-h-48 overflow-auto rounded border border-border p-2 font-mono text-[9px] leading-relaxed">
+                    {issue.resolution.verifiedPatchDiff}
+                  </pre>
+                </details>
+              )}
+            </div>
+          ))
+        ) : (
+          <TabEmpty>
+            Nothing is Ready: no issue carries a candidate patch with all four verification
+            gates passing.
+          </TabEmpty>
+        )}
+      </section>
+
+      <section className="space-y-2">
+        <h3 className="text-[10px] font-semibold tracking-normal text-rose-400">
+          Blocked · {data.blocked.length}
+        </h3>
+        {data.blocked.length ? (
+          data.blocked.slice(0, MAX_ROWS_SHOWN).map((issue) => {
+            const blocker = issue.resolution?.blocker;
+            return (
+              <div key={issue.id} className="border-border bg-surface rounded-lg border px-3 py-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
+                    {issue.title}
+                  </span>
+                  {blocker && (
+                    <span className="border-rose-400/30 bg-rose-400/10 text-rose-300 rounded-full border px-2 py-0.5 font-mono text-[9px]">
+                      {blocker.blockerType}
+                    </span>
+                  )}
+                </div>
+                {blocker && (
+                  <>
+                    <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+                      {blocker.summary}
+                    </p>
+                    <ul className="mt-1.5 space-y-1">
+                      {blocker.options.map((option) => (
+                        <li key={option.id} className="text-[10px] leading-relaxed">
+                          <span className="font-medium">{option.label}</span>
+                          <span className="text-muted-foreground"> — {option.impactSummary}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {blocker.downstreamImpactedFiles > 0 && (
+                      <p className="text-muted-foreground mt-1 font-mono text-[9px]">
+                        downstream impact: {blocker.downstreamImpactedFiles} file(s)
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          })
+        ) : (
+          <TabEmpty>Nothing is Blocked — every routed issue is Ready above.</TabEmpty>
+        )}
+        {data.blocked.length > MAX_ROWS_SHOWN && (
+          <p className="text-muted-foreground text-[10px]">
+            +{data.blocked.length - MAX_ROWS_SHOWN} more blocked issue(s) in the Rust response
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}
+
 export function MentorPanel({
   node,
   role,
@@ -549,6 +802,53 @@ export function MentorPanel({
   const panelIssues = liveIssues.length ? liveIssues : issues;
   const [focusedIssue, setFocusedIssue] = useState<string | null>(null);
 
+  /* Rust issue engine (napier-issues worker): the four Issue views are
+     classified server-side in Rust. The selected tab is sticky — clicking
+     Blast Risk stays on Blast Risk until another tab is clicked. */
+  const [issueTab, setIssueTab] = useState<IssueTabId>("open");
+  const [classifyState, setClassifyState] = useState<
+    | { status: "idle" }
+    | { status: "loading" }
+    | { status: "error"; message: string }
+    | { status: "done"; data: ClassifyResponse }
+  >({ status: "idle" });
+
+  useEffect(() => {
+    if (visibleTab !== "brief" || !repositorySnapshot) return;
+    const request = buildClassifyRequest({
+      repository: deepRepository || repositorySnapshot.repository?.full_name || "",
+      snapshot: repositorySnapshot,
+      node,
+      openIssues: panelIssues.map((issue) => ({
+        id: issue.id,
+        title: issue.title,
+        ...(issue.likelyFiles?.[0] ? { file: issue.likelyFiles[0] } : {}),
+        severity: issue.severity,
+        evidence: issue.evidence,
+      })),
+    });
+    if (!request) {
+      setClassifyState({ status: "idle" });
+      return;
+    }
+    const controller = new AbortController();
+    setClassifyState({ status: "loading" });
+    classifyIssues(request, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setClassifyState({ status: "done", data });
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setClassifyState({
+          status: "error",
+          message: cause instanceof Error ? cause.message : "Rust issue engine unreachable",
+        });
+      });
+    return () => controller.abort();
+    // panelIssues identity is the data version; node/snapshot scope the call.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleTab, repositorySnapshot, node, panelIssues]);
+
   const trackers = useMemo(
     () => trackersFor(voice, node, related, issues, resolvedIds, repositorySnapshot),
     [voice, node, related, issues, resolvedIds, repositorySnapshot],
@@ -624,132 +924,261 @@ export function MentorPanel({
         {visibleTab === "brief" && (
           <>
             <p className="text-muted-foreground text-[11px] leading-relaxed">
-              Tracked signals for this {kindLabel[node.kind].toLowerCase()}. Click a box for the
-              detail and the evidence it came from.
+              Tracked signals for this {kindLabel[node.kind].toLowerCase()}, classified by the
+              Rust issue engine. Click a category — it stays selected until you click another.
             </p>
 
-            {trackers.map((t) => {
-              const open = openCard === t.id;
-              return (
-                <div key={t.id} className="border-border bg-surface rounded-lg border">
+            {/* Horizontal category tabs: Open · Blast Risk · Silent Drift · Ready & Blocked */}
+            <div
+              role="tablist"
+              aria-label="Issue categories"
+              className="border-border bg-surface flex flex-wrap gap-1 rounded-xl border p-1"
+            >
+              {ISSUE_TABS.map((tab) => {
+                const active = issueTab === tab.id;
+                const count =
+                  tab.id === "open"
+                    ? panelIssues.length || DEMO_ISSUES.length
+                    : classifyState.status === "done"
+                      ? tab.id === "blast"
+                        ? classifyState.data.blastRisk.length
+                        : tab.id === "drift"
+                          ? classifyState.data.silentDrift.length
+                          : classifyState.data.ready.length + classifyState.data.blocked.length
+                      : "—";
+                return (
                   <button
-                    onClick={() => setOpenCard(open ? null : t.id)}
-                    className="hover:bg-surface-2 flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left transition-colors"
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setIssueTab(tab.id)}
+                    className={cn(
+                      "relative flex-1 rounded-lg px-2 py-2 text-[10px] font-semibold whitespace-nowrap transition-colors",
+                      active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                    )}
                   >
-                    <span
-                      className="size-1.5 shrink-0 rounded-full"
-                      style={{ background: t.tone }}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] font-medium">{t.title}</span>
-                      <span className="text-muted-foreground block truncate text-[11px]">
-                        {t.headline}
-                      </span>
-                    </span>
-                    <span className="border-border bg-surface-2 rounded-full border px-2 py-0.5 text-[10px]">
-                      {t.count}
+                    {active && (
+                      <motion.span
+                        layoutId="issue-tab-active"
+                        transition={{ type: "spring", stiffness: 500, damping: 38, mass: 0.9 }}
+                        className="border-primary/20 bg-primary/10 absolute inset-0 rounded-lg border"
+                      />
+                    )}
+                    <span className="relative">{tab.label}</span>
+                    <span className="border-border bg-surface-2 relative ml-1.5 rounded-full border px-1.5 py-px font-mono text-[9px]">
+                      {count}
                     </span>
                   </button>
+                );
+              })}
+            </div>
 
-                  {open && (
-                    <div className="border-border border-t px-3 py-2.5">
-                      <ul className="space-y-1">
-                        {t.detail.length ? (
-                          t.detail.map((d) => (
-                            <li key={d} className="text-[11px] leading-relaxed">
-                              {d}
-                            </li>
-                          ))
-                        ) : (
-                          <li className="text-muted-foreground text-[11px]">{t.id === "problems" ? null : "Nothing tracked."}</li>
-                        )}
-                      </ul>
-                      {/* The first card people look at carries the full depth,
-                          not just a headline. The Fix queue below repeats the
-                          same block from the same computed data. */}
-                      {/* Simple list. The full detail is on the next page —
-                          nothing heavy is dumped into this card. */}
-                      {t.id === "problems" &&
-                          (panelIssues.length > 0 || DEMO_ISSUES.length > 0) && (
-                        <div className="mt-3 space-y-1">
-                          {(panelIssues.length ? panelIssues : DEMO_ISSUES).slice(0, 6).map((issue) => {
-                            const number =
-                              issue.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ??
-                              issue.id.match(/(\d+)/)?.[1] ??
-                              "";
+            <p className="text-muted-foreground text-[11px] leading-relaxed">
+              {ISSUE_TABS.find((tab) => tab.id === issueTab)?.description}
+            </p>
+
+            {classifyState.status === "loading" && (
+              <p
+                role="status"
+                className="text-muted-foreground flex items-center gap-2 text-[11px]"
+              >
+                <span className="glow-ring bg-primary size-1.5 rounded-full" /> Rust issue engine
+                is classifying the stored analysis…
+              </p>
+            )}
+            {classifyState.status === "error" && (
+              <div
+                role="alert"
+                className="border-rose-400/30 bg-rose-400/5 rounded-lg border px-3 py-2.5 text-[11px] leading-relaxed"
+              >
+                <span className="font-semibold text-rose-300">Rust issue engine unreachable</span>{" "}
+                <span className="text-muted-foreground">
+                  ({ISSUES_WORKER_URL}): {classifyState.message}. Open issues below still come
+                  from GitHub. Blast Risk, Silent Drift and Ready &amp; Blocked are not computed
+                  — no fallback numbers are invented.
+                </span>
+              </div>
+            )}
+
+            {issueTab === "open" && (
+              <div className="border-border bg-surface rounded-lg border px-3 py-2.5">
+                <div className="space-y-1">
+                  {(panelIssues.length ? panelIssues : DEMO_ISSUES).slice(0, 6).map((issue) => {
+                    const number =
+                      issue.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ??
+                      issue.id.match(/(\d+)/)?.[1] ??
+                      "";
+                    return (
+                      <div key={issue.id}>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="mt-0.5 size-1.5 shrink-0 rounded-full"
+                            style={{ background: sevTone[issue.severity] ?? "var(--primary)" }}
+                          />
+                          {(() => {
+                            // A router Link inside this overlay was not
+                            // navigating — the click never reached the router.
+                            // A plain window navigation always opens the page.
+                            const demo = DEMO_ISSUES.find((item) => item.title === issue.title);
+                            const target =
+                              teamWorkspaceId && deepRepository && number
+                                ? `/issues/${teamWorkspaceId}/${number}?repo=${encodeURIComponent(deepRepository)}`
+                                : demo
+                                  ? `/issues/demo/${demo.number}`
+                                  : "/team";
                             return (
-                              <div key={issue.id}>
-                                <div className="flex items-center gap-2">
-                                <span
-                                  className="mt-0.5 size-1.5 shrink-0 rounded-full"
-                                  style={{ background: sevTone[issue.severity] ?? "var(--primary)" }}
-                                />
-                                {(() => {
-                                  // A router Link inside this overlay was not
-                                  // navigating — the click never reached the router.
-                                  // A plain window navigation always opens the page.
-                                  const demo = DEMO_ISSUES.find((item) => item.title === issue.title);
-                                  const target =
-                                    teamWorkspaceId && deepRepository && number
-                                      ? `/issues/${teamWorkspaceId}/${number}?repo=${encodeURIComponent(deepRepository)}`
-                                      : demo
-                                        ? `/issues/demo/${demo.number}`
-                                        : "/team";
-                                  return (
-                                    <button
-                                      type="button"
-                                      onPointerDown={(event) => {
-                                        event.stopPropagation();
-                                        if (event.button === 0) window.location.assign(target);
-                                      }}
-                                      className="min-w-0 flex-1 truncate text-left text-[11px] text-primary hover:underline"
-                                      title="Open the full issue detail"
-                                    >
-                                      {issue.title} →
-                                    </button>
-                                  );
-                                })()}
-                                </div>
-                                {(() => {
-                                  // One real line of depth under each issue: which
-                                  // part of the codebase, how big it is, how far a
-                                  // change reaches and how risky — all measured
-                                  // from the stored analysis, never assumed.
-                                  const depth = depths.get(issue.id);
-                                  if (!depth) return null;
-                                  const part = (depth.areas ?? [])[0];
-                                  const extra = depth.organization.repositories.length;
-                                  return (
-                                    <p className="mt-0.5 mb-2 text-[10px] leading-relaxed text-muted-foreground">
-                                      {part
-                                        ? part.area +
-                                          " · " +
-                                          part.files.length +
-                                          " file(s) · " +
-                                          depth.dependencies.count +
-                                          " importer(s) · " +
-                                          depth.status.level +
-                                          " blast"
-                                        : depth.failure.evidence}
-                                      {extra ? " · " + extra + " other repo(s) import this code" : ""}
-                                    </p>
-                                  );
-                                })()}
-                              </div>
+                              <button
+                                type="button"
+                                onPointerDown={(event) => {
+                                  event.stopPropagation();
+                                  if (event.button === 0) window.location.assign(target);
+                                }}
+                                className="text-primary min-w-0 flex-1 truncate text-left text-[11px] hover:underline"
+                                title="Open the full issue detail"
+                              >
+                                {issue.title} →
+                              </button>
                             );
-                          })}
-                          {panelIssues.length > 6 && (
-                            <p className="text-muted-foreground text-[10px]">+{panelIssues.length - 6} more in the team Issues tab</p>
-                          )}
+                          })()}
                         </div>
-                      )}
-                      
-                      <EvidenceStrip items={t.evidence} onOpen={onOpen} />
-                    </div>
+                        {(() => {
+                          // One real line of depth under each issue: which
+                          // part of the codebase, how big it is, how far a
+                          // change reaches and how risky — all measured
+                          // from the stored analysis, never assumed.
+                          const depth = depths.get(issue.id);
+                          if (!depth) return null;
+                          const part = (depth.areas ?? [])[0];
+                          const extra = depth.organization.repositories.length;
+                          return (
+                            <p className="text-muted-foreground mt-0.5 mb-2 text-[10px] leading-relaxed">
+                              {part
+                                ? part.area +
+                                  " · " +
+                                  part.files.length +
+                                  " file(s) · " +
+                                  depth.dependencies.count +
+                                  " importer(s) · " +
+                                  depth.status.level +
+                                  " blast"
+                                : depth.failure.evidence}
+                              {extra ? " · " + extra + " other repo(s) import this code" : ""}
+                            </p>
+                          );
+                        })()}
+                      </div>
+                    );
+                  })}
+                  {panelIssues.length > 6 && (
+                    <p className="text-muted-foreground text-[10px]">
+                      +{panelIssues.length - 6} more in the team Issues tab
+                    </p>
                   )}
                 </div>
-              );
-            })}
+                <EvidenceStrip
+                  items={trackers.find((t) => t.id === "problems")?.evidence ?? []}
+                  onOpen={onOpen}
+                />
+              </div>
+            )}
+
+            {issueTab === "blast" &&
+              (classifyState.status === "done" ? (
+                <BlastRiskList data={classifyState.data} />
+              ) : classifyState.status === "idle" ? (
+                <TabEmpty>
+                  Blast Risk is computed by the Rust engine from the stored import graph. This
+                  area has no stored analysis yet — connect or re-analyze a repository first.
+                </TabEmpty>
+              ) : null)}
+
+            {issueTab === "drift" &&
+              (classifyState.status === "done" ? (
+                <SilentDriftList data={classifyState.data} />
+              ) : classifyState.status === "idle" ? (
+                <TabEmpty>
+                  Silent Drift is computed by the Rust engine from the stored import graph. This
+                  area has no stored analysis yet — connect or re-analyze a repository first.
+                </TabEmpty>
+              ) : null)}
+
+            {issueTab === "ready" &&
+              (classifyState.status === "done" ? (
+                <ReadyBlockedList data={classifyState.data} />
+              ) : classifyState.status === "idle" ? (
+                <TabEmpty>
+                  Ready &amp; Blocked routing needs the Rust engine verdicts above. This area has
+                  no stored analysis yet — connect or re-analyze a repository first.
+                </TabEmpty>
+              ) : null)}
+
+            {classifyState.status === "done" && (
+              <div className="space-y-1">
+                <p className="text-muted-foreground font-mono text-[9px] leading-relaxed">
+                  Rust napier-issues · {classifyState.data.generatedAt} ·{" "}
+                  {classifyState.data.engine.files} files · {classifyState.data.engine.edges}{" "}
+                  edges · {classifyState.data.engine.blastGroups} blast group(s) · source scan{" "}
+                  {classifyState.data.engine.treeSitterSourceScan
+                    ? "tree-sitter on"
+                    : "off in this build"}
+                </p>
+                {classifyState.data.engine.limitations.length > 0 && (
+                  <ul className="list-disc space-y-0.5 pl-4">
+                    {classifyState.data.engine.limitations.map((limitation) => (
+                      <li key={limitation} className="text-muted-foreground text-[9px] leading-relaxed">
+                        {limitation}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            {trackers
+              .filter((t) => t.id === "incidents" || t.id === "ownership")
+              .map((t) => {
+                const open = openCard === t.id;
+                return (
+                  <div key={t.id} className="border-border bg-surface rounded-lg border">
+                    <button
+                      onClick={() => setOpenCard(open ? null : t.id)}
+                      className="hover:bg-surface-2 flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left transition-colors"
+                    >
+                      <span
+                        className="size-1.5 shrink-0 rounded-full"
+                        style={{ background: t.tone }}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] font-medium">{t.title}</span>
+                        <span className="text-muted-foreground block truncate text-[11px]">
+                          {t.headline}
+                        </span>
+                      </span>
+                      <span className="border-border bg-surface-2 rounded-full border px-2 py-0.5 text-[10px]">
+                        {t.count}
+                      </span>
+                    </button>
+
+                    {open && (
+                      <div className="border-border border-t px-3 py-2.5">
+                        <ul className="space-y-1">
+                          {t.detail.length ? (
+                            t.detail.map((d) => (
+                              <li key={d} className="text-[11px] leading-relaxed">
+                                {d}
+                              </li>
+                            ))
+                          ) : (
+                            <li className="text-muted-foreground text-[11px]">Nothing tracked.</li>
+                          )}
+                        </ul>
+                        <EvidenceStrip items={t.evidence} onOpen={onOpen} />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
 
             {related.length > 0 && (
               <div className="pt-2">

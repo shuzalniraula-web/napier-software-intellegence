@@ -1,0 +1,25 @@
+[package]
+name = "napier-drift"
+version = "0.1.0"
+edition = "2021"
+description = "Napier silent-drift engine: cycles, layer violations, loop calls, fan-out"
+license = "MIT"
+
+[dependencies]
+napier-core = { path = "../napier-core" }
+serde.workspace = true
+petgraph.workspace = true
+
+# Native tree-sitter source scan (call-in-loop, unbounded loop). Off by
+# default so the wasm32 worker build skips C grammars entirely.
+tree-sitter = { workspace = true, optional = true }
+tree-sitter-rust = { workspace = true, optional = true }
+tree-sitter-typescript = { workspace = true, optional = true }
+
+[features]
+default = []
+tree-sitter = ["dep:tree-sitter", "dep:tree-sitter-rust", "dep:tree-sitter-typescript"]
+
+[lib]
+name = "napier_drift"
+path = "src/lib.rs"

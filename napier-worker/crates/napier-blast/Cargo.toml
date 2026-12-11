@@ -1,0 +1,25 @@
+[package]
+name = "napier-blast"
+version = "0.1.0"
+edition = "2021"
+description = "Napier blast-radius engine: transitive impact of a changed symbol"
+license = "MIT"
+
+[dependencies]
+napier-core = { path = "../napier-core" }
+serde.workspace = true
+petgraph.workspace = true
+
+# Native AST extraction. Off by default so the wasm32 worker build never has
+# to compile C grammars; enable with `--features tree-sitter`.
+tree-sitter = { workspace = true, optional = true }
+tree-sitter-rust = { workspace = true, optional = true }
+tree-sitter-typescript = { workspace = true, optional = true }
+
+[features]
+default = []
+tree-sitter = ["dep:tree-sitter", "dep:tree-sitter-rust", "dep:tree-sitter-typescript"]
+
+[lib]
+name = "napier_blast"
+path = "src/lib.rs"

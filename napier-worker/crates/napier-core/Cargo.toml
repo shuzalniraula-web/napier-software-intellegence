@@ -1,0 +1,20 @@
+[package]
+name = "napier-core"
+version = "0.1.0"
+edition = "2021"
+description = "Napier core domain types for the software-intelligence issue engines"
+license = "MIT"
+
+[dependencies]
+serde.workspace = true
+petgraph.workspace = true
+thiserror.workspace = true
+
+# chrono's clock is not available on wasm32-unknown-unknown (the worker
+# build); the worker supplies timestamps itself. Native builds get a helper.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[lib]
+name = "napier_core"
+path = "src/lib.rs"

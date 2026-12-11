@@ -1,0 +1,32 @@
+[package]
+name = "napier-issues-worker"
+version = "0.1.0"
+edition = "2021"
+description = "Napier issue-intelligence Cloudflare Worker (Option 2: standalone Rust worker)"
+license = "MIT"
+
+[features]
+default = []
+# Native builds only: enables the tree-sitter source scan in the engines.
+# The wasm32 worker build never enables this (C grammars), and says so in
+# /health and in every classify response's limitations.
+tree-sitter = ["napier-blast/tree-sitter", "napier-drift/tree-sitter"]
+
+[lib]
+name = "napier_issues_worker"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+napier-core = { path = "../crates/napier-core" }
+napier-blast = { path = "../crates/napier-blast" }
+napier-drift = { path = "../crates/napier-drift" }
+napier-orchestrator = { path = "../crates/napier-orchestrator" }
+serde.workspace = true
+serde_json.workspace = true
+
+# worker-rs. Compiles for wasm32-unknown-unknown; the fetch handler below is
+# cfg-gated to wasm so `cargo test` on native hosts exercises the pure
+# classify pipeline without a JS runtime.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+worker = "0.9"

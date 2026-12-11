@@ -16,7 +16,7 @@
     "test": "npx --no-install bun test ./tests",
     "verify:live": "node scripts/verify-live.mjs",
     "verify:stack": "node scripts/verify-stack.mjs",
-    "verify:rust": "cd rust-engine && cargo build --release && cargo test --release",
+    "verify:rust": "cd rust-engine && cargo build --release && cargo test --release && cd ../napier-worker && cargo test --workspace && cargo test -p napier-blast -p napier-drift --features tree-sitter && cargo test -p napier-orchestrator --features sandbox && cargo test -p napier-issues-worker --features tree-sitter",
     "verify:go": "cd go-backend && go build ./... && go test ./...",
     "verify:all": "npm run verify:stack && npm run verify:rust && npm run verify:go && npm test && npx tsc --noEmit",
     "gate": "node gate/nykst-gate.mjs",

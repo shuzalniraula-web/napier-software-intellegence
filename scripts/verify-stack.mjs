@@ -91,6 +91,7 @@ const WIRING = [
   { file: "src/lib/redis.server.ts", marker: "UPSTASH_REDIS_REST_URL", label: "Redis adapter" },
   { file: "src/lib/analytics.server.ts", marker: "cacheGet<", label: "Redis used by live metrics" },
   { file: "src/lib/infrastructure-status.server.ts", marker: "redisStatus", label: "Redis status visible" },
+  { file: "src/lib/issue-intelligence.ts", marker: "napier-issues", label: "Rust issue engines used by Issue panel" },
 ];
 console.log("Real-usage wiring (allocation must be used, not only present)");
 for (const wiring of WIRING) {
