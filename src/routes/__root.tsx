@@ -85,7 +85,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Nykst" },
+      { title: "Napier" },
       { name: "description", content: "System navigator for software organizations." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -165,7 +165,7 @@ function RootComponent() {
       <div key={location.pathname} className="animate-page-in">
         <Outlet />
       </div>
-      {/* No sweep on navigation: the opening motion belongs to opening Nykst,
+      {/* No sweep on navigation: the opening motion belongs to opening Napier,
           which the entrance animation already owns. Moving between pages just
           needs a quiet 400ms fade so the destination still arrives softly. */}
       <PressPhysics />

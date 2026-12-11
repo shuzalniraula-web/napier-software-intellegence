@@ -14,15 +14,15 @@ import { ArrowRight, Menu, X } from "lucide-react";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Nykst — The Operating System for Your Company's Software" },
+      { title: "Napier — Software Intelligence for Your Company" },
       {
         name: "description",
         content:
-          "Nykst builds one living system model of your company's software so you can see what a change will break before it ships. AI agents work from that same evidence.",
+          "Napier builds one living system model of your company's software so you can see what a change will break before it ships. AI agents work from that same evidence.",
       },
       {
         property: "og:title",
-        content: "Nykst — The Operating System for Your Company's Software",
+        content: "Napier — Software Intelligence for Your Company",
       },
       {
         property: "og:description",
@@ -62,7 +62,7 @@ const cascadeParent = {
   show: { transition: { staggerChildren: 0.09, delayChildren: 0.05 } },
 };
 
-/** The entrance animation plays on every open of Nykst, the way Netflix plays
+/** The entrance animation plays on every open of Napier, the way Netflix plays
     its ta-dum every time the app opens — it is a brand moment, not a tutorial.
     It never replays mid-session: in-app navigation does not reload the page,
     so only a genuine open (fresh tab, bookmark, refresh) sees it. */
@@ -93,7 +93,7 @@ const LandingContent = () => {
     }
     if (githubResult === "requested")
       setGithubNotice(
-        "Access requested. An owner of that organization has to approve Nykst on GitHub first.",
+        "Access requested. An owner of that organization has to approve Napier on GitHub first.",
       );
     if (githubResult === "expired")
       setGithubNotice("That GitHub sign-in link expired. Click Connect GitHub to try again.");
@@ -129,7 +129,7 @@ const LandingContent = () => {
   // A quiet light that follows the pointer across the hero. It lives behind
   // the copy, so the type stays plain and the page still feels responsive.
   useEffect(() => {
-    const hero = document.querySelector<HTMLElement>(".nykst-landing-hero");
+    const hero = document.querySelector<HTMLElement>(".napier-landing-hero");
     if (!hero || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let frame = 0;
     const onMove = (event: PointerEvent) => {
@@ -156,13 +156,13 @@ const LandingContent = () => {
 
   const menuItems = [
     ["/demo", "See how it works", "Five real steps — click through the whole product."],
-    ["/about", "About Nykst", "The intelligence layer above your software."],
+    ["/about", "About Napier", "The intelligence layer above your software."],
     [
       "/advantages",
-      "Advantages of using Nykst",
+      "Advantages of using Napier",
       "Why understanding compounds across the organization.",
     ],
-    ["/value", "Value that Nykst gives", "What becomes easier, safer, and more explainable."],
+    ["/value", "Value that Napier gives", "What becomes easier, safer, and more explainable."],
     ["/lessons", "Insights", "What software organizations learn from their systems."],
     // These pages were fully built and reading real stored data, but nothing in
     // the app linked to any of them: a visitor could not reach /loop, /safer or
@@ -171,12 +171,12 @@ const LandingContent = () => {
     [
       "/graph?demo=1",
       "Demo company",
-      "See Nykst on a real repository without connecting GitHub.",
+      "See Napier on a real repository without connecting GitHub.",
     ],
     [
       "/loop",
       "The loop",
-      "What Nykst predicted, what happened, and what it is still waiting on.",
+      "What Napier predicted, what happened, and what it is still waiting on.",
     ],
     ["/safer", "Getting safer over time", "The break-rate trend, measured against CI."],
     [
@@ -192,7 +192,7 @@ const LandingContent = () => {
     [
       "/analyze",
       "Analyze any repository",
-      "Run Nykst's engine over any public GitHub repo. Measured, not invented.",
+      "Run Napier's engine over any public GitHub repo. Measured, not invented.",
     ],
   ] as const;
 
@@ -211,7 +211,7 @@ const LandingContent = () => {
   };
 
   return (
-    <main className="nykst-landing relative min-h-screen overflow-x-hidden">
+    <main className="napier-landing relative min-h-screen overflow-x-hidden">
       {menuOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/35 backdrop-blur-sm"
@@ -224,7 +224,7 @@ const LandingContent = () => {
             <div className="flex items-center justify-between border-b border-border pb-4">
               <div>
                 <span className="text-primary text-[10px] font-mono tracking-normal">
-                  Explore Nykst
+                  Explore Napier
                 </span>
                 <h2 className="mt-1 text-lg font-semibold">A clearer way into the system</h2>
               </div>
@@ -265,10 +265,10 @@ const LandingContent = () => {
       <header className="premium-header relative mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-6">
         <div className="flex flex-col leading-none">
           <span className="font-display text-[19px] font-semibold tracking-[-0.03em] text-foreground">
-            Nykst
+            Napier
           </span>
           <span className="mt-1 font-mono text-[8px] tracking-[0.34em] text-white/40 uppercase">
-            Software intelligence
+            Software Intelligence
           </span>
         </div>
         <nav className="flex w-full items-center gap-2 overflow-x-auto pb-0.5 text-xs sm:w-auto sm:gap-4 sm:text-sm">
@@ -295,8 +295,8 @@ const LandingContent = () => {
         </nav>
       </header>
 
-      <section className="nykst-landing-hero relative mx-auto max-w-6xl px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-28">
-        <div className="nykst-ambient-drift" aria-hidden="true" />
+      <section className="napier-landing-hero relative mx-auto max-w-6xl px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-28">
+        <div className="napier-ambient-drift" aria-hidden="true" />
         <div className="grid items-center gap-10 md:grid-cols-[1.05fr_0.95fr] lg:gap-16">
           <motion.div
             variants={cascadeParent}
@@ -423,7 +423,7 @@ const loadIntroFonts = async () => {
 };
 
 /** Top-level Landing component — the brand entrance plays on every open of
-    Nykst, then reveals the dashboard. Three phases: waiting for the display
+    Napier, then reveals the dashboard. Three phases: waiting for the display
     font (so the wordmark never swaps faces mid-animation), the intro itself,
     and the dashboard. Reduced motion is the only skip. */
 function Landing() {
@@ -488,9 +488,9 @@ function Landing() {
 /** Brand entrance animation — the logo's own story, told in five seconds, long
     enough to actually watch: the lights come up from black, a signal pulse is
     sent through the system, light blooms, the signal-wave N settles in, the
-    Nykst wordmark forms letter by letter, a baseline draws, the finished
+    Napier wordmark forms letter by letter, a baseline draws, the finished
     lockup holds for a breath, and the whole thing lifts as the dashboard
-    takes over. Charcoal ground, ambient light, film grain — the same Nykst. */
+    takes over. Charcoal ground, ambient light, film grain — the same Napier. */
 const INTRO_MS = 5000;
 
 /** Each glyph of the wordmark drifts up and locks — the long expo-out glide
@@ -602,7 +602,7 @@ const IntroAnimation = () => {
                 node pulses on the living map. */}
             <motion.img
               src="/nykst-mark.png"
-              alt="Nykst"
+              alt="Napier"
               width={704}
               height={704}
               fetchPriority="high"
@@ -629,7 +629,7 @@ const IntroAnimation = () => {
             animate="show"
             className="font-display flex text-[3.4rem] leading-none font-semibold tracking-[-0.045em] text-[#f0f3f7] sm:text-[4.4rem]"
           >
-            {"Nykst".split("").map((letter, index) => (
+            {"Napier".split("").map((letter, index) => (
               <motion.span
                 key={`${letter}-${index}`}
                 variants={letterVariant}

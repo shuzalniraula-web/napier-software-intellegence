@@ -366,17 +366,17 @@
  * — one accent, hairlines, generous space, no glow inside the panels.
  */
 /* The landing runs the same dark palette as the rest of the product. */
-body:has(.nykst-landing) {
+body:has(.napier-landing) {
   background-color: #06070a;
   color-scheme: dark;
 }
 
 /* The header band is one step below the ground, separating by depth. */
-body:has(.nykst-landing) header {
+body:has(.napier-landing) header {
   background-color: var(--landing-header);
 }
 
-.nykst-landing {
+.napier-landing {
   /* Deep charcoal ground, cool near-white type, cool hairlines. Cyan is the
      signal everywhere — including the side menu — and violet is atmosphere.
      Green only ever means healthy. */
@@ -409,7 +409,7 @@ body:has(.nykst-landing) header {
  * falloffs — two symmetric blobs are the tell of a template. A film-grain layer sits on
  * top; real premium dark surfaces are never perfectly smooth.
  */
-.nykst-landing-hero {
+.napier-landing-hero {
   background-color: #06070a;
   background-image:
     /* The hero's light returns to the ground before the section ends, so the
@@ -426,7 +426,7 @@ body:has(.nykst-landing) header {
 /* Film grain: 4% fractal noise over the hero. It costs nothing visually and
    removes the flat, rendered-from-a-prompt quality of a perfectly clean
    gradient. */
-.nykst-landing-hero::before {
+.napier-landing-hero::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -440,7 +440,7 @@ body:has(.nykst-landing) header {
 }
 
 /* The grain paints under the content, not over it. */
-.nykst-landing-hero > * {
+.napier-landing-hero > * {
   position: relative;
   z-index: 1;
 }
@@ -536,12 +536,12 @@ body:has(.nykst-landing) header {
    with dark text no matter what the component asked for. They are gone — the
    dock now keeps its own dark design everywhere. */
 
-.nykst-landing .landing-ghost {
+.napier-landing .landing-ghost {
   border-color: var(--border);
   color: var(--foreground);
 }
 
-.nykst-landing .landing-ghost:hover {
+.napier-landing .landing-ghost:hover {
   background-color: var(--surface-2);
 }
 
@@ -1044,7 +1044,7 @@ body:has(.nykst-landing) header {
    All of it is disabled under prefers-reduced-motion.
    ---------------------------------------------------------------------- */
 
-.nykst-ambient-drift {
+.napier-ambient-drift {
   position: absolute;
   inset: -12%;
   z-index: 0;
@@ -1071,7 +1071,7 @@ body:has(.nykst-landing) header {
    layer moved with translate3d — the gradient is painted once and the GPU
    composes the movement. Positioning a gradient with CSS variables repainted
    the whole hero on every pointer frame and made scrolling feel sticky. */
-.nykst-landing-hero::after {
+.napier-landing-hero::after {
   content: "";
   position: absolute;
   top: 0;
@@ -1090,7 +1090,7 @@ body:has(.nykst-landing) header {
   opacity: 0;
   transition: opacity 600ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-.nykst-landing-hero[data-pointer="on"]::after {
+.napier-landing-hero[data-pointer="on"]::after {
   opacity: 1;
 }
 
@@ -1127,8 +1127,8 @@ body:has(.nykst-landing) header {
   transition: r 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.nykst-landing-graph svg g[aria-label]:hover text,
-.nykst-landing-graph svg g[aria-label]:focus-visible text {
+.napier-landing-graph svg g[aria-label]:hover text,
+.napier-landing-graph svg g[aria-label]:focus-visible text {
   fill: #ffffff;
 }
 
@@ -1158,12 +1158,12 @@ body:has(.nykst-landing) header {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nykst-ambient-drift,
+  .napier-ambient-drift,
   .nykst-core-breathe,
   .nykst-node-pulse {
     animation: none;
   }
-  .nykst-landing-hero::after {
+  .napier-landing-hero::after {
     display: none;
   }
   .premium-button::after {

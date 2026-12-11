@@ -22,7 +22,7 @@ export function PublicInfoPage({
           to="/"
           className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-sm transition-colors"
         >
-          <ArrowLeft className="size-4" /> Back to Nykst
+          <ArrowLeft className="size-4" /> Back to Napier
         </Link>
         <div className="mt-16 max-w-3xl">
           <span className="text-primary text-xs font-mono tracking-normal">{eyebrow}</span>
