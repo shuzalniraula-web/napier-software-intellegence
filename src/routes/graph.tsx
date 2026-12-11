@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { GraphCanvas, type NodeSignal } from "@/components/graph/GraphCanvas";
 import { MentorPanel } from "@/components/graph/MentorPanel";
@@ -64,6 +64,7 @@ export const Route = createFileRoute("/graph")({
 });
 
 function GraphPage() {
+  const navigate = useNavigate();
   const [orgSlug, setOrgSlug] = useState("acme");
   const [provider, setProvider] = useState("github");
   const [graphView, setGraphView] = useState<GraphView>("repo");
@@ -525,7 +526,7 @@ function GraphPage() {
               } catch {
                 // The tour is decorative; storage is not required to navigate.
               }
-              window.location.assign("/");
+              navigate({ to: "/" });
             }}
             className="border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground inline-flex size-8 items-center justify-center rounded-lg border transition-colors"
             aria-label="Return to opening dashboard"
@@ -533,6 +534,7 @@ function GraphPage() {
           >
             <X className="size-4" />
           </button>
+          {/* We use history.back() for a proper SPA navigation that doesn't restart the entrance animation */}
           <Link to="/" className="flex items-center gap-2.5">
             <span className="glow-ring bg-primary block size-2 rounded-full" />
             <span className="text-[13px] font-semibold tracking-normal">Napier</span>
