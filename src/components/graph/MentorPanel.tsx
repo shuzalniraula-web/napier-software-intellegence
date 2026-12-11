@@ -18,7 +18,7 @@ import type { ProblemTrace, RepositorySnapshot } from "@/lib/repository-graph";
 import { CoworkAgents } from "./CoworkAgents";
 import { VirtualCodeLab } from "./VirtualCodeLab";
 import { IssueDeepDive } from "@/components/team/IssueDeepDive";
-import { issueDepth, type IssueDepth } from "@/lib/issue-depth";
+import { enrichLiveIssueFiles, issueDepth, type IssueDepth } from "@/lib/issue-depth";
 import {
   buildClassifyRequest,
   classifyIssues,
@@ -1000,23 +1000,6 @@ export function MentorPanel({
     setDeepIssue({ number });
   };
 
-  // The depth shown inside the panel itself, not only behind a modal click.
-  // Computed from the stored analysis, so it is identical to the deep dive.
-  const depths = useMemo(() => {
-    const map = new Map<string, IssueDepth>();
-    for (const issue of issues) {
-      map.set(
-        issue.id,
-        issueDepth({
-          issue,
-          node,
-          ...(repositorySnapshot ? { snapshot: repositorySnapshot } : {}),
-          ...(teamSnapshots?.length ? { teamSnapshots } : {}),
-        }),
-      );
-    }
-    return map;
-  }, [issues, node, repositorySnapshot, teamSnapshots]);
   const [openDepth, setOpenDepth] = useState<string | null>(issues[0]?.id ?? null);
 
   // Connecting GitHub must visibly change this panel. The snapshot's issues
@@ -1054,7 +1037,36 @@ export function MentorPanel({
     };
   }, [repositorySnapshot?.repository?.full_name]);
 
-  const panelIssues = liveIssues.length ? liveIssues : issues;
+  // Displayed rows: live GitHub rows when present, enriched with the
+  // snapshot's file evidence so depth works for the rows actually shown
+  // after connecting — not just for snapshot rows.
+  const panelIssues = useMemo(
+    () =>
+      enrichLiveIssueFiles(
+        liveIssues.length ? liveIssues : issues,
+        issues,
+        repositorySnapshot?.analysis?.files,
+      ),
+    [liveIssues, issues, repositorySnapshot],
+  );
+
+  // The depth shown inside the panel itself, not only behind a modal click.
+  // Computed from the stored analysis, so it is identical to the deep dive.
+  const depths = useMemo(() => {
+    const map = new Map<string, IssueDepth>();
+    for (const issue of panelIssues) {
+      map.set(
+        issue.id,
+        issueDepth({
+          issue,
+          node,
+          ...(repositorySnapshot ? { snapshot: repositorySnapshot } : {}),
+          ...(teamSnapshots?.length ? { teamSnapshots } : {}),
+        }),
+      );
+    }
+    return map;
+  }, [panelIssues, node, repositorySnapshot, teamSnapshots]);
   const [focusedIssue, setFocusedIssue] = useState<string | null>(null);
 
   /* Rust issue engine (napier-issues worker): the four Issue views are

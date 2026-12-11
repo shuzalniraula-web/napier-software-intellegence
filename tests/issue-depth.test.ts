@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { issueDepth } from "../src/lib/issue-depth";
+import { enrichLiveIssueFiles, issueDepth } from "../src/lib/issue-depth";
 import type { GraphNode } from "../src/lib/graph-data";
 import type { RepositorySnapshot } from "../src/lib/repository-graph";
 
@@ -70,6 +70,50 @@ function snapshotWithHistory(): RepositorySnapshot {
     ],
   } as unknown as RepositorySnapshot;
 }
+
+describe("enrichLiveIssueFiles", () => {
+  const snapshotIssues = [
+    { id: "42", likelyFiles: ["src/lib/a.ts"], evidence: "snapshot evidence" },
+  ];
+  const analyzed = [{ path: "src/lib/a.ts" }, { path: "src/lib/b.ts" }];
+
+  test("same-id snapshot problem supplies the live row's files", () => {
+    const live = [
+      { id: "42", title: "Crash in foo", likelyFiles: [] as string[], evidence: "live body" },
+    ];
+    const enriched = enrichLiveIssueFiles(live, snapshotIssues, analyzed);
+    expect(enriched[0]?.likelyFiles).toEqual(["src/lib/a.ts"]);
+    expect(enriched[0]?.evidence).toBe("live body");
+  });
+
+  test("title naming an analyzed file matches by keyword evidence", () => {
+    const live = [
+      {
+        id: "7",
+        title: "checkout crashes on empty cart",
+        likelyFiles: [] as string[],
+        evidence: "",
+      },
+    ];
+    const enriched = enrichLiveIssueFiles(live, snapshotIssues, [
+      { path: "src/lib/checkout.ts" },
+    ]);
+    expect(enriched[0]?.likelyFiles).toEqual(["src/lib/checkout.ts"]);
+  });
+
+  test("no match stays empty — depth says so instead of guessing", () => {
+    const live = [
+      {
+        id: "9",
+        title: "Something unrelated broke",
+        likelyFiles: [] as string[],
+        evidence: "no file named here",
+      },
+    ];
+    const enriched = enrichLiveIssueFiles(live, snapshotIssues, analyzed);
+    expect(enriched[0]?.likelyFiles).toEqual([]);
+  });
+});
 
 describe("issueDepth history", () => {
   test("surfaces only commits touching the affected files, newest first", () => {
