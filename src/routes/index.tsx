@@ -437,8 +437,8 @@ function Landing() {
       return;
     }
 
-    // Arriving by navigation (back button, the Nykst link, a deep link, then
-    // home) is not opening Nykst — the entrance already had its moment on this
+    // Arriving by navigation (back button, the Napier link, a deep link, then
+    // home) is not opening Napier — the entrance already had its moment on this
     // page load. Replaying it here is the thing that irritates.
     if (hasNavigatedThisPageLoad()) {
       setPhase("done");
@@ -480,201 +480,204 @@ function Landing() {
   // Before the font is ready, hold true black — the theater lights are still
   // down. The beats then start on time instead of racing the webfont.
   if (phase === "fonts")
-    return <main className="nykst-landing min-h-screen" style={{ backgroundColor: "#000000" }} />;
+    return <main className="napier-landing min-h-screen" style={{ backgroundColor: "#000000" }} />;
   if (phase === "intro") return <IntroAnimation />;
   return <LandingContent />;
 }
 
-/** Brand entrance animation — the logo's own story, told in five seconds, long
-    enough to actually watch: the lights come up from black, a signal pulse is
-    sent through the system, light blooms, the signal-wave N settles in, the
-    Napier wordmark forms letter by letter, a baseline draws, the finished
-    lockup holds for a breath, and the whole thing lifts as the dashboard
-    takes over. Charcoal ground, ambient light, film grain — the same Napier. */
-const INTRO_MS = 5000;
+/** Napier entrance animation — 3.5 seconds, premium and focused.
+ *
+ * Beats:
+ * 0   — Lights down, then a single signal pulse from centre.
+ * 0.6 — The mark rises with a breath; light blooms around it.
+ * 1.4 — Wordmark snaps in letter by letter with a clean spring.
+ * 2.2 — Baseline draws centre-out; everything holds for a breath.
+ * 2.9 — Soft fade up into the dashboard. Never a cut.
+ */
+const INTRO_MS = 3500;
 
-/** Each glyph of the wordmark drifts up and locks — the long expo-out glide
-    Apple uses, not a snappy spring. The wordmark is the last thing to arrive,
-    so it gets the slowest, most deliberate motion in the sequence. */
+/** Signal pulse travelling outward from the centre of the screen. */
+const pulseVariant: Variants = {
+  hidden: { scaleX: 0, opacity: 0 },
+  show: {
+    scaleX: [0, 1, 1, 0],
+    opacity: [0, 0.9, 0.9, 0],
+    transition: {
+      duration: 2.4,
+      times: [0, 0.4, 0.7, 1],
+      ease: [0.25, 1, 0.3, 1],
+    },
+  },
+};
+
+/** The mark rises and breathes like a living node. */
+const markVariant: Variants = {
+  hidden: { scale: 0.5, opacity: 0, filter: "blur(20px)" },
+  show: {
+    scale: [0.5, 1, 1.02, 1],
+    opacity: [0, 1, 1, 1],
+    filter: ["blur(20px)", "blur(0px)", "blur(0px)", "blur(0px)"],
+    transition: {
+      duration: 1.8,
+      times: [0, 0.5, 0.85, 1],
+      ease: [0.25, 1, 0.3, 1],
+    },
+  },
+};
+
+/** Bloom behind the mark — soft, coloured, breathing. */
+const bloomVariant: Variants = {
+  hidden: { scale: 0.3, opacity: 0 },
+  show: {
+    scale: [0.3, 1.4, 1.2],
+    opacity: [0, 0.5, 0.25],
+    transition: {
+      duration: 2.6,
+      times: [0, 0.5, 1],
+      ease: [0.25, 1, 0.3, 1],
+    },
+  },
+};
+
+/** Each glyph of the wordmark lands with a quick, clean spring — not a drift. */
 const letterVariant: Variants = {
-  hidden: { opacity: 0, y: 30, filter: "blur(10px)" },
+  hidden: { opacity: 0, y: 18, filter: "blur(12px)" },
   show: {
     opacity: 1,
     y: 0,
     filter: "blur(0px)",
-    transition: { duration: 0.95, ease: [0.16, 1, 0.3, 1] },
+    transition: { duration: 0.45, ease: [0.25, 1, 0.3, 1] },
   },
 };
 
 const wordmarkParent = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.18, delayChildren: 2.3 } },
+  show: { transition: { staggerChildren: 0.09, delayChildren: 1.1 } },
+};
+
+/** Baseline drawing centre-out as the name settles onto it. */
+const baselineVariant: Variants = {
+  hidden: { scaleX: 0, opacity: 0 },
+  show: {
+    scaleX: 1,
+    opacity: 1,
+    transition: { duration: 0.7, delay: 2.1, ease: [0.25, 1, 0.3, 1] },
+  },
+};
+
+/** Whole lockup lifts slightly and fades into the dashboard. */
+const liftVariant: Variants = {
+  hidden: { y: 0, opacity: 1 },
+  show: { y: -14, opacity: 0, transition: { duration: 0.9, ease: [0.25, 1, 0.3, 1] } },
 };
 
 const IntroAnimation = () => {
   return (
-    <main className="nykst-landing relative flex min-h-screen items-center justify-center overflow-hidden">
-      {/* Beat 0 — the lights are down: true black, easing up over 1.6 seconds
-          to reveal the charcoal ground. Every later sibling paints above this,
-          so the brand beats play on top of the dimming exactly as they would
-          on the lit stage. */}
+    <main className="napier-landing relative flex min-h-screen items-center justify-center overflow-hidden">
+      {/* Beat 0 — true black, then lights come up fast (0.5s). */}
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[#000000]"
         initial={{ opacity: 1 }}
         animate={{ opacity: 0 }}
-        transition={{ duration: 1.6, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.5, ease: [0.25, 1, 0.3, 1] }}
       />
 
-      {/* Ambient light: cyan from above, violet from below, as on the
-          dashboard. It breathes once slowly while the lockup holds — the
-          system is alive, not a static frame. */}
+      {/* Ambient gradient mesh — slow, breathing, never static. */}
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         initial={{ opacity: 0 }}
-        animate={{ opacity: [0, 0.9, 0.65, 0.8, 0.65] }}
-        transition={{ duration: 5, times: [0, 0.16, 0.42, 0.78, 1] }}
+        animate={{
+          opacity: [0, 0.5, 0.35, 0.55],
+          scale: [1, 1.05, 1, 1.08],
+        }}
+        transition={{
+          duration: 8,
+          times: [0, 0.25, 0.75, 1],
+          ease: [0.25, 1, 0.3, 1],
+          repeat: Infinity,
+        }}
         style={{
           background:
-            "radial-gradient(ellipse 40% 36% at 50% 42%, rgb(34 211 238 / 0.14), transparent 70%), radial-gradient(ellipse 34% 30% at 50% 58%, rgb(167 139 250 / 0.12), transparent 70%)",
+            "radial-gradient(ellipse 60% 50% at 50% 30%, rgb(34 211 238 / 0.18), transparent 70%), radial-gradient(ellipse 50% 40% at 50% 70%, rgb(167 139 250 / 0.14), transparent 70%), radial-gradient(circle 20% at 80% 20%, rgb(244 62 141 / 0.08), transparent 50%)",
         }}
       />
 
-      {/* Beat 1 — a signal is sent: one cyan hairline pulses out from the
-          centre, the way a pulse travels the system graph. Slow enough to
-          follow, with a tail so the line reads as travelling, not stretching. */}
+      {/* Beat 1 — signal pulse from centre, travelling outward. */}
       <motion.div
         aria-hidden="true"
-        className="pointer-events-none absolute h-px w-[min(760px,86vw)]"
+        variants={pulseVariant}
+        initial="hidden"
+        animate="show"
+        className="pointer-events-none absolute h-[1px] w-[min(900px,92vw)] top-1/2 -translate-y-1/2"
         style={{
-          background: "linear-gradient(90deg, transparent, rgb(34 211 238 / 0.85), transparent)",
-        }}
-        initial={{ scaleX: 0, opacity: 0 }}
-        animate={{ scaleX: [0, 1, 1, 0.4], opacity: [0, 0.9, 0.9, 0.25] }}
-        transition={{
-          duration: 3.6,
-          delay: 0.5,
-          times: [0, 0.3, 0.6, 1],
-          ease: [0.16, 1, 0.3, 1],
+          background: "linear-gradient(90deg, transparent, rgb(34 211 238 / 0.9), rgb(167 139 250 / 0.6), transparent)",
         }}
       />
 
-      {/* The lockup itself holds completely still from 1.4s to 4.5s — the wordmark
-          arrives slowly and then just stays, the way an Apple product shot
-          rests before the page moves on. A gentle 8px lift and fade hand the
-          eye to the dashboard at the end: a fade, never a cut. */}
+      {/* The lockup — mark + wordmark + baseline, centred. */}
       <motion.div
+        variants={liftVariant}
+        initial="hidden"
+        animate="show"
         className="relative flex flex-col items-center"
-        initial={{ y: 26, opacity: 0 }}
-        animate={{ y: [26, 0, 0, -8], opacity: [0, 1, 1, 0] }}
-        transition={{
-          duration: 5,
-          times: [0, 0.28, 0.9, 1],
-          ease: [0.16, 1, 0.3, 1],
-        }}
       >
-        <div className="relative flex items-center gap-7 sm:gap-9">
-          {/* Beat 2 — light blooms behind the mark itself. The bloom lives
-              inside the mark's own box, so it is centred on the mark at every
-              screen size instead of on the gap between mark and word. */}
-          <div className="relative flex size-[84px] shrink-0 items-center justify-center sm:size-[104px]">
-            <motion.div
-              aria-hidden="true"
-              className="pointer-events-none absolute size-[460px] rounded-full"
-              style={{
-                background:
-                  "radial-gradient(circle, rgb(34 211 238 / 0.2) 0%, rgb(139 92 246 / 0.09) 45%, transparent 70%)",
-              }}
-              initial={{ scale: 0.4, opacity: 0 }}
-              animate={{ scale: [0.4, 1, 1.06], opacity: [0, 0.75, 0.5] }}
-              transition={{
-                duration: 2.4,
-                delay: 1.6,
-                times: [0, 0.55, 1],
-                ease: [0.16, 1, 0.3, 1],
-              }}
-            />
-
-            {/* Beat 3 — the signal-wave mark settles in. The asset is a true
-                transparent near-white PNG, so it paints correctly on charcoal
-                with no blend-mode tricks. It breathes once at ~3.1s, the way a
-                node pulses on the living map. */}
-            <motion.img
-              src="/nykst-mark.png"
-              alt="Napier"
-              width={704}
-              height={704}
-              fetchPriority="high"
-              initial={{ opacity: 0, scale: 0.68, filter: "blur(10px)" }}
-              animate={{
-                opacity: [0, 1, 1, 1],
-                scale: [0.68, 1, 1.03, 1],
-                filter: ["blur(10px)", "blur(0px)", "blur(0px)", "blur(0px)"],
-              }}
-              transition={{
-                duration: 5,
-                times: [0, 0.44, 0.64, 0.72],
-                ease: [0.16, 1, 0.3, 1],
-              }}
-              className="drop-shadow-[0_0_20px_rgba(34,211,238,0.45)] relative size-full"
-            />
-          </div>
-
-          {/* Beat 4 — the wordmark forms letter by letter, each glyph landing
-              with the long expo-out glide instead of sliding as one block. */}
-          <motion.span
-            variants={wordmarkParent}
+        <div className="relative flex items-center gap-8 sm:gap-10">
+          {/* Bloom behind the mark. */}
+          <motion.div
+            variants={bloomVariant}
             initial="hidden"
             animate="show"
-            className="font-display flex text-[3.4rem] leading-none font-semibold tracking-[-0.045em] text-[#f0f3f7] sm:text-[4.4rem]"
-          >
-            {"Napier".split("").map((letter, index) => (
-              <motion.span
-                key={`${letter}-${index}`}
-                variants={letterVariant}
-                className="inline-block"
-              >
-                {letter}
-              </motion.span>
-            ))}
-          </motion.span>
-
-          {/* Beat 5 — the pulse keeps going past the lockup: the hairline
-              starts at the lockup's own right edge and travels outward, so it
-              reads as the system extending beyond the name — never as the
-              name itself sliding sideways. */}
-          <motion.div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-full h-px w-[52vw] origin-left"
+            className="pointer-events-none absolute size-[560px] rounded-full blur-[120px] mix-blend-screen"
             style={{
               background:
-                "linear-gradient(90deg, rgb(34 211 238 / 0.7), rgb(167 139 250 / 0.25), transparent)",
+                "radial-gradient(circle, rgb(34 211 238 / 0.25) 0%, rgb(167 139 250 / 0.12) 40%, transparent 70%)",
             }}
-            initial={{ scaleX: 0, opacity: 0 }}
-            animate={{ scaleX: [0, 1], opacity: [0, 0.7, 0] }}
-            transition={{
-              duration: 1.6,
-              delay: 2.6,
-              times: [0, 0.45, 1],
-              ease: [0.16, 1, 0.3, 1],
-            }}
+          />
+
+          {/* Beat 2 — the Napier mark rises with a breath. */}
+          <motion.img
+            variants={markVariant}
+            initial="hidden"
+            animate="show"
+            src="/nykst-mark.png"
+            alt="Napier"
+            width={704}
+            height={704}
+            fetchPriority="high"
+            className="relative size-[84px] sm:size-[104px] shrink-0 drop-shadow-[0_0_30px_rgba(34,211,238,0.5)]"
           />
         </div>
 
-        {/* Beat 6 — the baseline is the lockup's own width (the column is
-            content-sized, so w-full is exactly the row above), drawn from the
-            centre outward as the ground the name settles onto. */}
+        {/* Beat 4 — wordmark snaps in letter by letter. */}
+        <motion.span
+          variants={wordmarkParent}
+          initial="hidden"
+          animate="show"
+          className="font-display flex text-[3.2rem] leading-none font-semibold tracking-[-0.05em] text-[#f0f3f7] sm:text-[4.2rem] mt-2"
+        >
+          {"Napier".split("").map((letter, index) => (
+            <motion.span
+              key={`${letter}-${index}`}
+              variants={letterVariant}
+              className="inline-block"
+            >
+              {letter}
+            </motion.span>
+          ))}
+        </motion.span>
+
+        {/* Beat 2.2 — baseline draws centre-out. */}
         <motion.div
-          aria-hidden="true"
-          className="mt-7 h-px w-full origin-center"
+          variants={baselineVariant}
+          initial="hidden"
+          animate="show"
+          className="mt-8 h-[1px] w-[min(420px,80vw)] origin-center"
           style={{
             background:
-              "linear-gradient(90deg, transparent, rgb(34 211 238 / 0.5), rgb(167 139 250 / 0.4), transparent)",
+              "linear-gradient(90deg, transparent, rgb(34 211 238 / 0.6), rgb(167 139 250 / 0.4), transparent)",
           }}
-          initial={{ scaleX: 0, opacity: 0 }}
-          animate={{ scaleX: 1, opacity: 1 }}
-          transition={{ duration: 0.9, delay: 2.0, ease: [0.16, 1, 0.3, 1] }}
         />
       </motion.div>
     </main>
