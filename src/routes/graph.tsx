@@ -907,7 +907,7 @@ function GraphPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      window.location.assign("/graph?demo=1");
+                      navigate({ to: "/graph", search: { demo: "1" } });
                     }}
                     className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
                   >

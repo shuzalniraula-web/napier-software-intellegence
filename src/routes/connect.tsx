@@ -42,7 +42,7 @@ function ConnectPage() {
       const data = (await response.json()) as { error?: string; login?: string };
       if (!response.ok) throw new Error(data.error ?? "Could not connect that token.");
       setToken("");
-      window.location.assign("/graph");
+      navigate({ to: "/graph" });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Connection failed.");
     } finally {
