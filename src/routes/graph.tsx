@@ -492,6 +492,26 @@ function GraphPage() {
     }
   };
 
+  // Click-to-code from the issue depth block: find the graph node that
+  // stands for this file path and jump to it (files get selected, folders
+  // open), returning to Overview so the code is actually visible. Paths
+  // the current graph does not contain are a no-op.
+  const jumpToPath = (path: string) => {
+    const find = (candidate: GraphNode): GraphNode | null => {
+      if (candidate.detail?.path === path || candidate.analysisRef?.paths.includes(path))
+        return candidate;
+      for (const child of childrenOf(candidate)) {
+        const hit = find(child);
+        if (hit) return hit;
+      }
+      return null;
+    };
+    const hit = find(root);
+    if (!hit) return;
+    setWorkspaceMode("overview");
+    jumpTo(hit);
+  };
+
   const childKind = (centerChildren[0]?.kind ?? "file") as GraphNode["kind"];
   const inspected = activeSelected ?? center;
   const systemUnavailableReason = !snapshot
@@ -1043,6 +1063,7 @@ function GraphPage() {
               inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
             }
             onOpen={drill}
+            onJumpToPath={jumpToPath}
             activeWorkspaceTab="brief"
             expanded={true}
             {...(snapshot ? { repositoryProblems: orderedProblems } : {})}
@@ -1071,6 +1092,7 @@ function GraphPage() {
               inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
             }
             onOpen={drill}
+            onJumpToPath={jumpToPath}
             activeWorkspaceTab="ask"
             expanded={true}
             {...(snapshot ? { repositoryProblems: orderedProblems } : {})}
@@ -1099,6 +1121,7 @@ function GraphPage() {
               inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
             }
             onOpen={drill}
+            onJumpToPath={jumpToPath}
             activeWorkspaceTab="code"
             expanded={true}
             {...(snapshot ? { repositoryProblems: orderedProblems } : {})}

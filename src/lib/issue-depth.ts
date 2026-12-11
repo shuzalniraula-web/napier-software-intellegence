@@ -32,6 +32,8 @@ export type IssueDepth = {
     cycles: string[][];
   };
   logic: string;
+  /** Recent commits that touched the affected files — how this became an issue. */
+  history: Array<{ sha: string; message: string; date: string; url?: string }>;
   organization: {
     repositories: Array<{ repository: string; importers: string[]; services: string[] }>;
     totalImporters: number;
@@ -76,7 +78,14 @@ function importersOf(snapshot: RepositorySnapshot | undefined, paths: string[]) 
  * the graph node. `teamSnapshots` supplies the cross-repository view.
  */
 export function issueDepth(input: {
-  issue: { id: string; title: string; area: string; evidence: string; likelyFiles?: string[]; body?: string };
+  issue: {
+    id: string;
+    title: string;
+    area: string;
+    evidence: string;
+    likelyFiles?: string[];
+    body?: string;
+  };
   node: GraphNode;
   snapshot?: RepositorySnapshot;
   teamSnapshots?: RepositorySnapshot[];
@@ -144,7 +153,10 @@ export function issueDepth(input: {
     .map((record) => text(record["title"]) || "Closed issue");
 
   const failurePaths = files.length ? files : [node.detail?.path ?? node.label];
-  const evidence = issue.evidence || text(issue.body).slice(0, 240) || "No detector evidence stored for this issue.";
+  const evidence =
+    issue.evidence ||
+    text(issue.body).slice(0, 240) ||
+    "No detector evidence stored for this issue.";
 
   const parts = [
     `${files.length || 1} file${files.length === 1 ? "" : "s"} in ${areas.map((a) => a.area).join(", ") || "the selected area"}`,
@@ -155,6 +167,19 @@ export function issueDepth(input: {
   if (tests.size) parts.push(`${tests.size} test file(s)`);
   const logic = `A failure here travels along this chain: ${parts.join(" → ")}. ${cycles.length ? `${cycles.length} import cycle(s) include this code, so the blast does not stop at one hop.` : "No import cycle includes this code."}`;
 
+  // How it became an issue: the stored history of changes to these files,
+  // newest first. Empty when the snapshot carries no history for them.
+  const history = [...(snapshot?.history?.commits ?? [])]
+    .filter((commit) => commit.files.some((file) => files.includes(file)))
+    .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0))
+    .slice(0, 5)
+    .map((commit) => ({
+      sha: commit.sha,
+      message: commit.message,
+      date: commit.date,
+      ...(commit.url ? { url: commit.url } : {}),
+    }));
+
   // Cross-repository: which other team repositories import the same paths.
   const organization: IssueDepth["organization"] = { repositories: [], totalImporters: 0 };
   for (const other of input.teamSnapshots ?? []) {
@@ -162,7 +187,9 @@ export function issueDepth(input: {
     if (!name || name === snapshot?.repository?.full_name) continue;
     const otherEdges = (other.dependency_graph?.edges ?? []) as Edge[];
     const hits = otherEdges
-      .filter((edge) => files.some((path) => (edge.to ?? "").endsWith(path) || path.endsWith(edge.to ?? "___")))
+      .filter((edge) =>
+        files.some((path) => (edge.to ?? "").endsWith(path) || path.endsWith(edge.to ?? "___")),
+      )
       .map((edge) => edge.from ?? "unknown");
     if (!hits.length) continue;
     const otherServices = (other.analysis?.services ?? [])
@@ -189,6 +216,7 @@ export function issueDepth(input: {
       cycles,
     },
     logic,
+    history,
     organization,
     status: {
       level: node.blast?.level ?? "Unknown",

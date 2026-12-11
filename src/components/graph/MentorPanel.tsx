@@ -344,6 +344,7 @@ function IssueDepthBlock({
   expanded,
   onToggle,
   onOpenDeep,
+  onJumpToPath,
   action,
 }: {
   issue: { id: string; title: string };
@@ -351,15 +352,41 @@ function IssueDepthBlock({
   expanded: boolean;
   onToggle: () => void;
   onOpenDeep: () => void;
+  /** Jump the graph to a file path (click-to-code). Absent where no graph
+   *  navigation exists — paths then render as plain text, never fake links. */
+  onJumpToPath?: (path: string) => void;
   /** Real stored actions only — never generic advice. */
   action?: React.ReactNode;
 }) {
-  return (
-    <div className="border-border/70 mt-2 overflow-hidden rounded-lg border">
+  const PathLink = ({ path }: { path: string }) =>
+    onJumpToPath ? (
       <button
         type="button"
+        onClick={() => onJumpToPath(path)}
+        title={`Open ${path} in the graph`}
+        className="text-primary font-mono text-[10px] break-all hover:underline"
+      >
+        {path}
+      </button>
+    ) : (
+      <span className="font-mono text-[10px] break-all">{path}</span>
+    );
+  const pathList = (paths: string[]) =>
+    paths.map((path, index) => (
+      <span key={path}>
+        {index > 0 ? ", " : ""}
+        <PathLink path={path} />
+      </span>
+    ));
+  return (
+    <div className="border-border/70 mt-2 overflow-hidden rounded-lg border">
+      <motion.button
+        type="button"
+        data-motion-tactile=""
+        whileTap={{ scale: 0.99 }}
+        transition={SPRING_TACTILE}
         onClick={onToggle}
-        className="bg-background/40 flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[10px] font-semibold"
+        className="bg-background/40 flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left text-[10px] font-semibold outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
         aria-expanded={expanded}
       >
         <span className="text-primary">Where · why · dependencies · impact</span>
@@ -372,97 +399,170 @@ function IssueDepthBlock({
             expanded && "rotate-180",
           )}
         />
-      </button>
-      {expanded && (
-        <div className="space-y-2.5 border-t border-border/70 px-2.5 py-2.5">
-          <div>
-            <p className="text-[9px] font-semibold tracking-wide uppercase">Where the problem is</p>
-            {depth.areas.length ? (
-              depth.areas.map((area) => (
-                <p key={area.area} className="text-muted-foreground mt-0.5 font-mono text-[10px]">
-                  {area.area} · {area.files.join(", ")}
-                </p>
-              ))
-            ) : (
-              <p className="text-muted-foreground mt-0.5 text-[10px]">{issue.title}</p>
-            )}
-          </div>
-          <div>
-            <p className="text-[9px] font-semibold tracking-wide uppercase">
-              What the issue is · where it fails
-            </p>
-            <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
-              {depth.failure.evidence}
-            </p>
-            {depth.failure.incidents.length > 0 && (
-              <p className="text-primary mt-0.5 text-[10px]">
-                Failed before: {depth.failure.incidents.slice(0, 3).join(" · ")}
-              </p>
-            )}
-          </div>
-          <div>
-            <p className="text-[9px] font-semibold tracking-wide uppercase">Dependencies</p>
-            {depth.dependencies.direct.length ? (
-              depth.dependencies.direct.slice(0, 6).map((edge, index) => (
-                <p key={index} className="text-muted-foreground mt-0.5 font-mono text-[10px]">
-                  {edge.path}
-                  {edge.line ? `:${edge.line}` : ""} · {edge.role}
-                </p>
-              ))
-            ) : (
-              <p className="text-muted-foreground mt-0.5 text-[10px]">
-                No stored importers for this file.
-              </p>
-            )}
-            {(depth.dependencies.tests.length > 0 ||
-              depth.dependencies.services.length > 0 ||
-              depth.dependencies.entrypoints.length > 0) && (
-              <p className="text-muted-foreground mt-1 text-[10px]">
-                {depth.dependencies.entrypoints.length} endpoint(s) ·{" "}
-                {depth.dependencies.services.length} service(s) · {depth.dependencies.tests.length}{" "}
-                test(s)
-              </p>
-            )}
-          </div>
-          <div>
-            <p className="text-[9px] font-semibold tracking-wide uppercase">
-              The logic of the impact
-            </p>
-            <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
-              {depth.logic}
-            </p>
-          </div>
-          <div>
-            <p className="text-[9px] font-semibold tracking-wide uppercase">
-              Impact on the codebase · the organization
-            </p>
-            <p className="text-muted-foreground mt-0.5 text-[10px]">
-              {depth.status.level} blast · {depth.status.services} service(s) · {depth.status.teams}{" "}
-              team(s)
-            </p>
-            {depth.organization.repositories.length ? (
-              depth.organization.repositories.slice(0, 4).map((repo) => (
-                <p key={repo.repository} className="text-muted-foreground mt-0.5 text-[10px]">
-                  {repo.repository} · {repo.importers.length} importer(s)
-                  {repo.services.length ? ` · ${repo.services.join(", ")}` : ""}
-                </p>
-              ))
-            ) : (
-              <p className="text-muted-foreground mt-0.5 text-[10px]">
-                No other team repository imports this code in the stored analyses.
-              </p>
-            )}
-          </div>
-          {action && <div className="border-t border-border/70 pt-2">{action}</div>}
-          <button
-            type="button"
-            onClick={onOpenDeep}
-            className="text-primary inline-flex items-center gap-1 text-[10px] hover:underline"
+      </motion.button>
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div
+            key="depth-body"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={SPRING_SHEET}
+            className="overflow-hidden"
           >
-            Open full detail <ChevronRight className="size-3" />
-          </button>
-        </div>
-      )}
+            <div className="space-y-2.5 border-t border-border/70 px-2.5 py-2.5">
+              <div>
+                <p className="text-[9px] font-semibold tracking-wide uppercase">
+                  Where the problem is — click a file to open it in the graph
+                </p>
+                {depth.areas.length ? (
+                  depth.areas.map((area) => (
+                    <p key={area.area} className="mt-0.5 text-[10px]">
+                      <span className="text-muted-foreground font-mono">{area.area}</span> ·{" "}
+                      {pathList(area.files)}
+                    </p>
+                  ))
+                ) : (
+                  <p className="text-muted-foreground mt-0.5 text-[10px]">{issue.title}</p>
+                )}
+              </div>
+              <div>
+                <p className="text-[9px] font-semibold tracking-wide uppercase">
+                  What the issue is · where it fails
+                </p>
+                <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
+                  {depth.failure.evidence}
+                </p>
+                {depth.failure.paths.length > 0 && (
+                  <p className="mt-1 text-[10px]">
+                    <span className="text-muted-foreground">Failing paths: </span>
+                    {pathList(depth.failure.paths)}
+                  </p>
+                )}
+                {depth.failure.incidents.length > 0 && (
+                  <p className="text-primary mt-0.5 text-[10px]">
+                    Failed before: {depth.failure.incidents.slice(0, 3).join(" · ")}
+                  </p>
+                )}
+              </div>
+              <div>
+                <p className="text-[9px] font-semibold tracking-wide uppercase">
+                  How it became an issue · recent changes to these files
+                </p>
+                {depth.history.length ? (
+                  <ul className="mt-0.5 space-y-0.5">
+                    {depth.history.map((commit) => (
+                      <li key={commit.sha} className="text-[10px] leading-relaxed">
+                        {commit.url ? (
+                          <a
+                            href={commit.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-primary font-mono hover:underline"
+                          >
+                            {commit.sha.slice(0, 7)}
+                          </a>
+                        ) : (
+                          <span className="font-mono">{commit.sha.slice(0, 7)}</span>
+                        )}{" "}
+                        <span>{commit.message}</span>{" "}
+                        <span className="text-muted-foreground">
+                          · {new Date(commit.date).toLocaleDateString()}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-muted-foreground mt-0.5 text-[10px]">
+                    No commits touching these files in the stored history.
+                  </p>
+                )}
+              </div>
+              <div>
+                <p className="text-[9px] font-semibold tracking-wide uppercase">Dependencies</p>
+                {depth.dependencies.direct.length ? (
+                  depth.dependencies.direct.slice(0, 6).map((edge, index) => (
+                    <p key={index} className="mt-0.5 text-[10px]">
+                      <PathLink path={edge.path} />
+                      <span className="text-muted-foreground font-mono">
+                        {edge.line ? `:${edge.line}` : ""} · {edge.role}
+                      </span>
+                    </p>
+                  ))
+                ) : (
+                  <p className="text-muted-foreground mt-0.5 text-[10px]">
+                    No stored importers for this file.
+                  </p>
+                )}
+                {(depth.dependencies.tests.length > 0 ||
+                  depth.dependencies.services.length > 0 ||
+                  depth.dependencies.entrypoints.length > 0) && (
+                  <div className="mt-1 space-y-0.5 text-[10px]">
+                    {depth.dependencies.entrypoints.length > 0 && (
+                      <p>
+                        <span className="text-muted-foreground">Entrypoints: </span>
+                        {pathList(depth.dependencies.entrypoints)}
+                      </p>
+                    )}
+                    {depth.dependencies.tests.length > 0 && (
+                      <p>
+                        <span className="text-muted-foreground">Tests: </span>
+                        {pathList(depth.dependencies.tests)}
+                      </p>
+                    )}
+                    {depth.dependencies.services.length > 0 && (
+                      <p className="text-muted-foreground">
+                        {depth.dependencies.services.length} service(s):{" "}
+                        {depth.dependencies.services.join(", ")}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+              <div>
+                <p className="text-[9px] font-semibold tracking-wide uppercase">
+                  The logic of the impact
+                </p>
+                <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
+                  {depth.logic}
+                </p>
+              </div>
+              <div>
+                <p className="text-[9px] font-semibold tracking-wide uppercase">
+                  Impact on the codebase · the organization
+                </p>
+                <p className="text-muted-foreground mt-0.5 text-[10px]">
+                  {depth.status.level} blast · {depth.status.services} service(s) ·{" "}
+                  {depth.status.teams} team(s)
+                </p>
+                {depth.organization.repositories.length ? (
+                  depth.organization.repositories.slice(0, 4).map((repo) => (
+                    <p key={repo.repository} className="text-muted-foreground mt-0.5 text-[10px]">
+                      {repo.repository} · {repo.importers.length} importer(s)
+                      {repo.services.length ? ` · ${repo.services.join(", ")}` : ""}
+                    </p>
+                  ))
+                ) : (
+                  <p className="text-muted-foreground mt-0.5 text-[10px]">
+                    No other team repository imports this code in the stored analyses.
+                  </p>
+                )}
+              </div>
+              {action && <div className="border-t border-border/70 pt-2">{action}</div>}
+              <motion.button
+                type="button"
+                data-motion-tactile=""
+                whileTap={{ scale: 0.97 }}
+                transition={SPRING_TACTILE}
+                onClick={onOpenDeep}
+                className="text-primary inline-flex cursor-pointer items-center gap-1 text-[10px] hover:underline"
+              >
+                Open full detail page <ChevronRight className="size-3" />
+              </motion.button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -826,6 +926,7 @@ export function MentorPanel({
   role,
   related,
   onOpen,
+  onJumpToPath,
   repositoryProblems,
   repositorySnapshot,
   teamSnapshots,
@@ -841,6 +942,8 @@ export function MentorPanel({
   role: RoleDef;
   related: GraphNode[];
   onOpen: (n: GraphNode) => void;
+  /** Open a file path in the graph (depth-block click-to-code). */
+  onJumpToPath?: (path: string) => void;
   repositoryProblems?: ProblemTrace[];
   repositorySnapshot?: RepositorySnapshot;
   teamSnapshots?: RepositorySnapshot[];
@@ -1266,6 +1369,14 @@ export function MentorPanel({
                           issue.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ??
                           issue.id.match(/(\d+)/)?.[1] ??
                           "";
+                        const issueDepthData = depths.get(issue.id);
+                        const demo = DEMO_ISSUES.find((item) => item.title === issue.title);
+                        const target =
+                          teamWorkspaceId && deepRepository && number
+                            ? `/issues/${teamWorkspaceId}/${number}?repo=${encodeURIComponent(deepRepository)}`
+                            : demo
+                              ? `/issues/demo/${demo.number}`
+                              : "/team";
                         return (
                           <motion.div key={issue.id} variants={rowIn}>
                             <div className="flex items-center gap-2">
@@ -1277,13 +1388,6 @@ export function MentorPanel({
                                 // A router Link inside this overlay was not
                                 // navigating — the click never reached the router.
                                 // A plain window navigation always opens the page.
-                                const demo = DEMO_ISSUES.find((item) => item.title === issue.title);
-                                const target =
-                                  teamWorkspaceId && deepRepository && number
-                                    ? `/issues/${teamWorkspaceId}/${number}?repo=${encodeURIComponent(deepRepository)}`
-                                    : demo
-                                      ? `/issues/demo/${demo.number}`
-                                      : "/team";
                                 return (
                                   <button
                                     type="button"
@@ -1324,6 +1428,18 @@ export function MentorPanel({
                                 </p>
                               );
                             })()}
+                            {issueDepthData && (
+                              <IssueDepthBlock
+                                issue={issue}
+                                depth={issueDepthData}
+                                expanded={openDepth === issue.id}
+                                onToggle={() =>
+                                  setOpenDepth(openDepth === issue.id ? null : issue.id)
+                                }
+                                onOpenDeep={() => window.location.assign(target)}
+                                {...(onJumpToPath ? { onJumpToPath } : {})}
+                              />
+                            )}
                           </motion.div>
                         );
                       })}
