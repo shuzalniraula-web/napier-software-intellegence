@@ -34,6 +34,15 @@ jobs:
         run: cargo build --release
       - name: Test release
         run: cargo test --release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Publish Rust vs TypeScript engine benchmark
+        run: |
+          cargo build --release --bin bench
+          node ../scripts/benchmark-engines.mjs
+      - name: Deterministic structural gate (tokenless)
+        run: node ../scripts/gate-offline.mjs
 
   # ── Go 20% — Distributed backend and orchestration ──
   go-backend:
@@ -138,5 +147,6 @@ jobs:
       - run: npm ci
       - name: Stack allocation contract
         run: npm run verify:stack
-      - name: Deterministic gate
-        run: npm run gate
+      # The hosted consequence gate is opt-in: it needs NYKST_TOKEN (see
+      # AUTOMATION.md). The tokenless structural gate runs in the rust-engine
+      # job against the compiled authoritative engine.

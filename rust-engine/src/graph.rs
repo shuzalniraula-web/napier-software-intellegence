@@ -5,8 +5,45 @@
 //! identification.
 
 use crate::{ImportEdge, ImportKind, Language};
-use std::path::{Path, PathBuf};
 use regex::Regex;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+// Compile each parser once, not once per source line. On a repository with
+// ~100k lines this changes graph construction from minutes to milliseconds.
+static TS_IMPORT_RE: OnceLock<Regex> = OnceLock::new();
+static REQUIRE_RE: OnceLock<Regex> = OnceLock::new();
+static PY_IMPORT_RE: OnceLock<Regex> = OnceLock::new();
+static PY_FROM_RE: OnceLock<Regex> = OnceLock::new();
+static GO_QUOTED_RE: OnceLock<Regex> = OnceLock::new();
+static RS_USE_RE: OnceLock<Regex> = OnceLock::new();
+
+fn ts_import_re() -> &'static Regex {
+    TS_IMPORT_RE.get_or_init(|| {
+        Regex::new(r#"import\s+(?:[\w*,\s{}]+\s+from\s+)["']([^"']+)["']"#)
+            .expect("valid TS import regex")
+    })
+}
+fn require_re() -> &'static Regex {
+    REQUIRE_RE.get_or_init(|| {
+        Regex::new(r#"require\(\s*["']([^"']+)["']\s*\)"#).expect("valid require regex")
+    })
+}
+fn py_import_re() -> &'static Regex {
+    PY_IMPORT_RE
+        .get_or_init(|| Regex::new(r#"^\s*import\s+([\w.]+)"#).expect("valid Python import regex"))
+}
+fn py_from_re() -> &'static Regex {
+    PY_FROM_RE.get_or_init(|| {
+        Regex::new(r#"^\s*from\s+([\w.]+)\s+import"#).expect("valid Python from regex")
+    })
+}
+fn go_quoted_re() -> &'static Regex {
+    GO_QUOTED_RE.get_or_init(|| Regex::new(r#"["']([^"']+)["']"#).expect("valid Go quoted regex"))
+}
+fn rs_use_re() -> &'static Regex {
+    RS_USE_RE.get_or_init(|| Regex::new(r#"^\s*use\s+([\w:]+)"#).expect("valid Rust use regex"))
+}
 
 /// Detect the language of a file from its extension.
 pub fn language_of(path: &Path) -> Language {
@@ -27,10 +64,9 @@ pub fn language_of(path: &Path) -> Language {
 /// (swc for TS/JS, tree-sitter for multi-language).
 pub fn parse_imports(content: &str, path: &Path) -> Vec<ImportEdge> {
     let mut edges = Vec::new();
-    let mut line_num = 0;
 
-    for line in content.lines() {
-        line_num += 1;
+    for (index, line) in content.lines().enumerate() {
+        let line_num = index + 1;
         let trimmed = line.trim();
 
         // One edge per line — check parsers in priority order.
@@ -61,13 +97,11 @@ pub fn parse_imports(content: &str, path: &Path) -> Vec<ImportEdge> {
 /// Parse a TypeScript/JavaScript import/require statement.
 fn parse_ts_import(line: &str) -> Option<String> {
     // import ... from "..."
-    let re = Regex::new(r#"import\s+(?:[\w*,\s{}]+\s+from\s+)["']([^"']+)["']"#).ok()?;
-    if let Some(caps) = re.captures(line) {
+    if let Some(caps) = ts_import_re().captures(line) {
         return Some(caps.get(1)?.as_str().to_string());
     }
     // require("...")
-    let re = Regex::new(r#"require\(\s*["']([^"']+)["']\s*\)"#).ok()?;
-    if let Some(caps) = re.captures(line) {
+    if let Some(caps) = require_re().captures(line) {
         return Some(caps.get(1)?.as_str().to_string());
     }
     None
@@ -76,13 +110,11 @@ fn parse_ts_import(line: &str) -> Option<String> {
 /// Parse a Python import statement.
 fn parse_py_import(line: &str) -> Option<String> {
     // import foo
-    let re = Regex::new(r#"^\s*import\s+([\w.]+)"#).ok()?;
-    if let Some(caps) = re.captures(line) {
+    if let Some(caps) = py_import_re().captures(line) {
         return Some(caps.get(1)?.as_str().to_string());
     }
     // from foo import bar
-    let re = Regex::new(r#"^\s*from\s+([\w.]+)\s+import"#).ok()?;
-    if let Some(caps) = re.captures(line) {
+    if let Some(caps) = py_from_re().captures(line) {
         return Some(caps.get(1)?.as_str().to_string());
     }
     None
@@ -90,8 +122,7 @@ fn parse_py_import(line: &str) -> Option<String> {
 
 /// Parse a Go import statement.
 fn parse_go_import(line: &str) -> Option<String> {
-    let re = Regex::new(r#"["']([^"']+)["']"#).ok()?;
-    if let Some(caps) = re.captures(line) {
+    if let Some(caps) = go_quoted_re().captures(line) {
         let s = caps.get(1)?.as_str();
         if s.contains('.') || s.starts_with('/') {
             return Some(s.to_string());
@@ -102,8 +133,7 @@ fn parse_go_import(line: &str) -> Option<String> {
 
 /// Parse a Rust use statement.
 fn parse_rs_import(line: &str) -> Option<String> {
-    let re = Regex::new(r#"^\s*use\s+([\w:]+)"#).ok()?;
-    if let Some(caps) = re.captures(line) {
+    if let Some(caps) = rs_use_re().captures(line) {
         return Some(caps.get(1)?.as_str().to_string());
     }
     None
@@ -138,7 +168,10 @@ pub fn find_cycles(edges: &[ImportEdge]) -> Vec<Vec<PathBuf>> {
     let mut graph: std::collections::HashMap<PathBuf, Vec<PathBuf>> =
         std::collections::HashMap::new();
     for edge in edges {
-        graph.entry(edge.from.clone()).or_default().push(edge.to.clone());
+        graph
+            .entry(edge.from.clone())
+            .or_default()
+            .push(edge.to.clone());
     }
 
     let mut cycles = Vec::new();
@@ -148,7 +181,14 @@ pub fn find_cycles(edges: &[ImportEdge]) -> Vec<Vec<PathBuf>> {
 
     for node in graph.keys() {
         if !visited.contains(node) {
-            dfs(node, &graph, &mut visited, &mut rec_stack, &mut path, &mut cycles);
+            dfs(
+                node,
+                &graph,
+                &mut visited,
+                &mut rec_stack,
+                &mut path,
+                &mut cycles,
+            );
         }
     }
 
@@ -225,8 +265,14 @@ mod tests {
 
     #[test]
     fn test_language_detection() {
-        assert_eq!(language_of(Path::new("src/lib/util.ts")), Language::TypeScript);
-        assert_eq!(language_of(Path::new("src/lib/util.jsx")), Language::JavaScript);
+        assert_eq!(
+            language_of(Path::new("src/lib/util.ts")),
+            Language::TypeScript
+        );
+        assert_eq!(
+            language_of(Path::new("src/lib/util.jsx")),
+            Language::JavaScript
+        );
         assert_eq!(language_of(Path::new("src/lib/util.py")), Language::Python);
         assert_eq!(language_of(Path::new("src/lib/util.go")), Language::Go);
         assert_eq!(language_of(Path::new("src/lib/util.rs")), Language::Rust);

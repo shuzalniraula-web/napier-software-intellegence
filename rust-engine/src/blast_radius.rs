@@ -41,7 +41,6 @@ impl Engine {
             runtime_dependents: direct_len + transitive_len,
         }
     }
-
 }
 
 /// Verdict for a proposed change.

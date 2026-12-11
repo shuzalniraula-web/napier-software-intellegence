@@ -49,7 +49,10 @@ pub fn detect_exposed_secret(file: &SourceFile) -> Vec<Finding> {
             if let Ok(re) = Regex::new(&pattern) {
                 if let Some(caps) = re.captures(line) {
                     let value = caps.get(1).map(|m| m.as_str()).unwrap_or("");
-                    if !value.is_empty() && !value.starts_with("process.env") && !value.starts_with("import.meta.env") {
+                    if !value.is_empty()
+                        && !value.starts_with("process.env")
+                        && !value.starts_with("import.meta.env")
+                    {
                         findings.push(Finding {
                             rule_id: "exposed-secret".to_string(),
                             severity: Severity::Critical,
@@ -106,7 +109,10 @@ fn detect_hardcoded_credential(file: &SourceFile) -> Vec<Finding> {
         ];
 
         for (var_name, label) in &credential_patterns {
-            let pattern = format!(r#"(?i)(?:const|let|var)\s+{}\s*=\s*["']([^"']+)["']"#, var_name);
+            let pattern = format!(
+                r#"(?i)(?:const|let|var)\s+{}\s*=\s*["']([^"']+)["']"#,
+                var_name
+            );
             if let Ok(re) = Regex::new(&pattern) {
                 if let Some(caps) = re.captures(trimmed) {
                     let value = caps.get(1).map(|m| m.as_str()).unwrap_or("");
@@ -137,7 +143,13 @@ fn detect_hardcoded_credential(file: &SourceFile) -> Vec<Finding> {
 /// Detect secrets read at module scope (not inside a function).
 fn detect_module_scope_secret(file: &SourceFile) -> Vec<Finding> {
     let mut findings = Vec::new();
-    let secret_vars = ["api_key", "api_secret", "access_token", "secret_key", "private_key"];
+    let secret_vars = [
+        "api_key",
+        "api_secret",
+        "access_token",
+        "secret_key",
+        "private_key",
+    ];
 
     for (line_num, line) in file.content.lines().enumerate() {
         let line_num = line_num + 1;

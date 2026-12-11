@@ -7,7 +7,7 @@
 //!   - changed parameter types
 //!   - alias specifier changes
 
-use crate::{SourceFile, Finding};
+use crate::{Finding, SourceFile};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -86,10 +86,7 @@ pub fn compare(
 }
 
 /// Detect if an async function became sync.
-pub fn detect_async_to_sync(
-    before: &str,
-    after: &str,
-) -> Option<(String, String)> {
+pub fn detect_async_to_sync(before: &str, after: &str) -> Option<(String, String)> {
     let before_has_async = before.contains("async ");
     let after_has_async = after.contains("async ");
 
@@ -126,14 +123,18 @@ mod tests {
     #[test]
     fn test_export_removal() {
         let mut before = std::collections::HashMap::new();
-        before.insert(std::path::PathBuf::from("src/lib/util.ts"), crate::SourceFile {
-            path: std::path::PathBuf::from("src/lib/util.ts"),
-            language: crate::Language::TypeScript,
-            content: "export function formatTotal(cents: number) { return cents / 100; }".to_string(),
-            imports: vec![],
-            exports: vec!["formatTotal".to_string()],
-            symbols: vec![],
-        });
+        before.insert(
+            std::path::PathBuf::from("src/lib/util.ts"),
+            crate::SourceFile {
+                path: std::path::PathBuf::from("src/lib/util.ts"),
+                language: crate::Language::TypeScript,
+                content: "export function formatTotal(cents: number) { return cents / 100; }"
+                    .to_string(),
+                imports: vec![],
+                exports: vec!["formatTotal".to_string()],
+                symbols: vec![],
+            },
+        );
 
         let mut after = std::collections::HashMap::new();
         after.insert(std::path::PathBuf::from("src/lib/util.ts"), crate::SourceFile {
@@ -164,14 +165,18 @@ mod tests {
         });
 
         let mut after = std::collections::HashMap::new();
-        after.insert(std::path::PathBuf::from("src/lib/util.ts"), crate::SourceFile {
-            path: std::path::PathBuf::from("src/lib/util.ts"),
-            language: crate::Language::TypeScript,
-            content: "export function formatTotal(cents: number) { return cents / 100; }".to_string(),
-            imports: vec![],
-            exports: vec!["formatTotal".to_string()],
-            symbols: vec![],
-        });
+        after.insert(
+            std::path::PathBuf::from("src/lib/util.ts"),
+            crate::SourceFile {
+                path: std::path::PathBuf::from("src/lib/util.ts"),
+                language: crate::Language::TypeScript,
+                content: "export function formatTotal(cents: number) { return cents / 100; }"
+                    .to_string(),
+                imports: vec![],
+                exports: vec!["formatTotal".to_string()],
+                symbols: vec![],
+            },
+        );
 
         let report = compare(&before, &after);
         assert_eq!(report.signature_changes.len(), 1);

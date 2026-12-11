@@ -3,9 +3,13 @@
 //! Runs the code intelligence engine as a gRPC service consumed by the
 //! Go backend.
 
+// tonic-generated service traits use `tonic::Status` (176 bytes) as the error
+// type. That is outside this crate's control and not a defect in our code.
+#![allow(clippy::result_large_err)]
+
 use nykst_engine::graph;
 use nykst_engine::type_impact;
-use nykst_engine::{Engine, SourceFile, Language};
+use nykst_engine::{Engine, Language, SourceFile};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -19,10 +23,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing::info!("Nykst Rust Engine starting on port 50051");
 
     let addr = "[::]:50051".parse().unwrap();
-    let engine_service = EngineService::default();
+    let engine_service = EngineService;
 
     tonic::transport::Server::builder()
-        .add_service(nykst_engine_proto::nykst_engine_server::NykstEngineServer::new(engine_service))
+        .add_service(
+            nykst_engine_proto::nykst_engine_server::NykstEngineServer::new(engine_service),
+        )
         .serve(addr)
         .await?;
 
@@ -82,8 +88,16 @@ impl nykst_engine_proto::nykst_engine_server::NykstEngine for EngineService {
             let radius = engine.blast_radius(file.0);
             blast_radii.push(nykst_engine_proto::BlastRadius {
                 changed_file: radius.changed_file.to_string_lossy().to_string(),
-                dependents: radius.dependents.iter().map(|p| p.to_string_lossy().to_string()).collect(),
-                transitive_dependents: radius.transitive_dependents.iter().map(|p| p.to_string_lossy().to_string()).collect(),
+                dependents: radius
+                    .dependents
+                    .iter()
+                    .map(|p| p.to_string_lossy().to_string())
+                    .collect(),
+                transitive_dependents: radius
+                    .transitive_dependents
+                    .iter()
+                    .map(|p| p.to_string_lossy().to_string())
+                    .collect(),
                 level: match radius.level {
                     nykst_engine::BlastLevel::Low => "low".to_string(),
                     nykst_engine::BlastLevel::Moderate => "moderate".to_string(),
@@ -167,13 +181,16 @@ impl nykst_engine_proto::nykst_engine_server::NykstEngine for EngineService {
         let fixes = engine.fix(&findings);
 
         Ok(tonic::Response::new(nykst_engine_proto::HealResponse {
-            fixes: fixes.iter().map(|f| nykst_engine_proto::DeterministicFix {
-                path: f.path.to_string_lossy().to_string(),
-                original_code: f.original_code.clone(),
-                fixed_code: f.fixed_code.clone(),
-                changed_lines: f.changed_lines as i32,
-                rule_id: f.rule_id.clone(),
-            }).collect(),
+            fixes: fixes
+                .iter()
+                .map(|f| nykst_engine_proto::DeterministicFix {
+                    path: f.path.to_string_lossy().to_string(),
+                    original_code: f.original_code.clone(),
+                    fixed_code: f.fixed_code.clone(),
+                    changed_lines: f.changed_lines as i32,
+                    rule_id: f.rule_id.clone(),
+                })
+                .collect(),
             summary: format!("Fixed {} findings deterministically", fixes.len()),
         }))
     }
@@ -218,13 +235,19 @@ impl nykst_engine_proto::nykst_engine_server::NykstEngine for EngineService {
 
         let report = type_impact::compare(&before_files, &after_files);
 
-        Ok(tonic::Response::new(nykst_engine_proto::TypeImpactResponse {
-            signature_changes: report.signature_changes.iter().map(|sc| nykst_engine_proto::SignatureChange {
-                path: sc.path.to_string_lossy().to_string(),
-                export: sc.export.clone(),
-                before: sc.before.clone(),
-                after: sc.after.clone(),
-            }).collect(),
-        }))
+        Ok(tonic::Response::new(
+            nykst_engine_proto::TypeImpactResponse {
+                signature_changes: report
+                    .signature_changes
+                    .iter()
+                    .map(|sc| nykst_engine_proto::SignatureChange {
+                        path: sc.path.to_string_lossy().to_string(),
+                        export: sc.export.clone(),
+                        before: sc.before.clone(),
+                        after: sc.after.clone(),
+                    })
+                    .collect(),
+            },
+        ))
     }
 }

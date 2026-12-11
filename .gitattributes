@@ -1,0 +1,13 @@
+# GitHub's language bar is computed from first-party source bytes. These paths
+# are copied/generated files, not code this project authored or maintains, so
+# they must not be attributed to the project's language mix.
+
+# TypeScript standard-library declarations vendored for the in-browser editor
+# (copied verbatim from the TypeScript distribution).
+public/vendor/** linguist-vendored
+
+# TanStack Router generated route tree (machine-generated, never hand-edited).
+src/routeTree.gen.ts linguist-generated
+
+# Keep shell scripts portable across Windows and Linux checkouts.
+*.sh text eol=lf

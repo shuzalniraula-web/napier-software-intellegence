@@ -6,16 +6,19 @@
 //!   - Memory recall (reuse previously validated fixes)
 //!   - LLM escalation for non-deterministic cases
 //!   - Applied PR path (creates a PR with the fix)
-
-//! A deterministic fix is defined once at the crate root (crate::DeterministicFix)
-//! so every module shares one type.
+//!
+//! A deterministic fix is defined once at the crate root
+//! (`crate::DeterministicFix`) so every module shares one type.
 use crate::DeterministicFix;
 
 /// Try to produce a deterministic fix for a finding.
 ///
 /// Returns None if no deterministic fix exists (the finding requires
 /// human judgment or an LLM).
-pub fn deterministic_fix(finding: &crate::Finding, files: &std::collections::HashMap<std::path::PathBuf, crate::SourceFile>) -> Option<DeterministicFix> {
+pub fn deterministic_fix(
+    finding: &crate::Finding,
+    files: &std::collections::HashMap<std::path::PathBuf, crate::SourceFile>,
+) -> Option<DeterministicFix> {
     match finding.rule_id.as_str() {
         "exposed-secret" => fix_exposed_secret(finding, files),
         "hardcoded-credential" => fix_hardcoded_credential(finding, files),
@@ -24,14 +27,21 @@ pub fn deterministic_fix(finding: &crate::Finding, files: &std::collections::Has
 }
 
 /// Fix an exposed secret by replacing the literal with process.env.
-fn fix_exposed_secret(finding: &crate::Finding, files: &std::collections::HashMap<std::path::PathBuf, crate::SourceFile>) -> Option<DeterministicFix> {
+fn fix_exposed_secret(
+    finding: &crate::Finding,
+    files: &std::collections::HashMap<std::path::PathBuf, crate::SourceFile>,
+) -> Option<DeterministicFix> {
     let file = files.get(&finding.path)?;
     let original = file.content.lines().nth(finding.line.saturating_sub(1))?;
 
     // Extract the variable name from the snippet
     let var_name = extract_var_name(&finding.snippet)?;
 
-    let fixed = format!("const {} = process.env.{} ?? \"\";", var_name, var_name.to_uppercase());
+    let fixed = format!(
+        "const {} = process.env.{} ?? \"\";",
+        var_name,
+        var_name.to_uppercase()
+    );
 
     Some(DeterministicFix {
         path: finding.path.clone(),
@@ -43,7 +53,10 @@ fn fix_exposed_secret(finding: &crate::Finding, files: &std::collections::HashMa
 }
 
 /// Fix a hardcoded credential by replacing with environment variable.
-fn fix_hardcoded_credential(finding: &crate::Finding, files: &std::collections::HashMap<std::path::PathBuf, crate::SourceFile>) -> Option<DeterministicFix> {
+fn fix_hardcoded_credential(
+    finding: &crate::Finding,
+    files: &std::collections::HashMap<std::path::PathBuf, crate::SourceFile>,
+) -> Option<DeterministicFix> {
     let file = files.get(&finding.path)?;
     let original = file.content.lines().nth(finding.line.saturating_sub(1))?;
 
@@ -64,7 +77,8 @@ fn fix_hardcoded_credential(finding: &crate::Finding, files: &std::collections::
 /// Extract the variable name from a code snippet like "const api_key = ...".
 fn extract_var_name(snippet: &str) -> Option<String> {
     let re = regex::Regex::new(r#"(?:const|let|var)\s+([\w_]+)\s*="#).ok()?;
-    re.captures(snippet).and_then(|caps| caps.get(1).map(|m| m.as_str().to_string()))
+    re.captures(snippet)
+        .and_then(|caps| caps.get(1).map(|m| m.as_str().to_string()))
 }
 
 /// A self-heal run report.
@@ -80,7 +94,10 @@ pub struct HealReport {
 }
 
 /// Run the self-heal loop over a set of files.
-pub fn run_heal(files: &[crate::SourceFile], memory: &crate::consequence::ConsequenceMemory) -> HealReport {
+pub fn run_heal(
+    files: &[crate::SourceFile],
+    memory: &crate::consequence::ConsequenceMemory,
+) -> HealReport {
     let mut findings = Vec::new();
     for file in files {
         findings.extend(crate::detection::detect(file));

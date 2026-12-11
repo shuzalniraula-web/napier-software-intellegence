@@ -46,6 +46,12 @@ pub struct ConsequenceMemory {
     pub fix_memory: HashMap<String, String>, // pattern_id -> fix description
 }
 
+impl Default for ConsequenceMemory {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ConsequenceMemory {
     pub fn new() -> Self {
         Self {
@@ -136,6 +142,9 @@ mod tests {
         assert_eq!(memory.recall_fix("pattern-1"), None);
 
         memory.remember_fix("pattern-1".to_string(), "use process.env".to_string());
-        assert_eq!(memory.recall_fix("pattern-1"), Some(&"use process.env".to_string()));
+        assert_eq!(
+            memory.recall_fix("pattern-1"),
+            Some(&"use process.env".to_string())
+        );
     }
 }

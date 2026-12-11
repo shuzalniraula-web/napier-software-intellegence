@@ -12,16 +12,16 @@
 //! Deterministic: same input always produces same output.
 //! No AI key required for any analysis path.
 
-pub mod graph;
 pub mod blast_radius;
-pub mod detection;
 pub mod consequence;
+pub mod detection;
+pub mod graph;
 pub mod self_heal;
 pub mod type_impact;
 
 use petgraph::visit::EdgeRef;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// A parsed source file with its AST metadata.
 #[derive(Debug, Clone)]
@@ -45,9 +45,9 @@ pub struct ImportEdge {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ImportKind {
-    Internal,  // within the same repository
-    External,  // third-party package
-    Relative,  // ./ or ../ path
+    Internal, // within the same repository
+    External, // third-party package
+    Relative, // ./ or ../ path
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -157,20 +157,24 @@ impl Engine {
     }
 
     pub fn add_edge(&mut self, edge: ImportEdge) {
-        if let (Some(from), Some(to)) = (self.node_map.get(&edge.from), self.node_map.get(&edge.to)) {
+        if let (Some(from), Some(to)) = (self.node_map.get(&edge.from), self.node_map.get(&edge.to))
+        {
             self.graph.add_edge(*from, *to, edge);
         }
     }
 
     /// Get all files that directly or transitively depend on the given file.
-    pub fn dependents_of(&self, path: &PathBuf) -> Vec<PathBuf> {
+    pub fn dependents_of(&self, path: &Path) -> Vec<PathBuf> {
         let mut visited = std::collections::HashSet::new();
         let mut result = Vec::new();
-        let mut stack = vec![path.clone()];
+        let mut stack = vec![path.to_path_buf()];
 
         while let Some(current) = stack.pop() {
             if let Some(node) = self.node_map.get(&current) {
-                for edge in self.graph.edges_directed(*node, petgraph::Direction::Incoming) {
+                for edge in self
+                    .graph
+                    .edges_directed(*node, petgraph::Direction::Incoming)
+                {
                     let source = self.graph.node_weight(edge.source()).unwrap();
                     if visited.insert(source.clone()) {
                         result.push(source.clone());
@@ -187,7 +191,10 @@ impl Engine {
     fn direct_dependents(&self, path: &PathBuf) -> Vec<PathBuf> {
         let mut result = Vec::new();
         if let Some(node) = self.node_map.get(path) {
-            for edge in self.graph.edges_directed(*node, petgraph::Direction::Incoming) {
+            for edge in self
+                .graph
+                .edges_directed(*node, petgraph::Direction::Incoming)
+            {
                 let source = self.graph.node_weight(edge.source()).unwrap();
                 result.push(source.clone());
             }
@@ -207,7 +214,7 @@ impl Engine {
             .filter(|p| !direct_set.contains(p))
             .collect();
 
-                let direct_len = direct.len();
+        let direct_len = direct.len();
         let transitive_len = transitive_only.len();
         let level = match transitive_len {
             0 => BlastLevel::Low,
@@ -229,7 +236,7 @@ impl Engine {
     /// Run deterministic detection rules over all files.
     pub fn detect(&self) -> Vec<Finding> {
         let mut findings = Vec::new();
-        for (_, file) in &self.files {
+        for file in self.files.values() {
             findings.extend(detection::detect(file));
         }
         findings
