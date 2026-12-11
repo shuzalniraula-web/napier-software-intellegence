@@ -485,200 +485,174 @@ function Landing() {
   return <LandingContent />;
 }
 
-/** Napier entrance animation — 3.5 seconds, premium and focused.
+/** Napier entrance animation — modelled on the reference reveal.
  *
- * Beats:
- * 0   — Lights down, then a single signal pulse from centre.
- * 0.6 — The mark rises with a breath; light blooms around it.
- * 1.4 — Wordmark snaps in letter by letter with a clean spring.
- * 2.2 — Baseline draws centre-out; everything holds for a breath.
- * 2.9 — Soft fade up into the dashboard. Never a cut.
+ * Beats (6s total, same pace as the reference):
+ * 0.0 — Dark forest ground holds.
+ * 0.4 — Four golden ovals orbit the centre, wobbling on different axes.
+ * 2.6 — They spiral inward and collapse into one bright golden point.
+ * 3.0 — A green ring blooms out of the point and spins.
+ * 3.5 — The Napier N mark rises out of the ring in gold.
+ * 4.4 — "Napier" stamps in letter by letter with a hard 3D shadow.
+ * 5.4 — Lockup lifts and fades into the dashboard. Never a cut.
  */
-const INTRO_MS = 3500;
+const INTRO_MS = 6000;
 
-/** Signal pulse travelling outward from the centre of the screen. */
-const pulseVariant: Variants = {
-  hidden: { scaleX: 0, opacity: 0 },
-  show: {
-    scaleX: [0, 1, 1, 0],
-    opacity: [0, 0.9, 0.9, 0],
-    transition: {
-      duration: 2.4,
-      times: [0, 0.4, 0.7, 1],
-      ease: [0.25, 1, 0.3, 1],
-    },
-  },
-};
+/** The reference ground: dark forest green (RGB 24, 41, 17). */
+const INTRO_GROUND = "#182911";
+const GOLD = "#FFD124";
 
-/** The mark rises and breathes like a living node. */
-const markVariant: Variants = {
-  hidden: { scale: 0.5, opacity: 0, filter: "blur(20px)" },
-  show: {
-    scale: [0.5, 1, 1.02, 1],
-    opacity: [0, 1, 1, 1],
-    filter: ["blur(20px)", "blur(0px)", "blur(0px)", "blur(0px)"],
-    transition: {
-      duration: 1.8,
-      times: [0, 0.5, 0.85, 1],
-      ease: [0.25, 1, 0.3, 1],
-    },
-  },
-};
+/** Build one orbiting oval's keyframes: spirals inward as it spins. */
+function orbitKeys(phase: number, radius: number) {
+  const steps = 28;
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const opacity: number[] = [];
+  const scale: number[] = [];
+  const rotate: number[] = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const p = i / steps;
+    const angle = phase + p * Math.PI * 3.2;
+    const r = radius * Math.pow(1 - p, 1.5);
+    xs.push(Math.cos(angle) * r);
+    ys.push(Math.sin(angle) * r * 0.85);
+    opacity.push(p < 0.06 ? p / 0.06 : p > 0.86 ? (1 - p) / 0.14 : 1);
+    scale.push(p < 0.08 ? 0.5 + (0.5 * p) / 0.08 : p > 0.7 ? 1 - (0.85 * (p - 0.7)) / 0.3 : 1);
+    rotate.push(p * 520);
+  }
+  return { xs, ys, opacity, scale, rotate };
+}
 
-/** Bloom behind the mark — soft, coloured, breathing. */
-const bloomVariant: Variants = {
-  hidden: { scale: 0.3, opacity: 0 },
-  show: {
-    scale: [0.3, 1.4, 1.2],
-    opacity: [0, 0.5, 0.25],
-    transition: {
-      duration: 2.6,
-      times: [0, 0.5, 1],
-      ease: [0.25, 1, 0.3, 1],
-    },
-  },
-};
+const PARTICLES = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].map((phase, i) => ({
+  ...orbitKeys(phase, 72 + (i % 2) * 16),
+  delay: i * 0.06,
+}));
 
-/** Each glyph of the wordmark lands with a quick, clean spring — not a drift. */
-const letterVariant: Variants = {
-  hidden: { opacity: 0, y: 18, filter: "blur(12px)" },
+const stampLetter: Variants = {
+  hidden: { opacity: 0, y: 22, scale: 1.35, filter: "blur(8px)" },
   show: {
     opacity: 1,
     y: 0,
+    scale: 1,
     filter: "blur(0px)",
-    transition: { duration: 0.45, ease: [0.25, 1, 0.3, 1] },
+    transition: { duration: 0.4, ease: [0.2, 1.4, 0.35, 1] },
   },
 };
 
-const wordmarkParent = {
+const stampParent = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.09, delayChildren: 1.1 } },
+  show: { transition: { staggerChildren: 0.09, delayChildren: 4.4 } },
 };
 
-/** Baseline drawing centre-out as the name settles onto it. */
-const baselineVariant: Variants = {
-  hidden: { scaleX: 0, opacity: 0 },
-  show: {
-    scaleX: 1,
-    opacity: 1,
-    transition: { duration: 0.7, delay: 2.1, ease: [0.25, 1, 0.3, 1] },
-  },
-};
-
-/** Whole lockup lifts slightly and fades into the dashboard. */
 const liftVariant: Variants = {
   hidden: { y: 0, opacity: 1 },
-  show: { y: -14, opacity: 0, transition: { duration: 0.9, ease: [0.25, 1, 0.3, 1] } },
+  show: { y: -16, opacity: 0, transition: { duration: 0.9, ease: [0.25, 1, 0.3, 1] } },
 };
 
 const IntroAnimation = () => {
   return (
-    <main className="napier-landing relative flex min-h-screen items-center justify-center overflow-hidden">
-      {/* Beat 0 — true black, then lights come up fast (0.5s). */}
-      <motion.div
+    <main
+      className="napier-landing relative flex min-h-screen items-center justify-center overflow-hidden"
+      style={{ backgroundColor: INTRO_GROUND }}
+    >
+      {/* Golden particles layer — centred, independent of the lockup. */}
+      <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[#000000]"
-        initial={{ opacity: 1 }}
-        animate={{ opacity: 0 }}
-        transition={{ duration: 0.5, ease: [0.25, 1, 0.3, 1] }}
-      />
+        className="pointer-events-none absolute inset-0 flex items-center justify-center"
+      >
+        {PARTICLES.map((p, i) => (
+          <motion.div
+            key={i}
+            className="absolute size-[46px] rounded-[50%] sm:size-[56px]"
+            style={{
+              background: "linear-gradient(145deg, #FFF0A8 0%, #FFD124 45%, #F5A300 100%)",
+              boxShadow: "0 0 26px rgba(255, 209, 36, 0.35)",
+            }}
+            initial={{ x: p.xs[0]!, y: p.ys[0]!, opacity: 0, scale: 0.5, rotate: 0 }}
+            animate={{
+              x: p.xs,
+              y: p.ys,
+              opacity: p.opacity,
+              scale: p.scale,
+              rotate: p.rotate,
+            }}
+            transition={{ duration: 2.9, delay: p.delay, ease: "easeInOut" }}
+          />
+        ))}
 
-      {/* Ambient gradient mesh — slow, breathing, never static. */}
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        initial={{ opacity: 0 }}
-        animate={{
-          opacity: [0, 0.5, 0.35, 0.55],
-          scale: [1, 1.05, 1, 1.08],
-        }}
-        transition={{
-          duration: 8,
-          times: [0, 0.25, 0.75, 1],
-          ease: [0.25, 1, 0.3, 1],
-          repeat: Infinity,
-        }}
-        style={{
-          background:
-            "radial-gradient(ellipse 60% 50% at 50% 30%, rgb(34 211 238 / 0.18), transparent 70%), radial-gradient(ellipse 50% 40% at 50% 70%, rgb(167 139 250 / 0.14), transparent 70%), radial-gradient(circle 20% at 80% 20%, rgb(244 62 141 / 0.08), transparent 50%)",
-        }}
-      />
+        {/* The convergence point — one bright golden spark. */}
+        <motion.div
+          className="absolute size-[10px] rounded-full"
+          style={{ background: GOLD, boxShadow: `0 0 34px 12px rgba(255, 209, 36, 0.65)` }}
+          initial={{ scale: 0, opacity: 0 }}
+          animate={{ scale: [0, 1.7, 1], opacity: [0, 1, 1] }}
+          transition={{ duration: 0.55, delay: 2.75, ease: [0.25, 1, 0.3, 1] }}
+        />
 
-      {/* Beat 1 — signal pulse from centre, travelling outward. */}
-      <motion.div
-        aria-hidden="true"
-        variants={pulseVariant}
-        initial="hidden"
-        animate="show"
-        className="pointer-events-none absolute h-[1px] w-[min(900px,92vw)] top-1/2 -translate-y-1/2"
-        style={{
-          background: "linear-gradient(90deg, transparent, rgb(34 211 238 / 0.9), rgb(167 139 250 / 0.6), transparent)",
-        }}
-      />
+        {/* The green ring blooms out of the point and spins. */}
+        <motion.div
+          className="absolute h-[30px] w-[230px] rounded-[50%] border-2 border-[#8BC34A]"
+          style={{ boxShadow: "0 0 22px rgba(139, 195, 74, 0.35)" }}
+          initial={{ scaleX: 0, scaleY: 0.3, opacity: 0, rotate: -14 }}
+          animate={{
+            scaleX: [0, 1.05, 1],
+            scaleY: [0.3, 1, 0.85],
+            opacity: [0, 1, 1, 0],
+            rotate: [-14, 8],
+          }}
+          transition={{ duration: 1.8, delay: 3.0, ease: [0.25, 1, 0.3, 1] }}
+        />
+      </div>
 
-      {/* The lockup — mark + wordmark + baseline, centred. */}
+      {/* The lockup — gold N mark + stamped wordmark, rises out of the ring. */}
       <motion.div
         variants={liftVariant}
         initial="hidden"
         animate="show"
         className="relative flex flex-col items-center"
       >
-        <div className="relative flex items-center gap-8 sm:gap-10">
-          {/* Bloom behind the mark. */}
-          <motion.div
-            variants={bloomVariant}
-            initial="hidden"
-            animate="show"
-            className="pointer-events-none absolute size-[560px] rounded-full blur-[120px] mix-blend-screen"
-            style={{
-              background:
-                "radial-gradient(circle, rgb(34 211 238 / 0.25) 0%, rgb(167 139 250 / 0.12) 40%, transparent 70%)",
-            }}
-          />
+        <motion.div
+          className="size-[124px] sm:size-[150px]"
+          style={{
+            background: "linear-gradient(160deg, #FFF6B0 0%, #FFD124 48%, #F2A000 100%)",
+            WebkitMaskImage: "url(/nykst-mark.png)",
+            maskImage: "url(/nykst-mark.png)",
+            WebkitMaskSize: "contain",
+            maskSize: "contain",
+            WebkitMaskRepeat: "no-repeat",
+            maskRepeat: "no-repeat",
+            WebkitMaskPosition: "center",
+            maskPosition: "center",
+            filter:
+              "drop-shadow(0 5px 0 rgba(92, 58, 0, 0.75)) drop-shadow(0 0 32px rgba(255, 209, 36, 0.45))",
+          }}
+          initial={{ scale: 0.2, opacity: 0, y: 26 }}
+          animate={{ scale: [0.2, 1.08, 1], opacity: [0, 1, 1], y: [26, -8, 0] }}
+          transition={{ duration: 1, delay: 3.5, ease: [0.25, 1, 0.3, 1] }}
+        />
 
-          {/* Beat 2 — the Napier mark rises with a breath. */}
-          <motion.img
-            variants={markVariant}
-            initial="hidden"
-            animate="show"
-            src="/nykst-mark.png"
-            alt="Napier"
-            width={704}
-            height={704}
-            fetchPriority="high"
-            className="relative size-[84px] sm:size-[104px] shrink-0 drop-shadow-[0_0_30px_rgba(34,211,238,0.5)]"
-          />
-        </div>
-
-        {/* Beat 4 — wordmark snaps in letter by letter. */}
-        <motion.span
-          variants={wordmarkParent}
+        <motion.div
+          variants={stampParent}
           initial="hidden"
           animate="show"
-          className="font-display flex text-[3.2rem] leading-none font-semibold tracking-[-0.05em] text-[#f0f3f7] sm:text-[4.2rem] mt-2"
+          className="font-display mt-1 flex text-[3.4rem] leading-none font-bold tracking-[-0.05em] sm:text-[5rem]"
         >
           {"Napier".split("").map((letter, index) => (
-            <motion.span
-              key={`${letter}-${index}`}
-              variants={letterVariant}
-              className="inline-block"
-            >
-              {letter}
+            <motion.span key={`${letter}-${index}`} variants={stampLetter} className="relative inline-block">
+              <span className="absolute inset-0 translate-y-[6px] text-[#6b4600]" aria-hidden="true">
+                {letter}
+              </span>
+              <span
+                className="relative bg-clip-text text-transparent"
+                style={{
+                  backgroundImage: "linear-gradient(180deg, #FFF6B0 0%, #FFD124 55%, #F2A000 100%)",
+                }}
+              >
+                {letter}
+              </span>
             </motion.span>
           ))}
-        </motion.span>
-
-        {/* Beat 2.2 — baseline draws centre-out. */}
-        <motion.div
-          variants={baselineVariant}
-          initial="hidden"
-          animate="show"
-          className="mt-8 h-[1px] w-[min(420px,80vw)] origin-center"
-          style={{
-            background:
-              "linear-gradient(90deg, transparent, rgb(34 211 238 / 0.6), rgb(167 139 250 / 0.4), transparent)",
-          }}
-        />
+        </motion.div>
       </motion.div>
     </main>
   );
