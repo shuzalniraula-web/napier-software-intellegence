@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-const base = process.env.NYKST_LIVE_URL ?? "https://nykst-software-intellegence.shuzalniraula.workers.dev";
+const base = process.env.NYKST_LIVE_URL ?? "https://napier-software-intelligence.shuzalniraula.workers.dev";
 const assetsDir = resolve(".output/public/assets");
 const chunks = readdirSync(assetsDir).filter((name) => name.endsWith(".js"));
 const local = new Map(chunks.map((name) => [name, readFileSync(resolve(assetsDir, name), "utf8")]));

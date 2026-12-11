@@ -18,7 +18,6 @@ import {
   CircleAlert,
   FileCode2,
   Play,
-  Sparkles,
   TerminalSquare,
   XCircle,
   Eye,
@@ -655,7 +654,7 @@ export function VirtualCodeLab({
               {generating ? (
                 <Loader2 className="size-3.5 animate-spin" />
               ) : (
-                <Sparkles className="size-3.5" />
+                <PenLine className="size-3.5" />
               )}
               Generate
             </button>

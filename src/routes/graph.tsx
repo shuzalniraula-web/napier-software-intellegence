@@ -13,6 +13,7 @@ import { rankIssues } from "@/lib/issue-priority";
 import { TreePanel } from "@/components/graph/TreePanel";
 import { UploadModal } from "@/components/graph/UploadModal";
 import { WorkspaceUpload } from "@/components/team/WorkspaceUpload";
+import { WorkspaceRail, WorkspaceRailMobile } from "@/components/graph/WorkspaceRail";
 import { canView, useRole } from "@/lib/access";
 import { childKindLabel, childrenOf, getOrg, kindLabel, type GraphNode } from "@/lib/graph-data";
 import {
@@ -38,7 +39,7 @@ type IngestionSnapshot = {
 };
 
 type GraphView = "repo" | "system";
-type WorkspaceMode = "graph" | "overview" | "mentor";
+type WorkspaceMode = "overview" | "buildspace" | "cowork";
 
 export const Route = createFileRoute("/graph")({
   head: () => ({
@@ -66,6 +67,7 @@ function GraphPage() {
   const [provider, setProvider] = useState("github");
   const [graphView, setGraphView] = useState<GraphView>("repo");
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("overview");
+  const [issuesOpen, setIssuesOpen] = useState(false);
   const [pathIds, setPathIds] = useState<string[]>([]);
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const [dossier, setDossier] = useState<GraphNode | null>(null);
@@ -433,6 +435,11 @@ function GraphPage() {
   const systemUnavailableReason = !snapshot
     ? "Map a repository to create a code-derived System view."
     : "Re-analyze this repository to create a compiler-backed System view.";
+  const handleModeChange = (next: WorkspaceMode) => {
+    setWorkspaceMode(next);
+    if (next !== "overview") setIssuesOpen(false);
+  };
+
   const selectView = (nextView: GraphView) => {
     if (nextView === graphView || (nextView === "system" && !systemAvailable)) return;
     window.history.pushState(
@@ -562,23 +569,6 @@ function GraphPage() {
               System view
             </button>
           </div>
-          <div
-            className="border-border bg-surface/90 inline-flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur"
-            role="group"
-            aria-label="Workspace view"
-          >
-            {(["graph", "overview", "mentor"] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={workspaceMode === mode}
-                onClick={() => setWorkspaceMode(mode)}
-                className={`min-h-8 rounded-lg px-3 py-1.5 text-[11px] font-semibold capitalize ring-1 ring-transparent transition-[background-color,color,box-shadow] duration-150 ${workspaceMode === mode ? "bg-primary/15 text-primary ring-primary/20" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"}`}
-              >
-                {mode}
-              </button>
-            ))}
-          </div>
         </div>
 
         <nav className="order-4 flex w-full min-w-0 items-center gap-1 overflow-x-auto text-xs sm:gap-2">
@@ -613,6 +603,16 @@ function GraphPage() {
         </nav>
 
         <div className="order-3 flex min-w-0 flex-wrap items-center justify-end gap-2">
+          {workspaceMode === "overview" && snapshot && (
+            <button
+              type="button"
+              aria-pressed={issuesOpen}
+              onClick={() => setIssuesOpen((open) => !open)}
+              className={`inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors ${issuesOpen ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-surface text-foreground hover:bg-surface-2"}`}
+            >
+              <Database className="size-3" /> Issues
+            </button>
+          )}
           <button
             onClick={() => setBeforeYouActOpen(true)}
             className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
@@ -688,8 +688,15 @@ function GraphPage() {
         </div>
       )}
 
+      {/* Mobile workspace tabs — shown only on small screens. */}
+      <div className="border-border bg-background/95 md:hidden">
+        <WorkspaceRailMobile view={workspaceMode} onChange={handleModeChange} />
+      </div>
+
       <div className="flex min-h-0 flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
-        {workspaceMode !== "mentor" && (
+        <WorkspaceRail view={workspaceMode} onChange={handleModeChange} />
+
+        {workspaceMode === "overview" && (
           <>
             {snapshot ? (
               <>
@@ -925,7 +932,7 @@ function GraphPage() {
           </>
         )}
 
-        {workspaceMode !== "graph" && snapshot && (
+        {workspaceMode === "overview" && issuesOpen && snapshot && (
           <MentorPanel
             node={inspected}
             role={role}
@@ -933,7 +940,61 @@ function GraphPage() {
               inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
             }
             onOpen={drill}
-            expanded={workspaceMode === "mentor"}
+            activeWorkspaceTab="brief"
+            expanded={false}
+            {...(snapshot ? { repositoryProblems: orderedProblems } : {})}
+            {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
+            {...(teamSnapshots.length ? { teamSnapshots } : {})}
+            {...(teamBrief ? { teamBrief } : {})}
+            {...(teams[0] ? { teamWorkspaceId: teams[0].workspaceId } : {})}
+            {...(teams[0]
+              ? { perspectiveId: perspectiveForRole(teams[0].role) as TeamPerspectiveId }
+              : {})}
+            {...(teams[0]?.repositories.length
+              ? {
+                  teamRepositoryNames: teams[0].repositories.map(
+                    (repo) => repo.repository_full_name,
+                  ),
+                }
+              : {})}
+          />
+        )}
+
+        {workspaceMode !== "overview" && !snapshot && (
+          <section className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+            <div className="bg-primary/10 rounded-2xl p-4">
+              {workspaceMode === "buildspace" ? (
+                <Zap className="size-7 text-primary" />
+              ) : (
+                <Layers3 className="size-7 text-primary" />
+              )}
+            </div>
+            <h2 className="text-xl font-semibold">
+              {workspaceMode === "buildspace" ? "Buildspace" : "Co Work"}
+            </h2>
+            <p className="text-muted-foreground max-w-sm text-sm leading-relaxed">
+              Connect a repository in Overview first. Buildspace and Co Work run on the evidence your mapped code provides.
+            </p>
+            <button
+              type="button"
+              onClick={() => handleModeChange("overview")}
+              className="bg-primary text-primary-foreground rounded-lg px-4 py-2 text-xs font-semibold"
+            >
+              Go to Overview
+            </button>
+          </section>
+        )}
+
+        {workspaceMode !== "overview" && snapshot && (
+          <MentorPanel
+            node={inspected}
+            role={role}
+            related={
+              inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
+            }
+            onOpen={drill}
+            activeWorkspaceTab={workspaceMode === "buildspace" ? "code" : "ask"}
+            expanded={true}
             {...(snapshot ? { repositoryProblems: orderedProblems } : {})}
             {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
             {...(teamSnapshots.length ? { teamSnapshots } : {})}

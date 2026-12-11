@@ -9,7 +9,7 @@ import {
   GitBranch,
   History,
   Brain,
-  Sparkles,
+  MessageSquare,
   X,
   Search,
   ShieldAlert,
@@ -1329,7 +1329,7 @@ export function NodeInspector({
             onClick={() => setAiOpen(true)}
             className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
           >
-            <Sparkles className="size-3.5" /> Ask Napier
+            <MessageSquare className="size-3.5" /> Ask Napier
           </button>
           {!memory.ready ? (
             <p className="text-xs text-muted-foreground">Loading saved answers…</p>
@@ -1457,7 +1457,7 @@ export function NodeInspector({
                       : "border-border bg-surface text-foreground hover:border-primary/40 hover:text-primary",
                   )}
                 >
-                  <Sparkles className="size-3.5" /> Ask Napier
+                  <MessageSquare className="size-3.5" /> Ask Napier
                 </button>
                 <button
                   type="button"

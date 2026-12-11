@@ -12,7 +12,6 @@ import {
   Pin,
   Search,
   Send,
-  Sparkles,
   Trash2,
   TriangleAlert,
 } from "lucide-react";
@@ -478,7 +477,7 @@ export function CoreAiRail({
     >
       <header className="border-border flex items-center gap-3 border-b px-4 py-3.5">
         <div className="border-primary/20 bg-primary/10 text-primary grid size-8 shrink-0 place-items-center rounded-lg border">
-          <Sparkles className="size-4" />
+          <MessageSquare className="size-4" />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">

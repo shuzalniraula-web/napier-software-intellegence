@@ -8,7 +8,8 @@ import {
   KeyRound,
   Loader2,
   Plus,
-  Sparkles,
+  Play,
+  SlidersHorizontal,
   Trash2,
   X,
 } from "lucide-react";
@@ -781,7 +782,7 @@ export function CoworkAgents({
                 {run.synthesisStatus === "running" ? (
                   <Loader2 className="text-primary size-3.5 animate-spin" />
                 ) : run.synthesisStatus === "complete" ? (
-                  <Sparkles className="text-primary size-3.5" />
+                  <CheckCircle2 className="text-primary size-3.5" />
                 ) : run.synthesisStatus === "failed" ? (
                   <AlertCircle className="text-destructive size-3.5" />
                 ) : (
@@ -1055,7 +1056,7 @@ export function CoworkAgents({
             editing && "border-primary/40 text-primary",
           )}
         >
-          <Sparkles className="size-4" />
+          <SlidersHorizontal className="size-4" />
         </button>
         <textarea
           value={question}
@@ -1081,7 +1082,7 @@ export function CoworkAgents({
           {run?.status === "running" ? (
             <Loader2 className="size-3.5 animate-spin" />
           ) : (
-            <Sparkles className="size-3.5" />
+            <Play className="size-3.5" />
           )}
           Run
         </button>
