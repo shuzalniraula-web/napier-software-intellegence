@@ -22,7 +22,7 @@ import type { GraphNode } from "@/lib/graph-data";
 
 export type IssueDepth = {
   areas: Array<{ area: string; files: string[] }>;
-  failure: { evidence: string; paths: string[]; incidents: string[] };
+  failure: { evidence: string; paths: string[]; incidents: string[]; recurrences: number };
   dependencies: {
     direct: Array<{ path: string; role: string; line: number }>;
     count: number;
@@ -30,16 +30,53 @@ export type IssueDepth = {
     services: string[];
     entrypoints: string[];
     cycles: string[][];
+    /** Importers of the direct importers (hop 2), with the hop-1 file via which they reach this code. */
+    transitive: Array<{ path: string; via: string }>;
   };
   logic: string;
   /** Recent commits that touched the affected files — how this became an issue. */
   history: Array<{ sha: string; message: string; date: string; url?: string }>;
+  /** PRs that touched the affected files, newest first. */
+  pullRequests: Array<{
+    number: number;
+    title: string;
+    state: string;
+    mergedAt: string | null;
+    url?: string;
+  }>;
+  /** Legacy signals from the same stored history: when these files first
+   *  appear, how often they change, and what they always change with. */
+  legacy: {
+    firstSeen: string | null;
+    commitsTouching: number;
+    coChanged: Array<{ path: string; count: number }>;
+  };
+  /** Architectural layer per affected file (from its analyzed role). */
+  architecture: Array<{ path: string; layer: string | null }>;
   organization: {
     repositories: Array<{ repository: string; importers: string[]; services: string[] }>;
     totalImporters: number;
   };
   status: { level: string; teams: number; services: number };
 };
+
+/** Role -> architectural layer. Mirrors layerForRole in issue-intelligence
+ *  (kept local so this module stays dependency-free). */
+function layerOfRole(role: string | undefined): string | null {
+  switch (role) {
+    case "component":
+    case "hook":
+    case "route":
+    case "api":
+      return "ui";
+    case "lib":
+      return "service";
+    case "server":
+      return "repo";
+    default:
+      return null;
+  }
+}
 
 type Edge = { from?: string; to?: string; kind?: string };
 
@@ -188,14 +225,15 @@ export function issueDepth(input: {
   );
 
   // Closed issues on the same paths are the record of what broke here before.
-  const incidents = (snapshot?.issues ?? [])
-    .filter((record) => {
-      if (text(record["state"]).toLowerCase() !== "closed") return false;
-      const haystack = `${text(record["title"])} ${text(record["body"])}`.toLowerCase();
-      return files.some((path) => haystack.includes(path.toLowerCase()));
-    })
+  const incidentRecords = (snapshot?.issues ?? []).filter((record) => {
+    if (text(record["state"]).toLowerCase() !== "closed") return false;
+    const haystack = `${text(record["title"])} ${text(record["body"])}`.toLowerCase();
+    return files.some((path) => haystack.includes(path.toLowerCase()));
+  });
+  const incidents = incidentRecords
     .slice(0, 6)
     .map((record) => text(record["title"]) || "Closed issue");
+  const recurrences = incidentRecords.length;
 
   const failurePaths = files.length ? files : [node.detail?.path ?? node.label];
   const evidence =
@@ -214,8 +252,10 @@ export function issueDepth(input: {
 
   // How it became an issue: the stored history of changes to these files,
   // newest first. Empty when the snapshot carries no history for them.
-  const history = [...(snapshot?.history?.commits ?? [])]
-    .filter((commit) => commit.files.some((file) => files.includes(file)))
+  const touchingCommits = [...(snapshot?.history?.commits ?? [])].filter((commit) =>
+    commit.files.some((file) => files.includes(file)),
+  );
+  const history = [...touchingCommits]
     .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0))
     .slice(0, 5)
     .map((commit) => ({
@@ -224,6 +264,69 @@ export function issueDepth(input: {
       date: commit.date,
       ...(commit.url ? { url: commit.url } : {}),
     }));
+
+  // Legacy signals from the same history: first appearance, churn volume,
+  // and the files that always change together with these.
+  const legacyFirstSeen = touchingCommits.reduce<string | null>((earliest, commit) => {
+    const at = Date.parse(commit.date);
+    if (!Number.isFinite(at)) return earliest;
+    return earliest === null || at < Date.parse(earliest) ? commit.date : earliest;
+  }, null);
+  const coChangeCounts = new Map<string, number>();
+  for (const commit of touchingCommits) {
+    for (const file of commit.files) {
+      if (!files.includes(file)) coChangeCounts.set(file, (coChangeCounts.get(file) ?? 0) + 1);
+    }
+  }
+  const legacy: IssueDepth["legacy"] = {
+    firstSeen: legacyFirstSeen,
+    commitsTouching: touchingCommits.length,
+    coChanged: [...coChangeCounts.entries()]
+      .filter(([, count]) => count >= 2)
+      .map(([path, count]) => ({ path, count }))
+      .sort((a, b) => b.count - a.count || a.path.localeCompare(b.path))
+      .slice(0, 5),
+  };
+
+  const repositoryFullName = snapshot?.repository?.full_name;
+  const pullRequests: IssueDepth["pullRequests"] = [...(snapshot?.history?.pullRequests ?? [])]
+    .filter((pr) => pr.files.some((file) => files.includes(file)))
+    .sort(
+      (a, b) =>
+        (a.mergedAt ? Date.parse(a.mergedAt) || 0 : 0) -
+        (b.mergedAt ? Date.parse(b.mergedAt) || 0 : 0),
+    )
+    .reverse()
+    .slice(0, 5)
+    .map((pr) => ({
+      number: pr.number,
+      title: pr.title,
+      state: pr.state,
+      mergedAt: pr.mergedAt,
+      ...(repositoryFullName
+        ? { url: `https://github.com/${repositoryFullName}/pull/${pr.number}` }
+        : {}),
+    }));
+
+  // Hop 2: files that import the direct importers (one more hop out).
+  const directPaths = new Set(importers.map((edge) => edge.path));
+  const transitiveByPath = new Map<string, string>();
+  for (const edge of (snapshot?.dependency_graph?.edges ?? []) as Edge[]) {
+    const from = edge.from ?? "";
+    const to = edge.to ?? "";
+    if (!from || !directPaths.has(to)) continue;
+    if (files.includes(from) || directPaths.has(from) || transitiveByPath.has(from)) continue;
+    transitiveByPath.set(from, to);
+  }
+  const transitive = [...transitiveByPath.entries()]
+    .map(([path, via]) => ({ path, via }))
+    .sort((a, b) => a.path.localeCompare(b.path))
+    .slice(0, 6);
+
+  const architecture: IssueDepth["architecture"] = files.map((path) => ({
+    path,
+    layer: layerOfRole(byPath.get(path)?.role),
+  }));
 
   // Cross-repository: which other team repositories import the same paths.
   const organization: IssueDepth["organization"] = { repositories: [], totalImporters: 0 };
@@ -251,7 +354,7 @@ export function issueDepth(input: {
 
   return {
     areas,
-    failure: { evidence, paths: failurePaths, incidents },
+    failure: { evidence, paths: failurePaths, incidents, recurrences },
     dependencies: {
       direct: importers,
       count: importers.length,
@@ -259,9 +362,13 @@ export function issueDepth(input: {
       services: [...services],
       entrypoints: [...entrypoints],
       cycles,
+      transitive,
     },
     logic,
     history,
+    pullRequests,
+    legacy,
+    architecture,
     organization,
     status: {
       level: node.blast?.level ?? "Unknown",

@@ -378,6 +378,20 @@ function IssueDepthBlock({
         <PathLink path={path} />
       </span>
     ));
+  const chips: string[] = [];
+  for (const layer of new Set(
+    depth.architecture.map((a) => a.layer).filter((l): l is string => Boolean(l)),
+  ))
+    chips.push(`layer: ${layer}`);
+  if (depth.legacy.firstSeen)
+    chips.push(`since ${new Date(depth.legacy.firstSeen).toLocaleDateString()}`);
+  if (depth.legacy.commitsTouching > 0)
+    chips.push(`${depth.legacy.commitsTouching} commit(s) touching`);
+  if (depth.failure.recurrences > 0) chips.push(`failed before ×${depth.failure.recurrences}`);
+  if (depth.dependencies.cycles.length)
+    chips.push(`${depth.dependencies.cycles.length} import cycle(s)`);
+  if (depth.dependencies.transitive.length)
+    chips.push(`${depth.dependencies.transitive.length} hop-2 importer(s)`);
   return (
     <div className="border-border/70 mt-2 overflow-hidden rounded-lg border">
       <motion.button
@@ -411,6 +425,18 @@ function IssueDepthBlock({
             className="overflow-hidden"
           >
             <div className="space-y-2.5 border-t border-border/70 px-2.5 py-2.5">
+              {chips.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {chips.map((chip) => (
+                    <span
+                      key={chip}
+                      className="border-border bg-surface-2 text-muted-foreground rounded-full border px-2 py-0.5 font-mono text-[9px]"
+                    >
+                      {chip}
+                    </span>
+                  ))}
+                </div>
+              )}
               <div>
                 <p className="text-[9px] font-semibold tracking-wide uppercase">
                   Where the problem is — click a file to open it in the graph
@@ -441,7 +467,8 @@ function IssueDepthBlock({
                 )}
                 {depth.failure.incidents.length > 0 && (
                   <p className="text-primary mt-0.5 text-[10px]">
-                    Failed before: {depth.failure.incidents.slice(0, 3).join(" · ")}
+                    Failed before ×{depth.failure.recurrences}:{" "}
+                    {depth.failure.incidents.slice(0, 3).join(" · ")}
                   </p>
                 )}
               </div>
@@ -477,9 +504,94 @@ function IssueDepthBlock({
                     No commits touching these files in the stored history.
                   </p>
                 )}
+                {depth.pullRequests.length > 0 && (
+                  <div className="mt-1.5">
+                    <p className="text-muted-foreground text-[10px]">
+                      Pull requests that touched these files:
+                    </p>
+                    <ul className="mt-0.5 space-y-0.5">
+                      {depth.pullRequests.map((pr) => (
+                        <li key={pr.number} className="text-[10px] leading-relaxed">
+                          {pr.url ? (
+                            <a
+                              href={pr.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-primary font-mono hover:underline"
+                            >
+                              #{pr.number}
+                            </a>
+                          ) : (
+                            <span className="font-mono">#{pr.number}</span>
+                          )}{" "}
+                          <span>{pr.title}</span>{" "}
+                          <span className="text-muted-foreground">
+                            · {pr.state}
+                            {pr.mergedAt
+                              ? ` · merged ${new Date(pr.mergedAt).toLocaleDateString()}`
+                              : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
               <div>
-                <p className="text-[9px] font-semibold tracking-wide uppercase">Dependencies</p>
+                <p className="text-[9px] font-semibold tracking-wide uppercase">
+                  Legacy · age, churn, co-change
+                </p>
+                {depth.legacy.commitsTouching > 0 || depth.legacy.firstSeen ? (
+                  <div className="mt-0.5 space-y-0.5 text-[10px]">
+                    {depth.legacy.firstSeen && (
+                      <p>
+                        <span className="text-muted-foreground">
+                          First seen in stored history:{" "}
+                        </span>
+                        {new Date(depth.legacy.firstSeen).toLocaleDateString()}
+                      </p>
+                    )}
+                    <p>
+                      <span className="text-muted-foreground">Commits touching these files: </span>
+                      {depth.legacy.commitsTouching}
+                    </p>
+                    {depth.legacy.coChanged.length > 0 && (
+                      <p>
+                        <span className="text-muted-foreground">
+                          Always changes with (≥2 shared commits):{" "}
+                        </span>
+                        {depth.legacy.coChanged.map((entry, index) => (
+                          <span key={entry.path}>
+                            {index > 0 ? ", " : ""}
+                            <PathLink path={entry.path} />{" "}
+                            <span className="text-muted-foreground">×{entry.count}</span>
+                          </span>
+                        ))}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground mt-0.5 text-[10px]">
+                    No stored history for these files.
+                  </p>
+                )}
+              </div>
+              <div>
+                <p className="text-[9px] font-semibold tracking-wide uppercase">
+                  Architecture · dependencies
+                </p>
+                {depth.architecture.some((a) => a.layer) && (
+                  <div className="mt-0.5 space-y-0.5">
+                    {depth.architecture.map((entry) => (
+                      <p key={entry.path} className="text-[10px]">
+                        <PathLink path={entry.path} />{" "}
+                        <span className="text-muted-foreground">
+                          · layer {entry.layer ?? "unknown"}
+                        </span>
+                      </p>
+                    ))}
+                  </div>
+                )}
                 {depth.dependencies.direct.length ? (
                   depth.dependencies.direct.slice(0, 6).map((edge, index) => (
                     <p key={index} className="mt-0.5 text-[10px]">
@@ -493,6 +605,35 @@ function IssueDepthBlock({
                   <p className="text-muted-foreground mt-0.5 text-[10px]">
                     No stored importers for this file.
                   </p>
+                )}
+                {depth.dependencies.transitive.length > 0 && (
+                  <p className="mt-1 text-[10px] leading-relaxed">
+                    <span className="text-muted-foreground">One more hop out: </span>
+                    {depth.dependencies.transitive.map((entry, index) => (
+                      <span key={entry.path}>
+                        {index > 0 ? ", " : ""}
+                        <PathLink path={entry.path} />{" "}
+                        <span className="text-muted-foreground">
+                          (via <PathLink path={entry.via} />)
+                        </span>
+                      </span>
+                    ))}
+                  </p>
+                )}
+                {depth.dependencies.cycles.length > 0 && (
+                  <div className="mt-1 space-y-0.5">
+                    {depth.dependencies.cycles.slice(0, 3).map((cycle, cycleIndex) => (
+                      <p key={cycleIndex} className="text-[10px] leading-relaxed">
+                        <span className="text-muted-foreground">Import cycle: </span>
+                        {cycle.map((path, pathIndex) => (
+                          <span key={path}>
+                            {pathIndex > 0 ? " → " : ""}
+                            <PathLink path={path} />
+                          </span>
+                        ))}
+                      </p>
+                    ))}
+                  </div>
                 )}
                 {(depth.dependencies.tests.length > 0 ||
                   depth.dependencies.services.length > 0 ||

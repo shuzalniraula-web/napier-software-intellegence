@@ -95,9 +95,7 @@ describe("enrichLiveIssueFiles", () => {
         evidence: "",
       },
     ];
-    const enriched = enrichLiveIssueFiles(live, snapshotIssues, [
-      { path: "src/lib/checkout.ts" },
-    ]);
+    const enriched = enrichLiveIssueFiles(live, snapshotIssues, [{ path: "src/lib/checkout.ts" }]);
     expect(enriched[0]?.likelyFiles).toEqual(["src/lib/checkout.ts"]);
   });
 
@@ -112,6 +110,144 @@ describe("enrichLiveIssueFiles", () => {
     ];
     const enriched = enrichLiveIssueFiles(live, snapshotIssues, analyzed);
     expect(enriched[0]?.likelyFiles).toEqual([]);
+  });
+});
+
+describe("issueDepth deep fields", () => {
+  function deepSnapshot(): RepositorySnapshot {
+    return {
+      repository: { full_name: "example/repo" },
+      dependency_graph: {
+        edges: [
+          { from: "src/lib/b.ts", to: "src/lib/a.ts", kind: "internal" },
+          { from: "src/lib/c.ts", to: "src/lib/b.ts", kind: "internal" },
+        ],
+      },
+      analysis: {
+        files: [
+          {
+            path: "src/lib/a.ts",
+            language: "ts",
+            loc: 10,
+            packageDir: "",
+            role: "lib",
+            imports: [],
+            exports: ["foo"],
+            functions: ["foo"],
+            classes: [],
+            envVars: [],
+            services: [],
+            resources: [],
+            symbols: [],
+          },
+        ],
+        cycles: [["src/lib/a.ts", "src/lib/b.ts"]],
+      },
+      history: {
+        commits: [
+          {
+            sha: "old1111aaaa",
+            message: "initial a",
+            author: "dev",
+            date: "2024-03-01T00:00:00.000Z",
+            files: ["src/lib/a.ts"],
+          },
+          {
+            sha: "mid2222bbbb",
+            message: "change a and b",
+            author: "dev",
+            date: "2025-01-01T00:00:00.000Z",
+            files: ["src/lib/a.ts", "src/lib/b.ts"],
+          },
+          {
+            sha: "new3333cccc",
+            message: "change a and b again",
+            author: "dev",
+            date: "2026-06-01T00:00:00.000Z",
+            files: ["src/lib/a.ts", "src/lib/b.ts"],
+          },
+        ],
+        pullRequests: [
+          {
+            number: 12,
+            title: "Fix a signature",
+            author: "dev",
+            state: "closed",
+            mergedAt: "2026-06-02T00:00:00.000Z",
+            files: ["src/lib/a.ts"],
+            closes: [],
+          },
+          {
+            number: 13,
+            title: "Unrelated docs",
+            author: "dev",
+            state: "open",
+            mergedAt: null,
+            files: ["docs/readme.md"],
+            closes: [],
+          },
+        ],
+      },
+      issues: [
+        { title: "Crash in foo", body: "src/lib/a.ts exploded", state: "closed" },
+        { title: "Another crash", body: "src/lib/a.ts again", state: "closed" },
+      ],
+    } as unknown as RepositorySnapshot;
+  }
+
+  test("legacy: first seen, churn count and co-change partners", () => {
+    const depth = issueDepth({
+      issue: {
+        id: "1",
+        title: "Crash",
+        area: "src/lib",
+        evidence: "e",
+        likelyFiles: ["src/lib/a.ts"],
+      },
+      node,
+      snapshot: deepSnapshot(),
+    });
+    expect(depth.legacy.firstSeen).toBe("2024-03-01T00:00:00.000Z");
+    expect(depth.legacy.commitsTouching).toBe(3);
+    expect(depth.legacy.coChanged).toEqual([{ path: "src/lib/b.ts", count: 2 }]);
+  });
+
+  test("pull requests: only those touching the files, with GitHub URLs", () => {
+    const depth = issueDepth({
+      issue: {
+        id: "1",
+        title: "Crash",
+        area: "src/lib",
+        evidence: "e",
+        likelyFiles: ["src/lib/a.ts"],
+      },
+      node,
+      snapshot: deepSnapshot(),
+    });
+    expect(depth.pullRequests).toHaveLength(1);
+    expect(depth.pullRequests[0]?.number).toBe(12);
+    expect(depth.pullRequests[0]?.url).toBe("https://github.com/example/repo/pull/12");
+  });
+
+  test("transitive hop-2, cycles, architecture layer and recurrence count", () => {
+    const depth = issueDepth({
+      issue: {
+        id: "1",
+        title: "Crash",
+        area: "src/lib",
+        evidence: "e",
+        likelyFiles: ["src/lib/a.ts"],
+      },
+      node,
+      snapshot: deepSnapshot(),
+    });
+    expect(depth.dependencies.transitive).toContainEqual({
+      path: "src/lib/c.ts",
+      via: "src/lib/b.ts",
+    });
+    expect(depth.dependencies.cycles).toEqual([["src/lib/a.ts", "src/lib/b.ts"]]);
+    expect(depth.architecture).toEqual([{ path: "src/lib/a.ts", layer: "service" }]);
+    expect(depth.failure.recurrences).toBe(2);
   });
 });
 
