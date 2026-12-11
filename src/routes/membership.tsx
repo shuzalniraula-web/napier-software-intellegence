@@ -1,31 +1,218 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PublicInfoPage } from "@/components/PublicInfoPage";
+import { motion } from "motion/react";
+import { Crown, Zap, ShieldCheck, Sparkles, Rocket, Target } from "lucide-react";
 
 export const Route = createFileRoute("/membership")({
   component: () => (
-    <PublicInfoPage
-      eyebrow="Membership · Nykst"
-      title="Company membership for Nykst"
-      intro="Nykst is free to use for a single repository with the deterministic engine. Membership is for teams that want shared consequences, guarded changes, and the company memory that compounds across every engineer."
-      stackedSections
-      sections={[
-        {
-          title: "What membership adds",
-          body: "A shared consequence ledger: every guarded change, its real CI outcome, and the lesson attributed back to the rule that caught it — or the one that missed it. That memory is inherited by every agent through `nykst_consequence`, so the team never repeats the same mistake twice.",
-        },
-        {
-          title: "Guarded changes",
-          body: "The blast-radius guard runs on every pull request before merge. If the change would break a dependent and Rust is unavailable, the verdict is withheld — not silently substituted. You see `engine: \"typescript\"`, `ok: false`, and the visible `limitations[]` before you decide.",
-        },
-        {
-          title: "Shared team workspace",
-          body: "One repository model, shared drafts, and company-shared findings. Everyone works from the same impact graph instead of reconstructing the system from memory.",
-        },
-        {
-          title: "No hidden pricing here",
-          body: "Membership terms are set per company. Contact us through the MCP endpoint or the settings page to enable team access for your repository. There are no fake tiers or invented limits on this page.",
-        },
-      ]}
-    />
+    <main className="nykst-surface relative min-h-screen overflow-hidden px-4 py-10 sm:px-8 sm:py-16">
+      {/* Decorative ambient layer */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-96 bg-purple-100 rounded-full mix-blend-overlay filter blur-[120px] opacity-30 animate-pulse" />
+        <div className="absolute bottom-0 right-1/2 translate-x-1/2 w-[70px] h-[70px] bg-blue-200 rounded-full mix-blend-overlay filter blur-[96px] opacity-40" />
+        <div className="absolute top-1/4 left-1/4 w-[40px] h-[40px] bg-pink-200 rounded-full mix-blend-overlay filter blur-[64px] opacity-30 animate-[bounce_4s_infinite]" />
+      </div>
+
+      <div className="relative mx-auto max-w-7xl">
+        <header className="text-center mb-16">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-mono font-semibold tracking-wider uppercase mb-4"
+          >
+            <Sparkles className="size-3.5" /> Membership
+          </motion.div>
+          <motion.h1
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.1 }}
+            className="mt-2 text-4xl font-display font-bold tracking-tight text-foreground sm:text-6xl lg:text-7xl"
+          >
+            Pick your engine.
+          </motion.h1>
+          <motion.p
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.2 }}
+            className="mt-6 max-w-2xl mx-auto text-muted-foreground text-lg leading-relaxed sm:text-xl"
+          >
+            Three ways to run Nykst. Pick the one that matches how your team ships. You can
+            tell me exactly what goes inside each one whenever you're ready.
+          </motion.p>
+        </header>
+
+        {/* Three tier cards */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.6, delay: 0.3 }}
+          className="grid gap-6 sm:grid-cols-3 items-stretch"
+        >
+          {/* Tier 1 — Pay for Outcome */}
+          <TierCard
+            variant="outcome"
+            name="Pay for Outcome"
+            tagline="Pay when the guard actually catches something."
+            icon={<Target className="size-6" />}
+            accent="border-emerald-500/30 bg-emerald-50/40 text-emerald-600"
+            features={[
+              "No upfront seat fee",
+              "Charged per real break prevented",
+              "Full blast-radius guard included",
+              "Company consequence memory",
+            ]}
+            ctaLabel="Start outcome tier"
+            ctaVariant="emerald"
+            note="Placeholder content — tell me what belongs here."
+          />
+
+          {/* Tier 2 — Max */}
+          <TierCard
+            variant="max"
+            name="Max"
+            tagline="Everything Nykst can prove, for every engineer."
+            icon={<ShieldCheck className="size-6" />}
+            accent="border-blue-500/30 bg-blue-50/40 text-blue-600"
+            features={[
+              "Unlimited repositories",
+              "Guarded PRs on every merge",
+              "Rust/WASM authoritative verdicts",
+              "Full MCP agent tool surface",
+            ]}
+            ctaLabel="Go Max"
+            ctaVariant="blue"
+            note="Placeholder content — tell me what belongs here."
+          />
+
+          {/* Tier 3 — Ultra */}
+          <TierCard
+            variant="ultra"
+            name="Ultra"
+            tagline="The full company model, compounding memory."
+            icon={<Crown className="size-6" />}
+            accent="border-violet-500/30 bg-violet-50/40 text-violet-600"
+            features={[
+              "All Max features",
+              "ClickHouse + Qdrant + Redis live path",
+              "Go orchestration in production",
+              "Dedicated consequence memory for your company",
+            ]}
+            ctaLabel="Go Ultra"
+            ctaVariant="violet"
+            note="Placeholder content — tell me what belongs here."
+          />
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.5 }}
+          className="mt-16 text-center text-muted-foreground text-sm"
+        >
+          Not sure which one? Connect a repository first — the deterministic engine is free
+          for a single repository. You can upgrade from inside the workspace.
+        </motion.div>
+      </div>
+    </main>
   ),
 });
+
+type TierCardProps = {
+  variant: "outcome" | "max" | "ultra";
+  name: string;
+  tagline: string;
+  icon: React.ReactNode;
+  accent: string;
+  features: string[];
+  ctaLabel: string;
+  ctaVariant: "emerald" | "blue" | "violet";
+  note: string;
+};
+
+function TierCard({
+  variant,
+  name,
+  tagline,
+  icon,
+  accent,
+  features,
+  ctaLabel,
+  ctaVariant,
+  note,
+}: TierCardProps) {
+  const ctaStyles = {
+    emerald: "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/20",
+    blue: "bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-900/20",
+    violet: "bg-violet-600 hover:bg-violet-500 text-white shadow-lg shadow-violet-900/20",
+  }[ctaVariant];
+
+  return (
+    <motion.div
+      whileHover={{ y: -8, scale: 1.02 }}
+      whileTap={{ scale: 0.98 }}
+      className={`
+        relative rounded-3xl border p-8 flex flex-col transition-all duration-300
+        bg-card/80 backdrop-blur-sm
+        ${accent}
+      `}
+    >
+      <div className="flex items-center gap-2 mb-4">
+        <div className="p-2 rounded-xl bg-surface border border-border">
+          {icon}
+        </div>
+        <motion.span
+          whileHover={{ scale: 1.1 }}
+          className="text-xl font-bold text-foreground tracking-tight"
+        >
+          {name}
+        </motion.span>
+      </div>
+
+      <motion.p
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="text-muted-foreground text-sm leading-relaxed mb-6"
+      >
+        {tagline}
+      </motion.p>
+
+      <ul className="space-y-3 mb-8 flex-1">
+        {features.map((feature, i) => (
+          <motion.li
+            key={feature}
+            initial={{ opacity: 0, x: -10 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.15 + i * 0.08 }}
+            className="flex items-start gap-2.5 text-sm text-foreground/90"
+          >
+            <Zap className="size-4 shrink-0 mt-0.5 text-primary/60" />
+            <span className="leading-relaxed">{feature}</span>
+          </motion.li>
+        ))}
+      </ul>
+
+      <button
+        className={`
+          w-full py-3.5 rounded-2xl font-semibold text-sm tracking-wider transition-all
+          ${ctaStyles} flex items-center justify-center gap-2
+        `}
+        onMouseEnter={(e) => {
+          const btn = e.currentTarget;
+          btn.style.boxShadow = `0 0 24px ${ctaVariant === "emerald" ? "#10b981" : ctaVariant === "blue" ? "#3b82f6" : "#a855f7"}55`;
+        }}
+        onMouseLeave={(e) => {
+          const btn = e.currentTarget;
+          btn.style.boxShadow = "";
+        }}
+      >
+        {ctaLabel}
+        <Rocket className="size-4" />
+      </button>
+
+      <p className="mt-4 text-[10px] text-muted-foreground/60 italic text-center">
+        {note}
+      </p>
+    </motion.div>
+  );
+}
