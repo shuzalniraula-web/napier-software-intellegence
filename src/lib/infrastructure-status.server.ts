@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { redisStatus } from "@/lib/redis.server";
 
 type Status = "active" | "fallback" | "not configured";
 
@@ -45,6 +46,11 @@ export async function loadInfrastructureStatus() {
       learningWorker: {
         status: (worker && jobsTable ? "active" : "fallback") as Status,
         backend: worker && jobsTable ? "Go worker queue" : "in-Worker",
+      },
+      caching: {
+        status: (redisStatus().enabled ? "active" : "fallback") as Status,
+        backend: redisStatus().backend,
+        lastError: redisStatus().lastError,
       },
     },
     tables: {

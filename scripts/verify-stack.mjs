@@ -83,6 +83,22 @@ for (const script of ["verify:stack", "verify:rust", "verify:go"]) {
 }
 if (!exists(".github/workflows/verify-stack.yml")) failures.push("CI workflow missing");
 
+// 5. The allocation must be used, not merely present. Each of these pairs is
+//    a live call site: removing the wiring fails this contract.
+const WIRING = [
+  { file: "src/lib/rust-engine.ts", marker: "requireRust: true", label: "Rust authoritative guard" },
+  { file: "src/components/graph/NodeInspector.tsx", marker: "authoritativeImpactLevel", label: "Rust used by live UI" },
+  { file: "src/lib/redis.server.ts", marker: "UPSTASH_REDIS_REST_URL", label: "Redis adapter" },
+  { file: "src/lib/analytics.server.ts", marker: "cacheGet<", label: "Redis used by live metrics" },
+  { file: "src/lib/infrastructure-status.server.ts", marker: "redisStatus", label: "Redis status visible" },
+];
+console.log("Real-usage wiring (allocation must be used, not only present)");
+for (const wiring of WIRING) {
+  const ok = exists(wiring.file) && read(wiring.file).includes(wiring.marker);
+  if (!ok) failures.push(`Not actually wired: ${wiring.label} (${wiring.file} missing "${wiring.marker}")`);
+  console.log(`  ${ok ? "OK" : "MISSING"}  ${wiring.label}`);
+}
+
 console.log("Nykst Technology Engineering Allocation");
 console.log("=".repeat(70));
 console.log(rows.join("\n"));

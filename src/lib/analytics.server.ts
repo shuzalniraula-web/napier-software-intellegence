@@ -1,9 +1,12 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { cacheGet, cacheSet, type CacheSource } from "@/lib/redis.server";
 
 /** Optional ClickHouse analytics. Supabase is the fallback until configured. */
 
 export type CompanyMetrics = {
   source: "clickhouse" | "supabase";
+  /** Redis cache hit/miss status; "none" when Redis is not configured. */
+  cache: CacheSource;
   reviews: number;
   outcomes: number;
   breaks: number;
@@ -50,6 +53,15 @@ async function clickhouse<T>(sql: string): Promise<T[]> {
 }
 
 export async function loadCompanyMetrics(userId: string): Promise<CompanyMetrics> {
+  const cacheKey = `company:metrics:${userId}`;
+  const cached = await cacheGet<CompanyMetrics>(cacheKey);
+  if (cached) return { ...cached, cache: "redis" };
+  const result = await computeCompanyMetrics(userId);
+  await cacheSet(cacheKey, result, 60);
+  return result;
+}
+
+async function computeCompanyMetrics(userId: string): Promise<CompanyMetrics> {
   if (clickhouseEnabled()) {
     try {
       const rows = await clickhouse<{ event: string; total: string; breaks: string }>(`
@@ -64,6 +76,7 @@ export async function loadCompanyMetrics(userId: string): Promise<CompanyMetrics
       const find = (event: string) => Number(rows.find((row) => row.event === event)?.total ?? 0);
       return {
         source: "clickhouse",
+        cache: "none",
         reviews: find("change_reviewed"),
         outcomes: find("change_outcome"),
         breaks: Number(rows.find((row) => row.event === "change_outcome")?.breaks ?? 0),
@@ -86,6 +99,7 @@ export async function loadCompanyMetrics(userId: string): Promise<CompanyMetrics
   const count = (event: string) => rows.filter((row) => row.event === event).length;
   return {
     source: "supabase",
+    cache: "none",
     reviews: count("change_reviewed"),
     outcomes: count("change_outcome"),
     breaks: rows.filter((row) => {

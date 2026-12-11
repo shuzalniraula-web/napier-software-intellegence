@@ -335,10 +335,42 @@ export async function rustLevelFor(
   runtimeCount: number,
   entrypoints: number,
   totalFiles: number,
+  requireRust = false,
 ): Promise<number | null> {
   const state = await loadEngine();
-  if (state.status !== "ready") return null;
+  if (state.status !== "ready") {
+    if (requireRust) throw new RustEngineUnavailableError(state.reason);
+    return null;
+  }
   const exports = state.instance.exports as unknown as Exports;
-  if (!exports.level_for) return null;
+  if (!exports.level_for) {
+    const reason = "/engine.wasm is missing required export: level_for";
+    if (requireRust) throw new RustEngineUnavailableError(reason);
+    return null;
+  }
   return exports.level_for(runtimeCount, entrypoints, totalFiles);
+}
+
+/**
+ * Authoritative impact verdict. Unlike the exploratory helpers above, this
+ * never falls back to TypeScript: if the Rust/WASM engine cannot answer, it
+ * throws so guards withhold their verdict instead of guessing.
+ */
+export async function authoritativeImpactLevel(args: {
+  edges: Array<{ from: number; to: number; line: number; typeOnly: boolean }>;
+  roles: number[];
+  seeds: number[];
+  totalFiles: number;
+  maxDepth?: number;
+}): Promise<{ impacts: IndexedImpact[]; level: number }> {
+  const indexed = await indexedImpactWithRust({ ...args, requireRust: true });
+  if (!indexed.impacts) throw new RustEngineUnavailableError("indexed impact returned no result");
+  const impacts = indexed.impacts;
+  const runtime = impacts.filter((item) => !item.typeOnly && item.role !== 2).length;
+  const entrypoints = [...new Set([...args.seeds, ...impacts.map((item) => item.pathIndex)])].filter(
+    (index) => args.roles[index] === 1,
+  ).length;
+  const level = await rustLevelFor(runtime, entrypoints, args.totalFiles, true);
+  if (level === null) throw new RustEngineUnavailableError("level_for returned no result");
+  return { impacts, level };
 }

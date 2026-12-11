@@ -56,15 +56,16 @@ The neural consequence layer works **before** migration 14 is applied: lessons a
 | Service | Configure | Fallback |
 |---|---|---|
 | Qdrant / Milvus | `QDRANT_URL`, optional `QDRANT_API_KEY` | Supabase pgvector |
-| ClickHouse | `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` + `infra/clickhouse/schema.sql` | Supabase event counts |
-| Go learning worker | `NYKST_DURABLE_WORKER=1`, run `go-worker/` with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NYKST_URL`, `NYKST_INTERNAL_SECRET` | In-Worker fire-and-forget retune |
-| DuckDB | `python -m pip install -r python/requirements.txt` | pure-Python risk model |
+| ClickHouse | `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` + `clickhouse/schema.sql` | Supabase event counts |
+| Redis (Upstash REST) | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | no cache — PostgreSQL computes directly; status stays visible |
+| Go learning worker | `NYKST_DURABLE_WORKER=1`, run `go-backend/` with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NYKST_URL`, `NYKST_INTERNAL_SECRET` | In-Worker fire-and-forget retune |
+| Python ML evaluation | `python-ml/requirements.txt`, `python evaluate_fixes.py` | CI-only batch evaluation |
 
 SLO observations and metering are written through `POST /api/internal/observe` (internal secret header). `/company/report` shows p95, availability, error budget, metered totals, infrastructure readiness and allocation. Billing is allocation only — Nykst does not charge or collect payments. Internal endpoints reject unauthenticated requests with `401`.
 
 Webhook learning always retunes locally; `NYKST_DURABLE_WORKER=1` additionally enqueues jobs for the Go worker. A missing worker or queue table cannot stall learning.
 
-Coding agents using the MCP endpoint have ten tools, including `nykst_propose_change` (writes a guarded Virtual Coding draft from the agent's before/after file contents) and `nykst_share_finding` (adds the agent's risk/decision to company memory so Co Work sees it). The generated agent rules in `/mcp` instruct Claude Code, OpenCode, Cursor, Codex and others to use them.
+Coding agents using the MCP endpoint have eleven tools, including `nykst_propose_change` (writes a guarded Virtual Coding draft from the agent's before/after file contents) and `nykst_share_finding` (adds the agent's risk/decision to company memory so Co Work sees it). The generated agent rules in `/mcp` instruct Claude Code, OpenCode, Cursor, Codex and others to use them.
 
 ## Rust / Python engines (optional, safe by default)
 

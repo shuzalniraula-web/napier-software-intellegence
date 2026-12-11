@@ -26,12 +26,7 @@ import { useCoreAiMemory } from "@/lib/core-ai-memory";
 import { buildBeforeYouActEnvelope } from "@/lib/before-you-act";
 import { nodePaths, scopeSnapshotToNode } from "@/lib/node-evidence";
 import { buildNodeMemory } from "@/lib/node-memory";
-import {
-  impactPathsWithRust,
-  indexedImpactWithRust,
-  rustLevelFor,
-} from "@/lib/rust-engine";
-import { levelFor } from "@/lib/analysis/impact";
+import { authoritativeImpactLevel } from "@/lib/rust-engine";
 import type { PartHealth } from "@/lib/part-health";
 import type { CalibratedArea } from "@/lib/calibrated-risk";
 import type { ConsequenceLesson } from "@/lib/neural-consequence";
@@ -135,8 +130,9 @@ export function NodeInspector({
   const [impactEngine, setImpactEngine] = useState<{
     count: number;
     engine: "rust" | "typescript";
+    /** False means the Rust verdict was withheld — no TypeScript substitution. */
+    ok: boolean;
     level: string;
-    /** Non-empty only when Rust was unavailable and TypeScript answered instead. */
     limitations: string[];
   } | null>(null);
   const memory = useCoreAiMemory(node?.repo ?? repositorySnapshot?.repository?.full_name ?? "");
@@ -194,37 +190,37 @@ export function NodeInspector({
     const levelNames = ["Low", "Moderate", "High", "Critical"];
 
     void (async () => {
-      const indexed = await indexedImpactWithRust({ edges, roles, seeds, maxDepth: 12 });
-      if (!active) return;
-      if (indexed.impacts) {
-        const runtime = indexed.impacts.filter((item) => !item.typeOnly && item.role !== 2).length;
-        const entrypoints = [
-          ...new Set([...seeds, ...indexed.impacts.map((item) => item.pathIndex)]),
-        ].filter((i: number) => roles[i] === 1).length;
-        const code = (await rustLevelFor(runtime, entrypoints, paths.length)) ?? 0;
-        setImpactEngine({
-          count: indexed.impacts.length,
-          engine: "rust",
-          level: levelNames[code] ?? "Low",
-          limitations: indexed.limitations,
+      try {
+        // Authoritative path: the verdict comes from Rust/WASM or it does not
+        // come at all. No TypeScript level is substituted for a missing guard.
+        const result = await authoritativeImpactLevel({
+          edges,
+          roles,
+          seeds,
+          totalFiles: paths.length,
+          maxDepth: 12,
         });
-        return;
+        if (!active) return;
+        setImpactEngine({
+          count: result.impacts.length,
+          engine: "rust",
+          ok: true,
+          level: levelNames[result.level] ?? "Low",
+          limitations: [],
+        });
+      } catch (error) {
+        if (!active) return;
+        const reason = error instanceof Error ? error.message : String(error);
+        setImpactEngine({
+          count: 0,
+          engine: "rust",
+          ok: false,
+          level: "Withheld",
+          limitations: [
+            `Rust engine unavailable (${reason}). No TypeScript verdict substituted — impact level withheld.`,
+          ],
+        });
       }
-      // Rust was unavailable. The fallback is allowed here (a dossier should
-      // still open), but the limitation is recorded and shown visibly below.
-      const result = await impactPathsWithRust(
-        paths,
-        edges.map((edge) => ({ from: paths[edge.from]!, to: paths[edge.to]! })),
-        nodePaths(node),
-      );
-      if (!active) return;
-      const level = levelFor(result.paths.length, 0, paths.length);
-      setImpactEngine({
-        count: result.paths.length,
-        engine: result.engine,
-        level,
-        limitations: [...indexed.limitations, ...result.limitations],
-      });
     })();
     return () => {
       active = false;
@@ -1401,10 +1397,10 @@ export function NodeInspector({
                 {live ? "GitHub-grounded" : "No connected evidence"}
                 {impactEngine && (
                   <span className="mt-0.5 block text-[9px]">
-                    <span className={impactEngine.engine === "rust" ? "text-positive" : "text-amber-400"}>
-                      {impactEngine.engine === "rust"
-                        ? "Rust engine"
-                        : "TypeScript fallback · Rust unavailable"}
+                    <span className={impactEngine.ok ? "text-positive" : "text-amber-400"}>
+                      {impactEngine.ok
+                        ? "Rust engine · authoritative"
+                        : "Rust engine unavailable · verdict withheld"}
                     </span>{" "}
                     <span className="text-muted-foreground">
                       · {impactEngine.count} impacted · {impactEngine.level}
