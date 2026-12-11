@@ -8,16 +8,13 @@
 
 import { motion, AnimatePresence } from "motion/react";
 import {
+  ArrowRight,
   CheckCircle2,
   CreditCard,
   Crown,
   FileText,
-  Rocket,
   ShieldCheck,
-  Sparkles,
   Target,
-  TrendingUp,
-  Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -75,17 +72,6 @@ export function PaymentReceipt({ tier, amount, onClose, onDownload }: PaymentRec
           transition={{ type: "spring", damping: 22, stiffness: 300 }}
           className="relative w-full max-w-xs sm:max-w-md bg-card rounded-3xl border border-border/60 shadow-2xl shadow-black/30 overflow-hidden flex flex-col"
         >
-          {/* Confetti / sparkle accents */}
-          <div className="absolute top-4 left-4 text-emerald-400/60 animate-bounce">
-            <Sparkles className="size-6" />
-          </div>
-          <div className="absolute top-4 right-4 text-blue-400/60 animate-pulse delay-700">
-            <Sparkles className="size-5" />
-          </div>
-          <div className="absolute bottom-4 right-4 text-violet-400/60 animate-bounce delay-500">
-            <Sparkles className="size-5" />
-          </div>
-
           {/* Header: checkmark */}
           <div className="relative flex items-center justify-center py-8 px-6">
             <motion.div
@@ -158,7 +144,7 @@ export function PaymentReceipt({ tier, amount, onClose, onDownload }: PaymentRec
 
               <div className="flex items-center justify-between rounded-xl border border-border p-3 text-xs">
                 <span className="flex items-center gap-2 text-muted-foreground/70">
-                  <Zap className="size-3.5" />
+                  <CheckCircle2 className="size-3.5" />
                   Deterministic engine included
                 </span>
                 <span className="text-emerald-600 font-semibold">
@@ -178,7 +164,7 @@ export function PaymentReceipt({ tier, amount, onClose, onDownload }: PaymentRec
                   onClick={onClose}
                   className="flex-1 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-lg shadow-emerald-900/25 transition-colors hover:bg-emerald-500"
                 >
-                  <Rocket className="size-4 mr-2" />
+                  <ArrowRight className="size-4 mr-2" />
                   Go to workspace
                 </button>
               </div>

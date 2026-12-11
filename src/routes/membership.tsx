@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Crown, Rocket, ShieldCheck, Sparkles, Target, X, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Crown, ShieldCheck, Target, X } from "lucide-react";
 import { PaymentReceipt } from "@/components/graph/PaymentReceipt";
 
 export const Route = createFileRoute("/membership")({
@@ -73,7 +73,7 @@ export const Route = createFileRoute("/membership")({
               transition={{ duration: 0.6 }}
               className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-mono font-semibold tracking-wider uppercase mb-4"
             >
-              <Sparkles className="size-3.5" /> Membership
+              <span className="size-1.5 rounded-full bg-current" /> Membership
             </motion.div>
             <motion.h1
               initial={{ opacity: 0, y: 20 }}
@@ -262,7 +262,9 @@ function TierCard({
             transition={{ delay: 0.15 + i * 0.08 }}
             className="flex items-start gap-2.5 text-sm text-foreground/90"
           >
-            <Zap className="size-4 shrink-0 mt-0.5 text-primary/60" />
+            <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border border-primary/30 bg-primary/10">
+              <Check className="size-2.5 text-primary" />
+            </span>
             <span className="leading-relaxed">{feature}</span>
           </motion.li>
         ))}
@@ -281,16 +283,14 @@ function TierCard({
             <motion.div
               animate={{ rotate: 360 }}
               transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-              className="size-4 text-white"
-            >
-              <Rocket className="size-4" />
-            </motion.div>
+              className="size-4 rounded-full border-2 border-white/40 border-t-white"
+            />
             Processing payment…
           </>
         ) : (
           <>
             {ctaLabel}
-            <Rocket className="size-4" />
+            <ArrowRight className="size-4" />
           </>
         )}
       </button>
