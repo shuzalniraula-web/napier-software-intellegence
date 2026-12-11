@@ -58,24 +58,22 @@ def evaluate_fix_quality(findings: List[Dict[str, Any]], fixes: List[Dict[str, A
 def evaluate_guard_threshold(break_rates_before: List[float], break_rates_after: List[float]) -> Dict[str, float]:
     """
     Evaluate whether a guard threshold change reduced break rates.
-    
-    Returns the improvement percentage and statistical significance.
+
+    Returns the relative improvement and whether it clears the fixed 5%
+    target. This is a deterministic threshold check, not a statistical
+    significance test — no p-value or confidence is claimed.
     """
     if not break_rates_before or not break_rates_after:
-        return {"improvement": 0.0, "significant": False}
+        return {"improvement": 0.0, "meets_target": False}
 
-    before_mean = np.mean(break_rates_before)
-    after_mean = np.mean(break_rates_after)
+    before_mean = float(np.mean(break_rates_before))
+    after_mean = float(np.mean(break_rates_after))
 
     if before_mean == 0:
-        return {"improvement": 0.0, "significant": False}
+        return {"improvement": 0.0, "meets_target": False}
 
-    improvement = (before_mean - after_mean) / before_mean * 100.0
-
-    # Simple significance check (placeholder - use proper statistical test in production)
-    significant = abs(improvement) > 5.0  # 5% threshold
-
-    return {"improvement": improvement, "significant": significant}
+    improvement = float((before_mean - after_mean) / before_mean * 100.0)
+    return {"improvement": improvement, "meets_target": bool(improvement > 5.0)}
 
 
 if __name__ == "__main__":
