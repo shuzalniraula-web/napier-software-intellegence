@@ -1,120 +1,174 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { motion } from "motion/react";
-import { Crown, Zap, ShieldCheck, Sparkles, Rocket, Target } from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
+import { useEffect, useState } from "react";
+import { Crown, Rocket, ShieldCheck, Sparkles, Target, Zap } from "lucide-react";
+import { PaymentReceipt } from "@/components/graph/PaymentReceipt";
 
 export const Route = createFileRoute("/membership")({
-  component: () => (
-    <main className="nykst-surface relative min-h-screen overflow-hidden px-4 py-10 sm:px-8 sm:py-16">
-      {/* Decorative ambient layer */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-96 bg-purple-100 rounded-full mix-blend-overlay filter blur-[120px] opacity-30 animate-pulse" />
-        <div className="absolute bottom-0 right-1/2 translate-x-1/2 w-[70px] h-[70px] bg-blue-200 rounded-full mix-blend-overlay filter blur-[96px] opacity-40" />
-        <div className="absolute top-1/4 left-1/4 w-[40px] h-[40px] bg-pink-200 rounded-full mix-blend-overlay filter blur-[64px] opacity-30 animate-[bounce_4s_infinite]" />
-      </div>
+  component: () => {
+    const [payment, setPayment] = useState<{
+      status: "idle" | "processing" | "success";
+      tier: "outcome" | "max" | "ultra" | null;
+      amount: number;
+    }>({ status: "idle", tier: null, amount: 0 });
 
-      <div className="relative mx-auto max-w-7xl">
-        <header className="text-center mb-16">
+    const tierAmounts: Record<"outcome" | "max" | "ultra", number> = {
+      outcome: 0,
+      max: 29,
+      ultra: 99,
+    };
+
+    const beginPayment = (tier: "outcome" | "max" | "ultra", amount: number) => {
+      setPayment({ status: "processing", tier, amount });
+    };
+
+    const completePayment = () => {
+      setPayment((prev) => ({ ...prev, status: "success" }));
+    };
+
+    const resetPayment = () => {
+      setPayment({ status: "idle", tier: null, amount: 0 });
+    };
+
+    // Simulate payment processing → success so the receipt animation is
+    // demonstrable. Replace with real payment backend + webhook later.
+    useEffect(() => {
+      if (payment.status !== "processing") return;
+      const t = setTimeout(() => completePayment(), 2_000);
+      return () => clearTimeout(t);
+    }, [payment.status]);
+
+    return (
+      <main className="nykst-surface relative min-h-screen overflow-hidden px-4 py-10 sm:px-8 sm:py-16">
+        {/* Decorative ambient layer */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-96 bg-purple-100 rounded-full mix-blend-overlay filter blur-[120px] opacity-30 animate-pulse" />
+          <div className="absolute bottom-0 right-1/2 translate-x-1/2 w-[70px] h-[70px] bg-blue-200 rounded-full mix-blend-overlay filter blur-[96px] opacity-40" />
+          <div className="absolute top-1/4 left-1/4 w-[40px] h-[40px] bg-pink-200 rounded-full mix-blend-overlay filter blur-[64px] opacity-30 animate-[bounce_4s_infinite]" />
+        </div>
+
+        <div className="relative mx-auto max-w-7xl">
+          <header className="text-center mb-16">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6 }}
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-mono font-semibold tracking-wider uppercase mb-4"
+            >
+              <Sparkles className="size-3.5" /> Membership
+            </motion.div>
+            <motion.h1
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.1 }}
+              className="mt-2 text-4xl font-display font-bold tracking-tight text-foreground sm:text-6xl lg:text-7xl"
+            >
+              Pick your engine.
+            </motion.h1>
+            <motion.p
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.2 }}
+              className="mt-6 max-w-2xl mx-auto text-muted-foreground text-lg leading-relaxed sm:text-xl"
+            >
+              Three ways to run Nykst. Pick the one that matches how your team ships. You can
+              tell me exactly what goes inside each one whenever you're ready.
+            </motion.p>
+          </header>
+
+          {/* Three tier cards */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.6, delay: 0.3 }}
+            className="grid gap-6 sm:grid-cols-3 items-stretch"
+          >
+            {/* Tier 1 — Pay for Outcome */}
+            <TierCard
+              variant="outcome"
+              name="Pay for Outcome"
+              tagline="Pay when the guard actually catches something."
+              icon={<Target className="size-6" />}
+              accent="border-emerald-500/30 bg-emerald-50/40 text-emerald-600"
+              features={[
+                "No upfront seat fee",
+                "Charged per real break prevented",
+                "Full blast-radius guard included",
+                "Company consequence memory",
+              ]}
+              ctaLabel="Start outcome tier"
+              ctaVariant="emerald"
+              note="Placeholder content — tell me what belongs here."
+              isProcessing={payment.status === "processing" && payment.tier === "outcome"}
+              onClickPayment={() => beginPayment("outcome", tierAmounts.outcome)}
+            />
+
+            {/* Tier 2 — Max */}
+            <TierCard
+              variant="max"
+              name="Max"
+              tagline="Everything Nykst can prove, for every engineer."
+              icon={<ShieldCheck className="size-6" />}
+              accent="border-blue-500/30 bg-blue-50/40 text-blue-600"
+              features={[
+                "Unlimited repositories",
+                "Guarded PRs on every merge",
+                "Rust/WASM authoritative verdicts",
+                "Full MCP agent tool surface",
+              ]}
+              ctaLabel="Go Max"
+              ctaVariant="blue"
+              note="Placeholder content — tell me what belongs here."
+              isProcessing={payment.status === "processing" && payment.tier === "max"}
+              onClickPayment={() => beginPayment("max", tierAmounts.max)}
+            />
+
+            {/* Tier 3 — Ultra */}
+            <TierCard
+              variant="ultra"
+              name="Ultra"
+              tagline="The full company model, compounding memory."
+              icon={<Crown className="size-6" />}
+              accent="border-violet-500/30 bg-violet-50/40 text-violet-600"
+              features={[
+                "All Max features",
+                "ClickHouse + Qdrant + Redis live path",
+                "Go orchestration in production",
+                "Dedicated consequence memory for your company",
+              ]}
+              ctaLabel="Go Ultra"
+              ctaVariant="violet"
+              note="Placeholder content — tell me what belongs here."
+              isProcessing={payment.status === "processing" && payment.tier === "ultra"}
+              onClickPayment={() => beginPayment("ultra", tierAmounts.ultra)}
+            />
+          </motion.div>
+
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-mono font-semibold tracking-wider uppercase mb-4"
+            transition={{ duration: 0.6, delay: 0.5 }}
+            className="mt-16 text-center text-muted-foreground text-sm"
           >
-            <Sparkles className="size-3.5" /> Membership
+            Not sure which one? Connect a repository first — the deterministic engine is free
+            for a single repository. You can upgrade from inside the workspace.
           </motion.div>
-          <motion.h1
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
-            className="mt-2 text-4xl font-display font-bold tracking-tight text-foreground sm:text-6xl lg:text-7xl"
-          >
-            Pick your engine.
-          </motion.h1>
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-            className="mt-6 max-w-2xl mx-auto text-muted-foreground text-lg leading-relaxed sm:text-xl"
-          >
-            Three ways to run Nykst. Pick the one that matches how your team ships. You can
-            tell me exactly what goes inside each one whenever you're ready.
-          </motion.p>
-        </header>
+        </div>
 
-        {/* Three tier cards */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.6, delay: 0.3 }}
-          className="grid gap-6 sm:grid-cols-3 items-stretch"
-        >
-          {/* Tier 1 — Pay for Outcome */}
-          <TierCard
-            variant="outcome"
-            name="Pay for Outcome"
-            tagline="Pay when the guard actually catches something."
-            icon={<Target className="size-6" />}
-            accent="border-emerald-500/30 bg-emerald-50/40 text-emerald-600"
-            features={[
-              "No upfront seat fee",
-              "Charged per real break prevented",
-              "Full blast-radius guard included",
-              "Company consequence memory",
-            ]}
-            ctaLabel="Start outcome tier"
-            ctaVariant="emerald"
-            note="Placeholder content — tell me what belongs here."
+        {/* Payment receipt overlay */}
+        {payment.status === "success" && payment.tier && (
+          <PaymentReceipt
+            tier={payment.tier}
+            amount={tierAmounts[payment.tier]}
+            onClose={resetPayment}
+            onDownload={() => {
+              // TODO: wire to real receipt download
+            }}
           />
-
-          {/* Tier 2 — Max */}
-          <TierCard
-            variant="max"
-            name="Max"
-            tagline="Everything Nykst can prove, for every engineer."
-            icon={<ShieldCheck className="size-6" />}
-            accent="border-blue-500/30 bg-blue-50/40 text-blue-600"
-            features={[
-              "Unlimited repositories",
-              "Guarded PRs on every merge",
-              "Rust/WASM authoritative verdicts",
-              "Full MCP agent tool surface",
-            ]}
-            ctaLabel="Go Max"
-            ctaVariant="blue"
-            note="Placeholder content — tell me what belongs here."
-          />
-
-          {/* Tier 3 — Ultra */}
-          <TierCard
-            variant="ultra"
-            name="Ultra"
-            tagline="The full company model, compounding memory."
-            icon={<Crown className="size-6" />}
-            accent="border-violet-500/30 bg-violet-50/40 text-violet-600"
-            features={[
-              "All Max features",
-              "ClickHouse + Qdrant + Redis live path",
-              "Go orchestration in production",
-              "Dedicated consequence memory for your company",
-            ]}
-            ctaLabel="Go Ultra"
-            ctaVariant="violet"
-            note="Placeholder content — tell me what belongs here."
-          />
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.5 }}
-          className="mt-16 text-center text-muted-foreground text-sm"
-        >
-          Not sure which one? Connect a repository first — the deterministic engine is free
-          for a single repository. You can upgrade from inside the workspace.
-        </motion.div>
-      </div>
-    </main>
-  ),
+        )}
+      </main>
+    );
+  },
 });
 
 type TierCardProps = {
@@ -127,6 +181,8 @@ type TierCardProps = {
   ctaLabel: string;
   ctaVariant: "emerald" | "blue" | "violet";
   note: string;
+  isProcessing: boolean;
+  onClickPayment: () => void;
 };
 
 function TierCard({
@@ -139,6 +195,8 @@ function TierCard({
   ctaLabel,
   ctaVariant,
   note,
+  isProcessing,
+  onClickPayment,
 }: TierCardProps) {
   const ctaStyles = {
     emerald: "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/20",
@@ -193,21 +251,30 @@ function TierCard({
       </ul>
 
       <button
+        disabled={isProcessing}
+        onClick={onClickPayment}
         className={`
-          w-full py-3.5 rounded-2xl font-semibold text-sm tracking-wider transition-all
-          ${ctaStyles} flex items-center justify-center gap-2
+          w-full py-3.5 rounded-2xl font-semibold text-sm tracking-wider transition-all flex
+          items-center justify-center gap-2 ${ctaStyles} ${isProcessing ? "opacity-70 cursor-not-allowed" : ""}
         `}
-        onMouseEnter={(e) => {
-          const btn = e.currentTarget;
-          btn.style.boxShadow = `0 0 24px ${ctaVariant === "emerald" ? "#10b981" : ctaVariant === "blue" ? "#3b82f6" : "#a855f7"}55`;
-        }}
-        onMouseLeave={(e) => {
-          const btn = e.currentTarget;
-          btn.style.boxShadow = "";
-        }}
       >
-        {ctaLabel}
-        <Rocket className="size-4" />
+        {isProcessing ? (
+          <>
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+              className="size-4 text-white"
+            >
+              <Rocket className="size-4" />
+            </motion.div>
+            Processing payment…
+          </>
+        ) : (
+          <>
+            {ctaLabel}
+            <Rocket className="size-4" />
+          </>
+        )}
       </button>
 
       <p className="mt-4 text-[10px] text-muted-foreground/60 italic text-center">
