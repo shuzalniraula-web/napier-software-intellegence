@@ -684,7 +684,7 @@ function GraphPage() {
         <WorkspaceRailMobile view={workspaceMode} onChange={handleModeChange} />
       </div>
 
-      <div className="flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
         <WorkspaceRail view={workspaceMode} onChange={handleModeChange} />
 
         {workspaceMode === "overview" && (
