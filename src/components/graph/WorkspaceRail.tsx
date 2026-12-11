@@ -1,10 +1,12 @@
 /**
  * WorkspaceRail — the single-repo workspace navigation.
  *
- * Three views, no feature maze:
+ * Five views:
  *   Overview   — the living graph + a right-side issue panel toggle.
- *   Buildspace — virtual coding (the pre-change workbench).
+ *   Issues     — tracked signals for the inspected node.
  *   Co Work    — shared agents working from the same evidence.
+ *   Buildspace — virtual coding (the pre-change workbench).
+ *   Scorecard  — single-repo health and calibration snapshot.
  *
  * Physical, not decorative: one spring vocabulary (src/lib/motion.ts), a
  * sliding active marker, and no star/sparkle glyphs — this is infrastructure,
@@ -12,16 +14,18 @@
  */
 
 import { motion } from "motion/react";
-import { Code2, Network, UsersRound } from "lucide-react";
+import { Code2, CircleAlert, Gauge, Network, UsersRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SPRING_TACTILE } from "@/lib/motion";
 
-export type RailView = "overview" | "buildspace" | "cowork";
+export type RailView = "overview" | "issues" | "cowork" | "buildspace" | "scorecard";
 
 const ITEMS: Array<{ id: RailView; label: string; caption: string; icon: typeof Network }> = [
   { id: "overview", label: "Overview", caption: "The living system map", icon: Network },
-  { id: "buildspace", label: "Buildspace", caption: "Plan the change before code", icon: Code2 },
+  { id: "issues", label: "Issues", caption: "Open issues and tracked signals", icon: CircleAlert },
   { id: "cowork", label: "Co Work", caption: "Agents on shared evidence", icon: UsersRound },
+  { id: "buildspace", label: "Buildspace", caption: "Plan the change before code", icon: Code2 },
+  { id: "scorecard", label: "Scorecard", caption: "Repository health and verdicts", icon: Gauge },
 ];
 
 export function WorkspaceRail({
@@ -90,7 +94,7 @@ export function WorkspaceRail({
   );
 }
 
-/** The compact mobile version of the same three views. */
+/** The compact mobile version of the same five views. */
 export function WorkspaceRailMobile({
   view,
   onChange,

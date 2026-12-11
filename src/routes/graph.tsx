@@ -14,6 +14,7 @@ import { TreePanel } from "@/components/graph/TreePanel";
 import { UploadModal } from "@/components/graph/UploadModal";
 import { WorkspaceUpload } from "@/components/team/WorkspaceUpload";
 import { WorkspaceRail, WorkspaceRailMobile } from "@/components/graph/WorkspaceRail";
+import { RepositoryScorecard } from "@/components/graph/RepositoryScorecard";
 import { canView, useRole } from "@/lib/access";
 import { childKindLabel, childrenOf, getOrg, kindLabel, type GraphNode } from "@/lib/graph-data";
 import {
@@ -25,7 +26,7 @@ import { buildSystemGraph } from "@/lib/system-graph";
 import { teamContextBrief, toTeamSnapshots, type TeamInfo } from "@/lib/team-context";
 import { perspectiveForRole, type TeamPerspectiveId } from "@/lib/team-perspectives";
 import { trackOnce } from "@/lib/analytics";
-import { ChevronDown, Github, Layers3, Upload, X, Zap, Database } from "lucide-react";
+import { ChevronDown, CircleAlert, Code2, CheckCircle2, Github, Gauge, Layers3, Upload, X, Database, UsersRound } from "lucide-react";
 import { nodePaths } from "@/lib/node-evidence";
 import { pathMatches, type PartHealth } from "@/lib/part-health";
 import { calibrationForPaths } from "@/lib/calibrated-risk";
@@ -39,7 +40,7 @@ type IngestionSnapshot = {
 };
 
 type GraphView = "repo" | "system";
-type WorkspaceMode = "overview" | "buildspace" | "cowork";
+type WorkspaceMode = "overview" | "issues" | "cowork" | "buildspace" | "scorecard";
 
 export const Route = createFileRoute("/graph")({
   head: () => ({
@@ -67,7 +68,6 @@ function GraphPage() {
   const [provider, setProvider] = useState("github");
   const [graphView, setGraphView] = useState<GraphView>("repo");
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("overview");
-  const [issuesOpen, setIssuesOpen] = useState(false);
   const [pathIds, setPathIds] = useState<string[]>([]);
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const [dossier, setDossier] = useState<GraphNode | null>(null);
@@ -437,7 +437,6 @@ function GraphPage() {
     : "Re-analyze this repository to create a compiler-backed System view.";
   const handleModeChange = (next: WorkspaceMode) => {
     setWorkspaceMode(next);
-    if (next !== "overview") setIssuesOpen(false);
   };
 
   const selectView = (nextView: GraphView) => {
@@ -603,16 +602,6 @@ function GraphPage() {
         </nav>
 
         <div className="order-3 flex min-w-0 flex-wrap items-center justify-end gap-2">
-          {workspaceMode === "overview" && snapshot && (
-            <button
-              type="button"
-              aria-pressed={issuesOpen}
-              onClick={() => setIssuesOpen((open) => !open)}
-              className={`inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors ${issuesOpen ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-surface text-foreground hover:bg-surface-2"}`}
-            >
-              <Database className="size-3" /> Issues
-            </button>
-          )}
           <button
             onClick={() => setBeforeYouActOpen(true)}
             className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
@@ -693,7 +682,7 @@ function GraphPage() {
         <WorkspaceRailMobile view={workspaceMode} onChange={handleModeChange} />
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
+      <div className="flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
         <WorkspaceRail view={workspaceMode} onChange={handleModeChange} />
 
         {workspaceMode === "overview" && (
@@ -712,169 +701,169 @@ function GraphPage() {
                   key={`${workspaceMode}-${center.id}`}
                   className="animate-page-in flex min-h-[calc(100vh-150px)] min-w-0 flex-1 flex-col overflow-y-auto p-2 sm:p-3 md:min-h-0"
                 >
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <span className="text-primary text-[10px] tracking-normal font-mono">
-                    {centerCaption}
-                  </span>
-                  <h1 className="text-2xl font-bold tracking-tight mt-0.5">{center.label}</h1>
-                </div>
-              </div>
-
-              {center.summary && (
-                <p className="text-muted-foreground mt-1.5 max-w-2xl text-[12px] leading-relaxed">
-                  {center.summary}
-                </p>
-              )}
-
-              {intelOpen &&
-                graphView === "system" &&
-                path.length === 1 &&
-                snapshot?.payload.analysis && (
-                  <p className="text-muted-foreground mt-2 max-w-3xl text-[11px] leading-relaxed">
-                    Source ref {snapshot.payload.analysis.ref.slice(0, 8)} · areas come from actual
-                    route/API files, internal imports, detected services and data resources. This is
-                    a repository code map, not runtime or cross-repository topology.
-                  </p>
-                )}
-
-              {intelOpen && center.metrics && (
-                <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5">
-                  {center.metrics.map((m) => (
-                    <div key={m.label} className="flex items-baseline gap-1.5">
-                      <span className="text-sm font-semibold">{m.value}</span>
-                      <span className="text-muted-foreground text-[10px] tracking-wide">
-                        {m.label}
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <span className="text-primary text-[10px] tracking-normal font-mono">
+                        {centerCaption}
                       </span>
+                      <h1 className="text-2xl font-bold tracking-tight mt-0.5">{center.label}</h1>
                     </div>
-                  ))}
-                </div>
-              )}
+                  </div>
 
-              {snapshot && !intelOpen && (
-                <button
-                  type="button"
-                  onClick={() => setIntelOpen(true)}
-                  aria-expanded={false}
-                  aria-label="Show repository intelligence"
-                  title="Show repository intelligence"
-                  className="border-primary/25 bg-primary/5 text-muted-foreground hover:border-primary/40 hover:text-foreground mt-2 flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left transition-colors"
-                >
-                  <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                    <span className="text-foreground truncate text-xs font-semibold">
-                      {repositoryOwner || snapshot.repository_full_name}
-                    </span>
-                    <span className="truncate font-mono text-[10px]">
-                      analyzed {new Date(snapshot.created_at).toLocaleString()}
-                    </span>
-                  </span>
-                  <ChevronDown className="size-3.5 shrink-0" />
-                </button>
-              )}
+                  {center.summary && (
+                    <p className="text-muted-foreground mt-1.5 max-w-2xl text-[12px] leading-relaxed">
+                      {center.summary}
+                    </p>
+                  )}
 
-              {snapshot && intelOpen && (
-                <div className="border-primary/25 bg-primary/5 mt-2 rounded-xl border px-3 py-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-primary text-[10px] font-mono tracking-normal">
-                        Organization
+                  {intelOpen &&
+                    graphView === "system" &&
+                    path.length === 1 &&
+                    snapshot?.payload.analysis && (
+                      <p className="text-muted-foreground mt-2 max-w-3xl text-[11px] leading-relaxed">
+                        Source ref {snapshot.payload.analysis.ref.slice(0, 8)} · areas come from actual
+                        route/API files, internal imports, detected services and data resources. This is
+                        a repository code map, not runtime or cross-repository topology.
                       </p>
-                      <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                        <p className="truncate text-sm font-semibold">
-                          {repositoryOwner || snapshot.repository_full_name}
-                        </p>
-                        {repositoryName && (
-                          <span className="text-muted-foreground truncate font-mono text-[11px]">
-                            {repositoryName}
+                    )}
+
+                  {intelOpen && center.metrics && (
+                    <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5">
+                      {center.metrics.map((m) => (
+                        <div key={m.label} className="flex items-baseline gap-1.5">
+                          <span className="text-sm font-semibold">{m.value}</span>
+                          <span className="text-muted-foreground text-[10px] tracking-wide">
+                            {m.label}
                           </span>
-                        )}
-                      </div>
+                        </div>
+                      ))}
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-muted-foreground hidden font-mono text-[10px] sm:inline">
-                        analyzed {new Date(snapshot.created_at).toLocaleString()}
+                  )}
+
+                  {snapshot && !intelOpen && (
+                    <button
+                      type="button"
+                      onClick={() => setIntelOpen(true)}
+                      aria-expanded={false}
+                      aria-label="Show repository intelligence"
+                      title="Show repository intelligence"
+                      className="border-primary/25 bg-primary/5 text-muted-foreground hover:border-primary/40 hover:text-foreground mt-2 flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left transition-colors"
+                    >
+                      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                        <span className="text-foreground truncate text-xs font-semibold">
+                          {repositoryOwner || snapshot.repository_full_name}
+                        </span>
+                        <span className="truncate font-mono text-[10px]">
+                          analyzed {new Date(snapshot.created_at).toLocaleString()}
+                        </span>
                       </span>
-                      <button
-                        onClick={reanalyze}
-                        disabled={reanalyzing}
-                        className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 rounded-lg border px-3 py-1 text-[11px] font-semibold disabled:opacity-60"
-                      >
-                        {reanalyzing ? "Analyzing…" : "Re-analyze"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIntelOpen(false)}
-                        aria-expanded={intelOpen}
-                        aria-label="Hide repository intelligence"
-                        title="Hide repository details"
-                        className="border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded-lg border p-1.5 transition-colors"
-                      >
-                        <ChevronDown className="size-3.5 rotate-180" />
-                      </button>
+                      <ChevronDown className="size-3.5 shrink-0" />
+                    </button>
+                  )}
+
+                  {snapshot && intelOpen && (
+                    <div className="border-primary/25 bg-primary/5 mt-2 rounded-xl border px-3 py-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-primary text-[10px] font-mono tracking-normal">
+                            Organization
+                          </p>
+                          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                            <p className="truncate text-sm font-semibold">
+                              {repositoryOwner || snapshot.repository_full_name}
+                            </p>
+                            {repositoryName && (
+                              <span className="text-muted-foreground truncate font-mono text-[11px]">
+                                {repositoryName}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-muted-foreground hidden font-mono text-[10px] sm:inline">
+                            analyzed {new Date(snapshot.created_at).toLocaleString()}
+                          </span>
+                          <button
+                            onClick={reanalyze}
+                            disabled={reanalyzing}
+                            className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 rounded-lg border px-3 py-1 text-[11px] font-semibold disabled:opacity-60"
+                          >
+                            {reanalyzing ? "Analyzing…" : "Re-analyze"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIntelOpen(false)}
+                            aria-expanded={intelOpen}
+                            aria-label="Hide repository intelligence"
+                            title="Hide repository details"
+                            className="border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded-lg border p-1.5 transition-colors"
+                          >
+                            <ChevronDown className="size-3.5 rotate-180" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {reanalyzeError && (
+                        <p className="mt-2 text-[11px] text-red-400">{reanalyzeError}</p>
+                      )}
                     </div>
+                  )}
+
+                  {intelOpen && (
+                    <div className="animate-rise max-h-[30vh] overflow-y-auto">
+                      {snapshot?.payload?.analysis ? (
+                        <p className="text-muted-foreground mt-2 text-[11px]">
+                          Parsed {snapshot?.payload?.analysis?.stats?.analyzedFiles?.toLocaleString("en-US")}{" "}
+                          source files with the TypeScript compiler ·{" "}
+                          {snapshot?.payload?.analysis?.stats?.internalEdges?.toLocaleString("en-US")} import
+                          edges · {snapshot?.payload?.analysis?.services?.length ?? 0} external services ·{" "}
+                          {snapshot?.payload?.analysis?.resources?.length ?? 0} data resources
+                          {snapshot?.payload?.analysis?.stats?.unresolvedImports
+                            ? ` · ${snapshot?.payload?.analysis?.stats?.unresolvedImports} unresolved imports`
+                            : ""}
+                        </p>
+                      ) : (
+                        <p className="mt-2 text-[11px] text-amber-400">
+                          This snapshot predates the code analysis engine — the map below only reflects
+                          folder names. Re-analyze to get real dependencies and impact.
+                        </p>
+                      )}
+                      <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+                        <span>{snapshot?.payload?.files?.length ?? 0} files</span>
+                        <span>{snapshot?.payload?.commits?.length ?? 0} commits</span>
+                        <span>{snapshot?.payload?.branches?.length ?? 0} branches</span>
+                        <span>{snapshot?.payload?.pull_requests?.length ?? 0} pull requests</span>
+                        <span>{snapshot?.payload?.issues?.length ?? 0} issues</span>
+                        <span>{snapshot?.payload?.contributors?.length ?? 0} contributors</span>
+                      </div>
+                      {/* Issue/PR titles are real GitHub data, but the "possible files" mapping is a
+                        keyword-overlap guess — it once matched a compiled .exe to a docs PR.
+                        Fabricated evidence is worse than no evidence, so this list is not shown. */}
+                    </div>
+                  )}
+
+                  <div className="relative mt-2 min-h-[340px] flex-1 sm:min-h-[440px]">
+                    <GraphCanvas
+                      key={`${center.id}-${role.id}`}
+                      center={center}
+                      nodes={centerChildren}
+                      childKind={childKind}
+                      onSelect={drill}
+                      onInspect={setActiveDossier}
+                      selectedId={activeSelected?.id}
+                      technical={true}
+                      nodeSignals={nodeSignals}
+                    />
                   </div>
 
-                  {reanalyzeError && (
-                    <p className="mt-2 text-[11px] text-red-400">{reanalyzeError}</p>
-                  )}
-                </div>
-              )}
-
-              {intelOpen && (
-                <div className="animate-rise max-h-[30vh] overflow-y-auto">
-                  {snapshot?.payload?.analysis ? (
-                    <p className="text-muted-foreground mt-2 text-[11px]">
-                      Parsed {snapshot?.payload?.analysis?.stats?.analyzedFiles?.toLocaleString("en-US")}{" "}
-                      source files with the TypeScript compiler ·{" "}
-                      {snapshot?.payload?.analysis?.stats?.internalEdges?.toLocaleString("en-US")} import
-                      edges · {snapshot?.payload?.analysis?.services?.length ?? 0} external services ·{" "}
-                      {snapshot?.payload?.analysis?.resources?.length ?? 0} data resources
-                      {snapshot?.payload?.analysis?.stats?.unresolvedImports
-                        ? ` · ${snapshot?.payload?.analysis?.stats?.unresolvedImports} unresolved imports`
-                        : ""}
-                    </p>
-                  ) : (
-                    <p className="mt-2 text-[11px] text-amber-400">
-                      This snapshot predates the code analysis engine — the map below only reflects
-                      folder names. Re-analyze to get real dependencies and impact.
-                    </p>
-                  )}
-                  <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
-                    <span>{snapshot?.payload?.files?.length ?? 0} files</span>
-                    <span>{snapshot?.payload?.commits?.length ?? 0} commits</span>
-                    <span>{snapshot?.payload?.branches?.length ?? 0} branches</span>
-                    <span>{snapshot?.payload?.pull_requests?.length ?? 0} pull requests</span>
-                    <span>{snapshot?.payload?.issues?.length ?? 0} issues</span>
-                    <span>{snapshot?.payload?.contributors?.length ?? 0} contributors</span>
+                  <div className="mt-2 flex flex-col items-start gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground font-mono sm:flex-row sm:items-center sm:justify-between">
+                    <span>
+                      {demoMode ? "Napier Demo · " : "Software Navigator · "}
+                      {childCollectionLabel} ({centerChildren.length})
+                    </span>
+                    <span>Choose a node or tree item to drill deeper</span>
                   </div>
-                  {/* Issue/PR titles are real GitHub data, but the "possible files" mapping is a
-                      keyword-overlap guess — it once matched a compiled .exe to a docs PR.
-                      Fabricated evidence is worse than no evidence, so this list is not shown. */}
-                </div>
-              )}
-
-              <div className="relative mt-2 min-h-[340px] flex-1 sm:min-h-[440px]">
-                <GraphCanvas
-                  key={`${center.id}-${role.id}`}
-                  center={center}
-                  nodes={centerChildren}
-                  childKind={childKind}
-                  onSelect={drill}
-                  onInspect={setActiveDossier}
-                  selectedId={activeSelected?.id}
-                  technical={true}
-                  nodeSignals={nodeSignals}
-                />
-              </div>
-
-              <div className="mt-2 flex flex-col items-start gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground font-mono sm:flex-row sm:items-center sm:justify-between">
-                <span>
-                  {demoMode ? "Napier Demo · " : "Software Navigator · "}
-                  {childCollectionLabel} ({centerChildren.length})
-                </span>
-                <span>Choose a node or tree item to drill deeper</span>
-              </div>
-            </section>
+                </section>
               </>
             ) : (
               <section className="flex flex-col items-center justify-center gap-6 p-8 sm:p-12 max-w-2xl mx-auto">
@@ -920,7 +909,7 @@ function GraphPage() {
                     }}
                     className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
                   >
-                    <Zap className="size-5 text-primary" />
+                    <CheckCircle2 className="size-5 text-primary" />
                     <span className="font-semibold">Try demo</span>
                     <span className="text-[10px] text-muted-foreground">
                       See Napier on a real codebase
@@ -932,13 +921,11 @@ function GraphPage() {
           </>
         )}
 
-        {workspaceMode === "overview" && issuesOpen && snapshot && (
+        {workspaceMode === "issues" && snapshot && (
           <MentorPanel
             node={inspected}
             role={role}
-            related={
-              inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
-            }
+            related={inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []}
             onOpen={drill}
             activeWorkspaceTab="brief"
             expanded={false}
@@ -960,40 +947,13 @@ function GraphPage() {
           />
         )}
 
-        {workspaceMode !== "overview" && !snapshot && (
-          <section className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-            <div className="bg-primary/10 rounded-2xl p-4">
-              {workspaceMode === "buildspace" ? (
-                <Zap className="size-7 text-primary" />
-              ) : (
-                <Layers3 className="size-7 text-primary" />
-              )}
-            </div>
-            <h2 className="text-xl font-semibold">
-              {workspaceMode === "buildspace" ? "Buildspace" : "Co Work"}
-            </h2>
-            <p className="text-muted-foreground max-w-sm text-sm leading-relaxed">
-              Connect a repository in Overview first. Buildspace and Co Work run on the evidence your mapped code provides.
-            </p>
-            <button
-              type="button"
-              onClick={() => handleModeChange("overview")}
-              className="bg-primary text-primary-foreground rounded-lg px-4 py-2 text-xs font-semibold"
-            >
-              Go to Overview
-            </button>
-          </section>
-        )}
-
-        {workspaceMode !== "overview" && snapshot && (
+        {workspaceMode === "cowork" && snapshot && (
           <MentorPanel
             node={inspected}
             role={role}
-            related={
-              inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
-            }
+            related={inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []}
             onOpen={drill}
-            activeWorkspaceTab={workspaceMode === "buildspace" ? "code" : "ask"}
+            activeWorkspaceTab="ask"
             expanded={true}
             {...(snapshot ? { repositoryProblems: orderedProblems } : {})}
             {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
@@ -1011,6 +971,77 @@ function GraphPage() {
                 }
               : {})}
           />
+        )}
+
+        {workspaceMode === "buildspace" && (
+          <MentorPanel
+            node={inspected}
+            role={role}
+            related={inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []}
+            onOpen={drill}
+            activeWorkspaceTab="code"
+            expanded={true}
+            {...(snapshot ? { repositoryProblems: orderedProblems } : {})}
+            {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
+            {...(teamSnapshots.length ? { teamSnapshots } : {})}
+            {...(teamBrief ? { teamBrief } : {})}
+            {...(teams[0] ? { teamWorkspaceId: teams[0].workspaceId } : {})}
+            {...(teams[0]
+              ? { perspectiveId: perspectiveForRole(teams[0].role) as TeamPerspectiveId }
+              : {})}
+            {...(teams[0]?.repositories.length
+              ? {
+                  teamRepositoryNames: teams[0].repositories.map(
+                    (repo) => repo.repository_full_name,
+                  ),
+                }
+              : {})}
+          />
+        )}
+
+        {workspaceMode === "scorecard" && snapshot && (
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <RepositoryScorecard
+              phase2={phase2}
+              singleRepoHealth={singleRepoHealth}
+              repositorySnapshot={snapshot.payload}
+            />
+          </div>
+        )}
+
+        {workspaceMode !== "overview" && !snapshot && (
+          <section className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+            <div className="bg-primary/10 rounded-2xl p-4">
+              {workspaceMode === "buildspace" ? (
+                <Code2 className="size-7 text-primary" />
+              ) : workspaceMode === "issues" ? (
+                <CircleAlert className="size-7 text-primary" />
+              ) : workspaceMode === "scorecard" ? (
+                <Gauge className="size-7 text-primary" />
+              ) : (
+                <UsersRound className="size-7 text-primary" />
+              )}
+            </div>
+            <h2 className="text-xl font-semibold">
+              {workspaceMode === "buildspace"
+                ? "Buildspace"
+                : workspaceMode === "issues"
+                  ? "Issues"
+                  : workspaceMode === "scorecard"
+                    ? "Scorecard"
+                    : "Co Work"}
+            </h2>
+            <p className="text-muted-foreground max-w-sm text-sm leading-relaxed">
+              Connect a repository in Overview first. These views run on the evidence your mapped code provides.
+            </p>
+            <button
+              type="button"
+              onClick={() => handleModeChange("overview")}
+              className="bg-primary text-primary-foreground rounded-lg px-4 py-2 text-xs font-semibold"
+            >
+              Go to Overview
+            </button>
+          </section>
         )}
       </div>
 
