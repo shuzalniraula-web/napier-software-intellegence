@@ -328,7 +328,7 @@ export function CoreAiRail({
     if (!question || asking) return;
     if (!live || !repository || !snapshot) {
       setError(
-        "Connect and ingest a GitHub repository before asking. Nykst will not use demo data.",
+        "Connect and ingest a GitHub repository before asking. Napier will not use demo data.",
       );
       return;
     }
@@ -452,7 +452,7 @@ export function CoreAiRail({
       });
     } catch {
       if (!controller.signal.aborted && scopeKeyRef.current === requestScope) {
-        setError("Nykst could not complete that request. Please try again.");
+        setError("Napier could not complete that request. Please try again.");
       }
     } finally {
       if (requestRef.current === controller) requestRef.current = null;
@@ -474,7 +474,7 @@ export function CoreAiRail({
   return (
     <aside
       className="border-border bg-card absolute inset-y-0 right-0 z-30 flex h-full w-full max-w-[380px] shrink-0 flex-col border-l shadow-2xl shadow-black/25 xl:static xl:w-[360px] xl:max-w-none xl:shadow-none"
-      aria-label="Ask Nykst workspace"
+      aria-label="Ask Napier workspace"
     >
       <header className="border-border flex items-center gap-3 border-b px-4 py-3.5">
         <div className="border-primary/20 bg-primary/10 text-primary grid size-8 shrink-0 place-items-center rounded-lg border">
@@ -482,7 +482,7 @@ export function CoreAiRail({
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold">Ask Nykst</h2>
+            <h2 className="text-sm font-semibold">Ask Napier</h2>
             <span
               className={cn(
                 "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[8px] font-medium tracking-wide uppercase",
@@ -559,7 +559,7 @@ export function CoreAiRail({
                     Ask the codebase itself.
                   </h3>
                   <p className="text-muted-foreground mt-2 text-[11px] leading-[1.65]">
-                    Nykst combines exact source, compiler analysis, impact, history, and saved
+                    Napier combines exact source, compiler analysis, impact, history, and saved
                     context. It shows every source it used and never fills gaps with demo data.
                   </p>
                 </div>
@@ -671,7 +671,7 @@ export function CoreAiRail({
                 placeholder={
                   live ? `Ask about ${node.label}…` : "Connect GitHub to ask from real code"
                 }
-                aria-label="Ask Nykst about this repository area"
+                aria-label="Ask Napier about this repository area"
                 className="text-foreground placeholder:text-muted-foreground/70 w-full resize-none bg-transparent px-1.5 py-1 text-[12px] leading-relaxed outline-none disabled:opacity-60"
               />
               <div className="mt-1 flex items-center justify-between gap-2">
@@ -686,7 +686,7 @@ export function CoreAiRail({
                   <button
                     type="submit"
                     disabled={!query.trim() || asking}
-                    aria-label="Ask Nykst"
+                    aria-label="Ask Napier"
                     className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg transition-opacity disabled:opacity-35"
                   >
                     {asking ? (

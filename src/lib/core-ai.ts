@@ -99,7 +99,7 @@ export type CoreAiEvidenceBundle = {
 
 const CORE_AGENT: CoworkAgentProfile = {
   id: "nykst-core",
-  name: "Nykst Core",
+  name: "Napier Core",
   task: "Answer the user's question from live repository evidence across code, architecture, impact, history, and memory.",
   pillars: ["code_analysis", "architecture", "impact", "history", "memory"],
 };

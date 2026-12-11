@@ -6,7 +6,7 @@ import type { Guide, GuideContext } from "@/lib/mcp-guides";
 import { writeClipboard } from "@/components/mcp/CodeBlock";
 import { SPRING_TACTILE, tactile } from "@/lib/motion";
 
-const SERVER_NAME = "nykst";
+const SERVER_NAME = "Napier";
 const TERMINAL_AGENTS = new Set(["claude-code", "codex", "gemini", "other"]);
 
 /** Agents whose config lives in a local JSON file the user edits by hand. */
@@ -63,7 +63,7 @@ type Prepared = {
 };
 
 /**
- * Connect Nykst to the agent that was clicked.
+ * Connect Napier to the agent that was clicked.
  *
  * Cursor and VS Code have real one-click install links — clicking "Connect"
  * opens the agent and it asks for a single confirmation. Every other agent
@@ -100,7 +100,7 @@ export function OneClickConnect({ guide, context }: { guide: Guide; context: Gui
       const response = await fetch("/api/mcp-tokens", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ label: `Nykst · ${guide.name}` }),
+        body: JSON.stringify({ label: `Napier · ${guide.name}` }),
       });
       if (response.status === 401) {
         setState("signin");
@@ -137,7 +137,7 @@ export function OneClickConnect({ guide, context }: { guide: Guide; context: Gui
 
       if (next.deepLinked && next.install) {
         window.location.assign(next.install);
-        setMessage(`Opening ${guide.name} — confirm Nykst in the window that appears.`);
+        setMessage(`Opening ${guide.name} — confirm Napier in the window that appears.`);
       } else {
         await copy(code);
       }
@@ -178,7 +178,7 @@ export function OneClickConnect({ guide, context }: { guide: Guide; context: Gui
     const steps: string[] = prepared.deepLinked
       ? [
           `${guide.name} is opening now.`,
-          `Confirm "Nykst" in the permission window it shows.`,
+          `Confirm "Napier" in the permission window it shows.`,
           guide.verify,
         ]
       : isTerminal
@@ -190,7 +190,7 @@ export function OneClickConnect({ guide, context }: { guide: Guide; context: Gui
         : configFile
           ? [
               `Open your ${configFile} config file.`,
-              `Add the nykst server block below to it, then save.`,
+              `Add the Napier server block below to it, then save.`,
               guide.verify,
             ]
           : guide.steps.length
@@ -259,7 +259,7 @@ export function OneClickConnect({ guide, context }: { guide: Guide; context: Gui
         )}
         {!prepared.deepLinked && (
           <p className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px]">
-            <Terminal className="size-3" /> After step {steps.length}, {guide.name} lists nykst and its tools.
+            <Terminal className="size-3" /> After step {steps.length}, {guide.name} lists Napier and its tools.
           </p>
         )}
       </motion.div>

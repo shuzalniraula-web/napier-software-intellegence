@@ -43,11 +43,11 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/deliveri
           });
 
           const text = [
-            `Nykst guarded artifact · ${draft.review_status}`,
+            `Napier guarded artifact · ${draft.review_status}`,
             `${draft.repository_full_name} · ${draft.path}`,
             draft.review_note ?? "",
             `Task: ${String(draft.prompt).slice(0, 200)}`,
-            "CI is authoritative. Nykst did not run tests or deploy this change.",
+            "CI is authoritative. Napier did not run tests or deploy this change.",
           ]
             .filter(Boolean)
             .join("\n");

@@ -1,5 +1,5 @@
 /**
- * The words Nykst says on a pull request. Pure and testable: it takes a report
+ * The words Napier says on a pull request. Pure and testable: it takes a report
  * and returns a comment, so the exact text a reviewer reads is locked by tests
  * rather than by whatever the GitHub call happens to send.
  */
@@ -53,7 +53,7 @@ export function buildGuardComment(report: CommentEvidence): string {
 
   lines.push(
     "",
-    "Nykst read your real code and your real outcomes. It did not run your tests — CI stays authoritative.",
+    "Napier read your real code and your real outcomes. It did not run your tests — CI stays authoritative.",
   );
   return lines.join("\n");
 }

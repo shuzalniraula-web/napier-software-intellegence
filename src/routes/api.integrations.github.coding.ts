@@ -31,7 +31,7 @@ async function guardPullRequest(args: {
     .limit(1)
     .maybeSingle();
   if (!data?.payload)
-    throw new Error("Refresh this repository's map in Nykst before creating a PR.");
+    throw new Error("Refresh this repository's map in Napier before creating a PR.");
   const snapshot = data.payload as unknown as RepositorySnapshot;
   const root = buildRepositoryGraph(snapshot);
   return reviewChange({ code: args.code, node: root, snapshot, path: args.path });
@@ -51,7 +51,7 @@ function isPublishablePath(path: string) {
   );
 }
 
-const SYSTEM = `You are Nykst Memory's safe code-change engine. Return only the complete proposed replacement file between the exact markers BEGIN_FILE and END_FILE. Do not include markdown fences, commentary, or any other file. Preserve existing behavior unless the requested change requires it. Never invent APIs or dependencies.`;
+const SYSTEM = `You are Napier Memory's safe code-change engine. Return only the complete proposed replacement file between the exact markers BEGIN_FILE and END_FILE. Do not include markdown fences, commentary, or any other file. Preserve existing behavior unless the requested change requires it. Never invent APIs or dependencies.`;
 
 function diffLines(before: string, after: string, path: string) {
   const a = before.split("\n");
@@ -133,7 +133,7 @@ export const Route = createFileRoute("/api/integrations/github/coding")({
               diff: diffLines(before, after, path),
               testStatus: "not_run",
               testMessage:
-                "No tests were run by Nykst. Configure repository CI to validate this change before merge.",
+                "No tests were run by Napier. Configure repository CI to validate this change before merge.",
             });
           }
 
@@ -186,7 +186,7 @@ export const Route = createFileRoute("/api/integrations/github/coding")({
 
           if (action === "create-pr") {
             const after = typeof body["after"] === "string" ? body["after"] : "";
-            const title = clean(body["title"], 140) || `Nykst: update ${path}`;
+            const title = clean(body["title"], 140) || `Napier: update ${path}`;
             const commitMessage = clean(body["commitMessage"], 140) || title;
             const branch = clean(body["branch"], 80).replace(/[^a-zA-Z0-9._/-]/g, "-");
             const baseSha = clean(body["baseSha"], 100);
@@ -221,7 +221,7 @@ export const Route = createFileRoute("/api/integrations/github/coding")({
             if (!review.deployable)
               return json(
                 {
-                  error: "Blocked by the Nykst safety guard.",
+                  error: "Blocked by the Napier safety guard.",
                   verdict: review.verdict,
                   score: review.score,
                   reasons: review.reasons.slice(0, 8),
@@ -253,7 +253,7 @@ export const Route = createFileRoute("/api/integrations/github/coding")({
               owner,
               repo,
               title,
-              `${clean(body["description"], 5000)}\n\nGenerated and reviewed in Nykst. Guard verdict: ${review.verdict} (${review.score}/100).\n\nTest status: not run by Nykst; configure repository CI to validate this PR before merge.`,
+              `${clean(body["description"], 5000)}\n\nGenerated and reviewed in Napier. Guard verdict: ${review.verdict} (${review.score}/100).\n\nTest status: not run by Napier; configure repository CI to validate this PR before merge.`,
               branch,
               base,
             );

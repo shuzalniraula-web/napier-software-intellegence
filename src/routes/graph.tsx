@@ -43,13 +43,13 @@ type WorkspaceMode = "graph" | "overview" | "mentor";
 export const Route = createFileRoute("/graph")({
   head: () => ({
     meta: [
-      { title: "Software Graph & Navigator — Nykst" },
+      { title: "Software Graph & Navigator — Napier" },
       {
         name: "description",
         content:
           "Navigate your organization's software graph: drill from core domains into capabilities, services, modules and individual files, with dependencies and blast radius.",
       },
-      { property: "og:title", content: "Software Graph & Navigator — Nykst" },
+      { property: "og:title", content: "Software Graph & Navigator — Napier" },
       {
         property: "og:description",
         content: "Drill from core domains down to a single file, one click at a time.",
@@ -529,7 +529,7 @@ function GraphPage() {
           </button>
           <Link to="/" className="flex items-center gap-2.5">
             <span className="glow-ring bg-primary block size-2 rounded-full" />
-            <span className="text-[13px] font-semibold tracking-normal">Nykst</span>
+            <span className="text-[13px] font-semibold tracking-normal">Napier</span>
           </Link>
         </div>
 
@@ -862,7 +862,7 @@ function GraphPage() {
 
               <div className="mt-2 flex flex-col items-start gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground font-mono sm:flex-row sm:items-center sm:justify-between">
                 <span>
-                  {demoMode ? "Nykst Demo · " : "Software Navigator · "}
+                  {demoMode ? "Napier Demo · " : "Software Navigator · "}
                   {childCollectionLabel} ({centerChildren.length})
                 </span>
                 <span>Choose a node or tree item to drill deeper</span>
@@ -877,7 +877,7 @@ function GraphPage() {
                   </div>
                 </div>
                 <h1 className="text-3xl font-bold tracking-tight text-center text-foreground sm:text-4xl">
-                  Bring your code to Nykst
+                  Bring your code to Napier
                 </h1>
                 <p className="text-muted-foreground text-center text-sm leading-relaxed max-w-md sm:text-base">
                   Analyze your codebase, see what connects to what, and get real impact
@@ -916,7 +916,7 @@ function GraphPage() {
                     <Zap className="size-5 text-primary" />
                     <span className="font-semibold">Try demo</span>
                     <span className="text-[10px] text-muted-foreground">
-                      See Nykst on a real codebase
+                      See Napier on a real codebase
                     </span>
                   </button>
                 </div>

@@ -178,7 +178,7 @@ export async function validateFix(
     reasons.push("The fix is identical to the original, so it changes nothing.");
 
   // Exports must survive. Losing an export silently breaks every importer —
-  // the exact failure Nykst exists to prevent.
+  // the exact failure Napier exists to prevent.
   if (!parseError && tsModule) {
     const before = exportedNames(trimmedOriginal, tsModule);
     const after = exportedNames(code, tsModule);

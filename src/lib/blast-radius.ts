@@ -444,7 +444,7 @@ export async function blastRadiusCheck(input: BlastInput): Promise<BlastReport> 
       expectedFailures: blocking.map((item) => `${item.path}:${item.line} (${item.exports.join(", ")})`),
       entrypoints: briefing.impact.entrypoints.map((item) => item.path),
       notChecked: [
-        "Nykst did not run tests, build or deploy — CI is still authoritative.",
+        "Napier did not run tests, build or deploy — CI is still authoritative.",
         "Behaviour inside the changed code is out of scope: only the export surface was compared.",
         "Type correctness beyond removed or re-shaped exports was not checked.",
       ],

@@ -86,7 +86,7 @@ export async function getConnection(userId: string, kind: ConnectorKind) {
   return data ? hydrate(data) : null;
 }
 
-/** Who installed Nykst in this Slack workspace. */
+/** Who installed Napier in this Slack workspace. */
 export async function connectionByExternalId(kind: ConnectorKind, externalId: string) {
   const { data, error } = await table()
     .select(COLUMNS)
@@ -111,7 +111,7 @@ export async function deleteConnection(userId: string, kind: ConnectorKind) {
 
 function stateKey() {
   const secret = process.env["NYKST_BYOK_SECRET"]?.trim();
-  if (!secret) throw new Error("Nykst key encryption is not configured.");
+  if (!secret) throw new Error("Napier key encryption is not configured.");
   return secret;
 }
 

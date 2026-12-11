@@ -5,7 +5,7 @@ import { SelfFailurePatterns } from "@/components/heal/SelfFailurePatterns";
 import { SelfErrors } from "@/components/heal/SelfErrors";
 
 /**
- * Heal my system — Nykst fixing its own kind, from inside Nykst.
+ * Heal my system — Napier fixing its own kind, from inside Napier.
  *
  * This is deliberately not an MCP tool. It is a place a person goes: name a
  * repository, press the shield, watch the loop run, read the evidence, and
@@ -15,11 +15,11 @@ import { SelfErrors } from "@/components/heal/SelfErrors";
 export const Route = createFileRoute("/heal")({
   head: () => ({
     meta: [
-      { title: "Heal my system — Nykst" },
+      { title: "Heal my system — Napier" },
       {
         name: "description",
         content:
-          "Nykst reads its own repository, finds bugs with evidence, reuses remembered fixes, generates the rest, and opens a reviewable pull request.",
+          "Napier reads its own repository, finds bugs with evidence, reuses remembered fixes, generates the rest, and opens a reviewable pull request.",
       },
     ],
   }),
@@ -31,7 +31,7 @@ function HealPage() {
     <main className="nykst-surface bg-background text-foreground min-h-screen">
       <header className="premium-header border-border sticky top-0 z-20 flex items-center justify-between border-b px-4 py-3 backdrop-blur sm:px-6">
         <Link to="/" className="flex items-center gap-2.5">
-          <span className="text-[13px] font-semibold tracking-normal">Nykst</span>
+          <span className="text-[13px] font-semibold tracking-normal">Napier</span>
         </Link>
         <nav className="flex items-center gap-4 text-xs">
           <Link to="/graph" className="text-muted-foreground hover:text-foreground">
@@ -76,7 +76,7 @@ function HealPage() {
             · Deterministic fixes need no key. A model is called only for what needs judgement, and
             its answer is parsed and diffed before it is called a fix.
           </p>
-          <p>· CI remains authoritative — Nykst does not claim to have run tests.</p>
+          <p>· CI remains authoritative — Napier does not claim to have run tests.</p>
         </div>
       </div>
     </main>

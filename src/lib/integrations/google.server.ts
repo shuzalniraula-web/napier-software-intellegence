@@ -49,7 +49,7 @@ export function readCookie(request: Request, name: string) {
 
 function stateKey() {
   const secret = process.env["NYKST_BYOK_SECRET"]?.trim();
-  if (!secret) throw new Error("Nykst key encryption is not configured.");
+  if (!secret) throw new Error("Napier key encryption is not configured.");
   return secret;
 }
 

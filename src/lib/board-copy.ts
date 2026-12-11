@@ -1,13 +1,13 @@
 /**
  * Plain-language explanations for the website board. Each one says what the
  * feature does and what it shows — no navigation, no jargon, no promises
- * Nykst cannot keep.
+ * Napier cannot keep.
  */
 
 export const FEATURE_ABOUT: Record<string, string> = {
-  map: "Nykst reads your real code with the TypeScript compiler and maps files, imports, services and data. You see what connects to what, with the exact line where the connection exists. Nothing is guessed from file names.",
+  map: "Napier reads your real code with the TypeScript compiler and maps files, imports, services and data. You see what connects to what, with the exact line where the connection exists. Nothing is guessed from file names.",
   understand:
-    "Before you edit, Nykst compares the exact before and after and resolves which files import what you change. A block verdict names the file and line that will break. It never claims it ran your tests.",
+    "Before you edit, Napier compares the exact before and after and resolves which files import what you change. A block verdict names the file and line that will break. It never claims it ran your tests.",
   impact:
     "The impact explorer lists every place a change actually broke something, ranked by recorded failures. Each entry carries the root cause the company learned, when and how it failed, the dependencies a failure travels along, the code and the pull requests behind it, plus recurrence, a blast-radius preview and a pre-change checklist — so the same issue never comes back.",
   agents:
@@ -15,11 +15,11 @@ export const FEATURE_ABOUT: Record<string, string> = {
   coding:
     "Virtual Coding writes the change only after it has read the code that made this part what it is. Before a single line is written it shows the previous version of the file, who touched it, the pull request and commit behind it, the files that import it, the services and endpoints it reaches, and the company lessons on that path. The code it then writes is shaped by all of that — it fits the repository it is going into, not a generic example.",
   memory:
-    "Every reviewed change is a prediction. When CI reports what actually happened, Nykst joins the two and derives a lesson with a confidence score. Only observed outcomes count — a path with no history stays neutral.",
+    "Every reviewed change is a prediction. When CI reports what actually happened, Napier joins the two and derives a lesson with a confidence score. Only observed outcomes count — a path with no history stays neutral.",
   report:
     "The scorecard measures the guard against what CI went on to say: verdict accuracy, right-when-it-flagged, break rates with an interval, and the changes that never got an outcome. It states what it cannot see.",
   team: "A team workspace is one system for every person and repository. Every edit is checked against all shared repositories, and one outcome teaches everyone. A lead sees the whole team's work in one view.",
-  mcp: "MCP is the bridge from Nykst to any coding agent. The tools are read-only by default; your token gives the agent Nykst's map and memory, and nothing else. You can revoke it at any time.",
+  mcp: "MCP is the bridge from Napier to any coding agent. The tools are read-only by default; your token gives the agent Napier's map and memory, and nothing else. You can revoke it at any time.",
   "one-system":
     "Individuals work in their own repositories; a team combines them into one shared model. The same code, people and outcomes appear in one system instead of separate tools.",
   "team-guard":
@@ -48,7 +48,7 @@ export const EVIDENCE_GROUPS: EvidenceGroupCopy[] = [
       {
         label: "Hotspots",
         about:
-          "Files that change often and have broken things before. Nykst counts real commits and real outcomes — it does not label a file risky just because it looks complex.",
+          "Files that change often and have broken things before. Napier counts real commits and real outcomes — it does not label a file risky just because it looks complex.",
         example: "Changed 11 times · broke 3 times",
       },
       {
@@ -72,13 +72,13 @@ export const EVIDENCE_GROUPS: EvidenceGroupCopy[] = [
       {
         label: "API, data and event contracts",
         about:
-          "Exports, tables and services this file touches, with the callers that use them. Changing an export means updating every caller — Nykst names them.",
+          "Exports, tables and services this file touches, with the callers that use them. Changing an export means updating every caller — Napier names them.",
         example: "12 callers across 1 repo · reads the users table",
       },
       {
         label: "Contracts shared with other repositories",
         about:
-          "When the same service, table or environment variable is used by another repository on your team, nothing imports it in your repo — but the contract is real. Nykst shows the shared link and names the repositories.",
+          "When the same service, table or environment variable is used by another repository on your team, nothing imports it in your repo — but the contract is real. Napier shows the shared link and names the repositories.",
         example: "Contract across repositories: supabase also used by 2 other team repositories",
       },
       {
@@ -96,7 +96,7 @@ export const EVIDENCE_GROUPS: EvidenceGroupCopy[] = [
       {
         label: "Architecture rules",
         about:
-          "The role a file plays and what it is allowed to depend on. Nykst shows the real edges, so a rule being broken is visible as a line, not an opinion.",
+          "The role a file plays and what it is allowed to depend on. Napier shows the real edges, so a rule being broken is visible as a line, not an opinion.",
         example: "Role: lib · imports 1 file · 12 direct importers",
       },
       {
@@ -126,14 +126,14 @@ export const EVIDENCE_GROUPS: EvidenceGroupCopy[] = [
       {
         label: "Deploy relationships",
         about:
-          "Files that changed together in past commits — a plain signal from git history about what ships together. Across repositories, Nykst also shows the ones that changed on the same day, which no single agent session can see.",
+          "Files that changed together in past commits — a plain signal from git history about what ships together. Across repositories, Napier also shows the ones that changed on the same day, which no single agent session can see.",
         example:
           "Ships with retries.ts — changed together in 9 commits · co-shipped with acme/checkout on 3 days",
       },
       {
         label: "Cost and dependency health",
         about:
-          "Nykst counts the external packages a file imports but does not connect versions, vulnerabilities or spend. It says so instead of inventing a number; check your own cost and dependency tools.",
+          "Napier counts the external packages a file imports but does not connect versions, vulnerabilities or spend. It says so instead of inventing a number; check your own cost and dependency tools.",
         example: "7 external packages imported here · versions and vulnerabilities not connected",
       },
     ],
@@ -142,7 +142,7 @@ export const EVIDENCE_GROUPS: EvidenceGroupCopy[] = [
 
 /**
  * Deeper, technical explanations for the floating board. Tapping a tile opens
- * this instead of navigating away — anyone can learn what Nykst does and how it
+ * this instead of navigating away — anyone can learn what Napier does and how it
  * works without connecting GitHub first. Every claim here traces to real code in
  * this repository, and each entry states what it cannot see.
  */
@@ -196,7 +196,7 @@ export const FEATURE_TECHNICAL: Record<string, FeatureTechnical> = {
     source:
       "Aggregated from nykst_activation_events, the consequence lessons and the repository analysis — the same stored evidence the guard and the board use.",
     limits:
-      "Only recorded failures appear. A repository with no outcomes yet shows the neutral empty state — Nykst never invents an impact that was not observed.",
+      "Only recorded failures appear. A repository with no outcomes yet shows the neutral empty state — Napier never invents an impact that was not observed.",
   },
   agents: {
     what: "Several agents work one question at the same time, each with a role and a different lens, answering from your company's real evidence.",
@@ -214,7 +214,7 @@ export const FEATURE_TECHNICAL: Record<string, FeatureTechnical> = {
   coding: {
     what: "Writes the change virtually first: it reads the previous code, its dependencies, its pull requests and commits, and the team's recorded outcomes — then produces an edit that already understands what it touches.",
     how: [
-      "Before writing, Nykst shows the earlier code of this part and the commits and pull requests that created it — you can see why it looks the way it does.",
+      "Before writing, Napier shows the earlier code of this part and the commits and pull requests that created it — you can see why it looks the way it does.",
       "It lists what the file imports and what imports it, the services and endpoints the change can reach, and the lessons recorded on that path.",
       "The generated edit is validated: it must parse as code, differ from the original and keep the existing exports and signatures.",
       "The result becomes a reviewed draft with the guard verdict and score, and can be pushed as a real branch and pull request when GitHub is connected.",
@@ -225,7 +225,7 @@ export const FEATURE_TECHNICAL: Record<string, FeatureTechnical> = {
       "Pushing code to GitHub needs a connected GitHub account with write access. Reading, reviewing and drafting do not.",
   },
   memory: {
-    what: "Learns from what actually happened: every reviewed change is a prediction, and when CI reports the real outcome, Nykst joins the two into a lesson.",
+    what: "Learns from what actually happened: every reviewed change is a prediction, and when CI reports the real outcome, Napier joins the two into a lesson.",
     how: [
       "Each blast-radius check is stored as a prediction against a specific commit.",
       "When CI or a deploy confirms the outcome, the prediction is resolved: did it break, and was the verdict right?",
@@ -240,7 +240,7 @@ export const FEATURE_TECHNICAL: Record<string, FeatureTechnical> = {
   report: {
     what: "Measures the guard against what CI went on to say: verdict accuracy, right-when-it-flagged, break rates with an interval, and the changes that never got an outcome.",
     how: [
-      "For every resolved prediction, Nykst compares the guard's verdict with the real CI outcome.",
+      "For every resolved prediction, Napier compares the guard's verdict with the real CI outcome.",
       "It counts false positives (flagged, nothing broke) and false negatives (called safe, something broke) separately.",
       "Break rates are reported with an interval, so a path with three changes reads differently from one with three hundred.",
       "It lists the changes that never received an outcome, so the measurement can be audited rather than trusted.",
@@ -251,9 +251,9 @@ export const FEATURE_TECHNICAL: Record<string, FeatureTechnical> = {
       "It can only score what CI actually reported. Silence is reported as unmeasured, not as a pass.",
   },
   mcp: {
-    what: "Connects Nykst to any coding agent — Claude Code, Cursor, Codex, OpenCode — so the agent works from your company's map and memory instead of guessing.",
+    what: "Connects Napier to any coding agent — Claude Code, Cursor, Codex, OpenCode — so the agent works from your company's map and memory instead of guessing.",
     how: [
-      "Nykst exposes an MCP endpoint with a fixed set of read-only tools: the starting position, the blast-radius check, consequence history, the latest artifact and more.",
+      "Napier exposes an MCP endpoint with a fixed set of read-only tools: the starting position, the blast-radius check, consequence history, the latest artifact and more.",
       "You create a token for the agent; the token is stored hashed in your workspace and can be revoked at any time.",
       "The agent calls the tools from inside its own session — it gets your map, lessons and guard policy without a browser.",
       "Write actions (creating a draft, pushing a PR) stay explicit and separate from the read tools.",
@@ -273,12 +273,12 @@ export const FEATURE_TECHNICAL: Record<string, FeatureTechnical> = {
     source:
       "Workspace membership and roles are stored server-side in team_workspaces and team_workspace_members.",
     limits:
-      "Nykst only sees repositories that were analysed or that a connected account can read — it cannot infer access it was never granted.",
+      "Napier only sees repositories that were analysed or that a connected account can read — it cannot infer access it was never granted.",
   },
   "team-guard": {
     what: "Checks every change against the other repositories your team owns, not just the one you are editing.",
     how: [
-      "When an edit touches a file, Nykst resolves its importers in every repository the workspace covers.",
+      "When an edit touches a file, Napier resolves its importers in every repository the workspace covers.",
       "Shared contracts — the same service, table or environment variable used by another repository — are linked even though nothing imports them in your repo.",
       "A break that would land in another team's repository is reported before the change merges.",
     ],
@@ -319,7 +319,7 @@ export const FEATURE_TECHNICAL: Record<string, FeatureTechnical> = {
     ],
     source: "Workspace events are stored server-side and visible only to workspace members.",
     limits:
-      "It shows work recorded in Nykst; work that never touches Nykst is simply not in the feed.",
+      "It shows work recorded in Napier; work that never touches Napier is simply not in the feed.",
   },
   "company-report": {
     what: "The company-wide scorecard: how well the guard is really doing against real CI outcomes, with attribution quality and open questions.",

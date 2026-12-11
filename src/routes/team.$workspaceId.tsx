@@ -145,7 +145,7 @@ const TOOL_ITEMS = [
   {
     id: "files",
     label: "Upload files",
-    blurb: "Bring your own code — zip it up and Nykst analyzes it like any other repository.",
+    blurb: "Bring your own code — zip it up and Napier analyzes it like any other repository.",
     icon: Folder,
   },
 ] as const;
@@ -341,7 +341,7 @@ function TeamWorkspaceDashboardPage() {
                 className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.2em] uppercase"
               >
                 <span className="size-2 rounded-full bg-primary shadow-[0_0_14px_var(--primary)]" />
-                Nykst
+                Napier
               </Link>
               <p className="mt-2 truncate text-sm font-semibold">
                 {workspace?.name ?? "Company workspace"}

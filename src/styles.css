@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Nykst design system — normal dark slate interface with a clear green signal.
+ * Napier design system — normal dark slate interface with a clear green signal.
  * Keep the canvas quiet: the content, evidence, and graph carry the signal.
  */
 
@@ -260,7 +260,7 @@
 
 /* The graph runs the same charcoal + cyan language as the dashboard — the same
    ground, the same ambient light, the same grain, and the landing's node
-   palette, so a visitor never meets a second Nykst after they connect. */
+   palette, so a visitor never meets a second Napier after they connect. */
 .graph-shell {
   --background: #06070a;
   --foreground: #f0f3f7;
@@ -454,7 +454,7 @@ body:has(.napier-landing) header {
  * charcoal ground, cool near-white type, cool hairlines and cyan signal accent
  * as the main dashboard, plus the reference's ambient light and the film grain.
  * The team workspace, the AI providers dialog and the MCP page all run this, so
- * a visitor never meets a second Nykst.
+ * a visitor never meets a second Napier.
  */
 .nykst-surface {
   --background: #06070a;

@@ -7,7 +7,7 @@
  * had not connected a webhook could never accumulate a single outcome.
  *
  * This module is the write half of that contract. It takes plain records —
- * what Nykst predicted, and what actually happened — and writes them into
+ * what Napier predicted, and what actually happened — and writes them into
  * `nykst_activation_events` with exactly the shape `loadConsequenceLedger`
  * reads, including the workspace scoping that migration added.
  *
@@ -24,7 +24,7 @@ import {
 } from "@/lib/consequence-memory.server";
 import { retuneWorkspacesForRepository } from "@/lib/guard-learning.server";
 
-/** What Nykst said would happen, before the change landed. */
+/** What Napier said would happen, before the change landed. */
 export type PouredReview = {
   /** Stable reference shared with the outcome that resolves it. Same sha. */
   ref?: string;

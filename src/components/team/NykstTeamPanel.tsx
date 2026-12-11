@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, Building2, GitBranch, Layers3, UsersRound } from "lucide-react";
 
 /**
- * The team half of the Nykst board. In an artifact it carries the real shared
+ * The team half of the Napier board. In an artifact it carries the real shared
  * services, resources and cross-repo importers behind that answer; in the dock
  * it explains the same system and opens it in one click.
  */

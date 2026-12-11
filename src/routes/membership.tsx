@@ -89,7 +89,7 @@ export const Route = createFileRoute("/membership")({
               transition={{ duration: 0.6, delay: 0.2 }}
               className="mt-6 max-w-2xl mx-auto text-muted-foreground text-lg leading-relaxed sm:text-xl"
             >
-              Three ways to run Nykst. Pick the one that matches how your team ships. You can
+              Three ways to run Napier. Pick the one that matches how your team ships. You can
               tell me exactly what goes inside each one whenever you're ready.
             </motion.p>
           </header>
@@ -125,7 +125,7 @@ export const Route = createFileRoute("/membership")({
             <TierCard
               variant="max"
               name="Max"
-              tagline="Everything Nykst can prove, for every engineer."
+              tagline="Everything Napier can prove, for every engineer."
               icon={<ShieldCheck className="size-6" />}
               accent="border-blue-500/30 bg-blue-50/40 text-blue-600"
               features={[

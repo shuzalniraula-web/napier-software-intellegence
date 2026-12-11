@@ -11,7 +11,7 @@ import { ArrowLeft, Github, KeyRound } from "lucide-react";
 export const Route = createFileRoute("/connect")({
   head: () => ({
     meta: [
-      { title: "Connect GitHub with a token — Nykst" },
+      { title: "Connect GitHub with a token — Napier" },
       {
         name: "description",
         content:
@@ -60,7 +60,7 @@ function ConnectPage() {
         >
           <ArrowLeft className="size-3" /> Graph
         </button>
-        <span className="text-[13px] font-semibold">Nykst</span>
+        <span className="text-[13px] font-semibold">Napier</span>
       </header>
 
       <div className="mx-auto w-full max-w-md px-4 py-12">
@@ -70,7 +70,7 @@ function ConnectPage() {
             <h1 className="text-lg font-semibold">Connect with a token</h1>
           </div>
           <p className="text-muted-foreground mt-2 text-[12px] leading-relaxed">
-            If the GitHub App is not available here, paste a personal access token. Nykst verifies
+            If the GitHub App is not available here, paste a personal access token. Napier verifies
             it with GitHub and keeps it in an HttpOnly cookie — never in local storage, never in a
             URL.
           </p>

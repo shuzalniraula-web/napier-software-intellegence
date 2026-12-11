@@ -558,7 +558,7 @@ function ImpactExplorerPage() {
             <CheckCircle2 className="mx-auto size-6 text-emerald-400" />
             <p className="mt-3 text-sm font-medium">No impact recorded yet</p>
             <p className="text-muted-foreground mt-1 max-w-md text-xs">
-              Nykst stays neutral until real outcomes exist. Run the guard on a real change and record what
+              Napier stays neutral until real outcomes exist. Run the guard on a real change and record what
               happened — every failure then lands here with its root cause, dependencies and code.
             </p>
           </div>

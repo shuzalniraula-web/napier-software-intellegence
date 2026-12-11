@@ -3,7 +3,7 @@ import { Activity, Brain, LoaderCircle, ShieldAlert, Wrench } from "lucide-react
 import { cn } from "@/lib/utils";
 
 /**
- * Nykst's own failure patterns, visible the moment you open the healer.
+ * Napier's own failure patterns, visible the moment you open the healer.
  *
  * The point is blunt: if the product cannot show you what it has learned about
  * its own changes, it has no business telling another team it can. This reads
@@ -84,10 +84,10 @@ export function SelfFailurePatterns() {
     <section className="border-border bg-card/50 rounded-xl border p-4 sm:p-5">
       <div className="flex items-center gap-2">
         <ShieldAlert className="text-primary size-4" />
-        <h2 className="text-sm font-semibold">What Nykst has learned about itself</h2>
+        <h2 className="text-sm font-semibold">What Napier has learned about itself</h2>
       </div>
       <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
-        Read straight from Nykst's own consequence ledger and fix memory. This is the same evidence
+        Read straight from Napier's own consequence ledger and fix memory. This is the same evidence
         the product promises to show you for your code — shown for itself first.
       </p>
 

@@ -5,7 +5,7 @@ import { decodeSelfHealFix } from "@/lib/self-heal/memory";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
 /**
- * Every real error Nykst has recorded about its own system, with its fix state.
+ * Every real error Napier has recorded about its own system, with its fix state.
  *
  * This is not a count and not a trend. It is the row-level list:
  *

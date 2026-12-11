@@ -92,7 +92,7 @@ export function NykstHealthPanel({ compact = false }: { compact?: boolean }) {
   if (state === "empty" || (!loop && !safety))
     return (
       <p className="text-muted-foreground px-1 py-2 text-[11px] leading-relaxed">
-        Nothing measured yet. Connect a repository, gate a change, and let CI tell Nykst what
+        Nothing measured yet. Connect a repository, gate a change, and let CI tell Napier what
         happened — this fills itself in.
       </p>
     );

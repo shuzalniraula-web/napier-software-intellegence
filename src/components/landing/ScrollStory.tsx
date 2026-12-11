@@ -80,7 +80,7 @@ export function ScrollStory() {
           initial="hidden"
           whileInView="visible"
           viewport={viewport}
-          className="mx-auto max-w-3xl"
+          className="max-w-3xl"
         >
           <p className="font-mono text-[10px] font-semibold tracking-[0.24em] text-cyan-300/80 uppercase">
             One system
@@ -91,7 +91,7 @@ export function ScrollStory() {
             become a mystery to you.
           </h2>
           <p className="text-muted-foreground mt-6 max-w-2xl text-[15px] leading-[1.75]">
-            Nykst keeps one living record of your company&apos;s software — what connects, what
+            Napier keeps one living record of your company&apos;s software — what connects, what
             changed, what it cost. Not another dashboard. A memory the whole company can read.
           </p>
         </motion.div>
@@ -127,7 +127,7 @@ export function ScrollStory() {
         </motion.p>
       </section>
 
-      {/* Scroll two: Nykst inside the tools people already use. */}
+      {/* Scroll two: Napier inside the tools people already use. */}
       <section className="scroll-story-section relative w-full px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-32 lg:px-10">
         <motion.div
           aria-hidden="true"
@@ -142,7 +142,7 @@ export function ScrollStory() {
           initial="hidden"
           whileInView="visible"
           viewport={viewport}
-          className="mx-auto max-w-3xl"
+          className="max-w-3xl"
         >
           <p className="font-mono text-[10px] font-semibold tracking-[0.24em] text-cyan-300/80 uppercase">
             In your tools
@@ -153,7 +153,7 @@ export function ScrollStory() {
             the same thing you do.
           </h2>
           <p className="text-muted-foreground mt-6 max-w-2xl text-[15px] leading-[1.75]">
-            To know what the code actually does. Not guess. Not hope. Know. Nykst is that knowing —
+            To know what the code actually does. Not guess. Not hope. Know. Napier is that knowing —
             beside the agent you already use, inside the work you already do.
           </p>
         </motion.div>
@@ -191,7 +191,7 @@ export function ScrollStory() {
               animate="visible"
               exit="exit"
               style={{ originY: 0 }}
-              className="mx-auto mt-6 max-w-2xl"
+              className="mt-6 max-w-2xl"
             >
               <p className="text-muted-foreground mb-3 text-[13px] leading-relaxed">
                 {guide.summary}
@@ -216,7 +216,7 @@ export function ScrollStory() {
                   hash="floating-nykst"
                   className="text-muted-foreground hover:text-foreground"
                 >
-                  Get the floating Nykst
+                  Get the floating Napier
                 </Link>
               </div>
             </motion.div>
@@ -234,10 +234,10 @@ export function ScrollStory() {
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 -top-10 h-40 bg-[radial-gradient(ellipse_50%_60%_at_50%_50%,rgb(34_211_238/0.1),transparent_70%)]"
           />
-          <span className="relative">Before Nykst, you hoped.</span>
+          <span className="relative">Before Napier, you hoped.</span>
           <br />
           <span className="relative">
-            After Nykst, <span className="text-cyan-300">you know.</span>
+            After Napier, <span className="text-cyan-300">you know.</span>
           </span>
         </motion.p>
       </section>

@@ -78,7 +78,7 @@ export function checkForReport(report: BlastReport, extraAnnotations?: CheckAnno
     gateSummary(report),
     reasons,
     tests.length ? `\nTests that cover the changed files (CI still runs them):\n${tests.map((t) => `- ${t}`).join("\n")}` : "",
-    "\nDeterministic over the repository graph and the exact before/after contents. Nykst did not run tests or deploy.",
+    "\nDeterministic over the repository graph and the exact before/after contents. Napier did not run tests or deploy.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -138,7 +138,7 @@ export async function postCheckRun(
       name: CHECK_RUN_NAME,
       head_sha: headSha,
       status: "in_progress",
-      output: { title: "Checking the blast radius…", summary: "Nykst is diffing this change." },
+      output: { title: "Checking the blast radius…", summary: "Napier is diffing this change." },
     }),
   })) as { id: number };
   await completeCheckRun(installationTokenValue, base, created.id, check);

@@ -17,18 +17,18 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * A walkthrough that shows what Nykst does with real, stored evidence —
+ * A walkthrough that shows what Napier does with real, stored evidence —
  * not a marketing page. Every step is a real page in the product with real
  * data. A visitor can literally click through the five pillars.
  */
 export const Route = createFileRoute("/demo")({
   head: () => ({
     meta: [
-      { title: "See how Nykst works — live demo" },
+      { title: "See how Napier works — live demo" },
       {
         name: "description",
         content:
-          "Click through Nykst's five pillars with real data from Nykst's own repository: the map, impact, blast radius, consequence memory and the agent surface.",
+          "Click through Napier's five pillars with real data from Napier's own repository: the map, impact, blast radius, consequence memory and the agent surface.",
       },
     ],
   }),
@@ -45,7 +45,7 @@ const STEPS = [
     body: "Start at the code map. Repositories, areas, folders and files — connected by real imports, not a diagram someone drew. Open a node and read what is inside it.",
     cta: "Open the graph",
     to: "/graph",
-    detail: "391 source files · 1,001 import edges · 10 services in Nykst's own repository",
+    detail: "391 source files · 1,001 import edges · 10 services in Napier's own repository",
   },
   {
     id: "impact",
@@ -67,7 +67,7 @@ const STEPS = [
     body: "Click an open issue. It opens a new page: the file and its code on the left; on the right — where it lives (DATA / SRC / INFRA / TEST), why it broke, when it happened, what depends on it, and the same Impact layout you just saw.",
     cta: "See a real issue detail",
     to: "/issues/demo/1",
-    detail: "No login needed — the demo reads Nykst's own public repository",
+    detail: "No login needed — the demo reads Napier's own public repository",
   },
   {
     id: "past",
@@ -86,7 +86,7 @@ const STEPS = [
     icon: Wrench,
     title: "Heal the system",
     question: "Can it fix it?",
-    body: "One shield. Nykst reads the repository with one tarball request, the Rust engine traverses impact, rules name the bugs, remembered fixes are reused, and only what needs judgement goes to a model. Every fix becomes a reviewable pull request.",
+    body: "One shield. Napier reads the repository with one tarball request, the Rust engine traverses impact, rules name the bugs, remembered fixes are reused, and only what needs judgement goes to a model. Every fix becomes a reviewable pull request.",
     cta: "Open the healer",
     to: "/heal",
     detail: "Rust wasm impact traversal · deterministic rules · memory before model",
@@ -102,7 +102,7 @@ function DemoPage() {
     <main className="bg-background text-foreground min-h-screen">
       <header className="border-border bg-background/95 sticky top-0 z-20 flex items-center justify-between border-b px-4 py-3 backdrop-blur sm:px-6">
         <Link to="/" className="flex items-center gap-2.5">
-          <span className="text-[13px] font-semibold tracking-normal">Nykst</span>
+          <span className="text-[13px] font-semibold tracking-normal">Napier</span>
           <span className="text-muted-foreground text-[11px]">· See how it works</span>
         </Link>
         <nav className="flex items-center gap-4 text-xs">
@@ -123,10 +123,10 @@ function DemoPage() {
           <Play className="size-3" /> Live demo · real data
         </p>
         <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-          Click through what Nykst actually does.
+          Click through what Napier actually does.
         </h1>
         <p className="text-muted-foreground mt-3 text-[14px] leading-relaxed">
-          Five steps. Every one opens a real page with real evidence from Nykst's own repository —
+          Five steps. Every one opens a real page with real evidence from Napier's own repository —
           no invented numbers, no sample charts.
         </p>
 
@@ -201,10 +201,10 @@ function DemoPage() {
 
         <div className="mt-8 border-t border-border pt-5">
           <p className="text-muted-foreground text-[11px] leading-relaxed">
-            This demo uses Nykst's own public repository as the example. The map and impact pages
+            This demo uses Napier's own public repository as the example. The map and impact pages
             read real stored analysis; the issue detail and past errors read the real evidence and
             outcome ledger. Nothing here is a mock — some figures are zero because no outcome has
-            been recorded for that path yet, and Nykst says so.
+            been recorded for that path yet, and Napier says so.
           </p>
         </div>
       </div>

@@ -423,7 +423,7 @@ export function deterministicBeforeYouAct(envelope: ContextEnvelope): string {
     );
   } else {
     parts.push(
-      "No consequence memory is stored for this path yet, so Nykst cannot say what has broken here before. The next real outcome records it.",
+      "No consequence memory is stored for this path yet, so Napier cannot say what has broken here before. The next real outcome records it.",
     );
   }
 
@@ -435,7 +435,7 @@ export function deterministicBeforeYouAct(envelope: ContextEnvelope): string {
 
   if (envelope.confidence === "limited")
     parts.push(
-      "Note: evidence for this area is limited. Nykst states what it cannot prove rather than guessing.",
+      "Note: evidence for this area is limited. Napier states what it cannot prove rather than guessing.",
     );
 
   return parts.join("\n\n");

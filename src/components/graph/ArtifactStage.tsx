@@ -329,7 +329,7 @@ function ArtifactDetail({
               {guard.reasons.slice(0, 2).map((reason, index) => (
                 <p key={index} className="mt-1">• {reason}</p>
               ))}
-              <p className="text-muted-foreground mt-1">CI is authoritative. Nykst never claims a test or deploy ran.</p>
+              <p className="text-muted-foreground mt-1">CI is authoritative. Napier never claims a test or deploy ran.</p>
             </div>
           )}
           {saved && draftId && teamWorkspaceId && (

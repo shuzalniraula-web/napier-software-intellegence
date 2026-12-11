@@ -7,9 +7,9 @@ const VALUE_SECTIONS = [
     problem: [
       "As companies grow, their software becomes increasingly complex. Code is spread across repositories, services, APIs, databases, configurations, and legacy systems. Engineers often don't have a complete understanding of how everything connects.",
     ],
-    howLabel: "How Nykst creates value:",
+    howLabel: "How Napier creates value:",
     how: [
-      "Nykst builds an evolving model of a company's software. It connects code, architecture, dependencies, and available engineering history to help engineers understand how the system is structured, how its components interact, and where particular functionality lives.",
+      "Napier builds an evolving model of a company's software. It connects code, architecture, dependencies, and available engineering history to help engineers understand how the system is structured, how its components interact, and where particular functionality lives.",
       "An engineer can investigate a codebase, trace a dependency, understand a legacy component, or explore how one service connects to another without manually reconstructing the entire picture.",
     ],
     companyGetsLabel: "What the company gets:",
@@ -26,9 +26,9 @@ const VALUE_SECTIONS = [
     problem: [
       "Engineers spend a significant amount of time searching through repositories, reading unfamiliar code, tracing dependencies, switching between tools, and asking colleagues for context before they can actually solve a problem.",
     ],
-    howLabel: "How Nykst creates value:",
+    howLabel: "How Napier creates value:",
     how: [
-      "Nykst brings relevant software context together. Instead of starting every investigation from scratch, engineers can use its understanding of the codebase, architecture, dependencies, and history to find relevant information faster.",
+      "Napier brings relevant software context together. Instead of starting every investigation from scratch, engineers can use its understanding of the codebase, architecture, dependencies, and history to find relevant information faster.",
       "Co-Work aims to extend this by coordinating AI agents that can investigate different parts of an engineering task in parallel.",
     ],
     companyGetsLabel: "What the company gets:",
@@ -46,9 +46,9 @@ const VALUE_SECTIONS = [
     problem: [
       "A change in one part of a software system can affect another part through dependencies that are not immediately obvious. These effects may only become visible after deployment, when something breaks.",
     ],
-    howLabel: "How Nykst creates value:",
+    howLabel: "How Napier creates value:",
     how: [
-      "Nykst aims to analyze the relationships between software components and identify which parts could be affected by a proposed change.",
+      "Napier aims to analyze the relationships between software components and identify which parts could be affected by a proposed change.",
       "Before a change is merged or deployed, engineers can use that information to investigate potential impact, identify affected components, and make more informed decisions.",
       "Over time, connecting predicted impact with actual production outcomes could help improve the reliability of these assessments.",
     ],
@@ -68,9 +68,9 @@ const VALUE_SECTIONS = [
       "When production systems fail, engineers often have to investigate multiple repositories, logs, services, dependencies, previous changes, and conversations to understand what happened.",
       "The information needed to solve the problem is scattered.",
     ],
-    howLabel: "How Nykst creates value:",
+    howLabel: "How Napier creates value:",
     how: [
-      "Nykst aims to connect software structure with engineering history and, as production integrations mature, operational signals.",
+      "Napier aims to connect software structure with engineering history and, as production integrations mature, operational signals.",
       "This can help engineers trace a failure through connected components, identify relevant code, examine previous changes, and find historical incidents or solutions.",
       "Co-Work can extend the process by assigning different investigation tasks to multiple AI agents and bringing their findings together.",
     ],
@@ -90,10 +90,10 @@ const VALUE_SECTIONS = [
       "Engineering teams have limited time and capacity. As software grows, coordination becomes harder. Engineers must understand more systems, manage more dependencies, and coordinate increasingly complex work.",
       "AI coding tools can generate code, but generating code is not the same as understanding the entire system or coordinating work across it.",
     ],
-    howLabel: "How Nykst creates value:",
+    howLabel: "How Napier creates value:",
     how: [
-      "Nykst combines its understanding of the software with Co-Work, an environment designed to let multiple AI agents investigate, plan, and execute engineering tasks using shared software context.",
-      "Rather than treating every agent as an isolated assistant, Nykst aims to coordinate their work around the same understanding of the company's software.",
+      "Napier combines its understanding of the software with Co-Work, an environment designed to let multiple AI agents investigate, plan, and execute engineering tasks using shared software context.",
+      "Rather than treating every agent as an isolated assistant, Napier aims to coordinate their work around the same understanding of the company's software.",
     ],
     companyGetsLabel: "What the company gets:",
     gets: [
@@ -111,9 +111,9 @@ const VALUE_SECTIONS = [
     problem: [
       "Software complexity creates business costs. Engineering time is expensive. Production failures can disrupt customers. Delayed releases affect product development. Hiring more engineers does not automatically solve the underlying complexity.",
     ],
-    howLabel: "How Nykst creates value:",
+    howLabel: "How Napier creates value:",
     how: [
-      "By improving software understanding, reducing investigation time, helping identify risks, improving problem resolution, and increasing engineering productivity, Nykst aims to improve the economics of software development and operations.",
+      "By improving software understanding, reducing investigation time, helping identify risks, improving problem resolution, and increasing engineering productivity, Napier aims to improve the economics of software development and operations.",
     ],
     companyGetsLabel: "What the company gets:",
     gets: [
@@ -138,13 +138,13 @@ function ValuePage() {
           to="/"
           className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-sm transition-colors"
         >
-          <ArrowLeft className="size-4" /> Back to Nykst
+          <ArrowLeft className="size-4" /> Back to Napier
         </Link>
 
         <header className="mt-16 max-w-3xl">
           <span className="text-primary text-xs font-mono uppercase tracking-normal">Value</span>
           <h1 className="text-gradient mt-4 text-4xl font-semibold tracking-tight sm:text-6xl">
-            Value that Nykst gives
+            Value that Napier gives
           </h1>
         </header>
 

@@ -135,7 +135,7 @@ function consequenceBriefing(
     })),
     note: learned.length
       ? "These are real outcomes from previous reviewed changes. Treat them as established company knowledge, not a guess."
-      : "No consequence history exists for these paths yet. Do not invent one; report what the code shows and let the outcome teach Nykst.",
+      : "No consequence history exists for these paths yet. Do not invent one; report what the code shows and let the outcome teach Napier.",
   };
 }
 

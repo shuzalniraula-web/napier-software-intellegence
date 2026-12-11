@@ -1,5 +1,5 @@
 ﻿/**
- * Nykst's visual signature: a living model of a company's software.
+ * Napier's visual signature: a living model of a company's software.
  * Structure, not decoration — thin edges, real node roles, one flowing signal.
  * The diagram is the premium centerpiece: a glass panel, a glowing cyan core,
  * and every node in its own colour the way the reference set draws it.
@@ -8,53 +8,53 @@ import { useState } from "react";
 import { motion } from "motion/react";
 
 /**
- * Every node explains itself the same way: the plain thing Nykst actually
+ * Every node explains itself the same way: the plain thing Napier actually
  * does, and the plain thing that gives you. No product vocabulary — a
  * visitor hovering a node should understand the value in one read.
  */
 const FEATURES: Record<string, { feature: string; does: string; helps: string }> = {
   CONTEXT: {
     feature: "Living context",
-    does: "Nykst reads every repository, service and file and builds one map of your whole company's software.",
+    does: "Napier reads every repository, service and file and builds one map of your whole company's software.",
     helps:
       "Anyone can see how the system really fits together, instead of guessing from folder names.",
   },
   DEPENDENCIES: {
     feature: "Dependency tracking",
-    does: "Nykst follows every import across files and repositories to see which code uses which.",
+    does: "Napier follows every import across files and repositories to see which code uses which.",
     helps:
       "Before you change something, you see every place that depends on it — so nothing breaks quietly.",
   },
   MEMORY: {
     feature: "Institutional memory",
-    does: "Nykst links every commit, issue and lesson to the exact code it touched.",
+    does: "Napier links every commit, issue and lesson to the exact code it touched.",
     helps:
       "The team never solves the same problem twice, and a new starter learns from what already happened.",
   },
   CONSEQUENCES: {
     feature: "Consequence prediction",
-    does: "Nykst checks your change against the whole team's code — and against what really happened on those paths before.",
+    does: "Napier checks your change against the whole team's code — and against what really happened on those paths before.",
     helps:
       "You see what a change could break before you write it, not after your colleagues find out.",
   },
   HISTORY: {
     feature: "Legacy history",
-    does: "Nykst carries the reasoning behind older code forward, so it stays attached to the code itself.",
+    does: "Napier carries the reasoning behind older code forward, so it stays attached to the code itself.",
     helps: "Old code stops being a black box nobody wants to touch.",
   },
   INTENT: {
     feature: "Intent understanding",
-    does: "Nykst takes your task and your role and uses them as the lens for every answer it gives.",
+    does: "Napier takes your task and your role and uses them as the lens for every answer it gives.",
     helps: "You get answers about your work, not a dump of the whole codebase.",
   },
   DECISION: {
     feature: "Decision memory",
-    does: "Nykst keeps every choice the team made — and the reason behind it — attached to the code it changed.",
+    does: "Napier keeps every choice the team made — and the reason behind it — attached to the code it changed.",
     helps: "The next person knows why it was written that way before they rewrite it.",
   },
   OPERATIONS: {
     feature: "Operations signal",
-    does: "Nykst reads CI runs, deploys and incidents and ties them back to the code they ran on.",
+    does: "Napier reads CI runs, deploys and incidents and ties them back to the code they ran on.",
     helps: "You learn how the code behaves in real life, not just how it looks in a review.",
   },
 };
@@ -114,13 +114,13 @@ export function SystemMapVisual() {
     <div
       className="nykst-landing-graph relative mx-auto w-full max-w-md"
       role="group"
-      aria-label="Nykst living system model"
+      aria-label="Napier living system model"
     >
       {/* No box: the diagram is drawn straight on the hero's ground, with the
           ambient light behind it doing the work the panel used to do. */}
       <div className="relative px-1 py-2">
         <p className="mb-1 text-center font-mono text-[9px] tracking-[0.22em] text-white/45">
-          Nykst system
+          Napier system
         </p>
         <svg viewBox="0 0 460 260" className="w-full overflow-visible">
           <defs>
@@ -230,7 +230,7 @@ export function SystemMapVisual() {
           {nodes.map((node, index) => {
             const description = FEATURES[node.label] ?? {
               feature: node.label,
-              does: "Nykst reads this part of the living system model.",
+              does: "Napier reads this part of the living system model.",
               helps: "It becomes part of the evidence behind every answer.",
             };
             const isActive = active === node.label;
@@ -294,7 +294,7 @@ export function SystemMapVisual() {
             );
           })}
 
-          {/* The core: Nykst itself, cyan light inside a violet halo. */}
+          {/* The core: Napier itself, cyan light inside a violet halo. */}
           <circle cx={CX} cy={CY} r="52" fill={VIOLET} fillOpacity="0.07" />
           <circle
             cx={CX}
@@ -329,7 +329,7 @@ export function SystemMapVisual() {
             fontSize="9"
             letterSpacing="2"
           >
-            Nykst
+            Napier
           </text>
           <text
             x={CX}
@@ -356,7 +356,7 @@ export function SystemMapVisual() {
           <div key={active} className="animate-rise mt-4">
             <p className="text-[11px] font-semibold text-foreground">{FEATURES[active]?.feature}</p>
             <p className="text-muted-foreground mt-1.5 text-[10px] leading-relaxed">
-              <span className="text-foreground/75">What Nykst does: </span>
+              <span className="text-foreground/75">What Napier does: </span>
               {FEATURES[active]?.does}
             </p>
             <p className="mt-1 text-[10px] leading-relaxed text-primary/85">

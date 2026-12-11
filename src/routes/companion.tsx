@@ -4,7 +4,7 @@ import { NykstBoard } from "@/components/NykstBoard";
 /**
  * The standalone companion: a small window you keep beside any coding agent.
  * Claude Code and Codex are terminal apps with no UI plugin API — this is the
- * same experience everywhere: the agent runs, and Nykst's board sits next to it.
+ * same experience everywhere: the agent runs, and Napier's board sits next to it.
  *
  * With ?embed=1 it becomes the panel inside the Loom-style floating widget:
  * no outer padding, and a small close control that tells the host page to hide
@@ -24,7 +24,7 @@ function Companion() {
         <div className="flex h-8 shrink-0 items-center justify-end px-2">
           <button
             type="button"
-            aria-label="Close Nykst panel"
+            aria-label="Close Napier panel"
             title="Close"
             onClick={() => {
               if (window.parent !== window) window.parent.postMessage("nykst:close", "*");

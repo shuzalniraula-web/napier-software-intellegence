@@ -203,7 +203,7 @@ export async function githubFetch<T>(token: string, path: string, init?: Request
   const data = (await readJson(response)) as T & { message?: string };
   if (response.status === 403 && data.message === "Resource not accessible by integration")
     throw new Error(
-      "Nykst has read-only access to this repository, so it can't make this change on GitHub.",
+      "Napier has read-only access to this repository, so it can't make this change on GitHub.",
     );
   if (!response.ok) throw new Error(data.message || `GitHub API returned ${response.status}`);
   return data;

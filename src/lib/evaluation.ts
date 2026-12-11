@@ -6,7 +6,7 @@ import {
   type PredictionProps,
 } from "@/lib/consequence-ledger";
 
-/** Measures the EEV loop from events Nykst already emits. No invented numbers. */
+/** Measures the EEV loop from events Napier already emits. No invented numbers. */
 
 export type EvalEvent = {
   event: string;
@@ -34,13 +34,13 @@ export type EvaluationReport = {
 };
 
 /**
- * The three numbers that say whether Nykst is actually operating inside the
+ * The three numbers that say whether Napier is actually operating inside the
  * team's workflow. Every one is measured from stored events. Where the data
  * cannot support a number, `coverage` says so and `value` stays null instead
  * of a friendly invention.
  */
 export type OperationsNumbers = {
-  /** Did a change consult Nykst before it landed? Measured against real pushes. */
+  /** Did a change consult Napier before it landed? Measured against real pushes. */
   consulted: {
     pushes: number;
     consulted: number;
@@ -94,7 +94,7 @@ function refOf(props: Record<string, unknown>): string | null {
   return typeof props["ref"] === "string" ? props["ref"] : null;
 }
 
-/** A pushed commit is the unit of real change: no Nykst involvement required. */
+/** A pushed commit is the unit of real change: no Napier involvement required. */
 function isPushOutcome(event: EvalEvent): boolean {
   const type = String(event.props["eventType"] ?? event.props["event"] ?? "");
   return event.event === "change_outcome" && type === "push";
@@ -207,7 +207,7 @@ export function evaluateEvents(
       )
     : null;
 
-  // --- Number 1: of the changes that really landed, how many consulted Nykst?
+  // --- Number 1: of the changes that really landed, how many consulted Napier?
   // A review counts for a push when it covered the same commit sha, or the same
   // file(s) in that repository. Repositories with no webhook connected have no
   // pushes at all, so the number is reported as not measured rather than 0.

@@ -10,7 +10,7 @@ function getSupabase() {
     process.env["SUPABASE_ANON_KEY"];
 
   if (!url || !key) {
-    throw new Error("Supabase server configuration is missing. Please contact the Nykst team.");
+    throw new Error("Supabase server configuration is missing. Please contact the Napier team.");
   }
 
   return createClient<Database>(url, key, {

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { AiKeyError, chatWithUserKey, currentUserId, loadUserKey } from "@/lib/byok.server";
 
-const SYSTEM = `You are Nykst Evidence Engine. Analyze only the supplied evidence. Never claim certainty when the evidence is incomplete. Return strict JSON with this shape: {"title": string, "confidence": "low"|"medium"|"high", "explanation": string, "evidence": [{"source": string, "detail": string}], "dependencies": string[], "recommendedNextSteps": string[]}. Every evidence item must identify its source. If runtime evidence is absent, explicitly say that this is a repository-grounded candidate, not a proven production root cause.`;
+const SYSTEM = `You are Napier Evidence Engine. Analyze only the supplied evidence. Never claim certainty when the evidence is incomplete. Return strict JSON with this shape: {"title": string, "confidence": "low"|"medium"|"high", "explanation": string, "evidence": [{"source": string, "detail": string}], "dependencies": string[], "recommendedNextSteps": string[]}. Every evidence item must identify its source. If runtime evidence is absent, explicitly say that this is a repository-grounded candidate, not a proven production root cause.`;
 
 function parseJson(answer: string) {
   const cleaned = answer

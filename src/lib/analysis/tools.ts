@@ -17,7 +17,7 @@ export const TOOLS = [
     name: "list_repositories",
     title: "List analyzed repositories",
     description:
-      "Repositories this user has analyzed in Nykst, with the time of the latest analysis.",
+      "Repositories this user has analyzed in Napier, with the time of the latest analysis.",
     inputSchema: { type: "object", properties: {} },
     annotations: { readOnlyHint: true },
   },

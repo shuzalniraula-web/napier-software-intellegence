@@ -77,7 +77,7 @@ export function UploadModal({ open, onClose }: { open: boolean; onClose: () => v
               Bring your own code
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Upload a .zip file of your code. Nykst analyzes it and adds it to
+              Upload a .zip file of your code. Napier analyzes it and adds it to
               your personal record — no GitHub connection needed.
             </p>
           </div>
@@ -117,7 +117,7 @@ export function UploadModal({ open, onClose }: { open: boolean; onClose: () => v
               <Folder className="size-3.5" /> Choose file
             </button>
             <p className="mt-4 text-[10px] text-muted-foreground leading-relaxed max-w-xs">
-              Upload a zip of your code. Nykst analyzes it and adds it to your
+              Upload a zip of your code. Napier analyzes it and adds it to your
               personal record. No GitHub connection needed.
             </p>
           </div>

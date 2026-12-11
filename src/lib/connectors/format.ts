@@ -157,7 +157,7 @@ export function answerCommand(snapshot: SnapshotLike, text: string) {
   if (command === "overview")
     return [...architectureLines(snapshot), analysisFooter(snapshot)].join("\n");
   return [
-    "Nykst commands:",
+    "Napier commands:",
     "/nykst impact <file, folder or description>: what breaks if it changes",
     "/nykst overview: services, data and structure of the repository",
   ].join("\n");
@@ -168,12 +168,12 @@ export function ticketAnalysis(snapshot: SnapshotLike, summary: string, descript
   const paths = resolveFiles(snapshot.analysis, `${summary}\n${description}`);
   if (!paths.length)
     return [
-      "Nykst could not tie this ticket to specific files.",
+      "Napier could not tie this ticket to specific files.",
       "Mention a file path (for example src/lib/auth.ts) in the ticket and run the analysis again.",
       analysisFooter(snapshot),
     ];
   return [
-    "Nykst: code this ticket most likely touches, and what depends on it.",
+    "Napier: code this ticket most likely touches, and what depends on it.",
     ...impactLines(snapshot, paths),
     analysisFooter(snapshot),
   ];

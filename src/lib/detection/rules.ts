@@ -391,7 +391,7 @@ const unusedImport: Detector = ({ path, lines }) => {
  * An exposed secret: a literal credential assigned in source.
  *
  * This is the anti-hack case. The literal is never kept in the finding —
- * evidence names the kind of secret and the line, not the value — so Nykst
+ * evidence names the kind of secret and the line, not the value — so Napier
  * does not become another place the credential is stored.
  */
 const SECRET_NAME =

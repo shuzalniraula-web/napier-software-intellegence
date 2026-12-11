@@ -461,7 +461,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
               </p>
               {detail.linkedCommits.length === 0 && detail.linkedPulls.length === 0 ? (
                 <p className="text-muted-foreground mt-3 text-[11px]">
-                  No commit or pull request is linked to this issue yet. Every line Nykst shows comes from
+                  No commit or pull request is linked to this issue yet. Every line Napier shows comes from
                   real GitHub data — nothing is invented.
                 </p>
               ) : (

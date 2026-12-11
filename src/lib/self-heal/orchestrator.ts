@@ -31,7 +31,7 @@ export type HealFile = { path: string; source: string };
 
 export type HealFinding = Finding & {
   /**
-   * "memory"        — a fix Nykst already validated for this exact file
+   * "memory"        — a fix Napier already validated for this exact file
    * "deterministic" — computed locally, no model, no key
    * "llm"           — produced by a real provider and validated
    * "llm-needed"    — no safe automatic fix exists yet

@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Copy, Play, ShieldAlert, X } from "lucide-react";
 
 export const Route = createFileRoute("/analyze")({
-  head: () => ({ meta: [{ title: "Analyze any repository — Nykst" }] }),
+  head: () => ({ meta: [{ title: "Analyze any repository — Napier" }] }),
   component: AnalyzePage,
 });
 
@@ -53,7 +53,7 @@ function AnalyzePage() {
         <Link to="/" className="text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" />
         </Link>
-        <span className="font-mono text-sm font-semibold tracking-normal">Nykst / Analyze</span>
+        <span className="font-mono text-sm font-semibold tracking-normal">Napier / Analyze</span>
       </header>
 
       <section className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
@@ -64,9 +64,9 @@ function AnalyzePage() {
           Analyze any repository
         </h1>
         <p className="text-muted-foreground mt-3 max-w-2xl text-sm leading-relaxed">
-          Run Nykst's own analysis engine over any public GitHub repository. The numbers are
+          Run Napier's own analysis engine over any public GitHub repository. The numbers are
           measured from real source — not invented, not placeholder scores. Leave the repository
-          blank to analyze Nykst itself.
+          blank to analyze Napier itself.
         </p>
 
         <div className="border-border bg-card/50 mt-8 rounded-2xl border p-5 sm:p-8">
@@ -82,7 +82,7 @@ function AnalyzePage() {
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-mono focus:border-primary"
               />
               <p className="text-[10px] text-muted-foreground mt-1">
-                Leave blank to analyze Nykst itself.
+                Leave blank to analyze Napier itself.
               </p>
             </div>
             <div className="flex items-end">
@@ -108,7 +108,7 @@ function AnalyzePage() {
               <ShieldAlert className="size-5 text-primary" />
               <span className="text-sm font-semibold">
                 Analysis:{" "}
-                <span className="font-mono text-primary">{result.repository ?? "Nykst"}</span>
+                <span className="font-mono text-primary">{result.repository ?? "Napier"}</span>
               </span>
               <button
                 type="button"

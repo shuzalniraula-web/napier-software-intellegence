@@ -54,7 +54,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/knowledg
               actor: identity.login,
               severity: "info",
               title: gap.suggestedTitle,
-              summary: `${gap.reason} Answer this once and Nykst will reuse the evidence.`,
+              summary: `${gap.reason} Answer this once and Napier will reuse the evidence.`,
               occurred_at: gap.lastAt,
               payload: {
                 kind: "knowledge_gap_proposal",

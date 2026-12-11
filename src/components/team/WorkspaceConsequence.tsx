@@ -89,7 +89,7 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
       <div className="py-10">
         <h2 className="text-sm font-semibold">Consequence Memory</h2>
         <p className="text-muted-foreground mt-1 text-xs">
-          No consequence history yet. Nykst learns this from reviewed changes and the real CI or
+          No consequence history yet. Napier learns this from reviewed changes and the real CI or
           deploy outcome that follows. Connect a repository and review a change — the first lesson
           appears here.
         </p>

@@ -69,7 +69,7 @@ export const Route = createFileRoute("/api/self/fix/apply")({
             return Response.json(
               {
                 error:
-                  "originalCode is required: the source this fix was computed against. Without it Nykst cannot tell a real fix from prose, and it will not record or commit one.",
+                  "originalCode is required: the source this fix was computed against. Without it Napier cannot tell a real fix from prose, and it will not record or commit one.",
                 howToEnable: [
                   "Send the file's current contents as originalCode alongside fixedCode.",
                   "Generate the pair with POST /api/self/fix/generate, which validates the candidate before returning it.",
@@ -213,7 +213,7 @@ export const Route = createFileRoute("/api/self/fix/apply")({
               ...(branch ? { branch } : {}),
               ...(typeof createPullRequest === "boolean" ? { createPullRequest } : {}),
               pullRequestBody: [
-                "Nykst detected an anti-pattern in its own source and applied a validated fix.",
+                "Napier detected an anti-pattern in its own source and applied a validated fix.",
                 "",
                 `- Pattern: ${patternName} (${patternId})`,
                 `- File: ${filePath}`,

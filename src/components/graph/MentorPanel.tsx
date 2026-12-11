@@ -47,7 +47,7 @@ const BUSINESS_MEANING: Record<string, string> = {
 /**
  * Demo-mode issues. The demo org has no connected repository, so it cannot read
  * one — but a demo click must still land somewhere real. These reference
- * Nykst's own public repository, whose analysis is already stored, so the
+ * Napier's own public repository, whose analysis is already stored, so the
  * detail page shows real paths, real dependencies, real recorded history and
  * real recorded errors rather than a mock.
  */
@@ -79,7 +79,7 @@ function issuesOf(
   _n: GraphNode,
 ): (IssueLike & { severity: string; url: string; evidence: string; likelyFiles: string[] })[] {
   // Synthetic issue classes were removed. Without a connected repository the
-  // tracker is simply empty — Nykst does not invent problems.
+  // tracker is simply empty — Napier does not invent problems.
   return [];
 }
 

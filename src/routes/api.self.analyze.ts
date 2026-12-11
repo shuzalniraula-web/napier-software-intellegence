@@ -5,7 +5,7 @@ import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import { githubFetch, requireGithubToken } from "@/lib/integrations/github";
 
 /**
- * Self-analysis: run Nykst's own analysis engine over Nykst's own source.
+ * Self-analysis: run Napier's own analysis engine over Napier's own source.
  *
  * The version before this one was fiction. It built a list of file names, never
  * read a single one, and assigned each a placeholder string —
@@ -13,7 +13,7 @@ import { githubFetch, requireGithubToken } from "@/lib/integrations/github";
  * resolved a hardcoded object: `lessonsLearned: 4`, `outcomesExplained: 12`,
  * `dependencyCycles: 0`, an `externalServiceCount` that was really just the
  * length of the file list, and a `detectedServices` array typed by hand. It
- * claimed "Nykst knows its own structure" while knowing nothing at all.
+ * claimed "Napier knows its own structure" while knowing nothing at all.
  *
  * Now it does the thing it describes: fetch this repository's source (one
  * tarball request), hand it to the same `analyzeRepository` engine that
@@ -22,7 +22,7 @@ import { githubFetch, requireGithubToken } from "@/lib/integrations/github";
  *
  *   POST /api/self/analyze { repositoryFullName? }
  *
- * `repositoryFullName` defaults to Nykst's own repository, so "analyze yourself"
+ * `repositoryFullName` defaults to Napier's own repository, so "analyze yourself"
  * needs no argument at all.
  */
 
@@ -43,7 +43,7 @@ export const Route = createFileRoute("/api/self/analyze")({
             repository = body["repositoryFullName"].trim();
           }
         } catch {
-          // No body is fine: analyze Nykst itself.
+          // No body is fine: analyze Napier itself.
         }
 
         try {
@@ -51,7 +51,7 @@ export const Route = createFileRoute("/api/self/analyze")({
           // nothing and reporting it as success.
           const token = requireGithubToken(request);
 
-          // The full tree, not a curated list: which files count as Nykst's
+          // The full tree, not a curated list: which files count as Napier's
           // source is a fact about the repository, not a hand-written array.
           const repo = await githubFetch<{
             full_name?: string;
@@ -152,7 +152,7 @@ export const Route = createFileRoute("/api/self/analyze")({
             { status: 200, headers: { "cache-control": "no-store" } },
           );
         } catch (cause) {
-          // Nykst's GitHub helpers throw a Response for "not connected"; without
+          // Napier's GitHub helpers throw a Response for "not connected"; without
           // unwrapping it every failure here reads as "self-analysis failed".
           const error = await asError(cause);
           const message = error.message;
@@ -164,8 +164,8 @@ export const Route = createFileRoute("/api/self/analyze")({
               ...(notConnected
                 ? {
                     howToEnable: [
-                      "Connect GitHub in Nykst so self-analysis has a repository to read.",
-                      "Then re-run — no arguments needed, Nykst analyzes itself.",
+                      "Connect GitHub in Napier so self-analysis has a repository to read.",
+                      "Then re-run — no arguments needed, Napier analyzes itself.",
                     ],
                   }
                 : {}),

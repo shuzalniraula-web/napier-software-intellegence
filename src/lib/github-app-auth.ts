@@ -3,7 +3,7 @@ import { createSign } from "node:crypto";
 /**
  * GitHub App authentication: RS256 app JWT → installation access token.
  *
- * This is the write channel. With it Nykst can post the blast-radius verdict
+ * This is the write channel. With it Napier can post the blast-radius verdict
  * as a real GitHub check run — required by branch protection, so the pipeline
  * itself cannot merge a change the gate blocks. It activates only when both
  * GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY are configured; otherwise every
@@ -106,4 +106,4 @@ export async function installationToken(
 }
 
 /** The check name branch protection should require, and what the PR sees. */
-export const CHECK_RUN_NAME = "Nykst blast-radius gate";
+export const CHECK_RUN_NAME = "Napier blast-radius gate";

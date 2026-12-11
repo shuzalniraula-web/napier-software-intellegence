@@ -78,7 +78,7 @@ export const Route = createFileRoute("/api/nykst/evidence")({
           return Response.json({ error: "Pass a path." }, { status: 400 });
 
         // With no repository chosen, use the most recently analysed one — the
-        // same default Nykst's MCP tools use.
+        // same default Napier's MCP tools use.
         let repoName = repository;
         const client = asClient();
         if (!repoName) {

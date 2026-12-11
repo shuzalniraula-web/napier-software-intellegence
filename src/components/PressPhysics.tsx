@@ -17,7 +17,7 @@ import {
 /**
  * Elements that should react to a press.
  * `[data-press-physics]` lets a component opt in explicitly; the rest are the
- * interactive primitives Nykst already uses.
+ * interactive primitives Napier already uses.
  */
 const PRESSABLE_SELECTOR = [
   "button",
@@ -63,7 +63,7 @@ type ActivePress = {
  * Global press-physics layer.
  *
  * Mounted once at the app root. It listens on the document so that *every*
- * interactive surface in Nykst — landing buttons, graph nodes, mentor controls,
+ * interactive surface in Napier — landing buttons, graph nodes, mentor controls,
  * team workspace cards — reacts with the same physical timing:
  *
  *   • touch-down responds on the very next frame (no CSS transition delay),

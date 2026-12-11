@@ -25,7 +25,7 @@ export const Route = createFileRoute("/api/integrations/slack/command")({
           const connection = await connectionByExternalId("slack", form.get("team_id") ?? "");
           if (!connection)
             return reply(
-              "This Slack workspace is not connected to Nykst. Connect it from the Nykst workspace.",
+              "This Slack workspace is not connected to Napier. Connect it from the Napier workspace.",
             );
           const text = (form.get("text") ?? "").trim();
           const repoMatch = /^repo:(\S+)\s*/i.exec(text);
@@ -35,7 +35,7 @@ export const Route = createFileRoute("/api/integrations/slack/command")({
             true,
           );
         } catch (error) {
-          return reply(error instanceof Error ? error.message : "Nykst could not answer that.");
+          return reply(error instanceof Error ? error.message : "Napier could not answer that.");
         }
       },
     },

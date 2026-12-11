@@ -96,7 +96,7 @@ function precheck(request: Request, input: ApplyRequest): ApplyOutcome | null {
       status: "not-connected",
       repository: input.repositoryFullName,
       error:
-        "No GitHub session is connected. Connect GitHub in Nykst so a self-heal has somewhere to write.",
+        "No GitHub session is connected. Connect GitHub in Napier so a self-heal has somewhere to write.",
       step: "auth",
     };
   }
@@ -118,7 +118,7 @@ function precheck(request: Request, input: ApplyRequest): ApplyOutcome | null {
       status: "rejected",
       repository: input.repositoryFullName,
       error:
-        "That file path is not one Nykst will write to. Secrets, credentials and paths outside the repository are rejected.",
+        "That file path is not one Napier will write to. Secrets, credentials and paths outside the repository are rejected.",
       step: "validate",
     };
 
@@ -222,7 +222,7 @@ export async function applyFixToRepository(
       input.message,
       input.pullRequestBody ??
         [
-          "Nykst detected an anti-pattern in this file, generated a fix, and validated it before committing.",
+          "Napier detected an anti-pattern in this file, generated a fix, and validated it before committing.",
           "",
           "The change is on its own branch so it can be reviewed and reverted without touching the base branch.",
         ].join("\n"),

@@ -6,7 +6,7 @@ import { joinOutcomes, outcomeBreak } from "@/lib/consequence-ledger";
  * "It measurably gets safer every week."
  *
  * This module turns stored events into a week-by-week measurement of the only
- * thing that matters: how often a change broke something after Nykst checked
+ * thing that matters: how often a change broke something after Napier checked
  * it. No target lines, no projections — the measured rate, with the number of
  * outcomes behind it so a thin week is visibly thin rather than flattering.
  */
@@ -191,13 +191,13 @@ export async function loadSafetyTrend(repository: string): Promise<SafetyTrend> 
       ? `No change has been verified by CI yet that can be attributed to a specific file. ${
           unattributed > 0
             ? `There ${unattributed === 1 ? "is" : "are"} ${unattributed} outcome(s) that only match by repository — a repo-wide failure says nothing about the file that was checked, so it is not counted here.`
-            : "Gate a change, merge it, and let CI tell Nykst what happened."
+            : "Gate a change, merge it, and let CI tell Napier what happened."
         }`
       : measured.length < 2
         ? `Only one week has enough file-attributed outcomes to measure (${totalResolved}). A trend needs two${excludedNote(unattributed)}.`
         : improvement !== null && improvement > 0
           ? `Measured over ${totalResolved} file-attributed outcomes: the rate fell from ${firstWeekRate}% to ${latestWeekRate}%.${excludedNote(unattributed)}`
-          : `Measured over ${totalResolved} file-attributed outcomes: the rate is ${latestWeekRate}% this week. It has not fallen yet — and Nykst is not going to pretend it has.${excludedNote(unattributed)}`;
+          : `Measured over ${totalResolved} file-attributed outcomes: the rate is ${latestWeekRate}% this week. It has not fallen yet — and Napier is not going to pretend it has.${excludedNote(unattributed)}`;
 
   return {
     repository,

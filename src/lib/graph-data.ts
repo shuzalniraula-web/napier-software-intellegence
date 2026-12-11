@@ -1282,7 +1282,7 @@ export function getOrg(slugName: string): GraphNode {
   return buildOrg(slugName);
 }
 
-/** every domain label Nykst can derive — used by access control */
+/** every domain label Napier can derive — used by access control */
 export const DOMAIN_LABELS = DOMAIN_SPECS.map((d) => d.name);
 
 export const kindLabel: Record<NodeKind, string> = {

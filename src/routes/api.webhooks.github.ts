@@ -87,7 +87,7 @@ export const Route = createFileRoute("/api/webhooks/github")({
 
         // Consequence ledger: record the observed outcome so predictions can
         // later be scored against what actually happened after merge/deploy.
-        // Nykst's own check run is a prediction, never an outcome — recording
+        // Napier's own check run is a prediction, never an outcome — recording
         // it would resolve a prediction against itself.
         const ownCheckRun =
           event === "check_run" &&
@@ -96,7 +96,7 @@ export const Route = createFileRoute("/api/webhooks/github")({
             const name = String(run["name"] ?? "");
             const app = (run["app"] ?? {}) as Record<string, unknown>;
             const appId = process.env["GITHUB_APP_ID"]?.trim();
-            return name.startsWith("Nykst") || Boolean(appId && String(app["id"] ?? "") === appId);
+            return name.startsWith("Napier") || Boolean(appId && String(app["id"] ?? "") === appId);
           })();
         if (signal.repository_full_name && !ownCheckRun) {
           const events = (
@@ -116,7 +116,7 @@ export const Route = createFileRoute("/api/webhooks/github")({
               severity: signal.severity,
               summary: signal.summary.slice(0, 400),
               deliveryId: signal.delivery_id,
-              // The exact files the event touched. Lets Nykst attribute a CI
+              // The exact files the event touched. Lets Napier attribute a CI
               // failure to the reviewed path instead of guessing by clock time.
               ...(signal.paths.length ? { paths: signal.paths.slice(0, 50) } : {}),
               // The commit this outcome is about. A gate prediction records the

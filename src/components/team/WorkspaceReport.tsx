@@ -157,7 +157,7 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
         </div>
         <h2 className="text-2xl font-bold tracking-tight">What your company knows, and how sure it is</h2>
         <p className="text-muted-foreground max-w-2xl text-sm leading-relaxed">
-          Every number here comes from a change Nykst reviewed joined to the real CI outcome that
+          Every number here comes from a change Napier reviewed joined to the real CI outcome that
           followed it. Nothing is estimated. When the evidence is thin, this page says so.
         </p>
       </header>
@@ -328,7 +328,7 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
             <Building2 className="size-4" /> What the industry says next to it
           </h3>
           <p className="text-muted-foreground max-w-2xl text-xs leading-relaxed">
-            Anonymised benchmarks across every Nykst company, published only when enough companies
+            Anonymised benchmarks across every Napier company, published only when enough companies
             contribute that no single one can be identified. Your own evidence always wins; this is the
             context a fresh repository starts from.
           </p>
@@ -359,8 +359,8 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
           <ShieldCheck className="size-4" /> What this can't tell you
         </h3>
         <p className="text-muted-foreground text-xs leading-relaxed">
-          Nykst never runs your tests and never deploys. CI stays authoritative; these numbers measure
-          how well Nykst's verdict predicted what CI then said. A path with one review shows a wide
+          Napier never runs your tests and never deploys. CI stays authoritative; these numbers measure
+          how well Napier's verdict predicted what CI then said. A path with one review shows a wide
           interval on purpose — a small sample is an open question, not a fact.
         </p>
       </section>

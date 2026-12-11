@@ -221,7 +221,7 @@ export function ImpactPanel({ snapshot, node }: { snapshot: RepositorySnapshot; 
       )}
 
       {node.analysisRef?.type === "service" && index.services.get(node.analysisRef.key) && (
-        <Card title="Evidence" hint="why Nykst believes this service is used">
+        <Card title="Evidence" hint="why Napier believes this service is used">
           <ShowMore
             items={index.services.get(node.analysisRef.key)!.evidence}
             render={(item, i) => (

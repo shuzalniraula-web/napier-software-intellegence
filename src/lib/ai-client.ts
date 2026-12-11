@@ -159,7 +159,7 @@ async function localChat(
   return { ok: true, answer, provider: definition.label, platformFallback: false };
 }
 
-/** Calls Nykst AI using the signed-in user's own provider key (BYOK). */
+/** Calls Napier AI using the signed-in user's own provider key (BYOK). */
 export async function askNykstAi(
   prompt: string,
   context?: string,
@@ -196,7 +196,7 @@ export async function askNykstAi(
     if (!res.ok || !data.answer) {
       return {
         ok: false,
-        error: data.error ?? "Nykst AI is unavailable right now.",
+        error: data.error ?? "Napier AI is unavailable right now.",
         needsKey: Boolean(data.needsKey) || res.status === 428,
       };
     }
@@ -207,7 +207,7 @@ export async function askNykstAi(
       platformFallback: Boolean(data.platformFallback),
     };
   } catch {
-    return { ok: false, error: "Network error while contacting Nykst AI.", needsKey: false };
+    return { ok: false, error: "Network error while contacting Napier AI.", needsKey: false };
   }
 }
 

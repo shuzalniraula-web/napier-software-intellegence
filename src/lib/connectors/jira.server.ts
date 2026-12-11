@@ -55,7 +55,7 @@ export async function exchangeJiraCode(code: string, redirectUri: string) {
   }[];
   const site = Array.isArray(sites) ? sites[0] : undefined;
   if (!site)
-    throw new Error("No Jira site was shared with Nykst. Connect again and choose a site.");
+    throw new Error("No Jira site was shared with Napier. Connect again and choose a site.");
   return { tokens, site };
 }
 
@@ -95,7 +95,7 @@ async function jira<T>(userId: string, path: string, init?: RequestInit): Promis
   });
   if (response.status === 401 || response.status === 403)
     throw new Error(
-      "Jira refused the request. Reconnect Jira and allow Nykst to read and comment.",
+      "Jira refused the request. Reconnect Jira and allow Napier to read and comment.",
     );
   if (!response.ok) throw new Error(`Jira returned ${response.status}. Try again in a moment.`);
   return (await response.json().catch(() => ({}))) as T;

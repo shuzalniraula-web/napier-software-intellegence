@@ -15,7 +15,7 @@ import JSZip from "jszip";
  * POST /api/self/upload
  *
  * Accepts a .zip file uploaded by a signed-in user, extracts the contents,
- * runs Nykst's analysis engine over them, and saves the ingestion to the
+ * runs Napier's analysis engine over them, and saves the ingestion to the
  * user's personal record. No GitHub repository or team workspace required —
  * anyone can bring their own code and get real analysis.
  */

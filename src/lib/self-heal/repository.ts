@@ -23,7 +23,7 @@ import { parseRepository } from "@/lib/consequence-pour.server";
 import type { HealFile } from "./orchestrator";
 
 /**
- * Nykst's GitHub helpers signal "not connected" by throwing a Response, not an
+ * Napier's GitHub helpers signal "not connected" by throwing a Response, not an
  * Error. Collapsing that into a generic message would replace an actionable
  * "Connect GitHub first." with "something went wrong", so it is unwrapped into a
  * real Error carrying the reason the API actually produced.

@@ -19,7 +19,7 @@ import { FEATURES, TEAM_FEATURES, type Feature } from "@/components/NykstBoard";
 import { bouncyOverlay, shouldDismissDrag, SPRING_TACTILE, tactile } from "@/lib/motion";
 
 /**
- * The command palette: one keystroke, everything Nykst can do.
+ * The command palette: one keystroke, everything Napier can do.
  *
  * This is where the "insane feeling" lives — a product that answers in the
  * time it takes to type. Every action is reachable without a mouse, the file
@@ -96,7 +96,7 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
         hint: feature.detail,
         icon:
           ICONS[feature.id === "map" ? "GitBranch" : (feature.icon?.name ?? "Command")] ?? Command,
-        group: "Nykst",
+        group: "Napier",
         run: () => go(feature.to),
       })),
       ...TEAM_FEATURES.map((feature) => ({
@@ -112,15 +112,15 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
         label: "Look up any file",
         hint: "Risk, contracts, structure and operations — facts, not a story",
         icon: FileSearch,
-        group: "Nykst",
+        group: "Napier",
         run: () => go("/companion"),
       },
       {
         id: "companion",
         label: "Open the companion window",
-        hint: "Nykst beside your terminal agent",
+        hint: "Napier beside your terminal agent",
         icon: Command,
-        group: "Nykst",
+        group: "Napier",
         run: () => {
           onClose();
           openCompanion();
@@ -209,7 +209,7 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
             onClick={(event) => event.stopPropagation()}
             role="dialog"
             aria-modal="true"
-            aria-label="Nykst command palette"
+            aria-label="Napier command palette"
           >
             <div className="flex items-center gap-3 border-b border-white/10 bg-white/3 px-4 py-3">
               <Search className="size-4 shrink-0 text-cyan-300/90" strokeWidth={1.5} />
@@ -230,7 +230,7 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
                   }
                 }}
                 placeholder="Search anything, or type a file path…"
-                aria-label="Search Nykst"
+                aria-label="Search Napier"
                 className="w-full bg-transparent text-sm text-[#e6ece9] outline-none placeholder:text-[#8b978f]"
               />
               <kbd className="shrink-0 rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] text-[#8b978f]">
@@ -294,7 +294,7 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
               <span>↑↓ move</span>
               <span>↵ open</span>
               <span>esc close</span>
-              <span className="ml-auto">Nykst</span>
+              <span className="ml-auto">Napier</span>
             </div>
           </motion.div>
         </motion.div>

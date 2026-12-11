@@ -261,7 +261,7 @@ export function WorkspaceSignals({
       );
     });
 
-  // Diagnose one real signal: Nykst joins it to the stored repository evidence
+  // Diagnose one real signal: Napier joins it to the stored repository evidence
   // and asks for a root-cause candidate with every claim sourced.
   const diagnose = useCallback(
     async (signalId: string) => {

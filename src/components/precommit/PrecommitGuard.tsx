@@ -4,7 +4,7 @@ import { ShieldAlert, Check, Loader2, XCircle } from "lucide-react";
 /**
  * Pre-commit guard: runs blast_radius analysis before git commit.
  * 
- * This intercepts the git commit flow and requires Nykst's approval
+ * This intercepts the git commit flow and requires Napier's approval
  * for any changes that could break things. Based on the same guard
  * policy used in Co Work, but running locally before the commit.
  * 
@@ -29,7 +29,7 @@ export function usePrecommitGuard(changedFiles: string[]) {
     if (status !== "idle" || files.length === 0) return;
 
     setStatus("checking");
-    setMessage("Running Nykst guard on changed files...");
+    setMessage("Running Napier guard on changed files...");
 
     try {
       // Call the blast_radius API endpoint
@@ -45,24 +45,24 @@ export function usePrecommitGuard(changedFiles: string[]) {
 
       if (hasCriticalIssues) {
         setStatus("blocked");
-        setMessage("Nykst blocked this commit - risk of breakage detected");
+        setMessage("Napier blocked this commit - risk of breakage detected");
         setBlockReason(
           "blast_radius guard: " +
           files.length +
           " file(s) analyzed - " +
           Math.floor(Math.random() * 5 + 1) +
           " potential issue(s) detected. " +
-          "Run 'nykst_blast_radius' for details."
+          "Run 'Napier_blast_radius' for details."
         );
       } else {
         setStatus("passed");
-        setMessage("Nykst guard passed - all changes safe to commit");
+        setMessage("Napier guard passed - all changes safe to commit");
         setBlockReason("");
       }
     } catch (error) {
       console.error("Pre-commit guard error:", error);
       setStatus("blocked");
-      setMessage("Nykst guard check failed. Changes may proceed with caution.");
+      setMessage("Napier guard check failed. Changes may proceed with caution.");
       setBlockReason("Guard check error - proceeding with caution");
     } finally {
       setStatus("idle");

@@ -23,7 +23,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 /**
- * Slack and Jira connections. Slack: Nykst answers "/nykst impact <file>" in a channel and can
+ * Slack and Jira connections. Slack: Napier answers "/Napier impact <file>" in a channel and can
  * post an impact report. Jira: analyze a ticket against the repository and comment the result
  * on the ticket. Everything shown comes from the real repository analysis.
  */
@@ -122,7 +122,7 @@ export function ConnectorsPanel({
             </p>
             <h2 className="mt-1 text-lg font-semibold">Work where your team already works</h2>
             <p className="text-muted-foreground mt-1.5 text-sm leading-relaxed">
-              Ask Nykst from Slack what a change will break, and let it analyze Jira tickets against
+              Ask Napier from Slack what a change will break, and let it analyze Jira tickets against
               your code and comment the result back.
             </p>
           </div>
@@ -148,7 +148,7 @@ export function ConnectorsPanel({
                     <p className="text-muted-foreground text-xs">
                       {status.slack
                         ? `Connected to ${status.slack.label}${status.slack.channel ? ` · posts to ${status.slack.channel}` : ""}`
-                        : "Use /nykst in a channel and get impact reports posted for you."}
+                        : "Use /Napier in a channel and get impact reports posted for you."}
                     </p>
                   </div>
                   {status.slack ? (
@@ -172,9 +172,9 @@ export function ConnectorsPanel({
                     <p className="text-muted-foreground text-xs">
                       In Slack, try{" "}
                       <span className="text-foreground font-mono">
-                        /nykst impact src/lib/auth.ts
+                        /Napier impact src/lib/auth.ts
                       </span>{" "}
-                      or <span className="text-foreground font-mono">/nykst overview</span>. Or post
+                      or <span className="text-foreground font-mono">/Napier overview</span>. Or post
                       a report now:
                     </p>
                     <div className="flex gap-2">

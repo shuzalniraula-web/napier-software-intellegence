@@ -28,8 +28,8 @@ export function ApiSettingsListener() {
         setOpen(true);
       });
     };
-    window.addEventListener("nykst:open-api-settings", handler);
-    return () => window.removeEventListener("nykst:open-api-settings", handler);
+    window.addEventListener("Napier:open-api-settings", handler);
+    return () => window.removeEventListener("Napier:open-api-settings", handler);
   }, []);
 
   if (typeof document === "undefined") return null;
@@ -50,12 +50,12 @@ export function ApiSettingsButton({ className }: { className?: string }) {
   useEffect(() => {
     void fetchKeyStatus().then(setStatus);
     const handler = () => setOpen(true);
-    window.addEventListener("nykst:open-api-settings", handler);
+    window.addEventListener("Napier:open-api-settings", handler);
     const refresh = () => void fetchKeyStatus({ force: true }).then(setStatus);
-    window.addEventListener("nykst:api-key-updated", refresh);
+    window.addEventListener("Napier:api-key-updated", refresh);
     return () => {
-      window.removeEventListener("nykst:open-api-settings", handler);
-      window.removeEventListener("nykst:api-key-updated", refresh);
+      window.removeEventListener("Napier:open-api-settings", handler);
+      window.removeEventListener("Napier:api-key-updated", refresh);
     };
   }, []);
 
@@ -253,11 +253,11 @@ function ApiSettingsDialog({
       }
       const next = await fetchKeyStatus({ force: true });
       onStatus(next);
-      window.dispatchEvent(new Event("nykst:api-key-updated"));
+      window.dispatchEvent(new Event("Napier:api-key-updated"));
       setApiKey(selected.local ? readLocalKey(selected.id) : "");
       setMessage({
         tone: "ok",
-        text: `${selected.label} saved. Nykst features now use ${model}.`,
+        text: `${selected.label} saved. Napier features now use ${model}.`,
       });
     } catch (error) {
       // Local helpers throw descriptive errors ("Ollama is not reachable…");
@@ -287,7 +287,7 @@ function ApiSettingsDialog({
       }
       const next = await fetchKeyStatus({ force: true });
       onStatus(next);
-      window.dispatchEvent(new Event("nykst:api-key-updated"));
+      window.dispatchEvent(new Event("Napier:api-key-updated"));
       setMessage({ tone: "ok", text: "Connected provider removed." });
     } catch {
       setMessage({ tone: "error", text: "Network error. Please try again." });
@@ -323,7 +323,7 @@ function ApiSettingsDialog({
     >
       <motion.div
         onClick={(event) => event.stopPropagation()}
-        className="premium-panel nykst-surface flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl p-6"
+        className="premium-panel Napier-surface flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl p-6"
         variants={bouncyOverlay}
       >
         <div className="flex items-start justify-between gap-4">
@@ -333,7 +333,7 @@ function ApiSettingsDialog({
             </p>
             <h2 className="mt-1 text-lg font-semibold">Connect an AI provider</h2>
             <p className="text-muted-foreground mt-1 text-xs">
-              Pick any hosted provider, an open-weight host, or a runtime on your own machine. Nykst
+              Pick any hosted provider, an open-weight host, or a runtime on your own machine. Napier
               verifies the endpoint before saving it.
             </p>
           </div>
@@ -457,7 +457,7 @@ function ApiSettingsDialog({
                 <input
                   value={model}
                   onChange={(event) => setModel(event.target.value)}
-                  list="nykst-provider-models"
+                  list="Napier-provider-models"
                   placeholder={selected.defaultModel}
                   spellCheck={false}
                   className="border-border bg-surface w-full flex-1 rounded-lg border px-3 py-2 font-mono text-xs outline-none focus:border-primary"
@@ -476,7 +476,7 @@ function ApiSettingsDialog({
                   )}
                 </button>
               </span>
-              <datalist id="nykst-provider-models">
+              <datalist id="Napier-provider-models">
                 {modelOptions.map((option) => (
                   <option key={option} value={option} />
                 ))}

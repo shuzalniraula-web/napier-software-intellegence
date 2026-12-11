@@ -241,7 +241,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
                 review.verdict === "safe" && !policyVerdict.requiresReview
                   ? "reviewed"
                   : "changes_requested",
-              review_note: `Nykst guard: ${review.verdict} · score ${review.score} · budget ${budget.score} (${budget.source}).${policyVerdict.owner ? ` Owner: ${policyVerdict.owner}.` : ""}${policyVerdict.requiresReview ? " Owner review required." : ""} CI is authoritative; no file was changed.`.slice(0, 2000),
+              review_note: `Napier guard: ${review.verdict} · score ${review.score} · budget ${budget.score} (${budget.source}).${policyVerdict.owner ? ` Owner: ${policyVerdict.owner}.` : ""}${policyVerdict.requiresReview ? " Owner review required." : ""} CI is authoritative; no file was changed.`.slice(0, 2000),
               reviewed_by_github_user_id: identity.id,
               reviewed_by_github_login: identity.login,
             })

@@ -1329,7 +1329,7 @@ export function NodeInspector({
             onClick={() => setAiOpen(true)}
             className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
           >
-            <Sparkles className="size-3.5" /> Ask Nykst
+            <Sparkles className="size-3.5" /> Ask Napier
           </button>
           {!memory.ready ? (
             <p className="text-xs text-muted-foreground">Loading saved answers…</p>
@@ -1356,7 +1356,7 @@ export function NodeInspector({
             </div>
           ) : (
             <p className="text-xs leading-relaxed text-muted-foreground">
-              No evidence-backed answers have been saved for this repository yet. Ask Nykst to start
+              No evidence-backed answers have been saved for this repository yet. Ask Napier to start
               a persistent, repository-scoped memory.
             </p>
           )}
@@ -1384,7 +1384,7 @@ export function NodeInspector({
           {node.label} · {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}
         </DialogTitle>
         <DialogDescription className="sr-only">
-          Repository-backed code analysis, architecture, impact, history, memory, and Nykst AI.
+          Repository-backed code analysis, architecture, impact, history, memory, and Napier AI.
         </DialogDescription>
         <div className="relative flex h-full min-h-0 min-w-0 flex-col sm:flex-row">
           <aside className="w-full shrink-0 border-b border-border bg-surface p-3 sm:w-64 sm:border-b-0 sm:border-r sm:p-4">
@@ -1457,7 +1457,7 @@ export function NodeInspector({
                       : "border-border bg-surface text-foreground hover:border-primary/40 hover:text-primary",
                   )}
                 >
-                  <Sparkles className="size-3.5" /> Ask Nykst
+                  <Sparkles className="size-3.5" /> Ask Napier
                 </button>
                 <button
                   type="button"
@@ -1535,7 +1535,7 @@ export function NodeInspector({
                         <strong className="text-foreground">Health score {health ? `${health.score}/100` : "—"}</strong>{" "}
                         <span className="text-muted-foreground">
                           — computed by <code className="font-mono">lib/part-health.ts</code> from the
-                          signals Nykst actually indexed for this path, not a global average.
+                          signals Napier actually indexed for this path, not a global average.
                         </span>
                       </li>
                       {health && (
@@ -1581,7 +1581,7 @@ export function NodeInspector({
                     </ul>
                     <p className="text-muted-foreground text-[10px]">
                       Nothing above is estimated. If a value is missing, the guard stays neutral
-                      until a real outcome arrives — Nykst never invents one.
+                      until a real outcome arrives — Napier never invents one.
                     </p>
                   </div>
                 )}

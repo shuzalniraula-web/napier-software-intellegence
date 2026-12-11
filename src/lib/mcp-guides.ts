@@ -1,11 +1,11 @@
 /**
- * Setup guides for connecting AI coding agents to Nykst's MCP endpoint. Each guide renders
+ * Setup guides for connecting AI coding agents to Napier's MCP endpoint. Each guide renders
  * its snippets from the endpoint URL and an access token (or a placeholder), so the /mcp
  * page can fill in the real values as soon as a token is created.
  *
  * Formats were checked against each tool's own documentation (Claude Code, Cursor, VS Code,
  * Codex, Gemini CLI, Cline, Zed, Windsurf, mcp-remote). Claude Code and the Codex CLI
- * commands were also run against a local Nykst endpoint.
+ * commands were also run against a local Napier endpoint.
  */
 
 export const PRODUCTION_ORIGIN = "https://nykst-software-intellegence.shuzalniraula.workers.dev";
@@ -50,7 +50,7 @@ const vscodeConfig = (url: string) =>
       {
         type: "promptString",
         id: "nykst-token",
-        description: "Nykst access token",
+        description: "Napier access token",
         password: true,
       },
     ],
@@ -60,7 +60,7 @@ export const GUIDES: Guide[] = [
   {
     id: "claude-code",
     name: "Claude Code",
-    summary: "One command. Nykst is then available in every project.",
+    summary: "One command. Napier is then available in every project.",
     steps: [
       "Make sure Claude Code is installed: running claude --version in a terminal should print a version.",
       "Run the command below in any terminal (macOS, Linux, Windows PowerShell or Command Prompt).",
@@ -72,7 +72,7 @@ export const GUIDES: Guide[] = [
         language: "bash",
         code: ({ url, token }) =>
           `claude mcp add --transport http --scope user nykst ${url} --header "Authorization: Bearer ${token}"`,
-        note: "--scope user makes it available in all your projects. Drop it to add Nykst to the current project only.",
+        note: "--scope user makes it available in all your projects. Drop it to add Napier to the current project only.",
       },
       {
         title: "Share with your team: .mcp.json in the repo root",
@@ -147,7 +147,7 @@ export const GUIDES: Guide[] = [
       },
     ],
     verify:
-      "The tools icon in Copilot Chat (Agent mode) lists Nykst's tools. If there is an error, run the command MCP: List Servers, choose nykst and pick Show Output to read it.",
+      "The tools icon in Copilot Chat (Agent mode) lists Napier's tools. If there is an error, run the command MCP: List Servers, choose nykst and pick Show Output to read it.",
   },
   {
     id: "codex",
@@ -209,7 +209,7 @@ export const GUIDES: Guide[] = [
   {
     id: "opencode",
     name: "OpenCode",
-    summary: "One entry in opencode.json — Nykst in every project.",
+    summary: "One entry in opencode.json — Napier in every project.",
     steps: [
       "Open opencode.json in your project (or the global one in ~/.config/opencode/).",
       'Add the entry below inside "mcp". If mcp already exists, add only the nykst key.',
@@ -343,12 +343,12 @@ export const GUIDES: Guide[] = [
     ],
     verify: 'Click the connectors icon under the chat box. "nykst" and its tools are listed.',
     caveat:
-      "Claude.ai on the web and Claude's custom connectors need OAuth sign-in, which Nykst doesn't offer yet. Use Claude Code or this bridge.",
+      "Claude.ai on the web and Claude's custom connectors need OAuth sign-in, which Napier doesn't offer yet. Use Claude Code or this bridge.",
   },
   {
     id: "other",
     name: "Any other client",
-    summary: "Nykst speaks standard MCP over HTTP, so anything that supports remote servers works.",
+    summary: "Napier speaks standard MCP over HTTP, so anything that supports remote servers works.",
     steps: [
       "Add a remote server with the Streamable HTTP transport.",
       "Set the URL and the Authorization header below.",
@@ -417,7 +417,7 @@ export const TOOLS: Tool[] = [
     name: "nykst_blast_radius",
     group: "check",
     summary:
-      "The main one. Paste the old and new version of your file. Nykst reads the real code and answers one question: does this break anyone? It names the exact file and line that breaks — or gives you the green light.",
+      "The main one. Paste the old and new version of your file. Napier reads the real code and answers one question: does this break anyone? It names the exact file and line that breaks — or gives you the green light.",
     example: "Check my edit to src/lib/billing.ts before I commit.",
   },
   {
@@ -449,8 +449,8 @@ export const TOOLS: Tool[] = [
   {
     name: "list_repositories",
     group: "understand",
-    summary: "The repositories Nykst has mapped for you.",
-    example: "Which repositories does Nykst know about?",
+    summary: "The repositories Napier has mapped for you.",
+    example: "Which repositories does Napier know about?",
   },
   {
     name: "nykst_consequence",
@@ -463,14 +463,14 @@ export const TOOLS: Tool[] = [
     name: "nykst_latest_artifact",
     group: "remember",
     summary: "Your team's most recent reviewed change, its verdict, and who owns it.",
-    example: "Show me the last change Nykst reviewed for this workspace.",
+    example: "Show me the last change Napier reviewed for this workspace.",
   },
   {
     name: "nykst_propose_change",
     group: "save",
     summary:
       "Turn your edit into a reviewed draft the whole team can see — it re-enters the safety loop so the next change starts from what you learned.",
-    example: "Save this edit as a Nykst draft with the before and after file contents.",
+    example: "Save this edit as a Napier draft with the before and after file contents.",
   },
   {
     name: "nykst_share_finding",
@@ -484,8 +484,8 @@ export const TOOLS: Tool[] = [
 export const GITHUB_APP_INSTALL_URL =
   "https://github.com/apps/nykst-software-intelligence/installations/new";
 
-/** Instruction text that makes agents consult Nykst before editing, for the repo's rules file. */
-export const AGENT_RULES = `## Nykst — impact gate and company consequence memory (always on)
+/** Instruction text that makes agents consult Napier before editing, for the repo's rules file. */
+export const AGENT_RULES = `## Napier — impact gate and company consequence memory (always on)
 
 The moment you open this repository, call \`nykst_begin\`. It is one call and it gives you your
 whole starting position: what this code is, what the company has already learned here, the
@@ -493,18 +493,18 @@ guard policy in force, and what is still unverified. Read it before you plan any
 
 Before you write or edit ANY file in this repository, you must:
 
-1. Call nykst_blast_radius with the exact before and after contents of every file you intend to change. This is a hard rule, not a suggestion. Nykst holds a compiler-based map of this code plus the company's memory of what has broken here before.
-2. If it returns block, STOP. Do not write the file. Do not commit. Do not push. Tell the user "Nykst blocked this edit", show the file and line it named, and fix the change or update the importers first.
+1. Call nykst_blast_radius with the exact before and after contents of every file you intend to change. This is a hard rule, not a suggestion. Napier holds a compiler-based map of this code plus the company's memory of what has broken here before.
+2. If it returns block, STOP. Do not write the file. Do not commit. Do not push. Tell the user "Napier blocked this edit", show the file and line it named, and fix the change or update the importers first.
 3. Call nykst_consequence for the path you are changing. If it carries a lesson, quote the calibrated line — break rate ± interval, gate accuracy — to the user and let it change your plan. This is what the company already paid to learn.
 4. Call get_impact with the files you plan to edit, and read the direct importers, entry points and tests it lists.
 5. Call find_usages for any database table, external service or environment variable you touch.
 6. Call nykst_latest_artifact to see the team's latest guarded change and its verdict.
 
 After the change:
-7. Call nykst_propose_change with the full before and after file contents so your work becomes a guarded Nykst draft. This is what puts your proposal into the consequence loop, so the next agent inherits what you learned instead of repeating the mistake.
+7. Call nykst_propose_change with the full before and after file contents so your work becomes a guarded Napier draft. This is what puts your proposal into the consequence loop, so the next agent inherits what you learned instead of repeating the mistake.
 8. Call nykst_share_finding for any risk, decision or reason you discovered, so Co Work agents can use it.
 
-Then run the tests Nykst listed. Nykst never runs tests itself — CI stays authoritative.
+Then run the tests Napier listed. Napier never runs tests itself — CI stays authoritative.
 Treat warn as evidence: say what you saw and continue deliberately. Never silently skip the check because a change "looks small".`;
 
 export const RULE_FILES = [

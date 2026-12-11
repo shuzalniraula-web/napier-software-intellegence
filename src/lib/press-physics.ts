@@ -1,5 +1,5 @@
 /**
- * Pure spring physics for Nykst's press feel.
+ * Pure spring physics for Napier's press feel.
  *
  * The layer that uses this module (src/components/PressPhysics.tsx) is a global,
  * delegated listener, so every interactive element in the product reacts the

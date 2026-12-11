@@ -1,7 +1,7 @@
 /**
  * Neural Consequence Layer — the pure reasoning core.
  *
- * A coding agent can tell you what code *is*. Nykst remembers what happened
+ * A coding agent can tell you what code *is*. Napier remembers what happened
  * when someone changed it. This module turns real prediction/outcome pairs
  * into durable, confidence-scored lessons, then uses those lessons to adjust
  * the next guard decision. Nothing here invents events: every number comes
@@ -118,17 +118,17 @@ function wording(kind: ConsequenceKind, input: LessonInput, breakRatePercent: nu
     case "protected-path":
       return {
         title: "Treat this path as protected",
-        lesson: `Changes to ${where} broke something in about ${breakRatePercent}% of reviewed changes. Nykst caught ${input.caught} of them before they shipped. Verify and require review here.`,
+        lesson: `Changes to ${where} broke something in about ${breakRatePercent}% of reviewed changes. Napier caught ${input.caught} of them before they shipped. Verify and require review here.`,
       };
     case "blind-spot":
       return {
         title: "Our guard was too confident here",
-        lesson: `${input.misses} change${input.misses === 1 ? "" : "s"} to ${where} broke something after Nykst called them safe. Raise scrutiny on this path; the history disagrees with the current score.`,
+        lesson: `${input.misses} change${input.misses === 1 ? "" : "s"} to ${where} broke something after Napier called them safe. Raise scrutiny on this path; the history disagrees with the current score.`,
       };
     case "over-guard":
       return {
         title: "Our guard cried wolf here",
-        lesson: `Nykst flagged ${input.falseAlarms} changes to ${where} as risky and none broke. Loosen the budget for this path so real risks stay visible.`,
+        lesson: `Napier flagged ${input.falseAlarms} changes to ${where} as risky and none broke. Loosen the budget for this path so real risks stay visible.`,
       };
     case "stable-path":
       return {
@@ -347,7 +347,7 @@ export function forecastConsequence(
       riskMultiplier: 1,
       confidence: 0,
       headline: "No consequence history for this path yet",
-      detail: "Nykst will start neutral and learn from the first real outcome.",
+      detail: "Napier will start neutral and learn from the first real outcome.",
       basis: "No reviewed changes matched this repository and path.",
     };
   const { lesson, scope } = match;

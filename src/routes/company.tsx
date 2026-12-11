@@ -199,7 +199,7 @@ function CompanyPage() {
                 Connect GitHub to see your whole company here
               </h2>
               <p className="text-muted-foreground mx-auto mt-2 max-w-md text-sm leading-relaxed">
-                Nykst shows every workspace, repository and guard in one place — and whether the
+                Napier shows every workspace, repository and guard in one place — and whether the
                 guard is actually right. It needs read-only access to your code. No key, no
                 install.
               </p>

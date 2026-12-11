@@ -30,7 +30,7 @@ import { cn } from "@/lib/utils";
 import { tactile } from "@/lib/motion";
 
 /**
- * Nykst's feature board. The same board lives in the floating dock and in a
+ * Napier's feature board. The same board lives in the floating dock and in a
  * standalone companion window, so it sits beside any coding agent — terminal
  * or IDE — without needing a UI plugin inside that agent.
  */
@@ -57,7 +57,7 @@ export const FEATURES: Feature[] = [
     id: "understand",
     title: "Check before changing",
     detail:
-      "Quick summary: Nykst analyzes your code changes against the compiler-based map of your repository plus the company's shared consequence memory — before you deploy.\n\nConsequence memory note: The consequence memory data sits in its dedicated place and will be available whenever you need it — it doesn't block your view here. Our promise: you will understand things before you even deploy. Other places in Nykst have their own data (the graph, team memory, evidence reports) and will work independently. If you need the detailed consequence analysis, it's available in the Memory section or via the /mcp tools in your agent.\n\nHow it works: Nykst reads the real code and answers one question: does this break anyone? It names the exact file and line that breaks — or gives you the green light.",
+      "Quick summary: Napier analyzes your code changes against the compiler-based map of your repository plus the company's shared consequence memory — before you deploy.\n\nConsequence memory note: The consequence memory data sits in its dedicated place and will be available whenever you need it — it doesn't block your view here. Our promise: you will understand things before you even deploy. Other places in Napier have their own data (the graph, team memory, evidence reports) and will work independently. If you need the detailed consequence analysis, it's available in the Memory section or via the /mcp tools in your agent.\n\nHow it works: Napier reads the real code and answers one question: does this break anyone? It names the exact file and line that breaks — or gives you the green light.",
     icon: ShieldCheck,
     to: "/graph",
     keywords: "impact blast radius guard preflight before change",
@@ -74,7 +74,7 @@ export const FEATURES: Feature[] = [
     id: "coding",
     title: "Virtual Coding",
     detail:
-      "Before a single line is written, Nykst shows the code that made this part what it is, the files behind it, the real dependencies, and the pull request and commit it came from. Then it writes the change — code that already understands what it touches.",
+      "Before a single line is written, Napier shows the code that made this part what it is, the files behind it, the real dependencies, and the pull request and commit it came from. Then it writes the change — code that already understands what it touches.",
     icon: Code2,
     to: "/team",
     keywords:
@@ -257,7 +257,7 @@ export function NykstBoard({
       const response = await fetch("/api/mcp-tokens", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ label: "Nykst companion" }),
+        body: JSON.stringify({ label: "Napier companion" }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.token) throw new Error(data.error ?? "Could not create a token.");
@@ -283,7 +283,7 @@ export function NykstBoard({
   return (
     <div
       role="dialog"
-      aria-label="Nykst feature board"
+      aria-label="Napier feature board"
       className={cn(
         "premium-panel flex flex-col overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-xl",
         columns
@@ -304,7 +304,7 @@ export function NykstBoard({
       >
         <span className="bg-primary size-2 rounded-full shadow-[0_0_12px_var(--primary)]" />
         <span className={cn("text-sm font-semibold tracking-normal", columns && "text-[#f0f3f7]")}>
-          Nykst
+          Napier
         </span>
         {standalone && (
           <span
@@ -325,7 +325,7 @@ export function NykstBoard({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Nykst board"
+            aria-label="Close Napier board"
             className={cn(
               "rounded-md p-1",
               columns
@@ -474,7 +474,7 @@ export function NykstBoard({
             >
               {tab === "features"
                 ? variant === "dashboard"
-                  ? "Nykst"
+                  ? "Napier"
                   : "Everything"
                 : tab === "team"
                   ? "Team"
@@ -492,7 +492,7 @@ export function NykstBoard({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search everything…"
-              aria-label="Search Nykst features"
+              aria-label="Search Napier features"
               className="w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
             />
           </div>
@@ -675,13 +675,13 @@ export function NykstBoard({
             </section>
           ))}
           <p className="text-muted-foreground px-1 text-[10px]">
-            What Nykst cannot see — tests, traffic or cost — it says plainly instead of guessing.
+            What Napier cannot see — tests, traffic or cost — it says plainly instead of guessing.
           </p>
         </div>
       ) : !columns ? (
         <div className="min-h-0 flex-1 overflow-y-auto p-3 space-y-3">
           <p className="text-muted-foreground text-[11px] leading-relaxed">
-            Choose a file. Nykst shows facts and evidence — never a story.
+            Choose a file. Napier shows facts and evidence — never a story.
           </p>
           <form
             onSubmit={async (event) => {
@@ -912,7 +912,7 @@ function FeatureExplain({ id, onBack }: { id: string; onBack: () => void }) {
         </section>
 
         <p className="border-t border-white/10 pt-2.5 text-[10px] leading-relaxed text-[#8f97a3]">
-          No GitHub login needed to read any of this. Connect GitHub only when you want Nykst to
+          No GitHub login needed to read any of this. Connect GitHub only when you want Napier to
           analyse your own repositories.
         </p>
       </div>

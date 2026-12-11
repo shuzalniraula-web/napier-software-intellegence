@@ -27,7 +27,7 @@ function indentOf(line: string) {
  * Exposed credential → an environment read.
  *
  * The literal is replaced with process.env.<NAME>; the actual value is never
- * written anywhere by Nykst. A human still has to set that environment
+ * written anywhere by Napier. A human still has to set that environment
  * variable, and the fix says so in the stored evidence.
  */
 function fixExposedSecret(source: string, finding: Finding): string[] | null {

@@ -3,7 +3,7 @@
  *
  * Motion-first receipt: checkmark draw-in, slide-up panel, stagger line items,
  * soft glow bursts, and a "download / print" CTA. Designed to feel like a
- * premium receipt experience after paying for a Nykst tier.
+ * premium receipt experience after paying for a Napier tier.
  */
 
 import { motion, AnimatePresence } from "motion/react";
@@ -117,7 +117,7 @@ export function PaymentReceipt({ tier, amount, onClose, onDownload }: PaymentRec
                 Payment successful
               </h3>
               <p className="text-muted-foreground text-sm">
-                Your Nykst {tierInfo.name} membership is now active.
+                Your Napier {tierInfo.name} membership is now active.
               </p>
             </motion.div>
 
@@ -190,7 +190,7 @@ export function PaymentReceipt({ tier, amount, onClose, onDownload }: PaymentRec
               transition={{ delay: 1.2, duration: 0.4 }}
               className="mt-4 text-center text-[10px] text-muted-foreground/50 uppercase tracking-widest"
             >
-              Nykst · Consequence memory for your software
+              Napier · Consequence memory for your software
             </motion.div>
           </div>
         </motion.div>

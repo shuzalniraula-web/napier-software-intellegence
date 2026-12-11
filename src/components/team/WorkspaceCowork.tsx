@@ -438,7 +438,7 @@ export function WorkspaceCowork({
             onChange={(event) => setTask(event.target.value)}
             maxLength={4000}
             rows={4}
-            placeholder={`Describe the question. Nykst will apply the ${perspective.name} focus across selected repositories.`}
+            placeholder={`Describe the question. Napier will apply the ${perspective.name} focus across selected repositories.`}
             className="mt-2 w-full resize-y rounded-xl border border-border bg-background px-3.5 py-3 text-sm leading-relaxed outline-none focus:border-primary"
           />
           <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">

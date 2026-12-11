@@ -4,12 +4,12 @@ import { CopyLine } from "@/components/mcp/CopyLine";
 import { cn } from "@/lib/utils";
 
 /**
- * One place to get the floating Nykst board.
+ * One place to get the floating Napier board.
  *
  * On any web page it is one script tag. In a terminal agent it cannot be a
  * floating overlay — Claude Code and Codex have no UI plugin API — so the
  * same board opens as a small standalone window beside the agent, and the
- * agent itself reaches Nykst through MCP (the token step on this page).
+ * agent itself reaches Napier through MCP (the token step on this page).
  *
  * "Try it here" loads the published widget on this very page, so the install
  * is demonstrated rather than described: the user clicks the bubble they would
@@ -18,25 +18,25 @@ import { cn } from "@/lib/utils";
 
 const ORIGIN =
   typeof window === "undefined"
-    ? "https://nykst-software-intellegence.shuzalniraula.workers.dev"
+    ? "https://Napier-software-intellegence.shuzalniraula.workers.dev"
     : window.location.origin;
 
-const SCRIPT_TAG = `<script src="${ORIGIN}/nykst-float.js"></script>`;
-const BOOKMARKLET = `javascript:(function(){var s=document.createElement('script');s.src='${ORIGIN}/nykst-float.js';document.body.appendChild(s)})()`;
+const SCRIPT_TAG = `<script src="${ORIGIN}/Napier-float.js"></script>`;
+const BOOKMARKLET = `javascript:(function(){var s=document.createElement('script');s.src='${ORIGIN}/Napier-float.js';document.body.appendChild(s)})()`;
 
 function tryWidget() {
-  // The published script is idempotent (window.__nykstFloatLoaded), so calling
+  // The published script is idempotent (window.__NapierFloatLoaded), so calling
   // it twice is safe: the second injection is a no-op rather than two bubbles.
-  if (document.getElementById("nykst-float-host")) return;
+  if (document.getElementById("Napier-float-host")) return;
   const script = document.createElement("script");
-  script.src = "/nykst-float.js";
+  script.src = "/Napier-float.js";
   document.body.appendChild(script);
 }
 
 function openCompanion() {
   window.open(
     "/companion",
-    "nykst-companion",
+    "Napier-companion",
     "width=440,height=720,left=120,top=80,menubar=no,toolbar=no,location=no",
   );
 }
@@ -46,7 +46,7 @@ export function FloatingInstall() {
 
   return (
     <section
-      id="floating-nykst"
+      id="floating-Napier"
       className="border-primary/25 bg-primary/5 rounded-2xl border px-5 py-5 sm:px-6"
     >
       <div className="flex items-start gap-3">
@@ -55,10 +55,10 @@ export function FloatingInstall() {
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold tracking-tight">
-            Floating Nykst — one click, any website
+            Floating Napier — one click, any website
           </h2>
           <p className="text-muted-foreground mt-1 text-[12px] leading-relaxed">
-            A small bubble that drags anywhere. Click it and the full Nykst board opens in a panel —
+            A small bubble that drags anywhere. Click it and the full Napier board opens in a panel —
             evidence, impact, the graph and your team, without leaving the page you are on.
           </p>
         </div>
@@ -86,7 +86,7 @@ export function FloatingInstall() {
       </div>
       {tried && (
         <p className="text-primary mt-2 text-[11px]">
-          Look for the Nykst bubble in the corner. Drag it, click it, and close it with ×.
+          Look for the Napier bubble in the corner. Drag it, click it, and close it with ×.
         </p>
       )}
 
@@ -101,7 +101,7 @@ export function FloatingInstall() {
           <p className="mb-1.5 text-[10px] font-semibold tracking-wide uppercase">
             Or drag this onto your bookmarks bar
           </p>
-          <CopyLine text={BOOKMARKLET} label="Add Nykst to this page (bookmarklet)" />
+          <CopyLine text={BOOKMARKLET} label="Add Napier to this page (bookmarklet)" />
         </div>
       </div>
 
@@ -110,7 +110,7 @@ export function FloatingInstall() {
         <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
           Terminal agents have no UI plugin API, so a bubble cannot live inside them. Two things
           work everywhere: the standalone window button above sits beside the agent, and the token
-          below connects the agent to Nykst's 11 tools so it can ask what a change will break.
+          below connects the agent to Napier's 11 tools so it can ask what a change will break.
           Cursor and VS Code also support a one-click MCP install from the dashboard.
         </p>
         <a

@@ -23,7 +23,7 @@ import type { StoredKey } from "@/lib/byok.server";
  *
  * Either input works. Supplying `files` scans exactly what you send — useful
  * when you have an uncommitted change and want it checked before you commit.
- * Supplying only `repositoryFullName` makes Nykst fetch the repository's own
+ * Supplying only `repositoryFullName` makes Napier fetch the repository's own
  * source itself and walk it, so it finds bugs in itself without being handed
  * anything.
  *
@@ -41,7 +41,7 @@ import type { StoredKey } from "@/lib/byok.server";
  * one and no key comes back as `llm-needed` with a reason — the run still reports
  * everything it found instead of blocking.
  *
- * `apply` writes the fixed files through the same GitHub path every other Nykst
+ * `apply` writes the fixed files through the same GitHub path every other Napier
  * write uses, so a healed file becomes a reviewable branch and pull request
  * rather than a silent mutation of someone's repository.
  */
@@ -183,7 +183,7 @@ export const Route = createFileRoute("/api/self/heal")({
               return Response.json(
                 {
                   error:
-                    "Nothing to read: send files: [{ path, source }] to scan specific source, or repositoryFullName to have Nykst walk the repository itself.",
+                    "Nothing to read: send files: [{ path, source }] to scan specific source, or repositoryFullName to have Napier walk the repository itself.",
                 },
                 { status: 400 },
               );
@@ -201,8 +201,8 @@ export const Route = createFileRoute("/api/self/heal")({
                   success: false,
                   error: walkError,
                   howToEnable: [
-                    "Connect GitHub in Nykst so a self-heal has a repository to read.",
-                    "Then re-run with only repositoryFullName — Nykst fetches the source itself.",
+                    "Connect GitHub in Napier so a self-heal has a repository to read.",
+                    "Then re-run with only repositoryFullName — Napier fetches the source itself.",
                   ],
                 },
                 { status: 200, headers: { "cache-control": "no-store" } },
@@ -337,7 +337,7 @@ export const Route = createFileRoute("/api/self/heal")({
                   repositoryFullName,
                   path,
                   content: first.fixedCode,
-                  message: `fix: Nykst self-heal: ${first.patternName}`,
+                  message: `fix: Napier self-heal: ${first.patternName}`,
                   base: typeof body["base"] === "string" ? body["base"] : "",
                   branch: typeof body["branch"] === "string" ? body["branch"] : "",
                   createPullRequest,

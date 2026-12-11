@@ -249,7 +249,7 @@ function routingHeaders(baseUrl: string, protocol: ProviderProtocol): Record<str
   if (protocol === "openai" && baseUrl.includes("openrouter.ai"))
     return {
       "HTTP-Referer": "https://nykst-software-intellegence.shuzalniraula.workers.dev",
-      "X-OpenRouter-Title": "Nykst",
+      "X-OpenRouter-Title": "Napier",
     };
   return {};
 }
@@ -287,7 +287,7 @@ export async function testProviderKey(
   const definition = definitionFor(provider);
   if (definition.local)
     throw new AiKeyError(
-      "Local endpoints are tested from your browser, not from Nykst's servers.",
+      "Local endpoints are tested from your browser, not from Napier's servers.",
       400,
     );
 

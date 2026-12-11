@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { RepoAnalysis, RepoHistory } from "@/lib/analysis/types";
 
 /**
- * Pre-commit guard: run Nykst's blast_radius on a real change, before the commit.
+ * Pre-commit guard: run Napier's blast_radius on a real change, before the commit.
  *
  * The rule this route exists to enforce is one line long — a guard that cannot
  * say "block" is not a guard. The version before this one took file paths and
@@ -20,7 +20,7 @@ import type { RepoAnalysis, RepoHistory } from "@/lib/analysis/types";
  *   { changes: [{ path, before, after }] }        → real verdicts
  *
  * `before` and `after` are the current and proposed file contents, which is the
- * same shape every other Nykst caller sends. When either is missing the file is
+ * same shape every other Napier caller sends. When either is missing the file is
  * reported as `unverifiable` with the reason, and it is never counted as passed.
  * When no analysis is stored the route says so rather than approving blind.
  */
@@ -70,7 +70,7 @@ function readChanges(body: Record<string, unknown>): {
       unverifiable.push({
         path: item.trim(),
         reason:
-          "Only a file path was sent. A guard needs the contents to check: send changes: [{ path, before, after }] so Nykst can diff what is about to change.",
+          "Only a file path was sent. A guard needs the contents to check: send changes: [{ path, before, after }] so Napier can diff what is about to change.",
       });
     }
   }
@@ -87,7 +87,7 @@ type IngestRow = {
  * The analysis to check against, plus the other ingested repositories so
  * cross-repo importers are part of the verdict.
  *
- * A git hook has no Nykst session, so this cannot resolve "your" analysis the
+ * A git hook has no Napier session, so this cannot resolve "your" analysis the
  * way a signed-in request does. It therefore checks the repository named in the
  * request — `git remote get-url origin` is a normal thing for a hook to know —
  * and refuses to guess when it is not given one. Falling back to whatever
@@ -191,10 +191,10 @@ export const Route = createFileRoute("/api/precommit/guard")({
                 checkedFiles: 0,
                 unverifiable,
                 reason:
-                  "No file contents were sent, so Nykst did not check anything. This is not a pass. Send changes: [{ path, before, after }] with the contents of each file you are about to commit.",
+                  "No file contents were sent, so Napier did not check anything. This is not a pass. Send changes: [{ path, before, after }] with the contents of each file you are about to commit.",
                 howToEnable: [
                   "Send the current contents as `before` and your edit as `after` for each changed file.",
-                  "Nykst diffs the real change against the stored import graph and returns clear, warn or block.",
+                  "Napier diffs the real change against the stored import graph and returns clear, warn or block.",
                 ],
               },
               { status: 400 },
@@ -210,10 +210,10 @@ export const Route = createFileRoute("/api/precommit/guard")({
                 checkedFiles: 0,
                 unverifiable,
                 reason: repository
-                  ? `No analysis is stored for ${repository}, so Nykst has no import graph to check this change against. Analyze that repository first — until then this guard cannot say anything about your change.`
-                  : "No repository analysis is stored, or more than one repository has been analyzed and this request did not say which one. Either way Nykst has no single map to check against, so it is not approving your change.",
+                  ? `No analysis is stored for ${repository}, so Napier has no import graph to check this change against. Analyze that repository first — until then this guard cannot say anything about your change.`
+                  : "No repository analysis is stored, or more than one repository has been analyzed and this request did not say which one. Either way Napier has no single map to check against, so it is not approving your change.",
                 howToEnable: [
-                  "Analyze the repository you are changing, so Nykst can build its compiler-backed map.",
+                  "Analyze the repository you are changing, so Napier can build its compiler-backed map.",
                   "Pass repository: \"owner/name\" in the request — a hook gets it from `git remote get-url origin`.",
                   "Then re-run the guard with the same contents.",
                 ],
@@ -256,7 +256,7 @@ export const Route = createFileRoute("/api/precommit/guard")({
                 verdict: "block",
                 repository: stored.repository,
                 blockedFile: blocked.path,
-                reason: blocked.report.reasons[0] ?? "Nykst blocked this change.",
+                reason: blocked.report.reasons[0] ?? "Napier blocked this change.",
                 reasons: blocked.report.reasons,
                 // The named importers are the evidence: a block that does not say
                 // who breaks is an assertion, not a finding.
@@ -294,8 +294,8 @@ export const Route = createFileRoute("/api/precommit/guard")({
               unverifiable,
               checkedFiles: results.length,
               message: warns
-                ? `Nykst checked ${results.length} file(s): ${warns} warned, none blocked. Read the warnings before committing.`
-                : `Nykst checked ${results.length} file(s) against the stored import graph: nothing broke.`,
+                ? `Napier checked ${results.length} file(s): ${warns} warned, none blocked. Read the warnings before committing.`
+                : `Napier checked ${results.length} file(s) against the stored import graph: nothing broke.`,
               // A partial check is a partial answer, and it has to read as one.
               ...(unverifiable.length
                 ? {

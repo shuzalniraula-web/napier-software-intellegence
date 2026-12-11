@@ -11,7 +11,7 @@ import type { SafetyTrend } from "@/lib/safety-trend.server";
 export const Route = createFileRoute("/safer")({
   head: () => ({
     meta: [
-      { title: "Getting safer — Nykst" },
+      { title: "Getting safer — Napier" },
       {
         name: "description",
         content:
@@ -168,7 +168,7 @@ function SaferPage() {
             </section>
 
             <p className="text-muted-foreground text-[11px] leading-relaxed">
-              Nykst does not run tests or deploy. It reads what CI reported and says only what the
+              Napier does not run tests or deploy. It reads what CI reported and says only what the
               stored events support.
             </p>
           </>

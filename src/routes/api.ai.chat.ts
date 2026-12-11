@@ -115,7 +115,7 @@ export const Route = createFileRoute("/api/ai/chat")({
           const message =
             error instanceof Error && error instanceof AiKeyError
               ? error.message
-              : "Nykst could not complete that request. Please try again.";
+              : "Napier could not complete that request. Please try again.";
           return Response.json({ error: message, needsKey: status === 401 }, { status });
         }
       },

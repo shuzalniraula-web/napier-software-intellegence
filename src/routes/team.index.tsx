@@ -513,7 +513,7 @@ function TeamWorkspacePage() {
             <div className="relative grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
               <div>
                 <p className="text-primary text-xs font-semibold tracking-normal uppercase">
-                  Nykst Team OS
+                  Napier Team OS
                 </p>
                 <h1 className="font-display text-gradient mt-2.5 text-[2.4rem] leading-[1.06] font-semibold tracking-[-0.02em] sm:text-[2.75rem] lg:text-[3.25rem]">
                   One company.
@@ -521,7 +521,7 @@ function TeamWorkspacePage() {
                   One living system.
                 </h1>
                 <p className="text-muted-foreground mt-4 max-w-xl text-[15px] leading-relaxed">
-                  Everyone connects their own work — repositories, services, decisions. Nykst folds
+                  Everyone connects their own work — repositories, services, decisions. Napier folds
                   it into one system map that understands the whole company, then adapts to the lens
                   of every role. This is the operating system for your team.
                 </p>
@@ -1012,7 +1012,7 @@ function TeamWorkspacePage() {
                             )}
                           {sharing && (
                             <p className="mt-2 text-xs text-muted-foreground">
-                              {shareProgress}. You can keep this page open while Nykst analyzes each
+                              {shareProgress}. You can keep this page open while Napier analyzes each
                               repository.
                             </p>
                           )}

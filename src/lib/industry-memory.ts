@@ -4,7 +4,7 @@
  *
  * This module turns a workspace's own consequence lessons into anonymised
  * buckets — a language role, a well-known domain word, and the lesson kind —
- * and aggregates them across all Nykst workspaces. What leaves a company is
+ * and aggregates them across all Napier workspaces. What leaves a company is
  * never its repository, its paths, its dates or its evidence: only counts
  * inside buckets coarse enough that no single contributor can be identified,
  * and never published at all until enough distinct companies contribute.
@@ -203,7 +203,7 @@ export function industryPrior(aggregate: BucketAggregate): IndustryPrior | null 
       breakRate === null
         ? `Across ${aggregate.contributors.length} companies, ${aggregate.reviews} changes like this have been reviewed.`
         : `Across ${aggregate.contributors.length} companies, ${Math.round(breakRate * 100)}% of changes like this broke something (${aggregate.resolved} observed outcomes).`,
-    detail: `This is an industry benchmark, not your own history: ${aggregate.reviews} reviewed changes in ${aggregate.bucket.role} code${aggregate.bucket.domain === "other" ? "" : ` touching ${aggregate.bucket.domain}`}, kind "${aggregate.bucket.kind}". Nykst's guard caught ${Math.round((catchRate ?? 0) * 100)}% of the ones that broke.`,
+    detail: `This is an industry benchmark, not your own history: ${aggregate.reviews} reviewed changes in ${aggregate.bucket.role} code${aggregate.bucket.domain === "other" ? "" : ` touching ${aggregate.bucket.domain}`}, kind "${aggregate.bucket.kind}". Napier's guard caught ${Math.round((catchRate ?? 0) * 100)}% of the ones that broke.`,
   };
 }
 

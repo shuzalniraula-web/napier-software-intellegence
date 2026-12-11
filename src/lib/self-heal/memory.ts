@@ -3,11 +3,11 @@
  *
  * "Fix it again without asking anyone" only means something if the fix is
  * remembered. This module stores a verified fix against its pattern id in
- * consequence memory, so the next time Nykst meets the same anti-pattern in the
+ * consequence memory, so the next time Napier meets the same anti-pattern in the
  * same file it reuses a fix it already validated instead of calling a model —
  * and says so, rather than presenting a model's guess as the second copy.
  *
- * Storage is the row Nykst already writes for a self-heal: a ConsequenceLesson
+ * Storage is the row Napier already writes for a self-heal: a ConsequenceLesson
  * whose path is `self-healing/<patternId>`. Requiring a new table for one JSON
  * field would have meant a migration before the feature could exist at all, so
  * the payload travels in the lesson's own text column and every reader parses

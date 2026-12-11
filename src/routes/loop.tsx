@@ -11,7 +11,7 @@ import type { LoopStatus } from "@/lib/loop-status.server";
 export const Route = createFileRoute("/loop")({
   head: () => ({
     meta: [
-      { title: "The loop — Nykst" },
+      { title: "The loop — Napier" },
       {
         name: "description",
         content:
@@ -55,7 +55,7 @@ function LoopPage() {
             The nervous system
           </p>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-            Does Nykst learn from what really happens?
+            Does Napier learn from what really happens?
           </h1>
           <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
             Four steps make it work. Each one below is a real event, counted — not a plan.
@@ -72,7 +72,7 @@ function LoopPage() {
           <section className="border-border bg-card/60 rounded-2xl border p-8 text-center">
             <h2 className="text-lg font-semibold">Nothing to read yet</h2>
             <p className="text-muted-foreground mx-auto mt-2 max-w-md text-sm leading-relaxed">
-              Connect a repository, gate one change, and let CI tell Nykst what happened. Then this
+              Connect a repository, gate one change, and let CI tell Napier what happened. Then this
               page fills itself in — no setup.
             </p>
             <Link

@@ -54,7 +54,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/gmail")(
           }
           return Response.json({
             messages: evidence.slice(0, 40),
-            note: "Read-only Gmail metadata from connected members. Content is not stored by Nykst.",
+            note: "Read-only Gmail metadata from connected members. Content is not stored by Napier.",
           });
         } catch (error) {
           return apiError(error);

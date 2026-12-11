@@ -106,7 +106,7 @@ export function TokenPanel({ onCreated, token }: Props) {
       {token ? (
         <div className="border-l-2 border-amber-500/40 bg-amber-500/[0.04] py-2 pl-4">
           <p className="text-xs font-semibold text-amber-300">
-            Your new token. Copy it now: Nykst can't show it again.
+            Your new token. Copy it now: Napier can't show it again.
           </p>
           <div className="mt-2 flex items-center justify-between gap-2 bg-white/[0.03] px-3 py-2">
             <code className="min-w-0 truncate font-mono text-[12px]">{token}</code>

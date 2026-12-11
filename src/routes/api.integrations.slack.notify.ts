@@ -26,7 +26,7 @@ export const Route = createFileRoute("/api/integrations/slack/notify")({
           if (!paths.length)
             return json({ error: `No analyzed file matches "${query}".` }, { status: 404 });
           const text = [
-            `*Nykst impact report*`,
+            `*Napier impact report*`,
             ...impactLines(snapshot, paths),
             analysisFooter(snapshot),
           ].join("\n");

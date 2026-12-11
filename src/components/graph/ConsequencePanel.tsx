@@ -57,12 +57,12 @@ export function ConsequencePanel({ lesson, industry, className }: Props) {
             <p className="text-xs text-foreground">{industry.headline}</p>
             <p className="text-xs leading-relaxed text-muted-foreground">
               {industry.detail} An anonymised industry benchmark — your own history will take over as
-              soon as Nykst observes your first outcomes here.
+              soon as Napier observes your first outcomes here.
             </p>
           </div>
         ) : (
           <p className="text-xs text-muted-foreground">
-            No consequence history for this path yet. Nykst will start neutral and learn from the
+            No consequence history for this path yet. Napier will start neutral and learn from the
             first real CI outcome.
           </p>
         )}

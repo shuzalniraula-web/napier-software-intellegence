@@ -11,7 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * Errors Nykst actually recorded about its own system.
+ * Errors Napier actually recorded about its own system.
  *
  * Unfixed errors are red and say so. Fixed ones show how they were fixed.
  * Every path is a link to the real file at the repository/branch recorded with
@@ -83,7 +83,7 @@ export function SelfErrors() {
         </button>
       </div>
       <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
-        Row-level outcomes from Nykst's own ledger. A red row has no remembered fix. Click any file
+        Row-level outcomes from Napier's own ledger. A red row has no remembered fix. Click any file
         to open the exact code that caused it.
       </p>
 
@@ -191,7 +191,7 @@ export function SelfErrors() {
             </ul>
           ) : (
             <p className="text-muted-foreground mt-3 text-[11px]">
-              No errors have been recorded in Nykst's own ledger yet.
+              No errors have been recorded in Napier's own ledger yet.
             </p>
           )}
         </>

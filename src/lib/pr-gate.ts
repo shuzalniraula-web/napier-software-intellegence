@@ -24,7 +24,7 @@ import { indexAnalysis } from "@/lib/analysis/impact";
 import type { RepoAnalysis, RepoHistory } from "@/lib/analysis/types";
 
 /**
- * The pull-request gate: when GitHub tells Nykst a PR opened or updated, the
+ * The pull-request gate: when GitHub tells Napier a PR opened or updated, the
  * blast-radius check runs on the real diff and the verdict is posted back as
  * a check run — which branch protection can require. This is enforcement
  * inside the merge path itself, with zero repository configuration.
@@ -130,7 +130,7 @@ async function latestAnalysis(repositoryFullName: string) {
   if (error) throw new Error(`Could not load the analysis of ${repositoryFullName}: ${error.message}`);
   const row = (data ?? null) as AnalysisRow | null;
   if (!row?.payload?.analysis?.files)
-    throw new Error(`Nykst has no analysis of ${repositoryFullName} yet.`);
+    throw new Error(`Napier has no analysis of ${repositoryFullName} yet.`);
   return row;
 }
 
@@ -380,7 +380,7 @@ async function importsOfChanges(changes: BlastChange[]) {
 
 /**
  * The value, delivered where the person already is: in the pull request itself.
- * A reviewer never has to open Nykst to learn what this change will break —
+ * A reviewer never has to open Napier to learn what this change will break —
  * the evidence is a comment on the diff they are already reading. One comment
  * per pull request is updated in place, so it never becomes noise.
  */
@@ -508,7 +508,7 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
   });
 
   // The verdict also lands on the pull request itself, where the reviewer
-  // already is, so nobody has to come to Nykst to get the value.
+  // already is, so nobody has to come to Napier to get the value.
   try {
     await postPullRequestComment(
       token.token,
@@ -600,7 +600,7 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
     await posting({
       conclusion: "neutral",
       title: "type check running…",
-      summary: "Nykst is diffing this change against the import graph and the TypeScript checker.",
+      summary: "Napier is diffing this change against the import graph and the TypeScript checker.",
       annotations: [],
     });
     const deep = await deepTypeCheck({

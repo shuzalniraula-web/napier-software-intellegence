@@ -47,7 +47,7 @@ export function deterministicAnswer(
     return {
       headline: `${meta.label}: no stored evidence yet`,
       answer:
-        `Nykst has no stored analysis for this area yet, so it cannot give a ` +
+        `Napier has no stored analysis for this area yet, so it cannot give a ` +
         `grounded answer. Sync the repository so the map, history and consequences ` +
         `are captured, then ask again.`,
       backing: [],
@@ -102,7 +102,7 @@ export function deterministicAnswer(
         `Breaking a caller named in the import graph would surface as a compile error — ` +
         `the exact source is ${
           files.some((f) => f.strength === "exact") ? "available" : "not stored"
-        }, so Nykst does not claim runtime proof.`;
+        }, so Napier does not claim runtime proof.`;
       for (const f of files) backing.push(`Impact surface: ${f.path ?? f.label}`);
       for (const c of commits) backing.push(`Recent change: ${c.label}`);
       if (!files.some((f) => f.strength === "exact"))
@@ -129,7 +129,7 @@ export function deterministicAnswer(
     case "memory": {
       answer =
         `${bundle.exactSourceCount} exact source(s) and ${bundle.verifiedFileCount} verified path(s) ` +
-        `carry what Nykst proved for this area. ${commits.length} commit(s) and ${
+        `carry what Napier proved for this area. ${commits.length} commit(s) and ${
           pulls.length
         } pull request(s) are on record. ` +
         `Consequence memory — the outcome half — is stored separately and is consulted when a real outcome exists.`;

@@ -18,7 +18,7 @@ import JSZip from "jszip";
  * POST /api/team/workspaces/$workspaceId/upload
  *
  * Accepts a .zip file uploaded by a workspace member, extracts the contents,
- * runs Nykst's analysis engine over them, and links the resulting ingestion
+ * runs Napier's analysis engine over them, and links the resulting ingestion
  * to the workspace — the same pipeline GitHub repositories use, so the
  * graph, issues, Co Work and guard all work on uploaded code too.
  *

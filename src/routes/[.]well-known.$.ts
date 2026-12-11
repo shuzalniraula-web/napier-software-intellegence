@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// MCP clients that get a 401 probe /.well-known/oauth-* to look for OAuth sign-in. Nykst uses
+// MCP clients that get a 401 probe /.well-known/oauth-* to look for OAuth sign-in. Napier uses
 // access tokens instead, so answer with JSON, not the site's HTML 404 page, which clients
 // report as a confusing parse error.
 const notSupported = () =>
@@ -8,7 +8,7 @@ const notSupported = () =>
     {
       error: "oauth_not_supported",
       error_description:
-        "Nykst uses access tokens, not OAuth. Send 'Authorization: Bearer nyk_…'. Create a token at /mcp.",
+        "Napier uses access tokens, not OAuth. Send 'Authorization: Bearer nyk_…'. Create a token at /mcp.",
     },
     { status: 404 },
   );

@@ -70,7 +70,7 @@ export function VirtualCodeLab({
   const [deployResult, setDeployResult] = useState<string | null>(null);
   const [deployError, setDeployError] = useState<string | null>(null);
 
-  // What Nykst reads BEFORE a line is written: the current file, the commits
+  // What Napier reads BEFORE a line is written: the current file, the commits
   // and pull requests that made it, what imports it and what it imports, and
   // the lessons recorded on that path. All from stored analysis + GitHub.
   const [preflight, setPreflight] = useState<{
@@ -375,7 +375,7 @@ export function VirtualCodeLab({
       void reviewDraft(generated);
     } catch {
       setGenerationError(
-        "Nykst could not reach the connected provider. The local draft is shown below.",
+        "Napier could not reach the connected provider. The local draft is shown below.",
       );
       setCode(localFallback);
       streamCode(localFallback);
@@ -451,9 +451,9 @@ export function VirtualCodeLab({
           after: code,
           baseSha: preview.baseSha,
           branch: `nykst/change-${Date.now()}`,
-          title: `Nykst: ${prompt.trim().slice(0, 80)}`,
-          commitMessage: `Nykst virtual coding: ${prompt.trim().slice(0, 80)}`,
-          description: `Five-pillar pre-change review passed (${review.score}/100 safety score, ${review.verdict} verdict). Affected parts: ${review.affected.join(", ")}. Nykst did not run tests; repository CI is authoritative.`,
+          title: `Napier: ${prompt.trim().slice(0, 80)}`,
+          commitMessage: `Napier virtual coding: ${prompt.trim().slice(0, 80)}`,
+          description: `Five-pillar pre-change review passed (${review.score}/100 safety score, ${review.verdict} verdict). Affected parts: ${review.affected.join(", ")}. Napier did not run tests; repository CI is authoritative.`,
         }),
       });
       const created = (await prRes.json()) as {
@@ -542,7 +542,7 @@ export function VirtualCodeLab({
       {/* prompt overlay */}
       {showPrompt && (
         <div className="border-border bg-surface/80 border-b px-4 py-4">
-          {/* What Nykst reads before writing a single line. Shown first so the
+          {/* What Napier reads before writing a single line. Shown first so the
               person can see the previous code, what made it and what it touches. */}
           <div className="border-border bg-background/40 mb-4 rounded-xl border p-3">
             <p className="flex items-center gap-1.5 text-[11px] font-semibold">
@@ -569,7 +569,7 @@ export function VirtualCodeLab({
                   </details>
                 ) : (
                   <p className="text-muted-foreground">
-                    No source was returned for this file — Nykst will not assume its contents.
+                    No source was returned for this file — Napier will not assume its contents.
                   </p>
                 )}
                 <div>
@@ -642,7 +642,7 @@ export function VirtualCodeLab({
           />
           <div className="mt-2.5 flex items-center justify-between">
             <p className="text-muted-foreground text-[10px] leading-relaxed">
-              Before writing a line, Nykst reads the code that made this part what it is —
+              Before writing a line, Napier reads the code that made this part what it is —
               the earlier file, the pull request and commit behind it, what imports it and what
               it reaches, and the lessons recorded on that path. The edit is written from all
               of that, then reviewed.
@@ -1125,7 +1125,7 @@ export function VirtualCodeLab({
 
               <section>
                 <h3 className="text-muted-foreground mb-2 text-[10px] tracking-normal">
-                  What Nykst read before writing this code
+                  What Napier read before writing this code
                 </h3>
                 <ul className="space-y-1.5">
                   {review.checks.map((item) => (

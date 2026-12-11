@@ -160,7 +160,7 @@ function ReportPage() {
   const copy = async () => {
     if (!report) return;
     const text = [
-      "Nykst — how it is doing for your company",
+      "Napier — how it is doing for your company",
       report.headline,
       `Generated ${new Date(report.generatedAt).toLocaleString()}`,
       `Workspaces: ${report.workspaces.length} · repositories: ${report.repositories}`,
@@ -186,9 +186,9 @@ function ReportPage() {
       <div className="mx-auto max-w-3xl space-y-5">
         <div className="flex flex-wrap items-center gap-3">
           <div>
-            <p className="text-primary font-mono text-[10px] tracking-normal">Nykst</p>
+            <p className="text-primary font-mono text-[10px] tracking-normal">Napier</p>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-              Is Nykst working for your company?
+              Is Napier working for your company?
             </h1>
           </div>
           <div className="ml-auto flex gap-2">
@@ -250,7 +250,7 @@ function ReportPage() {
             {report.evaluation?.operations && (
               <section className="border-border bg-card/60 rounded-2xl border p-5">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <h2 className="text-sm font-semibold">Is Nykst working?</h2>
+                  <h2 className="text-sm font-semibold">Is Napier working?</h2>
                   <p className="text-muted-foreground text-[10px]">Last 30 days</p>
                 </div>
                 <p className="text-foreground/90 mt-2 text-[13px] leading-relaxed">
@@ -269,7 +269,7 @@ function ReportPage() {
                     </p>
                     <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-foreground/80">
                       {report.evaluation.operations.consulted.coverage === "measured"
-                        ? `${report.evaluation.operations.consulted.consulted} of ${report.evaluation.operations.consulted.pushes} real changes were checked with Nykst first.`
+                        ? `${report.evaluation.operations.consulted.consulted} of ${report.evaluation.operations.consulted.pushes} real changes were checked with Napier first.`
                         : "No changes have landed yet. Connect GitHub and this number appears."}
                     </p>
                   </div>
@@ -301,7 +301,7 @@ function ReportPage() {
                     </p>
                     <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-foreground/80">
                       {report.evaluation.operations.memory.coverage === "measured"
-                        ? `Paths Nykst learned from broke ${report.evaluation.operations.memory.withMemory.breakRate}% of the time. Ones it never learned broke ${report.evaluation.operations.memory.withoutMemory.breakRate}%.`
+                        ? `Paths Napier learned from broke ${report.evaluation.operations.memory.withMemory.breakRate}% of the time. Ones it never learned broke ${report.evaluation.operations.memory.withoutMemory.breakRate}%.`
                         : "Not enough history on both sides to compare yet."}
                     </p>
                   </div>
@@ -419,7 +419,7 @@ function ReportPage() {
                   )}
                 </div>
                 <p className="text-muted-foreground mt-2 text-[10px]">
-                  Allocation only — Nykst does not charge or collect payments.
+                  Allocation only — Napier does not charge or collect payments.
                 </p>
               </section>
             )}

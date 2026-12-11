@@ -126,7 +126,7 @@ export function BeforeYouAct({
                 The graph is ready to reason about the action.
               </h3>
               <p className="text-muted-foreground mt-2 max-w-md text-sm leading-relaxed">
-                Describe what you want to change. Nykst will assemble structure, history, coupling,
+                Describe what you want to change. Napier will assemble structure, history, coupling,
                 origin, and evidence before any implementation is discussed.
               </p>
             </div>
@@ -289,7 +289,7 @@ function EnvelopeBody({
         <EnvelopeSection
           icon={Link2}
           title="What this connects to"
-          subtitle="The structural neighborhood Nykst sees before you edit"
+          subtitle="The structural neighborhood Napier sees before you edit"
         >
           <div className="flex flex-wrap gap-2">
             {envelope.connected.length ? (
@@ -398,7 +398,7 @@ function EnvelopeBody({
           <div>
             <p className="text-sm font-semibold">Ask for a consequence reading</p>
             <p className="text-muted-foreground mt-1 text-xs">
-              Nykst will reason over this envelope. It will not generate code.
+              Napier will reason over this envelope. It will not generate code.
             </p>
           </div>
           <button
@@ -406,7 +406,7 @@ function EnvelopeBody({
             disabled={aiLoading}
             className="bg-primary text-primary-foreground disabled:opacity-60 rounded-lg px-4 py-2 text-xs font-semibold"
           >
-            {aiLoading ? "Reading context…" : "Ask Nykst"}
+            {aiLoading ? "Reading context…" : "Ask Napier"}
           </button>
         </div>
         {aiAnswer && (

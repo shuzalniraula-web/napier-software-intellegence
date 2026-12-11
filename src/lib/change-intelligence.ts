@@ -476,11 +476,11 @@ export function reviewChange(input: ChangeInput): ChangeReview {
       commands: validationCommands,
       executed: false as const,
       note: validationCommands.length
-        ? "Derived from the repository's validation profile. Nykst does not execute tests; repository CI is authoritative."
+        ? "Derived from the repository's validation profile. Napier does not execute tests; repository CI is authoritative."
         : "No validation command is configured in the saved repository profile.",
     },
     limits: [
-      "Evidence-based prediction from the graph snapshot and static checks only — Nykst did not compile, test, or deploy this code.",
+      "Evidence-based prediction from the graph snapshot and static checks only — Napier did not compile, test, or deploy this code.",
       "Repository CI is authoritative: run its tests before merging the produced pull request.",
       ...(analysis?.limitations ?? []).slice(0, 2),
     ],

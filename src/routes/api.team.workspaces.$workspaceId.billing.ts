@@ -32,7 +32,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/billing"
                   ? valueRatio(allocation.subtotal, evaluation.creditsSaved, evaluation.risksCaught)
                   : null,
             },
-            note: "Allocation only — Nykst does not charge or collect payments.",
+            note: "Allocation only — Napier does not charge or collect payments.",
           });
         } catch (error) {
           return apiError(error);

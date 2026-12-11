@@ -53,7 +53,7 @@ export function evidenceBlock(evidence: AnswerEvidence[]) {
 }
 
 export function answerPrompt(question: string, evidence: AnswerEvidence[]) {
-  return `You are answering a question about a company's software from evidence collected by Nykst.
+  return `You are answering a question about a company's software from evidence collected by Napier.
 
 QUESTION: ${question.slice(0, 400)}
 

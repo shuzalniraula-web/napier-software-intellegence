@@ -25,7 +25,7 @@ import { isProtected, DEFAULT_POLICY, type WorkspacePolicy } from "@/lib/workspa
  */
 
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
-const SERVER_INFO = { name: "nykst", title: "Nykst software graph", version: "0.1.0" };
+const SERVER_INFO = { name: "nykst", title: "Napier software graph", version: "0.1.0" };
 const TOKEN_PREFIX = "nyk_";
 
 const insertSignal = (row: Record<string, unknown>) =>
@@ -115,13 +115,13 @@ export async function loadSnapshot(userId: string, repository?: string): Promise
   if (!data)
     throw new Error(
       repository
-        ? `No analysis found for ${repository}. Connect it in Nykst first.`
-        : "No repository has been analyzed yet. Connect one in Nykst first.",
+        ? `No analysis found for ${repository}. Connect it in Napier first.`
+        : "No repository has been analyzed yet. Connect one in Napier first.",
     );
   const payload = (data.payload ?? {}) as { analysis?: RepoAnalysis; history?: RepoHistory };
   if (!payload.analysis?.files)
     throw new Error(
-      `${data.repository_full_name} was ingested before code analysis existed. Press "Re-analyze" in Nykst.`,
+      `${data.repository_full_name} was ingested before code analysis existed. Press "Re-analyze" in Napier.`,
     );
   return {
     repository_full_name: data.repository_full_name,
@@ -152,7 +152,7 @@ const ARTIFACT_TOOL = {
   name: "nykst_latest_artifact",
   title: "Latest guarded artifact",
   description:
-    "Returns the most recent reviewed or review-required artifacts from this user's Nykst workspace — up to five, newest first — each with its guard verdict, score, owner and the CI-authoritative limit. Use them before acting on a change so the agent works from the same evidence as the team.",
+    "Returns the most recent reviewed or review-required artifacts from this user's Napier workspace — up to five, newest first — each with its guard verdict, score, owner and the CI-authoritative limit. Use them before acting on a change so the agent works from the same evidence as the team.",
   inputSchema: {
     type: "object",
     properties: { workspaceId: { type: "string" } },
@@ -170,7 +170,7 @@ async function latestArtifact(userId: string, workspaceId?: string) {
   if (members.error) throw new Error(`Could not load your workspaces: ${members.error.message}`);
   const ids = (members.data ?? []).map((row) => String(row.workspace_id));
   const target = workspaceId ? ids.find((id) => id === workspaceId) : ids[0];
-  if (!target) throw new Error("No Nykst workspace is available to this token.");
+  if (!target) throw new Error("No Napier workspace is available to this token.");
 
   const { data, error } = await supabaseAdmin
     .from("team_workspace_code_drafts")
@@ -183,7 +183,7 @@ async function latestArtifact(userId: string, workspaceId?: string) {
     .limit(5);
   if (error) throw new Error(`Could not load artifacts: ${error.message}`);
   const artifacts = (data ?? []).map((draft) => {
-    const match = /Nykst guard: (\w+) · score (\d+)/.exec(draft.review_note ?? "");
+    const match = /Napier guard: (\w+) · score (\d+)/.exec(draft.review_note ?? "");
     return {
       id: draft.id,
       repository: draft.repository_full_name,
@@ -201,7 +201,7 @@ async function latestArtifact(userId: string, workspaceId?: string) {
     workspaceId: target,
     artifacts,
     guarded: artifacts.length > 0,
-    limits: ["CI is authoritative. Nykst did not run tests or deploy this change."],
+    limits: ["CI is authoritative. Napier did not run tests or deploy this change."],
   };
 }
 
@@ -209,7 +209,7 @@ const CONSEQUENCE_TOOL = {
   name: "nykst_consequence",
   title: "Company consequence memory",
   description:
-    "Returns what actually happened before on a file or directory, and what Nykst learned from it: break rate, whether the guard was right, the trusted owner of the lesson, and the guard adjustment it implies. Call this before editing any path, and quote the lesson back to the user. This is shared company memory across every agent and human, not a guess from the current source.",
+    "Returns what actually happened before on a file or directory, and what Napier learned from it: break rate, whether the guard was right, the trusted owner of the lesson, and the guard adjustment it implies. Call this before editing any path, and quote the lesson back to the user. This is shared company memory across every agent and human, not a guess from the current source.",
   inputSchema: {
     type: "object",
     properties: {
@@ -334,12 +334,12 @@ async function consequenceMemory(
           samples: forecast.industry.samples,
           outcomes: forecast.industry.outcomes,
           companies: forecast.industry.companies,
-          note: "An anonymised industry benchmark across Nykst companies — your own history always takes precedence when it exists.",
+          note: "An anonymised industry benchmark across Napier companies — your own history always takes precedence when it exists.",
         }
       : null,
     limits: [
-      "Nykst learned this from observed reviews and observed CI/deploy outcomes only.",
-      "CI is authoritative. Nykst did not run tests or deploy this change.",
+      "Napier learned this from observed reviews and observed CI/deploy outcomes only.",
+      "CI is authoritative. Napier did not run tests or deploy this change.",
     ],
   };
 }
@@ -524,7 +524,7 @@ async function blastRadius(identity: TeamIdentity, args: Record<string, unknown>
       "Deterministic over the stored analysis and exact contents — no tests were run, nothing was deployed.",
       "A clear verdict means no dependent imports or calls a removed or re-shaped export; it does not prove behaviour is unchanged.",
       ...(report.needsReanalysis
-        ? ["This repository's analysis predates named-import capture: some breaks are module-level. Press Re-analyze in Nykst for exact import bindings."]
+        ? ["This repository's analysis predates named-import capture: some breaks are module-level. Press Re-analyze in Napier for exact import bindings."]
         : []),
     ],
   };
@@ -533,9 +533,9 @@ async function blastRadius(identity: TeamIdentity, args: Record<string, unknown>
 const WRITE_TOOLS = [
   {
     name: "nykst_share_finding",
-    title: "Share a finding with Nykst",
+    title: "Share a finding with Napier",
     description:
-      "Record a finding from your coding agent into Nykst company memory. It becomes available to Co Work agents and the workspace Signals feed immediately. Use it when you discover a risk, decision, incident or reason behind code.",
+      "Record a finding from your coding agent into Napier company memory. It becomes available to Co Work agents and the workspace Signals feed immediately. Use it when you discover a risk, decision, incident or reason behind code.",
     inputSchema: {
       type: "object",
       properties: {
@@ -553,7 +553,7 @@ const WRITE_TOOLS = [
     name: "nykst_propose_change",
     title: "Propose a guarded change in Virtual Coding",
     description:
-      "Send code you wrote to Nykst as a reviewed draft. Nykst runs its safety guard on the exact file, records the verdict, and makes the proposal visible to Co Work. Pass the full before and after file contents; Nykst never claims it ran tests or deployed.",
+      "Send code you wrote to Napier as a reviewed draft. Napier runs its safety guard on the exact file, records the verdict, and makes the proposal visible to Co Work. Pass the full before and after file contents; Napier never claims it ran tests or deployed.",
     inputSchema: {
       type: "object",
       properties: {
@@ -580,7 +580,7 @@ async function resolveWorkspace(userId: string, workspaceId?: string) {
   if (members.error) throw new Error(`Could not load your workspaces: ${members.error.message}`);
   const ids = (members.data ?? []).map((row) => String(row.workspace_id));
   const target = workspaceId ? ids.find((id) => id === workspaceId) : ids[0];
-  if (!target) throw new Error("No Nykst workspace is available to this token.");
+  if (!target) throw new Error("No Napier workspace is available to this token.");
   return target;
 }
 
@@ -637,7 +637,7 @@ async function proposeChange(identity: TeamIdentity, args: Record<string, unknow
   const review = reviewChange({ code: after, node: root, snapshot: fullSnapshot, path });
   const diff = diffFileContent(before, after, path);
   const reviewStatus = review.verdict === "safe" ? "reviewed" : "changes_requested";
-  const reviewNote = `Nykst guard: ${review.verdict} · score ${review.score}. ${review.reasons.slice(0, 3).join(" ")}`.slice(0, 2000);
+  const reviewNote = `Napier guard: ${review.verdict} · score ${review.score}. ${review.reasons.slice(0, 3).join(" ")}`.slice(0, 2000);
 
   const { data, error } = await supabaseAdmin
     .from("team_workspace_code_drafts")
@@ -765,7 +765,7 @@ async function proposeChange(identity: TeamIdentity, args: Record<string, unknow
         }
       : null,
     limits: [
-      "CI is authoritative. Nykst did not run tests or deploy this change.",
+      "CI is authoritative. Napier did not run tests or deploy this change.",
       ...(blast?.verdict === "block"
         ? ["nykst_blast_radius says BLOCK: a dependent imports an export this change removes or re-shapes. Fix it before committing."]
         : []),
@@ -774,7 +774,7 @@ async function proposeChange(identity: TeamIdentity, args: Record<string, unknow
 }
 
 /**
- * Every Nykst call leaves a small artifact: a compact card in the agent's
+ * Every Napier call leaves a small artifact: a compact card in the agent's
  * response that opens the full evidence board in one click. The id is a
  * capability — unguessable, and the payload is stored in the same ledger the
  * company already trusts.
@@ -814,7 +814,7 @@ async function attachArtifact(name: string, args: Record<string, unknown>, resul
         id,
         title,
         url: `${origin}/artifact/${id}`,
-        note: "Click to open the full Nykst evidence board — impact, consequence, tests, outcomes and limits.",
+        note: "Click to open the full Napier evidence board — impact, consequence, tests, outcomes and limits.",
       },
     };
   } catch {
@@ -872,7 +872,7 @@ async function workspaceSnapshot(
 
 /**
  * One call, the whole starting position. An agent that opens a repository
- * should not have to discover Nykst tool by tool — this returns the map, the
+ * should not have to discover Napier tool by tool — this returns the map, the
  * company's lessons, the guard policy, the debt list and the one next step, in
  * the order a person would want to hear it.
  */
@@ -1008,7 +1008,7 @@ const ARTIFACT_TOOLS = new Set([
 
 /**
  * The first call an agent makes. One request returns the code map, the company's
- * lessons for this repository, the guard policy, and what Nykst cannot see — so
+ * lessons for this repository, the guard policy, and what Napier cannot see — so
  * an agent is working from the company's memory from its first message, without
  * hunting tool by tool.
  */
@@ -1016,7 +1016,7 @@ const BOOTSTRAP_TOOL = {
   name: "nykst_begin",
   title: "Start here",
   description:
-    "Call this once when you begin working in a repository, before anything else. Returns the full starting position in one call: what the code is (files, services, tables, cycles and what Nykst cannot see), what the company has already learned here (lessons with real break rates), the guard policy in force, changes still waiting for a CI outcome, and the next step. Then call nykst_blast_radius before any edit.",
+    "Call this once when you begin working in a repository, before anything else. Returns the full starting position in one call: what the code is (files, services, tables, cycles and what Napier cannot see), what the company has already learned here (lessons with real break rates), the guard policy in force, changes still waiting for a CI outcome, and the next step. Then call nykst_blast_radius before any edit.",
   inputSchema: {
     type: "object",
     properties: {
@@ -1065,15 +1065,15 @@ async function handleMessage(identity: TeamIdentity, message: RpcRequest) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
         instructions:
-          "Nykst holds a compiler-based map of the user's repository plus the company's shared consequence memory — what actually happened on these paths in past changes, and what was learned from it. " +
+          "Napier holds a compiler-based map of the user's repository plus the company's shared consequence memory — what actually happened on these paths in past changes, and what was learned from it. " +
           "HARD RULE: the moment you open this repository, call nykst_begin — one call returning your whole starting position: the code map, the company's lessons for this repository, the guard policy, and what is still unverified. Then, before you write or edit any file, call nykst_blast_radius with the exact before and after file contents of the change. It returns a deterministic verdict with the evidence — exports this change removes, the importing files that break, runtime dependents, entrypoints, tests and cross-repo consumers. " +
-          "If the verdict is block, STOP: do not write the file, do not commit, do not push. Tell the user \"Nykst blocked this edit\", name the file and line it flagged, and fix the change or update the importers first. " +
-          "The result also lists the exact tests that cover the changed files — run them, because Nykst does not run tests and CI stays authoritative. " +
+          "If the verdict is block, STOP: do not write the file, do not commit, do not push. Tell the user \"Napier blocked this edit\", name the file and line it flagged, and fix the change or update the importers first. " +
+          "The result also lists the exact tests that cover the changed files — run them, because Napier does not run tests and CI stays authoritative. " +
           "A warn verdict is evidence, not permission: say what you saw and continue deliberately. Never skip the check because a change looks small. " +
           "Also call get_impact with the files you plan to edit and check the listed dependents, entry points and tests, and find_usages for database tables, external services and environment variables. " +
           "Call nykst_consequence with the repository and path to learn what really happened there before (break rate, whether the guard was right, and the lesson your team already paid for) and tell the user if it changes your plan. " +
           "Call nykst_latest_artifact to see the team's latest guarded change and its verdict. " +
-          "After editing, call nykst_propose_change with the full before and after file contents so the work becomes a reviewed Nykst draft — this is what makes your proposal join the consequence loop — and nykst_share_finding for any risk or decision you discover so Co Work agents can use it.",
+          "After editing, call nykst_propose_change with the full before and after file contents so the work becomes a reviewed Napier draft — this is what makes your proposal join the consequence loop — and nykst_share_finding for any risk or decision you discover so Co Work agents can use it.",
       });
     }
     case "ping":
@@ -1114,7 +1114,7 @@ function describeTokenProblem(request: Request) {
   if (!token)
     return {
       missing: true,
-      message: `No Nykst access token was sent. Add the header "Authorization: Bearer nyk_…". Create a token at ${guide}`,
+      message: `No Napier access token was sent. Add the header "Authorization: Bearer nyk_…". Create a token at ${guide}`,
     };
   if (/YOUR_Nykst_TOKEN|<your-token>|TOKEN/i.test(token) && !token.startsWith(TOKEN_PREFIX))
     return {
@@ -1124,11 +1124,11 @@ function describeTokenProblem(request: Request) {
   if (!token.startsWith(TOKEN_PREFIX))
     return {
       missing: false,
-      message: `That is not a Nykst token (they start with nyk_). Create one at ${guide}`,
+      message: `That is not a Napier token (they start with nyk_). Create one at ${guide}`,
     };
   return {
     missing: false,
-    message: `This Nykst token was not recognized or has been revoked. Create a new one at ${guide}`,
+    message: `This Napier token was not recognized or has been revoked. Create a new one at ${guide}`,
   };
 }
 

@@ -15,7 +15,7 @@ function operationHeadline(operations: OperationsNumbers | null): string {
 
   const consulted =
     operations.consulted.coverage === "measured"
-      ? `agents checked ${operations.consulted.consulted} of ${operations.consulted.pushes} real changes with Nykst first`
+      ? `agents checked ${operations.consulted.consulted} of ${operations.consulted.pushes} real changes with Napier first`
       : "no changes have landed yet, so there is nothing to check";
 
   const guard =
@@ -25,7 +25,7 @@ function operationHeadline(operations: OperationsNumbers | null): string {
 
   const memory =
     operations.memory.coverage === "measured"
-      ? `paths Nykst learned from broke ${operations.memory.withMemory.breakRate}% of the time, against ${operations.memory.withoutMemory.breakRate}% for paths it never learned`
+      ? `paths Napier learned from broke ${operations.memory.withMemory.breakRate}% of the time, against ${operations.memory.withoutMemory.breakRate}% for paths it never learned`
       : "there is not enough history on both sides to compare yet";
 
   return `Yes — and here is the proof. In the last 30 days, ${consulted}. ${guard}. ${memory}.`;
@@ -91,7 +91,7 @@ export async function loadCompanyReport(userId: string) {
     consequence,
     headline:
       evaluation?.coverage === "measured"
-        ? `Nykst checked ${evaluation.changesReviewed} changes, was right ${evaluation.accuracy ?? "—"}% of the time, and caught ${evaluation.risksCaught} risks.`
+        ? `Napier checked ${evaluation.changesReviewed} changes, was right ${evaluation.accuracy ?? "—"}% of the time, and caught ${evaluation.risksCaught} risks.`
         : "Nothing measured yet. Connect your repositories and it fills itself in.",
     operations: evaluation?.operations ?? null,
     /** The one sentence a design partner can screenshot: what the loop did. */

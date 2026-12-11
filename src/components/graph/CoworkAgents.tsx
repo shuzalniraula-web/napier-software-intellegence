@@ -39,7 +39,7 @@ import {
   type AgentWorkArtifact,
 } from "@/lib/agent-work";
 
-const PROFILE_KEY = "nykst.cowork.agents.v1";
+const PROFILE_KEY = "Napier.cowork.agents.v1";
 
 type ChatEvidence = {
   kind: "node" | "file" | "incident" | "metric";
@@ -154,12 +154,12 @@ export function CoworkAgents({
     let active = true;
     const refresh = () => void fetchKeyStatus().then((status) => active && setKeyStatus(status));
     refresh();
-    window.addEventListener("nykst:api-key-updated", refresh);
-    window.addEventListener("nykst:open-api-settings", refresh);
+    window.addEventListener("Napier:api-key-updated", refresh);
+    window.addEventListener("Napier:open-api-settings", refresh);
     return () => {
       active = false;
-      window.removeEventListener("nykst:api-key-updated", refresh);
-      window.removeEventListener("nykst:open-api-settings", refresh);
+      window.removeEventListener("Napier:api-key-updated", refresh);
+      window.removeEventListener("Napier:open-api-settings", refresh);
     };
   }, []);
 
@@ -719,7 +719,7 @@ export function CoworkAgents({
         <p className="text-muted-foreground mt-1.5 text-[10px] leading-relaxed">
           {profiles.length} agent{profiles.length === 1 ? "" : "s"} run concurrently; 2+ successful
           reports trigger one synthesis request. Your configured provider may bill each request.
-          Keys stay encrypted on Nykst's server.
+          Keys stay encrypted on Napier's server.
         </p>
       </div>
 

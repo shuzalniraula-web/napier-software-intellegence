@@ -5,7 +5,7 @@ import { IssueWorkspace } from "@/components/issues/IssueWorkspace";
 export const Route = createFileRoute("/issues/$workspaceId/$number")({
   head: () => ({
     meta: [
-      { title: "Issue workspace — Nykst" },
+      { title: "Issue workspace — Napier" },
       {
         name: "description",
         content:

@@ -18,10 +18,10 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * Heal my system — the one button inside Nykst that runs the whole loop.
+ * Heal my system — the one button inside Napier that runs the whole loop.
  *
  * The user never sends source. They name a repository (or use the connected
- * one), press the shield, and Nykst:
+ * one), press the shield, and Napier:
  *
  *   reads the repository  → one tarball, Rust wasm traverses impact
  *   finds the bugs        → deterministic rules with file, line and evidence

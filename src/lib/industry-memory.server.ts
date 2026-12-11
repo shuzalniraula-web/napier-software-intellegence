@@ -14,7 +14,7 @@ import {
  *
  * Contribution is automatic and anonymous: on every outcome the workspace's
  * own lessons are bucketed and merged into a shared table under a salted
- * pseudonym, so Nykst can count distinct companies without knowing who they
+ * pseudonym, so Napier can count distinct companies without knowing who they
  * are. Reads are cohort-suppressed: a bucket is only published once enough
  * distinct companies contribute that no single one can be picked out.
  *

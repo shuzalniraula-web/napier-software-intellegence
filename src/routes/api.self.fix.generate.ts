@@ -12,7 +12,7 @@ import {
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
 /**
- * Self-fix generation: Nykst names a pattern in its own source and asks a real
+ * Self-fix generation: Napier names a pattern in its own source and asks a real
  * LLM for the minimal edit that removes it.
  *
  * The candidate is validated before it is returned: it must be plain code, it
@@ -32,7 +32,7 @@ import { callerKey, rateLimited } from "@/lib/public-api-limit";
  */
 
 const CODE_SYSTEM = [
-  "You are Nykst's self-healing system working on Nykst's own TypeScript source.",
+  "You are Napier's self-healing system working on Napier's own TypeScript source.",
   "You return code, never prose.",
   "",
   "Rules:",
@@ -237,7 +237,7 @@ export const Route = createFileRoute("/api/self/fix/generate")({
               },
               error instanceof AiKeyError
                 ? error.message
-                : "Nykst could not complete that request. Please try again.",
+                : "Napier could not complete that request. Please try again.",
               [
                 "Open API Settings and check the provider key.",
                 "Re-run POST /api/self/fix/generate with the same patternId and codeContext.",

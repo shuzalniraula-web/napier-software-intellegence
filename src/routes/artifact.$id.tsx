@@ -11,8 +11,8 @@ import {
 import { NykstBoard } from "@/components/NykstBoard";
 
 /**
- * A Nykst artifact: the small card an agent returns is a link here. One click
- * shows the whole Nykst board — everything Nykst does on the left, the whole
+ * A Napier artifact: the small card an agent returns is a link here. One click
+ * shows the whole Napier board — everything Napier does on the left, the whole
  * team system on the right, and the exact evidence behind this answer.
  */
 export const Route = createFileRoute("/artifact/$id")({
@@ -79,7 +79,7 @@ function ArtifactPage() {
   if (!data)
     return (
       <main className="text-muted-foreground mx-auto flex max-w-2xl items-center gap-2 px-5 py-20 text-sm">
-        <LoaderCircle className="size-4 animate-spin" /> Opening the Nykst board…
+        <LoaderCircle className="size-4 animate-spin" /> Opening the Napier board…
       </main>
     );
 
@@ -101,7 +101,7 @@ function ArtifactPage() {
     <main className="mx-auto max-w-6xl px-5 py-12 sm:px-6">
       <header className="space-y-2">
         <p className="text-primary font-mono text-[10px] tracking-normal">
-          Nykst artifact · {artifact.tool}
+          Napier artifact · {artifact.tool}
         </p>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
         <p className="text-muted-foreground text-xs">
@@ -182,7 +182,7 @@ function ArtifactPage() {
 
           <section className="border-border bg-card/50 space-y-3 rounded-xl border p-5">
             <p className="text-primary font-mono text-[10px] tracking-normal">
-              The floating Nykst
+              The floating Napier
             </p>
             <h2 className="text-sm font-semibold">Everything, evidence and team — in one board</h2>
             <p className="text-muted-foreground text-[11px] leading-relaxed">

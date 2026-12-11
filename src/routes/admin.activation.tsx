@@ -40,7 +40,7 @@ function ActivationPage() {
     <main className="bg-background text-foreground min-h-screen px-4 py-8 sm:px-8">
       <div className="mx-auto max-w-5xl">
         <Link to="/" className="text-muted-foreground text-xs hover:text-foreground">
-          ← Back to Nykst
+          ← Back to Napier
         </Link>
         <h1 className="mt-6 text-2xl font-semibold tracking-tight">Activation</h1>
         <p className="text-muted-foreground mt-1 text-sm">

@@ -202,7 +202,7 @@ function buildIssueView(
               ? "This path has broken more than the baseline allows"
               : "History disagrees with a confident guard here",
           lesson:
-            `${legacy.changeCount ?? 0} changes to this path broke something after Nykst called them safe. Raise scrutiny here — the recorded break rate is ${legacy.breakRatePercent ?? 0}%.`,
+            `${legacy.changeCount ?? 0} changes to this path broke something after Napier called them safe. Raise scrutiny here — the recorded break rate is ${legacy.breakRatePercent ?? 0}%.`,
           kind: legacy.riskLevel ?? "unproven",
           confidence: 0,
           breakRate: legacy.breakRate ?? 0,
@@ -271,7 +271,7 @@ export function IssueWorkspace({
     let alive = true;
     setEvidence(null);
     fetch(
-      `/api/nykst/evidence?repository=${encodeURIComponent(repository)}&path=${encodeURIComponent(selected)}`,
+      `/api/Napier/evidence?repository=${encodeURIComponent(repository)}&path=${encodeURIComponent(selected)}`,
     )
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -550,7 +550,7 @@ export function IssueWorkspace({
               <Sparkles className="text-primary size-4" /> Fix it
             </h2>
             <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
-              Nykst sends the issue, the real source on the left, its {detail.dependencies.directCount}{" "}
+              Napier sends the issue, the real source on the left, its {detail.dependencies.directCount}{" "}
               dependents, {detail.dependencies.entrypoints.length} endpoints, {detail.dependencies.services.length}{" "}
               services, and the recorded history to the model. The answer is parsed and diffed against
               the real source before it is called a fix.

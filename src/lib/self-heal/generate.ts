@@ -15,7 +15,7 @@ import type { StoredKey } from "@/lib/byok.server";
 import type { Severity } from "@/lib/detection/rules";
 
 const CODE_SYSTEM = [
-  "You are Nykst's self-healing system working on Nykst's own TypeScript source.",
+  "You are Napier's self-healing system working on Napier's own TypeScript source.",
   "You return code, never prose.",
   "",
   "Rules:",

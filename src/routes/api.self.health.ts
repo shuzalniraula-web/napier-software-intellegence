@@ -5,8 +5,8 @@ import { loadConsequenceLedger } from "@/lib/consequence-memory.server";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
 /**
- * Self-health endpoint: returns Nykst's own health metrics, vulnerability posture,
- * and self-awareness state. The "check engine light" for Nykst itself.
+ * Self-health endpoint: returns Napier's own health metrics, vulnerability posture,
+ * and self-awareness state. The "check engine light" for Napier itself.
  * 
  * Falls back gracefully when Supabase is unavailable (e.g., serverless cold start).
  * All metrics are computed from consequence memory and lessons ledger.

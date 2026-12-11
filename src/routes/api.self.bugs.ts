@@ -6,10 +6,10 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
 /**
- * Self-bug-detection endpoint: runs pattern checks on Nykst's own code.
+ * Self-bug-detection endpoint: runs pattern checks on Napier's own code.
  * 
  * Expanded Phase 3: 12 anti-patterns (doubled from v4), with full memory
- * persistence and recall. The "Nykst detects it before the commit" feature.
+ * persistence and recall. The "Napier detects it before the commit" feature.
  * 
  * Pattern categories:
  * - Error handling & edge cases
@@ -105,7 +105,7 @@ const bugPatterns = [
       id: "skip-guard-bypass",
       name: "Guard policy bypass attempt",
       description:
-        "Attempting to skip Nykst's blast_radius guard on changes",
+        "Attempting to skip Napier's blast_radius guard on changes",
       severity: "critical" as const,
       category: "workflow",
     },
@@ -275,10 +275,10 @@ export const Route = createFileRoute("/api/self/bugs")({
                 {
                   success: false,
                   error:
-                    "Run a real scan with { runFullScan: true, path, source }. Nykst reads the source you send — earlier versions returned a pattern catalogue with a placeholder score and found nothing.",
+                    "Run a real scan with { runFullScan: true, path, source }. Napier reads the source you send — earlier versions returned a pattern catalogue with a placeholder score and found nothing.",
                   howToEnable: [
                     "Send the file's path and its contents to scan exactly that file.",
-                    "Or POST /api/self/heal with { repositoryFullName } to have Nykst walk the repository itself.",
+                    "Or POST /api/self/heal with { repositoryFullName } to have Napier walk the repository itself.",
                   ],
                   patternsChecked: bugPatterns.length,
                 },

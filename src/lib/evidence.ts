@@ -153,7 +153,7 @@ export function buildEvidence(input: {
   const risk: EvidenceSection = {
     title: "Risk",
     blurb: "What history says about this area.",
-    empty: "No outcomes recorded here yet — Nykst stays neutral until CI reports a result.",
+    empty: "No outcomes recorded here yet — Napier stays neutral until CI reports a result.",
     lines: [],
   };
 
@@ -323,10 +323,10 @@ export function buildEvidence(input: {
   if (externalPackages.size)
     operations.lines.push({
       text: `${externalPackages.size} external package(s) imported here.`,
-      detail: "Nykst does not connect versions or vulnerability data — check your dependency scanner for what is outdated.",
+      detail: "Napier does not connect versions or vulnerability data — check your dependency scanner for what is outdated.",
     });
   operations.lines.push({
-    text: `Traffic, error rates and cloud spend are not connected — Nykst does not claim them.`,
+    text: `Traffic, error rates and cloud spend are not connected — Napier does not claim them.`,
   });
 
   return {

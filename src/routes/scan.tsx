@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Copy, Play, ShieldAlert, X } from "lucide-react";
 
 export const Route = createFileRoute("/scan")({
-  head: () => ({ meta: [{ title: "Scan any file for bugs — Nykst" }] }),
+  head: () => ({ meta: [{ title: "Scan any file for bugs — Napier" }] }),
   component: ScanPage,
 });
 
@@ -61,7 +61,7 @@ function ScanPage() {
         <Link to="/" className="text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" />
         </Link>
-        <span className="font-mono text-sm font-semibold tracking-normal">Nykst / Scan</span>
+        <span className="font-mono text-sm font-semibold tracking-normal">Napier / Scan</span>
       </header>
 
       <section className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
@@ -72,7 +72,7 @@ function ScanPage() {
           Scan any file for real bugs
         </h1>
         <p className="text-muted-foreground mt-3 max-w-2xl text-sm leading-relaxed">
-          Paste a file path and its source. Nykst runs real detection rules — no AI key, no
+          Paste a file path and its source. Napier runs real detection rules — no AI key, no
           invented findings, no placeholder scores. Every finding points to an exact line and
           carries the evidence that produced it.
         </p>

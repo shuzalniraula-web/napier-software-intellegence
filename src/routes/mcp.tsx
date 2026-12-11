@@ -11,16 +11,16 @@ import { AGENT_RULES, GITHUB_APP_INSTALL_URL, RULE_FILES } from "@/lib/mcp-guide
 export const Route = createFileRoute("/mcp")({
   head: () => ({
     meta: [
-      { title: "Connect Nykst to your AI coding agent — MCP guide" },
+      { title: "Connect Napier to your AI coding agent — MCP guide" },
       {
         name: "description",
         content:
-          "Create a token, ask your agent one question, and protect every pull request with Nykst's evidence.",
+          "Create a token, ask your agent one question, and protect every pull request with Napier's evidence.",
       },
-      { property: "og:title", content: "Connect Nykst to your AI coding agent" },
+      { property: "og:title", content: "Connect Napier to your AI coding agent" },
       {
         property: "og:description",
-        content: "Your agent asks Nykst what a change will break before it writes code.",
+        content: "Your agent asks Napier what a change will break before it writes code.",
       },
     ],
   }),
@@ -114,7 +114,7 @@ function McpGuidePage() {
     <main className="nykst-surface bg-background text-foreground min-h-screen">
       <header className="premium-header border-border sticky top-0 z-20 flex items-center justify-between border-b px-4 py-3 backdrop-blur sm:px-6">
         <Link to="/" className="flex items-center gap-2.5">
-          <span className="text-[13px] font-semibold tracking-normal">Nykst</span>
+          <span className="text-[13px] font-semibold tracking-normal">Napier</span>
         </Link>
         <nav className="flex items-center gap-4 text-xs">
           <Link to="/graph" className="text-muted-foreground hover:text-foreground">
@@ -129,7 +129,7 @@ function McpGuidePage() {
       <div className="mx-auto w-full max-w-2xl px-4 pt-12 pb-24 sm:px-6 sm:pt-16">
         <p className="text-primary font-mono text-[10px] tracking-normal">AI agents (MCP)</p>
         <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-          Let your agent see what Nykst knows.
+          Let your agent see what Napier knows.
         </h1>
         <p className="text-muted-foreground mt-3 text-[15px] leading-relaxed">
           One token, one click to connect your agent, one guard on every pull request. About a
@@ -148,7 +148,7 @@ function McpGuidePage() {
           <Step
             n={1}
             title="Create an access token"
-            hint="This lets your agent read the analysis of your repositories and nothing else. Nykst stores only a hash."
+            hint="This lets your agent read the analysis of your repositories and nothing else. Napier stores only a hash."
           >
             <TokenPanel token={token} onCreated={setToken} />
           </Step>

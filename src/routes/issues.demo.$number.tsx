@@ -8,7 +8,7 @@ import { PastErrorsTab } from "@/components/issues/PastErrorsTab";
  * The demo issue page.
  *
  * The demo org has no connected repository, so it cannot ask GitHub for a
- * repository's code. It can still show the real thing: Nykst's own repository is
+ * repository's code. It can still show the real thing: Napier's own repository is
  * public, its analysis is already stored, and the evidence and error endpoints
  * are public. So a demo click lands on the same detail template, filled with
  * real paths, real dependencies, real recorded history and real recorded
@@ -45,7 +45,7 @@ type DemoIssue = {
 
 const DEMO_REPO = "shuzalniraula-web/nykst-software-intellegence";
 
-/** Real issues from Nykst's own audit — real files, real problems, real history. */
+/** Real issues from Napier's own audit — real files, real problems, real history. */
 const DEMO_ISSUES: DemoIssue[] = [
   {
     number: "1",
@@ -73,11 +73,11 @@ const DEMO_ISSUES: DemoIssue[] = [
 export const Route = createFileRoute("/issues/demo/$number")({
   head: () => ({
     meta: [
-      { title: "Issue detail (demo) — Nykst" },
+      { title: "Issue detail (demo) — Napier" },
       {
         name: "description",
         content:
-          "A demo issue shown against Nykst's own public repository: real paths, real dependencies, real recorded history and real recorded errors.",
+          "A demo issue shown against Napier's own public repository: real paths, real dependencies, real recorded history and real recorded errors.",
       },
     ],
   }),
@@ -174,13 +174,13 @@ function DemoIssuePage() {
     <main className="bg-background text-foreground min-h-screen">
       <header className="border-border bg-background/95 sticky top-0 z-10 flex items-center gap-3 border-b px-4 py-3 backdrop-blur sm:px-6">
         <Link to="/" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs">
-          <ArrowLeft className="size-3" /> Nykst
+          <ArrowLeft className="size-3" /> Napier
         </Link>
         <span className="text-muted-foreground font-mono text-[10px]">
           demo · {DEMO_REPO} #{issue.number}
         </span>
         <span className="text-muted-foreground ml-auto text-[10px]">
-          Demo data is Nykst's own public repository — real analysis, not a mock.
+          Demo data is Napier's own public repository — real analysis, not a mock.
         </span>
       </header>
 

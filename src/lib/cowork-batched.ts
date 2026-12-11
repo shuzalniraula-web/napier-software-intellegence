@@ -31,7 +31,7 @@ export function batchedPrompt(input: {
     )
     .join("\n");
   return [
-    "You are Nykst Co Work in ECONOMY mode.",
+    "You are Napier Co Work in ECONOMY mode.",
     "The repository evidence below is supplied once. Use it for EVERY agent; do not restate it in full.",
     "Produce ONE short, evidence-backed report for EACH agent. Never invent facts or citations.",
     input.extra ? `Perspective: ${input.extra}` : "",

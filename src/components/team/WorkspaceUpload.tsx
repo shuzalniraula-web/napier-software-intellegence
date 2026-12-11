@@ -13,7 +13,7 @@ type UploadResult = {
 
 /**
  * Upload a zip file (or individual files) into a team workspace.
- * Nykst runs its analysis engine over the uploaded code — the same
+ * Napier runs its analysis engine over the uploaded code — the same
  * pipeline GitHub repositories use — so the graph, issues, Co Work
  * and guard all work on uploaded code too. No GitHub connection needed.
  */
@@ -101,7 +101,7 @@ export function WorkspaceUpload({ workspaceId }: { workspaceId: string }) {
           <Folder className="size-3.5" /> Choose file
         </button>
         <p className="mt-4 text-[10px] text-muted-foreground leading-relaxed max-w-xs">
-          Upload a zip of your code. Nykst analyzes it and adds it to this
+          Upload a zip of your code. Napier analyzes it and adds it to this
           workspace — graph, issues, Co Work and guard all work on it.
           No GitHub connection needed.
         </p>

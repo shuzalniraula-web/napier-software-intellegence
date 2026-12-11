@@ -4,9 +4,9 @@ import { Boxes, Check, Cloud, Container, Github, Gitlab, Server, X } from "lucid
 import { bouncyOverlay, shouldDismissDrag, SPRING_TACTILE, tactile } from "@/lib/motion";
 
 /**
- * Where does your code live? The first question Nykst asks, because a company
+ * Where does your code live? The first question Napier asks, because a company
  * rarely has all of its software in one place. GitHub is live today; the rest
- * are on the same road, and naming them means nobody assumes Nykst is a
+ * are on the same road, and naming them means nobody assumes Napier is a
  * GitHub-only tool.
  */
 
@@ -70,7 +70,7 @@ const PROVIDERS: Provider[] = [
   },
 ];
 
-const REQUESTED_KEY = "nykst:requested-providers";
+const REQUESTED_KEY = "Napier:requested-providers";
 
 function readRequested(): string[] {
   try {
@@ -145,7 +145,7 @@ export function ProviderPicker({
             role="dialog"
             aria-modal="true"
             aria-label="Choose where your code lives"
-            className="premium-panel nykst-surface w-full max-w-2xl cursor-grab overflow-hidden rounded-[26px] p-6 active:cursor-grabbing sm:p-8"
+            className="premium-panel Napier-surface w-full max-w-2xl cursor-grab overflow-hidden rounded-[26px] p-6 active:cursor-grabbing sm:p-8"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -157,7 +157,7 @@ export function ProviderPicker({
                 </h2>
                 <p className="text-muted-foreground mt-2 max-w-md text-[13px] leading-relaxed">
                   A company's software rarely lives in one place. GitHub is live today — the rest
-                  are joining, and Nykst reads the same git primitives everywhere.
+                  are joining, and Napier reads the same git primitives everywhere.
                 </p>
               </div>
               <button

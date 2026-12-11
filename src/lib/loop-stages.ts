@@ -8,13 +8,13 @@ export const LOOP_STAGES: LoopStageSpec[] = [
   {
     id: "checked",
     label: "Checked",
-    plain: "A change was checked with Nykst before it landed.",
-    next: "Gate a change with Nykst before you push.",
+    plain: "A change was checked with Napier before it landed.",
+    next: "Gate a change with Napier before you push.",
   },
   {
     id: "outcome",
     label: "CI reported",
-    plain: "CI told Nykst what actually happened to that change.",
+    plain: "CI told Napier what actually happened to that change.",
     next: "Merge a gated change and let CI report on the same commit.",
   },
   {
@@ -27,7 +27,7 @@ export const LOOP_STAGES: LoopStageSpec[] = [
     id: "inherited",
     label: "Inherited",
     plain: "A person or agent read the lesson before changing that path.",
-    next: "Ask Nykst for the consequence of that path — the lesson is waiting.",
+    next: "Ask Napier for the consequence of that path — the lesson is waiting.",
   },
 ];
 

@@ -5,7 +5,7 @@ const notSupported = () =>
   Response.json(
     {
       error: "oauth_not_supported",
-      error_description: "Nykst uses access tokens, not OAuth. Create a token at /mcp.",
+      error_description: "Napier uses access tokens, not OAuth. Create a token at /mcp.",
     },
     { status: 404 },
   );
