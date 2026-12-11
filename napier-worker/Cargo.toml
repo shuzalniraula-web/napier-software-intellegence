@@ -6,6 +6,7 @@ members = [
     "crates/napier-drift",
     "crates/napier-orchestrator",
     "worker",
+    "server",
 ]
 
 # Shared dependencies. Versions are pinned loose here so every crate resolves

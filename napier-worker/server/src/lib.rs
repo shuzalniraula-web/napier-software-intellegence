@@ -1,0 +1,625 @@
+//! Native Napier issue-engine server.
+//!
+//! The same classify pipeline as the wasm worker, plus what a Worker
+//! cannot do: tree-sitter source scanning (feature `tree-sitter`) and
+//! real sandbox gate execution in a disposable git worktree (feature
+//! `sandbox`). Deployed on Fly.io; the browser reaches gates only through
+//! the main Napier worker, which holds the shared secret.
+//!
+//! Security posture: `/gates/run` fails closed — without
+//! `SANDBOX_SHARED_SECRET` configured on this server it returns 503, and
+//! without a matching `x-napier-sandbox-key` header it returns 401. Clone
+//! URLs are restricted to `https://github.com/…` without embedded
+//! credentials; the optional `GITHUB_TOKEN` is injected server-side only.
+
+use axum::extract::{DefaultBodyLimit, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use napier_core::{ClassifyRequest, VerificationProof};
+use napier_orchestrator::sandbox::{self, GateCommand};
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+use tower_http::cors::CorsLayer;
+
+#[derive(Debug, Clone)]
+pub struct GatesConfig {
+    pub shared_secret: Option<String>,
+    pub github_token: Option<String>,
+}
+
+impl GatesConfig {
+    pub fn from_env() -> Self {
+        Self {
+            shared_secret: std::env::var("SANDBOX_SHARED_SECRET")
+                .ok()
+                .filter(|v| !v.is_empty()),
+            github_token: std::env::var("GITHUB_TOKEN").ok().filter(|v| !v.is_empty()),
+        }
+    }
+}
+
+/// Fail-closed authorization for the gates endpoint.
+pub fn check_sandbox_key(
+    configured: Option<&str>,
+    provided: Option<&str>,
+) -> Result<(), (StatusCode, &'static str)> {
+    let Some(expected) = configured.filter(|v| !v.is_empty()) else {
+        return Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            "sandbox disabled: SANDBOX_SHARED_SECRET is not configured on this server",
+        ));
+    };
+    match provided {
+        Some(key) if key == expected => Ok(()),
+        _ => Err((StatusCode::UNAUTHORIZED, "invalid or missing sandbox key")),
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GateCommandInput {
+    pub label: String,
+    pub program: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GatesRunRequest {
+    pub repository: String,
+    /// Public https://github.com/owner/repo URL (no embedded credentials).
+    pub clone_url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issue_id: Option<String>,
+    pub patch_diff: String,
+    #[serde(default)]
+    pub gate_commands: Vec<GateCommandInput>,
+    #[serde(default)]
+    pub setup_commands: Vec<GateCommandInput>,
+    /// Post-patch graph classification: when supplied, the blast-clear and
+    /// zero-new-drift gates are computed from this actual engine run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classify_after: Option<ClassifyRequest>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GateResultOut {
+    pub label: String,
+    pub passed: bool,
+    pub output_tail: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GatesRunResponse {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub issue_id: Option<String>,
+    pub applied_patch: bool,
+    pub proof: VerificationProof,
+    pub gates: Vec<GateResultOut>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blast_clear: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drift_clear: Option<bool>,
+}
+
+/// Fold a post-patch classification into the proof: blast-clear and
+/// zero-new-drift can only turn true when the re-classification is empty.
+pub fn proof_with_classify(
+    mut proof: VerificationProof,
+    blast_empty: Option<bool>,
+    drift_empty: Option<bool>,
+) -> VerificationProof {
+    if let Some(empty) = blast_empty {
+        proof.downstream_blast_clear &= empty;
+    }
+    if let Some(empty) = drift_empty {
+        proof.zero_new_drift &= empty;
+    }
+    proof
+}
+
+/// Detect default gate/setup commands from the cloned repo's manifests.
+/// Returns (setup, gates). Unknown layouts produce no commands — the
+/// caller can always supply its own.
+pub fn autodetect_commands(repo: &Path) -> (Vec<GateCommand>, Vec<GateCommand>) {
+    let mut setup = Vec::new();
+    let mut gates = Vec::new();
+    let cmd = |label: &str, program: &str, args: &[&str]| GateCommand {
+        label: label.to_string(),
+        program: program.to_string(),
+        args: args.iter().map(|a| a.to_string()).collect(),
+    };
+
+    let package_json = repo.join("package.json");
+    if package_json.exists() {
+        if repo.join("package-lock.json").exists() {
+            setup.push(cmd(
+                "setup:npm-ci",
+                "npm",
+                &["ci", "--no-audit", "--no-fund"],
+            ));
+        } else {
+            setup.push(cmd(
+                "setup:npm-install",
+                "npm",
+                &["install", "--no-audit", "--no-fund"],
+            ));
+        }
+        let scripts = std::fs::read_to_string(&package_json)
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .and_then(|value| value.get("scripts").and_then(|s| s.as_object()).cloned());
+        if let Some(scripts) = scripts {
+            if scripts.contains_key("typecheck") {
+                gates.push(cmd("typecheck", "npm", &["run", "typecheck"]));
+            } else if scripts.contains_key("build") {
+                gates.push(cmd("typecheck", "npm", &["run", "build"]));
+            }
+            if scripts.contains_key("test") {
+                gates.push(cmd("tests", "npm", &["test"]));
+            }
+        }
+    } else if repo.join("Cargo.toml").exists() {
+        gates.push(cmd("typecheck", "cargo", &["check", "--quiet"]));
+        gates.push(cmd("tests", "cargo", &["test", "--quiet"]));
+    } else if repo.join("go.mod").exists() {
+        gates.push(cmd("typecheck", "go", &["vet", "./..."]));
+        gates.push(cmd("tests", "go", &["test", "./..."]));
+    }
+    (setup, gates)
+}
+
+fn validate_clone_url(url: &str) -> Result<(), (StatusCode, String)> {
+    let ok = url.starts_with("https://github.com/")
+        && !url.contains('@')
+        && url.chars().all(|c| !c.is_whitespace());
+    if ok {
+        Ok(())
+    } else {
+        Err((
+            StatusCode::BAD_REQUEST,
+            "cloneUrl must be a plain https://github.com/owner/repo URL without credentials"
+                .to_string(),
+        ))
+    }
+}
+
+fn url_with_token(url: &str, token: Option<&str>) -> String {
+    match token {
+        Some(token) if !token.is_empty() => {
+            let trimmed = url.trim_end_matches('/');
+            let with_git = if trimmed.ends_with(".git") {
+                trimmed.to_string()
+            } else {
+                format!("{trimmed}.git")
+            };
+            with_git.replacen(
+                "https://github.com/",
+                &format!("https://x-access-token:{token}@github.com/"),
+                1,
+            )
+        }
+        _ => url.to_string(),
+    }
+}
+
+fn unique_temp_dir(prefix: &str) -> PathBuf {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    std::env::temp_dir().join(format!("{prefix}-{}-{nanos}", std::process::id()))
+}
+
+async fn run_git(args: &[&str], cwd: Option<&Path>, timeout_secs: u64) -> Result<String, String> {
+    let mut command = tokio::process::Command::new("git");
+    if let Some(dir) = cwd {
+        command.current_dir(dir);
+    }
+    command.args(args);
+    let output = tokio::time::timeout(
+        std::time::Duration::from_secs(timeout_secs),
+        command.output(),
+    )
+    .await
+    .map_err(|_| {
+        format!(
+            "git {} timed out after {timeout_secs}s",
+            args.first().unwrap_or(&"")
+        )
+    })?
+    .map_err(|e| format!("could not start git: {e}"))?;
+    let combined = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    if output.status.success() {
+        Ok(combined)
+    } else {
+        Err(combined)
+    }
+}
+
+fn to_gate_commands(inputs: &[GateCommandInput]) -> Vec<GateCommand> {
+    inputs
+        .iter()
+        .map(|input| GateCommand {
+            label: input.label.clone(),
+            program: input.program.clone(),
+            args: input.args.clone(),
+        })
+        .collect()
+}
+
+/// Execute the full gates flow on a disposable clone. Pure orchestration
+/// over the tested sandbox primitive.
+pub async fn run_gates(
+    req: GatesRunRequest,
+    cfg: &GatesConfig,
+) -> Result<GatesRunResponse, (StatusCode, String)> {
+    validate_clone_url(&req.clone_url)?;
+    if req.patch_diff.trim().is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "patchDiff must not be empty — there is nothing to verify".to_string(),
+        ));
+    }
+    if req.patch_diff.len() > 262_144 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "patchDiff exceeds the 256 KiB limit".to_string(),
+        ));
+    }
+    if req.gate_commands.len() > 8 || req.setup_commands.len() > 4 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "too many gate/setup commands (max 8 gates, 4 setup)".to_string(),
+        ));
+    }
+
+    let root = unique_temp_dir("napier-gates");
+    let repo = root.join("repo");
+    let worktrees = root.join("worktrees");
+    let result = run_gates_inner(&req, cfg, &root, &repo, &worktrees).await;
+    let _ = tokio::fs::remove_dir_all(&root).await;
+    result
+}
+
+async fn run_gates_inner(
+    req: &GatesRunRequest,
+    cfg: &GatesConfig,
+    root: &Path,
+    repo: &Path,
+    worktrees: &Path,
+) -> Result<GatesRunResponse, (StatusCode, String)> {
+    tokio::fs::create_dir_all(root)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("temp dir: {e}")))?;
+    let clone_url = url_with_token(&req.clone_url, cfg.github_token.as_deref());
+    run_git(
+        &["clone", "--depth", "1", &clone_url, &repo.to_string_lossy()],
+        None,
+        300,
+    )
+    .await
+    .map_err(|e| {
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            format!("clone failed: {e}"),
+        )
+    })?;
+
+    let patch_path = root.join("candidate.patch");
+    tokio::fs::write(&patch_path, &req.patch_diff)
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("write patch: {e}"),
+            )
+        })?;
+    run_git(
+        &[
+            "apply",
+            "--whitespace=nowarn",
+            &patch_path.to_string_lossy(),
+        ],
+        Some(repo),
+        60,
+    )
+    .await
+    .map_err(|e| {
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            format!("patch does not apply: {e}"),
+        )
+    })?;
+
+    // Commit so the sandbox worktree (checked out from HEAD) contains it.
+    run_git(&["add", "-A"], Some(repo), 60)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("git add: {e}")))?;
+    run_git(
+        &[
+            "-c",
+            "user.email=napier@localhost",
+            "-c",
+            "user.name=napier",
+            "commit",
+            "--allow-empty",
+            "-m",
+            "napier candidate patch",
+        ],
+        Some(repo),
+        60,
+    )
+    .await
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("git commit: {e}"),
+        )
+    })?;
+
+    let (auto_setup, auto_gates) = autodetect_commands(repo);
+    let mut setup = to_gate_commands(&req.setup_commands);
+    if setup.is_empty() {
+        setup = auto_setup;
+    }
+    let mut gates = to_gate_commands(&req.gate_commands);
+    if gates.is_empty() {
+        gates = auto_gates;
+    }
+
+    let mut all_commands: Vec<GateCommand> = Vec::new();
+    for mut command in setup {
+        if !command.label.starts_with("setup:") {
+            command.label = format!("setup:{}", command.label);
+        }
+        all_commands.push(command);
+    }
+    all_commands.extend(gates);
+
+    let results = sandbox::run_gates_in_worktree(repo, worktrees, &all_commands)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("sandbox: {e}")))?;
+    let mut proof = sandbox::proof_from_results(&results);
+
+    let (blast_clear, drift_clear) = match &req.classify_after {
+        Some(after) => {
+            let value =
+                napier_issues_worker::classify_value(after.clone(), &napier_core::now_rfc3339());
+            let blast_empty = value["blastRisk"].as_array().map(|arr| arr.is_empty());
+            let drift_empty = value["silentDrift"].as_array().map(|arr| arr.is_empty());
+            proof = proof_with_classify(proof, blast_empty, drift_empty);
+            (blast_empty, drift_empty)
+        }
+        None => (None, None),
+    };
+
+    Ok(GatesRunResponse {
+        issue_id: req.issue_id.clone(),
+        applied_patch: true,
+        proof,
+        gates: results
+            .into_iter()
+            .map(|r| GateResultOut {
+                label: r.label,
+                passed: r.passed,
+                output_tail: r.output_tail,
+            })
+            .collect(),
+        blast_clear,
+        drift_clear,
+    })
+}
+
+async fn health_handler(State(cfg): State<GatesConfig>) -> Json<serde_json::Value> {
+    Json(serde_json::json!({
+        "ok": true,
+        "service": "napier-issues-native",
+        "engines": ["napier-core", "napier-blast", "napier-drift", "napier-orchestrator"],
+        "treeSitterSourceScan": cfg!(feature = "tree-sitter"),
+        "sandboxExecution": cfg!(feature = "sandbox") && cfg.shared_secret.is_some(),
+        "sandboxConfigured": cfg.shared_secret.is_some(),
+    }))
+}
+
+async fn classify_handler(Json(req): Json<ClassifyRequest>) -> Json<serde_json::Value> {
+    Json(napier_issues_worker::classify_value(
+        req,
+        &napier_core::now_rfc3339(),
+    ))
+}
+
+async fn gates_handler(
+    State(cfg): State<GatesConfig>,
+    headers: HeaderMap,
+    req: axum::extract::Request,
+) -> Result<Json<GatesRunResponse>, (StatusCode, Json<serde_json::Value>)> {
+    // Authenticate BEFORE parsing the body: unauthenticated requests must
+    // not reach the JSON extractor, let alone execution.
+    let provided = headers
+        .get("x-napier-sandbox-key")
+        .and_then(|v| v.to_str().ok());
+    check_sandbox_key(cfg.shared_secret.as_deref(), provided).map_err(|(code, msg)| {
+        (
+            code,
+            Json(serde_json::json!({ "error": msg, "sandboxEnabled": false })),
+        )
+    })?;
+    use axum::extract::FromRequest;
+    let Json(payload) = Json::<GatesRunRequest>::from_request(req, &cfg)
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": format!("invalid gates request: {e}") })),
+            )
+        })?;
+    run_gates(payload, &cfg)
+        .await
+        .map(Json)
+        .map_err(|(code, msg)| (code, Json(serde_json::json!({ "error": msg }))))
+}
+
+pub fn router(cfg: GatesConfig) -> Router {
+    Router::new()
+        .route("/health", get(health_handler))
+        .route("/classify", post(classify_handler))
+        .route("/gates/run", post(gates_handler))
+        .with_state(cfg)
+        .layer(CorsLayer::permissive())
+        .layer(DefaultBodyLimit::max(8 * 1024 * 1024))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::http::Request;
+    use tower::ServiceExt;
+
+    #[test]
+    fn sandbox_key_fails_closed() {
+        // Not configured -> 503 even with some key.
+        assert_eq!(
+            check_sandbox_key(None, Some("anything")).unwrap_err().0,
+            StatusCode::SERVICE_UNAVAILABLE
+        );
+        assert_eq!(
+            check_sandbox_key(Some(""), Some("x")).unwrap_err().0,
+            StatusCode::SERVICE_UNAVAILABLE
+        );
+        // Configured, wrong/missing -> 401.
+        assert_eq!(
+            check_sandbox_key(Some("s3cret"), Some("wrong"))
+                .unwrap_err()
+                .0,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            check_sandbox_key(Some("s3cret"), None).unwrap_err().0,
+            StatusCode::UNAUTHORIZED
+        );
+        assert!(check_sandbox_key(Some("s3cret"), Some("s3cret")).is_ok());
+    }
+
+    #[test]
+    fn clone_urls_must_be_plain_github_https() {
+        assert!(validate_clone_url("https://github.com/owner/repo").is_ok());
+        assert!(validate_clone_url("https://github.com/owner/repo.git").is_ok());
+        assert!(validate_clone_url("http://github.com/owner/repo").is_err());
+        assert!(validate_clone_url("https://gitlab.com/owner/repo").is_err());
+        assert!(validate_clone_url("https://user:pass@github.com/owner/repo").is_err());
+        assert!(validate_clone_url("https://github.com/owner/repo; rm -rf").is_err());
+    }
+
+    #[test]
+    fn classify_after_folds_into_proof() {
+        let proof = VerificationProof {
+            typecheck_or_build_passed: true,
+            tests_passed: true,
+            downstream_blast_clear: true,
+            zero_new_drift: true,
+        };
+        let folded = proof_with_classify(proof, Some(false), Some(true));
+        assert!(!folded.downstream_blast_clear);
+        assert!(folded.zero_new_drift);
+        let untouched = proof_with_classify(proof, None, None);
+        assert!(untouched.all_passed());
+    }
+
+    #[test]
+    fn autodetects_npm_gates_from_package_json() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir = unique_temp_dir(&format!("napier-autodetect-{nanos}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("package.json"),
+            r#"{"scripts":{"typecheck":"tsc --noEmit","test":"bun test"}}"#,
+        )
+        .unwrap();
+        let (setup, gates) = autodetect_commands(&dir);
+        assert_eq!(setup.len(), 1);
+        assert_eq!(setup[0].program, "npm");
+        let labels: Vec<&str> = gates.iter().map(|g| g.label.as_str()).collect();
+        assert_eq!(labels, vec!["typecheck", "tests"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn health_and_classify_routes_respond() {
+        let app = router(GatesConfig {
+            shared_secret: None,
+            github_token: None,
+        });
+        let health = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/health")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(health.status(), StatusCode::OK);
+
+        let body = serde_json::json!({
+            "repository": "example/repo",
+            "files": [{"path": "src/a.ts"}],
+            "edges": [],
+            "changedSymbols": [],
+            "orderedLayers": ["ui", "service"],
+            "openIssues": [],
+            "candidates": []
+        });
+        let classify = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/classify")
+                    .header("content-type", "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(classify.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn gates_route_fails_closed_without_secret() {
+        let app = router(GatesConfig {
+            shared_secret: None,
+            github_token: None,
+        });
+        let body = serde_json::json!({
+            "repository": "example/repo",
+            "cloneUrl": "https://github.com/example/repo",
+            "patchDiff": "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-old\n+new\n"
+        });
+        let res = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/gates/run")
+                    .header("content-type", "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::SERVICE_UNAVAILABLE);
+    }
+}

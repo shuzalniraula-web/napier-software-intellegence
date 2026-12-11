@@ -178,11 +178,35 @@ function changeTypeFor(file: string, symbol: string, envVars: string[]): string 
   return "signature_change";
 }
 
+export type SourceForClassify = { path: string; language: string; content: string };
+
+/**
+ * The files the blast walk seeds from: open-issue files plus the inspected
+ * node's own paths, restricted to analyzed files, capped at 20. Exported
+ * so the panel can fetch exactly these files' sources for the
+ * tree-sitter scan without duplicating the selection logic.
+ */
+export function classifySeedPaths(input: {
+  snapshot: RepositorySnapshot;
+  node: GraphNode;
+  openIssues: Array<{ file?: string }>;
+}): string[] {
+  const analysis = input.snapshot.analysis;
+  if (!analysis?.files?.length) return [];
+  const have = new Set(analysis.files.map((file) => file.path));
+  const candidates = [
+    ...input.openIssues.flatMap((issue) => (issue.file ? [issue.file] : [])),
+    ...nodePaths(input.node),
+  ];
+  return [...new Set(candidates)].filter((path) => have.has(path)).slice(0, 20);
+}
+
 export function buildClassifyRequest(input: {
   repository: string;
   snapshot: RepositorySnapshot;
   node: GraphNode;
   openIssues: OpenIssueForClassify[];
+  sources?: SourceForClassify[];
 }): Record<string, unknown> | null {
   const analysis = input.snapshot.analysis;
   if (!analysis?.files?.length) return null;
@@ -207,11 +231,7 @@ export function buildClassifyRequest(input: {
   }
 
   const byPath = new Map(analysis.files.map((file) => [file.path, file]));
-  const seedCandidates = [
-    ...input.openIssues.flatMap((issue) => (issue.file ? [issue.file] : [])),
-    ...nodePaths(input.node),
-  ];
-  const seedFiles = [...new Set(seedCandidates)].filter((path) => byPath.has(path)).slice(0, 20);
+  const seedFiles = classifySeedPaths(input);
 
   const changedSymbols = seedFiles.flatMap((path) => {
     const file = byPath.get(path)!;
@@ -239,7 +259,7 @@ export function buildClassifyRequest(input: {
     orderedLayers: [...ORDERED_LAYERS],
     baselineEdges: [],
     baselineFanout: [],
-    sources: [],
+    sources: input.sources ?? [],
     openIssues: input.openIssues,
     candidates: [],
   };

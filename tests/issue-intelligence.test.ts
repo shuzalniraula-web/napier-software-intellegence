@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   buildClassifyRequest,
+  classifySeedPaths,
   ISSUE_TABS,
   layerForRole,
 } from "../src/lib/issue-intelligence";
@@ -165,6 +166,37 @@ describe("buildClassifyRequest", () => {
       openIssues: [],
     }) as { changedSymbols: Array<{ changeType: string }> };
     expect(request.changedSymbols[0]?.changeType).toBe("schema_migration");
+  });
+});
+
+describe("classifySeedPaths + sources", () => {
+  const files = [
+    { ...baseFile, path: "src/lib/a.ts", role: "lib", exports: ["foo"], imports: [] },
+    { ...baseFile, path: "src/lib/b.ts", role: "lib", imports: [] },
+  ];
+
+  test("seeds are open-issue files plus node paths, restricted to analyzed files", () => {
+    const snap = snapshot(files);
+    const seeds = classifySeedPaths({
+      snapshot: snap,
+      node: nodeWithPath("src/lib/b.ts"),
+      openIssues: [{ file: "src/lib/a.ts" }, { file: "src/missing.ts" }, {}],
+    });
+    expect(seeds).toEqual(["src/lib/a.ts", "src/lib/b.ts"]);
+  });
+
+  test("supplied sources pass through into the classify request", () => {
+    const snap = snapshot(files);
+    const request = buildClassifyRequest({
+      repository: "example/repo",
+      snapshot: snap,
+      node: nodeWithPath("src/lib/a.ts"),
+      openIssues: [],
+      sources: [{ path: "src/lib/a.ts", language: "typescript", content: "export const foo = 1;" }],
+    }) as { sources: Array<{ path: string; language: string }> };
+    expect(request.sources).toEqual([
+      { path: "src/lib/a.ts", language: "typescript", content: "export const foo = 1;" },
+    ]);
   });
 });
 

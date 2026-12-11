@@ -1,0 +1,32 @@
+[package]
+name = "napier-issues-serve"
+version = "0.1.0"
+edition = "2021"
+description = "Native Napier issue-engine server: tree-sitter classify + git-worktree sandbox gates (Fly.io)"
+license = "MIT"
+
+[dependencies]
+napier-core = { path = "../crates/napier-core" }
+napier-orchestrator = { path = "../crates/napier-orchestrator" }
+napier-issues-worker = { path = "../worker" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+axum = "0.8"
+tower-http = { version = "0.6", features = ["cors"] }
+
+[features]
+default = ["tree-sitter", "sandbox"]
+tree-sitter = ["napier-issues-worker/tree-sitter"]
+sandbox = ["napier-orchestrator/sandbox"]
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+
+[[bin]]
+name = "napier-issues-serve"
+path = "src/main.rs"
+
+[lib]
+name = "napier_issues_serve"
+path = "src/lib.rs"

@@ -21,10 +21,12 @@ import { issueDepth, type IssueDepth } from "@/lib/issue-depth";
 import {
   buildClassifyRequest,
   classifyIssues,
+  classifySeedPaths,
   ISSUE_TABS,
   ISSUES_WORKER_URL,
   type ClassifyResponse,
   type IssueTabId,
+  type SourceForClassify,
   type VerificationProof,
 } from "@/lib/issue-intelligence";
 import { cn } from "@/lib/utils";
@@ -812,38 +814,86 @@ export function MentorPanel({
     | { status: "error"; message: string }
     | { status: "done"; data: ClassifyResponse }
   >({ status: "idle" });
+  const [sourcesNote, setSourcesNote] = useState<string | null>(null);
 
   useEffect(() => {
     if (visibleTab !== "brief" || !repositorySnapshot) return;
-    const request = buildClassifyRequest({
-      repository: deepRepository || repositorySnapshot.repository?.full_name || "",
+    const openForClassify = panelIssues.map((issue) => ({
+      id: issue.id,
+      title: issue.title,
+      ...(issue.likelyFiles?.[0] ? { file: issue.likelyFiles[0] } : {}),
+      severity: issue.severity,
+      evidence: issue.evidence,
+    }));
+    const repository = deepRepository || repositorySnapshot.repository?.full_name || "";
+    const seedPaths = classifySeedPaths({
       snapshot: repositorySnapshot,
       node,
-      openIssues: panelIssues.map((issue) => ({
-        id: issue.id,
-        title: issue.title,
-        ...(issue.likelyFiles?.[0] ? { file: issue.likelyFiles[0] } : {}),
-        severity: issue.severity,
-        evidence: issue.evidence,
-      })),
+      openIssues: openForClassify,
     });
-    if (!request) {
+    if (
+      !buildClassifyRequest({
+        repository,
+        snapshot: repositorySnapshot,
+        node,
+        openIssues: openForClassify,
+      })
+    ) {
       setClassifyState({ status: "idle" });
+      setSourcesNote(null);
       return;
     }
     const controller = new AbortController();
     setClassifyState({ status: "loading" });
-    classifyIssues(request, controller.signal)
-      .then((data) => {
+    setSourcesNote(null);
+    void (async () => {
+      // Seed-file sources for the tree-sitter scan, fetched through the
+      // same-origin route (the GitHub token stays server-side). Any
+      // failure here is shown in the panel, never silently swallowed.
+      let sources: SourceForClassify[] = [];
+      let note: string | null = null;
+      if (seedPaths.length && deepRepository) {
+        try {
+          const res = await fetch(
+            `/api/issues/sources?repo=${encodeURIComponent(deepRepository)}&paths=${encodeURIComponent(seedPaths.join(","))}`,
+            { signal: controller.signal },
+          );
+          const data = (await res.json().catch(() => null)) as {
+            sources?: SourceForClassify[];
+            skipped?: string[];
+            error?: string;
+          } | null;
+          if (Array.isArray(data?.sources)) sources = data.sources;
+          if (data?.error) note = `Source fetch: ${data.error}`;
+          else if (data?.skipped?.length)
+            note = `${data.skipped.length} seed file(s) skipped by the source fetch (unsupported type, too large, or unreadable) — the scan covers the rest.`;
+          else if (!res.ok) note = `Source fetch failed (HTTP ${res.status}) — tree-sitter scan will not run for this area.`;
+        } catch {
+          if (controller.signal.aborted) return;
+          note = "Source fetch failed — tree-sitter scan will not run for this area.";
+        }
+      }
+      if (controller.signal.aborted) return;
+      setSourcesNote(note);
+      const request = buildClassifyRequest({
+        repository,
+        snapshot: repositorySnapshot,
+        node,
+        openIssues: openForClassify,
+        sources,
+      });
+      if (!request) return;
+      try {
+        const data = await classifyIssues(request, controller.signal);
         if (!controller.signal.aborted) setClassifyState({ status: "done", data });
-      })
-      .catch((cause: unknown) => {
+      } catch (cause: unknown) {
         if (controller.signal.aborted) return;
         setClassifyState({
           status: "error",
           message: cause instanceof Error ? cause.message : "Rust issue engine unreachable",
         });
-      });
+      }
+    })();
     return () => controller.abort();
     // panelIssues identity is the data version; node/snapshot scope the call.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -977,6 +1027,9 @@ export function MentorPanel({
             <p className="text-muted-foreground text-[11px] leading-relaxed">
               {ISSUE_TABS.find((tab) => tab.id === issueTab)?.description}
             </p>
+            {sourcesNote && (
+              <p className="text-[11px] leading-relaxed text-amber-400/90">{sourcesNote}</p>
+            )}
 
             {classifyState.status === "loading" && (
               <p

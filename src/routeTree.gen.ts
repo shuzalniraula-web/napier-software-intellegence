@@ -62,6 +62,8 @@ import { Route as ApiConsequencePourRouteImport } from './routes/api.consequence
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
 import { Route as ApiInternalObserveRouteImport } from './routes/api.internal.observe'
 import { Route as ApiInternalRetuneRouteImport } from './routes/api.internal.retune'
+import { Route as ApiIssuesGatesRouteImport } from './routes/api.issues.gates'
+import { Route as ApiIssuesSourcesRouteImport } from './routes/api.issues.sources'
 import { Route as ApiMcpToolsRouteImport } from './routes/api.mcp.tools'
 import { Route as ApiNykstEvidenceRouteImport } from './routes/api.nykst.evidence'
 import { Route as ApiPrecommitGuardRouteImport } from './routes/api.precommit.guard'
@@ -406,6 +408,16 @@ const ApiInternalObserveRoute = ApiInternalObserveRouteImport.update({
 const ApiInternalRetuneRoute = ApiInternalRetuneRouteImport.update({
   id: '/api/internal/retune',
   path: '/api/internal/retune',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiIssuesGatesRoute = ApiIssuesGatesRouteImport.update({
+  id: '/api/issues/gates',
+  path: '/api/issues/gates',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiIssuesSourcesRoute = ApiIssuesSourcesRouteImport.update({
+  id: '/api/issues/sources',
+  path: '/api/issues/sources',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMcpToolsRoute = ApiMcpToolsRouteImport.update({
@@ -911,6 +923,8 @@ export interface FileRoutesByFullPath {
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
+  '/api/issues/gates': typeof ApiIssuesGatesRoute
+  '/api/issues/sources': typeof ApiIssuesSourcesRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
@@ -1043,6 +1057,8 @@ export interface FileRoutesByTo {
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
+  '/api/issues/gates': typeof ApiIssuesGatesRoute
+  '/api/issues/sources': typeof ApiIssuesSourcesRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
@@ -1177,6 +1193,8 @@ export interface FileRoutesById {
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
+  '/api/issues/gates': typeof ApiIssuesGatesRoute
+  '/api/issues/sources': typeof ApiIssuesSourcesRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
@@ -1312,6 +1330,8 @@ export interface FileRouteTypes {
     | '/api/integrations/connectors'
     | '/api/internal/observe'
     | '/api/internal/retune'
+    | '/api/issues/gates'
+    | '/api/issues/sources'
     | '/api/mcp/tools'
     | '/api/nykst/evidence'
     | '/api/precommit/guard'
@@ -1444,6 +1464,8 @@ export interface FileRouteTypes {
     | '/api/integrations/connectors'
     | '/api/internal/observe'
     | '/api/internal/retune'
+    | '/api/issues/gates'
+    | '/api/issues/sources'
     | '/api/mcp/tools'
     | '/api/nykst/evidence'
     | '/api/precommit/guard'
@@ -1577,6 +1599,8 @@ export interface FileRouteTypes {
     | '/api/integrations/connectors'
     | '/api/internal/observe'
     | '/api/internal/retune'
+    | '/api/issues/gates'
+    | '/api/issues/sources'
     | '/api/mcp/tools'
     | '/api/nykst/evidence'
     | '/api/precommit/guard'
@@ -1708,6 +1732,8 @@ export interface RootRouteChildren {
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
   ApiInternalObserveRoute: typeof ApiInternalObserveRoute
   ApiInternalRetuneRoute: typeof ApiInternalRetuneRoute
+  ApiIssuesGatesRoute: typeof ApiIssuesGatesRoute
+  ApiIssuesSourcesRoute: typeof ApiIssuesSourcesRoute
   ApiNykstEvidenceRoute: typeof ApiNykstEvidenceRoute
   ApiPrecommitGuardRoute: typeof ApiPrecommitGuardRoute
   ApiSelfAnalyzeRoute: typeof ApiSelfAnalyzeRoute
@@ -2126,6 +2152,20 @@ declare module '@tanstack/react-router' {
       path: '/api/internal/retune'
       fullPath: '/api/internal/retune'
       preLoaderRoute: typeof ApiInternalRetuneRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/issues/gates': {
+      id: '/api/issues/gates'
+      path: '/api/issues/gates'
+      fullPath: '/api/issues/gates'
+      preLoaderRoute: typeof ApiIssuesGatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/issues/sources': {
+      id: '/api/issues/sources'
+      path: '/api/issues/sources'
+      fullPath: '/api/issues/sources'
+      preLoaderRoute: typeof ApiIssuesSourcesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mcp/tools': {
@@ -2914,6 +2954,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,
   ApiInternalObserveRoute: ApiInternalObserveRoute,
   ApiInternalRetuneRoute: ApiInternalRetuneRoute,
+  ApiIssuesGatesRoute: ApiIssuesGatesRoute,
+  ApiIssuesSourcesRoute: ApiIssuesSourcesRoute,
   ApiNykstEvidenceRoute: ApiNykstEvidenceRoute,
   ApiPrecommitGuardRoute: ApiPrecommitGuardRoute,
   ApiSelfAnalyzeRoute: ApiSelfAnalyzeRoute,

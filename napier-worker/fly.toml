@@ -1,0 +1,26 @@
+# Napier native issue-engine server — Fly.io app config.
+# Deploy (from this directory):  fly deploy
+# Secrets (never in this file):
+#   fly secrets set SANDBOX_SHARED_SECRET=<long random string>
+#   fly secrets set GITHUB_TOKEN=<read-only fine-grained PAT, Contents: read>
+app = "napier-issues-native"
+primary_region = "bom"
+kill_timeout = "10s"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"
+
+[env]
+  PORT = "8080"

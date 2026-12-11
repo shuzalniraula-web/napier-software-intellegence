@@ -71,6 +71,8 @@ jobs:
           cargo test -p napier-issues-worker --features tree-sitter
       - name: Tests (tokio sandbox gates in git worktree)
         run: cargo test -p napier-orchestrator --features sandbox
+      - name: Tests (native Fly server: auth fail-closed, classify, autodetect)
+        run: cargo test -p napier-issues-serve
 
   # ── Go 20% — Distributed backend and orchestration ──
   go-backend:

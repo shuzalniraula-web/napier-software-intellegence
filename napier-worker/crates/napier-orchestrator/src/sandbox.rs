@@ -109,11 +109,26 @@ pub async fn run_gates_in_worktree(
 
     let mut results = Vec::new();
     for command in commands {
-        let output = tokio::process::Command::new(&command.program)
-            .current_dir(&worktree)
-            .args(&command.args)
-            .output()
-            .await;
+        // A hung gate must fail closed, never hang the caller forever.
+        let output = tokio::time::timeout(
+            std::time::Duration::from_secs(600),
+            tokio::process::Command::new(&command.program)
+                .current_dir(&worktree)
+                .args(&command.args)
+                .output(),
+        )
+        .await;
+        let output = match output {
+            Ok(result) => result,
+            Err(_) => {
+                results.push(GateResult {
+                    label: command.label.clone(),
+                    passed: false,
+                    output_tail: format!("{} timed out after 600s", command.program),
+                });
+                continue;
+            }
+        };
         match output {
             Ok(out) => {
                 let combined = format!(

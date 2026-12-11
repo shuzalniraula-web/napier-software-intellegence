@@ -56,3 +56,43 @@ npx wrangler deploy --config ./wrangler.toml
 Live at `https://napier-issues.shuzalniraula.workers.dev`. The frontend
 calls it from the Issue panel (`src/lib/issue-intelligence.ts`); override
 with `VITE_NAPIER_ISSUES_WORKER_URL` at build time.
+
+## Native server (Fly.io) — tree-sitter scan + sandbox gates
+
+`server/` is the same pipeline as a native binary with both features on:
+`POST /classify` (source scan included) and `POST /gates/run` (clone →
+apply patch → commit → run gate commands in a disposable git worktree →
+proof, optionally folded with a post-patch classification). `/gates/run`
+fails closed without `SANDBOX_SHARED_SECRET`.
+
+Deploy (one time, from this directory):
+
+```sh
+# install flyctl once (Windows): winget install FlyLabs.flyctl  — or see fly.io/docs
+fly auth login
+fly apps create napier-issues-native        # skip if apps create prompts with the name from fly.toml
+fly secrets set SANDBOX_SHARED_SECRET=$(openssl rand -hex 32)
+fly secrets set GITHUB_TOKEN=<read-only fine-grained PAT: Contents read>
+fly deploy                                  # uses fly.toml + Dockerfile here
+```
+
+Then point the main Napier worker at it (browser never holds the key;
+`src/routes/api.issues.gates.ts` proxies with these secrets):
+
+```sh
+# from the repository root
+wrangler secret put NAPIER_SANDBOX_URL     # value: https://napier-issues-native.fly.dev
+wrangler secret put NAPIER_SANDBOX_KEY     # same value as SANDBOX_SHARED_SECRET above
+```
+
+And point the panel's classify at the native server (enables the
+tree-sitter source scan for seed files fetched via `/api/issues/sources`):
+set the build-time default in `src/lib/issue-intelligence.ts`
+(`ISSUES_WORKER_URL` fallback) to the Fly URL, rebuild, redeploy main.
+
+Gate commands auto-detect from cloned manifests (`package.json` scripts
+`typecheck`/`build` + `test`, `cargo check/test`, `go vet/test`); callers
+may override with explicit `gateCommands`/`setupCommands`. The Docker
+image includes git + Node.js; Go/Cargo toolchains are not included, so
+their gate commands record a failed gate with the spawn error as evidence
+instead of pretending to pass.

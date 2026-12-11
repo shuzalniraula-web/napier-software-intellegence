@@ -1,0 +1,89 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { githubError, json, requireGithubToken } from "@/lib/integrations/github";
+import { callerKey, rateLimited } from "@/lib/public-api-limit";
+
+/**
+ * Proxy to the native Rust sandbox server (napier-worker/server on Fly.io).
+ *
+ * The browser never talks to the sandbox directly and never holds its key:
+ * this route requires the connected GitHub session, then forwards with
+ * `NAPIER_SANDBOX_KEY` from the main worker's environment. When the native
+ * server is not configured the failure is explicit (503 with the exact
+ * missing variables named) — verification is never faked.
+ *
+ * Environment (main worker secrets):
+ *   NAPIER_SANDBOX_URL   e.g. https://napier-issues-native.fly.dev
+ *   NAPIER_SANDBOX_KEY   shared secret matching the Fly app's
+ *                        SANDBOX_SHARED_SECRET
+ */
+
+const MAX_PATCH_BYTES = 256 * 1024;
+
+export const Route = createFileRoute("/api/issues/gates")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        if (rateLimited(callerKey(request)))
+          return json({ error: "Too many requests. Try again shortly." }, { status: 429 });
+
+        try {
+          requireGithubToken(request);
+
+          const sandboxUrl = (process.env["NAPIER_SANDBOX_URL"] ?? "").replace(/\/$/, "");
+          const sandboxKey = process.env["NAPIER_SANDBOX_KEY"] ?? "";
+          if (!sandboxUrl || !sandboxKey) {
+            return json(
+              {
+                error:
+                  "Native sandbox is not configured on this deployment. Set NAPIER_SANDBOX_URL and NAPIER_SANDBOX_KEY (wrangler secrets) matching the Fly.io napier-issues-native app.",
+                configured: false,
+              },
+              { status: 503 },
+            );
+          }
+
+          const body = (await request.json().catch(() => null)) as {
+            cloneUrl?: unknown;
+            patchDiff?: unknown;
+          } | null;
+          const cloneUrl = typeof body?.cloneUrl === "string" ? body.cloneUrl : "";
+          const patchDiff = typeof body?.patchDiff === "string" ? body.patchDiff : "";
+          if (!/^https:\/\/github\.com\/[^/\s]+\/[^/\s]+$/.test(cloneUrl) || cloneUrl.includes("@")) {
+            return json(
+              { error: "cloneUrl must be a plain https://github.com/owner/repo URL." },
+              { status: 400 },
+            );
+          }
+          if (!patchDiff.trim() || patchDiff.length > MAX_PATCH_BYTES) {
+            return json(
+              { error: `patchDiff must be non-empty and at most ${MAX_PATCH_BYTES} bytes.` },
+              { status: 400 },
+            );
+          }
+
+          const upstream = await fetch(`${sandboxUrl}/gates/run`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-napier-sandbox-key": sandboxKey,
+            },
+            body: JSON.stringify(body),
+            signal: AbortSignal.timeout(660_000),
+          });
+          const payload: unknown = await upstream.json().catch(() => ({
+            error: `Sandbox returned HTTP ${upstream.status} without a JSON body.`,
+          }));
+          return json(payload, { status: upstream.status });
+        } catch (error) {
+          if (error instanceof Error && /timeout/i.test(error.message)) {
+            return json(
+              { error: "Sandbox gates timed out after 660s. Treat as not verified." },
+              { status: 504 },
+            );
+          }
+          return githubError(error);
+        }
+      },
+    },
+  },
+});
