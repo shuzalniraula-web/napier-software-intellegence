@@ -472,17 +472,51 @@ async fn health_handler(State(state): State<ServerState>) -> Json<serde_json::Va
 
 /// Root route: Fly's doctor/health probes expect a 200 at `/` — an
 /// API-only server must still answer there instead of axum's empty 404.
-async fn root_handler(State(state): State<ServerState>) -> Json<serde_json::Value> {
+/// Browsers (Accept: text/html) get a small landing page that explains
+/// this is the engine address and links to the actual Napier website;
+/// API clients and health probes get JSON.
+async fn root_handler(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
     let cfg = &state.cfg;
+    let wants_html = headers
+        .get("accept")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.contains("text/html"));
+    if wants_html {
+        let html = r#"<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Napier Issue Engine — running</title>
+<style>
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:#06070a; color:#e6edf3; font-family:ui-sans-system,system-ui,sans-serif; }
+  main { text-align:center; padding:2rem 1.5rem; max-width:34rem; }
+  .dot { width:10px; height:10px; border-radius:9999px; background:#22d3ee; box-shadow:0 0 24px rgba(34,211,238,.8); margin:0 auto 1rem; }
+  h1 { font-size:1.35rem; margin:0 0 .5rem; letter-spacing:-.02em; }
+  p { color:#8b98a5; font-size:.9rem; line-height:1.6; margin:0 0 1.25rem; }
+  a.btn { display:inline-block; background:#22d3ee; color:#04121a; font-weight:700; text-decoration:none; padding:.65rem 1.2rem; border-radius:.65rem; }
+  code { color:#67e8f9; }
+</style></head><body><main>
+  <div class="dot"></div>
+  <h1>Napier Issue Engine is running</h1>
+  <p>This address is the backend machine behind Napier (issue classification, sandbox gates, coding-agent runner) — it is not the website itself. The website lives at the link below.</p>
+  <p><a class="btn" href="https://napier-software-intelligence.shuzalniraula.workers.dev">Open Napier</a></p>
+  <p>Engine health: <code>/health</code> · API routes: <code>POST /classify</code>, <code>POST /gates/run</code>, <code>POST /agent/run</code></p>
+</main></body></html>"#;
+        return axum::response::Html(html).into_response();
+    }
     Json(serde_json::json!({
         "ok": true,
         "service": "napier-issues-native",
         "description": "Napier issue-intelligence native server (classify, sandbox gates, coding-agent runner)",
+        "website": "https://napier-software-intelligence.shuzalniraula.workers.dev",
         "routes": ["GET /", "GET /health", "POST /classify", "POST /gates/run", "POST /agent/run", "GET /agent/status/:runId"],
         "treeSitterSourceScan": cfg!(feature = "tree-sitter"),
         "sandboxConfigured": cfg.shared_secret.is_some(),
         "agents": ["claude", "codex", "opencode"],
     }))
+    .into_response()
 }
 
 async fn classify_handler(Json(req): Json<ClassifyRequest>) -> Json<serde_json::Value> {
@@ -672,6 +706,27 @@ mod tests {
             root.status(),
             StatusCode::OK,
             "GET / must answer 200 (Fly doctor probes it)"
+        );
+
+        let root_html = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/")
+                    .header("accept", "text/html")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(root_html.status(), StatusCode::OK);
+        assert_eq!(
+            root_html
+                .headers()
+                .get("content-type")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or(""),
+            "text/html; charset=utf-8"
         );
 
         let health = app
