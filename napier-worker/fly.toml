@@ -31,3 +31,7 @@ kill_timeout = "10s"
 
 [env]
   PORT = "8080"
+  GO_BACKEND_BIN = "/usr/local/bin/napier-go-backend"
+  GO_BACKEND_PORT = "8081"
+  GO_BACKEND_URL = "http://127.0.0.1:8081"
+  RUST_DEPTH_URL = "http://127.0.0.1:8080/depth"

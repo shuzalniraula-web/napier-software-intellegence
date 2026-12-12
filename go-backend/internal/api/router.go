@@ -35,6 +35,7 @@ func NewRouter(orchestrator *job.Orchestrator, pool *pgxpool.Pool, rdb *redis.Cl
 	mux.HandleFunc("/api/self/jobs/heal", r.handleSelfHeal)
 	mux.HandleFunc("/api/team/workspaces/", r.handleWorkspaceJobs)
 	mux.HandleFunc("/api/mcp/analyze", r.handleMcpAnalyze)
+	mux.HandleFunc("/api/depth", r.handleDepth)
 
 	return mux
 }

@@ -511,12 +511,65 @@ async fn root_handler(
         "service": "napier-issues-native",
         "description": "Napier issue-intelligence native server (classify, sandbox gates, coding-agent runner)",
         "website": "https://napier-software-intelligence.shuzalniraula.workers.dev",
-        "routes": ["GET /", "GET /health", "POST /classify", "POST /depth", "POST /gates/run", "POST /agent/run", "GET /agent/status/:runId"],
+        "routes": ["GET /", "GET /health", "POST /classify", "POST /depth", "POST /go/depth", "POST /gates/run", "POST /agent/run", "GET /agent/status/:runId"],
         "treeSitterSourceScan": cfg!(feature = "tree-sitter"),
         "sandboxConfigured": cfg.shared_secret.is_some(),
         "agents": ["claude", "codex", "opencode"],
     }))
     .into_response()
+}
+
+/// Go-orchestrated depth: the TypeScript worker calls this hop, Go owns
+/// routing, and Rust still computes every depth verdict. Never an LLM.
+async fn go_depth_handler(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    req: axum::extract::Request,
+) -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, Json<serde_json::Value>)> {
+    require_sandbox(&state.cfg, &headers)?;
+    let body = axum::body::to_bytes(req.into_body(), 8 * 1024 * 1024)
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": format!("invalid body: {e}") })),
+            )
+        })?;
+    let go_port = std::env::var("GO_BACKEND_PORT")
+        .ok()
+        .and_then(|v| v.parse::<u16>().ok())
+        .unwrap_or(8081);
+    let go_url = std::env::var("GO_BACKEND_URL")
+        .unwrap_or_else(|_| format!("http://127.0.0.1:{go_port}"))
+        .trim_end_matches('/')
+        .to_string();
+    let client = reqwest::Client::builder().no_proxy().build().map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": format!("HTTP client: {e}") })),
+        )
+    })?;
+    let response = client
+        .post(format!("{go_url}/api/depth"))
+        .header("content-type", "application/json")
+        .body(body)
+        .timeout(std::time::Duration::from_secs(30))
+        .send()
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::BAD_GATEWAY,
+                Json(serde_json::json!({
+                    "error": format!("Go orchestrator unreachable: {e}"),
+                    "backend": "unreachable"
+                })),
+            )
+        })?;
+    let status = response.status();
+    let payload: serde_json::Value = response.json().await.unwrap_or_else(
+        |_| serde_json::json!({ "error": "Go orchestrator returned a non-JSON response" }),
+    );
+    Ok((status, Json(payload)))
 }
 
 async fn depth_handler(
@@ -610,6 +663,7 @@ pub fn router(cfg: GatesConfig) -> Router {
         .route("/health", get(health_handler))
         .route("/classify", post(classify_handler))
         .route("/depth", post(depth_handler))
+        .route("/go/depth", post(go_depth_handler))
         .route("/gates/run", post(gates_handler))
         .route("/agent/run", post(agent_start_handler))
         .route("/agent/status/{run_id}", get(agent_status_handler))

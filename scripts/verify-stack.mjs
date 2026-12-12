@@ -220,6 +220,21 @@ const WIRING = [
     marker: "napier-software-intellegence",
     label: "Fly.io native Rust server declared",
   },
+  {
+    file: "go-backend/main.go",
+    marker: "ListenAndServe",
+    label: "Go backend actually serves (not just logs)",
+  },
+  {
+    file: "go-backend/internal/api/depth.go",
+    marker: "handleDepth",
+    label: "Go orchestrates Rust depth",
+  },
+  {
+    file: "src/routes/api.issues.depth.ts",
+    marker: "go/depth",
+    label: "Panel reaches Go→Rust through the worker",
+  },
 ];
 console.log("Real-usage wiring (allocation must be used, not only present)");
 for (const wiring of WIRING) {

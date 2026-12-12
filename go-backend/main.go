@@ -49,11 +49,22 @@ func main() {
 	go orchestrator.ProcessJobs(ctx)
 
 	// HTTP API server — MCP, jobs, health and orchestration are served here.
-	log.Println("Nykst Go backend listening on :8080")
+	// PORT is honoured so the backend can run as a sidecar next to the Rust
+	// server on Fly.io (8081) as well as standalone (8080 in docker-compose).
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	log.Printf("Napier Go backend listening on :%s", port)
 	httpServer := &http.Server{
-		Addr:    ":8080",
+		Addr:    ":" + port,
 		Handler: api.NewRouter(orchestrator, pool, rdb, rustClient),
 	}
+	go func() {
+		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("Go backend HTTP server failed: %v", err)
+		}
+	}()
 
 	// Graceful shutdown
 	quit := make(chan os.Signal, 1)

@@ -66,6 +66,15 @@ Located in `go-backend/`. Owns (verified routes in `internal/api/router.go`):
   `GO_BACKEND_URL` is configured; status reported honestly at
   `/api/company/infrastructure`)
 
+Live issue-depth path (no LLM, no model key): the panel calls the
+TypeScript worker `POST /api/issues/depth` → Fly native server
+`POST /go/depth` → **Go** `POST /api/depth` (orchestration boundary,
+`go-backend/internal/api/depth.go`) → **Rust** `POST /depth`
+(`napier-core::depth`). When Fly secrets are not configured the worker
+falls back explicitly to the Rust/WASM worker and labels the response
+`rust-wasm`; TypeScript never computes depth and never claims the Go path
+when it did not run.
+
 Communication (docker-compose): PostgreSQL for state (`DATABASE_URL`),
 Redis for cache (`REDIS_ADDR`), Rust engine via gRPC (`RUST_ENGINE_ADDR`).
 GitHub OAuth, webhooks and the MCP HTTP transport live in the TypeScript

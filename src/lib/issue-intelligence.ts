@@ -325,6 +325,8 @@ export interface DepthResponseWire {
   generatedAt: string;
   depths: Array<{ issueId: string; depth: IssueDepthWire }>;
   limitations: string[];
+  /** Which backend actually ran: Go→Rust on Fly, or Rust/WASM on Cloudflare. */
+  backend?: string;
 }
 
 type DepthEdgeLike = { from?: string; to?: string; kind?: string };
@@ -420,16 +422,21 @@ export async function fetchDepth(
   request: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<DepthResponseWire> {
-  const response = await fetch(`${ISSUES_WORKER_URL}/depth`, {
+  const response = await fetch("/api/issues/depth", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(request),
     ...(signal ? { signal } : {}),
   });
   if (!response.ok) {
-    throw new Error(`Rust depth engine returned HTTP ${response.status}`);
+    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(payload?.error ?? `Depth engine returned HTTP ${response.status}`);
   }
-  return (await response.json()) as DepthResponseWire;
+  const payload = (await response.json()) as DepthResponseWire;
+  return {
+    ...payload,
+    backend: response.headers.get("x-depth-backend") ?? payload.backend ?? "rust",
+  };
 }
 
 export async function classifyIssues(

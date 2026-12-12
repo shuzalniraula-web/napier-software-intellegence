@@ -1478,6 +1478,7 @@ export function MentorPanel({
   // unreachable the panel says so explicitly instead of inventing depth.
   const [depths, setDepths] = useState<Map<string, IssueDepthWire>>(new Map());
   const [depthError, setDepthError] = useState<string | null>(null);
+  const [depthBackend, setDepthBackend] = useState<string | null>(null);
   useEffect(() => {
     if (!repositorySnapshot) {
       setDepths(new Map());
@@ -1500,6 +1501,7 @@ export function MentorPanel({
       .then((data) => {
         if (controller.signal.aborted) return;
         setDepths(new Map(data.depths.map((d) => [d.issueId, d.depth])));
+        setDepthBackend(data.backend ?? "rust");
         setDepthError(null);
       })
       .catch((cause: unknown) => {
@@ -1816,6 +1818,15 @@ export function MentorPanel({
               >
                 {issueTab === "open" && (
                   <div className="border-border bg-surface rounded-lg border px-3 py-2.5">
+                    {depthBackend && !depthError && (
+                      <p className="mb-2 font-mono text-[9px] text-muted-foreground">
+                        depth computed by{" "}
+                        {depthBackend === "go-rust"
+                          ? "Go orchestrator → Rust engine"
+                          : "Rust/WASM engine"}{" "}
+                        · deterministic, no model call
+                      </p>
+                    )}
                     {depthError && (
                       <p
                         role="alert"
