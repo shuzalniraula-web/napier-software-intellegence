@@ -22,7 +22,7 @@ export const ISSUES_WORKER_URL: string =
     "",
   ) || "https://napier-issues.shuzalniraula.workers.dev";
 
-export type IssueTabId = "open" | "blast" | "drift" | "ready";
+export type IssueTabId = "open" | "closed" | "blast" | "drift" | "ready";
 
 export const ISSUE_TABS: Array<{ id: IssueTabId; label: string; description: string }> = [
   {
@@ -30,6 +30,12 @@ export const ISSUE_TABS: Array<{ id: IssueTabId; label: string; description: str
     label: "Open",
     description:
       "Problems already reported — open GitHub issues and traced problems for this area.",
+  },
+  {
+    id: "closed",
+    label: "Closed",
+    description:
+      "A closed ticket is evidence, not safety: fix linkage, recurrence, legacy churn and verification honesty.",
   },
   {
     id: "blast",
@@ -409,6 +415,7 @@ export function buildDepthRequest(input: {
       state: clean(pr.state),
       mergedAt: pr.mergedAt ? clean(pr.mergedAt) : null,
       files: cleanList(pr.files),
+      closes: pr.closes,
     })),
     snapshotIssues: (input.snapshot.issues ?? []).map((r) => ({
       title: clean(String(r["title"] ?? "")),
@@ -428,6 +435,222 @@ export function buildDepthRequest(input: {
       body: "",
       likelyFiles: cleanList(i.likelyFiles),
     })),
+  };
+}
+
+/**
+ * Builds the closed-issue dossier request from stored GitHub data.
+ * Returns null when no analysis exists — a closed ticket without a code
+ * graph has no depth to show, and we say so instead of dressing it up.
+ */
+export function buildClosedRequest(input: {
+  repository: string;
+  snapshot: RepositorySnapshot;
+  node: GraphNode;
+  openIssues: Array<{
+    id: string;
+    title: string;
+    evidence: string;
+    likelyFiles?: string[];
+  }>;
+  teamSnapshots?: RepositorySnapshot[];
+}): Record<string, unknown> | null {
+  const analysis = input.snapshot.analysis;
+  if (!analysis?.files?.length) return null;
+  const clean = sanitizeUnicode;
+  const cleanList = (values: string[] | undefined) => (values ?? []).map(clean);
+  const serviceName = (s: unknown): string => {
+    const rec = s as { name?: unknown; id?: unknown };
+    return clean(typeof rec.name === "string" ? rec.name : String(rec.id ?? ""));
+  };
+  const labelNames = (value: unknown): string[] => {
+    if (!Array.isArray(value)) return [];
+    return value
+      .map((label) => {
+        if (typeof label === "string") return clean(label);
+        const record = label as { name?: unknown };
+        return typeof record?.name === "string" ? clean(record.name) : "";
+      })
+      .filter(Boolean);
+  };
+  const closedIssues = (input.snapshot.issues ?? []).map((record, index) => {
+    const rawNumber = Number(record["number"] ?? record["id"] ?? 0);
+    const str = (key: string) => {
+      const value = record[key];
+      return typeof value === "string" ? clean(value) : "";
+    };
+    return {
+      id: String(record["id"] ?? record["number"] ?? index + 1),
+      number: Number.isFinite(rawNumber) && rawNumber > 0 ? rawNumber : index + 1,
+      title: str("title") || `Issue ${index + 1}`,
+      body: str("body"),
+      labels: labelNames(record["labels"]),
+      createdAt: str("created_at"),
+      closedAt: str("closed_at"),
+      likelyFiles: [] as string[],
+    };
+  });
+
+  const closedWithState = (input.snapshot.issues ?? []).reduce<
+    Array<(typeof closedIssues)[number]>
+  >((acc, record, index) => {
+    if (String(record["state"] ?? "").toLowerCase() !== "closed") return acc;
+    const match = closedIssues[index];
+    if (match) acc.push(match);
+    return acc;
+  }, []);
+
+  return {
+    repository: clean(input.repository),
+    analyzedFiles: analysis.files.map((f) => ({
+      path: clean(f.path),
+      role: clean(f.role),
+      imports: f.imports.map((r) => ({
+        target: r.target ? clean(r.target) : null,
+        kind: clean(r.kind),
+        names: cleanList(r.names),
+      })),
+      services: cleanList(f.services),
+    })),
+    dependencyEdges: depthEdges(
+      input.snapshot.dependency_graph?.edges as Array<DepthEdgeLike> | undefined,
+    ),
+    historyCommits: (input.snapshot.history?.commits ?? []).map((c) => ({
+      sha: clean(c.sha),
+      message: clean(c.message),
+      date: clean(c.date),
+      files: cleanList(c.files),
+      ...(c.url ? { url: clean(c.url) } : {}),
+    })),
+    historyPrs: (input.snapshot.history?.pullRequests ?? []).map((pr) => ({
+      number: pr.number,
+      title: clean(pr.title),
+      state: clean(pr.state),
+      mergedAt: pr.mergedAt ? clean(pr.mergedAt) : null,
+      files: cleanList(pr.files),
+      closes: pr.closes,
+    })),
+    closedIssues: closedWithState.map((issue) => ({
+      ...issue,
+      createdAt: issue.createdAt || null,
+      closedAt: issue.closedAt || null,
+    })),
+    openIssues: input.openIssues.map((i) => ({
+      id: clean(i.id),
+      title: clean(i.title),
+      evidence: clean(i.evidence),
+      likelyFiles: cleanList(i.likelyFiles),
+    })),
+    teamRepositories: (input.teamSnapshots ?? []).map((s) => ({
+      fullName: clean(s.repository?.full_name ?? ""),
+      edges: depthEdges(s.dependency_graph?.edges as Array<DepthEdgeLike> | undefined),
+      serviceNames: (s.analysis?.services ?? []).map(serviceName).filter(Boolean),
+    })),
+  };
+}
+
+/* ---------------- closed-issue intelligence (Rust-computed) ---------------- */
+
+export interface ClosedIssueWire {
+  id: string;
+  number: number;
+  title: string;
+  classification: "recurred" | "fix_linked" | "commit_only" | "unlinked";
+  classificationReason: string;
+  failure: {
+    evidence: string;
+    labels: string[];
+    createdAt?: string;
+    closedAt?: string;
+    rootCauseCandidates: string[];
+  };
+  paths: string[];
+  architecture: Array<{ path: string; layer: string | null }>;
+  fix: {
+    linkedPrs: Array<{
+      number: number;
+      title: string;
+      state: string;
+      mergedAt: string | null;
+      url: string;
+      explicitlyCloses: boolean;
+    }>;
+    touchingCommits: Array<{
+      sha: string;
+      message: string;
+      date: string;
+      url?: string;
+      afterIssueCreated: boolean;
+      beforeIssueClosed: boolean;
+    }>;
+    hasMergedFix: boolean;
+    hasCommitAfterCreation: boolean;
+  };
+  recurrence: {
+    laterClosed: Array<{ id: string; title: string; at: string; kind: string }>;
+    stillOpen: Array<{ id: string; title: string; at: string; kind: string }>;
+    total: number;
+  };
+  legacy: {
+    firstSeen: string | null;
+    commitsTouching: number;
+    coChanged: Array<{ path: string; count: number }>;
+  };
+  dependencies: {
+    directImporters: string[];
+    transitive: Array<{ path: string; via: string }>;
+    cycles: string[][];
+    entrypoints: string[];
+    tests: string[];
+    services: string[];
+  };
+  organization: {
+    repositories: Array<{ repository: string; importers: string[]; services: string[] }>;
+    totalImporters: number;
+  };
+  outcome: {
+    ciVerified: boolean;
+    verificationNote: string;
+    guardLesson: string;
+  };
+}
+
+export interface ClosedResponseWire {
+  repository: string;
+  generatedAt: string;
+  dossiers: ClosedIssueWire[];
+  limitations: string[];
+  backend?: string;
+}
+
+export async function fetchClosed(
+  request: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<ClosedResponseWire> {
+  const response = await fetch("/api/issues/closed", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(request),
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    const detail = payload
+      ? Object.entries(payload)
+          .filter(([key]) => key !== "error")
+          .map(([key, value]) => `${key}: ${String(value)}`)
+          .join(" · ")
+      : "";
+    const message =
+      typeof payload?.["error"] === "string"
+        ? payload["error"]
+        : `Closed-issue engine returned HTTP ${response.status}`;
+    throw new Error(detail ? `${message} — ${detail}` : message);
+  }
+  const payload = (await response.json()) as ClosedResponseWire;
+  return {
+    ...payload,
+    backend: response.headers.get("x-closed-backend") ?? payload.backend ?? "rust",
   };
 }
 

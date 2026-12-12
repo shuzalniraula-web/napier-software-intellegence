@@ -23,14 +23,18 @@ import { IssueDeepDive } from "@/components/team/IssueDeepDive";
 import { enrichLiveIssueFiles } from "@/lib/issue-depth";
 import {
   buildClassifyRequest,
+  buildClosedRequest,
   buildDepthRequest,
   classifyIssues,
   classifySeedPaths,
+  fetchClosed,
   fetchDepth,
   ISSUE_TABS,
   ISSUES_WORKER_URL,
   type CandidateForClassify,
   type ClassifyResponse,
+  type ClosedIssueWire,
+  type ClosedResponseWire,
   type IssueDepthWire,
   type IssueTabId,
   type SourceForClassify,
@@ -1065,6 +1069,290 @@ function ReadyBlockedList({ data }: { data: ClassifyResponse }) {
   );
 }
 
+/* ---------------- closed-issue intelligence list ---------------- */
+
+function ClosedList({
+  data,
+  onJumpToPath,
+}: {
+  data: ClosedResponseWire;
+  onJumpToPath?: ((path: string) => void) | undefined;
+}) {
+  const chip: Record<ClosedIssueWire["classification"], string> = {
+    recurred: "border-rose-400/40 bg-rose-400/10 text-rose-300",
+    fix_linked: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+    commit_only: "border-amber-400/30 bg-amber-400/10 text-amber-300",
+    unlinked: "border-border bg-surface-2 text-muted-foreground",
+  };
+  const label: Record<ClosedIssueWire["classification"], string> = {
+    recurred: "RECURRED",
+    fix_linked: "FIX-LINKED",
+    commit_only: "COMMIT-ONLY",
+    unlinked: "UNLINKED",
+  };
+  const Path = ({ path }: { path: string }) =>
+    onJumpToPath ? (
+      <button
+        type="button"
+        onClick={() => onJumpToPath(path)}
+        className="text-primary font-mono text-[10px] break-all hover:underline"
+        title={`Open ${path} in the graph`}
+      >
+        {path}
+      </button>
+    ) : (
+      <span className="font-mono text-[10px] break-all">{path}</span>
+    );
+  if (!data.dossiers.length)
+    return (
+      <TabEmpty>
+        No closed issues are stored in this repository&apos;s analysis. Nothing is inferred.
+      </TabEmpty>
+    );
+  return (
+    <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-2">
+      <p className="text-muted-foreground font-mono text-[9px]">
+        Showing all {data.dossiers.length} closed issue(s) · a close is evidence, not safety
+      </p>
+      {data.dossiers.map((dossier) => (
+        <motion.div
+          key={dossier.id}
+          variants={cardIn}
+          whileHover={{ y: -1 }}
+          transition={SPRING_TACTILE}
+          className="border-border bg-surface hover:border-primary/30 space-y-2 rounded-lg border px-3 py-2.5 transition-colors"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
+              #{dossier.number} {dossier.title}
+            </span>
+            <span
+              className={cn(
+                "shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold",
+                chip[dossier.classification],
+              )}
+            >
+              {label[dossier.classification]}
+            </span>
+          </div>
+          <p className="text-muted-foreground text-[10px] leading-relaxed">
+            {dossier.classificationReason}
+          </p>
+
+          <div>
+            <p className="text-[9px] font-semibold tracking-wide uppercase">
+              What broke · recorded evidence
+            </p>
+            <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
+              {dossier.failure.evidence || "No body text stored on the issue."}
+            </p>
+            {dossier.failure.labels.length > 0 && (
+              <p className="text-muted-foreground mt-0.5 text-[9px]">
+                labels: {dossier.failure.labels.join(", ")}
+              </p>
+            )}
+            {dossier.failure.createdAt && (
+              <p className="text-muted-foreground mt-0.5 font-mono text-[9px]">
+                opened {new Date(dossier.failure.createdAt).toLocaleDateString()}
+                {dossier.failure.closedAt
+                  ? ` · closed ${new Date(dossier.failure.closedAt).toLocaleDateString()}`
+                  : ""}
+              </p>
+            )}
+            {dossier.failure.rootCauseCandidates.length > 0 && (
+              <div className="mt-1">
+                <p className="text-muted-foreground text-[9px]">
+                  Stored change context (candidate, not proven root cause):
+                </p>
+                {dossier.failure.rootCauseCandidates.map((candidate) => (
+                  <p key={candidate} className="text-muted-foreground font-mono text-[9px]">
+                    {candidate}
+                  </p>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <p className="text-[9px] font-semibold tracking-wide uppercase">
+              Fix linkage · commits and PRs
+            </p>
+            {dossier.fix.linkedPrs.length > 0 ? (
+              dossier.fix.linkedPrs.map((pr) => (
+                <p key={pr.number} className="mt-0.5 text-[10px]">
+                  <a
+                    href={pr.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-primary font-mono hover:underline"
+                  >
+                    #{pr.number}
+                  </a>{" "}
+                  <span>{pr.title}</span>{" "}
+                  <span className="text-muted-foreground">
+                    · {pr.state}
+                    {pr.explicitlyCloses
+                      ? " · explicitly closes this issue"
+                      : " · touched these paths"}
+                  </span>
+                </p>
+              ))
+            ) : (
+              <p className="text-muted-foreground mt-0.5 text-[10px]">
+                No PR references this issue or its paths in the stored history.
+              </p>
+            )}
+            {dossier.fix.touchingCommits.length > 0 && (
+              <ul className="mt-1 space-y-0.5">
+                {dossier.fix.touchingCommits.map((commit) => (
+                  <li key={commit.sha} className="text-[10px] leading-relaxed">
+                    <span className="font-mono">{commit.sha.slice(0, 7)}</span> {commit.message}{" "}
+                    <span className="text-muted-foreground">
+                      · {new Date(commit.date).toLocaleDateString()}
+                      {commit.afterIssueCreated ? " · after issue opened" : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div>
+            <p className="text-[9px] font-semibold tracking-wide uppercase">
+              Recurrence · the close did not end the pattern
+            </p>
+            {dossier.recurrence.total > 0 ? (
+              <ul className="mt-0.5 space-y-0.5">
+                {[...dossier.recurrence.laterClosed, ...dossier.recurrence.stillOpen].map(
+                  (entry) => (
+                    <li key={`${entry.kind}-${entry.id}`} className="text-[10px] leading-relaxed">
+                      <span className="text-muted-foreground">{entry.kind}: </span>
+                      {entry.title}
+                      {entry.at ? ` · ${new Date(entry.at).toLocaleDateString()}` : ""}
+                    </li>
+                  ),
+                )}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground mt-0.5 text-[10px]">
+                No later closed or currently open issue touches these paths in the stored data.
+              </p>
+            )}
+          </div>
+
+          <div>
+            <p className="text-[9px] font-semibold tracking-wide uppercase">
+              Architecture · affected paths
+            </p>
+            {dossier.paths.length ? (
+              dossier.paths.map((path) => (
+                <p key={path} className="mt-0.5 text-[10px]">
+                  <Path path={path} />{" "}
+                  <span className="text-muted-foreground">
+                    · layer {dossier.architecture.find((a) => a.path === path)?.layer ?? "unknown"}
+                  </span>
+                </p>
+              ))
+            ) : (
+              <p className="text-muted-foreground mt-0.5 text-[10px]">
+                No affected file can be matched from the stored issue text.
+              </p>
+            )}
+          </div>
+
+          <div>
+            <p className="text-[9px] font-semibold tracking-wide uppercase">
+              Dependencies · where the next failure reaches
+            </p>
+            {dossier.dependencies.directImporters.length > 0 && (
+              <p className="mt-0.5 text-[10px] leading-relaxed">
+                <span className="text-muted-foreground">Direct importers: </span>
+                {dossier.dependencies.directImporters.map((path, i) => (
+                  <span key={path}>
+                    {i > 0 ? ", " : ""}
+                    <Path path={path} />
+                  </span>
+                ))}
+              </p>
+            )}
+            {dossier.dependencies.transitive.length > 0 && (
+              <p className="mt-0.5 text-[10px] leading-relaxed">
+                <span className="text-muted-foreground">One hop out: </span>
+                {dossier.dependencies.transitive.map((edge, i) => (
+                  <span key={edge.path}>
+                    {i > 0 ? ", " : ""}
+                    <Path path={edge.path} />{" "}
+                    <span className="text-muted-foreground">
+                      via <Path path={edge.via} />
+                    </span>
+                  </span>
+                ))}
+              </p>
+            )}
+            {dossier.dependencies.entrypoints.length > 0 && (
+              <p className="mt-0.5 text-[10px] leading-relaxed">
+                <span className="text-muted-foreground">Entrypoints: </span>
+                {dossier.dependencies.entrypoints.map((path, i) => (
+                  <span key={path}>
+                    {i > 0 ? ", " : ""}
+                    <Path path={path} />
+                  </span>
+                ))}
+              </p>
+            )}
+            {dossier.dependencies.cycles.length > 0 && (
+              <p className="text-muted-foreground mt-0.5 font-mono text-[9px]">
+                {dossier.dependencies.cycles.length} import cycle(s) include this code
+              </p>
+            )}
+          </div>
+
+          <div>
+            <p className="text-[9px] font-semibold tracking-wide uppercase">
+              Legacy · age, churn, co-change
+            </p>
+            <p className="text-muted-foreground mt-0.5 text-[10px]">
+              {dossier.legacy.firstSeen
+                ? `first seen ${new Date(dossier.legacy.firstSeen).toLocaleDateString()}`
+                : "first seen not recorded"}{" "}
+              · {dossier.legacy.commitsTouching} commit(s) touching these paths
+            </p>
+            {dossier.legacy.coChanged.length > 0 && (
+              <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
+                always changes with:{" "}
+                {dossier.legacy.coChanged.map((entry, i) => (
+                  <span key={entry.path}>
+                    {i > 0 ? ", " : ""}
+                    <Path path={entry.path} /> ×{entry.count}
+                  </span>
+                ))}
+              </p>
+            )}
+          </div>
+
+          <div className="border-border bg-background/40 rounded-lg border px-2.5 py-2">
+            <p className="text-[9px] font-semibold tracking-wide uppercase">
+              Outcome · honest verification
+            </p>
+            <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
+              {dossier.outcome.guardLesson}
+            </p>
+            <p className="text-muted-foreground mt-0.5 font-mono text-[9px]">
+              CI verified: {dossier.outcome.ciVerified ? "yes" : "no"} ·{" "}
+              {dossier.outcome.verificationNote}
+            </p>
+            {dossier.organization.repositories.length > 0 && (
+              <p className="text-muted-foreground mt-0.5 text-[10px]">
+                {dossier.organization.totalImporters} importer(s) in other team repositories
+              </p>
+            )}
+          </div>
+        </motion.div>
+      ))}
+    </motion.div>
+  );
+}
+
 /* ---------------- coding-agent runner (Buildspace) ---------------- */
 
 type AgentRunWire = {
@@ -1476,6 +1764,12 @@ export function MentorPanel({
   const [depths, setDepths] = useState<Map<string, IssueDepthWire>>(new Map());
   const [depthError, setDepthError] = useState<string | null>(null);
   const [depthBackend, setDepthBackend] = useState<string | null>(null);
+  const [closedState, setClosedState] = useState<
+    | { status: "idle" }
+    | { status: "loading" }
+    | { status: "error"; message: string }
+    | { status: "done"; data: ClosedResponseWire }
+  >({ status: "idle" });
   useEffect(() => {
     if (!repositorySnapshot) {
       setDepths(new Map());
@@ -1508,6 +1802,39 @@ export function MentorPanel({
       });
     return () => controller.abort();
   }, [panelIssues, node, repositorySnapshot, teamSnapshots, deepRepository]);
+
+  // Closed-issue dossiers come from the same Rust engine path as depth:
+  // Go orchestrates, Rust computes. They exist only when the snapshot has
+  // real closed GitHub issues plus a code graph.
+  useEffect(() => {
+    if (!repositorySnapshot) return;
+    const request = buildClosedRequest({
+      repository: deepRepository || repositorySnapshot.repository?.full_name || "",
+      snapshot: repositorySnapshot,
+      node,
+      openIssues: panelIssues,
+      ...(teamSnapshots?.length ? { teamSnapshots } : {}),
+    });
+    if (!request) {
+      setClosedState({ status: "idle" });
+      return;
+    }
+    const controller = new AbortController();
+    setClosedState({ status: "loading" });
+    fetchClosed(request, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setClosedState({ status: "done", data });
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setClosedState({
+          status: "error",
+          message: cause instanceof Error ? cause.message : "Rust closed-issue engine unreachable",
+        });
+      });
+    return () => controller.abort();
+  }, [panelIssues, node, repositorySnapshot, teamSnapshots, deepRepository]);
+
   const [focusedIssue, setFocusedIssue] = useState<string | null>(null);
 
   /* Rust issue engine (napier-issues worker): the four Issue views are
@@ -1707,13 +2034,17 @@ export function MentorPanel({
                 const count =
                   tab.id === "open"
                     ? panelIssues.length || DEMO_ISSUES.length
-                    : classifyState.status === "done"
-                      ? tab.id === "blast"
-                        ? classifyState.data.blastRisk.length
-                        : tab.id === "drift"
-                          ? classifyState.data.silentDrift.length
-                          : classifyState.data.ready.length + classifyState.data.blocked.length
-                      : "—";
+                    : tab.id === "closed"
+                      ? closedState.status === "done"
+                        ? closedState.data.dossiers.length
+                        : "—"
+                      : classifyState.status === "done"
+                        ? tab.id === "blast"
+                          ? classifyState.data.blastRisk.length
+                          : tab.id === "drift"
+                            ? classifyState.data.silentDrift.length
+                            : classifyState.data.ready.length + classifyState.data.blocked.length
+                        : "—";
                 return (
                   <motion.button
                     key={tab.id}
@@ -1954,6 +2285,52 @@ export function MentorPanel({
                       items={trackers.find((t) => t.id === "problems")?.evidence ?? []}
                       onOpen={onOpen}
                     />
+                  </div>
+                )}
+
+                {issueTab === "closed" && (
+                  <div className="border-border bg-surface rounded-lg border px-3 py-2.5">
+                    {closedState.status === "loading" && (
+                      <p role="status" className="text-muted-foreground text-[11px]">
+                        Building closed-issue dossiers from your repo history…
+                      </p>
+                    )}
+                    {closedState.status === "error" && (
+                      <p
+                        role="alert"
+                        className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-2.5 py-1.5 text-[10px] leading-relaxed text-amber-300"
+                      >
+                        Closed-issue engine unreachable: {closedState.message}. No dossiers are
+                        invented.
+                      </p>
+                    )}
+                    {closedState.status === "done" && (
+                      <>
+                        <p className="text-muted-foreground mb-2 font-mono text-[9px]">
+                          backend:{" "}
+                          {closedState.data.backend === "go-rust"
+                            ? "Go orchestrator → Rust engine"
+                            : "Rust/WASM engine"}{" "}
+                          · deterministic, no model call
+                        </p>
+                        <ClosedList data={closedState.data} onJumpToPath={onJumpToPath} />
+                        {closedState.data.limitations.length > 0 && (
+                          <ul className="mt-2 list-disc space-y-0.5 pl-4">
+                            {closedState.data.limitations.map((limitation) => (
+                              <li key={limitation} className="text-muted-foreground text-[9px]">
+                                {limitation}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </>
+                    )}
+                    {closedState.status === "idle" && (
+                      <TabEmpty>
+                        No stored code analysis for this area — a closed issue without a code graph
+                        has no dossier to show.
+                      </TabEmpty>
+                    )}
                   </div>
                 )}
 

@@ -254,10 +254,11 @@ describe("buildDepthRequest JSON safety", () => {
 });
 
 describe("ISSUE_TABS", () => {
-  test("keeps the sticky horizontal order: Open, Blast Risk, Silent Drift, Ready & Blocked", () => {
-    expect(ISSUE_TABS.map((tab) => tab.id)).toEqual(["open", "blast", "drift", "ready"]);
-    expect(ISSUE_TABS[1]?.description).toContain("break next");
-    expect(ISSUE_TABS[2]?.description).toContain("200 OK");
-    expect(ISSUE_TABS[3]?.description).toContain("human architectural decision");
+  test("keeps the sticky horizontal order: Open, Closed, Blast Risk, Silent Drift, Ready & Blocked", () => {
+    expect(ISSUE_TABS.map((tab) => tab.id)).toEqual(["open", "closed", "blast", "drift", "ready"]);
+    expect(ISSUE_TABS[1]?.description).toContain("evidence, not safety");
+    expect(ISSUE_TABS[2]?.description).toContain("break next");
+    expect(ISSUE_TABS[3]?.description).toContain("200 OK");
+    expect(ISSUE_TABS[4]?.description).toContain("human architectural decision");
   });
 });

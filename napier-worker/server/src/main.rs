@@ -33,6 +33,11 @@ async fn main() {
         std::env::var("RUST_DEPTH_URL")
             .unwrap_or_else(|_| format!("http://127.0.0.1:{port}/depth")),
     );
+    std::env::set_var(
+        "RUST_CLOSED_URL",
+        std::env::var("RUST_CLOSED_URL")
+            .unwrap_or_else(|_| format!("http://127.0.0.1:{port}/closed")),
+    );
 
     // Go sidecar: orchestration boundary for depth, MCP analyze and jobs.
     // Failures are logged, never fatal — Rust classification and the

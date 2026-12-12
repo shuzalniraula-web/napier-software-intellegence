@@ -235,6 +235,21 @@ const WIRING = [
     marker: "go/depth",
     label: "Panel reaches Go→Rust through the worker",
   },
+  {
+    file: "napier-worker/crates/napier-core/src/closed.rs",
+    marker: "compute_closed",
+    label: "Rust closed-issue dossiers",
+  },
+  {
+    file: "go-backend/internal/api/closed.go",
+    marker: "handleClosed",
+    label: "Go orchestrates closed-issue dossiers",
+  },
+  {
+    file: "src/routes/api.issues.closed.ts",
+    marker: "go/closed",
+    label: "Panel reaches closed-issue Go→Rust path",
+  },
 ];
 console.log("Real-usage wiring (allocation must be used, not only present)");
 for (const wiring of WIRING) {

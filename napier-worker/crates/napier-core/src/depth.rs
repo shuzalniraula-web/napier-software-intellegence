@@ -61,6 +61,8 @@ pub struct DepthPrInput {
     pub state: String,
     pub merged_at: Option<String>,
     pub files: Vec<String>,
+    #[serde(default)]
+    pub closes: Vec<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -734,6 +736,7 @@ mod tests {
                 state: "closed".to_string(),
                 merged_at: Some("2026-06-02T00:00:00Z".to_string()),
                 files: vec!["src/lib/a.ts".to_string()],
+                closes: Vec::new(),
             }],
             snapshot_issues: vec![
                 DepthSnapshotIssueInput {

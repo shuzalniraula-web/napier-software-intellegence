@@ -242,6 +242,20 @@ enforces the headline declarations below.
 
 ---
 
+## Closed-issue intelligence
+
+A GitHub close is only a status change. Napier computes a Rust dossier
+(`napier-core::closed`, `POST /closed`) through the Go orchestrator and
+classifies each closed issue as `recurred`, `fix_linked`, `commit_only` or
+`unlinked`. It joins the stored issue text to affected files, PRs that
+explicitly close it, commits touching those paths, later closed issues and
+still-open issues on the same paths, architecture layers, direct and hop-2
+importers, cycles, entrypoints/tests/services, legacy churn/co-change, and
+cross-repository importers. Without a joined CI outcome it never claims
+"verified" — the outcome section says so explicitly. No LLM is involved.
+
+---
+
 ## Interface contracts
 
 | Boundary                              | Protocol               | Owner                                          |

@@ -63,6 +63,7 @@ import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.inte
 import { Route as ApiInternalObserveRouteImport } from './routes/api.internal.observe'
 import { Route as ApiInternalRetuneRouteImport } from './routes/api.internal.retune'
 import { Route as ApiIssuesAgentRouteImport } from './routes/api.issues.agent'
+import { Route as ApiIssuesClosedRouteImport } from './routes/api.issues.closed'
 import { Route as ApiIssuesDepthRouteImport } from './routes/api.issues.depth'
 import { Route as ApiIssuesGatesRouteImport } from './routes/api.issues.gates'
 import { Route as ApiIssuesSourcesRouteImport } from './routes/api.issues.sources'
@@ -415,6 +416,11 @@ const ApiInternalRetuneRoute = ApiInternalRetuneRouteImport.update({
 const ApiIssuesAgentRoute = ApiIssuesAgentRouteImport.update({
   id: '/api/issues/agent',
   path: '/api/issues/agent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiIssuesClosedRoute = ApiIssuesClosedRouteImport.update({
+  id: '/api/issues/closed',
+  path: '/api/issues/closed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiIssuesDepthRoute = ApiIssuesDepthRouteImport.update({
@@ -936,6 +942,7 @@ export interface FileRoutesByFullPath {
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/issues/agent': typeof ApiIssuesAgentRoute
+  '/api/issues/closed': typeof ApiIssuesClosedRoute
   '/api/issues/depth': typeof ApiIssuesDepthRoute
   '/api/issues/gates': typeof ApiIssuesGatesRoute
   '/api/issues/sources': typeof ApiIssuesSourcesRoute
@@ -1072,6 +1079,7 @@ export interface FileRoutesByTo {
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/issues/agent': typeof ApiIssuesAgentRoute
+  '/api/issues/closed': typeof ApiIssuesClosedRoute
   '/api/issues/depth': typeof ApiIssuesDepthRoute
   '/api/issues/gates': typeof ApiIssuesGatesRoute
   '/api/issues/sources': typeof ApiIssuesSourcesRoute
@@ -1210,6 +1218,7 @@ export interface FileRoutesById {
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
   '/api/issues/agent': typeof ApiIssuesAgentRoute
+  '/api/issues/closed': typeof ApiIssuesClosedRoute
   '/api/issues/depth': typeof ApiIssuesDepthRoute
   '/api/issues/gates': typeof ApiIssuesGatesRoute
   '/api/issues/sources': typeof ApiIssuesSourcesRoute
@@ -1349,6 +1358,7 @@ export interface FileRouteTypes {
     | '/api/internal/observe'
     | '/api/internal/retune'
     | '/api/issues/agent'
+    | '/api/issues/closed'
     | '/api/issues/depth'
     | '/api/issues/gates'
     | '/api/issues/sources'
@@ -1485,6 +1495,7 @@ export interface FileRouteTypes {
     | '/api/internal/observe'
     | '/api/internal/retune'
     | '/api/issues/agent'
+    | '/api/issues/closed'
     | '/api/issues/depth'
     | '/api/issues/gates'
     | '/api/issues/sources'
@@ -1622,6 +1633,7 @@ export interface FileRouteTypes {
     | '/api/internal/observe'
     | '/api/internal/retune'
     | '/api/issues/agent'
+    | '/api/issues/closed'
     | '/api/issues/depth'
     | '/api/issues/gates'
     | '/api/issues/sources'
@@ -1757,6 +1769,7 @@ export interface RootRouteChildren {
   ApiInternalObserveRoute: typeof ApiInternalObserveRoute
   ApiInternalRetuneRoute: typeof ApiInternalRetuneRoute
   ApiIssuesAgentRoute: typeof ApiIssuesAgentRoute
+  ApiIssuesClosedRoute: typeof ApiIssuesClosedRoute
   ApiIssuesDepthRoute: typeof ApiIssuesDepthRoute
   ApiIssuesGatesRoute: typeof ApiIssuesGatesRoute
   ApiIssuesSourcesRoute: typeof ApiIssuesSourcesRoute
@@ -2185,6 +2198,13 @@ declare module '@tanstack/react-router' {
       path: '/api/issues/agent'
       fullPath: '/api/issues/agent'
       preLoaderRoute: typeof ApiIssuesAgentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/issues/closed': {
+      id: '/api/issues/closed'
+      path: '/api/issues/closed'
+      fullPath: '/api/issues/closed'
+      preLoaderRoute: typeof ApiIssuesClosedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/issues/depth': {
@@ -2995,6 +3015,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiInternalObserveRoute: ApiInternalObserveRoute,
   ApiInternalRetuneRoute: ApiInternalRetuneRoute,
   ApiIssuesAgentRoute: ApiIssuesAgentRoute,
+  ApiIssuesClosedRoute: ApiIssuesClosedRoute,
   ApiIssuesDepthRoute: ApiIssuesDepthRoute,
   ApiIssuesGatesRoute: ApiIssuesGatesRoute,
   ApiIssuesSourcesRoute: ApiIssuesSourcesRoute,

@@ -511,7 +511,7 @@ async fn root_handler(
         "service": "napier-issues-native",
         "description": "Napier issue-intelligence native server (classify, sandbox gates, coding-agent runner)",
         "website": "https://napier-software-intelligence.shuzalniraula.workers.dev",
-        "routes": ["GET /", "GET /health", "POST /classify", "POST /depth", "POST /go/depth", "POST /gates/run", "POST /agent/run", "GET /agent/status/:runId"],
+        "routes": ["GET /", "GET /health", "POST /classify", "POST /depth", "POST /closed", "POST /go/depth", "POST /go/closed", "POST /gates/run", "POST /agent/run", "GET /agent/status/:runId"],
         "treeSitterSourceScan": cfg!(feature = "tree-sitter"),
         "sandboxConfigured": cfg.shared_secret.is_some(),
         "agents": ["claude", "codex", "opencode"],
@@ -519,14 +519,15 @@ async fn root_handler(
     .into_response()
 }
 
-/// Go-orchestrated depth: the TypeScript worker calls this hop, Go owns
-/// routing, and Rust still computes every depth verdict. Never an LLM.
-async fn go_depth_handler(
-    State(state): State<ServerState>,
-    headers: HeaderMap,
+/// Forward a request through the Go orchestrator. Go owns routing; Rust
+/// still computes every verdict. Never an LLM on this path.
+async fn go_forward(
+    state: &ServerState,
+    headers: &HeaderMap,
     req: axum::extract::Request,
+    path: &str,
 ) -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, Json<serde_json::Value>)> {
-    require_sandbox(&state.cfg, &headers)?;
+    require_sandbox(&state.cfg, headers)?;
     let body = axum::body::to_bytes(req.into_body(), 8 * 1024 * 1024)
         .await
         .map_err(|e| {
@@ -550,7 +551,7 @@ async fn go_depth_handler(
         )
     })?;
     let response = client
-        .post(format!("{go_url}/api/depth"))
+        .post(format!("{go_url}{path}"))
         .header("content-type", "application/json")
         .body(body)
         .timeout(std::time::Duration::from_secs(30))
@@ -600,6 +601,31 @@ async fn go_depth_handler(
         }),
     };
     Ok((status, Json(payload)))
+}
+
+async fn go_depth_handler(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    req: axum::extract::Request,
+) -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, Json<serde_json::Value>)> {
+    go_forward(&state, &headers, req, "/api/depth").await
+}
+
+async fn go_closed_handler(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    req: axum::extract::Request,
+) -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, Json<serde_json::Value>)> {
+    go_forward(&state, &headers, req, "/api/closed").await
+}
+
+async fn closed_handler(
+    Json(req): Json<napier_core::closed::ClosedRequest>,
+) -> Json<serde_json::Value> {
+    Json(napier_issues_worker::closed_value(
+        req,
+        &napier_core::now_rfc3339(),
+    ))
 }
 
 async fn depth_handler(
@@ -693,7 +719,9 @@ pub fn router(cfg: GatesConfig) -> Router {
         .route("/health", get(health_handler))
         .route("/classify", post(classify_handler))
         .route("/depth", post(depth_handler))
+        .route("/closed", post(closed_handler))
         .route("/go/depth", post(go_depth_handler))
+        .route("/go/closed", post(go_closed_handler))
         .route("/gates/run", post(gates_handler))
         .route("/agent/run", post(agent_start_handler))
         .route("/agent/status/{run_id}", get(agent_status_handler))
