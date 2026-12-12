@@ -2034,17 +2034,13 @@ export function MentorPanel({
                 const count =
                   tab.id === "open"
                     ? panelIssues.length || DEMO_ISSUES.length
-                    : tab.id === "closed"
-                      ? closedState.status === "done"
-                        ? closedState.data.dossiers.length
-                        : "—"
-                      : classifyState.status === "done"
-                        ? tab.id === "blast"
-                          ? classifyState.data.blastRisk.length
-                          : tab.id === "drift"
-                            ? classifyState.data.silentDrift.length
-                            : classifyState.data.ready.length + classifyState.data.blocked.length
-                        : "—";
+                    : classifyState.status === "done"
+                      ? tab.id === "blast"
+                        ? classifyState.data.blastRisk.length
+                        : tab.id === "drift"
+                          ? classifyState.data.silentDrift.length
+                          : classifyState.data.ready.length + classifyState.data.blocked.length
+                      : "—";
                 return (
                   <motion.button
                     key={tab.id}
@@ -2288,52 +2284,6 @@ export function MentorPanel({
                   </div>
                 )}
 
-                {issueTab === "closed" && (
-                  <div className="border-border bg-surface rounded-lg border px-3 py-2.5">
-                    {closedState.status === "loading" && (
-                      <p role="status" className="text-muted-foreground text-[11px]">
-                        Building closed-issue dossiers from your repo history…
-                      </p>
-                    )}
-                    {closedState.status === "error" && (
-                      <p
-                        role="alert"
-                        className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-2.5 py-1.5 text-[10px] leading-relaxed text-amber-300"
-                      >
-                        Closed-issue engine unreachable: {closedState.message}. No dossiers are
-                        invented.
-                      </p>
-                    )}
-                    {closedState.status === "done" && (
-                      <>
-                        <p className="text-muted-foreground mb-2 font-mono text-[9px]">
-                          backend:{" "}
-                          {closedState.data.backend === "go-rust"
-                            ? "Go orchestrator → Rust engine"
-                            : "Rust/WASM engine"}{" "}
-                          · deterministic, no model call
-                        </p>
-                        <ClosedList data={closedState.data} onJumpToPath={onJumpToPath} />
-                        {closedState.data.limitations.length > 0 && (
-                          <ul className="mt-2 list-disc space-y-0.5 pl-4">
-                            {closedState.data.limitations.map((limitation) => (
-                              <li key={limitation} className="text-muted-foreground text-[9px]">
-                                {limitation}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </>
-                    )}
-                    {closedState.status === "idle" && (
-                      <TabEmpty>
-                        No stored code analysis for this area — a closed issue without a code graph
-                        has no dossier to show.
-                      </TabEmpty>
-                    )}
-                  </div>
-                )}
-
                 {issueTab === "blast" &&
                   (classifyState.status === "done" ? (
                     <BlastRiskList data={classifyState.data} />
@@ -2444,19 +2394,59 @@ export function MentorPanel({
                           className="overflow-hidden"
                         >
                           <div className="border-border border-t px-3 py-2.5">
-                            <ul className="space-y-1">
-                              {t.detail.length ? (
-                                t.detail.map((d) => (
-                                  <li key={d} className="text-[11px] leading-relaxed">
-                                    {d}
+                            {t.id === "incidents" && closedState.status === "loading" && (
+                              <p role="status" className="text-muted-foreground text-[11px]">
+                                Building closed-issue dossiers from your repo history…
+                              </p>
+                            )}
+                            {t.id === "incidents" && closedState.status === "error" && (
+                              <p
+                                role="alert"
+                                className="mb-2 rounded-lg border border-amber-400/30 bg-amber-400/5 px-2.5 py-1.5 text-[10px] leading-relaxed text-amber-300"
+                              >
+                                Closed-issue engine unreachable: {closedState.message}. No dossiers
+                                are invented — the stored closed titles below are all that is known.
+                              </p>
+                            )}
+                            {t.id === "incidents" && closedState.status === "done" && (
+                              <>
+                                <p className="text-muted-foreground mb-2 font-mono text-[9px]">
+                                  backend:{" "}
+                                  {closedState.data.backend === "go-rust"
+                                    ? "Go orchestrator → Rust engine"
+                                    : "Rust/WASM engine"}{" "}
+                                  · deterministic, no model call
+                                </p>
+                                <ClosedList data={closedState.data} onJumpToPath={onJumpToPath} />
+                                {closedState.data.limitations.length > 0 && (
+                                  <ul className="mt-2 list-disc space-y-0.5 pl-4">
+                                    {closedState.data.limitations.map((limitation) => (
+                                      <li
+                                        key={limitation}
+                                        className="text-muted-foreground text-[9px]"
+                                      >
+                                        {limitation}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </>
+                            )}
+                            {!(t.id === "incidents" && closedState.status === "done") && (
+                              <ul className="space-y-1">
+                                {t.detail.length ? (
+                                  t.detail.map((d) => (
+                                    <li key={d} className="text-[11px] leading-relaxed">
+                                      {d}
+                                    </li>
+                                  ))
+                                ) : (
+                                  <li className="text-muted-foreground text-[11px]">
+                                    Nothing tracked.
                                   </li>
-                                ))
-                              ) : (
-                                <li className="text-muted-foreground text-[11px]">
-                                  Nothing tracked.
-                                </li>
-                              )}
-                            </ul>
+                                )}
+                              </ul>
+                            )}
                             <EvidenceStrip items={t.evidence} onOpen={onOpen} />
                           </div>
                         </motion.div>

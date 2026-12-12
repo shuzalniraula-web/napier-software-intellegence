@@ -22,7 +22,7 @@ export const ISSUES_WORKER_URL: string =
     "",
   ) || "https://napier-issues.shuzalniraula.workers.dev";
 
-export type IssueTabId = "open" | "closed" | "blast" | "drift" | "ready";
+export type IssueTabId = "open" | "blast" | "drift" | "ready";
 
 export const ISSUE_TABS: Array<{ id: IssueTabId; label: string; description: string }> = [
   {
@@ -30,12 +30,6 @@ export const ISSUE_TABS: Array<{ id: IssueTabId; label: string; description: str
     label: "Open",
     description:
       "Problems already reported — open GitHub issues and traced problems for this area.",
-  },
-  {
-    id: "closed",
-    label: "Closed",
-    description:
-      "A closed ticket is evidence, not safety: fix linkage, recurrence, legacy churn and verification honesty.",
   },
   {
     id: "blast",
