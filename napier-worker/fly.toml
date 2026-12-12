@@ -4,7 +4,7 @@
 #   fly secrets set SANDBOX_SHARED_SECRET=<long random string>
 #   fly secrets set GITHUB_TOKEN=<read-only fine-grained PAT, Contents: read>
 app = "napier-issues-native"
-primary_region = "bom"
+primary_region = "sin"
 kill_timeout = "10s"
 
 [build]
