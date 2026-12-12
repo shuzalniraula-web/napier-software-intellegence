@@ -16,6 +16,18 @@ below — it defines the system boundary and ownership.
 | Redis                                         | 3%         | Caching                                      |
 | Security, testing and reliability engineering | 3%         | System-wide assurance                        |
 
+> **Allocation ≠ language-byte share.** The percentages above govern
+> engineering responsibility and ownership — enforced by
+> `scripts/verify-stack.mjs` wiring checks and per-layer CI jobs — not
+> GitHub's language bar, which counts tracked bytes. Measured tracked
+> bytes (2026-12-12, excluding generated vendor output): TypeScript
+> ~91% (the product UI, server routes, tests, and the TypeScript
+> analysis engine all live there by design), Rust ~6%, PLpgSQL ~2%,
+> CSS ~1%, Go and Python <1% each. A small Rust/Go byte share is the
+> honest shape of this system: few lines, authoritative roles (Rust
+> verdicts/classification, Go job services). Rewriting the product
+> into Rust/Go merely to move a byte bar would be dishonest churn.
+
 ---
 
 ## Rust — 30% — Code intelligence and deterministic analysis
