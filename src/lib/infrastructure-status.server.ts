@@ -7,7 +7,9 @@ const client = () =>
   supabaseAdmin as unknown as {
     from(name: string): {
       select(columns: string): {
-        limit(count: number): Promise<{ data: unknown[] | null; error: { message: string } | null }>;
+        limit(
+          count: number,
+        ): Promise<{ data: unknown[] | null; error: { message: string } | null }>;
       };
     };
   };
@@ -32,6 +34,22 @@ export async function loadInfrastructureStatus() {
   const qdrant = Boolean(process.env["QDRANT_URL"]?.trim());
   const clickhouse = Boolean(process.env["CLICKHOUSE_URL"]?.trim());
   const worker = process.env["NYKST_DURABLE_WORKER"]?.trim() === "1";
+  // Go backend (go-backend/internal/api: /health, /api/self/jobs/heal,
+  // /api/team/workspaces/, /api/mcp/analyze). Env-gated like ClickHouse/
+  // Qdrant: unconfigured means the in-Worker path runs, and the status
+  // below says so instead of claiming a queue that is not reachable.
+  const goBackendUrl = process.env["GO_BACKEND_URL"]?.trim() ?? "";
+  let goBackendOk = false;
+  if (goBackendUrl) {
+    try {
+      const res = await fetch(`${goBackendUrl.replace(/\/$/, "")}/health`, {
+        signal: AbortSignal.timeout(3000),
+      });
+      goBackendOk = res.ok;
+    } catch {
+      goBackendOk = false;
+    }
+  }
 
   return {
     services: {
@@ -44,8 +62,17 @@ export async function loadInfrastructureStatus() {
         backend: clickhouse ? "ClickHouse" : "Supabase",
       },
       learningWorker: {
-        status: (worker && jobsTable ? "active" : "fallback") as Status,
-        backend: worker && jobsTable ? "Go worker queue" : "in-Worker",
+        status: (worker && jobsTable && goBackendOk ? "active" : "fallback") as Status,
+        backend:
+          worker && jobsTable && goBackendOk
+            ? "Go worker queue"
+            : goBackendUrl
+              ? "in-Worker (Go backend unreachable)"
+              : "in-Worker",
+      },
+      goBackend: {
+        status: (goBackendUrl ? (goBackendOk ? "active" : "fallback") : "not configured") as Status,
+        backend: goBackendUrl ? "Go backend (internal/api)" : "not configured",
       },
       caching: {
         status: (redisStatus().enabled ? "active" : "fallback") as Status,

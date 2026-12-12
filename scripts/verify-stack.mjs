@@ -15,15 +15,57 @@ const exists = (p) => existsSync(join(ROOT, p));
 
 // The exact, non-negotiable allocation. Any drift is a hard failure.
 const ALLOCATION = [
-  { tech: "Rust", pct: 30, role: "Code intelligence and deterministic analysis", dir: "rust-engine", marker: "detect" },
-  { tech: "Go", pct: 20, role: "Distributed backend and orchestration", dir: "go-backend", marker: "ProcessJobs" },
-  { tech: "TypeScript + React", pct: 12, role: "Product interface and visualization", dir: "src", marker: "createFileRoute" },
-  { tech: "PostgreSQL", pct: 12, role: "Authoritative system model and transactions", dir: "supabase/migrations", marker: "CREATE TABLE" },
-  { tech: "ClickHouse", pct: 10, role: "Runtime telemetry and historical analytics", dir: "clickhouse", marker: "guard_verdicts" },
+  {
+    tech: "Rust",
+    pct: 30,
+    role: "Code intelligence and deterministic analysis",
+    dir: "rust-engine",
+    marker: "detect",
+  },
+  {
+    tech: "Go",
+    pct: 20,
+    role: "Distributed backend and orchestration",
+    dir: "go-backend",
+    marker: "ProcessJobs",
+  },
+  {
+    tech: "TypeScript + React",
+    pct: 12,
+    role: "Product interface and visualization",
+    dir: "src",
+    marker: "createFileRoute",
+  },
+  {
+    tech: "PostgreSQL",
+    pct: 12,
+    role: "Authoritative system model and transactions",
+    dir: "supabase/migrations",
+    marker: "CREATE TABLE",
+  },
+  {
+    tech: "ClickHouse",
+    pct: 10,
+    role: "Runtime telemetry and historical analytics",
+    dir: "clickhouse",
+    marker: "guard_verdicts",
+  },
   { tech: "Qdrant", pct: 6, role: "Semantic retrieval", dir: "qdrant", marker: "code_embeddings" },
-  { tech: "Python", pct: 4, role: "ML experimentation and evaluation", dir: "python-ml", marker: "def evaluate" },
+  {
+    tech: "Python",
+    pct: 4,
+    role: "ML experimentation and evaluation",
+    dir: "python-ml",
+    marker: "def evaluate",
+  },
   { tech: "Redis", pct: 3, role: "Caching", dir: "docker-compose.yml", marker: "redis:" },
-  { tech: "Security, testing and reliability engineering", pct: 3, role: "System-wide assurance", dir: "gate", marker: "gate" },
+  {
+    tech: "Security, testing and reliability engineering",
+    pct: 3,
+    role: "System-wide assurance",
+    dir: "gate",
+    marker: "gate",
+  },
 ];
 
 const failures = [];
@@ -70,10 +112,16 @@ for (const a of ALLOCATION) {
   }
   const files = a.dir.endsWith(".yml") ? [a.dir] : collectFiles(a.dir);
   const hasMarker = files.some((f) => {
-    try { return read(f).includes(a.marker); } catch { return false; }
+    try {
+      return read(f).includes(a.marker);
+    } catch {
+      return false;
+    }
   });
   if (!hasMarker) failures.push(`${a.tech}: marker "${a.marker}" not found under ${a.dir}`);
-  rows.push(`${a.tech.padEnd(32)} ${String(a.pct).padStart(2)}%  ${hasMarker ? "OK" : "NO MARKER"}  ${a.role}`);
+  rows.push(
+    `${a.tech.padEnd(32)} ${String(a.pct).padStart(2)}%  ${hasMarker ? "OK" : "NO MARKER"}  ${a.role}`,
+  );
 }
 
 // 4. Build scripts must be wired for Rust + Go automation.
@@ -86,17 +134,62 @@ if (!exists(".github/workflows/verify-stack.yml")) failures.push("CI workflow mi
 // 5. The allocation must be used, not merely present. Each of these pairs is
 //    a live call site: removing the wiring fails this contract.
 const WIRING = [
-  { file: "src/lib/rust-engine.ts", marker: "requireRust: true", label: "Rust authoritative guard" },
-  { file: "src/components/graph/NodeInspector.tsx", marker: "authoritativeImpactLevel", label: "Rust used by live UI" },
+  {
+    file: "src/lib/rust-engine.ts",
+    marker: "requireRust: true",
+    label: "Rust authoritative guard",
+  },
+  {
+    file: "src/components/graph/NodeInspector.tsx",
+    marker: "authoritativeImpactLevel",
+    label: "Rust used by live UI",
+  },
   { file: "src/lib/redis.server.ts", marker: "UPSTASH_REDIS_REST_URL", label: "Redis adapter" },
   { file: "src/lib/analytics.server.ts", marker: "cacheGet<", label: "Redis used by live metrics" },
-  { file: "src/lib/infrastructure-status.server.ts", marker: "redisStatus", label: "Redis status visible" },
-  { file: "src/lib/issue-intelligence.ts", marker: "napier-issues", label: "Rust issue engines used by Issue panel" },
+  {
+    file: "src/lib/infrastructure-status.server.ts",
+    marker: "redisStatus",
+    label: "Redis status visible",
+  },
+  {
+    file: "src/lib/issue-intelligence.ts",
+    marker: "napier-issues",
+    label: "Rust issue engines used by Issue panel",
+  },
+  {
+    file: "src/routes/api.integrations.github.latest.ts",
+    marker: "supabaseAdmin",
+    label: "PostgreSQL (Supabase) live path",
+  },
+  {
+    file: "src/lib/analytics.server.ts",
+    marker: "clickhouseEnabled",
+    label: "ClickHouse analytics path",
+  },
+  { file: "src/lib/vector-stores.server.ts", marker: "qdrantEnabled", label: "Qdrant vector path" },
+  {
+    file: "src/lib/infrastructure-status.server.ts",
+    marker: "GO_BACKEND_URL",
+    label: "Go backend wired into worker/status path",
+  },
+  {
+    file: ".github/workflows/verify-stack.yml",
+    marker: "evaluate_fixes.py",
+    label: "Python evaluation runs in CI",
+  },
+  {
+    file: "scripts/gate-offline.mjs",
+    marker: "Rust gate binary missing",
+    label: "Tokenless security gate",
+  },
 ];
 console.log("Real-usage wiring (allocation must be used, not only present)");
 for (const wiring of WIRING) {
   const ok = exists(wiring.file) && read(wiring.file).includes(wiring.marker);
-  if (!ok) failures.push(`Not actually wired: ${wiring.label} (${wiring.file} missing "${wiring.marker}")`);
+  if (!ok)
+    failures.push(
+      `Not actually wired: ${wiring.label} (${wiring.file} missing "${wiring.marker}")`,
+    );
   console.log(`  ${ok ? "OK" : "MISSING"}  ${wiring.label}`);
 }
 

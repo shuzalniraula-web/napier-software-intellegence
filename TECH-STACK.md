@@ -4,17 +4,17 @@ Nykst is engineered as a polyglot, distributed system. Each language and technol
 is chosen for a specific responsibility. There is no compromise on the allocation
 below — it defines the system boundary and ownership.
 
-| Technology | Allocation | Responsibility |
-|------------|-----------|----------------|
-| Rust | 30% | Code intelligence and deterministic analysis |
-| Go | 20% | Distributed backend and orchestration |
-| TypeScript + React | 12% | Product interface and visualization |
-| PostgreSQL | 12% | Authoritative system model and transactions |
-| ClickHouse | 10% | Runtime telemetry and historical analytics |
-| Qdrant | 6% | Semantic retrieval |
-| Python | 4% | ML experimentation and evaluation |
-| Redis | 3% | Caching |
-| Security, testing and reliability engineering | 3% | System-wide assurance |
+| Technology                                    | Allocation | Responsibility                               |
+| --------------------------------------------- | ---------- | -------------------------------------------- |
+| Rust                                          | 30%        | Code intelligence and deterministic analysis |
+| Go                                            | 20%        | Distributed backend and orchestration        |
+| TypeScript + React                            | 12%        | Product interface and visualization          |
+| PostgreSQL                                    | 12%        | Authoritative system model and transactions  |
+| ClickHouse                                    | 10%        | Runtime telemetry and historical analytics   |
+| Qdrant                                        | 6%         | Semantic retrieval                           |
+| Python                                        | 4%         | ML experimentation and evaluation            |
+| Redis                                         | 3%         | Caching                                      |
+| Security, testing and reliability engineering | 3%         | System-wide assurance                        |
 
 ---
 
@@ -33,6 +33,7 @@ Located in `rust-engine/`. Owns:
 Communication: Exposes a gRPC/JSON API consumed by the Go backend and the MCP server.
 
 ### Key invariants
+
 - Zero false positives are acceptable — a finding must name file, line, and evidence.
 - Deterministic: same input always produces same output.
 - No AI key required for any Rust analysis path.
@@ -41,17 +42,19 @@ Communication: Exposes a gRPC/JSON API consumed by the Go backend and the MCP se
 
 ## Go — 20% — Distributed backend and orchestration
 
-Located in `go-backend/`. Owns:
+Located in `go-backend/`. Owns (verified routes in `internal/api/router.go`):
 
-- Job queue and worker orchestration (repo ingestion, self-heal, analysis)
-- Durable job state machine (pending → running → done → failed)
-- GitHub App OAuth flow and installation management
-- Webhook ingestion from GitHub
-- Rate limiting and backpressure
-- MCP server transport (stdio + SSE + streamable HTTP)
-- Service discovery and health checks
+- Job queue endpoints: `POST /api/self/jobs/heal`, `/api/team/workspaces/…`
+- MCP analyze endpoint: `POST /api/mcp/analyze`
+- Health endpoint: `GET /health` (probed by the TypeScript worker when
+  `GO_BACKEND_URL` is configured; status reported honestly at
+  `/api/company/infrastructure`)
 
-Communication: gRPC to Rust engine, PostgreSQL for state, Redis for cache, ClickHouse for telemetry.
+Communication (docker-compose): PostgreSQL for state (`DATABASE_URL`),
+Redis for cache (`REDIS_ADDR`), Rust engine via gRPC (`RUST_ENGINE_ADDR`).
+GitHub OAuth, webhooks and the MCP HTTP transport live in the TypeScript
+worker (`src/routes/api.integrations.github.*`, `src/lib/mcp.server.ts`),
+not in Go — this allocation owns the Go job/MCP-analyze services.
 
 ---
 
@@ -65,7 +68,10 @@ Located in `src/`. Owns:
 - MCP guide and token connect pages
 - TanStack Router routes
 
-Communication: REST/gRPC-JSON to Go backend, direct PostgreSQL reads for read-only views.
+Communication: direct PostgreSQL (Supabase) reads/writes; env-gated
+adapters to Go backend (`GO_BACKEND_URL`), ClickHouse (`CLICKHOUSE_URL`),
+Qdrant (`QDRANT_URL`) and Redis (Upstash REST) with explicit fallbacks
+reported by `/api/company/infrastructure` — never silent substitution.
 
 ---
 
@@ -80,6 +86,7 @@ Located in Supabase (`supabase/migrations/`). Owns:
 - Audit ledger for all system transactions
 
 ### Key invariants
+
 - Every system mutation is a transactional row write.
 - Row-level security enforces workspace isolation.
 - Foreign keys maintain referential integrity across workspaces, repos, and issues.
@@ -97,8 +104,15 @@ Owns:
 - Repository mapping growth over time
 
 ### Key invariants
+
 - Append-only, columnar storage.
 - Retention: 90 days hot, 1 year cold.
+
+### Runtime wiring
+
+`src/lib/analytics.server.ts` queries ClickHouse when `CLICKHOUSE_URL`
+is configured (production secret present), falling back to Supabase
+otherwise; the active backend is reported, never implied.
 
 ---
 
@@ -111,6 +125,12 @@ Owns:
 - Natural language query over the codebase graph
 
 Communication: gRPC from Go backend, Rust engine for embedding generation.
+
+### Runtime wiring
+
+`src/lib/vector-stores.server.ts` upserts/searches Qdrant from
+`workspace-memory-vector.server.ts` when `QDRANT_URL` is configured,
+with Supabase pgvector fallback otherwise.
 
 ---
 
@@ -135,6 +155,13 @@ Owns:
 - Session and rate-limit counters
 - MCP tool response cache (short TTL)
 
+### Runtime wiring
+
+`src/lib/redis.server.ts` (Upstash REST) backs analytics caching when
+`UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` are configured;
+unconfigured means a clean cache miss, reported as fallback — not a
+silent in-memory substitute.
+
 ---
 
 ## Security, testing and reliability engineering — 3% — System-wide assurance
@@ -150,15 +177,15 @@ Owns:
 
 ## Interface contracts
 
-| Boundary | Protocol | Owner |
-|----------|----------|-------|
-| Frontend → Go backend | REST / gRPC-JSON | TypeScript ↔ Go |
-| Go backend → Rust engine | gRPC | Go ↔ Rust |
-| Go backend → Qdrant | gRPC | Go ↔ Qdrant |
-| Go backend → ClickHouse | HTTP | Go ↔ ClickHouse |
-| Go backend → Redis | RESP | Go ↔ Redis |
-| MCP client → Go server | stdio / SSE / Streamable HTTP | Any ↔ Go |
-| Rust engine → filesystem | direct file read | Rust |
+| Boundary                 | Protocol                      | Owner           |
+| ------------------------ | ----------------------------- | --------------- |
+| Frontend → Go backend    | REST / gRPC-JSON              | TypeScript ↔ Go |
+| Go backend → Rust engine | gRPC                          | Go ↔ Rust       |
+| Go backend → Qdrant      | gRPC                          | Go ↔ Qdrant     |
+| Go backend → ClickHouse  | HTTP                          | Go ↔ ClickHouse |
+| Go backend → Redis       | RESP                          | Go ↔ Redis      |
+| MCP client → Go server   | stdio / SSE / Streamable HTTP | Any ↔ Go        |
+| Rust engine → filesystem | direct file read              | Rust            |
 
 ---
 
