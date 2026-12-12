@@ -14,6 +14,22 @@ import { ISSUES_WORKER_URL } from "@/lib/issue-intelligence";
  * Cloudflare and labels the response `rust-wasm`. It never computes
  * depth in TypeScript and never claims the Go path when it did not run.
  */
+async function readUpstream(response: Response): Promise<unknown> {
+  const contentType = response.headers.get("content-type") ?? "(none)";
+  const text = await response.text();
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    return {
+      error: `Upstream returned non-JSON response`,
+      upstreamStatus: response.status,
+      contentType,
+      bodyTail: text.slice(-4000),
+      parseError: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
 export const Route = createFileRoute("/api/issues/depth")({
   server: {
     handlers: {
@@ -41,9 +57,7 @@ export const Route = createFileRoute("/api/issues/depth")({
               body,
               signal: AbortSignal.timeout(30_000),
             });
-            const payload: unknown = await upstream.json().catch(() => ({
-              error: `Native orchestrator returned HTTP ${upstream.status} without JSON.`,
-            }));
+            const payload: unknown = await readUpstream(upstream);
             return json(payload, {
               status: upstream.status,
               headers: { "x-depth-backend": "go-rust", "cache-control": "no-store" },
@@ -59,9 +73,7 @@ export const Route = createFileRoute("/api/issues/depth")({
             body,
             signal: AbortSignal.timeout(30_000),
           });
-          const payload: unknown = await upstream.json().catch(() => ({
-            error: `Rust/WASM depth engine returned HTTP ${upstream.status} without JSON.`,
-          }));
+          const payload: unknown = await readUpstream(upstream);
           return json(payload, {
             status: upstream.status,
             headers: { "x-depth-backend": "rust-wasm", "cache-control": "no-store" },

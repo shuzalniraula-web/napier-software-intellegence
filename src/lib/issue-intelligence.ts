@@ -429,8 +429,18 @@ export async function fetchDepth(
     ...(signal ? { signal } : {}),
   });
   if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(payload?.error ?? `Depth engine returned HTTP ${response.status}`);
+    const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    const detail = payload
+      ? Object.entries(payload)
+          .filter(([key]) => key !== "error")
+          .map(([key, value]) => `${key}: ${String(value)}`)
+          .join(" · ")
+      : "";
+    const message =
+      typeof payload?.["error"] === "string"
+        ? payload["error"]
+        : `Depth engine returned HTTP ${response.status}`;
+    throw new Error(detail ? `${message} — ${detail}` : message);
   }
   const payload = (await response.json()) as DepthResponseWire;
   return {

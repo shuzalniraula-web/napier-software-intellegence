@@ -566,9 +566,39 @@ async fn go_depth_handler(
             )
         })?;
     let status = response.status();
-    let payload: serde_json::Value = response.json().await.unwrap_or_else(
-        |_| serde_json::json!({ "error": "Go orchestrator returned a non-JSON response" }),
-    );
+    let content_type = response
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("(none)")
+        .to_string();
+    let bytes = response.bytes().await.map_err(|e| {
+        (
+            StatusCode::BAD_GATEWAY,
+            Json(serde_json::json!({
+                "error": "Could not read Go orchestrator response",
+                "detail": e.to_string(),
+            })),
+        )
+    })?;
+    let body_tail: String = {
+        let text = String::from_utf8_lossy(&bytes);
+        if text.chars().count() <= 4000 {
+            text.to_string()
+        } else {
+            text.chars().skip(text.chars().count() - 4000).collect()
+        }
+    };
+    let payload: serde_json::Value = match serde_json::from_slice(&bytes) {
+        Ok(value) => value,
+        Err(e) => serde_json::json!({
+            "error": "Go orchestrator returned a non-JSON response",
+            "upstreamStatus": status.as_u16(),
+            "contentType": content_type,
+            "bodyTail": body_tail,
+            "parseError": e.to_string(),
+        }),
+    };
     Ok((status, Json(payload)))
 }
 
