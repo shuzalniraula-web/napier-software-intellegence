@@ -8,7 +8,7 @@
 #   fly secrets set ANTHROPIC_API_KEY=<key>   # Claude Code agent
 #   fly secrets set OPENAI_API_KEY=<key>      # Codex / OpenCode agents
 #   fly secrets set GITHUB_TOKEN=<read-only fine-grained PAT>  # optional, private clones
-app = "napier-issues-native"
+app = "napier-software-intellegence"
 primary_region = "sin"
 kill_timeout = "10s"
 

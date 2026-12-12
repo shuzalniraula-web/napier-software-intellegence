@@ -70,7 +70,7 @@ Deploy (one time, from this directory):
 ```sh
 # install flyctl once (Windows): winget install FlyLabs.flyctl  — or see fly.io/docs
 fly auth login
-fly apps create napier-issues-native        # skip if apps create prompts with the name from fly.toml
+fly apps create napier-software-intellegence -r sin   # skip if the app already exists (toml app must match)
 fly secrets set SANDBOX_SHARED_SECRET=$(openssl rand -hex 32)
 fly secrets set GITHUB_TOKEN=<read-only fine-grained PAT: Contents read>
 # Optional, only for the Buildspace coding-agent runner (your keys, your billing):
@@ -84,7 +84,7 @@ Then point the main Napier worker at it (browser never holds the key;
 
 ```sh
 # from the repository root
-wrangler secret put NAPIER_SANDBOX_URL     # value: https://napier-issues-native.fly.dev
+wrangler secret put NAPIER_SANDBOX_URL     # value: https://napier-software-intellegence.fly.dev
 wrangler secret put NAPIER_SANDBOX_KEY     # same value as SANDBOX_SHARED_SECRET above
 ```
 
