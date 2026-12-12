@@ -298,11 +298,19 @@ function trackersFor(
 
 /* ---------------- evidence strip ---------------- */
 
-function EvidenceStrip({ items, onOpen }: { items: Evidence[]; onOpen: (n: GraphNode) => void }) {
+function EvidenceStrip({
+  items,
+  onOpen,
+  label = "Source evidence",
+}: {
+  items: Evidence[];
+  onOpen: (n: GraphNode) => void;
+  label?: string;
+}) {
   if (items.length === 0) return null;
   return (
     <div className="mt-2.5">
-      <div className="text-muted-foreground text-[9px] tracking-normal">Source evidence</div>
+      <div className="text-muted-foreground text-[9px] tracking-normal">{label}</div>
       <div className="mt-1.5 flex flex-wrap gap-1">
         {items.map((e, i) => {
           const inner = (
@@ -599,7 +607,7 @@ function IssueDepthBlock({
                   </div>
                 )}
                 {depth.dependencies.direct.length ? (
-                  depth.dependencies.direct.slice(0, 6).map((edge, index) => (
+                  depth.dependencies.direct.map((edge, index) => (
                     <p key={index} className="mt-0.5 text-[10px]">
                       <PathLink path={edge.path} />
                       <span className="text-muted-foreground font-mono">
@@ -781,8 +789,6 @@ function SeverityBadge({ severity }: { severity: string }) {
   );
 }
 
-const MAX_ROWS_SHOWN = 15;
-
 function BlastRiskList({ data }: { data: ClassifyResponse }) {
   if (!data.blastRisk.length)
     return (
@@ -793,6 +799,10 @@ function BlastRiskList({ data }: { data: ClassifyResponse }) {
     );
   return (
     <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-2">
+      <p className="text-muted-foreground font-mono text-[9px]">
+        Showing all {data.blastRisk.length} blast risk group(s) · every exposed file listed, no
+        truncation
+      </p>
       {data.blastRisk.map((issue) => {
         const report = issue.blast;
         if (!report) return null;
@@ -818,7 +828,7 @@ function BlastRiskList({ data }: { data: ClassifyResponse }) {
               {report.totalImpactedFiles} file(s) exposed:
             </p>
             <ul className="mt-1 space-y-1">
-              {report.affectedNodes.slice(0, MAX_ROWS_SHOWN).map((node, nodeIndex) => (
+              {report.affectedNodes.map((node, nodeIndex) => (
                 <motion.li
                   key={`${node.filePath}-${node.hopDistance}`}
                   initial={{ opacity: 0, x: -8 }}
@@ -864,12 +874,6 @@ function BlastRiskList({ data }: { data: ClassifyResponse }) {
                 </motion.li>
               ))}
             </ul>
-            {report.affectedNodes.length > MAX_ROWS_SHOWN && (
-              <p className="text-muted-foreground mt-1 text-[10px]">
-                +{report.affectedNodes.length - MAX_ROWS_SHOWN} more exposed file(s) in the Rust
-                response
-              </p>
-            )}
           </motion.div>
         );
       })}
@@ -894,7 +898,10 @@ function SilentDriftList({ data }: { data: ClassifyResponse }) {
     );
   return (
     <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-2">
-      {data.silentDrift.slice(0, MAX_ROWS_SHOWN).map((issue) => {
+      <p className="text-muted-foreground font-mono text-[9px]">
+        Showing all {data.silentDrift.length} silent drift finding(s) · no truncation
+      </p>
+      {data.silentDrift.map((issue) => {
         const drift = issue.drift;
         if (!drift) return null;
         return (
@@ -921,11 +928,6 @@ function SilentDriftList({ data }: { data: ClassifyResponse }) {
           </motion.div>
         );
       })}
-      {data.silentDrift.length > MAX_ROWS_SHOWN && (
-        <p className="text-muted-foreground text-[10px]">
-          +{data.silentDrift.length - MAX_ROWS_SHOWN} more drift finding(s) in the Rust response
-        </p>
-      )}
     </motion.div>
   );
 }
@@ -1006,7 +1008,7 @@ function ReadyBlockedList({ data }: { data: ClassifyResponse }) {
           Blocked · {data.blocked.length}
         </h3>
         {data.blocked.length ? (
-          data.blocked.slice(0, MAX_ROWS_SHOWN).map((issue) => {
+          data.blocked.map((issue) => {
             const blocker = issue.resolution?.blocker;
             return (
               <motion.div
@@ -1057,11 +1059,6 @@ function ReadyBlockedList({ data }: { data: ClassifyResponse }) {
           })
         ) : (
           <TabEmpty>Nothing is Blocked — every routed issue is Ready above.</TabEmpty>
-        )}
-        {data.blocked.length > MAX_ROWS_SHOWN && (
-          <p className="text-muted-foreground text-[10px]">
-            +{data.blocked.length - MAX_ROWS_SHOWN} more blocked issue(s) in the Rust response
-          </p>
         )}
       </section>
     </motion.div>
@@ -1836,98 +1833,124 @@ export function MentorPanel({
                         TypeScript substitute is shown.
                       </p>
                     )}
-                    <motion.div
-                      variants={listStagger}
-                      initial="hidden"
-                      animate="show"
-                      className="space-y-1"
-                    >
-                      {(panelIssues.length ? panelIssues : DEMO_ISSUES).slice(0, 6).map((issue) => {
-                        const number =
-                          issue.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ??
-                          issue.id.match(/(\d+)/)?.[1] ??
-                          "";
-                        const issueDepthData = depths.get(issue.id);
-                        const demo = DEMO_ISSUES.find((item) => item.title === issue.title);
-                        const target =
-                          teamWorkspaceId && deepRepository && number
-                            ? `/issues/${teamWorkspaceId}/${number}?repo=${encodeURIComponent(deepRepository)}`
-                            : demo
-                              ? `/issues/demo/${demo.number}`
-                              : "/team";
-                        return (
-                          <motion.div key={issue.id} variants={rowIn}>
-                            <div className="flex items-center gap-2">
-                              <span
-                                className="mt-0.5 size-1.5 shrink-0 rounded-full"
-                                style={{ background: sevTone[issue.severity] ?? "var(--primary)" }}
-                              />
-                              {(() => {
-                                // A router Link inside this overlay was not
-                                // navigating — the click never reached the router.
-                                // A plain window navigation always opens the page.
-                                return (
-                                  <button
-                                    type="button"
-                                    onPointerDown={(event) => {
-                                      event.stopPropagation();
-                                      if (event.button === 0) window.location.assign(target);
-                                    }}
-                                    className="text-primary min-w-0 flex-1 truncate text-left text-[11px] hover:underline"
-                                    title="Open the full issue detail"
-                                  >
-                                    {issue.title} →
-                                  </button>
-                                );
-                              })()}
-                            </div>
-                            {(() => {
-                              // One real line of depth under each issue: which
-                              // part of the codebase, how big it is, how far a
-                              // change reaches and how risky — all measured
-                              // from the stored analysis, never assumed.
-                              const depth = depths.get(issue.id);
-                              if (!depth) return null;
-                              const part = (depth.areas ?? [])[0];
-                              const extra = depth.organization.repositories.length;
+                    {(() => {
+                      const displayIssues = (panelIssues.length ? panelIssues : DEMO_ISSUES).map(
+                        (issue) => ({
+                          ...issue,
+                          evidence:
+                            "evidence" in issue && typeof issue.evidence === "string"
+                              ? issue.evidence
+                              : "",
+                        }),
+                      );
+                      return (
+                        <>
+                          <p className="text-muted-foreground mb-2 font-mono text-[9px]">
+                            Showing all {displayIssues.length} open issue(s) · click a title for the
+                            full issue page · click a file in the depth block to open it in the
+                            graph
+                          </p>
+                          <motion.div
+                            variants={listStagger}
+                            initial="hidden"
+                            animate="show"
+                            className="space-y-2"
+                          >
+                            {displayIssues.map((issue) => {
+                              const number =
+                                issue.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ??
+                                issue.id.match(/(\d+)/)?.[1] ??
+                                "";
+                              const issueDepthData = depths.get(issue.id);
+                              const demo = DEMO_ISSUES.find((item) => item.title === issue.title);
+                              const target =
+                                teamWorkspaceId && deepRepository && number
+                                  ? `/issues/${teamWorkspaceId}/${number}?repo=${encodeURIComponent(deepRepository)}`
+                                  : demo
+                                    ? `/issues/demo/${demo.number}`
+                                    : "/team";
                               return (
-                                <p className="text-muted-foreground mt-0.5 mb-2 text-[10px] leading-relaxed">
-                                  {part
-                                    ? part.area +
-                                      " · " +
-                                      part.files.length +
-                                      " file(s) · " +
-                                      depth.dependencies.count +
-                                      " importer(s) · " +
-                                      depth.status.level +
-                                      " blast"
-                                    : depth.failure.evidence}
-                                  {extra ? " · " + extra + " other repo(s) import this code" : ""}
-                                </p>
+                                <motion.div key={issue.id} variants={rowIn}>
+                                  <div className="flex items-center gap-2">
+                                    <span
+                                      className="mt-0.5 size-1.5 shrink-0 rounded-full"
+                                      style={{
+                                        background: sevTone[issue.severity] ?? "var(--primary)",
+                                      }}
+                                    />
+                                    {(() => {
+                                      // A router Link inside this overlay was not
+                                      // navigating — the click never reached the router.
+                                      // A plain window navigation always opens the page.
+                                      return (
+                                        <button
+                                          type="button"
+                                          onPointerDown={(event) => {
+                                            event.stopPropagation();
+                                            if (event.button === 0) window.location.assign(target);
+                                          }}
+                                          className="text-primary min-w-0 flex-1 truncate text-left text-[11px] hover:underline"
+                                          title="Open the full issue detail"
+                                        >
+                                          {issue.title} →
+                                        </button>
+                                      );
+                                    })()}
+                                  </div>
+                                  <p
+                                    className="text-muted-foreground mt-1 truncate text-[10px] leading-relaxed"
+                                    title={issue.evidence}
+                                  >
+                                    Evidence: {issue.evidence || "No detector evidence stored."}
+                                  </p>
+                                  {(() => {
+                                    // One real line of depth under each issue: which
+                                    // part of the codebase, how big it is, how far a
+                                    // change reaches and how risky — all measured
+                                    // from the stored analysis, never assumed.
+                                    const depth = depths.get(issue.id);
+                                    if (!depth) return null;
+                                    const part = (depth.areas ?? [])[0];
+                                    const extra = depth.organization.repositories.length;
+                                    return (
+                                      <p className="text-muted-foreground mt-0.5 mb-2 text-[10px] leading-relaxed">
+                                        {part
+                                          ? part.area +
+                                            " · " +
+                                            part.files.length +
+                                            " file(s) · " +
+                                            depth.dependencies.count +
+                                            " importer(s) · " +
+                                            depth.status.level +
+                                            " blast"
+                                          : depth.failure.evidence}
+                                        {extra
+                                          ? " · " + extra + " other repo(s) import this code"
+                                          : ""}
+                                      </p>
+                                    );
+                                  })()}
+                                  {issueDepthData && (
+                                    <IssueDepthBlock
+                                      issue={issue}
+                                      depth={issueDepthData}
+                                      expanded={openDepth === issue.id}
+                                      onToggle={() =>
+                                        setOpenDepth(openDepth === issue.id ? null : issue.id)
+                                      }
+                                      onOpenDeep={() => window.location.assign(target)}
+                                      {...(onJumpToPath ? { onJumpToPath } : {})}
+                                    />
+                                  )}
+                                </motion.div>
                               );
-                            })()}
-                            {issueDepthData && (
-                              <IssueDepthBlock
-                                issue={issue}
-                                depth={issueDepthData}
-                                expanded={openDepth === issue.id}
-                                onToggle={() =>
-                                  setOpenDepth(openDepth === issue.id ? null : issue.id)
-                                }
-                                onOpenDeep={() => window.location.assign(target)}
-                                {...(onJumpToPath ? { onJumpToPath } : {})}
-                              />
-                            )}
+                            })}
                           </motion.div>
-                        );
-                      })}
-                      {panelIssues.length > 6 && (
-                        <p className="text-muted-foreground text-[10px]">
-                          +{panelIssues.length - 6} more in the team Issues tab
-                        </p>
-                      )}
-                    </motion.div>
+                        </>
+                      );
+                    })()}
                     <EvidenceStrip
+                      label="Area evidence · selected node (not per issue)"
                       items={trackers.find((t) => t.id === "problems")?.evidence ?? []}
                       onOpen={onOpen}
                     />
