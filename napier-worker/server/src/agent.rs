@@ -216,6 +216,42 @@ fn zero_proof() -> VerificationProof {
     }
 }
 
+/// Preflight: the agent binary must exist and answer `--version`.
+/// Split out so the missing-binary path is testable deterministically
+/// on any host (CI runners may or may not preinstall agent CLIs).
+pub(crate) async fn check_agent_binary(
+    program: &str,
+    version_args: &[String],
+) -> Result<(), (StatusCode, String)> {
+    let version_out = tokio::time::timeout(
+        Duration::from_secs(20),
+        tokio::process::Command::new(program)
+            .args(version_args)
+            .output(),
+    )
+    .await;
+    match version_out {
+        Ok(Ok(out)) if out.status.success() => Ok(()),
+        Ok(Ok(out)) => Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!(
+                "{program} binary is present but unhealthy (--version failed): {}",
+                tail(&String::from_utf8_lossy(&out.stderr), 500)
+            ),
+        )),
+        Ok(Err(e)) => Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!(
+                "{program} binary not found on this server ({e}) — install it in the Docker image (npm install -g @anthropic-ai/claude-code / @openai/codex / opencode-ai)"
+            ),
+        )),
+        Err(_) => Err((
+            StatusCode::GATEWAY_TIMEOUT,
+            format!("{program} --version timed out"),
+        )),
+    }
+}
+
 /// Run one agent session end to end on a disposable clone.
 pub async fn run_agent(
     req: AgentRunRequest,
@@ -240,43 +276,8 @@ pub async fn run_agent(
             ),
         ));
     }
-    let (agent_args, version_args) = kind.command("probe");
-    let _ = agent_args;
-    let version_out = tokio::time::timeout(
-        Duration::from_secs(20),
-        tokio::process::Command::new(kind.program())
-            .args(&version_args)
-            .output(),
-    )
-    .await;
-    match version_out {
-        Ok(Ok(out)) if out.status.success() => {}
-        Ok(Ok(out)) => {
-            return Err((
-                StatusCode::SERVICE_UNAVAILABLE,
-                format!(
-                    "{} binary is present but unhealthy (--version failed): {}",
-                    kind.program(),
-                    tail(&String::from_utf8_lossy(&out.stderr), 500)
-                ),
-            ));
-        }
-        Ok(Err(e)) => {
-            return Err((
-                StatusCode::SERVICE_UNAVAILABLE,
-                format!(
-                    "{} binary not found on this server ({e}) — install it in the Docker image (npm install -g @anthropic-ai/claude-code / @openai/codex / opencode-ai)",
-                    kind.program()
-                ),
-            ));
-        }
-        Err(_) => {
-            return Err((
-                StatusCode::GATEWAY_TIMEOUT,
-                format!("{} --version timed out", kind.program()),
-            ));
-        }
-    }
+    let (_, version_args) = kind.command("probe");
+    check_agent_binary(kind.program(), &version_args).await?;
 
     let root = unique_temp_dir("napier-agent");
     let repo = root.join("repo");
@@ -592,12 +593,29 @@ mod tests {
 
     #[tokio::test]
     async fn missing_agent_binary_fails_closed_with_503() {
-        // `claude` is not installed in the test environment: the runner
-        // must report the missing binary, never fabricate a result.
-        let req = sample_req();
-        let err = run_agent(req, &cfg()).await.expect_err("must fail closed");
+        // Deterministic on any host: a deliberately nonexistent program
+        // must report 503, never fabricate a result. (The previous form
+        // of this test assumed `claude` was absent from the test machine,
+        // which is not true on every CI runner image.)
+        let err = check_agent_binary(
+            "napier-definitely-missing-binary-xyz",
+            &["--version".to_string()],
+        )
+        .await
+        .expect_err("must fail closed");
         assert_eq!(err.0, StatusCode::SERVICE_UNAVAILABLE);
         assert!(err.1.contains("not found"), "got: {}", err.1);
+    }
+
+    #[tokio::test]
+    async fn missing_api_key_fails_closed_before_any_run() {
+        let mut no_key = cfg();
+        no_key.anthropic_api_key = None;
+        let err = run_agent(sample_req(), &no_key)
+            .await
+            .expect_err("must fail closed");
+        assert_eq!(err.0, StatusCode::SERVICE_UNAVAILABLE);
+        assert!(err.1.contains("ANTHROPIC_API_KEY"), "got: {}", err.1);
     }
 
     #[tokio::test]
