@@ -150,6 +150,13 @@ pub fn classify(req: ClassifyRequest, generated_at: &str) -> ClassifyResponse {
     }
 }
 
+/// [`napier_core::depth::compute_depths`] serialized for the wire.
+pub fn depth_value(req: napier_core::depth::DepthRequest, generated_at: &str) -> serde_json::Value {
+    let response = napier_core::depth::compute_depths(&req, generated_at);
+    serde_json::to_value(&response)
+        .unwrap_or_else(|e| serde_json::json!({ "error": format!("serialization failed: {e}") }))
+}
+
 /// [`classify`] serialized for the wire.
 pub fn classify_value(req: ClassifyRequest, generated_at: &str) -> serde_json::Value {
     let response = classify(req, generated_at);
@@ -199,6 +206,29 @@ mod wasm_fetch {
                 };
                 let generated_at = worker::Date::now().to_string();
                 let value = super::classify_value(request, &generated_at);
+                json_response(&value)
+            }
+            (Method::Post, "/depth") => {
+                let body = match req.json::<serde_json::Value>().await {
+                    Ok(value) => value,
+                    Err(e) => {
+                        return with_cors(Response::from_json(&serde_json::json!({
+                            "error": format!("request body is not valid JSON: {e}")
+                        }))?)
+                        .map(|r| r.with_status(400));
+                    }
+                };
+                let request: napier_core::depth::DepthRequest = match serde_json::from_value(body) {
+                    Ok(request) => request,
+                    Err(e) => {
+                        return with_cors(Response::from_json(&serde_json::json!({
+                            "error": format!("invalid depth request: {e}")
+                        }))?)
+                        .map(|r| r.with_status(400));
+                    }
+                };
+                let generated_at = worker::Date::now().to_string();
+                let value = super::depth_value(request, &generated_at);
                 json_response(&value)
             }
             (Method::Options, _) => {

@@ -7,6 +7,7 @@
 //! Wire format is camelCase JSON (the frontend is TypeScript); enum values
 //! are snake_case (`blast_risk`, `signature_change`, …).
 
+pub mod depth;
 pub mod graph;
 
 use serde::{Deserialize, Serialize};

@@ -511,12 +511,21 @@ async fn root_handler(
         "service": "napier-issues-native",
         "description": "Napier issue-intelligence native server (classify, sandbox gates, coding-agent runner)",
         "website": "https://napier-software-intelligence.shuzalniraula.workers.dev",
-        "routes": ["GET /", "GET /health", "POST /classify", "POST /gates/run", "POST /agent/run", "GET /agent/status/:runId"],
+        "routes": ["GET /", "GET /health", "POST /classify", "POST /depth", "POST /gates/run", "POST /agent/run", "GET /agent/status/:runId"],
         "treeSitterSourceScan": cfg!(feature = "tree-sitter"),
         "sandboxConfigured": cfg.shared_secret.is_some(),
         "agents": ["claude", "codex", "opencode"],
     }))
     .into_response()
+}
+
+async fn depth_handler(
+    Json(req): Json<napier_core::depth::DepthRequest>,
+) -> Json<serde_json::Value> {
+    Json(napier_issues_worker::depth_value(
+        req,
+        &napier_core::now_rfc3339(),
+    ))
 }
 
 async fn classify_handler(Json(req): Json<ClassifyRequest>) -> Json<serde_json::Value> {
@@ -600,6 +609,7 @@ pub fn router(cfg: GatesConfig) -> Router {
         .route("/", get(root_handler))
         .route("/health", get(health_handler))
         .route("/classify", post(classify_handler))
+        .route("/depth", post(depth_handler))
         .route("/gates/run", post(gates_handler))
         .route("/agent/run", post(agent_start_handler))
         .route("/agent/status/{run_id}", get(agent_status_handler))

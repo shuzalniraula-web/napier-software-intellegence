@@ -279,6 +279,159 @@ export function buildClassifyRequest(input: {
   };
 }
 
+/* ---------------- issue depth (Rust-computed) ---------------- */
+
+export interface IssueDepthWire {
+  areas: Array<{ area: string; files: string[] }>;
+  failure: {
+    evidence: string;
+    paths: string[];
+    incidents: string[];
+    recurrences: number;
+  };
+  dependencies: {
+    direct: Array<{ path: string; role: string; line: number }>;
+    count: number;
+    tests: string[];
+    services: string[];
+    entrypoints: string[];
+    cycles: string[][];
+    transitive: Array<{ path: string; via: string }>;
+  };
+  logic: string;
+  history: Array<{ sha: string; message: string; date: string; url?: string }>;
+  pullRequests: Array<{
+    number: number;
+    title: string;
+    state: string;
+    mergedAt: string | null;
+    url?: string;
+  }>;
+  legacy: {
+    firstSeen: string | null;
+    commitsTouching: number;
+    coChanged: Array<{ path: string; count: number }>;
+  };
+  architecture: Array<{ path: string; layer: string | null }>;
+  organization: {
+    repositories: Array<{ repository: string; importers: string[]; services: string[] }>;
+    totalImporters: number;
+  };
+  status: { level: string; teams: number; services: number };
+}
+
+export interface DepthResponseWire {
+  repository: string;
+  generatedAt: string;
+  depths: Array<{ issueId: string; depth: IssueDepthWire }>;
+  limitations: string[];
+}
+
+type DepthEdgeLike = { from?: string; to?: string; kind?: string };
+
+function depthEdges(edges: Array<DepthEdgeLike> | undefined) {
+  return (edges ?? [])
+    .filter((e) => typeof e.from === "string" && typeof e.to === "string")
+    .map((e) => ({ from: e.from as string, to: e.to as string, kind: e.kind ?? "internal" }));
+}
+
+/**
+ * Builds the depth request from the stored snapshot. Returns null when
+ * the snapshot carries no analysis — depth then honestly does not exist
+ * (demo/no-analysis rows stay plain text, never dressed up).
+ */
+export function buildDepthRequest(input: {
+  repository: string;
+  snapshot: RepositorySnapshot;
+  node: GraphNode;
+  openIssues: Array<{
+    id: string;
+    title: string;
+    area?: string;
+    evidence: string;
+    likelyFiles?: string[];
+  }>;
+  teamSnapshots?: RepositorySnapshot[];
+}): Record<string, unknown> | null {
+  const analysis = input.snapshot.analysis;
+  if (!analysis?.files?.length) return null;
+  const serviceName = (s: unknown): string => {
+    const rec = s as { name?: unknown; id?: unknown };
+    return typeof rec.name === "string" ? rec.name : String(rec.id ?? "");
+  };
+  return {
+    repository: input.repository,
+    nodeLabel: input.node.label,
+    ...(input.node.detail?.path ? { nodePath: input.node.detail.path } : {}),
+    nodeBlastLevel: input.node.blast.level,
+    nodeBlastTeams: input.node.blast.teams,
+    nodeBlastServices: input.node.blast.services,
+    analyzedFiles: analysis.files.map((f) => ({
+      path: f.path,
+      role: f.role,
+      imports: f.imports.map((r) => ({
+        target: r.target ?? null,
+        kind: r.kind,
+        names: r.names ?? [],
+      })),
+      services: f.services,
+    })),
+    servicesCatalog: analysis.services.map((s) => ({ name: serviceName(s), files: s.files })),
+    cycles: analysis.cycles,
+    dependencyEdges: depthEdges(
+      input.snapshot.dependency_graph?.edges as Array<DepthEdgeLike> | undefined,
+    ),
+    historyCommits: (input.snapshot.history?.commits ?? []).map((c) => ({
+      sha: c.sha,
+      message: c.message,
+      date: c.date,
+      files: c.files,
+      ...(c.url ? { url: c.url } : {}),
+    })),
+    historyPrs: (input.snapshot.history?.pullRequests ?? []).map((pr) => ({
+      number: pr.number,
+      title: pr.title,
+      state: pr.state,
+      mergedAt: pr.mergedAt,
+      files: pr.files,
+    })),
+    snapshotIssues: (input.snapshot.issues ?? []).map((r) => ({
+      title: String(r["title"] ?? ""),
+      body: String(r["body"] ?? ""),
+      state: String(r["state"] ?? ""),
+    })),
+    teamRepositories: (input.teamSnapshots ?? []).map((s) => ({
+      fullName: s.repository?.full_name ?? "",
+      edges: depthEdges(s.dependency_graph?.edges as Array<DepthEdgeLike> | undefined),
+      serviceNames: (s.analysis?.services ?? []).map(serviceName).filter(Boolean),
+    })),
+    openIssues: input.openIssues.map((i) => ({
+      id: i.id,
+      title: i.title,
+      area: i.area ?? "",
+      evidence: i.evidence,
+      body: "",
+      likelyFiles: i.likelyFiles ?? [],
+    })),
+  };
+}
+
+export async function fetchDepth(
+  request: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<DepthResponseWire> {
+  const response = await fetch(`${ISSUES_WORKER_URL}/depth`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(request),
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) {
+    throw new Error(`Rust depth engine returned HTTP ${response.status}`);
+  }
+  return (await response.json()) as DepthResponseWire;
+}
+
 export async function classifyIssues(
   request: Record<string, unknown>,
   signal?: AbortSignal,

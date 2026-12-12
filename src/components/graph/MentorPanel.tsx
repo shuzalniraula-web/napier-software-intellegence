@@ -20,15 +20,18 @@ import type { ProblemTrace, RepositorySnapshot } from "@/lib/repository-graph";
 import { CoworkAgents } from "./CoworkAgents";
 import { VirtualCodeLab } from "./VirtualCodeLab";
 import { IssueDeepDive } from "@/components/team/IssueDeepDive";
-import { enrichLiveIssueFiles, issueDepth, type IssueDepth } from "@/lib/issue-depth";
+import { enrichLiveIssueFiles } from "@/lib/issue-depth";
 import {
   buildClassifyRequest,
+  buildDepthRequest,
   classifyIssues,
   classifySeedPaths,
+  fetchDepth,
   ISSUE_TABS,
   ISSUES_WORKER_URL,
   type CandidateForClassify,
   type ClassifyResponse,
+  type IssueDepthWire,
   type IssueTabId,
   type SourceForClassify,
   type VerificationProof,
@@ -351,7 +354,7 @@ function IssueDepthBlock({
   action,
 }: {
   issue: { id: string; title: string };
-  depth: IssueDepth;
+  depth: IssueDepthWire;
   expanded: boolean;
   onToggle: () => void;
   onOpenDeep: () => void;
@@ -1469,23 +1472,43 @@ export function MentorPanel({
     [liveIssues, issues, repositorySnapshot],
   );
 
-  // The depth shown inside the panel itself, not only behind a modal click.
-  // Computed from the stored analysis, so it is identical to the deep dive.
-  const depths = useMemo(() => {
-    const map = new Map<string, IssueDepth>();
-    for (const issue of panelIssues) {
-      map.set(
-        issue.id,
-        issueDepth({
-          issue,
-          node,
-          ...(repositorySnapshot ? { snapshot: repositorySnapshot } : {}),
-          ...(teamSnapshots?.length ? { teamSnapshots } : {}),
-        }),
-      );
+  // Depth is computed by the Rust engine (POST /depth) from the stored
+  // analysis — TypeScript renders it, never substitutes for it. While it
+  // loads, rows simply have no depth line yet; if the engine is
+  // unreachable the panel says so explicitly instead of inventing depth.
+  const [depths, setDepths] = useState<Map<string, IssueDepthWire>>(new Map());
+  const [depthError, setDepthError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!repositorySnapshot) {
+      setDepths(new Map());
+      return;
     }
-    return map;
-  }, [panelIssues, node, repositorySnapshot, teamSnapshots]);
+    const request = buildDepthRequest({
+      repository: deepRepository || repositorySnapshot.repository?.full_name || "",
+      snapshot: repositorySnapshot,
+      node,
+      openIssues: panelIssues,
+      ...(teamSnapshots?.length ? { teamSnapshots } : {}),
+    });
+    if (!request) {
+      setDepths(new Map());
+      setDepthError(null);
+      return;
+    }
+    const controller = new AbortController();
+    fetchDepth(request, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setDepths(new Map(data.depths.map((d) => [d.issueId, d.depth])));
+        setDepthError(null);
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setDepths(new Map());
+        setDepthError(cause instanceof Error ? cause.message : "Rust depth engine unreachable");
+      });
+    return () => controller.abort();
+  }, [panelIssues, node, repositorySnapshot, teamSnapshots, deepRepository]);
   const [focusedIssue, setFocusedIssue] = useState<string | null>(null);
 
   /* Rust issue engine (napier-issues worker): the four Issue views are
@@ -1793,6 +1816,15 @@ export function MentorPanel({
               >
                 {issueTab === "open" && (
                   <div className="border-border bg-surface rounded-lg border px-3 py-2.5">
+                    {depthError && (
+                      <p
+                        role="alert"
+                        className="mb-2 rounded-lg border border-amber-400/30 bg-amber-400/5 px-2.5 py-1.5 text-[10px] leading-relaxed text-amber-300"
+                      >
+                        Rust depth engine unreachable: {depthError}. Depth is unavailable — no
+                        TypeScript substitute is shown.
+                      </p>
+                    )}
                     <motion.div
                       variants={listStagger}
                       initial="hidden"
