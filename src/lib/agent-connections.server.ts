@@ -19,23 +19,27 @@ import { currentUserId, decryptKey, encryptKey } from "@/lib/byok.server";
  *                         draw on the user's Cursor plan. Cursor has no
  *                         subscription-token env for headless runs, so we do
  *                         not pretend otherwise.
+ *   opencode api_key     → an Anthropic or OpenAI API key (the user's choice
+ *                         of provider is recorded inside the encrypted
+ *                         credential JSON). Provider keys are OpenCode's
+ *                         documented CI credential. Subscription tokens are
+ *                         NOT accepted: Anthropic disallows Claude
+ *                         subscription use via third-party tools.
  *
  * Stored AES-256-GCM encrypted (same NYKST_BYOK_SECRET handling as BYOK
  * chat keys) in `user_agent_connections`. The plaintext is decrypted only
  * server-side, only to forward to the Fly agent runner for that user's own
  * run, and is never returned to the browser, logged, or included in a job
- * result. OpenCode has no per-user connection here: it runs on the
- * operator's Anthropic/OpenAI keys when configured, and fails closed
- * otherwise.
+ * result. Without a connection, operator keys remain the fallback.
  */
 
-export type AgentConnectionKind = "claude" | "codex" | "cursor";
+export type AgentConnectionKind = "claude" | "codex" | "cursor" | "opencode";
 export type AgentCredentialKind = "subscription" | "api_key";
 
-export const CONNECTABLE_AGENTS: AgentConnectionKind[] = ["claude", "codex", "cursor"];
+export const CONNECTABLE_AGENTS: AgentConnectionKind[] = ["claude", "codex", "cursor", "opencode"];
 
 export function isConnectableAgent(value: unknown): value is AgentConnectionKind {
-  return value === "claude" || value === "codex" || value === "cursor";
+  return value === "claude" || value === "codex" || value === "cursor" || value === "opencode";
 }
 
 export function isCredentialKind(value: unknown): value is AgentCredentialKind {
@@ -78,6 +82,12 @@ export const AGENT_CREDENTIAL_SPEC: Record<
     // No subscription kind: null means "kind not offered for this agent".
     envVar: { subscription: null, api_key: "CURSOR_API_KEY" },
   },
+  opencode: {
+    label: "OpenCode",
+    // Provider API key only; the provider (anthropic|openai) is recorded
+    // inside the encrypted credential JSON. No subscription kind.
+    envVar: { subscription: null, api_key: "ANTHROPIC_API_KEY or OPENAI_API_KEY" },
+  },
 };
 
 function hasControlOrWhitespace(value: string): boolean {
@@ -101,7 +111,9 @@ export function validateAgentCredential(
     throw new AgentConnectionError(
       agent === "cursor"
         ? "Cursor connects with an API key (Dashboard → API Keys). There is no Cursor subscription-token option for headless runs."
-        : `${spec.label} does not accept a ${kind} credential here.`,
+        : agent === "opencode"
+          ? "OpenCode connects with an Anthropic or OpenAI API key. Subscription tokens cannot be used through OpenCode (Anthropic disallows Claude subscription use via third-party tools)."
+          : `${spec.label} does not accept a ${kind} credential here.`,
       400,
     );
   }
@@ -138,6 +150,33 @@ export function validateAgentCredential(
     return value;
   }
 
+  if (agent === "opencode" && kind === "api_key") {
+    // Stored shape: {"provider":"anthropic"|"openai","key":"..."} — the
+    // provider decides which env var the Rust runner sets for the process.
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      throw new AgentConnectionError(
+        "Choose the OpenCode provider (Anthropic or OpenAI), then paste that provider's API key.",
+        400,
+      );
+    }
+    const record = parsed as Record<string, unknown>;
+    const provider = typeof record["provider"] === "string" ? record["provider"].toLowerCase() : "";
+    const key = typeof record["key"] === "string" ? record["key"].trim() : "";
+    if (provider !== "anthropic" && provider !== "openai") {
+      throw new AgentConnectionError("OpenCode provider must be Anthropic or OpenAI.", 400);
+    }
+    if (key.length < 12 || key.length > 8192 || hasControlOrWhitespace(key)) {
+      throw new AgentConnectionError(
+        "That API key looks incomplete. Paste the full key exactly as issued — one line, no spaces.",
+        400,
+      );
+    }
+    return JSON.stringify({ provider, key });
+  }
+
   if (value.length < 12 || value.length > 8192 || hasControlOrWhitespace(value)) {
     throw new AgentConnectionError(
       "That credential looks incomplete. Paste the full token/key exactly as issued — one line, no spaces.",
@@ -159,7 +198,9 @@ export function credentialLast4(credential: string): string {
       const tokens = parsed["tokens"] as Record<string, unknown> | undefined;
       const token =
         (typeof tokens?.["access_token"] === "string" ? tokens["access_token"] : undefined) ??
-        (typeof parsed["openai_api_key"] === "string" ? parsed["openai_api_key"] : undefined);
+        (typeof parsed["openai_api_key"] === "string" ? parsed["openai_api_key"] : undefined) ??
+        // OpenCode stored shape: {"provider":"anthropic"|"openai","key":"..."}
+        (typeof parsed["key"] === "string" ? parsed["key"] : undefined);
       return token ? token.slice(-4) : "auth";
     } catch {
       return "auth";
@@ -203,9 +244,7 @@ const COLUMNS = "agent, credential_kind, key_ciphertext, key_last4, updated_at";
 // Synchronous on purpose: Table is thenable, so `await`ing a helper that
 // returns it would unwrap to the query result type instead of the table.
 function connectionsTable(): Table {
-  return (supabaseAdmin as unknown as { from(name: string): Table }).from(
-    "user_agent_connections",
-  );
+  return (supabaseAdmin as unknown as { from(name: string): Table }).from("user_agent_connections");
 }
 
 function storageError(error: { message: string } | null, action: string): AgentConnectionError {
@@ -214,7 +253,7 @@ function storageError(error: { message: string } | null, action: string): AgentC
     /user_agent_connections|schema cache|does not exist|Could not find the table/i.test(message)
   ) {
     return new AgentConnectionError(
-      "Agent connections storage is not set up yet. Apply supabase/migrations/20261213000000_user_agent_connections.sql in Supabase, then retry.",
+      "Agent connections storage is not ready yet. Apply the latest agent-connection migrations in Supabase (20261213000000_user_agent_connections.sql, then 20261214000000_opencode_agent_connections.sql), then retry.",
       503,
     );
   }

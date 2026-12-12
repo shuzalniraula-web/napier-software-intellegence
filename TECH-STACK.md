@@ -262,9 +262,10 @@ cross-repository importers. Without a joined CI outcome it never claims
 A signed-in user can connect their own coding-agent credential in
 Buildspace: a Claude subscription OAuth token (`claude setup-token` →
 `CLAUDE_CODE_OAUTH_TOKEN`) or Anthropic API key, a Codex access token /
-`~/.codex/auth.json` (ChatGPT plan sign-in) or OpenAI API key, or a Cursor
+`~/.codex/auth.json` (ChatGPT plan sign-in) or OpenAI API key, a Cursor
 API key (Cursor's documented headless credential; there is no Cursor
-subscription-token option). Credentials are stored AES-256-GCM encrypted in
+subscription-token option), or an OpenCode provider API key (Anthropic or
+OpenAI — subscription tokens cannot be used through OpenCode). Credentials are stored AES-256-GCM encrypted in
 `user_agent_connections` (service-role only), decrypted only server-side,
 and forwarded to the Fly Rust runner only for that user's run. The runner
 applies exactly one credential plan per process and removes every other

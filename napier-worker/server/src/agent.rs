@@ -94,7 +94,11 @@ impl AgentKind {
                 vec!["--version".to_string()],
             ),
             AgentKind::OpenCode => (
-                vec!["run".to_string(), prompt.to_string()],
+                // --auto: auto-approve permissions in the disposable clone
+                // (exists in opencode-ai 1.x; --standalone is v2-only and is
+                // deliberately not used — per-run HOME isolation below gives
+                // the same fresh-server guarantee on both majors).
+                vec!["run".to_string(), "--auto".to_string(), prompt.to_string()],
                 vec!["--version".to_string()],
             ),
         }
@@ -104,7 +108,7 @@ impl AgentKind {
     pub fn accepts_user_credential(&self) -> bool {
         matches!(
             self,
-            AgentKind::Claude | AgentKind::Codex | AgentKind::Cursor
+            AgentKind::Claude | AgentKind::Codex | AgentKind::Cursor | AgentKind::OpenCode
         )
     }
 
@@ -126,7 +130,9 @@ impl AgentKind {
                 Some("CURSOR_API_KEY")
             }
             AgentKind::OpenCode
-                if cfg.anthropic_api_key.is_none() && cfg.openai_api_key.is_none() =>
+                if !has_user_credential
+                    && cfg.anthropic_api_key.is_none()
+                    && cfg.openai_api_key.is_none() =>
             {
                 Some("ANTHROPIC_API_KEY or OPENAI_API_KEY")
             }
@@ -270,6 +276,9 @@ enum CredentialPlan {
     CodexApiKey(String),
     /// User's Cursor API key → CURSOR_API_KEY.
     CursorApiKey(String),
+    /// User's OpenCode provider API key → that provider's env var
+    /// (ANTHROPIC_API_KEY or OPENAI_API_KEY) in an isolated temp HOME.
+    OpenCodeApiKey { provider: String, key: String },
     /// Operator keys from this server's env (existing behaviour).
     Operator,
 }
@@ -282,7 +291,8 @@ impl CredentialPlan {
             | CredentialPlan::CodexAccessToken(_) => "user-subscription",
             CredentialPlan::ClaudeApiKey(_)
             | CredentialPlan::CodexApiKey(_)
-            | CredentialPlan::CursorApiKey(_) => "user-api-key",
+            | CredentialPlan::CursorApiKey(_)
+            | CredentialPlan::OpenCodeApiKey { .. } => "user-api-key",
             CredentialPlan::Operator => "operator",
         }
     }
@@ -301,6 +311,9 @@ impl CredentialPlan {
             | CredentialPlan::CodexAccessToken(s)
             | CredentialPlan::CodexApiKey(s)
             | CredentialPlan::CursorApiKey(s) => push_secret(&mut secrets, s),
+            CredentialPlan::OpenCodeApiKey { key, .. } => {
+                push_secret(&mut secrets, key);
+            }
             CredentialPlan::CodexAuthJson(s) => {
                 push_secret(&mut secrets, s);
                 // Also redact the individual tokens inside the document.
@@ -409,8 +422,32 @@ fn plan_user_credential(
         (AgentKind::Cursor, "subscription") => Err(bad_credential(
             "Cursor connects with an API key (Dashboard → API Keys); there is no Cursor subscription-token credential for headless runs",
         )),
-        (AgentKind::OpenCode, _) => Err(bad_credential(
-            "OpenCode does not accept a per-user credential here — it uses the operator Anthropic/OpenAI keys when configured",
+        (AgentKind::OpenCode, "api_key") => {
+            // Stored shape: {"provider":"anthropic"|"openai","key":"..."}.
+            // The provider decides which single env var the process receives.
+            let parsed: serde_json::Value = serde_json::from_str(value).map_err(|_| {
+                bad_credential(
+                    "OpenCode credential must be a provider API key (choose Anthropic or OpenAI in Buildspace)",
+                )
+            })?;
+            let provider = parsed["provider"]
+                .as_str()
+                .unwrap_or_default()
+                .trim()
+                .to_lowercase();
+            if provider != "anthropic" && provider != "openai" {
+                return Err(bad_credential(
+                    "OpenCode provider must be anthropic or openai",
+                ));
+            }
+            let key = parsed["key"].as_str().unwrap_or_default();
+            Ok(CredentialPlan::OpenCodeApiKey {
+                provider,
+                key: single_token(key, "OpenCode API key")?,
+            })
+        }
+        (AgentKind::OpenCode, "subscription") => Err(bad_credential(
+            "OpenCode connects with an Anthropic or OpenAI API key; subscription tokens cannot be used through OpenCode (Anthropic disallows Claude subscription use via third-party tools)",
         )),
         (_, other) => Err(bad_credential(format!(
             "credential kind must be subscription or api_key, got: {other}"
@@ -692,6 +729,32 @@ async fn run_agent_inner(
     // is the only credential source. (Claude `-p` prefers ANTHROPIC_API_KEY
     // over a subscription token, so this ordering is load-bearing.)
     clear_credential_env(&mut command);
+    // OpenCode isolates per run: fresh HOME + XDG dirs mean a fresh
+    // server/config/state, so one user's provider key can never leak into
+    // (or be shadowed by) a shared background service from another run.
+    // (Verified against opencode-ai 1.19.6 with a fake key: it auto-selects
+    // the env provider's model and fails on the bad key — no free fallback.)
+    let opencode_home = root.join("opencode-home");
+    if kind == AgentKind::OpenCode {
+        for sub in ["data", "config", "cache"] {
+            tokio::fs::create_dir_all(opencode_home.join(sub))
+                .await
+                .map_err(|e| {
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        format!("opencode home: {e}"),
+                    )
+                })?;
+        }
+        command.env("HOME", &opencode_home);
+        command.env("XDG_DATA_HOME", opencode_home.join("data"));
+        command.env("XDG_CONFIG_HOME", opencode_home.join("config"));
+        command.env("XDG_CACHE_HOME", opencode_home.join("cache"));
+        // Harmless where unsupported (opencode-ai 1.x); on versions that
+        // honour it, a bad user key fails instead of silently falling back
+        // to free models while reporting the user's credential.
+        command.env("OPENCODE_DISABLE_FREE_MODELS", "1");
+    }
     match plan {
         CredentialPlan::ClaudeOAuthToken(token) => {
             command.env("CLAUDE_CODE_OAUTH_TOKEN", token);
@@ -706,6 +769,13 @@ async fn run_agent_inner(
         }
         CredentialPlan::CursorApiKey(key) => {
             command.env("CURSOR_API_KEY", key);
+        }
+        CredentialPlan::OpenCodeApiKey { provider, key } => {
+            if provider == "anthropic" {
+                command.env("ANTHROPIC_API_KEY", key);
+            } else {
+                command.env("OPENAI_API_KEY", key);
+            }
         }
         CredentialPlan::Operator => {
             if let Some(key) = &cfg.anthropic_api_key {
@@ -980,7 +1050,7 @@ mod tests {
         assert_eq!(AgentKind::Cursor.program(), "cursor-agent");
         assert_eq!(AgentKind::parse("cursor-agent"), Some(AgentKind::Cursor));
         let (args, _) = AgentKind::OpenCode.command("do it");
-        assert_eq!(args[0], "run");
+        assert_eq!(args, vec!["run", "--auto", "do it"]);
     }
 
     #[test]
@@ -1013,6 +1083,14 @@ mod tests {
             Some("CURSOR_API_KEY")
         );
         assert_eq!(AgentKind::Claude.required_env(&cfg(), false), None);
+        // OpenCode: a connected user key satisfies it without operator keys…
+        let mut no_operator = cfg();
+        no_operator.anthropic_api_key = None;
+        assert_eq!(
+            AgentKind::OpenCode.required_env(&no_operator, false),
+            Some("ANTHROPIC_API_KEY or OPENAI_API_KEY")
+        );
+        assert_eq!(AgentKind::OpenCode.required_env(&no_operator, true), None);
     }
 
     #[test]
@@ -1065,10 +1143,54 @@ mod tests {
         assert!(
             plan_user_credential(AgentKind::Codex, &cred("subscription", r#"{"nope":1}"#)).is_err()
         );
+        // OpenCode: provider API key JSON → OpenCodeApiKey plan.
+        let plan = plan_user_credential(
+            AgentKind::OpenCode,
+            &cred(
+                "api_key",
+                r#"{"provider":"anthropic","key":"sk-ant-api-value"}"#,
+            ),
+        )
+        .unwrap();
+        match &plan {
+            CredentialPlan::OpenCodeApiKey { provider, key } => {
+                assert_eq!(provider, "anthropic");
+                assert_eq!(key, "sk-ant-api-value");
+            }
+            other => panic!("expected OpenCodeApiKey, got {other:?}"),
+        }
+        assert_eq!(plan.source(), "user-api-key");
+        let plan = plan_user_credential(
+            AgentKind::OpenCode,
+            &cred(
+                "api_key",
+                r#"{"provider":"openai","key":"sk-openai-value"}"#,
+            ),
+        )
+        .unwrap();
+        assert!(matches!(plan, CredentialPlan::OpenCodeApiKey { .. }));
+        // …but a bare key, an unknown provider, and subscription tokens are
+        // rejected — OpenCode subscription use is disallowed by Anthropic.
         assert!(
             plan_user_credential(AgentKind::OpenCode, &cred("api_key", "sk-some-value-here"))
                 .is_err()
         );
+        assert!(plan_user_credential(
+            AgentKind::OpenCode,
+            &cred(
+                "api_key",
+                r#"{"provider":"google","key":"sk-google-value"}"#
+            )
+        )
+        .is_err());
+        assert!(plan_user_credential(
+            AgentKind::OpenCode,
+            &cred(
+                "subscription",
+                r#"{"provider":"anthropic","key":"sk-ant-api-value"}"#
+            )
+        )
+        .is_err());
     }
 
     #[test]

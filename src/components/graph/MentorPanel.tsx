@@ -1419,6 +1419,15 @@ const AGENT_CONNECT_HELP: Record<
       linkLabel: "Cursor Dashboard API keys",
     },
   },
+  opencode: {
+    api_key: {
+      steps:
+        "Choose the provider whose model OpenCode should use, then paste that provider's API key. OpenCode runs headless on provider keys in CI — subscription tokens cannot be used through OpenCode (Anthropic disallows Claude subscription use via third-party tools).",
+      placeholder: "sk-ant-… (Anthropic) or sk-… (OpenAI)",
+      link: "https://opencode.ai/docs/providers/",
+      linkLabel: "OpenCode providers",
+    },
+  },
 };
 
 type AgentConnectionWire = {
@@ -1466,6 +1475,7 @@ function AgentRunnerCard({
   const [connections, setConnections] = useState<AgentConnectionWire[] | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [credentialKind, setCredentialKind] = useState<"subscription" | "api_key">("subscription");
+  const [opencodeProvider, setOpencodeProvider] = useState<"anthropic" | "openai">("anthropic");
   const [credentialInput, setCredentialInput] = useState("");
   const [connectionBusy, setConnectionBusy] = useState(false);
   const [connectionMessage, setConnectionMessage] = useState<string | null>(null);
@@ -1497,14 +1507,16 @@ function AgentRunnerCard({
   }, []);
 
   useEffect(() => {
-    if (agent === "cursor") setCredentialKind("api_key");
+    if (agent === "cursor" || agent === "opencode") setCredentialKind("api_key");
     setCredentialInput("");
     setConnectionMessage(null);
   }, [agent]);
 
   const selectedConnection = connections?.find((c) => c.agent === agent) ?? null;
   const connectHelp =
-    AGENT_CONNECT_HELP[agent]?.[agent === "cursor" ? "api_key" : credentialKind] ?? null;
+    AGENT_CONNECT_HELP[agent]?.[
+      agent === "cursor" || agent === "opencode" ? "api_key" : credentialKind
+    ] ?? null;
 
   const connectAgent = async () => {
     if (connectionBusy || !credentialInput.trim()) return;
@@ -1514,7 +1526,16 @@ function AgentRunnerCard({
       const res = await fetch("/api/issues/agent-connection", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ agent, credentialKind, credential: credentialInput.trim() }),
+        body: JSON.stringify({
+          agent,
+          credentialKind,
+          // OpenCode stores which provider the key belongs to; the runner
+          // sets exactly that provider's env var for the process.
+          credential:
+            agent === "opencode"
+              ? JSON.stringify({ provider: opencodeProvider, key: credentialInput.trim() })
+              : credentialInput.trim(),
+        }),
       });
       const data = (await res.json().catch(() => null)) as {
         error?: string;
@@ -1665,7 +1686,7 @@ function AgentRunnerCard({
         <h3 className="text-[13px] font-semibold">Coding agent · Claude Code / Codex / Cursor</h3>
       </div>
       <p className="text-muted-foreground text-[11px] leading-relaxed">
-        Connect your own paid Claude, Codex or Cursor credential and the agent codes in
+        Connect your own paid Claude, Codex, Cursor or OpenCode credential and the agent codes in
         Napier&apos;s sandbox clone on YOUR plan, with this issue&apos;s evidence and blast context
         — not in your browser. Its diff becomes Ready only after Napier&apos;s four gates pass; the
         agent gets no shortcut.
@@ -1705,95 +1726,98 @@ function AgentRunnerCard({
                 </button>
               </div>
             ) : (
-              agent !== "opencode" && (
-                <>
-                  <p className="text-muted-foreground text-[10px] leading-relaxed">
-                    Not connected — runs will use Napier&apos;s operator key for this agent if one
-                    is configured, otherwise they fail closed. Connect yours to code on your own
-                    plan:
-                  </p>
-                  {connectHelp && (
-                    <>
-                      {agent !== "cursor" && (
-                        <div className="flex gap-2" role="radiogroup" aria-label="Credential type">
-                          {(["subscription", "api_key"] as const).map((kind) => (
-                            <button
-                              key={kind}
-                              type="button"
-                              role="radio"
-                              aria-checked={credentialKind === kind}
-                              onClick={() => setCredentialKind(kind)}
-                              className={cn(
-                                "rounded-lg border px-2.5 py-1 text-[10px] font-semibold",
-                                credentialKind === kind
-                                  ? "border-primary/60 bg-primary/10 text-foreground"
-                                  : "border-border text-muted-foreground hover:text-foreground",
-                              )}
-                            >
-                              {kind === "subscription" ? "My subscription" : "API key"}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                      <p className="text-muted-foreground text-[10px] leading-relaxed">
-                        {connectHelp.steps}{" "}
-                        <a
-                          href={connectHelp.link}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-primary hover:underline"
-                        >
-                          {connectHelp.linkLabel}
-                        </a>
-                      </p>
-                      {agent === "codex" && credentialKind === "subscription" ? (
-                        <textarea
-                          value={credentialInput}
-                          onChange={(e) => setCredentialInput(e.target.value)}
-                          rows={3}
-                          spellCheck={false}
-                          autoComplete="off"
-                          placeholder={connectHelp.placeholder}
-                          aria-label={`${AGENT_LABELS[agent]} subscription credential`}
-                          className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
-                        />
-                      ) : (
-                        <input
-                          value={credentialInput}
-                          onChange={(e) => setCredentialInput(e.target.value)}
-                          type="password"
-                          spellCheck={false}
-                          autoComplete="off"
-                          placeholder={connectHelp.placeholder}
-                          aria-label={`${AGENT_LABELS[agent]} credential`}
-                          className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
-                        />
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => void connectAgent()}
-                        disabled={connectionBusy || !credentialInput.trim()}
-                        className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60"
+              <>
+                <p className="text-muted-foreground text-[10px] leading-relaxed">
+                  Not connected — runs will use Napier&apos;s operator key for this agent if one is
+                  configured, otherwise they fail closed. Connect yours to code on your own plan:
+                </p>
+                {connectHelp && (
+                  <>
+                    {agent !== "cursor" && agent !== "opencode" && (
+                      <div className="flex gap-2" role="radiogroup" aria-label="Credential type">
+                        {(["subscription", "api_key"] as const).map((kind) => (
+                          <button
+                            key={kind}
+                            type="button"
+                            role="radio"
+                            aria-checked={credentialKind === kind}
+                            onClick={() => setCredentialKind(kind)}
+                            className={cn(
+                              "rounded-lg border px-2.5 py-1 text-[10px] font-semibold",
+                              credentialKind === kind
+                                ? "border-primary/60 bg-primary/10 text-foreground"
+                                : "border-border text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            {kind === "subscription" ? "My subscription" : "API key"}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <p className="text-muted-foreground text-[10px] leading-relaxed">
+                      {connectHelp.steps}{" "}
+                      <a
+                        href={connectHelp.link}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-primary hover:underline"
                       >
-                        {connectionBusy && <Loader2 className="size-3.5 animate-spin" />}
-                        Connect {AGENT_LABELS[agent]}
-                      </button>
-                      <p className="text-muted-foreground text-[9px] leading-relaxed">
-                        Stored encrypted on Napier&apos;s server, shown back only as its last 4
-                        characters, and sent only to Napier&apos;s sandbox to run your jobs. You can
-                        disconnect (deletes it) any time.
-                      </p>
-                    </>
-                  )}
-                </>
-              )
-            )}
-            {agent === "opencode" && (
-              <p className="text-muted-foreground text-[10px] leading-relaxed">
-                OpenCode runs on Napier&apos;s operator Anthropic/OpenAI keys when configured, and
-                fails closed otherwise. Connect Claude, Codex or Cursor above to code on your own
-                plan.
-              </p>
+                        {connectHelp.linkLabel}
+                      </a>
+                    </p>
+                    {agent === "opencode" && (
+                      <select
+                        value={opencodeProvider}
+                        onChange={(e) =>
+                          setOpencodeProvider(e.target.value as "anthropic" | "openai")
+                        }
+                        aria-label="OpenCode provider"
+                        className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+                      >
+                        <option value="anthropic">Anthropic API key</option>
+                        <option value="openai">OpenAI API key</option>
+                      </select>
+                    )}
+                    {agent === "codex" && credentialKind === "subscription" ? (
+                      <textarea
+                        value={credentialInput}
+                        onChange={(e) => setCredentialInput(e.target.value)}
+                        rows={3}
+                        spellCheck={false}
+                        autoComplete="off"
+                        placeholder={connectHelp.placeholder}
+                        aria-label={`${AGENT_LABELS[agent]} subscription credential`}
+                        className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
+                      />
+                    ) : (
+                      <input
+                        value={credentialInput}
+                        onChange={(e) => setCredentialInput(e.target.value)}
+                        type="password"
+                        spellCheck={false}
+                        autoComplete="off"
+                        placeholder={connectHelp.placeholder}
+                        aria-label={`${AGENT_LABELS[agent]} credential`}
+                        className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void connectAgent()}
+                      disabled={connectionBusy || !credentialInput.trim()}
+                      className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60"
+                    >
+                      {connectionBusy && <Loader2 className="size-3.5 animate-spin" />}
+                      Connect {AGENT_LABELS[agent]}
+                    </button>
+                    <p className="text-muted-foreground text-[9px] leading-relaxed">
+                      Stored encrypted on Napier&apos;s server, shown back only as its last 4
+                      characters, and sent only to Napier&apos;s sandbox to run your jobs. You can
+                      disconnect (deletes it) any time.
+                    </p>
+                  </>
+                )}
+              </>
             )}
             {selectedConnection && (
               <p className="text-muted-foreground text-[9px]">

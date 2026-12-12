@@ -11,11 +11,11 @@ import {
 } from "../src/lib/agent-connections.server";
 
 describe("connectable agents and credential kinds", () => {
-  test("offers claude, codex and cursor — not opencode (operator keys only)", () => {
-    expect(CONNECTABLE_AGENTS).toEqual(["claude", "codex", "cursor"]);
+  test("offers claude, codex, cursor and opencode", () => {
+    expect(CONNECTABLE_AGENTS).toEqual(["claude", "codex", "cursor", "opencode"]);
     expect(isConnectableAgent("claude")).toBe(true);
     expect(isConnectableAgent("cursor")).toBe(true);
-    expect(isConnectableAgent("opencode")).toBe(false);
+    expect(isConnectableAgent("opencode")).toBe(true);
     expect(isConnectableAgent("chatgpt")).toBe(false);
     expect(isCredentialKind("subscription")).toBe(true);
     expect(isCredentialKind("api_key")).toBe(true);
@@ -29,6 +29,9 @@ describe("connectable agents and credential kinds", () => {
     expect(AGENT_CREDENTIAL_SPEC.cursor.envVar.api_key).toBe("CURSOR_API_KEY");
     // Cursor has no subscription-token option for headless runs.
     expect(AGENT_CREDENTIAL_SPEC.cursor.envVar.subscription).toBeNull();
+    // OpenCode: provider API key only, no subscription kind.
+    expect(AGENT_CREDENTIAL_SPEC.opencode.envVar.subscription).toBeNull();
+    expect(AGENT_CREDENTIAL_SPEC.opencode.envVar.api_key).toContain("OPENAI_API_KEY");
   });
 });
 
@@ -89,6 +92,36 @@ describe("validateAgentCredential", () => {
       throw new Error("should have thrown");
     } catch (error) {
       expect((error as AgentConnectionError).message).toContain("auth.json");
+    }
+  });
+
+  test("opencode accepts provider-key JSON and rejects bare keys, bad providers, subscriptions", () => {
+    const stored = validateAgentCredential(
+      "opencode",
+      "api_key",
+      JSON.stringify({ provider: "Anthropic", key: "sk-ant-api-value" }),
+    );
+    expect(JSON.parse(stored)).toEqual({ provider: "anthropic", key: "sk-ant-api-value" });
+    expect(credentialLast4(stored)).toBe("alue");
+    expect(() => validateAgentCredential("opencode", "api_key", "sk-ant-api-value")).toThrow(
+      AgentConnectionError,
+    );
+    expect(() =>
+      validateAgentCredential(
+        "opencode",
+        "api_key",
+        JSON.stringify({ provider: "google", key: "sk-google-value" }),
+      ),
+    ).toThrow(AgentConnectionError);
+    try {
+      validateAgentCredential(
+        "opencode",
+        "subscription",
+        JSON.stringify({ provider: "anthropic", key: "sk-ant-api-value" }),
+      );
+      throw new Error("should have thrown");
+    } catch (error) {
+      expect((error as AgentConnectionError).message).toContain("Subscription tokens cannot");
     }
   });
 
