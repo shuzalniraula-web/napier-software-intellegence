@@ -1,6 +1,6 @@
-# Nykst Technology Stack — Engineering Allocation
+# Napier Technology Stack — Engineering Allocation
 
-Nykst is engineered as a polyglot, distributed system. Each language and technology
+Napier is engineered as a polyglot, distributed system. Each language and technology
 is chosen for a specific responsibility. There is no compromise on the allocation
 below — it defines the system boundary and ownership.
 
@@ -20,7 +20,11 @@ below — it defines the system boundary and ownership.
 
 ## Rust — 30% — Code intelligence and deterministic analysis
 
-Located in `rust-engine/`. Owns:
+Located in `rust-engine/` (native gRPC engine + bench/gate binaries) and
+`napier-worker/` (the issue-intelligence engines: `napier-core`,
+`napier-blast`, `napier-drift`, `napier-orchestrator`, shipped both as a
+wasm32 Cloudflare Worker and as the native Fly.io server
+`napier-issues-serve`). Owns:
 
 - Dependency graph construction and traversal
 - Blast radius computation (`nykst_blast_radius`)
@@ -64,7 +68,7 @@ Located in `src/`. Owns:
 
 - Landing page, workspace dashboard, graph navigator
 - Issue detail panels with Impact-style template
-- Self-heal UI, floating Nykst widget
+- Self-heal UI, floating Napier widget
 - MCP guide and token connect pages
 - TanStack Router routes
 
@@ -82,7 +86,8 @@ Located in Supabase (`supabase/migrations/`). Owns:
 - Workspaces, members, roles, capabilities
 - Repository mappings and ingestion records
 - Issue records, fix plans, consequence memory
-- Payment submissions and subscription state
+- Membership tier catalogue display (checkout is simulated in-browser;
+  no payment or subscription data is stored anywhere)
 - Audit ledger for all system transactions
 
 ### Key invariants
@@ -175,38 +180,81 @@ Owns:
 
 ---
 
+## Declared platform & supporting technologies
+
+The nine allocation rows above are the non-negotiable split (total 100%).
+Everything actually in use also runs **inside** one of those rows — this
+section declares it so nothing in production is undeclared. Percentages
+do not change.
+
+| Technology                                              | Allocation row                        | Where it runs / is used                                                                              |
+| ------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Cloudflare Workers + Wrangler                           | TypeScript + React (hosting)          | Production runtime of the main app (`napier-software-intelligence` worker)                           |
+| Fly.io                                                  | Rust (hosting)                        | Native server app (`napier-software-intellegence`) for tree-sitter scan, sandbox gates, agent runner |
+| TanStack Start + Nitro (cloudflare preset)              | TypeScript + React                    | SSR/server-route framework and build target                                                          |
+| Vite + @vitejs/plugin-react                             | TypeScript + React                    | Build tooling                                                                                        |
+| Tailwind CSS v4                                         | TypeScript + React                    | Styling system                                                                                       |
+| Motion (`motion/react`)                                 | TypeScript + React                    | Spring-physics UI animation vocabulary                                                               |
+| Radix UI + Zod                                          | TypeScript + React                    | Accessible primitives, schema validation                                                             |
+| Supabase (Postgres hosting, Auth, pgvector)             | PostgreSQL                            | Authoritative DB; pgvector is the Qdrant fallback                                                    |
+| Upstash (serverless Redis REST)                         | Redis                                 | Production Redis hosting when configured                                                             |
+| Docker + docker-compose                                 | Security (local topology)             | Local full stack: postgres, redis, clickhouse, qdrant, rust-engine, go-backend                       |
+| Bun                                                     | Security (test runtime)               | `bun test` suite locally and in CI                                                                   |
+| Node.js                                                 | TypeScript + React (build)            | npm scripts and CI                                                                                   |
+| tree-sitter + tree-sitter-rust / tree-sitter-typescript | Rust                                  | Native AST extraction and source scan (`napier-blast`, `napier-drift`)                               |
+| petgraph (`StableDiGraph`, `Bfs`, `tarjan_scc`)         | Rust                                  | Blast walks and cycle detection                                                                      |
+| tokio                                                   | Rust                                  | Async sandbox gates and agent runner (native server)                                                 |
+| tonic + prost (gRPC)                                    | Rust                                  | `rust-engine` transport                                                                              |
+| axum + tower-http                                       | Rust                                  | `napier-issues-serve` HTTP API                                                                       |
+| serde / serde_json / chrono / thiserror                 | Rust                                  | Typed schemas, timestamps, errors (`napier-core`)                                                    |
+| GitHub API + GitHub App (OAuth)                         | TypeScript + React                    | Repo connection, ingestion, live issues, PR creation                                                 |
+| Slack + Jira connectors                                 | TypeScript + React                    | Connectors panel integrations                                                                        |
+| Anthropic API (BYOK)                                    | TypeScript + React; Rust agent runner | User-supplied keys only — Co Work agents and the Claude Code agent                                   |
+| OpenAI API (BYOK)                                       | TypeScript + React; Rust agent runner | User-supplied keys only — Co Work agents and the Codex agent                                         |
+| Claude Code CLI (`@anthropic-ai/claude-code`)           | Rust (Fly image)                      | Buildspace coding-agent runner (headless, sandbox clone)                                             |
+| Codex CLI (`@openai/codex`)                             | Rust (Fly image)                      | Buildspace coding-agent runner (headless, sandbox clone)                                             |
+| OpenCode CLI (`opencode-ai`)                            | Rust (Fly image)                      | Buildspace coding-agent runner (headless, sandbox clone)                                             |
+
+Undeclared-by-design: nothing else. If a technology is used in
+production or CI, it appears above or in the nine rows. `scripts/verify-stack.mjs`
+enforces the headline declarations below.
+
+---
+
 ## Interface contracts
 
-| Boundary                 | Protocol                      | Owner           |
-| ------------------------ | ----------------------------- | --------------- |
-| Frontend → Go backend    | REST / gRPC-JSON              | TypeScript ↔ Go |
-| Go backend → Rust engine | gRPC                          | Go ↔ Rust       |
-| Go backend → Qdrant      | gRPC                          | Go ↔ Qdrant     |
-| Go backend → ClickHouse  | HTTP                          | Go ↔ ClickHouse |
-| Go backend → Redis       | RESP                          | Go ↔ Redis      |
-| MCP client → Go server   | stdio / SSE / Streamable HTTP | Any ↔ Go        |
-| Rust engine → filesystem | direct file read              | Rust            |
+| Boundary                              | Protocol               | Owner                                          |
+| ------------------------------------- | ---------------------- | ---------------------------------------------- |
+| Frontend → Go backend                 | REST / gRPC-JSON       | TypeScript ↔ Go (`GO_BACKEND_URL`, env-gated)  |
+| TypeScript worker → Rust WASM         | in-process WebAssembly | TypeScript ↔ Rust (authoritative classify)     |
+| TypeScript worker → Fly native server | HTTPS JSON (proxied)   | TypeScript ↔ Rust (sources, gates, agent runs) |
+| Go backend → Rust engine              | gRPC                   | Go ↔ Rust                                      |
+| Go backend → Qdrant                   | gRPC                   | Go ↔ Qdrant                                    |
+| Go backend → ClickHouse               | HTTP                   | Go ↔ ClickHouse                                |
+| Go backend → Redis                    | RESP                   | Go ↔ Redis                                     |
+| MCP client → TypeScript worker        | HTTP (MCP)             | Any ↔ TypeScript (`src/lib/mcp.server.ts`)     |
+| Fly native server → GitHub            | HTTPS clone            | Rust → GitHub (sandbox clones)                 |
+| Fly native server → agent CLIs        | subprocess             | Rust → Claude Code / Codex / OpenCode          |
+| Rust engine → filesystem              | direct file read       | Rust                                           |
 
 ---
 
 ## Deployment topology
 
 ```
-┌─────────────┐      ┌──────────────────┐      ┌─────────────┐
-│   React UI  │─────▶│   Go Backend     │─────▶│  Rust Engine│
-│  (12%)      │      │   (20%)          │      │   (30%)     │
-└─────────────┘      └──────────────────┘      └─────────────┘
-         │                   │                   │
-         │                   ▼                   │
-         │            ┌──────────────────┐      │
-         └───────────▶│ PostgreSQL (12%) │      │
-                      └──────────────────┘      │
-         │                   │                   │
-         ▼                   ▼                   ▼
-    ┌──────────┐    ┌──────────┐    ┌──────────┐
-    │ ClickHouse│    │  Qdrant  │    │  Redis   │
-    │  (10%)   │    │   (6%)   │    │  (3%)    │
-    └──────────┘    └──────────┘    └──────────┘
+Cloudflare Worker — TypeScript + React (12%) + Nitro server routes
+ ├─ PostgreSQL / Supabase (12%) ........ authoritative model (+ pgvector fallback)
+ ├─ Rust WASM in-worker (30%) .......... authoritative classify, never silent TS fallback
+ ├─ HTTPS ─▶ Fly.io native Rust server (30%)
+ │     treesitter source scan · sandbox gates · Claude Code/Codex/OpenCode runner
+ ├─ Env-gated adapters (reported honestly at /api/company/infrastructure):
+ │     Go backend (20%, GO_BACKEND_URL) · ClickHouse (10%) · Qdrant (6%) · Redis/Upstash (3%)
+ └─ GitHub API/App · Slack/Jira connectors · Anthropic/OpenAI (BYOK only)
+
+Local docker-compose mirrors the supporting services:
+postgres · redis · clickhouse · qdrant · rust-engine · go-backend
+Python (4%) runs in CI evaluation only; Security/testing (3%) is the
+tokenless Rust gate + deterministic suites in CI.
 ```
 
 ---

@@ -92,6 +92,39 @@ for (const a of ALLOCATION) {
   }
 }
 
+// 2b. Platform/supporting technologies actually in use must be DECLARED
+// in TECH-STACK.md. Anything running in production or CI that is not
+// declared there fails this contract — declare it under its allocation
+// row (percentages never change) instead of deleting the check.
+const REQUIRED_DECLARATIONS = [
+  "Cloudflare Workers",
+  "Fly.io",
+  "TanStack Start",
+  "Nitro",
+  "Vite",
+  "Tailwind CSS",
+  "Docker",
+  "tree-sitter",
+  "petgraph",
+  "tokio",
+  "axum",
+  "Claude Code",
+  "Codex",
+  "OpenCode",
+  "Anthropic",
+  "OpenAI",
+  "Supabase",
+  "Upstash",
+  "Bun",
+];
+for (const declaration of REQUIRED_DECLARATIONS) {
+  if (!stackDoc.includes(declaration))
+    failures.push(`TECH-STACK.md does not declare in-use technology: ${declaration}`);
+}
+rows.push(
+  `Declared platforms/supporting tech: ${REQUIRED_DECLARATIONS.length} checked in TECH-STACK.md`,
+);
+
 // 3. Every layer must exist on disk and contain its marker.
 function collectFiles(dir, out = []) {
   if (!existsSync(join(ROOT, dir))) return out;
@@ -182,6 +215,11 @@ const WIRING = [
     marker: "Rust gate binary missing",
     label: "Tokenless security gate",
   },
+  {
+    file: "fly.toml",
+    marker: "napier-software-intellegence",
+    label: "Fly.io native Rust server declared",
+  },
 ];
 console.log("Real-usage wiring (allocation must be used, not only present)");
 for (const wiring of WIRING) {
@@ -193,7 +231,7 @@ for (const wiring of WIRING) {
   console.log(`  ${ok ? "OK" : "MISSING"}  ${wiring.label}`);
 }
 
-console.log("Nykst Technology Engineering Allocation");
+console.log("Napier Technology Engineering Allocation");
 console.log("=".repeat(70));
 console.log(rows.join("\n"));
 console.log("=".repeat(70));
