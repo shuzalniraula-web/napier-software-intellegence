@@ -1,0 +1,11 @@
+.git
+node_modules
+.output
+.tanstack
+.wrangler
+rust-engine/target
+go-backend
+python-ml
+napier-worker/target
+napier-worker/worker/build
+desktop
