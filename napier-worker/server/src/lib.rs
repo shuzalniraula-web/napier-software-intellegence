@@ -470,6 +470,21 @@ async fn health_handler(State(state): State<ServerState>) -> Json<serde_json::Va
     }))
 }
 
+/// Root route: Fly's doctor/health probes expect a 200 at `/` — an
+/// API-only server must still answer there instead of axum's empty 404.
+async fn root_handler(State(state): State<ServerState>) -> Json<serde_json::Value> {
+    let cfg = &state.cfg;
+    Json(serde_json::json!({
+        "ok": true,
+        "service": "napier-issues-native",
+        "description": "Napier issue-intelligence native server (classify, sandbox gates, coding-agent runner)",
+        "routes": ["GET /", "GET /health", "POST /classify", "POST /gates/run", "POST /agent/run", "GET /agent/status/:runId"],
+        "treeSitterSourceScan": cfg!(feature = "tree-sitter"),
+        "sandboxConfigured": cfg.shared_secret.is_some(),
+        "agents": ["claude", "codex", "opencode"],
+    }))
+}
+
 async fn classify_handler(Json(req): Json<ClassifyRequest>) -> Json<serde_json::Value> {
     Json(napier_issues_worker::classify_value(
         req,
@@ -548,6 +563,7 @@ async fn agent_status_handler(
 
 pub fn router(cfg: GatesConfig) -> Router {
     Router::new()
+        .route("/", get(root_handler))
         .route("/health", get(health_handler))
         .route("/classify", post(classify_handler))
         .route("/gates/run", post(gates_handler))
@@ -647,6 +663,17 @@ mod tests {
             anthropic_api_key: None,
             openai_api_key: None,
         });
+        let root = app
+            .clone()
+            .oneshot(Request::builder().uri("/").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(
+            root.status(),
+            StatusCode::OK,
+            "GET / must answer 200 (Fly doctor probes it)"
+        );
+
         let health = app
             .clone()
             .oneshot(
