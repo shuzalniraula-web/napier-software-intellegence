@@ -1,4 +1,4 @@
-//! External coding-agent runner (Claude Code / Codex / OpenCode).
+//! External coding-agent runner (Claude Code / Codex / Cursor / OpenCode).
 //!
 //! These CLIs cannot run inside the Napier web app or a Cloudflare Worker
 //! — they need a filesystem, git and subprocesses. They CAN run here, on
@@ -8,8 +8,20 @@
 //! agent's diff. A patch becomes `Ready` only through the orchestrator's
 //! four gates — the agent gets no shortcut.
 //!
-//! Fail-closed everywhere: no shared secret → 503 at the router; no API
-//! key for the chosen agent → 503 naming the exact env var to set; agent
+//! Credentials: prefer the *user's own* connected credential, forwarded by
+//! the main worker for that single run (`userCredential`): a Claude
+//! subscription OAuth token (`claude setup-token` → CLAUDE_CODE_OAUTH_TOKEN)
+//! or Anthropic API key; a Codex access token, Codex `auth.json`, or OpenAI
+//! API key; a Cursor API key. Operator keys from this server's env are the
+//! fallback only. Exactly one credential plan is applied per run and every
+//! other credential env var is removed from the agent process — in
+//! particular `ANTHROPIC_API_KEY` must never shadow a user's Claude
+//! subscription token (`claude -p` prefers the API key when present).
+//! Secrets are never echoed: outputs are redacted, and no credential field
+//! exists on any response or job record.
+//!
+//! Fail-closed everywhere: no shared secret → 503 at the router; no
+//! credential for the chosen agent → 503 naming what to connect/set; agent
 //! binary missing → 503 naming the binary. Runs happen in background jobs
 //! (`POST /agent/run` → 202 + run id, poll `GET /agent/status/{id}`)
 //! because agent sessions legitimately take minutes.
@@ -33,6 +45,7 @@ use std::time::Duration;
 pub enum AgentKind {
     Claude,
     Codex,
+    Cursor,
     OpenCode,
 }
 
@@ -41,6 +54,7 @@ impl AgentKind {
         match raw.trim().to_lowercase().as_str() {
             "claude" | "claude-code" => Some(AgentKind::Claude),
             "codex" => Some(AgentKind::Codex),
+            "cursor" | "cursor-agent" => Some(AgentKind::Cursor),
             "opencode" => Some(AgentKind::OpenCode),
             _ => None,
         }
@@ -50,6 +64,9 @@ impl AgentKind {
         match self {
             AgentKind::Claude => "claude",
             AgentKind::Codex => "codex",
+            // Cursor's CLI is `agent` (legacy alias `cursor-agent`); prefer
+            // the unambiguous name on a shared PATH.
+            AgentKind::Cursor => "cursor-agent",
             AgentKind::OpenCode => "opencode",
         }
     }
@@ -70,6 +87,12 @@ impl AgentKind {
                 vec!["exec".to_string(), prompt.to_string()],
                 vec!["--version".to_string()],
             ),
+            AgentKind::Cursor => (
+                // Print mode; --force allows edits/commands that would
+                // otherwise need approval (safe: disposable clone, gates decide).
+                vec!["-p".to_string(), "--force".to_string(), prompt.to_string()],
+                vec!["--version".to_string()],
+            ),
             AgentKind::OpenCode => (
                 vec!["run".to_string(), prompt.to_string()],
                 vec!["--version".to_string()],
@@ -77,11 +100,31 @@ impl AgentKind {
         }
     }
 
-    /// Env var that must be configured on this server for the agent to run.
-    pub fn required_env(&self, cfg: &GatesConfig) -> Option<&'static str> {
+    /// Whether this agent accepts a per-user connected credential.
+    pub fn accepts_user_credential(&self) -> bool {
+        matches!(
+            self,
+            AgentKind::Claude | AgentKind::Codex | AgentKind::Cursor
+        )
+    }
+
+    /// Operator env var still required when there is no user credential.
+    /// `None` means the run may proceed (a credential source exists).
+    pub fn required_env(
+        &self,
+        cfg: &GatesConfig,
+        has_user_credential: bool,
+    ) -> Option<&'static str> {
         match self {
-            AgentKind::Claude if cfg.anthropic_api_key.is_none() => Some("ANTHROPIC_API_KEY"),
-            AgentKind::Codex if cfg.openai_api_key.is_none() => Some("OPENAI_API_KEY"),
+            AgentKind::Claude if !has_user_credential && cfg.anthropic_api_key.is_none() => {
+                Some("ANTHROPIC_API_KEY")
+            }
+            AgentKind::Codex if !has_user_credential && cfg.openai_api_key.is_none() => {
+                Some("OPENAI_API_KEY")
+            }
+            AgentKind::Cursor if !has_user_credential && cfg.cursor_api_key.is_none() => {
+                Some("CURSOR_API_KEY")
+            }
             AgentKind::OpenCode
                 if cfg.anthropic_api_key.is_none() && cfg.openai_api_key.is_none() =>
             {
@@ -89,6 +132,25 @@ impl AgentKind {
             }
             _ => None,
         }
+    }
+}
+
+/// Every credential-bearing env var an agent process must never inherit
+/// ambiently. Each run removes all of these, then sets exactly its plan.
+const CREDENTIAL_ENV_VARS: &[&str] = &[
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "OPENAI_API_KEY",
+    "CODEX_API_KEY",
+    "CODEX_ACCESS_TOKEN",
+    "CODEX_HOME",
+    "CURSOR_API_KEY",
+];
+
+fn clear_credential_env(command: &mut tokio::process::Command) {
+    for name in CREDENTIAL_ENV_VARS {
+        command.env_remove(name);
     }
 }
 
@@ -105,13 +167,28 @@ pub struct AgentContext {
     pub blast_summary: String,
 }
 
+/// The signed-in user's own connected credential for this run, forwarded by
+/// the main Napier worker (which decrypted it server-side). `kind` is
+/// `subscription` | `api_key`. Deliberately not `Serialize`d anywhere and
+/// excluded from job records/responses: the value must never be echoed.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UserCredential {
+    pub kind: String,
+    pub value: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentRunRequest {
     pub repository: String,
     pub clone_url: String,
-    /// `claude` | `codex` | `opencode`
+    /// `claude` | `codex` | `cursor` | `opencode`
     pub agent: String,
+    // skip_serializing: the parent struct derives Serialize, and a secret
+    // must never gain a serialization path into jobs/responses/logs.
+    #[serde(default, skip_serializing)]
+    pub user_credential: Option<UserCredential>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issue_id: Option<String>,
     pub prompt: String,
@@ -129,6 +206,9 @@ pub struct AgentRunRequest {
 #[serde(rename_all = "camelCase")]
 pub struct AgentRunResponse {
     pub agent: String,
+    /// Whose credential paid for this run: `user-subscription`,
+    /// `user-api-key`, or `operator`. Never contains any secret material.
+    pub credential_source: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub issue_id: Option<String>,
     pub applied_patch: bool,
@@ -172,6 +252,267 @@ pub fn build_agent_prompt(req: &AgentRunRequest) -> String {
         ));
     }
     prompt
+}
+
+/// The single credential plan applied to one run. Exactly one source of
+/// truth per process: no ambient operator key may shadow a user's plan.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum CredentialPlan {
+    /// User's Claude subscription OAuth token → CLAUDE_CODE_OAUTH_TOKEN.
+    ClaudeOAuthToken(String),
+    /// User's Anthropic API key → ANTHROPIC_API_KEY.
+    ClaudeApiKey(String),
+    /// User's Codex auth.json document → written to a temp CODEX_HOME.
+    CodexAuthJson(String),
+    /// User's Codex access token → staged via `codex login --with-access-token`.
+    CodexAccessToken(String),
+    /// User's OpenAI API key → staged via `codex login --with-api-key`.
+    CodexApiKey(String),
+    /// User's Cursor API key → CURSOR_API_KEY.
+    CursorApiKey(String),
+    /// Operator keys from this server's env (existing behaviour).
+    Operator,
+}
+
+impl CredentialPlan {
+    fn source(&self) -> &'static str {
+        match self {
+            CredentialPlan::ClaudeOAuthToken(_)
+            | CredentialPlan::CodexAuthJson(_)
+            | CredentialPlan::CodexAccessToken(_) => "user-subscription",
+            CredentialPlan::ClaudeApiKey(_)
+            | CredentialPlan::CodexApiKey(_)
+            | CredentialPlan::CursorApiKey(_) => "user-api-key",
+            CredentialPlan::Operator => "operator",
+        }
+    }
+
+    /// Secret values that must never appear in any output we return.
+    fn secret_values(&self, cfg: &GatesConfig) -> Vec<String> {
+        fn push_secret(secrets: &mut Vec<String>, s: &str) {
+            if s.len() >= 8 {
+                secrets.push(s.to_string());
+            }
+        }
+        let mut secrets: Vec<String> = Vec::new();
+        match self {
+            CredentialPlan::ClaudeOAuthToken(s)
+            | CredentialPlan::ClaudeApiKey(s)
+            | CredentialPlan::CodexAccessToken(s)
+            | CredentialPlan::CodexApiKey(s)
+            | CredentialPlan::CursorApiKey(s) => push_secret(&mut secrets, s),
+            CredentialPlan::CodexAuthJson(s) => {
+                push_secret(&mut secrets, s);
+                // Also redact the individual tokens inside the document.
+                if let Ok(value) = serde_json::from_str::<serde_json::Value>(s) {
+                    if let Some(t) = value["tokens"]["access_token"].as_str() {
+                        push_secret(&mut secrets, t);
+                    }
+                    if let Some(t) = value["openai_api_key"].as_str() {
+                        push_secret(&mut secrets, t);
+                    }
+                }
+            }
+            CredentialPlan::Operator => {}
+        }
+        for key in [
+            &cfg.anthropic_api_key,
+            &cfg.openai_api_key,
+            &cfg.cursor_api_key,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            push_secret(&mut secrets, key);
+        }
+        secrets
+    }
+}
+
+/// Replace every secret occurrence in text agents/logs might echo back.
+fn redact(text: &str, secrets: &[String]) -> String {
+    let mut out = text.to_string();
+    for secret in secrets {
+        if !secret.is_empty() {
+            out = out.replace(secret.as_str(), "[redacted]");
+        }
+    }
+    out
+}
+
+fn bad_credential(message: impl Into<String>) -> (StatusCode, String) {
+    (StatusCode::BAD_REQUEST, message.into())
+}
+
+fn single_token(value: &str, what: &str) -> Result<String, (StatusCode, String)> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Err(bad_credential(format!("{what} credential is empty")));
+    }
+    if value.len() > 8192 || value.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err(bad_credential(format!(
+            "{what} must be a single token/key with no whitespace"
+        )));
+    }
+    Ok(value.to_string())
+}
+
+/// Codex auth.json must parse and carry a ChatGPT access token or an API key.
+fn validate_codex_auth_json(value: &str) -> Result<String, (StatusCode, String)> {
+    if value.len() > 64 * 1024 {
+        return Err(bad_credential("Codex auth.json is too large"));
+    }
+    let parsed: serde_json::Value = serde_json::from_str(value)
+        .map_err(|_| bad_credential("Codex subscription credential is neither an access token nor a valid auth.json document"))?;
+    let has_token = parsed["tokens"]["access_token"]
+        .as_str()
+        .is_some_and(|s| !s.is_empty());
+    let has_key = parsed["openai_api_key"]
+        .as_str()
+        .is_some_and(|s| !s.is_empty());
+    if !has_token && !has_key {
+        return Err(bad_credential(
+            "Codex auth.json contains no access token — run `codex login` locally and copy the full ~/.codex/auth.json",
+        ));
+    }
+    Ok(value.to_string())
+}
+
+/// Validates a forwarded user credential against the agent and builds the
+/// plan. Authoritative: the TypeScript side already validated before
+/// storing, but this server never trusts a forwarded secret shape.
+fn plan_user_credential(
+    kind: AgentKind,
+    credential: &UserCredential,
+) -> Result<CredentialPlan, (StatusCode, String)> {
+    let value = credential.value.trim();
+    match (kind, credential.kind.trim().to_lowercase().as_str()) {
+        (AgentKind::Claude, "subscription") => {
+            Ok(CredentialPlan::ClaudeOAuthToken(single_token(value, "Claude subscription")?))
+        }
+        (AgentKind::Claude, "api_key") => {
+            Ok(CredentialPlan::ClaudeApiKey(single_token(value, "Claude API key")?))
+        }
+        (AgentKind::Codex, "subscription") => {
+            if value.starts_with('{') {
+                Ok(CredentialPlan::CodexAuthJson(validate_codex_auth_json(value)?))
+            } else {
+                Ok(CredentialPlan::CodexAccessToken(single_token(value, "Codex access token")?))
+            }
+        }
+        (AgentKind::Codex, "api_key") => {
+            Ok(CredentialPlan::CodexApiKey(single_token(value, "OpenAI API key")?))
+        }
+        (AgentKind::Cursor, "api_key") => {
+            Ok(CredentialPlan::CursorApiKey(single_token(value, "Cursor API key")?))
+        }
+        (AgentKind::Cursor, "subscription") => Err(bad_credential(
+            "Cursor connects with an API key (Dashboard → API Keys); there is no Cursor subscription-token credential for headless runs",
+        )),
+        (AgentKind::OpenCode, _) => Err(bad_credential(
+            "OpenCode does not accept a per-user credential here — it uses the operator Anthropic/OpenAI keys when configured",
+        )),
+        (_, other) => Err(bad_credential(format!(
+            "credential kind must be subscription or api_key, got: {other}"
+        ))),
+    }
+}
+
+/// Stage a Codex credential into a throwaway CODEX_HOME via the documented
+/// stdin login (`codex login --with-access-token` / `--with-api-key`), so
+/// the secret travels on stdin — never argv — and a bad token fails here,
+/// fast, instead of after a long agent session.
+async fn stage_codex_login(
+    flag: &str,
+    secret: &str,
+    codex_home: &Path,
+    secrets: &[String],
+) -> Result<(), (StatusCode, String)> {
+    tokio::fs::create_dir_all(codex_home).await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("codex home: {e}"),
+        )
+    })?;
+    let mut command = tokio::process::Command::new("codex");
+    command
+        .args(["login", flag])
+        .env("CODEX_HOME", codex_home)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    clear_credential_env(&mut command);
+    // clear_credential_env removed CODEX_HOME too; restore it explicitly.
+    command.env("CODEX_HOME", codex_home);
+    let mut child = command.spawn().map_err(|e| {
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!("could not start codex login: {e}"),
+        )
+    })?;
+    if let Some(mut stdin) = child.stdin.take() {
+        use tokio::io::AsyncWriteExt;
+        let _ = stdin.write_all(secret.as_bytes()).await;
+        let _ = stdin.write_all(b"\n").await;
+        let _ = stdin.flush().await;
+    }
+    let output = tokio::time::timeout(Duration::from_secs(120), child.wait_with_output())
+        .await
+        .map_err(|_| {
+            (
+                StatusCode::GATEWAY_TIMEOUT,
+                "codex login timed out".to_string(),
+            )
+        })?
+        .map_err(|e| {
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                format!("codex login failed to run: {e}"),
+            )
+        })?;
+    if !output.status.success() {
+        let detail = redact(
+            &format!(
+                "{}{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            ),
+            secrets,
+        );
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            format!(
+                "Codex rejected the connected credential (codex login {flag} failed): {}",
+                tail(&detail, 500)
+            ),
+        ));
+    }
+    Ok(())
+}
+
+async fn write_codex_auth_json(
+    content: &str,
+    codex_home: &Path,
+) -> Result<(), (StatusCode, String)> {
+    tokio::fs::create_dir_all(codex_home).await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("codex home: {e}"),
+        )
+    })?;
+    let path = codex_home.join("auth.json");
+    tokio::fs::write(&path, content).await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("write auth.json: {e}"),
+        )
+    })?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = tokio::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).await;
+    }
+    Ok(())
 }
 
 fn tail(text: &str, max_chars: usize) -> String {
@@ -242,7 +583,7 @@ pub(crate) async fn check_agent_binary(
         Ok(Err(e)) => Err((
             StatusCode::SERVICE_UNAVAILABLE,
             format!(
-                "{program} binary not found on this server ({e}) — install it in the Docker image (npm install -g @anthropic-ai/claude-code / @openai/codex / opencode-ai)"
+                "{program} binary not found on this server ({e}) — install it in the Docker image (npm install -g @anthropic-ai/claude-code / @openai/codex / opencode-ai; Cursor: curl https://cursor.com/install | bash)"
             ),
         )),
         Err(_) => Err((
@@ -259,7 +600,7 @@ pub async fn run_agent(
 ) -> Result<AgentRunResponse, (StatusCode, String)> {
     let kind = AgentKind::parse(&req.agent).ok_or((
         StatusCode::BAD_REQUEST,
-        "agent must be one of: claude, codex, opencode".to_string(),
+        "agent must be one of: claude, codex, cursor, opencode".to_string(),
     ))?;
     validate_clone_url(&req.clone_url)?;
     if req.prompt.trim().is_empty() {
@@ -268,13 +609,26 @@ pub async fn run_agent(
             "prompt must not be empty".to_string(),
         ));
     }
-    if let Some(env_name) = kind.required_env(cfg) {
-        return Err((
-            StatusCode::SERVICE_UNAVAILABLE,
+    // Resolve the credential plan up front: the user's own connected
+    // credential when forwarded, otherwise the operator key. A malformed
+    // user credential is a 400 here, never a silent operator fallback.
+    let plan = match &req.user_credential {
+        Some(credential) => plan_user_credential(kind, credential)?,
+        None => CredentialPlan::Operator,
+    };
+    let has_user_credential = !matches!(plan, CredentialPlan::Operator);
+    if let Some(env_name) = kind.required_env(cfg, has_user_credential) {
+        let guidance = if kind.accepts_user_credential() {
+            format!(
+                "No credential for {agent_name}: connect your own in Buildspace (your Claude/Codex/Cursor plan), or set the operator secret with: fly secrets set {env_name}=<key>",
+                agent_name = req.agent
+            )
+        } else {
             format!(
                 "{env_name} is not configured on this server — set it with: fly secrets set {env_name}=<key>"
-            ),
-        ));
+            )
+        };
+        return Err((StatusCode::SERVICE_UNAVAILABLE, guidance));
     }
     let (_, version_args) = kind.command("probe");
     check_agent_binary(kind.program(), &version_args).await?;
@@ -282,7 +636,7 @@ pub async fn run_agent(
     let root = unique_temp_dir("napier-agent");
     let repo = root.join("repo");
     let worktrees = root.join("worktrees");
-    let result = run_agent_inner(&req, kind, cfg, &root, &repo, &worktrees).await;
+    let result = run_agent_inner(&req, kind, cfg, &plan, &root, &repo, &worktrees).await;
     let _ = tokio::fs::remove_dir_all(&root).await;
     result
 }
@@ -291,10 +645,12 @@ async fn run_agent_inner(
     req: &AgentRunRequest,
     kind: AgentKind,
     cfg: &GatesConfig,
+    plan: &CredentialPlan,
     root: &Path,
     repo: &Path,
     worktrees: &Path,
 ) -> Result<AgentRunResponse, (StatusCode, String)> {
+    let secrets = plan.secret_values(cfg);
     tokio::fs::create_dir_all(root)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("temp dir: {e}")))?;
@@ -312,15 +668,58 @@ async fn run_agent_inner(
         )
     })?;
 
+    // Stage Codex credentials into a throwaway CODEX_HOME inside this run's
+    // temp root (deleted with the run). A rejected credential fails here.
+    let codex_home = root.join("codex-home");
+    match plan {
+        CredentialPlan::CodexAuthJson(content) => {
+            write_codex_auth_json(content, &codex_home).await?;
+        }
+        CredentialPlan::CodexAccessToken(token) => {
+            stage_codex_login("--with-access-token", token, &codex_home, &secrets).await?;
+        }
+        CredentialPlan::CodexApiKey(key) => {
+            stage_codex_login("--with-api-key", key, &codex_home, &secrets).await?;
+        }
+        _ => {}
+    }
+
     let prompt = build_agent_prompt(req);
     let (agent_args, _) = kind.command(&prompt);
     let mut command = tokio::process::Command::new(kind.program());
     command.current_dir(repo).args(&agent_args);
-    if let Some(key) = &cfg.anthropic_api_key {
-        command.env("ANTHROPIC_API_KEY", key);
-    }
-    if let Some(key) = &cfg.openai_api_key {
-        command.env("OPENAI_API_KEY", key);
+    // No ambient credential survives into the agent process; the plan below
+    // is the only credential source. (Claude `-p` prefers ANTHROPIC_API_KEY
+    // over a subscription token, so this ordering is load-bearing.)
+    clear_credential_env(&mut command);
+    match plan {
+        CredentialPlan::ClaudeOAuthToken(token) => {
+            command.env("CLAUDE_CODE_OAUTH_TOKEN", token);
+        }
+        CredentialPlan::ClaudeApiKey(key) => {
+            command.env("ANTHROPIC_API_KEY", key);
+        }
+        CredentialPlan::CodexAuthJson(_)
+        | CredentialPlan::CodexAccessToken(_)
+        | CredentialPlan::CodexApiKey(_) => {
+            command.env("CODEX_HOME", &codex_home);
+        }
+        CredentialPlan::CursorApiKey(key) => {
+            command.env("CURSOR_API_KEY", key);
+        }
+        CredentialPlan::Operator => {
+            if let Some(key) = &cfg.anthropic_api_key {
+                command.env("ANTHROPIC_API_KEY", key);
+            }
+            if let Some(key) = &cfg.openai_api_key {
+                command.env("OPENAI_API_KEY", key);
+                // Codex exec reads its API key from CODEX_API_KEY.
+                command.env("CODEX_API_KEY", key);
+            }
+            if let Some(key) = &cfg.cursor_api_key {
+                command.env("CURSOR_API_KEY", key);
+            }
+        }
     }
     let agent_output = tokio::time::timeout(Duration::from_secs(900), command.output())
         .await
@@ -337,10 +736,13 @@ async fn run_agent_inner(
             )
         })?;
     let output_tail = tail(
-        &format!(
-            "{}{}",
-            String::from_utf8_lossy(&agent_output.stdout),
-            String::from_utf8_lossy(&agent_output.stderr)
+        &redact(
+            &format!(
+                "{}{}",
+                String::from_utf8_lossy(&agent_output.stdout),
+                String::from_utf8_lossy(&agent_output.stderr)
+            ),
+            &secrets,
         ),
         6000,
     );
@@ -357,6 +759,7 @@ async fn run_agent_inner(
         // empty result with a zero proof — never a fabricated Ready.
         return Ok(AgentRunResponse {
             agent: req.agent.clone(),
+            credential_source: plan.source().to_string(),
             issue_id: req.issue_id.clone(),
             applied_patch: false,
             patch_diff: String::new(),
@@ -442,6 +845,7 @@ async fn run_agent_inner(
 
     Ok(AgentRunResponse {
         agent: req.agent.clone(),
+        credential_source: plan.source().to_string(),
         issue_id: req.issue_id.clone(),
         applied_patch: true,
         patch_diff: diff,
@@ -452,7 +856,7 @@ async fn run_agent_inner(
             .map(|r| GateResultOut {
                 label: r.label,
                 passed: r.passed,
-                output_tail: r.output_tail,
+                output_tail: redact(&r.output_tail, &secrets),
             })
             .collect(),
         blast_clear,
@@ -530,8 +934,16 @@ mod tests {
         GatesConfig {
             shared_secret: Some("s3cret".to_string()),
             github_token: None,
-            anthropic_api_key: Some("sk-test".to_string()),
+            anthropic_api_key: Some("sk-test-operator".to_string()),
             openai_api_key: None,
+            cursor_api_key: None,
+        }
+    }
+
+    fn cred(kind: &str, value: &str) -> UserCredential {
+        UserCredential {
+            kind: kind.to_string(),
+            value: value.to_string(),
         }
     }
 
@@ -540,6 +952,7 @@ mod tests {
             repository: "example/repo".to_string(),
             clone_url: "https://github.com/example/repo".to_string(),
             agent: "claude".to_string(),
+            user_credential: None,
             issue_id: Some("42".to_string()),
             prompt: "Fix the crash".to_string(),
             context: AgentContext {
@@ -562,6 +975,10 @@ mod tests {
         assert_eq!(version, vec!["--version".to_string()]);
         let (args, _) = AgentKind::Codex.command("do it");
         assert_eq!(args[0], "exec");
+        let (args, _) = AgentKind::Cursor.command("do it");
+        assert_eq!(args, vec!["-p", "--force", "do it"]);
+        assert_eq!(AgentKind::Cursor.program(), "cursor-agent");
+        assert_eq!(AgentKind::parse("cursor-agent"), Some(AgentKind::Cursor));
         let (args, _) = AgentKind::OpenCode.command("do it");
         assert_eq!(args[0], "run");
     }
@@ -581,14 +998,117 @@ mod tests {
         let mut no_key = cfg();
         no_key.anthropic_api_key = None;
         assert_eq!(
-            AgentKind::Claude.required_env(&no_key),
+            AgentKind::Claude.required_env(&no_key, false),
             Some("ANTHROPIC_API_KEY")
         );
+        // A connected user credential satisfies the requirement on its own…
+        assert_eq!(AgentKind::Claude.required_env(&no_key, true), None);
         assert_eq!(
-            AgentKind::Codex.required_env(&cfg()),
+            AgentKind::Codex.required_env(&cfg(), false),
             Some("OPENAI_API_KEY")
         );
-        assert_eq!(AgentKind::Claude.required_env(&cfg()), None);
+        assert_eq!(AgentKind::Codex.required_env(&cfg(), true), None);
+        assert_eq!(
+            AgentKind::Cursor.required_env(&cfg(), false),
+            Some("CURSOR_API_KEY")
+        );
+        assert_eq!(AgentKind::Claude.required_env(&cfg(), false), None);
+    }
+
+    #[test]
+    fn user_credential_plans_map_to_the_right_env() {
+        // Claude subscription → OAuth token plan (the API key must not shadow it).
+        let plan = plan_user_credential(
+            AgentKind::Claude,
+            &cred("subscription", "sk-ant-oat01-token-value"),
+        )
+        .unwrap();
+        assert!(matches!(plan, CredentialPlan::ClaudeOAuthToken(_)));
+        assert_eq!(plan.source(), "user-subscription");
+        // Claude API key.
+        let plan =
+            plan_user_credential(AgentKind::Claude, &cred("api_key", "sk-ant-api-value")).unwrap();
+        assert!(matches!(plan, CredentialPlan::ClaudeApiKey(_)));
+        assert_eq!(plan.source(), "user-api-key");
+        // Codex: access token vs auth.json vs API key are distinct plans.
+        let plan = plan_user_credential(
+            AgentKind::Codex,
+            &cred("subscription", "access-token-value"),
+        )
+        .unwrap();
+        assert!(matches!(plan, CredentialPlan::CodexAccessToken(_)));
+        let auth_json = r#"{"auth_mode":"chatgpt","tokens":{"access_token":"tok-1234567890"}}"#;
+        let plan =
+            plan_user_credential(AgentKind::Codex, &cred("subscription", auth_json)).unwrap();
+        assert!(matches!(plan, CredentialPlan::CodexAuthJson(_)));
+        let plan =
+            plan_user_credential(AgentKind::Codex, &cred("api_key", "sk-openai-value")).unwrap();
+        assert!(matches!(plan, CredentialPlan::CodexApiKey(_)));
+        // Cursor: API key only.
+        let plan =
+            plan_user_credential(AgentKind::Cursor, &cred("api_key", "cursor-key-value")).unwrap();
+        assert!(matches!(plan, CredentialPlan::CursorApiKey(_)));
+        assert!(
+            plan_user_credential(AgentKind::Cursor, &cred("subscription", "cursor-key-value"))
+                .is_err()
+        );
+        // Malformed credentials and wrong kinds are rejected, never coerced.
+        assert!(
+            plan_user_credential(AgentKind::Claude, &cred("subscription", "has spaces in it"))
+                .is_err()
+        );
+        assert!(plan_user_credential(
+            AgentKind::Claude,
+            &cred("refresh_token", "some-token-value")
+        )
+        .is_err());
+        assert!(
+            plan_user_credential(AgentKind::Codex, &cred("subscription", r#"{"nope":1}"#)).is_err()
+        );
+        assert!(
+            plan_user_credential(AgentKind::OpenCode, &cred("api_key", "sk-some-value-here"))
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn secrets_are_redacted_from_agent_output() {
+        let plan = CredentialPlan::CodexAuthJson(
+            r#"{"tokens":{"access_token":"super-secret-token-value"}}"#.to_string(),
+        );
+        let secrets = plan.secret_values(&cfg());
+        let out = redact(
+            "leaked super-secret-token-value and sk-test-operator ok",
+            &secrets,
+        );
+        assert!(!out.contains("super-secret-token-value"), "got: {out}");
+        assert!(
+            !out.contains("sk-test-operator"),
+            "operator key must redact too: {out}"
+        );
+        assert!(out.contains("[redacted]"));
+    }
+
+    #[tokio::test]
+    async fn cursor_without_any_credential_fails_closed_naming_cursor_key() {
+        let mut req = sample_req();
+        req.agent = "cursor".to_string();
+        let err = run_agent(req, &cfg()).await.expect_err("must fail closed");
+        assert_eq!(err.0, StatusCode::SERVICE_UNAVAILABLE);
+        assert!(err.1.contains("CURSOR_API_KEY"), "got: {}", err.1);
+        assert!(
+            err.1.contains("Buildspace"),
+            "must point at connecting: {}",
+            err.1
+        );
+    }
+
+    #[tokio::test]
+    async fn malformed_user_credential_is_400_not_operator_fallback() {
+        let mut req = sample_req();
+        req.user_credential = Some(cred("subscription", "has spaces"));
+        let err = run_agent(req, &cfg()).await.expect_err("must fail closed");
+        assert_eq!(err.0, StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]

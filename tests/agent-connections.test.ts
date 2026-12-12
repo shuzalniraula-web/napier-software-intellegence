@@ -1,0 +1,99 @@
+import { describe, expect, test } from "bun:test";
+import {
+  AGENT_CREDENTIAL_SPEC,
+  AgentConnectionError,
+  CONNECTABLE_AGENTS,
+  credentialLast4,
+  isCodexAuthJson,
+  isConnectableAgent,
+  isCredentialKind,
+  validateAgentCredential,
+} from "../src/lib/agent-connections.server";
+
+describe("connectable agents and credential kinds", () => {
+  test("offers claude, codex and cursor — not opencode (operator keys only)", () => {
+    expect(CONNECTABLE_AGENTS).toEqual(["claude", "codex", "cursor"]);
+    expect(isConnectableAgent("claude")).toBe(true);
+    expect(isConnectableAgent("cursor")).toBe(true);
+    expect(isConnectableAgent("opencode")).toBe(false);
+    expect(isConnectableAgent("chatgpt")).toBe(false);
+    expect(isCredentialKind("subscription")).toBe(true);
+    expect(isCredentialKind("api_key")).toBe(true);
+    expect(isCredentialKind("oauth")).toBe(false);
+  });
+
+  test("maps each kind to the env var the Rust runner sets", () => {
+    expect(AGENT_CREDENTIAL_SPEC.claude.envVar.subscription).toBe("CLAUDE_CODE_OAUTH_TOKEN");
+    expect(AGENT_CREDENTIAL_SPEC.claude.envVar.api_key).toBe("ANTHROPIC_API_KEY");
+    expect(AGENT_CREDENTIAL_SPEC.codex.envVar.subscription).toBe("CODEX_ACCESS_TOKEN");
+    expect(AGENT_CREDENTIAL_SPEC.cursor.envVar.api_key).toBe("CURSOR_API_KEY");
+    // Cursor has no subscription-token option for headless runs.
+    expect(AGENT_CREDENTIAL_SPEC.cursor.envVar.subscription).toBeNull();
+  });
+});
+
+describe("validateAgentCredential", () => {
+  test("accepts a Claude subscription token and API key", () => {
+    expect(validateAgentCredential("claude", "subscription", "sk-ant-oat01-token-value")).toBe(
+      "sk-ant-oat01-token-value",
+    );
+    expect(validateAgentCredential("claude", "api_key", "  sk-ant-api-value  ")).toBe(
+      "sk-ant-api-value",
+    );
+  });
+
+  test("rejects whitespace-smuggled or truncated single-token credentials", () => {
+    expect(() => validateAgentCredential("claude", "subscription", "has spaces in it")).toThrow(
+      AgentConnectionError,
+    );
+    expect(() => validateAgentCredential("claude", "api_key", "short")).toThrow(
+      AgentConnectionError,
+    );
+    expect(() => validateAgentCredential("codex", "api_key", "")).toThrow(AgentConnectionError);
+    expect(() => validateAgentCredential("cursor", "api_key", 42)).toThrow(AgentConnectionError);
+  });
+
+  test("cursor subscription is rejected with the honest reason", () => {
+    try {
+      validateAgentCredential("cursor", "subscription", "some-cursor-token-value");
+      throw new Error("should have thrown");
+    } catch (error) {
+      expect(error).toBeInstanceOf(AgentConnectionError);
+      expect((error as AgentConnectionError).message).toContain("API key");
+    }
+  });
+
+  test("codex subscription accepts an access token", () => {
+    expect(validateAgentCredential("codex", "subscription", "access-token-value-123")).toBe(
+      "access-token-value-123",
+    );
+  });
+
+  test("codex subscription accepts a real ~/.codex/auth.json", () => {
+    const authJson = JSON.stringify({
+      auth_mode: "chatgpt",
+      tokens: { access_token: "tok-1234567890", refresh_token: "ref-1234567890" },
+      last_refresh: "2026-12-13T00:00:00Z",
+    });
+    expect(validateAgentCredential("codex", "subscription", authJson)).toBe(authJson);
+    expect(isCodexAuthJson(authJson)).toBe(true);
+    expect(credentialLast4(authJson)).toBe("7890");
+  });
+
+  test("codex subscription rejects auth.json without a token, and broken JSON", () => {
+    expect(() => validateAgentCredential("codex", "subscription", `{"nope":1}`)).toThrow(
+      AgentConnectionError,
+    );
+    try {
+      validateAgentCredential("codex", "subscription", "{not json at all");
+      throw new Error("should have thrown");
+    } catch (error) {
+      expect((error as AgentConnectionError).message).toContain("auth.json");
+    }
+  });
+
+  test("last4 comes from the credential tail, never the whole secret", () => {
+    expect(credentialLast4("sk-ant-oat01-token-value")).toBe("alue");
+    expect(isCodexAuthJson("sk-ant-oat01-token-value")).toBe(false);
+  });
+});

@@ -31,8 +31,12 @@ use tower_http::cors::CorsLayer;
 pub struct GatesConfig {
     pub shared_secret: Option<String>,
     pub github_token: Option<String>,
+    /// Operator keys: fallback only, used when the user has not connected
+    /// their own credential for that agent. A user's own connected
+    /// credential (forwarded per-run by the main worker) always wins.
     pub anthropic_api_key: Option<String>,
     pub openai_api_key: Option<String>,
+    pub cursor_api_key: Option<String>,
 }
 
 impl GatesConfig {
@@ -43,6 +47,7 @@ impl GatesConfig {
             github_token: secret("GITHUB_TOKEN"),
             anthropic_api_key: secret("ANTHROPIC_API_KEY"),
             openai_api_key: secret("OPENAI_API_KEY"),
+            cursor_api_key: secret("CURSOR_API_KEY"),
         }
     }
 }
@@ -462,10 +467,11 @@ async fn health_handler(State(state): State<ServerState>) -> Json<serde_json::Va
         "treeSitterSourceScan": cfg!(feature = "tree-sitter"),
         "sandboxExecution": cfg!(feature = "sandbox") && cfg.shared_secret.is_some(),
         "sandboxConfigured": cfg.shared_secret.is_some(),
-        "agents": ["claude", "codex", "opencode"],
+        "agents": ["claude", "codex", "cursor", "opencode"],
         "agentKeysConfigured": {
             "anthropic": cfg.anthropic_api_key.is_some(),
             "openai": cfg.openai_api_key.is_some(),
+            "cursor": cfg.cursor_api_key.is_some(),
         },
     }))
 }
@@ -514,7 +520,7 @@ async fn root_handler(
         "routes": ["GET /", "GET /health", "POST /classify", "POST /depth", "POST /closed", "POST /go/depth", "POST /go/closed", "POST /gates/run", "POST /agent/run", "GET /agent/status/:runId"],
         "treeSitterSourceScan": cfg!(feature = "tree-sitter"),
         "sandboxConfigured": cfg.shared_secret.is_some(),
-        "agents": ["claude", "codex", "opencode"],
+        "agents": ["claude", "codex", "cursor", "opencode"],
     }))
     .into_response()
 }
@@ -818,6 +824,7 @@ mod tests {
             github_token: None,
             anthropic_api_key: None,
             openai_api_key: None,
+            cursor_api_key: None,
         });
         let root = app
             .clone()
@@ -893,6 +900,7 @@ mod tests {
             github_token: None,
             anthropic_api_key: None,
             openai_api_key: None,
+            cursor_api_key: None,
         });
         let body = serde_json::json!({
             "repository": "example/repo",
@@ -920,6 +928,7 @@ mod tests {
             github_token: None,
             anthropic_api_key: None,
             openai_api_key: None,
+            cursor_api_key: None,
         });
         let body = serde_json::json!({
             "repository": "example/repo",

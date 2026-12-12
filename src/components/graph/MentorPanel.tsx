@@ -1357,6 +1357,7 @@ function ClosedList({
 
 type AgentRunWire = {
   agent: string;
+  credentialSource?: string;
   issueId?: string;
   appliedPatch: boolean;
   patchDiff: string;
@@ -1367,12 +1368,78 @@ type AgentRunWire = {
   driftClear?: boolean;
 };
 
+const AGENT_LABELS: Record<string, string> = {
+  claude: "Claude Code",
+  codex: "Codex",
+  cursor: "Cursor",
+  opencode: "OpenCode",
+};
+
+/** How a user connects their own paid agent credential, per agent + kind. */
+const AGENT_CONNECT_HELP: Record<
+  string,
+  Record<string, { steps: string; placeholder: string; link: string; linkLabel: string }>
+> = {
+  claude: {
+    subscription: {
+      steps:
+        "On your own computer run `claude setup-token`, sign in to your Claude subscription (Pro, Max, Ultra, Team or Enterprise) in the browser, then paste the token it prints. Buildspace runs then spend your subscription, not per-token API billing.",
+      placeholder: "Paste the token from `claude setup-token`",
+      link: "https://code.claude.com/docs/en/authentication",
+      linkLabel: "Anthropic auth docs",
+    },
+    api_key: {
+      steps: "Create an API key in the Claude Console. Billed per token to your Anthropic account.",
+      placeholder: "sk-ant-…",
+      link: "https://console.anthropic.com/settings/keys",
+      linkLabel: "Claude Console API keys",
+    },
+  },
+  codex: {
+    subscription: {
+      steps:
+        "Paste a ChatGPT/Codex access token for trusted automation — or run `codex login` on your own machine and paste the full contents of ~/.codex/auth.json. That sign-in uses your ChatGPT plan inside Buildspace.",
+      placeholder: "Codex access token, or the contents of ~/.codex/auth.json",
+      link: "https://developers.openai.com/codex/auth",
+      linkLabel: "OpenAI Codex auth docs",
+    },
+    api_key: {
+      steps: "Create an API key in the OpenAI Platform. Billed per token to your OpenAI account.",
+      placeholder: "sk-…",
+      link: "https://platform.openai.com/api-keys",
+      linkLabel: "OpenAI API keys",
+    },
+  },
+  cursor: {
+    api_key: {
+      steps:
+        "Create a user API key in the Cursor Dashboard. Cursor CLI runs draw on your Cursor plan. (Cursor offers no subscription-token option for headless runs, so Napier does not fake one.)",
+      placeholder: "Paste your Cursor API key",
+      link: "https://cursor.com/dashboard/api",
+      linkLabel: "Cursor Dashboard API keys",
+    },
+  },
+};
+
+type AgentConnectionWire = {
+  agent: string;
+  credentialKind: string;
+  last4: string;
+  updatedAt: string | null;
+};
+
 /**
- * Runs an external coding agent (Claude Code / Codex / OpenCode) inside
+ * Runs an external coding agent (Claude Code / Codex / Cursor / OpenCode) inside
  * Napier's native sandbox server against a disposable clone, with this
  * issue's evidence and blast context in the prompt. The returned diff is
  * handed to the orchestrator as a candidate — it becomes Ready only if
  * Napier's four gates actually pass. Nothing here runs in the browser.
+ *
+ * Users connect their OWN paid credential (Claude subscription token, Codex
+ * access token / auth.json, Cursor API key, or an API key) — stored
+ * encrypted server-side and forwarded only for their own runs. Without a
+ * connection the operator key is used when configured; otherwise the run
+ * fails closed naming what is missing.
  */
 function AgentRunnerCard({
   repositoryFullName,
@@ -1385,7 +1452,7 @@ function AgentRunnerCard({
   blastSummary: string;
   onCandidate: (candidate: CandidateForClassify) => void;
 }) {
-  const [agent, setAgent] = useState<"claude" | "codex" | "opencode">("claude");
+  const [agent, setAgent] = useState<"claude" | "codex" | "cursor" | "opencode">("claude");
   const [issueId, setIssueId] = useState(issues[0]?.id ?? "");
   const [prompt, setPrompt] = useState("");
   const [running, setRunning] = useState(false);
@@ -1393,6 +1460,101 @@ function AgentRunnerCard({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AgentRunWire | null>(null);
   const pollRef = useRef<number | null>(null);
+
+  // The user's own connected agent credentials (status only — Napier never
+  // sends a stored credential back to the browser).
+  const [connections, setConnections] = useState<AgentConnectionWire[] | null>(null);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [credentialKind, setCredentialKind] = useState<"subscription" | "api_key">("subscription");
+  const [credentialInput, setCredentialInput] = useState("");
+  const [connectionBusy, setConnectionBusy] = useState(false);
+  const [connectionMessage, setConnectionMessage] = useState<string | null>(null);
+
+  const refreshConnections = async () => {
+    try {
+      const res = await fetch("/api/issues/agent-connection");
+      const data = (await res.json().catch(() => null)) as {
+        connections?: AgentConnectionWire[];
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setConnectionError(
+          data?.error ?? `Could not read your agent connections (HTTP ${res.status}).`,
+        );
+        setConnections(null);
+        return;
+      }
+      setConnections(data?.connections ?? []);
+      setConnectionError(null);
+    } catch {
+      setConnectionError("Could not reach Napier to read your agent connections.");
+      setConnections(null);
+    }
+  };
+
+  useEffect(() => {
+    void refreshConnections();
+  }, []);
+
+  useEffect(() => {
+    if (agent === "cursor") setCredentialKind("api_key");
+    setCredentialInput("");
+    setConnectionMessage(null);
+  }, [agent]);
+
+  const selectedConnection = connections?.find((c) => c.agent === agent) ?? null;
+  const connectHelp =
+    AGENT_CONNECT_HELP[agent]?.[agent === "cursor" ? "api_key" : credentialKind] ?? null;
+
+  const connectAgent = async () => {
+    if (connectionBusy || !credentialInput.trim()) return;
+    setConnectionBusy(true);
+    setConnectionMessage(null);
+    try {
+      const res = await fetch("/api/issues/agent-connection", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ agent, credentialKind, credential: credentialInput.trim() }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        error?: string;
+        last4?: string;
+      } | null;
+      if (!res.ok) throw new Error(data?.error ?? `Connect failed (HTTP ${res.status}).`);
+      setCredentialInput("");
+      setConnectionMessage(
+        `${AGENT_LABELS[agent]} connected (${credentialKind === "subscription" ? "subscription" : "API key"} · ends ••${data?.last4 ?? "····"}). It is stored encrypted and sent only to run your Buildspace jobs.`,
+      );
+      await refreshConnections();
+    } catch (cause) {
+      setConnectionMessage(cause instanceof Error ? cause.message : "Connect failed.");
+    } finally {
+      setConnectionBusy(false);
+    }
+  };
+
+  const disconnectAgent = async () => {
+    if (connectionBusy) return;
+    setConnectionBusy(true);
+    setConnectionMessage(null);
+    try {
+      const res = await fetch("/api/issues/agent-connection", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ agent }),
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) throw new Error(data?.error ?? `Disconnect failed (HTTP ${res.status}).`);
+      setConnectionMessage(
+        `${AGENT_LABELS[agent]} disconnected. Its stored credential was deleted.`,
+      );
+      await refreshConnections();
+    } catch (cause) {
+      setConnectionMessage(cause instanceof Error ? cause.message : "Disconnect failed.");
+    } finally {
+      setConnectionBusy(false);
+    }
+  };
 
   useEffect(
     () => () => {
@@ -1500,12 +1662,13 @@ function AgentRunnerCard({
     >
       <div className="flex items-center gap-2">
         <Bot className="text-primary size-4 shrink-0" />
-        <h3 className="text-[13px] font-semibold">Coding agent · Claude Code / Codex / OpenCode</h3>
+        <h3 className="text-[13px] font-semibold">Coding agent · Claude Code / Codex / Cursor</h3>
       </div>
       <p className="text-muted-foreground text-[11px] leading-relaxed">
-        The agent runs in Napier&apos;s sandbox clone with this issue&apos;s evidence and blast
-        context — not in your browser. Its diff becomes Ready only after Napier&apos;s four gates
-        pass; the agent gets no shortcut.
+        Connect your own paid Claude, Codex or Cursor credential and the agent codes in
+        Napier&apos;s sandbox clone on YOUR plan, with this issue&apos;s evidence and blast context
+        — not in your browser. Its diff becomes Ready only after Napier&apos;s four gates pass; the
+        agent gets no shortcut.
       </p>
       {!repositoryFullName ? (
         <p className="text-muted-foreground text-[11px]">
@@ -1513,15 +1676,149 @@ function AgentRunnerCard({
         </p>
       ) : (
         <>
+          <div className="border-border bg-background/40 space-y-2 rounded-lg border px-3 py-2.5">
+            <p className="text-[11px] font-semibold">Your {AGENT_LABELS[agent]} connection</p>
+            {connectionError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-2.5 py-1.5 text-[10px] leading-relaxed text-amber-300"
+              >
+                {connectionError}
+              </p>
+            )}
+            {selectedConnection ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-primary flex-1 text-[11px]">
+                  Connected ·{" "}
+                  {selectedConnection.credentialKind === "subscription"
+                    ? "subscription"
+                    : "API key"}{" "}
+                  · ends ••{selectedConnection.last4}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void disconnectAgent()}
+                  disabled={connectionBusy}
+                  className="border-border hover:border-primary/40 rounded-lg border px-2.5 py-1 text-[10px] font-medium disabled:opacity-60"
+                >
+                  Disconnect
+                </button>
+              </div>
+            ) : (
+              agent !== "opencode" && (
+                <>
+                  <p className="text-muted-foreground text-[10px] leading-relaxed">
+                    Not connected — runs will use Napier&apos;s operator key for this agent if one
+                    is configured, otherwise they fail closed. Connect yours to code on your own
+                    plan:
+                  </p>
+                  {connectHelp && (
+                    <>
+                      {agent !== "cursor" && (
+                        <div className="flex gap-2" role="radiogroup" aria-label="Credential type">
+                          {(["subscription", "api_key"] as const).map((kind) => (
+                            <button
+                              key={kind}
+                              type="button"
+                              role="radio"
+                              aria-checked={credentialKind === kind}
+                              onClick={() => setCredentialKind(kind)}
+                              className={cn(
+                                "rounded-lg border px-2.5 py-1 text-[10px] font-semibold",
+                                credentialKind === kind
+                                  ? "border-primary/60 bg-primary/10 text-foreground"
+                                  : "border-border text-muted-foreground hover:text-foreground",
+                              )}
+                            >
+                              {kind === "subscription" ? "My subscription" : "API key"}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <p className="text-muted-foreground text-[10px] leading-relaxed">
+                        {connectHelp.steps}{" "}
+                        <a
+                          href={connectHelp.link}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-primary hover:underline"
+                        >
+                          {connectHelp.linkLabel}
+                        </a>
+                      </p>
+                      {agent === "codex" && credentialKind === "subscription" ? (
+                        <textarea
+                          value={credentialInput}
+                          onChange={(e) => setCredentialInput(e.target.value)}
+                          rows={3}
+                          spellCheck={false}
+                          autoComplete="off"
+                          placeholder={connectHelp.placeholder}
+                          aria-label={`${AGENT_LABELS[agent]} subscription credential`}
+                          className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
+                        />
+                      ) : (
+                        <input
+                          value={credentialInput}
+                          onChange={(e) => setCredentialInput(e.target.value)}
+                          type="password"
+                          spellCheck={false}
+                          autoComplete="off"
+                          placeholder={connectHelp.placeholder}
+                          aria-label={`${AGENT_LABELS[agent]} credential`}
+                          className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void connectAgent()}
+                        disabled={connectionBusy || !credentialInput.trim()}
+                        className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60"
+                      >
+                        {connectionBusy && <Loader2 className="size-3.5 animate-spin" />}
+                        Connect {AGENT_LABELS[agent]}
+                      </button>
+                      <p className="text-muted-foreground text-[9px] leading-relaxed">
+                        Stored encrypted on Napier&apos;s server, shown back only as its last 4
+                        characters, and sent only to Napier&apos;s sandbox to run your jobs. You can
+                        disconnect (deletes it) any time.
+                      </p>
+                    </>
+                  )}
+                </>
+              )
+            )}
+            {agent === "opencode" && (
+              <p className="text-muted-foreground text-[10px] leading-relaxed">
+                OpenCode runs on Napier&apos;s operator Anthropic/OpenAI keys when configured, and
+                fails closed otherwise. Connect Claude, Codex or Cursor above to code on your own
+                plan.
+              </p>
+            )}
+            {selectedConnection && (
+              <p className="text-muted-foreground text-[9px]">
+                Runs below will use your connected {AGENT_LABELS[agent]}{" "}
+                {selectedConnection.credentialKind === "subscription" ? "subscription" : "API key"}.
+              </p>
+            )}
+            {connectionMessage && (
+              <p role="status" className="text-muted-foreground text-[10px] leading-relaxed">
+                {connectionMessage}
+              </p>
+            )}
+          </div>
           <div className="flex flex-wrap gap-2">
             <select
               value={agent}
-              onChange={(e) => setAgent(e.target.value as "claude" | "codex" | "opencode")}
+              onChange={(e) =>
+                setAgent(e.target.value as "claude" | "codex" | "cursor" | "opencode")
+              }
               aria-label="Coding agent"
               className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
             >
               <option value="claude">Claude Code</option>
               <option value="codex">Codex</option>
+              <option value="cursor">Cursor</option>
               <option value="opencode">OpenCode</option>
             </select>
             {issues.length > 0 && (
@@ -1557,9 +1854,7 @@ function AgentRunnerCard({
             className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60"
           >
             {running ? <Loader2 className="size-3.5 animate-spin" /> : <Bot className="size-3.5" />}
-            {running
-              ? "Agent running…"
-              : `Run ${agent === "claude" ? "Claude Code" : agent === "codex" ? "Codex" : "OpenCode"}`}
+            {running ? "Agent running…" : `Run ${AGENT_LABELS[agent]}`}
           </motion.button>
           {statusText && (
             <p role="status" className="text-muted-foreground text-[11px]">
@@ -1581,6 +1876,16 @@ function AgentRunnerCard({
                   ? "Agent produced a change — sent to the orchestrator as a candidate."
                   : "Agent finished without changing any files."}
               </p>
+              {result.credentialSource && (
+                <p className="text-muted-foreground text-[10px]">
+                  Credential used:{" "}
+                  {result.credentialSource === "user-subscription"
+                    ? "your connected subscription"
+                    : result.credentialSource === "user-api-key"
+                      ? "your connected API key"
+                      : "Napier operator key"}
+                </p>
+              )}
               {result.gates.length > 0 && (
                 <ul className="space-y-0.5">
                   {result.gates.map((gate) => (

@@ -235,6 +235,7 @@ do not change.
 | Claude Code CLI (`@anthropic-ai/claude-code`)           | Rust (Fly image)                      | Buildspace coding-agent runner (headless, sandbox clone)                                             |
 | Codex CLI (`@openai/codex`)                             | Rust (Fly image)                      | Buildspace coding-agent runner (headless, sandbox clone)                                             |
 | OpenCode CLI (`opencode-ai`)                            | Rust (Fly image)                      | Buildspace coding-agent runner (headless, sandbox clone)                                             |
+| Cursor Agent CLI (`cursor-agent`)                       | Rust (Fly image)                      | Buildspace coding-agent runner (headless, sandbox clone; per-user CURSOR_API_KEY)                    |
 
 Undeclared-by-design: nothing else. If a technology is used in
 production or CI, it appears above or in the nine rows. `scripts/verify-stack.mjs`
@@ -253,6 +254,26 @@ still-open issues on the same paths, architecture layers, direct and hop-2
 importers, cycles, entrypoints/tests/services, legacy churn/co-change, and
 cross-repository importers. Without a joined CI outcome it never claims
 "verified" — the outcome section says so explicitly. No LLM is involved.
+
+---
+
+## Buildspace agent connections (your own plan)
+
+A signed-in user can connect their own coding-agent credential in
+Buildspace: a Claude subscription OAuth token (`claude setup-token` →
+`CLAUDE_CODE_OAUTH_TOKEN`) or Anthropic API key, a Codex access token /
+`~/.codex/auth.json` (ChatGPT plan sign-in) or OpenAI API key, or a Cursor
+API key (Cursor's documented headless credential; there is no Cursor
+subscription-token option). Credentials are stored AES-256-GCM encrypted in
+`user_agent_connections` (service-role only), decrypted only server-side,
+and forwarded to the Fly Rust runner only for that user's run. The runner
+applies exactly one credential plan per process and removes every other
+credential env var — an operator `ANTHROPIC_API_KEY` must never shadow a
+user's Claude subscription token — stages Codex logins into a throwaway
+`CODEX_HOME` via stdin, redacts secrets from all output, and reports
+`credentialSource` (`user-subscription` / `user-api-key` / `operator`) with
+every result. Without a connection, operator Fly secrets are the fallback;
+without either, runs fail closed naming what to connect.
 
 ---
 

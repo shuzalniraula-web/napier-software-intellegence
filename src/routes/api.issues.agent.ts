@@ -1,6 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { githubError, json, requireGithubToken } from "@/lib/integrations/github";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
+import {
+  AgentConnectionError,
+  currentUserId,
+  isConnectableAgent,
+  loadAgentCredential,
+} from "@/lib/agent-connections.server";
 
 /**
  * Proxy to the native Rust agent runner (napier-worker/server on Fly.io).
@@ -14,6 +20,12 @@ import { callerKey, rateLimited } from "@/lib/public-api-limit";
  *
  *   POST /api/issues/agent        start a run  -> 202 { runId, status }
  *   GET  /api/issues/agent?runId= poll status  -> { status, result?, error? }
+ *
+ * If the signed-in user connected their own Claude/Codex/Cursor credential
+ * (see /api/issues/agent-connection), it is decrypted here and forwarded to
+ * Fly ONLY for this run (`userCredential`). The browser never sends a
+ * credential, and the forwarded body is rebuilt from validated fields —
+ * a client-supplied `userCredential` is discarded, never trusted.
  */
 
 function sandboxConfig() {
@@ -33,7 +45,7 @@ function notConfigured() {
   );
 }
 
-const AGENTS = new Set(["claude", "codex", "opencode"]);
+const AGENTS = new Set(["claude", "codex", "cursor", "opencode"]);
 
 export const Route = createFileRoute("/api/issues/agent")({
   server: {
@@ -65,7 +77,7 @@ export const Route = createFileRoute("/api/issues/agent")({
           }
           if (!AGENTS.has(agent)) {
             return json(
-              { error: "agent must be one of: claude, codex, opencode." },
+              { error: "agent must be one of: claude, codex, cursor, opencode." },
               { status: 400 },
             );
           }
@@ -76,13 +88,66 @@ export const Route = createFileRoute("/api/issues/agent")({
             );
           }
 
+          // Rebuild the forwarded body from validated fields only. Anything
+          // else the client sent (including a forged userCredential) is dropped.
+          const fields = (body ?? {}) as Record<string, unknown>;
+          const rawContext = (fields["context"] ?? {}) as Record<string, unknown>;
+          const str = (value: unknown) => (typeof value === "string" ? value : "");
+          const forwarded: Record<string, unknown> = {
+            repository: str(fields["repository"]),
+            cloneUrl,
+            agent,
+            prompt,
+            context: {
+              title: str(rawContext["title"]),
+              evidence: str(rawContext["evidence"]),
+              files: Array.isArray(rawContext["files"])
+                ? rawContext["files"].filter((f): f is string => typeof f === "string")
+                : [],
+              blastSummary: str(rawContext["blastSummary"]),
+            },
+          };
+          if (typeof fields["issueId"] === "string" && fields["issueId"])
+            forwarded["issueId"] = fields["issueId"];
+          if (Array.isArray(fields["gateCommands"]))
+            forwarded["gateCommands"] = fields["gateCommands"];
+          if (Array.isArray(fields["setupCommands"]))
+            forwarded["setupCommands"] = fields["setupCommands"];
+          if (fields["classifyAfter"] && typeof fields["classifyAfter"] === "object")
+            forwarded["classifyAfter"] = fields["classifyAfter"];
+
+          // The user's own connected credential, when they have one for this
+          // agent. Loaded server-side; the browser never holds it here.
+          if (isConnectableAgent(agent)) {
+            const userId = await currentUserId(request);
+            if (!userId) {
+              return json(
+                { error: "Your GitHub session has expired. Reconnect GitHub, then retry." },
+                { status: 401 },
+              );
+            }
+            try {
+              const stored = await loadAgentCredential(userId, agent);
+              if (stored) {
+                forwarded["userCredential"] = {
+                  kind: stored.credentialKind,
+                  value: stored.credential,
+                };
+              }
+            } catch (error) {
+              if (error instanceof AgentConnectionError)
+                return json({ error: error.message }, { status: error.status });
+              throw error;
+            }
+          }
+
           const upstream = await fetch(`${sandbox.url}/agent/run`, {
             method: "POST",
             headers: {
               "content-type": "application/json",
               "x-napier-sandbox-key": sandbox.key,
             },
-            body: JSON.stringify(body),
+            body: JSON.stringify(forwarded),
             signal: AbortSignal.timeout(30_000),
           });
           const payload: unknown = await upstream.json().catch(() => ({

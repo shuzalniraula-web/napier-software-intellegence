@@ -23,12 +23,20 @@ RUN cd go-backend && CGO_ENABLED=0 go build -o /usr/local/bin/napier-go-backend 
 
 FROM debian:bookworm-slim
 # git: sandbox clone/worktree. nodejs+npm: JS/TS gate commands in cloned
-# repos. Agent CLIs: Claude Code / Codex / OpenCode for the Buildspace
-# runner (invoked headless against disposable clones; keys via Fly secrets).
+# repos. Agent CLIs: Claude Code / Codex / OpenCode / Cursor Agent for the
+# Buildspace runner (invoked headless against disposable clones). Keys are
+# per-user (forwarded per run by the main worker) with operator Fly secrets
+# as fallback. The Cursor install is best-effort: if its installer ever
+# changes, the image still builds and Cursor runs fail closed (503 naming
+# the missing binary) instead of breaking every other agent.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates git nodejs npm \
+ && apt-get install -y --no-install-recommends ca-certificates curl git nodejs npm \
  && npm install -g @anthropic-ai/claude-code @openai/codex opencode-ai \
  && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL https://cursor.com/install | bash \
+ || echo "WARNING: Cursor Agent CLI install failed; cursor runs will fail closed" \
+ ; ln -sf "$HOME/.local/bin/cursor-agent" /usr/local/bin/cursor-agent || true \
+ ; cursor-agent --version || echo "WARNING: cursor-agent not available in this image"
 COPY --from=build /usr/local/bin/napier-issues-serve /usr/local/bin/napier-issues-serve
 COPY --from=go-build /usr/local/bin/napier-go-backend /usr/local/bin/napier-go-backend
 ENV PORT=8080

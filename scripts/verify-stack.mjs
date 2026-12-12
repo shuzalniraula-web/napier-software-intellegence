@@ -110,6 +110,7 @@ const REQUIRED_DECLARATIONS = [
   "axum",
   "Claude Code",
   "Codex",
+  "Cursor",
   "OpenCode",
   "Anthropic",
   "OpenAI",
@@ -249,6 +250,21 @@ const WIRING = [
     file: "src/routes/api.issues.closed.ts",
     marker: "go/closed",
     label: "Panel reaches closed-issue Go→Rust path",
+  },
+  {
+    file: "src/lib/agent-connections.server.ts",
+    marker: "user_agent_connections",
+    label: "Per-user Buildspace agent connections (encrypted storage)",
+  },
+  {
+    file: "src/routes/api.issues.agent.ts",
+    marker: "loadAgentCredential",
+    label: "Agent runs load the user's connected credential server-side",
+  },
+  {
+    file: "napier-worker/server/src/agent.rs",
+    marker: "plan_user_credential",
+    label: "Rust runner applies per-user credential plans (subscription/API key)",
   },
 ];
 console.log("Real-usage wiring (allocation must be used, not only present)");
