@@ -13,6 +13,7 @@
 import type { GraphNode } from "@/lib/graph-data";
 import { nodePaths } from "@/lib/node-evidence";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
+import { sanitizeUnicode } from "@/lib/unicode";
 
 /** Deployed Rust issue worker. Override at build time for other stages. */
 export const ISSUES_WORKER_URL: string =
@@ -334,7 +335,11 @@ type DepthEdgeLike = { from?: string; to?: string; kind?: string };
 function depthEdges(edges: Array<DepthEdgeLike> | undefined) {
   return (edges ?? [])
     .filter((e) => typeof e.from === "string" && typeof e.to === "string")
-    .map((e) => ({ from: e.from as string, to: e.to as string, kind: e.kind ?? "internal" }));
+    .map((e) => ({
+      from: sanitizeUnicode(e.from as string),
+      to: sanitizeUnicode(e.to as string),
+      kind: sanitizeUnicode(e.kind ?? "internal"),
+    }));
 }
 
 /**
@@ -357,63 +362,71 @@ export function buildDepthRequest(input: {
 }): Record<string, unknown> | null {
   const analysis = input.snapshot.analysis;
   if (!analysis?.files?.length) return null;
+  const clean = sanitizeUnicode;
+  const cleanList = (values: string[] | undefined) => (values ?? []).map(clean);
   const serviceName = (s: unknown): string => {
     const rec = s as { name?: unknown; id?: unknown };
-    return typeof rec.name === "string" ? rec.name : String(rec.id ?? "");
+    return clean(typeof rec.name === "string" ? rec.name : String(rec.id ?? ""));
   };
   return {
-    repository: input.repository,
-    nodeLabel: input.node.label,
-    ...(input.node.detail?.path ? { nodePath: input.node.detail.path } : {}),
-    nodeBlastLevel: input.node.blast.level,
+    // Every string crossing into a Rust schema is sanitized: serde_json
+    // rejects lone UTF-16 surrogates that JSON.stringify would emit for
+    // emoji sliced mid-pair by a GitHub preview.
+    repository: clean(input.repository),
+    nodeLabel: clean(input.node.label),
+    ...(input.node.detail?.path ? { nodePath: clean(input.node.detail.path) } : {}),
+    nodeBlastLevel: clean(input.node.blast.level),
     nodeBlastTeams: input.node.blast.teams,
     nodeBlastServices: input.node.blast.services,
     analyzedFiles: analysis.files.map((f) => ({
-      path: f.path,
-      role: f.role,
+      path: clean(f.path),
+      role: clean(f.role),
       imports: f.imports.map((r) => ({
-        target: r.target ?? null,
-        kind: r.kind,
-        names: r.names ?? [],
+        target: r.target ? clean(r.target) : null,
+        kind: clean(r.kind),
+        names: cleanList(r.names),
       })),
-      services: f.services,
+      services: cleanList(f.services),
     })),
-    servicesCatalog: analysis.services.map((s) => ({ name: serviceName(s), files: s.files })),
-    cycles: analysis.cycles,
+    servicesCatalog: analysis.services.map((s) => ({
+      name: serviceName(s),
+      files: cleanList(s.files),
+    })),
+    cycles: analysis.cycles.map((cycle) => cleanList(cycle)),
     dependencyEdges: depthEdges(
       input.snapshot.dependency_graph?.edges as Array<DepthEdgeLike> | undefined,
     ),
     historyCommits: (input.snapshot.history?.commits ?? []).map((c) => ({
-      sha: c.sha,
-      message: c.message,
-      date: c.date,
-      files: c.files,
-      ...(c.url ? { url: c.url } : {}),
+      sha: clean(c.sha),
+      message: clean(c.message),
+      date: clean(c.date),
+      files: cleanList(c.files),
+      ...(c.url ? { url: clean(c.url) } : {}),
     })),
     historyPrs: (input.snapshot.history?.pullRequests ?? []).map((pr) => ({
       number: pr.number,
-      title: pr.title,
-      state: pr.state,
-      mergedAt: pr.mergedAt,
-      files: pr.files,
+      title: clean(pr.title),
+      state: clean(pr.state),
+      mergedAt: pr.mergedAt ? clean(pr.mergedAt) : null,
+      files: cleanList(pr.files),
     })),
     snapshotIssues: (input.snapshot.issues ?? []).map((r) => ({
-      title: String(r["title"] ?? ""),
-      body: String(r["body"] ?? ""),
-      state: String(r["state"] ?? ""),
+      title: clean(String(r["title"] ?? "")),
+      body: clean(String(r["body"] ?? "")),
+      state: clean(String(r["state"] ?? "")),
     })),
     teamRepositories: (input.teamSnapshots ?? []).map((s) => ({
-      fullName: s.repository?.full_name ?? "",
+      fullName: clean(s.repository?.full_name ?? ""),
       edges: depthEdges(s.dependency_graph?.edges as Array<DepthEdgeLike> | undefined),
       serviceNames: (s.analysis?.services ?? []).map(serviceName).filter(Boolean),
     })),
     openIssues: input.openIssues.map((i) => ({
-      id: i.id,
-      title: i.title,
-      area: i.area ?? "",
-      evidence: i.evidence,
+      id: clean(i.id),
+      title: clean(i.title),
+      area: clean(i.area ?? ""),
+      evidence: clean(i.evidence),
       body: "",
-      likelyFiles: i.likelyFiles ?? [],
+      likelyFiles: cleanList(i.likelyFiles),
     })),
   };
 }

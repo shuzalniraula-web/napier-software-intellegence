@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   buildClassifyRequest,
+  buildDepthRequest,
   classifySeedPaths,
   ISSUE_TABS,
   layerForRole,
@@ -12,7 +13,9 @@ function nodeWithPath(path: string): GraphNode {
   return { detail: { path } } as unknown as GraphNode;
 }
 
-function snapshot(files: RepositorySnapshot["analysis"] extends { files: infer F } ? F : never): RepositorySnapshot {
+function snapshot(
+  files: RepositorySnapshot["analysis"] extends { files: infer F } ? F : never,
+): RepositorySnapshot {
   return {
     repository: { full_name: "example/repo" },
     analysis: {
@@ -109,9 +112,32 @@ describe("buildClassifyRequest", () => {
         path: "src/lib/b.ts",
         role: "lib",
         imports: [
-          { specifier: "./a", line: 1, kind: "internal", target: "src/lib/a.ts", typeOnly: false, dynamic: false, names: ["foo"] },
-          { specifier: "./a", line: 2, kind: "internal", target: "src/lib/a.ts", typeOnly: false, dynamic: false, names: ["foo"] },
-          { specifier: "react", line: 3, kind: "external", target: "react", typeOnly: false, dynamic: false },
+          {
+            specifier: "./a",
+            line: 1,
+            kind: "internal",
+            target: "src/lib/a.ts",
+            typeOnly: false,
+            dynamic: false,
+            names: ["foo"],
+          },
+          {
+            specifier: "./a",
+            line: 2,
+            kind: "internal",
+            target: "src/lib/a.ts",
+            typeOnly: false,
+            dynamic: false,
+            names: ["foo"],
+          },
+          {
+            specifier: "react",
+            line: 3,
+            kind: "external",
+            target: "react",
+            typeOnly: false,
+            dynamic: false,
+          },
         ],
       },
       {
@@ -197,6 +223,33 @@ describe("classifySeedPaths + sources", () => {
     expect(request.sources).toEqual([
       { path: "src/lib/a.ts", language: "typescript", content: "export const foo = 1;" },
     ]);
+  });
+});
+
+describe("buildDepthRequest JSON safety", () => {
+  test("sanitizes lone surrogates in live issue evidence before Rust deserializes", () => {
+    const request = buildDepthRequest({
+      repository: "example/repo",
+      snapshot: snapshot([{ ...baseFile, path: "src/lib/a.ts", role: "lib", imports: [] }]),
+      node: {
+        label: "src/lib",
+        blast: { level: "High", teams: 1, services: 2 },
+        detail: { path: "src/lib/a.ts" },
+      } as unknown as GraphNode,
+      openIssues: [
+        {
+          id: "37",
+          title: "emoji bug",
+          evidence: "broken \ud83d preview",
+          likelyFiles: ["src/lib/a.ts"],
+        },
+      ],
+    });
+    expect(request).not.toBeNull();
+    const wire = JSON.stringify(request);
+    expect(wire).not.toContain("\\ud83d");
+    expect(wire).toContain("\uFFFD");
+    expect(() => JSON.parse(wire)).not.toThrow();
   });
 });
 

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { githubListIssues, requireGithubToken } from "@/lib/integrations/github";
 import { asError } from "@/lib/self-heal/repository";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
+import { safeTruncate, sanitizeUnicode } from "@/lib/unicode";
 
 /**
  * Live issues for one repository, with no workspace membership required.
@@ -69,7 +70,7 @@ export const Route = createFileRoute("/api/self/issues-live")({
                   .map((label) => text(label?.name))
                   .filter(Boolean)
               : [];
-            const title = text(record["title"]) || `Issue ${index + 1}`;
+            const title = sanitizeUnicode(text(record["title"])) || `Issue ${index + 1}`;
             const number = String(record["number"] ?? record["id"] ?? index + 1);
             const body = text(record["body"]);
             const user = record["user"] as { login?: unknown } | undefined;
@@ -80,7 +81,9 @@ export const Route = createFileRoute("/api/self/issues-live")({
               severity: severityOf(labels, title),
               owner: text(user?.login) || "unknown",
               url: text(record["html_url"]),
-              evidence: body.slice(0, 240) || labels.join(", ") || "No description on GitHub.",
+              // safeTruncate counts code points, so an emoji at position 240
+              // is never cut in half into a lone surrogate that Rust rejects.
+              evidence: safeTruncate(body, 240) || labels.join(", ") || "No description on GitHub.",
               likelyFiles: [],
               state: text(record["state"]) || "open",
             };
