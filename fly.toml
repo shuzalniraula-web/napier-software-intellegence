@@ -1,38 +1,28 @@
-# Napier native issue-engine server — Fly.io app config (repository root).
-# This is the config Fly's dashboard/GitHub launch reads when no working
-# directory is given: it builds ./Dockerfile (repo-root context) and runs
-# the Rust server on port 8080. The matching subdir config for
-# `fly deploy` from napier-worker/ is napier-worker/fly.toml (same app).
-# Secrets (never commit values here):
-#   fly secrets set SANDBOX_SHARED_SECRET=<64-char random>
-#   fly secrets set ANTHROPIC_API_KEY=<key>   # Claude Code agent
-#   fly secrets set OPENAI_API_KEY=<key>      # Codex / OpenCode agents
-#   fly secrets set GITHUB_TOKEN=<read-only fine-grained PAT>  # optional, private clones
-app = "napier-software-intellegence"
-primary_region = "sin"
-kill_timeout = "10s"
+# fly.toml app configuration file generated for napier-software-intellegence-ticwwa on 2026-12-12T07:32:56Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'napier-software-intellegence-ticwwa'
+primary_region = 'sin'
+kill_timeout = '10s'
 
 [build]
-  dockerfile = "Dockerfile"
+  dockerfile = 'Dockerfile'
+
+[env]
+  PORT = '8080'
+  SUPABASE_ANON_KEY = 'sb_publishable_7XzrpmR_BfT53-68YjDYEA_g2e0ulbR'
+  SUPABASE_URL = 'https://lpfjvufpibnxefqnispk.supabase.co'
 
 [http_service]
   internal_port = 8080
   force_https = true
-  auto_stop_machines = true
+  auto_stop_machines = 'stop'
   auto_start_machines = true
   min_machines_running = 0
-  processes = ["app"]
+  processes = ['app']
 
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "1gb"
-
-[env]
-  PORT = "8080"
-  # Public Supabase client config (safe to commit: RLS-enforced anon/
-  # publishable key, same values as wrangler.jsonc). The web app proper
-  # runs on Cloudflare and reads its VITE_SUPABASE_* values at build
-  # time from .env.production; these runtime values keep the Fly app's
-  # environment consistent if supabase-js is ever used server-side.
-  SUPABASE_URL = "https://lpfjvufpibnxefqnispk.supabase.co"
-  SUPABASE_ANON_KEY = "sb_publishable_7XzrpmR_BfT53-68YjDYEA_g2e0ulbR"
+  size = 'shared-cpu-1x'
+  memory = '1gb'
