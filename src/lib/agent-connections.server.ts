@@ -78,6 +78,9 @@ export const OPENCODE_PROVIDERS = [
   "alibaba",
   "zai",
   "opencode",
+  // No-key free models (big-pickle, muse-ember-1.1-free, hy4-flash-free,
+  // iceman-free, … — the $0 tier of Opencode's own catalog).
+  "opencode-free",
 ] as const;
 export type OpenCodeProvider = (typeof OPENCODE_PROVIDERS)[number];
 
@@ -226,9 +229,13 @@ export function validateAgentCredential(
     const key = typeof record["key"] === "string" ? record["key"].trim() : "";
     if (!isOpenCodeProvider(provider)) {
       throw new AgentConnectionError(
-        "Choose one of the offered OpenCode providers (Anthropic, OpenAI, Google, DeepSeek, OpenRouter, Groq, xAI, Mistral, Moonshot, Alibaba, Z.AI, OpenCode).",
+        "Choose one of the offered OpenCode providers (Anthropic, OpenAI, Google, DeepSeek, OpenRouter, Groq, xAI, Mistral, Moonshot, Alibaba, Z.AI, OpenCode, or OpenCode Free).",
         400,
       );
+    }
+    if (provider === "opencode-free") {
+      // No key exists to validate: OpenCode's $0 models run keyless.
+      return JSON.stringify({ provider, key: "" });
     }
     if (key.length < 12 || key.length > 8192 || hasControlOrWhitespace(key)) {
       throw new AgentConnectionError(
@@ -257,6 +264,7 @@ export function credentialLast4(credential: string): string {
   if (isCodexAuthJson(credential)) {
     try {
       const parsed = JSON.parse(credential) as Record<string, unknown>;
+      if (parsed["provider"] === "opencode-free") return "free";
       const tokens = parsed["tokens"] as Record<string, unknown> | undefined;
       const token =
         (typeof tokens?.["access_token"] === "string" ? tokens["access_token"] : undefined) ??

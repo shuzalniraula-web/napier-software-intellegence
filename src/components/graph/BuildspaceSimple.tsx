@@ -365,13 +365,15 @@ export function BuildspaceSimple({
                       {entry.agent} · {entry.appliedPatch ? "patch produced" : "no change"}
                     </span>
                     <span className="text-muted-foreground text-[9px]">
-                      {entry.credentialSource === "user-subscription"
-                        ? "your subscription"
-                        : entry.credentialSource === "user-api-key"
-                          ? "your API key"
-                          : entry.credentialSource === "operator"
-                            ? "operator key"
-                            : ""}
+                      {entry.credentialSource === "free"
+                        ? "OpenCode free"
+                        : entry.credentialSource === "user-subscription"
+                          ? "your subscription"
+                          : entry.credentialSource === "user-api-key"
+                            ? "your API key"
+                            : entry.credentialSource === "operator"
+                              ? "operator key"
+                              : ""}
                       {entry.gates.length ? ` · gates ${passed}/${entry.gates.length}` : ""}
                     </span>
                   </li>

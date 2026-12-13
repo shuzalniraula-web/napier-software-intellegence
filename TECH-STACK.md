@@ -267,8 +267,9 @@ Buildspace: a Claude subscription OAuth token (`claude setup-token` →
 `~/.codex/auth.json` (ChatGPT plan sign-in) or OpenAI API key, a Cursor
 API key (Cursor's documented headless credential; there is no Cursor
 subscription-token option), an OpenCode provider API key (Anthropic, OpenAI,
-Google, DeepSeek, OpenRouter, Groq, xAI, Mistral, Moonshot, Alibaba, Z.AI or
-OpenCode Zen — subscription tokens cannot be used through OpenCode), a Gemini
+Google, DeepSeek, OpenRouter, Groq, xAI, Mistral, Moonshot, Alibaba, Z.AI, OpenCode Zen, or OpenCode Free — the $0 models
+(big-pickle, muse-ember-1.1-free, hy4-flash-free, iceman-free, …) which need
+no key at all; subscription tokens cannot be used through OpenCode), a Gemini
 CLI AI Studio API key, or a Qwen Code DashScope API key (interactive OAuth
 logins for Gemini/Qwen are not paste-in credentials). Credentials are stored AES-256-GCM encrypted in
 `user_agent_connections` (service-role only), decrypted only server-side,

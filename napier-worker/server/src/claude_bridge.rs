@@ -458,7 +458,14 @@ fn spawn_claude(
     // (ANTHROPIC_API_KEY etc. must never shadow the user's own login), but
     // a few host vars are load-bearing for process startup on some
     // platforms (SystemRoot on Windows; harmless no-ops on Linux).
-    for key in ["SystemRoot", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA"] {
+    for key in [
+        "SystemRoot",
+        "TEMP",
+        "TMP",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+    ] {
         if let Ok(value) = std::env::var(key) {
             cmd.env(key, value);
         }

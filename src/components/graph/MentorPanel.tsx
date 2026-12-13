@@ -1386,6 +1386,7 @@ const AGENT_IDS: AgentId[] = ["claude", "codex", "cursor", "gemini", "qwen", "op
 
 /** OpenCode providers Napier offers (env names per models.dev catalog). */
 const OPENCODE_PROVIDER_OPTIONS: Array<{ id: string; label: string }> = [
+  { id: "opencode-free", label: "OpenCode Free (no key)" },
   { id: "anthropic", label: "Anthropic" },
   { id: "openai", label: "OpenAI" },
   { id: "google", label: "Google (Gemini)" },
@@ -1447,7 +1448,7 @@ const AGENT_CONNECT_HELP: Record<
   opencode: {
     api_key: {
       steps:
-        "Choose the provider whose model OpenCode should use, then paste that provider's API key. OpenCode runs headless on provider keys in CI — subscription tokens cannot be used through OpenCode (Anthropic disallows Claude subscription use via third-party tools).",
+        "Choose a provider and paste its API key — or pick OpenCode Free: the $0 models (big-pickle, muse-ember-1.1-free, hy4-flash-free, iceman-free and friends) need no key at all and are rate-limited by OpenCode. Subscription tokens cannot be used through OpenCode (Anthropic disallows Claude subscription use via third-party tools).",
       placeholder: "Paste the chosen provider's API key",
       link: "https://opencode.ai/docs/providers/",
       linkLabel: "OpenCode providers",
@@ -1617,6 +1618,7 @@ function AgentRunnerCard({
     setConnectionMessage(null);
   }, [agent]);
 
+  const isFreeOpenCode = agent === "opencode" && opencodeProvider === "opencode-free";
   const selectedConnection = connections?.find((c) => c.agent === agent) ?? null;
   const connectHelp =
     AGENT_CONNECT_HELP[agent]?.[
@@ -1626,7 +1628,7 @@ function AgentRunnerCard({
     ] ?? null;
 
   const connectAgent = async () => {
-    if (connectionBusy || !credentialInput.trim()) return;
+    if (connectionBusy || (!isFreeOpenCode && !credentialInput.trim())) return;
     setConnectionBusy(true);
     setConnectionMessage(null);
     try {
@@ -1640,7 +1642,10 @@ function AgentRunnerCard({
           // sets exactly that provider's env var for the process.
           credential:
             agent === "opencode"
-              ? JSON.stringify({ provider: opencodeProvider, key: credentialInput.trim() })
+              ? JSON.stringify({
+                  provider: opencodeProvider,
+                  key: isFreeOpenCode ? "" : credentialInput.trim(),
+                })
               : credentialInput.trim(),
         }),
       });
@@ -2038,12 +2043,19 @@ function AgentRunnerCard({
                       >
                         {OPENCODE_PROVIDER_OPTIONS.map((provider) => (
                           <option key={provider.id} value={provider.id}>
-                            {provider.label} API key
+                            {provider.id === "opencode-free"
+                              ? provider.label
+                              : `${provider.label} API key`}
                           </option>
                         ))}
                       </select>
                     )}
-                    {agent === "codex" && credentialKind === "subscription" ? (
+                    {isFreeOpenCode ? (
+                      <p className="text-muted-foreground rounded-lg border border-border bg-background/40 px-3 py-2 text-[11px] leading-relaxed">
+                        No key needed. Runs use OpenCode&apos;s free models (big-pickle by default)
+                        — free and rate-limited by OpenCode.
+                      </p>
+                    ) : agent === "codex" && credentialKind === "subscription" ? (
                       <textarea
                         value={credentialInput}
                         onChange={(e) => setCredentialInput(e.target.value)}
@@ -2069,7 +2081,7 @@ function AgentRunnerCard({
                     <button
                       type="button"
                       onClick={() => void connectAgent()}
-                      disabled={connectionBusy || !credentialInput.trim()}
+                      disabled={connectionBusy || (!isFreeOpenCode && !credentialInput.trim())}
                       className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60"
                     >
                       {connectionBusy && <Loader2 className="size-3.5 animate-spin" />}
@@ -2254,11 +2266,13 @@ function AgentRunnerCard({
                 {result.credentialSource && (
                   <p className="text-muted-foreground text-[10px]">
                     Credential used:{" "}
-                    {result.credentialSource === "user-subscription"
-                      ? "your connected subscription"
-                      : result.credentialSource === "user-api-key"
-                        ? "your connected API key"
-                        : "Napier operator key"}
+                    {result.credentialSource === "free"
+                      ? "OpenCode free models (no key)"
+                      : result.credentialSource === "user-subscription"
+                        ? "your connected subscription"
+                        : result.credentialSource === "user-api-key"
+                          ? "your connected API key"
+                          : "Napier operator key"}
                   </p>
                 )}
                 {result.gates.length > 0 && (

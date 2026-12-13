@@ -157,6 +157,20 @@ describe("validateAgentCredential", () => {
     }
   });
 
+  test("opencode-free validates with no key and reports last4=free", () => {
+    const freeStored = validateAgentCredential(
+      "opencode",
+      "api_key",
+      JSON.stringify({ provider: "opencode-free", key: "" }),
+    );
+    expect(JSON.parse(freeStored)).toEqual({ provider: "opencode-free", key: "" });
+    expect(credentialLast4(freeStored)).toBe("free");
+    // Probe for free models is unsupported (verified at run time).
+    expect(
+      credentialProbeRequest("opencode", stored("opencode", "api_key", freeStored)),
+    ).toBeNull();
+  });
+
   test("gemini and qwen accept API keys and reject subscription kinds honestly", () => {
     expect(validateAgentCredential("gemini", "api_key", "AIzaSyFakeKeyValue123")).toBe(
       "AIzaSyFakeKeyValue123",
