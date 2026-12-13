@@ -1100,7 +1100,7 @@ function GraphPage() {
             <RepositoryScorecard
               phase2={phase2}
               singleRepoHealth={singleRepoHealth}
-              repositorySnapshot={snapshot.payload}
+              {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
             />
           </div>
         )}
