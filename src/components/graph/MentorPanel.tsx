@@ -1571,7 +1571,9 @@ function AgentRunnerCard({
   const [connections, setConnections] = useState<AgentConnectionWire[] | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [credentialKind, setCredentialKind] = useState<"subscription" | "api_key">("subscription");
-  const [opencodeProvider, setOpencodeProvider] = useState("anthropic");
+  // Free first: clicking the OpenCode pill must just work with no
+  // configuration at all. Paid providers are one dropdown away.
+  const [opencodeProvider, setOpencodeProvider] = useState("opencode-free");
   const [freeModel, setFreeModel] = useState("opencode/big-pickle");
   const [credentialInput, setCredentialInput] = useState("");
   const [connectionBusy, setConnectionBusy] = useState(false);
