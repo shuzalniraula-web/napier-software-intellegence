@@ -14,6 +14,7 @@ import { MotionConfig } from "motion/react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { tryAutoReload } from "@/lib/load-error";
 import { PressPhysics } from "@/components/PressPhysics";
 import { ApiSettingsListener } from "@/components/graph/ApiSettings";
 import { NykstDock } from "@/components/NykstDock";
@@ -47,6 +48,10 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    // Stale-chunk-after-deploy and other transient load failures recover
+    // silently with one reload (cooldown-guarded); real crashes still land
+    // on this page with Try again / Go home.
+    tryAutoReload(error);
   }, [error]);
 
   return (

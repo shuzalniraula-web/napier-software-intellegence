@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CheckCircle2, ChevronRight, CircleAlert, Loader2, Network, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SafeBoundary } from "@/components/SafeBoundary";
 import type { AgentRunHistoryEntry } from "./MentorPanel";
 
 /**
@@ -195,7 +196,7 @@ export function BuildspaceSimple({
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-2">
-      {agentPanel}
+      <SafeBoundary label="Coding agent">{agentPanel}</SafeBoundary>
 
       <div className="pt-4">
         <Disclosure
@@ -386,7 +387,7 @@ export function BuildspaceSimple({
           open={Boolean(open.lab)}
           onToggle={() => toggle("lab")}
         >
-          {labOpened ? virtualLab : null}
+          {labOpened ? <SafeBoundary label="Virtual Code Lab">{virtualLab}</SafeBoundary> : null}
         </Disclosure>
       </div>
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -20,6 +20,7 @@ import type { ProblemTrace, RepositorySnapshot } from "@/lib/repository-graph";
 import { CoworkAgents } from "./CoworkAgents";
 import { VirtualCodeLab } from "./VirtualCodeLab";
 import { BuildspaceSimple, type AnalyzedFileLike } from "./BuildspaceSimple";
+import { SafeBoundary } from "@/components/SafeBoundary";
 import { IssueDeepDive } from "@/components/team/IssueDeepDive";
 import { enrichLiveIssueFiles } from "@/lib/issue-depth";
 import {
@@ -2195,7 +2196,7 @@ function AgentRunnerCard({
   );
 }
 
-export function MentorPanel({
+function MentorPanelInner({
   node,
   role,
   related,
@@ -3250,5 +3251,18 @@ export function MentorPanel({
         />
       )}
     </aside>
+  );
+}
+
+/**
+ * Public panel entry: the whole panel is isolated behind a SafeBoundary so
+ * a render crash in any tracker/tab degrades to an inline retry card
+ * instead of the full-page "This page didn't load" screen.
+ */
+export function MentorPanel(props: ComponentProps<typeof MentorPanelInner>) {
+  return (
+    <SafeBoundary label="Panel">
+      <MentorPanelInner {...props} />
+    </SafeBoundary>
   );
 }

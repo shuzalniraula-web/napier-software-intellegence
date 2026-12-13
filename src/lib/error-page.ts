@@ -25,6 +25,19 @@ export function renderErrorPage(): string {
         <a class="secondary" href="/">Go home</a>
       </div>
     </div>
+    <script>
+      // One automatic retry, at most once a minute per tab session: transient
+      // SSR/deploy hiccups often clear on a fresh request, and a hard loop
+      // must never happen on a genuinely broken page.
+      try {
+        var k = "napier:auto-reload-at";
+        var last = Number(sessionStorage.getItem(k) || 0);
+        if (!last || Date.now() - last > 60000) {
+          sessionStorage.setItem(k, String(Date.now()));
+          setTimeout(function () { location.reload(); }, 300);
+        }
+      } catch (e) {}
+    </script>
   </body>
 </html>`;
 }

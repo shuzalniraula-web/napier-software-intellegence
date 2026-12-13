@@ -209,7 +209,11 @@ function GraphPage() {
       setConnectorsOpen(true);
       window.history.replaceState(null, "", window.location.pathname);
     }
-    const isDemo = params.get("demo") === "1";
+    // navigate({search:{demo:"1"}}) serializes string params JSON-style, so
+    // the URL arrives as ?demo=%221%22 — accept both spellings or the demo
+    // button silently never activates (direct ?demo=1 links send "1").
+    const demoRaw = params.get("demo");
+    const isDemo = demoRaw === "1" || demoRaw === '"1"';
     setDemoMode(isDemo);
     setSnapshotLoading(false);
     if (isDemo) {
@@ -226,8 +230,17 @@ function GraphPage() {
     const slowTimer = window.setTimeout(() => {
       if (active) setMainLoadingSlow(true);
     }, 8_000);
-    const stored = localStorage.getItem("nykst.org");
-    const p = localStorage.getItem("nykst.provider");
+    // localStorage itself can throw (locked-down/embed contexts); a storage
+    // failure must degrade to defaults, never crash the page effect.
+    const readStorage = (key: string): string | null => {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    };
+    const stored = readStorage("nykst.org");
+    const p = readStorage("nykst.provider");
     if (stored) setOrgSlug(stored);
     if (p) setProvider(p);
     fetch("/api/integrations/github/latest")
