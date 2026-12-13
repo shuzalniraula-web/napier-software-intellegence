@@ -2212,19 +2212,28 @@ function AgentRunnerCard({
                     if (!connections?.some((c) => c.agent === id)) setShowConnect(true);
                   }}
                   className={cn(
-                    "rounded-full border px-3.5 py-1.5 text-[11px] font-semibold transition-colors",
+                    "relative rounded-full px-3.5 py-1.5 text-[11px] font-semibold transition-colors",
                     agent === id
-                      ? "border-primary/60 bg-primary/10 text-foreground"
-                      : "border-border text-muted-foreground hover:text-foreground",
+                      ? "text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {AGENT_LABELS[id]}
-                  {connections?.some((c) => c.agent === id) && (
-                    <span
-                      className="bg-primary glow-ring ml-1.5 inline-block size-1.5 rounded-full"
-                      aria-label="connected"
+                  {agent === id && (
+                    <motion.span
+                      layoutId="agent-pill-active"
+                      transition={SPRING_BOUNCY}
+                      className="border-primary/60 bg-primary/10 absolute inset-0 rounded-full border"
                     />
                   )}
+                  <span className="relative z-10 flex items-center">
+                    {AGENT_LABELS[id]}
+                    {connections?.some((c) => c.agent === id) && (
+                      <span
+                        className="bg-primary glow-ring ml-1.5 inline-block size-1.5 rounded-full"
+                        aria-label="connected"
+                      />
+                    )}
+                  </span>
                 </motion.button>
               ))}
             </div>
@@ -2316,39 +2325,68 @@ function AgentRunnerCard({
                 )}
               </div>
             )}
-            <textarea
-              ref={promptRef}
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              rows={simple ? 4 : 2}
-              placeholder={selected ? `Fix: ${selected.title}` : "What should the agent do?"}
-              aria-label="Agent instructions"
-              className={
-                simple
-                  ? "border-border bg-surface-2 focus:border-primary/50 w-full rounded-2xl border px-4 py-3 text-[13px] leading-relaxed outline-none"
-                  : "border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 text-[11px] outline-none"
-              }
-            />
-            <motion.button
-              type="button"
-              data-motion-tactile=""
-              whileTap={{ scale: 0.97 }}
-              transition={SPRING_TACTILE}
-              onClick={() => void run()}
-              disabled={running}
-              className={
-                simple
-                  ? "bg-primary text-primary-foreground inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-[12px] font-semibold disabled:opacity-60"
-                  : "bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60"
-              }
-            >
-              {running ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Bot className="size-3.5" />
-              )}
-              {running ? "Agent running…" : `Run ${AGENT_LABELS[agent]}`}
-            </motion.button>
+            {simple ? (
+              <div className="border-border bg-surface-2 focus-within:border-primary/50 rounded-2xl border p-2 transition-colors">
+                <textarea
+                  ref={promptRef}
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  rows={3}
+                  placeholder={selected ? `Fix: ${selected.title}` : "What should the agent do?"}
+                  aria-label="Agent instructions"
+                  className="w-full resize-none bg-transparent px-2 pt-1.5 text-[13px] leading-relaxed outline-none"
+                />
+                <div className="flex items-center gap-2 px-1 pb-1">
+                  <p className="text-muted-foreground min-w-0 flex-1 truncate text-[10px]">
+                    {selected ? `For: ${selected.title}` : "Sandbox clone · four gates decide"}
+                  </p>
+                  <motion.button
+                    type="button"
+                    data-motion-tactile=""
+                    whileTap={{ scale: 0.97 }}
+                    transition={SPRING_TACTILE}
+                    onClick={() => void run()}
+                    disabled={running}
+                    className="bg-primary text-primary-foreground inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-[12px] font-semibold disabled:opacity-60"
+                  >
+                    {running ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Bot className="size-3.5" />
+                    )}
+                    {running ? "Agent running…" : `Run ${AGENT_LABELS[agent]}`}
+                  </motion.button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <textarea
+                  ref={promptRef}
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  rows={2}
+                  placeholder={selected ? `Fix: ${selected.title}` : "What should the agent do?"}
+                  aria-label="Agent instructions"
+                  className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+                />
+                <motion.button
+                  type="button"
+                  data-motion-tactile=""
+                  whileTap={{ scale: 0.97 }}
+                  transition={SPRING_TACTILE}
+                  onClick={() => void run()}
+                  disabled={running}
+                  className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60"
+                >
+                  {running ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Bot className="size-3.5" />
+                  )}
+                  {running ? "Agent running…" : `Run ${AGENT_LABELS[agent]}`}
+                </motion.button>
+              </>
+            )}
             {statusText && (
               <p role="status" className="text-muted-foreground text-[11px]">
                 {statusText}
@@ -2363,7 +2401,12 @@ function AgentRunnerCard({
               </div>
             )}
             {result && (
-              <div className="space-y-1.5">
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={SPRING_TACTILE}
+                className="space-y-1.5"
+              >
                 <p className="text-[11px] font-medium">
                   {result.appliedPatch
                     ? "Agent produced a change — sent to the orchestrator as a candidate."
@@ -2431,14 +2474,14 @@ function AgentRunnerCard({
                 <p className="text-muted-foreground text-[10px]">
                   Open the Issues tab → Ready &amp; Blocked to see the orchestrator verdict.
                 </p>
-              </div>
+              </motion.div>
             )}
           </>
         )}
       </>
     </>
   );
-  if (embedded) return <div className="space-y-2.5">{body}</div>;
+  if (embedded) return <div className={simple ? "space-y-5" : "space-y-2.5"}>{body}</div>;
   return (
     <motion.div
       variants={cardIn}
