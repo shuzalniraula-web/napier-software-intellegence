@@ -1046,6 +1046,7 @@ function GraphPage() {
             onOpen={drill}
             onJumpToPath={jumpToPath}
             activeWorkspaceTab="ask"
+            onOpenBuildspace={() => handleModeChange("buildspace")}
             expanded={true}
             {...(snapshot ? { repositoryProblems: orderedProblems } : {})}
             {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}

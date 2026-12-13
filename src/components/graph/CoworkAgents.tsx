@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  Check,
   ChevronDown,
   ChevronRight,
   CheckCircle2,
@@ -31,6 +32,8 @@ import {
   type KeyStatus,
 } from "@/lib/ai-client";
 import { cn } from "@/lib/utils";
+import { AnimatePresence, motion } from "motion/react";
+import { SPRING_BOUNCY, SPRING_TACTILE } from "@/lib/motion";
 import { track, trackOnce } from "@/lib/analytics";
 import { ArtifactStage } from "./ArtifactStage";
 import {
@@ -94,6 +97,7 @@ export function CoworkAgents({
   thread,
   onOpen,
   onComplete,
+  onOpenBuildspace,
 }: {
   node: GraphNode;
   related: GraphNode[];
@@ -106,6 +110,8 @@ export function CoworkAgents({
   thread: ChatTurn[];
   onOpen: (node: GraphNode) => void;
   onComplete: (turn: ChatTurn) => void;
+  /** War-room handoff: open the agreed plan in Buildspace. */
+  onOpenBuildspace?: (() => void) | undefined;
 }) {
   const [profiles, setProfiles] = useState<CoworkAgentProfile[]>(DEFAULT_COWORK_AGENTS);
   const [profilesReady, setProfilesReady] = useState(false);
@@ -168,9 +174,7 @@ export function CoworkAgents({
 
   // Co Work always runs: without a provider it uses deterministic pillar
   // evidence; with one connected it uses model-reasoning agents.
-  const canRun = Boolean(
-    realRepository && question.trim() && run?.status !== "running",
-  );
+  const canRun = Boolean(realRepository && question.trim() && run?.status !== "running");
   const evidenceSummary = useMemo(() => {
     const files = snapshot?.analysis?.files.length ?? snapshot?.files?.length ?? 0;
     return `${realRepository || "No repository connected"} · ${files.toLocaleString()} indexed file paths`;
@@ -370,7 +374,12 @@ export function CoworkAgents({
         finalSynthesis = [
           "Offline coordination complete: deterministic evidence from the connected graph snapshot.",
           `Scope: ${data.scope ?? node.label}`,
-          `Source files in scope: ${finalSources.slice(0, 6).map((source) => source.path).join(", ") || "none"}`,
+          `Source files in scope: ${
+            finalSources
+              .slice(0, 6)
+              .map((source) => source.path)
+              .join(", ") || "none"
+          }`,
           ...(teamBrief
             ? [`WHOLE-TEAM CONTEXT (no model used):\n${teamBrief.slice(0, 2_000)}`]
             : []),
@@ -512,11 +521,17 @@ export function CoworkAgents({
         persistTranscript("complete");
         setRun((current) =>
           current
-            ? { ...current, status: [...answers.values()].some((report) => report.status === "complete") ? "complete" : "failed" }
+            ? {
+                ...current,
+                status: [...answers.values()].some((report) => report.status === "complete")
+                  ? "complete"
+                  : "failed",
+              }
             : current,
         );
       } catch (runError) {
-        const message = runError instanceof Error ? runError.message : "Team Co Work could not complete.";
+        const message =
+          runError instanceof Error ? runError.message : "Team Co Work could not complete.";
         persistTranscript("interrupted");
         setError(message);
         setRun((current) => (current ? { ...current, status: "failed", error: message } : current));
@@ -694,64 +709,120 @@ export function CoworkAgents({
 
   return (
     <div className="space-y-4">
-      <div className="border-border bg-surface rounded-xl border px-3 py-2.5">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-primary text-[10px] font-mono tracking-normal">
-              Multi-agent Co Work
-            </p>
-            <p className="text-muted-foreground mt-1 truncate text-[10px]" title={evidenceSummary}>
-              {evidenceSummary}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              openApiSettings();
-            }}
-            className="text-muted-foreground hover:text-foreground flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px]"
-          >
-            <KeyRound className="size-3" />
-            {keyStatus.configured
-              ? `${keyStatus.provider ?? "Provider"} ····${keyStatus.last4 ?? ""}`
-              : "AI Providers"}
-          </button>
-        </div>
-        <p className="text-muted-foreground mt-1.5 text-[10px] leading-relaxed">
-          {profiles.length} agent{profiles.length === 1 ? "" : "s"} run concurrently; 2+ successful
-          reports trigger one synthesis request. Your configured provider may bill each request.
-          Keys stay encrypted on Napier's server.
+      <div className="flex items-center gap-2 px-1">
+        <p className="text-[13px] font-semibold tracking-tight">Co Work</p>
+        <p
+          className="text-muted-foreground min-w-0 flex-1 truncate text-[10px]"
+          title={evidenceSummary}
+        >
+          {evidenceSummary} · {profiles.length} agent{profiles.length === 1 ? "" : "s"}
         </p>
+        <button
+          type="button"
+          onClick={() => {
+            openApiSettings();
+          }}
+          className="text-muted-foreground hover:text-foreground flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px]"
+        >
+          <KeyRound className="size-3" />
+          {keyStatus.configured
+            ? `${keyStatus.provider ?? "Provider"} ····${keyStatus.last4 ?? ""}`
+            : "AI Providers"}
+        </button>
       </div>
 
       {error && (
-        <div className="border-destructive/30 bg-destructive/5 text-destructive flex items-start gap-2 rounded-lg border px-3 py-2 text-[11px] leading-relaxed">
+        <p
+          role="alert"
+          className="flex items-start gap-1.5 px-1 text-[11px] leading-relaxed text-rose-300"
+        >
           <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
           {error}
-        </div>
+        </p>
       )}
 
       {run && (
-        <section className="border-border bg-card/70 animate-rise space-y-3 rounded-xl border p-3 shadow-sm backdrop-blur-sm">
-          <div className="flex items-start justify-between gap-2 border-b border-border/60 pb-2.5">
+        <motion.section
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={SPRING_TACTILE}
+          className="space-y-4"
+        >
+          <div className="flex items-start justify-between gap-3 px-1">
             <div className="min-w-0">
-              <p className="text-primary flex items-center gap-1.5 text-[10px] font-mono tracking-normal">
+              <p className="text-muted-foreground flex items-center gap-1.5 font-mono text-[9px] tracking-[0.18em] uppercase">
                 <span
-                  className={`size-1.5 rounded-full ${run.status === "running" ? "bg-primary animate-pulse" : "bg-muted-foreground/50"}`}
+                  className={`size-1.5 rounded-full ${run.status === "running" ? "bg-primary animate-pulse" : "bg-emerald-500"}`}
                 />
-                Run {runCount} · {run.status === "running" ? "in progress" : run.status}
+                {run.status === "running" ? "Agents working" : "Run complete"}
               </p>
-              <p className="mt-1 break-words text-xs font-medium">{run.question}</p>
+              <p className="mt-1.5 text-[13px] leading-relaxed font-medium break-words">
+                {run.question}
+              </p>
             </div>
             {run.status === "running" && (
               <button
                 type="button"
                 onClick={cancel}
-                className="text-muted-foreground hover:text-foreground hover:bg-surface-2 min-h-7 shrink-0 rounded-md border border-border px-2 py-1 text-[10px] transition-colors"
+                className="border-border text-muted-foreground hover:text-foreground shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-medium transition-colors"
               >
                 Stop
               </button>
             )}
+          </div>
+
+          {/* Agent seats — who is in the room and how each is doing. */}
+          <div className="flex flex-wrap justify-center gap-x-5 gap-y-3 px-2">
+            {run.agents.map((agent, i) => {
+              const initials = agent.name
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((w) => w.charAt(0).toUpperCase())
+                .join("");
+              return (
+                <motion.div
+                  key={agent.id}
+                  initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ ...SPRING_BOUNCY, delay: i * 0.06 }}
+                  className="flex w-16 flex-col items-center gap-1.5 text-center"
+                >
+                  <span className="relative grid size-11 place-items-center">
+                    {agent.status === "running" && (
+                      <motion.span
+                        aria-hidden="true"
+                        className="border-primary/50 absolute inset-0 rounded-full border"
+                        animate={{ scale: [1, 1.18, 1], opacity: [0.8, 0, 0.8] }}
+                        transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
+                      />
+                    )}
+                    <span
+                      className={cn(
+                        "grid size-11 place-items-center rounded-full border text-[11px] font-bold transition-colors",
+                        agent.status === "complete"
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                          : agent.status === "failed"
+                            ? "border-rose-400/40 bg-rose-400/10 text-rose-300"
+                            : agent.status === "running"
+                              ? "border-primary/50 bg-primary/10 text-primary"
+                              : "border-border text-muted-foreground",
+                      )}
+                    >
+                      {initials}
+                    </span>
+                    {agent.status === "complete" && (
+                      <span className="bg-emerald-500 text-background absolute -right-0.5 -bottom-0.5 grid size-4 place-items-center rounded-full">
+                        <Check className="size-2.5" />
+                      </span>
+                    )}
+                  </span>
+                  <span className="w-full truncate text-[10px] font-medium">{agent.name}</span>
+                  <span className="text-muted-foreground text-[8px] tracking-wider uppercase">
+                    {agent.status}
+                  </span>
+                </motion.div>
+              );
+            })}
           </div>
           {run.sources.length > 0 && (
             <p className="text-muted-foreground text-[10px]">
@@ -777,7 +848,12 @@ export function CoworkAgents({
             {...(teamWorkspaceId ? { teamWorkspaceId } : {})}
           />
           {run.synthesisStatus !== "skipped" && (
-            <article className="border-primary/30 bg-primary/5 animate-rise min-w-0 rounded-lg border p-2.5 shadow-sm">
+            <motion.article
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={SPRING_TACTILE}
+              className="border-primary/30 bg-primary/5 min-w-0 rounded-xl border p-3.5"
+            >
               <div className="flex items-center gap-2">
                 {run.synthesisStatus === "running" ? (
                   <Loader2 className="text-primary size-3.5 animate-spin" />
@@ -803,66 +879,22 @@ export function CoworkAgents({
                   {run.synthesisError}
                 </p>
               )}
-            </article>
+              {run.synthesisStatus === "complete" && onOpenBuildspace && (
+                <button
+                  type="button"
+                  onClick={onOpenBuildspace}
+                  className="border-primary/40 text-primary hover:bg-primary/10 mt-3 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors"
+                >
+                  Open in Buildspace →
+                </button>
+              )}
+            </motion.article>
           )}
-          <p className="text-muted-foreground text-[9px]">
+          <p className="text-muted-foreground px-1 text-[9px]">
             Provider: {run.provider}. Reports are AI-generated analysis, not code changes; verify
             cited evidence before acting.
           </p>
-        </section>
-      )}
-
-      <div className="border-border bg-surface/60 rounded-lg border p-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold">Token mode</span>
-          <span className="text-muted-foreground text-[10px]">
-            ≈{estimatedTokens.toLocaleString()} input tokens ·{" "}
-            {runMode === "economy" ? "1 batched provider call" : `${profiles.length} provider call(s)`}
-          </span>
-        </div>
-        <div className="mt-2 inline-flex rounded-lg border border-border bg-background p-0.5 text-[10px]">
-          <button
-            type="button"
-            aria-pressed={runMode === "economy"}
-            onClick={() => setRunMode("economy")}
-            className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${runMode === "economy" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-          >
-            Economy
-          </button>
-          <button
-            type="button"
-            aria-pressed={runMode === "deep"}
-            onClick={() => setRunMode("deep")}
-            className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${runMode === "deep" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-          >
-            Deep
-          </button>
-        </div>
-        <p className="text-muted-foreground mt-1.5 text-[10px] leading-relaxed">
-          {runMode === "economy"
-            ? "The graph's five pillars and contracts are sent once; all agents answer in one call."
-            : "Each agent gets its own evidence and provider call — maximum depth, higher cost."}
-        </p>
-      </div>
-
-      {teamWorkspaceId && teamRepositoryNames && teamRepositoryNames.length > 1 && (
-        <button
-          type="button"
-          onClick={() => setTeamMode((current) => !current)}
-          aria-pressed={teamMode}
-          className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-[11px] transition-colors ${
-            teamMode
-              ? "border-primary/40 bg-primary/10 text-primary"
-              : "border-border bg-surface text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <span className="font-semibold">
-            {teamMode ? "Whole-team context: ON" : "Single-repo context"}
-          </span>
-          <span className="opacity-80">
-            {teamRepositoryNames.length} repos · {teamMode ? "agents see the whole company graph" : "this repo only"}
-          </span>
-        </button>
+        </motion.section>
       )}
 
       <div className="space-y-2">
@@ -879,7 +911,7 @@ export function CoworkAgents({
               type="button"
               key={suggestion}
               onClick={() => setQuestion(suggestion)}
-              className="border-border bg-surface hover:border-primary/30 hover:bg-surface-2 rounded-full border px-2.5 py-1 text-[10px] shadow-sm transition-[transform,border-color,background-color] duration-150 hover:-translate-y-px"
+              className="border-border text-muted-foreground hover:border-primary/30 hover:text-foreground rounded-full border px-2.5 py-1 text-[10px] transition-colors"
             >
               {suggestion}
             </button>
@@ -893,7 +925,13 @@ export function CoworkAgents({
             Saved Co Work conversation · {thread.length}
           </p>
           {thread.slice(-6).map((turn, index) => (
-            <div key={`${turn.q}-${index}`} className="space-y-2">
+            <motion.div
+              key={`${turn.q}-${index}`}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...SPRING_TACTILE, delay: index * 0.04 }}
+              className="space-y-2"
+            >
               <div className="bg-secondary text-foreground ml-5 rounded-lg px-3 py-2 text-[11px]">
                 {turn.q}
               </div>
@@ -901,191 +939,249 @@ export function CoworkAgents({
                 {turn.a}
               </p>
               <div className="flex flex-wrap gap-1">{turn.evidence.map(threadEvidence)}</div>
-            </div>
+            </motion.div>
           ))}
         </div>
       )}
 
-      <form
-        onSubmit={submit}
-        className="border-border bg-card/95 sticky bottom-0 z-10 -mx-5 relative mt-2 flex items-end gap-2 border-t px-4 py-3 backdrop-blur"
-      >
-        {editing && (
-          <section
-            className="border-border bg-card/95 absolute right-3 bottom-full left-3 z-20 mb-2 max-h-[min(420px,55vh)] overflow-y-auto rounded-xl border p-3 shadow-xl backdrop-blur"
-            aria-label="Agents"
-          >
-            <div className="flex items-center justify-between gap-3 px-1 pb-2">
-              <div>
-                <h3 className="text-xs font-semibold">Agents</h3>
-                <p className="text-muted-foreground mt-0.5 text-[10px]">
-                  {profiles.length} agents · no limit — add as many as you need
-                </p>
+      <form onSubmit={submit} className="sticky bottom-3 z-10 mt-2">
+        <AnimatePresence>
+          {editing && (
+            <motion.section
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 4 }}
+              transition={SPRING_TACTILE}
+              className="border-border bg-card/95 absolute right-0 bottom-full left-0 z-20 mb-2 max-h-[min(420px,55vh)] overflow-y-auto rounded-2xl border p-3 shadow-2xl backdrop-blur"
+              aria-label="Agents"
+            >
+              <div className="flex items-center justify-between gap-3 px-1 pb-2">
+                <div>
+                  <h3 className="text-xs font-semibold">Agents</h3>
+                  <p className="text-muted-foreground mt-0.5 text-[10px]">
+                    {profiles.length} agents · no limit — add as many as you need
+                  </p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={addAgent}
+                    aria-label="Add agent"
+                    title="Add agent"
+                    className="text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded-md p-1.5 transition-colors disabled:opacity-35"
+                  >
+                    <Plus className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(false)}
+                    aria-label="Close agents"
+                    className="text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded-md p-1.5 transition-colors"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={addAgent}
-                  aria-label="Add agent"
-                  title="Add agent"
-                  className="text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded-md p-1.5 transition-colors disabled:opacity-35"
-                >
-                  <Plus className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditing(false)}
-                  aria-label="Close agents"
-                  className="text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded-md p-1.5 transition-colors"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-            </div>
 
-            <div className="space-y-1.5">
-              {profiles.map((profile, index) => {
-                const expanded = expandedAgentId === profile.id;
-                return (
-                  <article key={profile.id} className="border-border bg-surface rounded-lg border">
-                    <button
-                      type="button"
-                      onClick={() => setExpandedAgentId(expanded ? null : profile.id)}
-                      aria-expanded={expanded}
-                      className="hover:bg-surface-2 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors"
+              <div className="space-y-1.5">
+                {profiles.map((profile, index) => {
+                  const expanded = expandedAgentId === profile.id;
+                  return (
+                    <article
+                      key={profile.id}
+                      className="border-border bg-surface rounded-lg border"
                     >
-                      <span className="text-primary flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold">
-                        {index + 1}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[11px] font-medium">Agent {index + 1}</span>
-                        <span className="text-muted-foreground block truncate text-[9px]">
-                          {profile.name}
+                      <button
+                        type="button"
+                        onClick={() => setExpandedAgentId(expanded ? null : profile.id)}
+                        aria-expanded={expanded}
+                        className="hover:bg-surface-2 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors"
+                      >
+                        <span className="text-primary flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold">
+                          {index + 1}
                         </span>
-                      </span>
-                      {expanded ? (
-                        <ChevronDown className="text-muted-foreground size-3.5" />
-                      ) : (
-                        <ChevronRight className="text-muted-foreground size-3.5" />
-                      )}
-                    </button>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[11px] font-medium">Agent {index + 1}</span>
+                          <span className="text-muted-foreground block truncate text-[9px]">
+                            {profile.name}
+                          </span>
+                        </span>
+                        {expanded ? (
+                          <ChevronDown className="text-muted-foreground size-3.5" />
+                        ) : (
+                          <ChevronRight className="text-muted-foreground size-3.5" />
+                        )}
+                      </button>
 
-                    {expanded && (
-                      <div className="space-y-2 px-3 pb-3">
-                        <div className="flex items-center gap-2">
-                          <input
-                            value={profile.name}
-                            maxLength={48}
-                            onChange={(event) =>
-                              updateProfile(profile.id, { name: event.target.value })
-                            }
-                            placeholder={`Agent ${index + 1} name`}
-                            aria-label={`Agent ${index + 1} name`}
-                            className="border-border bg-card min-w-0 flex-1 rounded-md border px-2 py-1.5 text-[10px] outline-none focus:border-primary"
-                          />
-                          <button
-                            type="button"
-                            disabled={profiles.length <= 1}
-                            onClick={() => removeAgent(profile.id)}
-                            aria-label={`Remove Agent ${index + 1}`}
-                            title="Remove agent"
-                            className="text-muted-foreground hover:text-destructive disabled:opacity-30 rounded-md p-1.5"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
-                        <textarea
-                          value={profile.task}
-                          maxLength={COWORK_MAX_TASK_CHARS}
-                          onChange={(event) =>
-                            updateProfile(profile.id, { task: event.target.value })
-                          }
-                          placeholder="What should this agent focus on?"
-                          aria-label={`Agent ${index + 1} task`}
-                          rows={2}
-                          className="border-border bg-card w-full resize-y rounded-md border px-2 py-1.5 text-[10px] leading-relaxed outline-none focus:border-primary"
-                        />
-                        <div className="flex flex-wrap gap-1">
-                          {COWORK_PILLARS.map((pillar) => (
-                            <label
-                              key={pillar.id}
-                              className={cn(
-                                "flex cursor-pointer items-center gap-1 rounded-full border px-2 py-1 text-[9px] transition-colors",
-                                profile.pillars.includes(pillar.id)
-                                  ? "border-primary/40 bg-primary/10 text-primary"
-                                  : "border-border text-muted-foreground",
-                              )}
+                      {expanded && (
+                        <div className="space-y-2 px-3 pb-3">
+                          <div className="flex items-center gap-2">
+                            <input
+                              value={profile.name}
+                              maxLength={48}
+                              onChange={(event) =>
+                                updateProfile(profile.id, { name: event.target.value })
+                              }
+                              placeholder={`Agent ${index + 1} name`}
+                              aria-label={`Agent ${index + 1} name`}
+                              className="border-border bg-card min-w-0 flex-1 rounded-md border px-2 py-1.5 text-[10px] outline-none focus:border-primary"
+                            />
+                            <button
+                              type="button"
+                              disabled={profiles.length <= 1}
+                              onClick={() => removeAgent(profile.id)}
+                              aria-label={`Remove Agent ${index + 1}`}
+                              title="Remove agent"
+                              className="text-muted-foreground hover:text-destructive disabled:opacity-30 rounded-md p-1.5"
                             >
-                              <input
-                                type="checkbox"
-                                checked={profile.pillars.includes(pillar.id)}
-                                onChange={() => togglePillar(profile, pillar.id)}
-                                className="accent-primary size-3"
-                              />
-                              {pillar.label}
-                            </label>
-                          ))}
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
+                          <textarea
+                            value={profile.task}
+                            maxLength={COWORK_MAX_TASK_CHARS}
+                            onChange={(event) =>
+                              updateProfile(profile.id, { task: event.target.value })
+                            }
+                            placeholder="What should this agent focus on?"
+                            aria-label={`Agent ${index + 1} task`}
+                            rows={2}
+                            className="border-border bg-card w-full resize-y rounded-md border px-2 py-1.5 text-[10px] leading-relaxed outline-none focus:border-primary"
+                          />
+                          <div className="flex flex-wrap gap-1">
+                            {COWORK_PILLARS.map((pillar) => (
+                              <label
+                                key={pillar.id}
+                                className={cn(
+                                  "flex cursor-pointer items-center gap-1 rounded-full border px-2 py-1 text-[9px] transition-colors",
+                                  profile.pillars.includes(pillar.id)
+                                    ? "border-primary/40 bg-primary/10 text-primary"
+                                    : "border-border text-muted-foreground",
+                                )}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={profile.pillars.includes(pillar.id)}
+                                  onChange={() => togglePillar(profile, pillar.id)}
+                                  className="accent-primary size-3"
+                                />
+                                {pillar.label}
+                              </label>
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            </motion.section>
+          )}
+        </AnimatePresence>
+        <div className="border-border bg-surface/95 focus-within:border-primary/50 rounded-2xl border p-2 shadow-lg backdrop-blur transition-colors">
+          <textarea
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+            placeholder={`Give ${profiles.length} agent${profiles.length === 1 ? "" : "s"} a task about ${node.label}…`}
+            rows={2}
+            maxLength={4000}
+            className="w-full resize-none bg-transparent px-2 pt-1 text-[13px] leading-relaxed outline-none"
+            aria-label="Task for Co Work agents"
+          />
+          <div className="flex flex-wrap items-center gap-1.5 px-1 pb-1">
+            <button
+              type="button"
+              onClick={() => {
+                setEditing((value) => !value);
+                setError(null);
+              }}
+              aria-label={editing ? "Close agent settings" : "Manage agents"}
+              title="Edit your agents' roles and instructions"
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium transition-colors",
+                editing
+                  ? "border-primary/50 bg-primary/10 text-primary"
+                  : "border-border text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <SlidersHorizontal className="size-3.5" />
+              {profiles.length} agent{profiles.length === 1 ? "" : "s"}
+            </button>
+            <div
+              className="border-border bg-background inline-flex rounded-full border p-0.5 text-[10px]"
+              role="radiogroup"
+              aria-label="Token mode"
+            >
+              {(["economy", "deep"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  role="radio"
+                  aria-checked={runMode === mode}
+                  onClick={() => setRunMode(mode)}
+                  title={
+                    mode === "economy"
+                      ? "One batched call with the five-pillar evidence"
+                      : "A separate call per agent — maximum depth, higher cost"
+                  }
+                  className={cn(
+                    "relative rounded-full px-2.5 py-1 font-semibold transition-colors",
+                    runMode === mode
+                      ? "text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {runMode === mode && (
+                    <motion.span
+                      layoutId="cowork-mode-bg"
+                      transition={SPRING_BOUNCY}
+                      className="bg-primary/15 absolute inset-0 rounded-full"
+                    />
+                  )}
+                  <span className="relative z-10">{mode === "economy" ? "Economy" : "Deep"}</span>
+                </button>
+              ))}
             </div>
-          </section>
-        )}
-        <button
-          type="button"
-          onClick={addAgent}
-          aria-label="Add another agent"
-          title="Add another agent — there is no limit"
-          className="bg-primary text-primary-foreground hover:bg-primary-glow flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors"
-        >
-          <Plus className="size-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setEditing((value) => !value);
-            setError(null);
-          }}
-          aria-label={editing ? "Close agent settings" : "Manage agents"}
-          title="Edit your agents' roles and instructions"
-          className={cn(
-            "border-border bg-surface hover:border-primary/50 flex size-9 shrink-0 items-center justify-center rounded-lg border transition-colors",
-            editing && "border-primary/40 text-primary",
-          )}
-        >
-          <SlidersHorizontal className="size-4" />
-        </button>
-        <textarea
-          value={question}
-          onChange={(event) => setQuestion(event.target.value)}
-          placeholder={`Give ${profiles.length} agent${profiles.length === 1 ? "" : "s"} a task about ${node.label}… (+ adds another, no limit)`}
-          rows={1}
-          maxLength={4000}
-          className="border-border bg-surface min-h-9 min-w-0 flex-1 resize-y rounded-lg border px-3 py-2 text-[12px] outline-none focus:border-primary"
-          aria-label="Task for Co Work agents"
-        />
-        <button
-          type="submit"
-          disabled={!canRun}
-          className="bg-primary text-primary-foreground flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-semibold disabled:opacity-40"
-          title={
-            !realRepository
-              ? "Connect and ingest a real GitHub repository first"
-              : keyStatus.configured
-                ? "Run selected Co Work agents with your provider"
-                : "Run agents on deterministic pillar evidence (no key needed)"
-          }
-        >
-          {run?.status === "running" ? (
-            <Loader2 className="size-3.5 animate-spin" />
-          ) : (
-            <Play className="size-3.5" />
-          )}
-          Run
-        </button>
+            {teamWorkspaceId && teamRepositoryNames && teamRepositoryNames.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setTeamMode((current) => !current)}
+                aria-pressed={teamMode}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-[10px] font-medium transition-colors",
+                  teamMode
+                    ? "border-primary/50 bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {teamMode ? `Whole team · ${teamRepositoryNames.length} repos` : "This repo only"}
+              </button>
+            )}
+            <span className="text-muted-foreground hidden text-[9px] sm:inline">
+              ≈{estimatedTokens.toLocaleString()} tokens
+            </span>
+            <span className="flex-1" />
+            <button
+              type="submit"
+              disabled={!canRun}
+              className="bg-primary text-primary-foreground flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-semibold disabled:opacity-40"
+              title={
+                !realRepository
+                  ? "Connect and ingest a real GitHub repository first"
+                  : keyStatus.configured
+                    ? "Run selected Co Work agents with your provider"
+                    : "Run agents on deterministic pillar evidence (no key needed)"
+              }
+            >
+              {run?.status === "running" ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Play className="size-3.5" />
+              )}
+              Run
+            </button>
+          </div>
+        </div>
       </form>
     </div>
   );

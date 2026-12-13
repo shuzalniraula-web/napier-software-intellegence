@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CircleAlert,
   ExternalLink,
+  History,
   Loader2,
 } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion, type Variants } from "motion/react";
@@ -2504,6 +2505,7 @@ function MentorPanelInner({
   className,
   activeWorkspaceTab,
   expanded = false,
+  onOpenBuildspace,
 }: {
   node: GraphNode;
   role: RoleDef;
@@ -2521,6 +2523,8 @@ function MentorPanelInner({
   className?: string;
   activeWorkspaceTab?: "brief" | "ask" | "code";
   expanded?: boolean;
+  /** Co Work synthesis handoff: switch the workspace to Buildspace. */
+  onOpenBuildspace?: (() => void) | undefined;
 }) {
   const voice = voiceOf(role);
   const issues = useMemo(() => {
@@ -3466,7 +3470,7 @@ function MentorPanelInner({
           ))}
 
         <div className={cn(visibleTab === "ask" ? "space-y-4" : "hidden")}>
-          <div className="border-border bg-surface flex items-center gap-2 rounded-lg border px-2.5 py-1.5">
+          <div className="flex items-center gap-2 px-1">
             <span className="text-muted-foreground min-w-0 flex-1 truncate text-[11px]">
               {memory.active ? memory.active.title : "New chat"}
             </span>
@@ -3476,16 +3480,16 @@ function MentorPanelInner({
                 setThread([]);
                 setMenu(false);
               }}
-              className="text-muted-foreground hover:text-foreground text-[11px] transition-colors"
+              className="text-muted-foreground hover:text-foreground text-[11px] font-medium transition-colors"
             >
               + New
             </button>
             <button
               onClick={() => setMenu((m) => !m)}
               aria-label="Chat history"
-              className="text-muted-foreground hover:text-foreground px-1 text-[14px] leading-none transition-colors"
+              className="text-muted-foreground hover:text-foreground rounded-md p-1 transition-colors"
             >
-              ⋯
+              <History className="size-3.5" />
             </button>
           </div>
 
@@ -3551,6 +3555,7 @@ function MentorPanelInner({
             memoryTurns={thread.slice(-6).map(({ q, a }) => ({ q, a }))}
             thread={thread}
             onOpen={onOpen}
+            {...(onOpenBuildspace ? { onOpenBuildspace } : {})}
             onComplete={(turn) => {
               setThread((current) => [...current, turn]);
               memory.addTurn({
