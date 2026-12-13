@@ -1,4 +1,3 @@
-import { AlertCircle, Building2, Gauge, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "@/lib/utils";
@@ -263,9 +262,9 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
   return (
     <div className="space-y-8 p-6">
       <header className="space-y-2">
-        <div className="flex items-center gap-2 text-[10px] font-mono tracking-normal text-primary">
-          <Gauge className="size-3" /> Repository scorecard
-        </div>
+        <p className="text-primary font-mono text-[10px] tracking-[0.22em] uppercase">
+          Repository scorecard
+        </p>
         <h2 className="text-2xl font-bold tracking-tight">
           {repositoryFullName || "Repository"} — What the evidence says
         </h2>
@@ -278,8 +277,8 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
       {hasRiskData && accuracyPercent !== null ? (
         <>
           <section className="space-y-3">
-            <h3 className="flex items-center gap-2 text-sm font-semibold">
-              <ShieldCheck className="size-4" /> Verdict accuracy
+            <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+              Verdict accuracy
             </h3>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Stat
@@ -324,8 +323,8 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
         </>
       ) : (
         <section className="space-y-3">
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <AlertCircle className="size-4" /> Verdict accuracy
+          <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Verdict accuracy
           </h3>
           <div className="border-border bg-surface rounded-xl border p-4 text-sm text-muted-foreground">
             Not enough verified outcomes to compute accuracy. The first CI result after a reviewed
@@ -335,8 +334,8 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
       )}
 
       <section className="space-y-3">
-        <h3 className="flex items-center gap-2 text-sm font-semibold">
-          <Gauge className="size-4" /> Live health
+        <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+          Live health
         </h3>
         <motion.button
           type="button"
@@ -373,8 +372,8 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
 
       {hasLearning && learning && (
         <section className="space-y-3">
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <Building2 className="size-4" /> Learning record
+          <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Learning record
           </h3>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Stat
@@ -419,7 +418,9 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
 
       {hasConsequence && consequence?.summary && (
         <section className="space-y-3">
-          <h3 className="flex items-center gap-2 text-sm font-semibold">Consequence summary</h3>
+          <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Consequence summary
+          </h3>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Stat
               id="lessons"
@@ -473,8 +474,8 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
 
       {!hasRiskData && (
         <section className="border-border bg-surface/50 space-y-2 rounded-xl border border-dashed p-4">
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <ShieldCheck className="size-4" /> What this can't tell you
+          <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            What this can't tell you
           </h3>
           <p className="text-muted-foreground text-xs leading-relaxed">
             Napier never runs your tests and never deploys. CI stays authoritative; these numbers

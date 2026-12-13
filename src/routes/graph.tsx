@@ -1107,18 +1107,7 @@ function GraphPage() {
 
         {workspaceMode !== "overview" && !snapshot && !demoMode && (
           <section className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-            <div className="bg-primary/10 rounded-2xl p-4">
-              {workspaceMode === "buildspace" ? (
-                <Code2 className="size-7 text-primary" />
-              ) : workspaceMode === "issues" ? (
-                <CircleAlert className="size-7 text-primary" />
-              ) : workspaceMode === "scorecard" ? (
-                <Gauge className="size-7 text-primary" />
-              ) : (
-                <UsersRound className="size-7 text-primary" />
-              )}
-            </div>
-            <h2 className="text-xl font-semibold">
+            <h2 className="text-xl font-semibold tracking-tight">
               {workspaceMode === "buildspace"
                 ? "Buildspace"
                 : workspaceMode === "issues"
