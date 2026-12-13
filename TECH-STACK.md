@@ -236,6 +236,8 @@ do not change.
 | Codex CLI (`@openai/codex`)                             | Rust (Fly image)                      | Buildspace coding-agent runner (headless, sandbox clone)                                             |
 | OpenCode CLI (`opencode-ai`)                            | Rust (Fly image)                      | Buildspace coding-agent runner (headless, sandbox clone)                                             |
 | Cursor Agent CLI (`cursor-agent`)                       | Rust (Fly image)                      | Buildspace coding-agent runner (headless, sandbox clone; per-user CURSOR_API_KEY)                    |
+| Gemini CLI (`@google/gemini-cli`)                       | Rust (Fly image)                      | Buildspace coding-agent runner (headless, sandbox clone; per-user GEMINI_API_KEY)                    |
+| Qwen Code CLI (`@qwen-code/qwen-code`)                  | Rust (Fly image)                      | Buildspace coding-agent runner (headless, sandbox clone; per-user DashScope key)                     |
 
 Undeclared-by-design: nothing else. If a technology is used in
 production or CI, it appears above or in the nine rows. `scripts/verify-stack.mjs`
@@ -264,8 +266,11 @@ Buildspace: a Claude subscription OAuth token (`claude setup-token` →
 `CLAUDE_CODE_OAUTH_TOKEN`) or Anthropic API key, a Codex access token /
 `~/.codex/auth.json` (ChatGPT plan sign-in) or OpenAI API key, a Cursor
 API key (Cursor's documented headless credential; there is no Cursor
-subscription-token option), or an OpenCode provider API key (Anthropic or
-OpenAI — subscription tokens cannot be used through OpenCode). Credentials are stored AES-256-GCM encrypted in
+subscription-token option), an OpenCode provider API key (Anthropic, OpenAI,
+Google, DeepSeek, OpenRouter, Groq, xAI, Mistral, Moonshot, Alibaba, Z.AI or
+OpenCode Zen — subscription tokens cannot be used through OpenCode), a Gemini
+CLI AI Studio API key, or a Qwen Code DashScope API key (interactive OAuth
+logins for Gemini/Qwen are not paste-in credentials). Credentials are stored AES-256-GCM encrypted in
 `user_agent_connections` (service-role only), decrypted only server-side,
 and forwarded to the Fly Rust runner only for that user's run. The runner
 applies exactly one credential plan per process and removes every other

@@ -111,6 +111,8 @@ const REQUIRED_DECLARATIONS = [
   "Claude Code",
   "Codex",
   "Cursor",
+  "Gemini CLI",
+  "Qwen Code",
   "OpenCode",
   "Anthropic",
   "OpenAI",

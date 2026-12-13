@@ -45,7 +45,7 @@ function notConfigured() {
   );
 }
 
-const AGENTS = new Set(["claude", "codex", "cursor", "opencode"]);
+const AGENTS = new Set(["claude", "codex", "cursor", "gemini", "qwen", "opencode"]);
 
 export const Route = createFileRoute("/api/issues/agent")({
   server: {
@@ -77,7 +77,7 @@ export const Route = createFileRoute("/api/issues/agent")({
           }
           if (!AGENTS.has(agent)) {
             return json(
-              { error: "agent must be one of: claude, codex, cursor, opencode." },
+              { error: "agent must be one of: claude, codex, cursor, gemini, qwen, opencode." },
               { status: 400 },
             );
           }

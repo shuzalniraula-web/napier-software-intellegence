@@ -46,6 +46,8 @@ pub enum AgentKind {
     Claude,
     Codex,
     Cursor,
+    Gemini,
+    Qwen,
     OpenCode,
 }
 
@@ -55,6 +57,8 @@ impl AgentKind {
             "claude" | "claude-code" => Some(AgentKind::Claude),
             "codex" => Some(AgentKind::Codex),
             "cursor" | "cursor-agent" => Some(AgentKind::Cursor),
+            "gemini" | "gemini-cli" => Some(AgentKind::Gemini),
+            "qwen" | "qwen-code" => Some(AgentKind::Qwen),
             "opencode" => Some(AgentKind::OpenCode),
             _ => None,
         }
@@ -67,6 +71,8 @@ impl AgentKind {
             // Cursor's CLI is `agent` (legacy alias `cursor-agent`); prefer
             // the unambiguous name on a shared PATH.
             AgentKind::Cursor => "cursor-agent",
+            AgentKind::Gemini => "gemini",
+            AgentKind::Qwen => "qwen",
             AgentKind::OpenCode => "opencode",
         }
     }
@@ -93,6 +99,33 @@ impl AgentKind {
                 vec!["-p".to_string(), "--force".to_string(), prompt.to_string()],
                 vec!["--version".to_string()],
             ),
+            AgentKind::Gemini => (
+                // Verified against @google/gemini-cli help (0.73.x): -p is
+                // headless mode; yolo auto-approves in the disposable clone;
+                // --skip-trust avoids the workspace-trust prompt headlessly.
+                vec![
+                    "-p".to_string(),
+                    prompt.to_string(),
+                    "--approval-mode".to_string(),
+                    "yolo".to_string(),
+                    "--skip-trust".to_string(),
+                ],
+                vec!["--version".to_string()],
+            ),
+            AgentKind::Qwen => (
+                // Verified against @qwen-code/qwen-code help (0.29.x) with a
+                // fake key: --auth-type openai is required non-interactively
+                // and reads OPENAI_API_KEY against the DashScope endpoint.
+                vec![
+                    "-p".to_string(),
+                    prompt.to_string(),
+                    "--approval-mode".to_string(),
+                    "yolo".to_string(),
+                    "--auth-type".to_string(),
+                    "openai".to_string(),
+                ],
+                vec!["--version".to_string()],
+            ),
             AgentKind::OpenCode => (
                 // --auto: auto-approve permissions in the disposable clone
                 // (exists in opencode-ai 1.x; --standalone is v2-only and is
@@ -108,7 +141,12 @@ impl AgentKind {
     pub fn accepts_user_credential(&self) -> bool {
         matches!(
             self,
-            AgentKind::Claude | AgentKind::Codex | AgentKind::Cursor | AgentKind::OpenCode
+            AgentKind::Claude
+                | AgentKind::Codex
+                | AgentKind::Cursor
+                | AgentKind::Gemini
+                | AgentKind::Qwen
+                | AgentKind::OpenCode
         )
     }
 
@@ -128,6 +166,12 @@ impl AgentKind {
             }
             AgentKind::Cursor if !has_user_credential && cfg.cursor_api_key.is_none() => {
                 Some("CURSOR_API_KEY")
+            }
+            AgentKind::Gemini if !has_user_credential && cfg.gemini_api_key.is_none() => {
+                Some("GEMINI_API_KEY")
+            }
+            AgentKind::Qwen if !has_user_credential && cfg.openai_api_key.is_none() => {
+                Some("OPENAI_API_KEY")
             }
             AgentKind::OpenCode
                 if !has_user_credential
@@ -152,6 +196,18 @@ const CREDENTIAL_ENV_VARS: &[&str] = &[
     "CODEX_ACCESS_TOKEN",
     "CODEX_HOME",
     "CURSOR_API_KEY",
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "GOOGLE_GENERATIVE_AI_API_KEY",
+    "DASHSCOPE_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "OPENROUTER_API_KEY",
+    "GROQ_API_KEY",
+    "XAI_API_KEY",
+    "MISTRAL_API_KEY",
+    "MOONSHOT_API_KEY",
+    "ZHIPU_API_KEY",
+    "OPENCODE_API_KEY",
 ];
 
 fn clear_credential_env(command: &mut tokio::process::Command) {
@@ -276,8 +332,12 @@ enum CredentialPlan {
     CodexApiKey(String),
     /// User's Cursor API key → CURSOR_API_KEY.
     CursorApiKey(String),
-    /// User's OpenCode provider API key → that provider's env var
-    /// (ANTHROPIC_API_KEY or OPENAI_API_KEY) in an isolated temp HOME.
+    /// User's Gemini API key → GEMINI_API_KEY.
+    GeminiApiKey(String),
+    /// User's Qwen/DashScope API key → OPENAI_API_KEY (--auth-type openai).
+    QwenApiKey(String),
+    /// User's OpenCode provider API key → that provider's env var in an
+    /// isolated temp HOME (provider env names per models.dev).
     OpenCodeApiKey { provider: String, key: String },
     /// Operator keys from this server's env (existing behaviour).
     Operator,
@@ -292,6 +352,8 @@ impl CredentialPlan {
             CredentialPlan::ClaudeApiKey(_)
             | CredentialPlan::CodexApiKey(_)
             | CredentialPlan::CursorApiKey(_)
+            | CredentialPlan::GeminiApiKey(_)
+            | CredentialPlan::QwenApiKey(_)
             | CredentialPlan::OpenCodeApiKey { .. } => "user-api-key",
             CredentialPlan::Operator => "operator",
         }
@@ -310,7 +372,9 @@ impl CredentialPlan {
             | CredentialPlan::ClaudeApiKey(s)
             | CredentialPlan::CodexAccessToken(s)
             | CredentialPlan::CodexApiKey(s)
-            | CredentialPlan::CursorApiKey(s) => push_secret(&mut secrets, s),
+            | CredentialPlan::CursorApiKey(s)
+            | CredentialPlan::GeminiApiKey(s)
+            | CredentialPlan::QwenApiKey(s) => push_secret(&mut secrets, s),
             CredentialPlan::OpenCodeApiKey { key, .. } => {
                 push_secret(&mut secrets, key);
             }
@@ -332,6 +396,7 @@ impl CredentialPlan {
             &cfg.anthropic_api_key,
             &cfg.openai_api_key,
             &cfg.cursor_api_key,
+            &cfg.gemini_api_key,
         ]
         .into_iter()
         .flatten()
@@ -391,6 +456,27 @@ fn validate_codex_auth_json(value: &str) -> Result<String, (StatusCode, String)>
     Ok(value.to_string())
 }
 
+/// OpenCode provider → the env var its provider package reads. Names are
+/// the authoritative `env` fields from the models.dev catalog (the same
+/// catalog OpenCode itself loads), for the providers Napier offers in UI.
+fn opencode_provider_env(provider: &str) -> Option<&'static str> {
+    Some(match provider {
+        "anthropic" => "ANTHROPIC_API_KEY",
+        "openai" => "OPENAI_API_KEY",
+        "google" => "GOOGLE_GENERATIVE_AI_API_KEY",
+        "deepseek" => "DEEPSEEK_API_KEY",
+        "openrouter" => "OPENROUTER_API_KEY",
+        "groq" => "GROQ_API_KEY",
+        "xai" => "XAI_API_KEY",
+        "mistral" => "MISTRAL_API_KEY",
+        "moonshotai" => "MOONSHOT_API_KEY",
+        "alibaba" => "DASHSCOPE_API_KEY",
+        "zai" => "ZHIPU_API_KEY",
+        "opencode" => "OPENCODE_API_KEY",
+        _ => return None,
+    })
+}
+
 /// Validates a forwarded user credential against the agent and builds the
 /// plan. Authoritative: the TypeScript side already validated before
 /// storing, but this server never trusts a forwarded secret shape.
@@ -422,6 +508,18 @@ fn plan_user_credential(
         (AgentKind::Cursor, "subscription") => Err(bad_credential(
             "Cursor connects with an API key (Dashboard → API Keys); there is no Cursor subscription-token credential for headless runs",
         )),
+        (AgentKind::Gemini, "api_key") => {
+            Ok(CredentialPlan::GeminiApiKey(single_token(value, "Gemini API key")?))
+        }
+        (AgentKind::Gemini, "subscription") => Err(bad_credential(
+            "Gemini CLI connects with an AI Studio API key for headless runs; Google-account OAuth login is interactive and cannot be pasted here",
+        )),
+        (AgentKind::Qwen, "api_key") => {
+            Ok(CredentialPlan::QwenApiKey(single_token(value, "Qwen API key")?))
+        }
+        (AgentKind::Qwen, "subscription") => Err(bad_credential(
+            "Qwen Code connects with a DashScope API key for headless runs; Qwen OAuth/subscription login is interactive and cannot be pasted here",
+        )),
         (AgentKind::OpenCode, "api_key") => {
             // Stored shape: {"provider":"anthropic"|"openai","key":"..."}.
             // The provider decides which single env var the process receives.
@@ -435,9 +533,9 @@ fn plan_user_credential(
                 .unwrap_or_default()
                 .trim()
                 .to_lowercase();
-            if provider != "anthropic" && provider != "openai" {
+            if opencode_provider_env(&provider).is_none() {
                 return Err(bad_credential(
-                    "OpenCode provider must be anthropic or openai",
+                    "OpenCode provider is not one Napier offers (anthropic, openai, google, deepseek, openrouter, groq, xai, mistral, moonshotai, alibaba, zai, opencode)",
                 ));
             }
             let key = parsed["key"].as_str().unwrap_or_default();
@@ -637,7 +735,7 @@ pub async fn run_agent(
 ) -> Result<AgentRunResponse, (StatusCode, String)> {
     let kind = AgentKind::parse(&req.agent).ok_or((
         StatusCode::BAD_REQUEST,
-        "agent must be one of: claude, codex, cursor, opencode".to_string(),
+        "agent must be one of: claude, codex, cursor, gemini, qwen, opencode".to_string(),
     ))?;
     validate_clone_url(&req.clone_url)?;
     if req.prompt.trim().is_empty() {
@@ -770,11 +868,20 @@ async fn run_agent_inner(
         CredentialPlan::CursorApiKey(key) => {
             command.env("CURSOR_API_KEY", key);
         }
+        CredentialPlan::GeminiApiKey(key) => {
+            command.env("GEMINI_API_KEY", key);
+        }
+        CredentialPlan::QwenApiKey(key) => {
+            // --auth-type openai reads OPENAI_API_KEY (the DashScope key).
+            command.env("OPENAI_API_KEY", key);
+            command.env("QWEN_CODE_SUPPRESS_YOLO_WARNING", "1");
+        }
         CredentialPlan::OpenCodeApiKey { provider, key } => {
-            if provider == "anthropic" {
-                command.env("ANTHROPIC_API_KEY", key);
-            } else {
-                command.env("OPENAI_API_KEY", key);
+            let env_var = opencode_provider_env(provider).unwrap_or("ANTHROPIC_API_KEY");
+            command.env(env_var, key);
+            if provider == "google" {
+                // models.dev lists GEMINI_API_KEY as an alternate google env.
+                command.env("GEMINI_API_KEY", key);
             }
         }
         CredentialPlan::Operator => {
@@ -788,6 +895,12 @@ async fn run_agent_inner(
             }
             if let Some(key) = &cfg.cursor_api_key {
                 command.env("CURSOR_API_KEY", key);
+            }
+            if let Some(key) = &cfg.gemini_api_key {
+                command.env("GEMINI_API_KEY", key);
+            }
+            if kind == AgentKind::Qwen {
+                command.env("QWEN_CODE_SUPPRESS_YOLO_WARNING", "1");
             }
         }
     }
@@ -1007,6 +1120,7 @@ mod tests {
             anthropic_api_key: Some("sk-test-operator".to_string()),
             openai_api_key: None,
             cursor_api_key: None,
+            gemini_api_key: None,
         }
     }
 
@@ -1051,6 +1165,28 @@ mod tests {
         assert_eq!(AgentKind::parse("cursor-agent"), Some(AgentKind::Cursor));
         let (args, _) = AgentKind::OpenCode.command("do it");
         assert_eq!(args, vec!["run", "--auto", "do it"]);
+        // Gemini / Qwen headless shapes verified against their --help output.
+        let (args, _) = AgentKind::Gemini.command("do it");
+        assert_eq!(
+            args,
+            vec!["-p", "do it", "--approval-mode", "yolo", "--skip-trust"]
+        );
+        assert_eq!(AgentKind::Gemini.program(), "gemini");
+        let (args, _) = AgentKind::Qwen.command("do it");
+        assert_eq!(
+            args,
+            vec![
+                "-p",
+                "do it",
+                "--approval-mode",
+                "yolo",
+                "--auth-type",
+                "openai"
+            ]
+        );
+        assert_eq!(AgentKind::Qwen.program(), "qwen");
+        assert_eq!(AgentKind::parse("gemini-cli"), Some(AgentKind::Gemini));
+        assert_eq!(AgentKind::parse("qwen-code"), Some(AgentKind::Qwen));
     }
 
     #[test]
@@ -1175,12 +1311,50 @@ mod tests {
             plan_user_credential(AgentKind::OpenCode, &cred("api_key", "sk-some-value-here"))
                 .is_err()
         );
+        // Every offered provider maps to its models.dev env var (google is
+        // valid now); a provider outside the offered set is rejected.
+        for provider in [
+            "google",
+            "deepseek",
+            "openrouter",
+            "groq",
+            "xai",
+            "mistral",
+            "moonshotai",
+            "alibaba",
+            "zai",
+            "opencode",
+        ] {
+            let cred_json = format!(r#"{{"provider":"{provider}","key":"sk-{provider}-value"}}"#);
+            assert!(
+                plan_user_credential(AgentKind::OpenCode, &cred("api_key", &cred_json)).is_ok(),
+                "provider {provider} should be offered"
+            );
+            assert!(opencode_provider_env(provider).is_some());
+        }
         assert!(plan_user_credential(
             AgentKind::OpenCode,
             &cred(
                 "api_key",
-                r#"{"provider":"google","key":"sk-google-value"}"#
+                r#"{"provider":"nowhere-ai","key":"sk-nowhere-value"}"#
             )
+        )
+        .is_err());
+        // Gemini / Qwen: API key plans; subscription kinds rejected honestly.
+        let plan = plan_user_credential(AgentKind::Gemini, &cred("api_key", "gemini-key-value-1"))
+            .unwrap();
+        assert!(matches!(plan, CredentialPlan::GeminiApiKey(_)));
+        assert!(plan_user_credential(
+            AgentKind::Gemini,
+            &cred("subscription", "gemini-key-value-1")
+        )
+        .is_err());
+        let plan =
+            plan_user_credential(AgentKind::Qwen, &cred("api_key", "dashscope-key-value")).unwrap();
+        assert!(matches!(plan, CredentialPlan::QwenApiKey(_)));
+        assert!(plan_user_credential(
+            AgentKind::Qwen,
+            &cred("subscription", "dashscope-key-value")
         )
         .is_err());
         assert!(plan_user_credential(

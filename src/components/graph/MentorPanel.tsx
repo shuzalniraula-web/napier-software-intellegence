@@ -1372,8 +1372,26 @@ const AGENT_LABELS: Record<string, string> = {
   claude: "Claude Code",
   codex: "Codex",
   cursor: "Cursor",
+  gemini: "Gemini CLI",
+  qwen: "Qwen Code",
   opencode: "OpenCode",
 };
+
+/** OpenCode providers Napier offers (env names per models.dev catalog). */
+const OPENCODE_PROVIDER_OPTIONS: Array<{ id: string; label: string }> = [
+  { id: "anthropic", label: "Anthropic" },
+  { id: "openai", label: "OpenAI" },
+  { id: "google", label: "Google (Gemini)" },
+  { id: "deepseek", label: "DeepSeek" },
+  { id: "openrouter", label: "OpenRouter" },
+  { id: "groq", label: "Groq" },
+  { id: "xai", label: "xAI (Grok)" },
+  { id: "mistral", label: "Mistral" },
+  { id: "moonshotai", label: "Moonshot (Kimi)" },
+  { id: "alibaba", label: "Alibaba (Qwen)" },
+  { id: "zai", label: "Z.AI (GLM)" },
+  { id: "opencode", label: "OpenCode Zen" },
+];
 
 /** How a user connects their own paid agent credential, per agent + kind. */
 const AGENT_CONNECT_HELP: Record<
@@ -1423,9 +1441,27 @@ const AGENT_CONNECT_HELP: Record<
     api_key: {
       steps:
         "Choose the provider whose model OpenCode should use, then paste that provider's API key. OpenCode runs headless on provider keys in CI — subscription tokens cannot be used through OpenCode (Anthropic disallows Claude subscription use via third-party tools).",
-      placeholder: "sk-ant-… (Anthropic) or sk-… (OpenAI)",
+      placeholder: "Paste the chosen provider's API key",
       link: "https://opencode.ai/docs/providers/",
       linkLabel: "OpenCode providers",
+    },
+  },
+  gemini: {
+    api_key: {
+      steps:
+        "Create an API key in Google AI Studio (free tier available). Gemini CLI runs headless on this key; a Google-account subscription login is interactive, so Napier does not ask you to paste that.",
+      placeholder: "Paste your Gemini API key (AIza…)",
+      link: "https://aistudio.google.com/apikey",
+      linkLabel: "Google AI Studio API keys",
+    },
+  },
+  qwen: {
+    api_key: {
+      steps:
+        "Create an API key in Alibaba Cloud Model Studio (DashScope). Qwen Code runs headless on this key via its OpenAI-compatible mode; Qwen OAuth/subscription login is interactive, so Napier does not ask you to paste that.",
+      placeholder: "Paste your DashScope API key (sk-…)",
+      link: "https://dashscope.console.aliyun.com/",
+      linkLabel: "Alibaba DashScope console",
     },
   },
 };
@@ -1438,7 +1474,7 @@ type AgentConnectionWire = {
 };
 
 /**
- * Runs an external coding agent (Claude Code / Codex / Cursor / OpenCode) inside
+ * Runs an external coding agent (Claude Code / Codex / Cursor / Gemini / Qwen / OpenCode) inside
  * Napier's native sandbox server against a disposable clone, with this
  * issue's evidence and blast context in the prompt. The returned diff is
  * handed to the orchestrator as a candidate — it becomes Ready only if
@@ -1461,7 +1497,9 @@ function AgentRunnerCard({
   blastSummary: string;
   onCandidate: (candidate: CandidateForClassify) => void;
 }) {
-  const [agent, setAgent] = useState<"claude" | "codex" | "cursor" | "opencode">("claude");
+  const [agent, setAgent] = useState<
+    "claude" | "codex" | "cursor" | "gemini" | "qwen" | "opencode"
+  >("claude");
   const [issueId, setIssueId] = useState(issues[0]?.id ?? "");
   const [prompt, setPrompt] = useState("");
   const [running, setRunning] = useState(false);
@@ -1475,7 +1513,7 @@ function AgentRunnerCard({
   const [connections, setConnections] = useState<AgentConnectionWire[] | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [credentialKind, setCredentialKind] = useState<"subscription" | "api_key">("subscription");
-  const [opencodeProvider, setOpencodeProvider] = useState<"anthropic" | "openai">("anthropic");
+  const [opencodeProvider, setOpencodeProvider] = useState("anthropic");
   const [credentialInput, setCredentialInput] = useState("");
   const [connectionBusy, setConnectionBusy] = useState(false);
   const [connectionMessage, setConnectionMessage] = useState<string | null>(null);
@@ -1507,7 +1545,8 @@ function AgentRunnerCard({
   }, []);
 
   useEffect(() => {
-    if (agent === "cursor" || agent === "opencode") setCredentialKind("api_key");
+    if (agent === "cursor" || agent === "opencode" || agent === "gemini" || agent === "qwen")
+      setCredentialKind("api_key");
     setCredentialInput("");
     setConnectionMessage(null);
   }, [agent]);
@@ -1515,7 +1554,9 @@ function AgentRunnerCard({
   const selectedConnection = connections?.find((c) => c.agent === agent) ?? null;
   const connectHelp =
     AGENT_CONNECT_HELP[agent]?.[
-      agent === "cursor" || agent === "opencode" ? "api_key" : credentialKind
+      agent === "cursor" || agent === "opencode" || agent === "gemini" || agent === "qwen"
+        ? "api_key"
+        : credentialKind
     ] ?? null;
 
   const connectAgent = async () => {
@@ -1683,13 +1724,15 @@ function AgentRunnerCard({
     >
       <div className="flex items-center gap-2">
         <Bot className="text-primary size-4 shrink-0" />
-        <h3 className="text-[13px] font-semibold">Coding agent · Claude Code / Codex / Cursor</h3>
+        <h3 className="text-[13px] font-semibold">
+          Coding agent · Claude Code / Codex / Cursor / Gemini / Qwen / OpenCode
+        </h3>
       </div>
       <p className="text-muted-foreground text-[11px] leading-relaxed">
-        Connect your own paid Claude, Codex, Cursor or OpenCode credential and the agent codes in
-        Napier&apos;s sandbox clone on YOUR plan, with this issue&apos;s evidence and blast context
-        — not in your browser. Its diff becomes Ready only after Napier&apos;s four gates pass; the
-        agent gets no shortcut.
+        Connect your own paid Claude, Codex, Cursor, Gemini, Qwen or OpenCode credential and the
+        agent codes in Napier&apos;s sandbox clone on YOUR plan, with this issue&apos;s evidence and
+        blast context — not in your browser. Its diff becomes Ready only after Napier&apos;s four
+        gates pass; the agent gets no shortcut.
       </p>
       {!repositoryFullName ? (
         <p className="text-muted-foreground text-[11px]">
@@ -1733,27 +1776,30 @@ function AgentRunnerCard({
                 </p>
                 {connectHelp && (
                   <>
-                    {agent !== "cursor" && agent !== "opencode" && (
-                      <div className="flex gap-2" role="radiogroup" aria-label="Credential type">
-                        {(["subscription", "api_key"] as const).map((kind) => (
-                          <button
-                            key={kind}
-                            type="button"
-                            role="radio"
-                            aria-checked={credentialKind === kind}
-                            onClick={() => setCredentialKind(kind)}
-                            className={cn(
-                              "rounded-lg border px-2.5 py-1 text-[10px] font-semibold",
-                              credentialKind === kind
-                                ? "border-primary/60 bg-primary/10 text-foreground"
-                                : "border-border text-muted-foreground hover:text-foreground",
-                            )}
-                          >
-                            {kind === "subscription" ? "My subscription" : "API key"}
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                    {agent !== "cursor" &&
+                      agent !== "opencode" &&
+                      agent !== "gemini" &&
+                      agent !== "qwen" && (
+                        <div className="flex gap-2" role="radiogroup" aria-label="Credential type">
+                          {(["subscription", "api_key"] as const).map((kind) => (
+                            <button
+                              key={kind}
+                              type="button"
+                              role="radio"
+                              aria-checked={credentialKind === kind}
+                              onClick={() => setCredentialKind(kind)}
+                              className={cn(
+                                "rounded-lg border px-2.5 py-1 text-[10px] font-semibold",
+                                credentialKind === kind
+                                  ? "border-primary/60 bg-primary/10 text-foreground"
+                                  : "border-border text-muted-foreground hover:text-foreground",
+                              )}
+                            >
+                              {kind === "subscription" ? "My subscription" : "API key"}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     <p className="text-muted-foreground text-[10px] leading-relaxed">
                       {connectHelp.steps}{" "}
                       <a
@@ -1768,14 +1814,15 @@ function AgentRunnerCard({
                     {agent === "opencode" && (
                       <select
                         value={opencodeProvider}
-                        onChange={(e) =>
-                          setOpencodeProvider(e.target.value as "anthropic" | "openai")
-                        }
+                        onChange={(e) => setOpencodeProvider(e.target.value)}
                         aria-label="OpenCode provider"
                         className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
                       >
-                        <option value="anthropic">Anthropic API key</option>
-                        <option value="openai">OpenAI API key</option>
+                        {OPENCODE_PROVIDER_OPTIONS.map((provider) => (
+                          <option key={provider.id} value={provider.id}>
+                            {provider.label} API key
+                          </option>
+                        ))}
                       </select>
                     )}
                     {agent === "codex" && credentialKind === "subscription" ? (
@@ -1835,7 +1882,9 @@ function AgentRunnerCard({
             <select
               value={agent}
               onChange={(e) =>
-                setAgent(e.target.value as "claude" | "codex" | "cursor" | "opencode")
+                setAgent(
+                  e.target.value as "claude" | "codex" | "cursor" | "gemini" | "qwen" | "opencode",
+                )
               }
               aria-label="Coding agent"
               className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
@@ -1843,6 +1892,8 @@ function AgentRunnerCard({
               <option value="claude">Claude Code</option>
               <option value="codex">Codex</option>
               <option value="cursor">Cursor</option>
+              <option value="gemini">Gemini CLI</option>
+              <option value="qwen">Qwen Code</option>
               <option value="opencode">OpenCode</option>
             </select>
             {issues.length > 0 && (

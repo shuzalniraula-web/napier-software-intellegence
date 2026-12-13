@@ -19,12 +19,20 @@ import { currentUserId, decryptKey, encryptKey } from "@/lib/byok.server";
  *                         draw on the user's Cursor plan. Cursor has no
  *                         subscription-token env for headless runs, so we do
  *                         not pretend otherwise.
- *   opencode api_key     → an Anthropic or OpenAI API key (the user's choice
- *                         of provider is recorded inside the encrypted
- *                         credential JSON). Provider keys are OpenCode's
- *                         documented CI credential. Subscription tokens are
- *                         NOT accepted: Anthropic disallows Claude
- *                         subscription use via third-party tools.
+ *   opencode api_key     → a provider API key (the user's choice of provider
+ *                         — anthropic, openai, google, deepseek, openrouter,
+ *                         groq, xai, mistral, moonshotai, alibaba, zai, or
+ *                         opencode — is recorded inside the encrypted
+ *                         credential JSON; env names per models.dev).
+ *                         Provider keys are OpenCode's documented CI
+ *                         credential. Subscription tokens are NOT accepted:
+ *                         Anthropic disallows Claude subscription use via
+ *                         third-party tools.
+ *   gemini   api_key     → a Google AI Studio API key (GEMINI_API_KEY).
+ *                         Google-account OAuth login is interactive, so it
+ *                         is not offered as a paste-in credential.
+ *   qwen     api_key     → an Alibaba DashScope API key (read by Qwen Code
+ *                         via --auth-type openai + OPENAI_API_KEY).
  *
  * Stored AES-256-GCM encrypted (same NYKST_BYOK_SECRET handling as BYOK
  * chat keys) in `user_agent_connections`. The plaintext is decrypted only
@@ -33,13 +41,48 @@ import { currentUserId, decryptKey, encryptKey } from "@/lib/byok.server";
  * result. Without a connection, operator keys remain the fallback.
  */
 
-export type AgentConnectionKind = "claude" | "codex" | "cursor" | "opencode";
+export type AgentConnectionKind = "claude" | "codex" | "cursor" | "opencode" | "gemini" | "qwen";
 export type AgentCredentialKind = "subscription" | "api_key";
 
-export const CONNECTABLE_AGENTS: AgentConnectionKind[] = ["claude", "codex", "cursor", "opencode"];
+export const CONNECTABLE_AGENTS: AgentConnectionKind[] = [
+  "claude",
+  "codex",
+  "cursor",
+  "gemini",
+  "qwen",
+  "opencode",
+];
 
 export function isConnectableAgent(value: unknown): value is AgentConnectionKind {
-  return value === "claude" || value === "codex" || value === "cursor" || value === "opencode";
+  return (
+    value === "claude" ||
+    value === "codex" ||
+    value === "cursor" ||
+    value === "opencode" ||
+    value === "gemini" ||
+    value === "qwen"
+  );
+}
+
+/** Providers offered for OpenCode connections (env names per models.dev). */
+export const OPENCODE_PROVIDERS = [
+  "anthropic",
+  "openai",
+  "google",
+  "deepseek",
+  "openrouter",
+  "groq",
+  "xai",
+  "mistral",
+  "moonshotai",
+  "alibaba",
+  "zai",
+  "opencode",
+] as const;
+export type OpenCodeProvider = (typeof OPENCODE_PROVIDERS)[number];
+
+export function isOpenCodeProvider(value: unknown): value is OpenCodeProvider {
+  return typeof value === "string" && (OPENCODE_PROVIDERS as readonly string[]).includes(value);
 }
 
 export function isCredentialKind(value: unknown): value is AgentCredentialKind {
@@ -84,9 +127,21 @@ export const AGENT_CREDENTIAL_SPEC: Record<
   },
   opencode: {
     label: "OpenCode",
-    // Provider API key only; the provider (anthropic|openai) is recorded
-    // inside the encrypted credential JSON. No subscription kind.
-    envVar: { subscription: null, api_key: "ANTHROPIC_API_KEY or OPENAI_API_KEY" },
+    // Provider API key only; the provider is recorded inside the encrypted
+    // credential JSON. No subscription kind.
+    envVar: {
+      subscription: null,
+      api_key: "ANTHROPIC_API_KEY or OPENAI_API_KEY or DEEPSEEK_API_KEY or …",
+    },
+  },
+  gemini: {
+    label: "Gemini CLI",
+    envVar: { subscription: null, api_key: "GEMINI_API_KEY" },
+  },
+  qwen: {
+    label: "Qwen Code",
+    // Qwen Code reads the DashScope key via OPENAI_API_KEY (--auth-type openai).
+    envVar: { subscription: null, api_key: "OPENAI_API_KEY" },
   },
 };
 
@@ -112,8 +167,12 @@ export function validateAgentCredential(
       agent === "cursor"
         ? "Cursor connects with an API key (Dashboard → API Keys). There is no Cursor subscription-token option for headless runs."
         : agent === "opencode"
-          ? "OpenCode connects with an Anthropic or OpenAI API key. Subscription tokens cannot be used through OpenCode (Anthropic disallows Claude subscription use via third-party tools)."
-          : `${spec.label} does not accept a ${kind} credential here.`,
+          ? "OpenCode connects with a provider API key (Anthropic, OpenAI, Google, DeepSeek, …). Subscription tokens cannot be used through OpenCode (Anthropic disallows Claude subscription use via third-party tools)."
+          : agent === "gemini"
+            ? "Gemini CLI connects with an AI Studio API key for headless runs. Google-account OAuth login is interactive and cannot be pasted here."
+            : agent === "qwen"
+              ? "Qwen Code connects with a DashScope API key for headless runs. Qwen OAuth/subscription login is interactive and cannot be pasted here."
+              : `${spec.label} does not accept a ${kind} credential here.`,
       400,
     );
   }
@@ -151,8 +210,8 @@ export function validateAgentCredential(
   }
 
   if (agent === "opencode" && kind === "api_key") {
-    // Stored shape: {"provider":"anthropic"|"openai","key":"..."} — the
-    // provider decides which env var the Rust runner sets for the process.
+    // Stored shape: {"provider":"<id>","key":"..."} — the provider decides
+    // which env var the Rust runner sets for the process.
     let parsed: unknown;
     try {
       parsed = JSON.parse(value);
@@ -165,8 +224,11 @@ export function validateAgentCredential(
     const record = parsed as Record<string, unknown>;
     const provider = typeof record["provider"] === "string" ? record["provider"].toLowerCase() : "";
     const key = typeof record["key"] === "string" ? record["key"].trim() : "";
-    if (provider !== "anthropic" && provider !== "openai") {
-      throw new AgentConnectionError("OpenCode provider must be Anthropic or OpenAI.", 400);
+    if (!isOpenCodeProvider(provider)) {
+      throw new AgentConnectionError(
+        "Choose one of the offered OpenCode providers (Anthropic, OpenAI, Google, DeepSeek, OpenRouter, Groq, xAI, Mistral, Moonshot, Alibaba, Z.AI, OpenCode).",
+        400,
+      );
     }
     if (key.length < 12 || key.length > 8192 || hasControlOrWhitespace(key)) {
       throw new AgentConnectionError(
@@ -199,7 +261,7 @@ export function credentialLast4(credential: string): string {
       const token =
         (typeof tokens?.["access_token"] === "string" ? tokens["access_token"] : undefined) ??
         (typeof parsed["openai_api_key"] === "string" ? parsed["openai_api_key"] : undefined) ??
-        // OpenCode stored shape: {"provider":"anthropic"|"openai","key":"..."}
+        // OpenCode stored shape: {"provider":"<id>","key":"..."}
         (typeof parsed["key"] === "string" ? parsed["key"] : undefined);
       return token ? token.slice(-4) : "auth";
     } catch {

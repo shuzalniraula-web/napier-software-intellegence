@@ -11,10 +11,12 @@ import {
 } from "../src/lib/agent-connections.server";
 
 describe("connectable agents and credential kinds", () => {
-  test("offers claude, codex, cursor and opencode", () => {
-    expect(CONNECTABLE_AGENTS).toEqual(["claude", "codex", "cursor", "opencode"]);
+  test("offers claude, codex, cursor, gemini, qwen and opencode", () => {
+    expect(CONNECTABLE_AGENTS).toEqual(["claude", "codex", "cursor", "gemini", "qwen", "opencode"]);
     expect(isConnectableAgent("claude")).toBe(true);
     expect(isConnectableAgent("cursor")).toBe(true);
+    expect(isConnectableAgent("gemini")).toBe(true);
+    expect(isConnectableAgent("qwen")).toBe(true);
     expect(isConnectableAgent("opencode")).toBe(true);
     expect(isConnectableAgent("chatgpt")).toBe(false);
     expect(isCredentialKind("subscription")).toBe(true);
@@ -106,11 +108,33 @@ describe("validateAgentCredential", () => {
     expect(() => validateAgentCredential("opencode", "api_key", "sk-ant-api-value")).toThrow(
       AgentConnectionError,
     );
+    // Every offered provider validates (env names per models.dev).
+    for (const provider of [
+      "anthropic",
+      "openai",
+      "google",
+      "deepseek",
+      "openrouter",
+      "groq",
+      "xai",
+      "mistral",
+      "moonshotai",
+      "alibaba",
+      "zai",
+      "opencode",
+    ]) {
+      const stored = validateAgentCredential(
+        "opencode",
+        "api_key",
+        JSON.stringify({ provider, key: `sk-${provider}-value` }),
+      );
+      expect(JSON.parse(stored).provider).toBe(provider);
+    }
     expect(() =>
       validateAgentCredential(
         "opencode",
         "api_key",
-        JSON.stringify({ provider: "google", key: "sk-google-value" }),
+        JSON.stringify({ provider: "nowhere-ai", key: "sk-nowhere-value" }),
       ),
     ).toThrow(AgentConnectionError);
     try {
@@ -123,6 +147,26 @@ describe("validateAgentCredential", () => {
     } catch (error) {
       expect((error as AgentConnectionError).message).toContain("Subscription tokens cannot");
     }
+  });
+
+  test("gemini and qwen accept API keys and reject subscription kinds honestly", () => {
+    expect(validateAgentCredential("gemini", "api_key", "AIzaSyFakeKeyValue123")).toBe(
+      "AIzaSyFakeKeyValue123",
+    );
+    expect(validateAgentCredential("qwen", "api_key", "sk-dashscope-value-1")).toBe(
+      "sk-dashscope-value-1",
+    );
+    for (const agent of ["gemini", "qwen"] as const) {
+      try {
+        validateAgentCredential(agent, "subscription", "some-token-value-123");
+        throw new Error("should have thrown");
+      } catch (error) {
+        expect((error as AgentConnectionError).message).toContain("interactive");
+      }
+    }
+    expect(AGENT_CREDENTIAL_SPEC.gemini.envVar.api_key).toBe("GEMINI_API_KEY");
+    expect(AGENT_CREDENTIAL_SPEC.gemini.envVar.subscription).toBeNull();
+    expect(AGENT_CREDENTIAL_SPEC.qwen.envVar.subscription).toBeNull();
   });
 
   test("last4 comes from the credential tail, never the whole secret", () => {

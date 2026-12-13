@@ -37,6 +37,7 @@ pub struct GatesConfig {
     pub anthropic_api_key: Option<String>,
     pub openai_api_key: Option<String>,
     pub cursor_api_key: Option<String>,
+    pub gemini_api_key: Option<String>,
 }
 
 impl GatesConfig {
@@ -48,6 +49,7 @@ impl GatesConfig {
             anthropic_api_key: secret("ANTHROPIC_API_KEY"),
             openai_api_key: secret("OPENAI_API_KEY"),
             cursor_api_key: secret("CURSOR_API_KEY"),
+            gemini_api_key: secret("GEMINI_API_KEY"),
         }
     }
 }
@@ -467,11 +469,12 @@ async fn health_handler(State(state): State<ServerState>) -> Json<serde_json::Va
         "treeSitterSourceScan": cfg!(feature = "tree-sitter"),
         "sandboxExecution": cfg!(feature = "sandbox") && cfg.shared_secret.is_some(),
         "sandboxConfigured": cfg.shared_secret.is_some(),
-        "agents": ["claude", "codex", "cursor", "opencode"],
+        "agents": ["claude", "codex", "cursor", "gemini", "qwen", "opencode"],
         "agentKeysConfigured": {
             "anthropic": cfg.anthropic_api_key.is_some(),
             "openai": cfg.openai_api_key.is_some(),
             "cursor": cfg.cursor_api_key.is_some(),
+            "gemini": cfg.gemini_api_key.is_some(),
         },
     }))
 }
@@ -520,7 +523,7 @@ async fn root_handler(
         "routes": ["GET /", "GET /health", "POST /classify", "POST /depth", "POST /closed", "POST /go/depth", "POST /go/closed", "POST /gates/run", "POST /agent/run", "GET /agent/status/:runId"],
         "treeSitterSourceScan": cfg!(feature = "tree-sitter"),
         "sandboxConfigured": cfg.shared_secret.is_some(),
-        "agents": ["claude", "codex", "cursor", "opencode"],
+        "agents": ["claude", "codex", "cursor", "gemini", "qwen", "opencode"],
     }))
     .into_response()
 }
@@ -691,7 +694,9 @@ async fn agent_start_handler(
     if agent::AgentKind::parse(&payload.agent).is_none() {
         return Err((
             StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": "agent must be one of: claude, codex, opencode" })),
+            Json(
+                serde_json::json!({ "error": "agent must be one of: claude, codex, cursor, gemini, qwen, opencode" }),
+            ),
         ));
     }
     let run_id = agent::start_agent_job(payload, state.cfg.clone(), state.jobs.clone());
@@ -825,6 +830,7 @@ mod tests {
             anthropic_api_key: None,
             openai_api_key: None,
             cursor_api_key: None,
+            gemini_api_key: None,
         });
         let root = app
             .clone()
@@ -901,6 +907,7 @@ mod tests {
             anthropic_api_key: None,
             openai_api_key: None,
             cursor_api_key: None,
+            gemini_api_key: None,
         });
         let body = serde_json::json!({
             "repository": "example/repo",
@@ -929,6 +936,7 @@ mod tests {
             anthropic_api_key: None,
             openai_api_key: None,
             cursor_api_key: None,
+            gemini_api_key: None,
         });
         let body = serde_json::json!({
             "repository": "example/repo",

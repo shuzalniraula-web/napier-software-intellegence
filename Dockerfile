@@ -22,16 +22,19 @@ COPY go-backend ./go-backend
 RUN cd go-backend && CGO_ENABLED=0 go build -o /usr/local/bin/napier-go-backend .
 
 FROM debian:bookworm-slim
-# git: sandbox clone/worktree. nodejs+npm: JS/TS gate commands in cloned
-# repos. Agent CLIs: Claude Code / Codex / OpenCode / Cursor Agent for the
-# Buildspace runner (invoked headless against disposable clones). Keys are
+# git: sandbox clone/worktree. Node 22 (NodeSource): JS/TS gate commands in
+# cloned repos + agent CLIs (Gemini CLI needs >=20, Qwen Code >=22).
+# Agent CLIs: Claude Code / Codex / OpenCode / Gemini CLI / Qwen Code /
+# Cursor Agent for the Buildspace runner (headless, disposable clones). Keys are
 # per-user (forwarded per run by the main worker) with operator Fly secrets
 # as fallback. The Cursor install is best-effort: if its installer ever
 # changes, the image still builds and Cursor runs fail closed (503 naming
 # the missing binary) instead of breaking every other agent.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl git nodejs npm \
- && npm install -g @anthropic-ai/claude-code @openai/codex opencode-ai \
+ && apt-get install -y --no-install-recommends ca-certificates curl git \
+ && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+ && apt-get install -y --no-install-recommends nodejs \
+ && npm install -g @anthropic-ai/claude-code @openai/codex opencode-ai @google/gemini-cli @qwen-code/qwen-code \
  && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL https://cursor.com/install | bash \
  || echo "WARNING: Cursor Agent CLI install failed; cursor runs will fail closed" \
