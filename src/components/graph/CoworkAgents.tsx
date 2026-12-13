@@ -711,7 +711,7 @@ export function CoworkAgents({
     );
 
   return (
-    <div className="flex min-h-[560px] flex-col gap-4">
+    <div className="flex min-h-[480px] flex-1 flex-col gap-4">
       <div className="flex items-center gap-2 px-1">
         <p className="text-[13px] font-semibold tracking-tight">Co Work</p>
         <p

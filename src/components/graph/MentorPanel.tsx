@@ -3469,7 +3469,7 @@ function MentorPanelInner({
             </p>
           ))}
 
-        <div className={cn(visibleTab === "ask" ? "space-y-4" : "hidden")}>
+        <div className={cn(visibleTab === "ask" ? "flex min-h-full flex-col gap-4" : "hidden")}>
           <div className="flex items-center gap-2 px-1">
             <span className="text-muted-foreground min-w-0 flex-1 truncate text-[11px]">
               {memory.active ? memory.active.title : "New chat"}
