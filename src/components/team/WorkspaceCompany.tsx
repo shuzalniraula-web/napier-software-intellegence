@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, Brain, Building2, GitPullRequest, ShieldCheck, UsersRound } from "lucide-react";
 
 /**
  * The Company tab — the first thing a team sees when they open a workspace.
@@ -115,90 +114,56 @@ export function WorkspaceCompany({
 
   const stats = [
     {
-      icon: UsersRound,
       value: people.length,
-      label: "people in one system",
+      label: "People in one system",
       note:
         people
           .slice(0, 3)
           .map((person) => `@${person.login}`)
           .join(", ") || "Nobody yet",
-      span: "",
     },
     {
-      icon: Building2,
       value: repositories.length,
-      label: "repositories, one memory",
+      label: "Repositories, one memory",
       note: `One shared system, not ${repositories.length} separate ones.`,
-      span: "",
     },
     {
-      icon: ShieldCheck,
       value: memory?.verifiedOutcomes ?? "—",
-      label: "verified outcomes",
+      label: "Verified outcomes",
       note: "Changes checked against what CI really did next.",
-      span: "",
     },
     {
-      icon: Brain,
       value: memory?.lessons ?? "—",
-      label: "lessons the team owns",
+      label: "Lessons the team owns",
       note: "What broke, what held, and where in the code.",
-      span: "",
     },
   ];
 
   return (
     <section className="space-y-4">
-      <header className="border-border bg-card/70 animate-rise space-y-2 rounded-2xl border p-5">
-        <p className="text-primary font-mono text-[10px] tracking-normal">
-          One memory for every person and every change
-        </p>
-        <h2 className="text-base font-semibold">
-          Your team works in one system, not separate repositories
-        </h2>
-        <p className="text-muted-foreground max-w-3xl text-xs leading-relaxed">
-          Every change is checked against the whole team's code — and what really happened is
-          remembered for the next person who touches it.
-        </p>
-      </header>
-
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <div
-              key={stat.label}
-              className="border-border bg-background rounded-xl border px-4 py-3"
-            >
-              <div className="flex items-center gap-2 text-xs font-semibold">
-                <Icon className="text-primary size-3.5" />
-                <span className="capitalize">{stat.label}</span>
-              </div>
-              <p className="mt-2 text-2xl font-semibold tracking-tight">{stat.value}</p>
-              <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">{stat.note}</p>
-            </div>
-          );
-        })}
+        {stats.map((stat) => (
+          <div key={stat.label} className="border-border bg-background rounded-xl border px-4 py-3">
+            <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+              {stat.label}
+            </p>
+            <p className="mt-2 text-2xl font-semibold tracking-tight">{stat.value}</p>
+            <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">{stat.note}</p>
+          </div>
+        ))}
       </div>
 
       <section className="border-border bg-card/70 space-y-4 rounded-2xl border p-5">
-        <header className="space-y-1">
-          <p className="text-primary font-mono text-[10px] tracking-normal">
-            One system, every contributor
-          </p>
-          <h2 className="text-base font-semibold">Your team's work, in one view</h2>
-          <p className="text-muted-foreground text-xs leading-relaxed">
-            Whether you work alone or with a team, this is the same system: your repository is one
-            part of it. A lead can see who touched what, and an engineer can see how their change
-            fits the whole.
-          </p>
+        <header>
+          <h2 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Your team&apos;s work
+          </h2>
         </header>
 
         <div className="grid gap-3 lg:grid-cols-2">
           <div className="border-border bg-background rounded-xl border px-4 py-3">
-            <p className="flex items-center gap-2 text-xs font-semibold">
-              <UsersRound className="size-3.5" /> Contributors
+            <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+              Contributors
             </p>
             {people.length ? (
               <ul className="mt-2 space-y-1.5">
@@ -228,8 +193,8 @@ export function WorkspaceCompany({
           </div>
 
           <div className="border-border bg-background rounded-xl border px-4 py-3">
-            <p className="flex items-center gap-2 text-xs font-semibold">
-              <Building2 className="size-3.5" /> Repositories
+            <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+              Repositories
             </p>
             {repositories.length ? (
               <ul className="mt-2 space-y-1.5">
@@ -254,9 +219,9 @@ export function WorkspaceCompany({
         </div>
 
         <div className="border-border bg-background rounded-xl border px-4 py-3 lg:col-span-2">
-          <div className="flex items-center gap-2 text-xs font-semibold">
-            <Activity className="size-3.5" /> Parts of the system being worked on
-          </div>
+          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Parts of the system being worked on
+          </p>
           {areas.length ? (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {areas.map(([area, count]) => (
@@ -277,8 +242,8 @@ export function WorkspaceCompany({
 
         {recentWork.length > 0 && (
           <div className="border-border bg-background space-y-1.5 rounded-xl border px-4 py-3">
-            <p className="flex items-center gap-2 text-xs font-semibold">
-              <GitPullRequest className="size-3.5" /> What moved recently
+            <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+              What moved recently
             </p>
             {recentWork.map((item) => (
               <p

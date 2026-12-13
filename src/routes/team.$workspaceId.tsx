@@ -2,26 +2,25 @@ import { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
-  Activity,
   ArrowLeft,
-  Brain,
-  Building2,
   Check,
   ChevronDown,
-  Code2,
-  FileText,
-  Folder,
-  GitBranch,
-  GitPullRequest,
-  Layers3,
   LoaderCircle,
   PanelLeftClose,
   PanelLeftOpen,
-  Settings2,
-  ShieldCheck,
-  UsersRound,
   X,
 } from "lucide-react";
+import {
+  ActivityIcon,
+  CompanyIcon,
+  CoworkIcon,
+  IssuesPrIcon,
+  MapIcon,
+  MemoryIcon,
+  PolicyIcon,
+  ScorecardIcon,
+  UploadIcon,
+} from "@/components/graph/WorkspaceIcons";
 import { TeamWorkspaceGraph } from "@/components/graph/TeamWorkspaceGraph";
 import { WorkspaceCompany } from "@/components/team/WorkspaceCompany";
 import { WorkspaceSignals, type Feed as SignalFeed } from "@/components/team/WorkspaceSignals";
@@ -89,65 +88,15 @@ type WorkspaceTab =
  * a person actually asks — no product vocabulary required.
  */
 const TOOL_ITEMS = [
-  {
-    id: "company",
-    label: "Company",
-    blurb:
-      "Who is in this system, what is being worked on, and what the company has already learned.",
-    icon: Layers3,
-  },
-  {
-    id: "graph",
-    label: "The Map",
-    blurb:
-      "See how your code fits together — what connects to what, and what sits behind every change.",
-    icon: GitBranch,
-  },
-  {
-    id: "signals",
-    label: "Activity",
-    blurb:
-      "One ordered record of what your team shipped, reviewed and fixed — with the code each event touched.",
-    icon: Activity,
-  },
-  {
-    id: "issues",
-    label: "Issues & PRs",
-    blurb: "The work that's open and what it touches in the code.",
-    icon: GitPullRequest,
-  },
-  {
-    id: "cowork",
-    label: "Co Work",
-    blurb:
-      "Co Work agents answer questions from your company's real code, history and outcomes — no guesswork.",
-    icon: UsersRound,
-  },
-    {
-    id: "consequence",
-    label: "Consequence Memory",
-    blurb:
-      "Verified lessons from what actually happened on each path — what broke, what held, and how the guard adjusted.",
-    icon: Brain,
-  },
-  {
-    id: "report",
-    label: "The Scorecard",
-    blurb: "How well your guard is really doing, measured against what CI went on to say.",
-    icon: Building2,
-  },
-  {
-    id: "policy",
-    label: "Guard Policy",
-    blurb: "The risk limits your team agreed on, and exactly when the guard will block a change.",
-    icon: ShieldCheck,
-  },
-  {
-    id: "files",
-    label: "Upload files",
-    blurb: "Bring your own code — zip it up and Napier analyzes it like any other repository.",
-    icon: Folder,
-  },
+  { id: "company", label: "Company", icon: CompanyIcon },
+  { id: "graph", label: "The Map", icon: MapIcon },
+  { id: "signals", label: "Activity", icon: ActivityIcon },
+  { id: "issues", label: "Issues & PRs", icon: IssuesPrIcon },
+  { id: "cowork", label: "Co Work", icon: CoworkIcon },
+  { id: "consequence", label: "Consequence Memory", icon: MemoryIcon },
+  { id: "report", label: "The Scorecard", icon: ScorecardIcon },
+  { id: "policy", label: "Guard Policy", icon: PolicyIcon },
+  { id: "files", label: "Upload files", icon: UploadIcon },
 ] as const;
 
 async function readResponse<T>(response: Response): Promise<T> {
@@ -249,7 +198,7 @@ function TeamWorkspaceDashboardPage() {
     void loadWorkspace();
   }, [loadWorkspace]);
 
-    useEffect(() => {
+  useEffect(() => {
     setSharedMode(repositories.length === 1);
   }, [repositories.length]);
 
@@ -326,13 +275,12 @@ function TeamWorkspaceDashboardPage() {
   // review-and-change flow. Keeping one tab means one place to do the job.
   const visibleTools = TOOL_ITEMS;
   const activeTool = visibleTools.find((item) => item.id === tab) ?? visibleTools[0]!;
-  const ActiveIcon = activeTool.icon;
 
   return (
     <main className="nykst-surface min-h-screen bg-background text-foreground">
       <div className="flex min-h-screen flex-col md:flex-row">
         <aside
-          className={`${sidebarOpen ? "flex" : "hidden"} shrink-0 flex-col border-b border-border bg-card/50 md:min-h-screen md:w-[288px] md:border-b-0 md:border-r`}
+          className={`${sidebarOpen ? "flex" : "hidden"} shrink-0 flex-col border-b border-border bg-card/50 md:min-h-screen md:w-[248px] md:border-b-0 md:border-r`}
         >
           <div className="flex items-center justify-between gap-3 px-4 py-4 md:px-5">
             <div className="min-w-0">
@@ -349,9 +297,6 @@ function TeamWorkspaceDashboardPage() {
               <p className="mt-0.5 text-[11px] text-muted-foreground">
                 {repositories.length} / 1000 repositories · {members.length} members
               </p>
-            </div>
-            <div className="grid size-9 shrink-0 place-items-center rounded-xl border border-border bg-background text-primary">
-              <Building2 className="size-4" />
             </div>
           </div>
 
@@ -415,18 +360,21 @@ function TeamWorkspaceDashboardPage() {
                 data-motion-tactile=""
                 whileTap={{ scale: 0.97 }}
                 transition={SPRING_TACTILE}
-                className={`relative inline-flex shrink-0 rounded-xl px-3 py-2.5 text-left text-xs font-medium md:w-full ${tab === id ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                className={`relative inline-flex shrink-0 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition-colors md:w-full ${tab === id ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}
               >
                 {tab === id && (
                   <motion.span
                     layoutId="workspace-tab-indicator"
-                    className="bg-primary absolute inset-0 rounded-xl shadow-sm"
+                    className="bg-primary/10 absolute inset-0 rounded-lg"
                     transition={SPRING_SHEET}
                   />
                 )}
-                <span className="relative z-10 flex items-center gap-2.5">
-                  <Icon className="size-4" /> {label}
-                </span>
+                <Icon
+                  size={16}
+                  strokeWidth={1.75}
+                  className={`relative shrink-0 ${tab === id ? "text-primary" : ""}`}
+                />
+                <span className="relative">{label}</span>
               </motion.button>
             ))}
           </nav>
@@ -438,7 +386,7 @@ function TeamWorkspaceDashboardPage() {
                 search={{ workspaceId }}
                 className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
               >
-                <Settings2 className="size-3.5" /> Manage repositories
+                Manage repositories
               </Link>
             )}
             <Link
@@ -452,7 +400,7 @@ function TeamWorkspaceDashboardPage() {
               to="/company"
               className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
             >
-              <GitBranch className="size-3.5" /> Company graph
+              Company graph
             </Link>
           </div>
         </aside>
@@ -476,19 +424,13 @@ function TeamWorkspaceDashboardPage() {
                   <PanelLeftOpen className="text-primary size-4" />
                 )}
               </button>
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                <ActiveIcon className="size-4" />
-              </span>
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold tracking-normal text-primary">
-                  Viewing as {perspective.name} · this changes what you see, not what you can do
+                <p className="text-primary font-mono text-[10px] tracking-[0.18em] uppercase">
+                  Viewing as {perspective.name}
                 </p>
-                <h1 className="truncate text-lg font-semibold tracking-tight sm:text-xl">
+                <h1 className="mt-0.5 truncate text-lg font-semibold tracking-tight sm:text-xl">
                   {activeTool.label}
                 </h1>
-                <p className="text-muted-foreground mt-1 max-w-2xl text-xs leading-relaxed">
-                  {activeTool.blurb}
-                </p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -503,7 +445,7 @@ function TeamWorkspaceDashboardPage() {
                   }}
                   className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium transition-colors hover:border-primary/40"
                 >
-                  <UsersRound className="size-3.5" /> Invite teammates
+                  <CoworkIcon size={14} strokeWidth={1.75} /> Invite teammates
                 </button>
               )}
               <span className="hidden rounded-full border border-border px-3 py-1.5 text-[11px] text-muted-foreground sm:inline-flex">
@@ -543,11 +485,6 @@ function TeamWorkspaceDashboardPage() {
             )}
             {!loading && !error && workspace && repositories.length === 0 && (
               <section className="flex flex-col items-center justify-center gap-6 p-8 sm:p-12 max-w-2xl mx-auto">
-                <div className="flex items-center justify-center w-full">
-                  <div className="bg-primary/10 rounded-2xl p-4">
-                    <Layers3 className="size-8 text-primary" />
-                  </div>
-                </div>
                 <h1 className="text-3xl font-bold tracking-tight text-center text-foreground sm:text-4xl">
                   Your workspace is ready
                 </h1>
@@ -556,7 +493,7 @@ function TeamWorkspaceDashboardPage() {
                   cross-repository Co Work. Teammates won't see anything until you add it.
                 </p>
 
-                <div className="grid w-full gap-3 sm:grid-cols-3 sm:max-w-md sm:mx-auto">
+                <div className="grid w-full gap-3 sm:grid-cols-2 sm:max-w-md sm:mx-auto">
                   {teamCapabilities(workspace.role).canManageRepositories ? (
                     <>
                       <Link
@@ -564,7 +501,6 @@ function TeamWorkspaceDashboardPage() {
                         search={{ workspaceId }}
                         className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
                       >
-                        <Layers3 className="size-5 text-primary" />
                         <span className="font-semibold">Add repositories</span>
                         <span className="text-[10px] text-muted-foreground">
                           Connect GitHub repositories
@@ -575,7 +511,6 @@ function TeamWorkspaceDashboardPage() {
                         onClick={() => setTab("files")}
                         className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
                       >
-                        <Folder className="size-5 text-primary" />
                         <span className="font-semibold">Upload files</span>
                         <span className="text-[10px] text-muted-foreground">
                           Zip your code and analyze it
@@ -588,26 +523,12 @@ function TeamWorkspaceDashboardPage() {
                       disabled
                       className="flex flex-col items-center gap-2 rounded-xl border border-border bg-background/50 px-4 py-4 text-left"
                     >
-                      <Layers3 className="size-5 text-muted-foreground" />
                       <span className="font-semibold text-muted-foreground">Add repositories</span>
                       <span className="text-[10px] text-muted-foreground">
                         Ask a workspace manager
                       </span>
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTab("files");
-                    }}
-                    className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
-                  >
-                    <FileText className="size-5 text-primary" />
-                    <span className="font-semibold">Upload files</span>
-                    <span className="text-[10px] text-muted-foreground">
-                      Zip your code and analyze it
-                    </span>
-                  </button>
                 </div>
               </section>
             )}
@@ -634,8 +555,9 @@ function TeamWorkspaceDashboardPage() {
                               One codebase. One graph. The whole team.
                             </h2>
                             <p className="text-muted-foreground mt-1 max-w-2xl text-xs leading-relaxed">
-                              Small teams share a single repository. Everyone here can understand the same
-                              graph, ask the agents and prepare changes with the whole company in context.
+                              Small teams share a single repository. Everyone here can understand
+                              the same graph, ask the agents and prepare changes with the whole
+                              company in context.
                             </p>
                           </div>
                           <div className="border-border bg-surface inline-flex rounded-lg border p-1 text-[11px]">
@@ -660,7 +582,8 @@ function TeamWorkspaceDashboardPage() {
                         {sharedMode && sharedDetail && (
                           <div className="border-border text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-surface/60 px-3 py-2 text-[11px]">
                             <span className="text-foreground flex items-center gap-2 text-xs font-medium">
-                              <GitBranch className="text-primary size-3.5" /> {sharedDetail.repository}
+                              <MapIcon size={14} strokeWidth={1.75} className="text-primary" />{" "}
+                              {sharedDetail.repository}
                             </span>
                             <span>
                               shared by @{sharedDetail.owner} · {sharedDetail.collaborators.length}{" "}
@@ -692,12 +615,10 @@ function TeamWorkspaceDashboardPage() {
                     perspective={perspective}
                   />
                 )}
-                                {tab === "consequence" && <WorkspaceConsequence workspaceId={workspaceId} />}
+                {tab === "consequence" && <WorkspaceConsequence workspaceId={workspaceId} />}
                 {tab === "report" && <WorkspaceReport workspaceId={workspaceId} />}
                 {tab === "policy" && <WorkspacePolicy workspaceId={workspaceId} />}
-                {tab === "files" && (
-                  <WorkspaceUpload workspaceId={workspaceId} />
-                )}
+                {tab === "files" && <WorkspaceUpload workspaceId={workspaceId} />}
               </div>
             )}
           </div>

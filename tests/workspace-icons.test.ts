@@ -2,11 +2,18 @@ import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import {
+  ActivityIcon,
   BuildspaceIcon,
+  CompanyIcon,
   CoworkIcon,
   IssuesIcon,
+  IssuesPrIcon,
+  MapIcon,
+  MemoryIcon,
   OverviewIcon,
+  PolicyIcon,
   ScorecardIcon,
+  UploadIcon,
 } from "../src/components/graph/WorkspaceIcons";
 
 const ICONS = [
@@ -39,5 +46,29 @@ describe("bespoke workspace icons", () => {
     expect(buildspace).toContain("<path");
     const scorecard = renderToString(createElement(ScorecardIcon));
     expect(scorecard.match(/<path/g)?.length).toBe(3);
+  });
+
+  test("team workspace glyphs render on the same grid", () => {
+    const teamIcons = [
+      CompanyIcon,
+      MapIcon,
+      ActivityIcon,
+      IssuesPrIcon,
+      MemoryIcon,
+      PolicyIcon,
+      UploadIcon,
+    ] as const;
+    for (const Icon of teamIcons) {
+      const html = renderToString(createElement(Icon, { size: 16 }));
+      expect(html).toContain('viewBox="0 0 24 24"');
+      expect(html).toContain('stroke="currentColor"');
+      expect(html).toContain('width="16"');
+    }
+    // Memory = layered rings: outer + inner circle + filled center dot.
+    const memory = renderToString(createElement(MemoryIcon));
+    expect(memory.match(/<circle/g)?.length).toBe(3);
+    // Pulse is a single path.
+    const pulse = renderToString(createElement(ActivityIcon));
+    expect(pulse.match(/<path/g)?.length).toBe(1);
   });
 });
