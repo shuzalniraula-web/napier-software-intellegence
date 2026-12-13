@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GraphCanvas, type NodeSignal } from "@/components/graph/GraphCanvas";
 import { MentorPanel } from "@/components/graph/MentorPanel";
@@ -80,6 +80,7 @@ export const Route = createFileRoute("/graph")({
 
 function GraphPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [orgSlug, setOrgSlug] = useState("acme");
   const [provider, setProvider] = useState("github");
   const [graphView, setGraphView] = useState<GraphView>("repo");
@@ -271,7 +272,11 @@ function GraphPage() {
       active = false;
       window.clearTimeout(slowTimer);
     };
-  }, []);
+    // Re-run when the search string changes: "Try demo" navigates within
+    // the same route (?demo=…), which must activate demo mode without a
+    // remount — a mount-only effect silently ignores that click.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.search]);
 
   // Dual context: when this repository belongs to a team, load the team's
   // shared context so agents and Virtual Coding can reason beyond this repo.
