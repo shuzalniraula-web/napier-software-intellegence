@@ -3,12 +3,15 @@
 # directory is given: it builds ./Dockerfile (repo-root context) and runs
 # the Rust server on port 8080. The matching subdir config for
 # `fly deploy` from napier-worker/ is napier-worker/fly.toml (same app).
+# PRODUCTION app is napier-software-intellegence-ticwwa (holds the secrets);
+# the bare napier-software-intellegence app is an empty sibling — deploying
+# there silently ships to a machine the website never calls. Keep this name.
 # Secrets (never commit values here):
 #   fly secrets set SANDBOX_SHARED_SECRET=<64-char random>
 #   fly secrets set ANTHROPIC_API_KEY=<key>   # Claude Code agent
 #   fly secrets set OPENAI_API_KEY=<key>      # Codex / OpenCode agents
 #   fly secrets set GITHUB_TOKEN=<read-only fine-grained PAT>  # optional, private clones
-app = "napier-software-intellegence"
+app = "napier-software-intellegence-ticwwa"
 primary_region = "sin"
 kill_timeout = "10s"
 

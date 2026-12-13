@@ -3,7 +3,9 @@
 # Secrets (never in this file):
 #   fly secrets set SANDBOX_SHARED_SECRET=<long random string>
 #   fly secrets set GITHUB_TOKEN=<read-only fine-grained PAT, Contents: read>
-app = "napier-software-intellegence"
+# PRODUCTION app (holds secrets). The bare napier-software-intellegence app
+# is an empty sibling — never deploy there.
+app = "napier-software-intellegence-ticwwa"
 primary_region = "sin"
 kill_timeout = "10s"
 
