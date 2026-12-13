@@ -655,6 +655,32 @@ export function openCodeProviderForByok(providerId: unknown): string | null {
   return BYOK_TO_OPENCODE_PROVIDER[providerId] ?? null;
 }
 
+/**
+ * Plain-token credential for the standalone CLI agents from a BYOK key:
+ * Anthropic key → Claude api_key, OpenAI key → Codex api_key, Google key →
+ * Gemini api_key, Qwen key → Qwen api_key. (OpenCode uses the provider-
+ * JSON shape via credentialFromByokKey instead.)
+ */
+export function credentialFromByokForAgent(
+  agent: unknown,
+  providerId: unknown,
+  apiKey: unknown,
+): { kind: "api_key"; value: string } | null {
+  const key = typeof apiKey === "string" ? apiKey.trim() : "";
+  if (!key) return null;
+  const wanted =
+    agent === "claude" && providerId === "anthropic"
+      ? key
+      : agent === "codex" && providerId === "openai"
+        ? key
+        : agent === "gemini" && providerId === "google-gemini"
+          ? key
+          : agent === "qwen" && providerId === "qwen"
+            ? key
+            : null;
+  return wanted ? { kind: "api_key", value: wanted } : null;
+}
+
 /** Stored-shape credential JSON from a BYOK key for the matching provider. */
 export function credentialFromByokKey(
   providerId: unknown,

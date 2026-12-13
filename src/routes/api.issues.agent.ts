@@ -3,6 +3,7 @@ import { githubError, json, requireGithubToken } from "@/lib/integrations/github
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import {
   AgentConnectionError,
+  credentialFromByokForAgent,
   credentialFromByokKey,
   currentUserId,
   isConnectableAgent,
@@ -154,6 +155,14 @@ export const Route = createFileRoute("/api/issues/agent")({
                 if (fromByok && fromByok.value.includes(`"provider":"${wanted}"`)) {
                   forwarded["userCredential"] = fromByok;
                 }
+              } else if (agent !== "opencode") {
+                // Claude/Codex/Gemini/Qwen: same one-place-to-connect rule —
+                // the matching BYOK key from API Settings runs the agent.
+                const byok = await loadUserKey(userId);
+                const fromByok = byok
+                  ? credentialFromByokForAgent(agent, byok.provider, byok.apiKey)
+                  : null;
+                if (fromByok) forwarded["userCredential"] = fromByok;
               }
             } catch (error) {
               if (error instanceof AgentConnectionError)

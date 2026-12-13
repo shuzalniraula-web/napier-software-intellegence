@@ -8,6 +8,7 @@ import {
   isCodexAuthJson,
   isConnectableAgent,
   isCredentialKind,
+  credentialFromByokForAgent,
   credentialFromByokKey,
   openCodeProviderForByok,
   resolveFreeModelCredential,
@@ -296,6 +297,25 @@ describe("validateAgentCredential", () => {
     });
     expect(credentialFromByokKey("ollama", "whatever-value")).toBeNull();
     expect(credentialFromByokKey("openai", "")).toBeNull();
+    // Standalone CLI agents reuse their matching BYOK key as a plain token.
+    expect(credentialFromByokForAgent("claude", "anthropic", "sk-ant-value")).toEqual({
+      kind: "api_key",
+      value: "sk-ant-value",
+    });
+    expect(credentialFromByokForAgent("codex", "openai", "sk-openai-value")).toEqual({
+      kind: "api_key",
+      value: "sk-openai-value",
+    });
+    expect(credentialFromByokForAgent("gemini", "google-gemini", "AIza-value")).toEqual({
+      kind: "api_key",
+      value: "AIza-value",
+    });
+    expect(credentialFromByokForAgent("qwen", "qwen", "sk-dashscope-value")).toEqual({
+      kind: "api_key",
+      value: "sk-dashscope-value",
+    });
+    expect(credentialFromByokForAgent("claude", "openai", "sk-openai-value")).toBeNull();
+    expect(credentialFromByokForAgent("cursor", "openai", "sk-openai-value")).toBeNull();
   });
 
   test("last4 comes from the credential tail, never the whole secret", () => {
