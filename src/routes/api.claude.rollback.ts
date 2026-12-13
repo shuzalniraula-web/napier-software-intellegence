@@ -68,6 +68,7 @@ export const Route = createFileRoute("/api/claude/rollback")({
           }));
           return json(payload, { status: upstream.status });
         } catch (error) {
+          if (error instanceof Response) return error;
           return githubError(error);
         }
       },

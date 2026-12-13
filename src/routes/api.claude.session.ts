@@ -114,6 +114,9 @@ export const Route = createFileRoute("/api/claude/session")({
             wsUrl: `${wsBase}/claude/ws/${encodeURIComponent(sessionId)}?exp=${exp}&ticket=${ticket}`,
           });
         } catch (error) {
+          // Preserve the 401 thrown by requireGithubToken instead of
+          // degrading it to a generic 400 the UI can't explain.
+          if (error instanceof Response) return error;
           return githubError(error);
         }
       },
@@ -134,6 +137,9 @@ export const Route = createFileRoute("/api/claude/session")({
           const { payload, status } = await readUpstream(upstream);
           return json(payload, { status });
         } catch (error) {
+          // Preserve the 401 thrown by requireGithubToken instead of
+          // degrading it to a generic 400 the UI can't explain.
+          if (error instanceof Response) return error;
           return githubError(error);
         }
       },
