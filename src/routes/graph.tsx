@@ -832,7 +832,7 @@ function GraphPage() {
 
         {workspaceMode === "overview" && (
           <>
-            {snapshot ? (
+            {snapshot || demoMode ? (
               <>
                 <TreePanel
                   root={root}
@@ -1170,7 +1170,7 @@ function GraphPage() {
           </div>
         )}
 
-        {workspaceMode !== "overview" && !snapshot && (
+        {workspaceMode !== "overview" && !snapshot && !demoMode && (
           <section className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
             <div className="bg-primary/10 rounded-2xl p-4">
               {workspaceMode === "buildspace" ? (
