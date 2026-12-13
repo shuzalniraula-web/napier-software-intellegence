@@ -8,6 +8,7 @@ import {
   isCodexAuthJson,
   isConnectableAgent,
   isCredentialKind,
+  resolveFreeModelCredential,
   validateAgentCredential,
   type StoredAgentCredential,
 } from "../src/lib/agent-connections.server";
@@ -255,6 +256,29 @@ describe("validateAgentCredential", () => {
         stored("opencode", "api_key", JSON.stringify({ provider: "zai", key: "sk-zai-value-123" })),
       ),
     ).toBeNull();
+  });
+
+  test("resolveFreeModelCredential accepts catalog models and defaults everything else", () => {
+    expect(JSON.parse(resolveFreeModelCredential("opencode/muse-ember-1.1-free"))).toEqual({
+      provider: "opencode-free",
+      key: "",
+      model: "opencode/muse-ember-1.1-free",
+    });
+    expect(JSON.parse(resolveFreeModelCredential("opencode/paid-model"))).toEqual({
+      provider: "opencode-free",
+      key: "",
+      model: "opencode/big-pickle",
+    });
+    expect(JSON.parse(resolveFreeModelCredential(42))).toEqual({
+      provider: "opencode-free",
+      key: "",
+      model: "opencode/big-pickle",
+    });
+    expect(JSON.parse(resolveFreeModelCredential(undefined))).toEqual({
+      provider: "opencode-free",
+      key: "",
+      model: "opencode/big-pickle",
+    });
   });
 
   test("last4 comes from the credential tail, never the whole secret", () => {

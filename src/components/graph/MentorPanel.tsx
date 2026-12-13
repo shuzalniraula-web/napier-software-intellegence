@@ -1802,6 +1802,10 @@ function AgentRunnerCard({
           cloneUrl: `https://github.com/${repositoryFullName}`,
           agent,
           ...(issueId ? { issueId } : {}),
+          // OpenCode Free selected: tell the proxy which $0 model to run —
+          // it synthesizes the keyless credential server-side when no
+          // saved connection exists yet, so Run works immediately.
+          ...(isFreeOpenCode ? { freeModel } : {}),
           prompt: effectivePrompt,
           context: {
             title: selected?.title ?? "",
@@ -1928,7 +1932,9 @@ function AgentRunnerCard({
             )}
             <div className="flex items-center justify-center gap-2 text-[11px]">
               <p className="text-muted-foreground">
-                Optional — connect your {AGENT_LABELS[agent]} to code on your own plan.
+                {isFreeOpenCode
+                  ? "OpenCode Free selected — no key needed, just press Run."
+                  : `Optional — connect your ${AGENT_LABELS[agent]} to code on your own plan.`}
               </p>
               <button
                 type="button"

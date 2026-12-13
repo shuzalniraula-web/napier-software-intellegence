@@ -6,6 +6,7 @@ import {
   currentUserId,
   isConnectableAgent,
   loadAgentCredential,
+  resolveFreeModelCredential,
 } from "@/lib/agent-connections.server";
 
 /**
@@ -132,6 +133,15 @@ export const Route = createFileRoute("/api/issues/agent")({
                 forwarded["userCredential"] = {
                   kind: stored.credentialKind,
                   value: stored.credential,
+                };
+              } else if (agent === "opencode" && typeof fields["freeModel"] === "string") {
+                // OpenCode Free selected in the UI but not yet connected:
+                // synthesize the keyless credential server-side (catalog-
+                // validated model only — no secret is involved, and a
+                // stored paid credential above always wins when present).
+                forwarded["userCredential"] = {
+                  kind: "api_key",
+                  value: resolveFreeModelCredential(fields["freeModel"]),
                 };
               }
             } catch (error) {

@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { currentUserId, decryptKey, encryptKey } from "@/lib/byok.server";
+import { OPENCODE_FREE_MODELS } from "@/lib/model-catalog";
 
 /**
  * Per-user Buildspace coding-agent connections.
@@ -622,6 +623,22 @@ export async function probeAgentCredential(
     ok: false,
     detail: `${label} rejected this credential (HTTP ${response.status})${providerMessage ? `: ${providerMessage}` : "."}`,
   };
+}
+
+const FREE_MODEL_IDS = new Set(OPENCODE_FREE_MODELS.map((m) => m.id));
+
+/**
+ * Builds the stored-shape credential JSON for a keyless free run from a
+ * client-chosen model id. The model must be in the zero-cost catalog
+ * (anything else falls back to big-pickle); no secret is involved, so the
+ * run proxy may synthesize this when the user selected OpenCode Free but
+ * has not pressed Connect yet — Run must never 503 for a missing key
+ * that doesn’t exist. Rust re-validates the id shape regardless.
+ */
+export function resolveFreeModelCredential(modelRaw: unknown): string {
+  const model =
+    typeof modelRaw === "string" && FREE_MODEL_IDS.has(modelRaw) ? modelRaw : "opencode/big-pickle";
+  return JSON.stringify({ provider: "opencode-free", key: "", model });
 }
 
 export { currentUserId };
