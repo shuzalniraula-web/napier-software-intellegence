@@ -762,6 +762,11 @@ export function CoworkAgents({
               <p className="mt-1.5 text-[13px] leading-relaxed font-medium break-words">
                 {run.question}
               </p>
+              {tokensUsed > 0 && (
+                <p className="text-muted-foreground mt-1 font-mono text-[9px]">
+                  {tokensUsed.toLocaleString()} tokens used
+                </p>
+              )}
             </div>
             {run.status === "running" && (
               <button
@@ -981,6 +986,33 @@ export function CoworkAgents({
                 </div>
               </div>
 
+              {teamWorkspaceId && teamRepositoryNames && teamRepositoryNames.length > 1 && (
+                <div className="flex items-center gap-1.5 px-1 pb-2">
+                  <span className="text-muted-foreground text-[10px]">Context</span>
+                  {(
+                    [
+                      { mode: false, label: "This repo only" },
+                      { mode: true, label: `Whole team · ${teamRepositoryNames.length} repos` },
+                    ] as const
+                  ).map((option) => (
+                    <button
+                      key={option.label}
+                      type="button"
+                      aria-pressed={teamMode === option.mode}
+                      onClick={() => setTeamMode(option.mode)}
+                      className={cn(
+                        "rounded-full border px-2.5 py-1 text-[10px] font-medium transition-colors",
+                        teamMode === option.mode
+                          ? "border-primary/50 bg-primary/10 text-primary"
+                          : "border-border text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <div className="space-y-1.5">
                 {profiles.map((profile, index) => {
                   const expanded = expandedAgentId === profile.id;
@@ -1104,15 +1136,7 @@ export function CoworkAgents({
             >
               <SlidersHorizontal className="size-3.5" />
               {profiles.length} agent{profiles.length === 1 ? "" : "s"}
-            </button>
-            <button
-              type="button"
-              onClick={addAgent}
-              aria-label="Add another agent"
-              title="Add another agent — there is no limit"
-              className="border-primary/40 text-primary hover:bg-primary/10 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-colors"
-            >
-              <Plus className="size-3.5" /> Add agent
+              <Plus className="ml-0.5 size-3.5 opacity-70" />
             </button>
             <div
               className="border-border bg-background inline-flex rounded-full border p-0.5 text-[10px]"
@@ -1149,24 +1173,6 @@ export function CoworkAgents({
                 </button>
               ))}
             </div>
-            {teamWorkspaceId && teamRepositoryNames && teamRepositoryNames.length > 1 && (
-              <button
-                type="button"
-                onClick={() => setTeamMode((current) => !current)}
-                aria-pressed={teamMode}
-                className={cn(
-                  "rounded-full border px-2.5 py-1 text-[10px] font-medium transition-colors",
-                  teamMode
-                    ? "border-primary/50 bg-primary/10 text-primary"
-                    : "border-border text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {teamMode ? `Whole team · ${teamRepositoryNames.length} repos` : "This repo only"}
-              </button>
-            )}
-            <span className="text-muted-foreground hidden text-[9px] sm:inline">
-              {tokensUsed.toLocaleString()} tokens used
-            </span>
             <span className="flex-1" />
             <button
               type="submit"

@@ -1,5 +1,8 @@
 import { AlertCircle, Building2, Gauge, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { cn } from "@/lib/utils";
+import { SPRING_TACTILE } from "@/lib/motion";
 import type { CalibratedArea } from "@/lib/calibrated-risk";
 import type { Phase2Snapshot } from "@/lib/phase2";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
@@ -26,21 +29,155 @@ type ScorecardData = {
   consequence?: Phase2Snapshot["consequence"];
 };
 
+/**
+ * Plain-words explanations — every card answers "what does this number
+ * actually mean, in the simplest way?" when tapped. No jargon, no claims
+ * beyond what the number counts.
+ */
+const EXPLAIN: Record<string, { plain: string; detail: string; source: string }> = {
+  accuracy: {
+    plain: "Of every change Napier judged, this share turned out right.",
+    detail:
+      "We wait for CI to finish, then compare Napier's verdict with what actually happened. Only verified matches count — if CI hasn't run, it isn't in this number.",
+    source: "Napier verdicts × joined CI outcomes",
+  },
+  predicted: {
+    plain: "Napier's current risk call for changes in this area.",
+    detail:
+      "High means recent changes here kept breaking things, so guard harder. Low means changes here have been landing cleanly.",
+    source: "Recent verdicts and outcomes in this path",
+  },
+  calibration: {
+    plain: "Whether Napier's confidence matches reality.",
+    detail:
+      "Calibrated = when it says “probably safe”, it's usually right. Overconfident = it says safe too often. Underconfident = it cries wolf too much.",
+    source: "Predicted confidence vs joined CI outcomes",
+  },
+  health: {
+    plain: "One number for how this repository is doing right now.",
+    detail:
+      "Made from live signals — recent commits, pull requests and issues. Healthy needs no action; watch means keep an eye; at risk means look at the signals before shipping.",
+    source: "Commits, PRs and issues signals",
+  },
+  predictions: {
+    plain: "Every time Napier made a judgment call about a change, that's one prediction.",
+    detail:
+      "Predictions are recorded when a change is reviewed. They only become knowledge once CI finishes and we can check who was right.",
+    source: "Guard verdict log",
+  },
+  resolved: {
+    plain: "Predictions we could check against real CI results.",
+    detail:
+      "A prediction resolves when its CI run finishes and gets joined to the verdict. Unresolved predictions are still waiting — they don't count for or against accuracy yet.",
+    source: "Verdicts joined to CI outcomes",
+  },
+  caught: {
+    plain: "Changes Napier flagged that genuinely broke things.",
+    detail:
+      "These are the saves: the guard said “careful here” and CI proved it right. A high caught count with low false alarms is the goal.",
+    source: "Flagged verdicts confirmed by CI",
+  },
+  outcomes: {
+    plain: "Changes that ran through CI to completion.",
+    detail:
+      "Every finished CI run Napier knows about. This is the raw material accuracy is measured from — more outcomes, sharper numbers.",
+    source: "CI completion records",
+  },
+  lessons: {
+    plain: "Things this repository has learned about itself, per path.",
+    detail:
+      "Each lesson comes only from this repo's own outcomes — never another company's data. Example: “changes touching payments break often”.",
+    source: "This repository's joined outcomes",
+  },
+  protected: {
+    plain: "Paths where changes break often enough that the guard is earning its keep.",
+    detail:
+      "Napier watches these paths hardest because history says they bite. If a path appears here, slow down there — tests first.",
+    source: "Per-path break rates (above baseline)",
+  },
+  blindspots: {
+    plain: "The dangerous one: Napier said “clear” and something still broke.",
+    detail:
+      "Blind spots show where the guard couldn't see. A growing count means thresholds or signals need tuning — look at those paths first.",
+    source: "Clear verdicts contradicted by CI",
+  },
+  overguards: {
+    plain: "Napier flagged it, nothing broke — a false alarm.",
+    detail:
+      "Some false alarms are cheap insurance; many mean the guard is crying wolf and people will start ignoring it. Tune the threshold for these paths.",
+    source: "Flagged verdicts cleared by CI",
+  },
+  stable: {
+    plain: "Paths changed often that have never broken.",
+    detail:
+      "Safe to move fast here — history says changes land cleanly. Still run CI, but Napier won't slow you down.",
+    source: "Per-path outcomes with zero breaks",
+  },
+};
+
+function ExplainPanel({ selected, ids }: { selected: string | null; ids: string[] }) {
+  const ex = selected && ids.includes(selected) ? EXPLAIN[selected] : undefined;
+  return (
+    <AnimatePresence initial={false}>
+      {ex && (
+        <motion.div
+          key={selected}
+          initial={{ opacity: 0, y: 6, height: 0 }}
+          animate={{ opacity: 1, y: 0, height: "auto" }}
+          exit={{ opacity: 0, y: -4, height: 0 }}
+          transition={SPRING_TACTILE}
+          className="overflow-hidden"
+        >
+          <div className="border-primary/30 bg-primary/5 rounded-xl border p-4">
+            <p className="text-primary font-mono text-[9px] tracking-[0.18em] uppercase">
+              In simple words
+            </p>
+            <p className="mt-1.5 text-[15px] leading-relaxed font-medium">{ex.plain}</p>
+            <p className="text-muted-foreground mt-1 text-[12px] leading-relaxed">{ex.detail}</p>
+            <p className="text-muted-foreground/70 mt-2 font-mono text-[9px]">
+              Source: {ex.source}
+            </p>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 function Stat({
+  id,
   value,
   label,
   hint,
+  selected,
+  onToggle,
 }: {
+  id: string;
   value: string;
   label: string;
   hint: string;
+  selected: boolean;
+  onToggle: () => void;
 }) {
   return (
-    <div className="border-border bg-surface rounded-xl border px-4 py-3">
+    <motion.button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={selected}
+      whileTap={{ scale: 0.98 }}
+      transition={SPRING_TACTILE}
+      className={cn(
+        "border-border bg-surface hover:border-primary/40 w-full rounded-xl border px-4 py-3 text-left transition-colors",
+        selected && "border-primary/50 bg-primary/5",
+      )}
+    >
       <p className="text-2xl font-semibold tracking-tight">{value}</p>
       <p className="text-xs font-medium">{label}</p>
       <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">{hint}</p>
-    </div>
+      <p className="text-primary mt-1.5 text-[9px] font-medium">
+        {selected ? "Tap to close" : "Tap to understand →"}
+      </p>
+    </motion.button>
   );
 }
 
@@ -52,13 +189,11 @@ function formatCount(value: number | undefined | null) {
   return value !== undefined && value !== null ? String(value) : "—";
 }
 
-export function RepositoryScorecard({
-  phase2,
-  singleRepoHealth,
-  repositorySnapshot,
-}: Props) {
+export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapshot }: Props) {
   const [data, setData] = useState<ScorecardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState<string | null>(null);
+  const toggle = (id: string) => setSelected((current) => (current === id ? null : id));
 
   const repositoryFullName = repositorySnapshot?.repository?.full_name ?? "";
 
@@ -72,15 +207,18 @@ export function RepositoryScorecard({
     const health = singleRepoHealth ?? phase2.health[0] ?? null;
 
     const paths = repositorySnapshot
-      ? [repositorySnapshot.files?.[0]?.path].filter(Boolean) as string[]
+      ? ([repositorySnapshot.files?.[0]?.path].filter(Boolean) as string[])
       : [];
 
     const calibration = phase2.risk
       ? (() => {
           const areas = phase2.risk.areas;
           if (paths.length === 0) return areas[0] ?? null;
-          return areas.find((a) => a.path && paths.some((p) => a.path && p.startsWith(a.path))) ??
-                 areas.find((a) => !a.path) ?? null;
+          return (
+            areas.find((a) => a.path && paths.some((p) => a.path && p.startsWith(a.path))) ??
+            areas.find((a) => !a.path) ??
+            null
+          );
         })()
       : null;
 
@@ -96,7 +234,8 @@ export function RepositoryScorecard({
   if (loading) {
     return (
       <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
-        <span className="glow-ring bg-primary size-1.5 rounded-full" /> Loading repository scorecard…
+        <span className="glow-ring bg-primary size-1.5 rounded-full" /> Loading repository
+        scorecard…
       </div>
     );
   }
@@ -109,7 +248,12 @@ export function RepositoryScorecard({
 
   const healthScore = health?.score ?? 100;
   const healthLabel = health?.label ?? "healthy";
-  const healthColor = healthLabel === "healthy" ? "text-emerald-500" : healthLabel === "watch" ? "text-amber-500" : "text-rose-500";
+  const healthColor =
+    healthLabel === "healthy"
+      ? "text-emerald-500"
+      : healthLabel === "watch"
+        ? "text-amber-500"
+        : "text-rose-500";
 
   const verdictAccuracy = calibration?.accuracy ?? null;
   const resolvedCount = calibration?.resolved ?? 0;
@@ -126,8 +270,8 @@ export function RepositoryScorecard({
           {repositoryFullName || "Repository"} — What the evidence says
         </h2>
         <p className="text-muted-foreground max-w-2xl text-sm leading-relaxed">
-          Every number comes from your CI outcomes and the guard predictions they verified.
-          Nothing is estimated. Empty fields mean the sample is too small for a meaningful verdict.
+          Every number comes from your CI outcomes and the guard predictions they verified. Nothing
+          is estimated. Empty fields mean the sample is too small for a meaningful verdict.
         </p>
       </header>
 
@@ -139,12 +283,18 @@ export function RepositoryScorecard({
             </h3>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Stat
+                id="accuracy"
+                selected={selected === "accuracy"}
+                onToggle={() => toggle("accuracy")}
                 value={formatPercentage(accuracyPercent)}
                 label="Verdict accuracy"
                 hint={`Right calls out of ${resolvedCount} verified outcome(s). Measured, not claimed.`}
               />
               {calibration?.predictedRisk ? (
                 <Stat
+                  id="predicted"
+                  selected={selected === "predicted"}
+                  onToggle={() => toggle("predicted")}
                   value={calibration.predictedRisk === "high" ? "High risk" : "Low risk"}
                   label="Predicted risk"
                   hint={`Based on ${calibration.reviews} review(s) in this path.`}
@@ -152,12 +302,24 @@ export function RepositoryScorecard({
               ) : null}
               {calibrationState ? (
                 <Stat
-                  value={calibrationState === "calibrated" ? "Calibrated" : calibrationState === "overconfident" ? "Overconfident" : calibrationState === "underconfident" ? "Underconfident" : "Unresolved"}
+                  id="calibration"
+                  selected={selected === "calibration"}
+                  onToggle={() => toggle("calibration")}
+                  value={
+                    calibrationState === "calibrated"
+                      ? "Calibrated"
+                      : calibrationState === "overconfident"
+                        ? "Overconfident"
+                        : calibrationState === "underconfident"
+                          ? "Underconfident"
+                          : "Unresolved"
+                  }
                   label="Calibration state"
                   hint="How well the guard confidence matches reality."
                 />
               ) : null}
             </div>
+            <ExplainPanel selected={selected} ids={["accuracy", "predicted", "calibration"]} />
           </section>
         </>
       ) : (
@@ -166,8 +328,8 @@ export function RepositoryScorecard({
             <AlertCircle className="size-4" /> Verdict accuracy
           </h3>
           <div className="border-border bg-surface rounded-xl border p-4 text-sm text-muted-foreground">
-            Not enough verified outcomes to compute accuracy. The first CI result after a
-            reviewed change fills this in — and from then on the number is yours, not a guess.
+            Not enough verified outcomes to compute accuracy. The first CI result after a reviewed
+            change fills this in — and from then on the number is yours, not a guess.
           </div>
         </section>
       )}
@@ -176,7 +338,17 @@ export function RepositoryScorecard({
         <h3 className="flex items-center gap-2 text-sm font-semibold">
           <Gauge className="size-4" /> Live health
         </h3>
-        <div className="border-border bg-surface rounded-xl border p-4">
+        <motion.button
+          type="button"
+          onClick={() => toggle("health")}
+          aria-expanded={selected === "health"}
+          whileTap={{ scale: 0.99 }}
+          transition={SPRING_TACTILE}
+          className={cn(
+            "border-border bg-surface hover:border-primary/40 w-full rounded-xl border p-4 text-left transition-colors",
+            selected === "health" && "border-primary/50 bg-primary/5",
+          )}
+        >
           <div className="flex items-center gap-3">
             <span className={`text-3xl font-bold ${healthColor}`}>{healthScore}</span>
             <span className="text-sm font-medium">
@@ -192,7 +364,11 @@ export function RepositoryScorecard({
               Based on {health.signals} signal(s) from commits, PRs, and issues
             </p>
           )}
-        </div>
+          <p className="text-primary mt-1.5 text-[9px] font-medium">
+            {selected === "health" ? "Tap to close" : "Tap to understand →"}
+          </p>
+        </motion.button>
+        <ExplainPanel selected={selected} ids={["health"]} />
       </section>
 
       {hasLearning && learning && (
@@ -202,63 +378,96 @@ export function RepositoryScorecard({
           </h3>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Stat
+              id="predictions"
+              selected={selected === "predictions"}
+              onToggle={() => toggle("predictions")}
               value={formatCount(learning.predictions)}
               label="Predictions made"
               hint="Total guard verdicts issued for this repository."
             />
             <Stat
+              id="resolved"
+              selected={selected === "resolved"}
+              onToggle={() => toggle("resolved")}
               value={formatCount(learning.resolved)}
               label="Resolved outcomes"
               hint="Predictions whose CI result was joined to the verdict."
             />
             <Stat
+              id="caught"
+              selected={selected === "caught"}
+              onToggle={() => toggle("caught")}
               value={formatCount(learning.caught)}
               label="Caught breaks"
               hint="Verified changes that actually broke something."
             />
             <Stat
+              id="outcomes"
+              selected={selected === "outcomes"}
+              onToggle={() => toggle("outcomes")}
               value={formatCount(learning.outcomes)}
               label="CI outcomes recorded"
               hint="Changes that ran through CI and completed."
             />
           </div>
+          <ExplainPanel
+            selected={selected}
+            ids={["predictions", "resolved", "caught", "outcomes"]}
+          />
         </section>
       )}
 
       {hasConsequence && consequence?.summary && (
         <section className="space-y-3">
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
-            📊 Consequence summary
-          </h3>
+          <h3 className="flex items-center gap-2 text-sm font-semibold">Consequence summary</h3>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Stat
+              id="lessons"
+              selected={selected === "lessons"}
+              onToggle={() => toggle("lessons")}
               value={formatCount(consequence.summary.lessons)}
               label="Lessons learned"
               hint="What the repository now knows per path, from its own outcomes only."
             />
             <Stat
+              id="protected"
+              selected={selected === "protected"}
+              onToggle={() => toggle("protected")}
               value={formatCount(consequence.summary.protectedPaths)}
               label="Protected paths"
               hint="Changes here broke something more often than baseline. Guard is working here."
             />
             <Stat
+              id="blindspots"
+              selected={selected === "blindspots"}
+              onToggle={() => toggle("blindspots")}
               value={formatCount(consequence.summary.blindSpots)}
               label="Blind spots"
               hint="Guard said clear and something still broke. High risk of missing real issues."
             />
             {consequence.summary.overGuards > 0 && (
               <Stat
+                id="overguards"
+                selected={selected === "overguards"}
+                onToggle={() => toggle("overguards")}
                 value={formatCount(consequence.summary.overGuards)}
                 label="Over-guarded"
                 hint="Guard flagged but nothing broke. False alarm zone needing threshold tuning."
               />
             )}
             <Stat
+              id="stable"
+              selected={selected === "stable"}
+              onToggle={() => toggle("stable")}
               value={formatCount(consequence.summary.stablePaths)}
               label="Stable paths"
               hint="Changed often, never broke. Safe to refactor with confidence."
             />
           </div>
+          <ExplainPanel
+            selected={selected}
+            ids={["lessons", "protected", "blindspots", "overguards", "stable"]}
+          />
         </section>
       )}
 
