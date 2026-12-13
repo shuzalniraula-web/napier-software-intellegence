@@ -1806,7 +1806,13 @@ function AgentRunnerCard({
   };
 
   const run = async () => {
-    if (!repositoryFullName || running) return;
+    if (running) return;
+    if (!repositoryFullName) {
+      setError(
+        "No repository connected yet — open Overview, connect a GitHub repository, then press Run free here and the agent codes against its clone.",
+      );
+      return;
+    }
     setRunningBoth(true);
     setError(null);
     setResult(null);
@@ -1967,7 +1973,7 @@ function AgentRunnerCard({
                 </>
               ) : isFreeOpenCode ? (
                 <p className="text-muted-foreground">
-                  Free models — no key needed. Just press Run.
+                  Free models — no key, no connect step. Type below and press Run free.
                 </p>
               ) : (
                 <p className="text-muted-foreground">
@@ -2312,7 +2318,7 @@ function AgentRunnerCard({
             )}
           </div>
         )}
-        {!repositoryFullName ? (
+        {!repositoryFullName && !simple ? (
           <p className="text-muted-foreground text-center text-[11px] leading-relaxed">
             Connect a GitHub repository to run an agent against its code. You can connect your
             provider above first.
@@ -2355,6 +2361,12 @@ function AgentRunnerCard({
                   ref={promptRef}
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      void run();
+                    }
+                  }}
                   rows={3}
                   placeholder={selected ? `Fix: ${selected.title}` : "What should the agent do?"}
                   aria-label="Agent instructions"
@@ -2362,7 +2374,13 @@ function AgentRunnerCard({
                 />
                 <div className="flex items-center gap-2 px-1 pb-1">
                   <p className="text-muted-foreground min-w-0 flex-1 truncate text-[10px]">
-                    {selected ? `For: ${selected.title}` : "Sandbox clone · four gates decide"}
+                    {selected
+                      ? `For: ${selected.title}`
+                      : repositoryFullName
+                        ? isFreeOpenCode
+                          ? "Free OpenCode · Enter to send · four gates decide"
+                          : "Sandbox clone · four gates decide"
+                        : "No repo connected yet — connect one in Overview, then Run works here"}
                   </p>
                   <motion.button
                     type="button"
@@ -2378,7 +2396,11 @@ function AgentRunnerCard({
                     ) : (
                       <Bot className="size-3.5" />
                     )}
-                    {running ? "Agent running…" : `Run ${AGENT_LABELS[agent]}`}
+                    {running
+                      ? "Agent running…"
+                      : isFreeOpenCode
+                        ? "Run free"
+                        : `Run ${AGENT_LABELS[agent]}`}
                   </motion.button>
                 </div>
               </div>
