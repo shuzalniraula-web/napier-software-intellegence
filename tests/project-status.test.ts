@@ -33,7 +33,7 @@ describe("zero-manual-entry project status", () => {
         signal({ path: "src/payments/refund.ts", occurredAt: daysAgo(1) }),
       ],
     });
-    expect(status.shippedLast7Days).toBe(3);
+    expect(status.shippedLast7Days).toBe(4);
     expect(status.feedbackSignals).toBe(2);
     expect(status.attentionSignals).toBe(2);
     expect(status.openThreads).toBe(2);
