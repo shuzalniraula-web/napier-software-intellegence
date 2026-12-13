@@ -1007,7 +1007,7 @@ function GraphPage() {
           </>
         )}
 
-        {workspaceMode === "issues" && snapshot && (
+        {workspaceMode === "issues" && (snapshot || demoMode) && (
           <MentorPanel
             node={inspected}
             role={role}
@@ -1036,7 +1036,7 @@ function GraphPage() {
           />
         )}
 
-        {workspaceMode === "cowork" && snapshot && (
+        {workspaceMode === "cowork" && (snapshot || demoMode) && (
           <MentorPanel
             node={inspected}
             role={role}
