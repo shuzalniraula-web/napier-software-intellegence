@@ -8,6 +8,8 @@ import {
   isCodexAuthJson,
   isConnectableAgent,
   isCredentialKind,
+  credentialFromByokKey,
+  openCodeProviderForByok,
   resolveFreeModelCredential,
   validateAgentCredential,
   type StoredAgentCredential,
@@ -279,6 +281,21 @@ describe("validateAgentCredential", () => {
       key: "",
       model: "opencode/big-pickle",
     });
+  });
+
+  test("BYOK keys map onto OpenCode providers for connect-free runs", () => {
+    expect(openCodeProviderForByok("deepseek")).toBe("deepseek");
+    expect(openCodeProviderForByok("google-gemini")).toBe("google");
+    expect(openCodeProviderForByok("moonshot")).toBe("moonshotai");
+    expect(openCodeProviderForByok("qwen")).toBe("alibaba");
+    expect(openCodeProviderForByok("ollama")).toBeNull();
+    expect(openCodeProviderForByok(42)).toBeNull();
+    expect(credentialFromByokKey("nvidia", "nvapi-fake-value")).toEqual({
+      kind: "api_key",
+      value: JSON.stringify({ provider: "nvidia", key: "nvapi-fake-value" }),
+    });
+    expect(credentialFromByokKey("ollama", "whatever-value")).toBeNull();
+    expect(credentialFromByokKey("openai", "")).toBeNull();
   });
 
   test("last4 comes from the credential tail, never the whole secret", () => {

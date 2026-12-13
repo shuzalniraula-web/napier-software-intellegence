@@ -628,6 +628,45 @@ export async function probeAgentCredential(
 const FREE_MODEL_IDS = new Set(OPENCODE_FREE_MODELS.map((m) => m.id));
 
 /**
+ * Maps an API-Settings (BYOK chat) provider id to the OpenCode provider id
+ * that consumes the same key. This is what lets Buildspace stay connect-
+ * free: a key saved once in API Settings is picked up by OpenCode runs
+ * automatically, with no second connect form in Buildspace.
+ */
+const BYOK_TO_OPENCODE_PROVIDER: Record<string, string> = {
+  anthropic: "anthropic",
+  openai: "openai",
+  "google-gemini": "google",
+  mistral: "mistral",
+  xai: "xai",
+  deepseek: "deepseek",
+  moonshot: "moonshotai",
+  "moonshot-cn": "moonshotai",
+  zai: "zai",
+  zhipu: "zai",
+  qwen: "alibaba",
+  groq: "groq",
+  openrouter: "openrouter",
+  nvidia: "nvidia",
+};
+
+export function openCodeProviderForByok(providerId: unknown): string | null {
+  if (typeof providerId !== "string") return null;
+  return BYOK_TO_OPENCODE_PROVIDER[providerId] ?? null;
+}
+
+/** Stored-shape credential JSON from a BYOK key for the matching provider. */
+export function credentialFromByokKey(
+  providerId: unknown,
+  apiKey: unknown,
+): { kind: "api_key"; value: string } | null {
+  const provider = openCodeProviderForByok(providerId);
+  const key = typeof apiKey === "string" ? apiKey.trim() : "";
+  if (!provider || provider === "opencode-free" || !key) return null;
+  return { kind: "api_key", value: JSON.stringify({ provider, key }) };
+}
+
+/**
  * Builds the stored-shape credential JSON for a keyless free run from a
  * client-chosen model id. The model must be in the zero-cost catalog
  * (anything else falls back to big-pickle); no secret is involved, so the

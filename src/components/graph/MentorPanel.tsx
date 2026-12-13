@@ -22,6 +22,7 @@ import { VirtualCodeLab } from "./VirtualCodeLab";
 import { BuildspaceSimple, type AnalyzedFileLike } from "./BuildspaceSimple";
 import { OPENCODE_FREE_MODELS, OPENCODE_FREE_SHORTLIST } from "@/lib/model-catalog";
 import { SafeBoundary } from "@/components/SafeBoundary";
+import { openApiSettings } from "@/lib/ai-client";
 import { NativeWorkspace } from "@/components/claude-connect/NativeWorkspace";
 import { IssueDeepDive } from "@/components/team/IssueDeepDive";
 import { enrichLiveIssueFiles } from "@/lib/issue-depth";
@@ -1781,8 +1782,13 @@ function AgentRunnerCard({
   // name the agent, open its connect form, and tell the user the next step.
   const humanizeRunError = (message: string): string => {
     if (/No credential for/i.test(message)) {
-      setShowConnect(true);
-      return `${message} — you are running ${AGENT_LABELS[agent]}. Connect it above (or pick another agent), then run again.`;
+      // Simple Buildspace has no connect form by design — keys live in API
+      // Settings (one place), Claude subscription lives in its workspace.
+      if (agent === "claude" && onOpenNativeClaude) onOpenNativeClaude();
+      else openApiSettings();
+      return `${message} — connect ${AGENT_LABELS[agent]} in API Settings${
+        agent === "claude" ? " or open the Claude workspace" : ""
+      }, then run again.`;
     }
     return message;
   };
@@ -1806,6 +1812,7 @@ function AgentRunnerCard({
           // it synthesizes the keyless credential server-side when no
           // saved connection exists yet, so Run works immediately.
           ...(isFreeOpenCode ? { freeModel } : {}),
+          ...(agent === "opencode" ? { opencodeProvider } : {}),
           prompt: effectivePrompt,
           context: {
             title: selected?.title ?? "",
@@ -1920,7 +1927,7 @@ function AgentRunnerCard({
             )}
           </div>
         )}
-        {simple && !selectedConnection && !showConnect ? (
+        {simple ? (
           <div className="space-y-1.5">
             {connectionError && (
               <p
@@ -1931,26 +1938,36 @@ function AgentRunnerCard({
               </p>
             )}
             <div className="flex items-center justify-center gap-2 text-[11px]">
-              <p className="text-muted-foreground">
-                {isFreeOpenCode
-                  ? "OpenCode Free selected — no key needed, just press Run."
-                  : `Optional — connect your ${AGENT_LABELS[agent]} to code on your own plan.`}
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowConnect(true)}
-                className="text-primary shrink-0 font-semibold hover:underline"
-              >
-                Connect
-              </button>
-              {agent === "claude" && onOpenNativeClaude && (
-                <button
-                  type="button"
-                  onClick={onOpenNativeClaude}
-                  className="text-primary shrink-0 font-semibold hover:underline"
-                >
-                  Native workspace
-                </button>
+              {selectedConnection ? (
+                <>
+                  <p className="text-primary">
+                    Connected ·{" "}
+                    {selectedConnection.credentialKind === "subscription"
+                      ? "subscription"
+                      : "API key"}{" "}
+                    · ends ••{selectedConnection.last4}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void disconnectAgent()}
+                    disabled={connectionBusy}
+                    className="text-muted-foreground hover:text-foreground shrink-0 font-medium disabled:opacity-60"
+                  >
+                    Disconnect
+                  </button>
+                </>
+              ) : isFreeOpenCode ? (
+                <p className="text-muted-foreground">
+                  Free models — no key needed. Just press Run.
+                </p>
+              ) : (
+                <p className="text-muted-foreground">
+                  {agent === "opencode"
+                    ? "Pick a provider below — free models need no key."
+                    : `Uses your ${AGENT_LABELS[agent]} key from API Settings${
+                        agent === "claude" ? " or the Claude workspace" : ""
+                      }.`}
+                </p>
               )}
             </div>
             {connectionMessage && (
@@ -2209,6 +2226,41 @@ function AgentRunnerCard({
                 </motion.button>
               ))}
             </div>
+            {agent === "opencode" && (
+              <div className="mx-auto flex w-full max-w-md flex-wrap items-center justify-center gap-2">
+                <select
+                  value={opencodeProvider}
+                  onChange={(e) => setOpencodeProvider(e.target.value)}
+                  aria-label="OpenCode provider"
+                  className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+                >
+                  {OPENCODE_PROVIDER_OPTIONS.map((provider) => (
+                    <option key={provider.id} value={provider.id}>
+                      {provider.id === "opencode-free"
+                        ? provider.label
+                        : `${provider.label} API key`}
+                    </option>
+                  ))}
+                </select>
+                {isFreeOpenCode && (
+                  <select
+                    value={freeModel}
+                    onChange={(e) => setFreeModel(e.target.value)}
+                    aria-label="Free OpenCode model"
+                    className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+                  >
+                    {OPENCODE_FREE_SHORTLIST.map((id) => (
+                      <option key={id} value={id}>
+                        {OPENCODE_FREE_MODELS.find((m) => m.id === id)?.name ?? id}
+                      </option>
+                    ))}
+                    {!OPENCODE_FREE_SHORTLIST.includes(freeModel) && (
+                      <option value={freeModel}>{freeModel}</option>
+                    )}
+                  </select>
+                )}
+              </div>
+            )}
             {repositoryFullName && issues.length > 1 && (
               <select
                 value={issueId}

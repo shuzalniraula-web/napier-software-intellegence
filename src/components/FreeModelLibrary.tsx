@@ -280,7 +280,7 @@ export function FreeModelLibrary({
         <div className="flex items-baseline gap-2">
           <h3 className="text-[13px] font-semibold">Free with a free API key</h3>
           <span className="text-muted-foreground text-[10px]">
-            60-second signup · then connect it in Buildspace or API Settings
+            60-second signup · connect once in API Settings — Buildspace picks it up automatically
           </span>
         </div>
         <div className={cn(!compact && "sm:grid sm:grid-cols-2 sm:gap-x-6")}>

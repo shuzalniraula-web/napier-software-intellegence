@@ -3,11 +3,13 @@ import { githubError, json, requireGithubToken } from "@/lib/integrations/github
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import {
   AgentConnectionError,
+  credentialFromByokKey,
   currentUserId,
   isConnectableAgent,
   loadAgentCredential,
   resolveFreeModelCredential,
 } from "@/lib/agent-connections.server";
+import { loadUserKey } from "@/lib/byok.server";
 
 /**
  * Proxy to the native Rust agent runner (napier-worker/server on Fly.io).
@@ -143,6 +145,15 @@ export const Route = createFileRoute("/api/issues/agent")({
                   kind: "api_key",
                   value: resolveFreeModelCredential(fields["freeModel"]),
                 };
+              } else if (agent === "opencode" && typeof fields["opencodeProvider"] === "string") {
+                // No Buildspace connect step by design: reuse the key the
+                // user already saved in API Settings for this provider.
+                const byok = await loadUserKey(userId);
+                const fromByok = byok ? credentialFromByokKey(byok.provider, byok.apiKey) : null;
+                const wanted = fields["opencodeProvider"];
+                if (fromByok && fromByok.value.includes(`"provider":"${wanted}"`)) {
+                  forwarded["userCredential"] = fromByok;
+                }
               }
             } catch (error) {
               if (error instanceof AgentConnectionError)
