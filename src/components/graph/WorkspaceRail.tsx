@@ -8,18 +8,25 @@
  */
 
 import { motion } from "motion/react";
-import { Braces, ChartColumn, CircleAlert, Users, Waypoints } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SPRING_TACTILE } from "@/lib/motion";
+import {
+  BuildspaceIcon,
+  CoworkIcon,
+  IssuesIcon,
+  OverviewIcon,
+  ScorecardIcon,
+  type WorkspaceIcon,
+} from "./WorkspaceIcons";
 
 export type RailView = "overview" | "issues" | "cowork" | "buildspace" | "scorecard";
 
-const ITEMS: Array<{ id: RailView; label: string; icon: typeof Waypoints }> = [
-  { id: "overview", label: "Overview", icon: Waypoints },
-  { id: "issues", label: "Issues", icon: CircleAlert },
-  { id: "cowork", label: "Co Work", icon: Users },
-  { id: "buildspace", label: "Buildspace", icon: Braces },
-  { id: "scorecard", label: "Scorecard", icon: ChartColumn },
+const ITEMS: Array<{ id: RailView; label: string; icon: WorkspaceIcon }> = [
+  { id: "overview", label: "Overview", icon: OverviewIcon },
+  { id: "issues", label: "Issues", icon: IssuesIcon },
+  { id: "cowork", label: "Co Work", icon: CoworkIcon },
+  { id: "buildspace", label: "Buildspace", icon: BuildspaceIcon },
+  { id: "scorecard", label: "Scorecard", icon: ScorecardIcon },
 ];
 
 export function WorkspaceRail({
