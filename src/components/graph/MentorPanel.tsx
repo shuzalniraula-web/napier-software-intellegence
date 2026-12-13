@@ -2072,6 +2072,61 @@ function AgentRunnerCard({
             )}
           </div>
         )}
+        {simple && (
+          <div className="space-y-2">
+            <div
+              className="flex flex-wrap justify-center gap-1.5"
+              role="radiogroup"
+              aria-label="Coding agent"
+            >
+              {AGENT_IDS.map((id) => (
+                <motion.button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={agent === id}
+                  data-motion-tactile=""
+                  whileTap={{ scale: 0.96 }}
+                  transition={SPRING_TACTILE}
+                  onClick={() => {
+                    setAgent(id);
+                    // Clicking a provider you use opens its connection
+                    // form straight away — no second hunt for "Connect".
+                    if (!connections?.some((c) => c.agent === id)) setShowConnect(true);
+                  }}
+                  className={cn(
+                    "rounded-full border px-3.5 py-1.5 text-[11px] font-semibold transition-colors",
+                    agent === id
+                      ? "border-primary/60 bg-primary/10 text-foreground"
+                      : "border-border text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {AGENT_LABELS[id]}
+                  {connections?.some((c) => c.agent === id) && (
+                    <span
+                      className="bg-primary glow-ring ml-1.5 inline-block size-1.5 rounded-full"
+                      aria-label="connected"
+                    />
+                  )}
+                </motion.button>
+              ))}
+            </div>
+            {repositoryFullName && issues.length > 1 && (
+              <select
+                value={issueId}
+                onChange={(e) => setIssueId(e.target.value)}
+                aria-label="Issue for the agent to fix"
+                className="border-border bg-surface-2 mx-auto block w-full max-w-md rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+              >
+                {issues.map((issue) => (
+                  <option key={issue.id} value={issue.id}>
+                    {issue.title}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
         {!repositoryFullName ? (
           <p className="text-muted-foreground text-center text-[11px] leading-relaxed">
             Connect a GitHub repository to run an agent against its code. You can connect your
@@ -2079,61 +2134,7 @@ function AgentRunnerCard({
           </p>
         ) : (
           <>
-            {simple ? (
-              <div className="space-y-2">
-                <div
-                  className="flex flex-wrap justify-center gap-1.5"
-                  role="radiogroup"
-                  aria-label="Coding agent"
-                >
-                  {AGENT_IDS.map((id) => (
-                    <motion.button
-                      key={id}
-                      type="button"
-                      role="radio"
-                      aria-checked={agent === id}
-                      data-motion-tactile=""
-                      whileTap={{ scale: 0.96 }}
-                      transition={SPRING_TACTILE}
-                      onClick={() => {
-                        setAgent(id);
-                        // Clicking a provider you use opens its connection
-                        // form straight away — no second hunt for "Connect".
-                        if (!connections?.some((c) => c.agent === id)) setShowConnect(true);
-                      }}
-                      className={cn(
-                        "rounded-full border px-3.5 py-1.5 text-[11px] font-semibold transition-colors",
-                        agent === id
-                          ? "border-primary/60 bg-primary/10 text-foreground"
-                          : "border-border text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {AGENT_LABELS[id]}
-                      {connections?.some((c) => c.agent === id) && (
-                        <span
-                          className="bg-primary glow-ring ml-1.5 inline-block size-1.5 rounded-full"
-                          aria-label="connected"
-                        />
-                      )}
-                    </motion.button>
-                  ))}
-                </div>
-                {issues.length > 1 && (
-                  <select
-                    value={issueId}
-                    onChange={(e) => setIssueId(e.target.value)}
-                    aria-label="Issue for the agent to fix"
-                    className="border-border bg-surface-2 mx-auto block w-full max-w-md rounded-lg border px-2 py-1.5 text-[11px] outline-none"
-                  >
-                    {issues.map((issue) => (
-                      <option key={issue.id} value={issue.id}>
-                        {issue.title}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-            ) : (
+            {!simple && (
               <div className="flex flex-wrap gap-2">
                 <select
                   value={agent}
