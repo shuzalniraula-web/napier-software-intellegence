@@ -1932,10 +1932,7 @@ function AgentRunnerCard({
         {simple ? (
           <div className="space-y-1.5">
             {connectionError && (
-              <p
-                role="alert"
-                className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-2.5 py-1.5 text-[10px] leading-relaxed text-amber-300"
-              >
+              <p role="alert" className="text-[10px] leading-relaxed text-amber-300/80">
                 {connectionError}
               </p>
             )}
@@ -2004,10 +2001,7 @@ function AgentRunnerCard({
               )}
             </div>
             {connectionError && (
-              <p
-                role="alert"
-                className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-2.5 py-1.5 text-[10px] leading-relaxed text-amber-300"
-              >
+              <p role="alert" className="text-[10px] leading-relaxed text-amber-300/80">
                 {connectionError}
               </p>
             )}
