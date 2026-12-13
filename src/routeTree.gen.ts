@@ -52,6 +52,8 @@ import { Route as ApiAiTeamCoworkRouteImport } from './routes/api.ai.team-cowork
 import { Route as ApiAiTestRouteImport } from './routes/api.ai.test'
 import { Route as ApiAnalyticsEventRouteImport } from './routes/api.analytics.event'
 import { Route as ApiArtifactIdRouteImport } from './routes/api.artifact.$id'
+import { Route as ApiClaudeRollbackRouteImport } from './routes/api.claude.rollback'
+import { Route as ApiClaudeSessionRouteImport } from './routes/api.claude.session'
 import { Route as ApiCompanyEvaluationRouteImport } from './routes/api.company.evaluation'
 import { Route as ApiCompanyGraphRouteImport } from './routes/api.company.graph'
 import { Route as ApiCompanyInfrastructureRouteImport } from './routes/api.company.infrastructure'
@@ -360,6 +362,16 @@ const ApiAnalyticsEventRoute = ApiAnalyticsEventRouteImport.update({
 const ApiArtifactIdRoute = ApiArtifactIdRouteImport.update({
   id: '/api/artifact/$id',
   path: '/api/artifact/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiClaudeRollbackRoute = ApiClaudeRollbackRouteImport.update({
+  id: '/api/claude/rollback',
+  path: '/api/claude/rollback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiClaudeSessionRoute = ApiClaudeSessionRouteImport.update({
+  id: '/api/claude/session',
+  path: '/api/claude/session',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCompanyEvaluationRoute = ApiCompanyEvaluationRouteImport.update({
@@ -938,6 +950,8 @@ export interface FileRoutesByFullPath {
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
   '/api/artifact/$id': typeof ApiArtifactIdRoute
+  '/api/claude/rollback': typeof ApiClaudeRollbackRoute
+  '/api/claude/session': typeof ApiClaudeSessionRoute
   '/api/company/evaluation': typeof ApiCompanyEvaluationRoute
   '/api/company/graph': typeof ApiCompanyGraphRoute
   '/api/company/infrastructure': typeof ApiCompanyInfrastructureRoute
@@ -1076,6 +1090,8 @@ export interface FileRoutesByTo {
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
   '/api/artifact/$id': typeof ApiArtifactIdRoute
+  '/api/claude/rollback': typeof ApiClaudeRollbackRoute
+  '/api/claude/session': typeof ApiClaudeSessionRoute
   '/api/company/evaluation': typeof ApiCompanyEvaluationRoute
   '/api/company/graph': typeof ApiCompanyGraphRoute
   '/api/company/infrastructure': typeof ApiCompanyInfrastructureRoute
@@ -1216,6 +1232,8 @@ export interface FileRoutesById {
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
   '/api/artifact/$id': typeof ApiArtifactIdRoute
+  '/api/claude/rollback': typeof ApiClaudeRollbackRoute
+  '/api/claude/session': typeof ApiClaudeSessionRoute
   '/api/company/evaluation': typeof ApiCompanyEvaluationRoute
   '/api/company/graph': typeof ApiCompanyGraphRoute
   '/api/company/infrastructure': typeof ApiCompanyInfrastructureRoute
@@ -1357,6 +1375,8 @@ export interface FileRouteTypes {
     | '/api/ai/test'
     | '/api/analytics/event'
     | '/api/artifact/$id'
+    | '/api/claude/rollback'
+    | '/api/claude/session'
     | '/api/company/evaluation'
     | '/api/company/graph'
     | '/api/company/infrastructure'
@@ -1495,6 +1515,8 @@ export interface FileRouteTypes {
     | '/api/ai/test'
     | '/api/analytics/event'
     | '/api/artifact/$id'
+    | '/api/claude/rollback'
+    | '/api/claude/session'
     | '/api/company/evaluation'
     | '/api/company/graph'
     | '/api/company/infrastructure'
@@ -1634,6 +1656,8 @@ export interface FileRouteTypes {
     | '/api/ai/test'
     | '/api/analytics/event'
     | '/api/artifact/$id'
+    | '/api/claude/rollback'
+    | '/api/claude/session'
     | '/api/company/evaluation'
     | '/api/company/graph'
     | '/api/company/infrastructure'
@@ -1771,6 +1795,8 @@ export interface RootRouteChildren {
   ApiAiTestRoute: typeof ApiAiTestRoute
   ApiAnalyticsEventRoute: typeof ApiAnalyticsEventRoute
   ApiArtifactIdRoute: typeof ApiArtifactIdRoute
+  ApiClaudeRollbackRoute: typeof ApiClaudeRollbackRoute
+  ApiClaudeSessionRoute: typeof ApiClaudeSessionRoute
   ApiCompanyEvaluationRoute: typeof ApiCompanyEvaluationRoute
   ApiCompanyGraphRoute: typeof ApiCompanyGraphRoute
   ApiCompanyInfrastructureRoute: typeof ApiCompanyInfrastructureRoute
@@ -2135,6 +2161,20 @@ declare module '@tanstack/react-router' {
       path: '/api/artifact/$id'
       fullPath: '/api/artifact/$id'
       preLoaderRoute: typeof ApiArtifactIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/claude/rollback': {
+      id: '/api/claude/rollback'
+      path: '/api/claude/rollback'
+      fullPath: '/api/claude/rollback'
+      preLoaderRoute: typeof ApiClaudeRollbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/claude/session': {
+      id: '/api/claude/session'
+      path: '/api/claude/session'
+      fullPath: '/api/claude/session'
+      preLoaderRoute: typeof ApiClaudeSessionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/company/evaluation': {
@@ -3025,6 +3065,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiTestRoute: ApiAiTestRoute,
   ApiAnalyticsEventRoute: ApiAnalyticsEventRoute,
   ApiArtifactIdRoute: ApiArtifactIdRoute,
+  ApiClaudeRollbackRoute: ApiClaudeRollbackRoute,
+  ApiClaudeSessionRoute: ApiClaudeSessionRoute,
   ApiCompanyEvaluationRoute: ApiCompanyEvaluationRoute,
   ApiCompanyGraphRoute: ApiCompanyGraphRoute,
   ApiCompanyInfrastructureRoute: ApiCompanyInfrastructureRoute,

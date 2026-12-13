@@ -21,6 +21,7 @@ import { CoworkAgents } from "./CoworkAgents";
 import { VirtualCodeLab } from "./VirtualCodeLab";
 import { BuildspaceSimple, type AnalyzedFileLike } from "./BuildspaceSimple";
 import { SafeBoundary } from "@/components/SafeBoundary";
+import { NativeWorkspace } from "@/components/claude-connect/NativeWorkspace";
 import { IssueDeepDive } from "@/components/team/IssueDeepDive";
 import { enrichLiveIssueFiles } from "@/lib/issue-depth";
 import {
@@ -1513,6 +1514,7 @@ function AgentRunnerCard({
   onRunningChange,
   agentValue,
   onAgentChange,
+  onOpenNativeClaude,
 }: {
   repositoryFullName: string;
   issues: Array<{ id: string; title: string; file?: string; evidence: string }>;
@@ -1533,6 +1535,8 @@ function AgentRunnerCard({
   /** Controlled agent selection (parent owns it, e.g. simple Buildspace). */
   agentValue?: AgentId | undefined;
   onAgentChange?: (agent: AgentId) => void;
+  /** Opens the native PTY-backed Claude Code workspace (simple mode, Claude pill). */
+  onOpenNativeClaude?: (() => void) | undefined;
 }) {
   const [internalAgent, setInternalAgent] = useState<AgentId>("claude");
   const agent: AgentId = agentValue ?? internalAgent;
@@ -1738,6 +1742,16 @@ function AgentRunnerCard({
   const effectivePrompt =
     prompt.trim() || (selected ? `Fix: ${selected.title}` : "Improve the selected code");
 
+  // A missing-credential 503 must never read as a cryptic server error:
+  // name the agent, open its connect form, and tell the user the next step.
+  const humanizeRunError = (message: string): string => {
+    if (/No credential for/i.test(message)) {
+      setShowConnect(true);
+      return `${message} — you are running ${AGENT_LABELS[agent]}. Connect it above (or pick another agent), then run again.`;
+    }
+    return message;
+  };
+
   const run = async () => {
     if (!repositoryFullName || running) return;
     setRunningBoth(true);
@@ -1818,7 +1832,7 @@ function AgentRunnerCard({
         } catch (cause) {
           setRunningBoth(false);
           setStatusText(null);
-          setError(cause instanceof Error ? cause.message : "Agent run failed.");
+          setError(humanizeRunError(cause instanceof Error ? cause.message : "Agent run failed."));
         }
       };
       pollRef.current = window.setTimeout(() => {
@@ -1827,7 +1841,9 @@ function AgentRunnerCard({
     } catch (cause) {
       setRunningBoth(false);
       setStatusText(null);
-      setError(cause instanceof Error ? cause.message : "Agent run failed to start.");
+      setError(
+        humanizeRunError(cause instanceof Error ? cause.message : "Agent run failed to start."),
+      );
     }
   };
 
@@ -1886,6 +1902,15 @@ function AgentRunnerCard({
               >
                 Connect
               </button>
+              {agent === "claude" && onOpenNativeClaude && (
+                <button
+                  type="button"
+                  onClick={onOpenNativeClaude}
+                  className="text-primary shrink-0 font-semibold hover:underline"
+                >
+                  Native workspace
+                </button>
+              )}
             </div>
             {connectionMessage && (
               <p
@@ -1943,6 +1968,15 @@ function AgentRunnerCard({
                 >
                   {testingConnection ? "Testing…" : "Test connection"}
                 </button>
+                {agent === "claude" && onOpenNativeClaude && (
+                  <button
+                    type="button"
+                    onClick={onOpenNativeClaude}
+                    className="border-primary/40 text-primary hover:bg-primary/10 rounded-lg border px-2.5 py-1 text-[10px] font-semibold"
+                  >
+                    Native workspace
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => void disconnectAgent()}
@@ -2531,6 +2565,7 @@ function MentorPanelInner({
   // for the optional "Recent runs" disclosure.
   const [buildspaceHistory, setBuildspaceHistory] = useState<AgentRunHistoryEntry[]>([]);
   const [buildspaceAgent, setBuildspaceAgent] = useState<AgentId>("claude");
+  const [showNativeClaude, setShowNativeClaude] = useState(false);
 
   useEffect(() => {
     if (visibleTab !== "brief" || !repositorySnapshot) return;
@@ -3155,68 +3190,76 @@ function MentorPanelInner({
           (canCode ? (
             <>
               {expanded ? (
-                <BuildspaceSimple
-                  repositoryFullName={deepRepository}
-                  branch={repositorySnapshot?.repository?.default_branch ?? null}
-                  files={(repositorySnapshot?.analysis?.files ?? []) as AnalyzedFileLike[]}
-                  edges={(
-                    (repositorySnapshot?.dependency_graph?.edges ?? []) as Array<
-                      Record<string, unknown>
-                    >
-                  )
-                    .map((e) => ({ from: String(e["from"] ?? ""), to: String(e["to"] ?? "") }))
-                    .filter((e) => e.from && e.to)}
-                  issues={panelIssues.map((issue) => ({
-                    id: issue.id,
-                    title: issue.title,
-                    ...(issue.likelyFiles?.[0] ? { file: issue.likelyFiles[0] } : {}),
-                    evidence: issue.evidence,
-                  }))}
-                  blastSummary={`${node.blast.level} blast · ${node.blast.services} service(s) · ${node.blast.files} file(s) · ${node.blast.teams} team(s)`}
-                  blastLines={
-                    classifyState.status === "done"
-                      ? classifyState.data.blastRisk.slice(0, 5).map((b) => {
-                          const blast = b.blast;
-                          const origin = blast?.originFile ?? b.file ?? b.title;
-                          const detail = blast
-                            ? `${blast.originFile} (${blast.originSymbol}) → ${blast.totalImpactedFiles} file(s) at risk`
-                            : `${origin} — ${b.evidence}`;
-                          return detail;
-                        })
-                      : []
-                  }
-                  initialPath={node.detail?.path ?? panelIssues[0]?.likelyFiles?.[0] ?? null}
-                  history={buildspaceHistory}
-                  {...(onJumpToPath ? { onJumpToPath } : {})}
-                  agentPanel={
-                    <AgentRunnerCard
-                      embedded
-                      simple
-                      agentValue={buildspaceAgent}
-                      onAgentChange={setBuildspaceAgent}
-                      onRunComplete={(entry) =>
-                        setBuildspaceHistory((prev) => [entry, ...prev].slice(0, 20))
-                      }
-                      repositoryFullName={deepRepository}
-                      issues={panelIssues.map((issue) => ({
-                        id: issue.id,
-                        title: issue.title,
-                        ...(issue.likelyFiles?.[0] ? { file: issue.likelyFiles[0] } : {}),
-                        evidence: issue.evidence,
-                      }))}
-                      blastSummary={`${node.blast.level} blast · ${node.blast.services} service(s) · ${node.blast.files} file(s) · ${node.blast.teams} team(s)`}
-                      onCandidate={setAgentCandidate}
-                    />
-                  }
-                  virtualLab={
-                    <VirtualCodeLab
-                      node={node}
-                      {...(repositorySnapshot ? { snapshot: repositorySnapshot } : {})}
-                      {...(teamSnapshots?.length ? { teamSnapshots } : {})}
-                      {...(teamBrief ? { teamBrief } : {})}
-                    />
-                  }
-                />
+                showNativeClaude ? (
+                  <NativeWorkspace
+                    repositoryFullName={deepRepository}
+                    onClose={() => setShowNativeClaude(false)}
+                  />
+                ) : (
+                  <BuildspaceSimple
+                    repositoryFullName={deepRepository}
+                    branch={repositorySnapshot?.repository?.default_branch ?? null}
+                    files={(repositorySnapshot?.analysis?.files ?? []) as AnalyzedFileLike[]}
+                    edges={(
+                      (repositorySnapshot?.dependency_graph?.edges ?? []) as Array<
+                        Record<string, unknown>
+                      >
+                    )
+                      .map((e) => ({ from: String(e["from"] ?? ""), to: String(e["to"] ?? "") }))
+                      .filter((e) => e.from && e.to)}
+                    issues={panelIssues.map((issue) => ({
+                      id: issue.id,
+                      title: issue.title,
+                      ...(issue.likelyFiles?.[0] ? { file: issue.likelyFiles[0] } : {}),
+                      evidence: issue.evidence,
+                    }))}
+                    blastSummary={`${node.blast.level} blast · ${node.blast.services} service(s) · ${node.blast.files} file(s) · ${node.blast.teams} team(s)`}
+                    blastLines={
+                      classifyState.status === "done"
+                        ? classifyState.data.blastRisk.slice(0, 5).map((b) => {
+                            const blast = b.blast;
+                            const origin = blast?.originFile ?? b.file ?? b.title;
+                            const detail = blast
+                              ? `${blast.originFile} (${blast.originSymbol}) → ${blast.totalImpactedFiles} file(s) at risk`
+                              : `${origin} — ${b.evidence}`;
+                            return detail;
+                          })
+                        : []
+                    }
+                    initialPath={node.detail?.path ?? panelIssues[0]?.likelyFiles?.[0] ?? null}
+                    history={buildspaceHistory}
+                    {...(onJumpToPath ? { onJumpToPath } : {})}
+                    agentPanel={
+                      <AgentRunnerCard
+                        embedded
+                        simple
+                        agentValue={buildspaceAgent}
+                        onAgentChange={setBuildspaceAgent}
+                        onOpenNativeClaude={() => setShowNativeClaude(true)}
+                        onRunComplete={(entry) =>
+                          setBuildspaceHistory((prev) => [entry, ...prev].slice(0, 20))
+                        }
+                        repositoryFullName={deepRepository}
+                        issues={panelIssues.map((issue) => ({
+                          id: issue.id,
+                          title: issue.title,
+                          ...(issue.likelyFiles?.[0] ? { file: issue.likelyFiles[0] } : {}),
+                          evidence: issue.evidence,
+                        }))}
+                        blastSummary={`${node.blast.level} blast · ${node.blast.services} service(s) · ${node.blast.files} file(s) · ${node.blast.teams} team(s)`}
+                        onCandidate={setAgentCandidate}
+                      />
+                    }
+                    virtualLab={
+                      <VirtualCodeLab
+                        node={node}
+                        {...(repositorySnapshot ? { snapshot: repositorySnapshot } : {})}
+                        {...(teamSnapshots?.length ? { teamSnapshots } : {})}
+                        {...(teamBrief ? { teamBrief } : {})}
+                      />
+                    }
+                  />
+                )
               ) : (
                 <>
                   <AgentRunnerCard

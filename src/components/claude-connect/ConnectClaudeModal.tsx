@@ -1,0 +1,165 @@
+import { useState } from "react";
+import { createPortal } from "react-dom";
+import { motion } from "motion/react";
+import { Bot, ExternalLink, Loader2, X } from "lucide-react";
+import { bouncyOverlay } from "@/lib/motion";
+import { cn } from "@/lib/utils";
+
+/**
+ * One-click "Connect Claude Code" modal.
+ *
+ * The official Claude CLI runs unmodified in the user's Fly workspace and
+ * prints its OAuth authorize URL into the PTY. The bridge detects that URL
+ * and this modal shows it as a clean "Sign in with Claude" link; the code
+ * the user pastes back is piped straight into the CLI's stdin. Napier never
+ * asks for a Claude password, API key, or OAuth token — the login lives
+ * entirely inside the user's persistent ~/.claude on the sandbox.
+ */
+export function ConnectClaudeModal({
+  open,
+  authUrl,
+  submitting,
+  onSubmitCode,
+  onClose,
+  onRetry,
+}: {
+  open: boolean;
+  authUrl: string | null;
+  submitting: boolean;
+  onSubmitCode: (code: string) => void;
+  onClose: () => void;
+  onRetry: () => void;
+}) {
+  const [code, setCode] = useState("");
+
+  if (!open || typeof document === "undefined") return null;
+
+  const submit = () => {
+    const trimmed = code.trim();
+    if (!trimmed || submitting) return;
+    onSubmitCode(trimmed);
+    setCode("");
+  };
+
+  return createPortal(
+    <motion.div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Connect Claude Code"
+      variants={bouncyOverlay}
+      initial="hidden"
+      animate="visible"
+      exit="exit"
+    >
+      <motion.div
+        onClick={(event) => event.stopPropagation()}
+        className="border-border bg-surface w-full max-w-md space-y-4 rounded-2xl border p-6"
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+      >
+        <div className="flex items-start gap-3">
+          <span className="bg-primary/15 grid size-9 shrink-0 place-items-center rounded-xl border border-primary/30">
+            <Bot className="text-primary size-4.5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[16px] font-semibold tracking-tight">Connect Claude Code</h2>
+            <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">
+              Sign in once with your Claude subscription. You stay logged in across sessions —
+              Napier never sees your password or tokens.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="text-muted-foreground hover:text-foreground shrink-0"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        <ol className="space-y-2 text-[12px] leading-relaxed">
+          <li className="flex gap-2.5">
+            <span className="border-primary/40 text-primary grid size-5 shrink-0 place-items-center rounded-full border font-mono text-[10px]">
+              1
+            </span>
+            <span className="text-muted-foreground">
+              Open Claude&apos;s sign-in page and approve access for Claude Code.
+            </span>
+          </li>
+          <li className="flex gap-2.5">
+            <span className="border-primary/40 text-primary grid size-5 shrink-0 place-items-center rounded-full border font-mono text-[10px]">
+              2
+            </span>
+            <span className="text-muted-foreground">
+              Claude shows a code — paste it below and press Connect. It goes straight into your
+              Claude session.
+            </span>
+          </li>
+        </ol>
+
+        {authUrl ? (
+          <a
+            href={authUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="bg-primary text-primary-foreground flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold"
+          >
+            Sign in with Claude <ExternalLink className="size-3.5" />
+          </a>
+        ) : (
+          <button
+            type="button"
+            disabled
+            className="bg-surface-2 text-muted-foreground flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold"
+          >
+            <Loader2 className="size-4 animate-spin" /> Waiting for Claude&apos;s sign-in link…
+          </button>
+        )}
+
+        <div className="space-y-2">
+          <label
+            className="text-muted-foreground block text-[11px] font-medium"
+            htmlFor="claude-auth-code"
+          >
+            Authentication code
+          </label>
+          <input
+            id="claude-auth-code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") submit();
+            }}
+            placeholder="Paste the code from Claude"
+            autoComplete="off"
+            spellCheck={false}
+            className="border-border bg-surface-2 focus:border-primary/50 w-full rounded-xl border px-3 py-2.5 font-mono text-[13px] outline-none"
+          />
+          <button
+            type="button"
+            onClick={submit}
+            disabled={!code.trim() || submitting}
+            className={cn(
+              "bg-primary text-primary-foreground flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold disabled:opacity-50",
+            )}
+          >
+            {submitting && <Loader2 className="size-4 animate-spin" />}
+            Connect Claude Code
+          </button>
+        </div>
+
+        <p className="text-muted-foreground text-center text-[10px] leading-relaxed">
+          The official Claude Code CLI runs unmodified in your isolated Napier workspace.{" "}
+          <button type="button" onClick={onRetry} className="text-primary hover:underline">
+            Restart sign-in
+          </button>{" "}
+          if the link doesn&apos;t arrive.
+        </p>
+      </motion.div>
+    </motion.div>,
+    document.body,
+  );
+}
