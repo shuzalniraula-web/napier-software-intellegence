@@ -1566,7 +1566,19 @@ function AgentRunnerCard({
   const [opencodeProvider, setOpencodeProvider] = useState("anthropic");
   const [credentialInput, setCredentialInput] = useState("");
   const [connectionBusy, setConnectionBusy] = useState(false);
-  const [connectionMessage, setConnectionMessage] = useState<string | null>(null);
+  const [connectionMessage, setConnectionMessage] = useState<{
+    tone: "ok" | "error";
+    text: string;
+  } | null>(null);
+  const [testingConnection, setTestingConnection] = useState(false);
+  const connectionBannerRef = useRef<HTMLParagraphElement | null>(null);
+
+  // Errors must be impossible to miss: bring the banner into view on change.
+  useEffect(() => {
+    if (connectionMessage?.tone === "error") {
+      connectionBannerRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [connectionMessage]);
 
   const refreshConnections = async () => {
     try {
@@ -1634,12 +1646,16 @@ function AgentRunnerCard({
       } | null;
       if (!res.ok) throw new Error(data?.error ?? `Connect failed (HTTP ${res.status}).`);
       setCredentialInput("");
-      setConnectionMessage(
-        `${AGENT_LABELS[agent]} connected (${credentialKind === "subscription" ? "subscription" : "API key"} · ends ••${data?.last4 ?? "····"}). It is stored encrypted and sent only to run your Buildspace jobs.`,
-      );
+      setConnectionMessage({
+        tone: "ok",
+        text: `${AGENT_LABELS[agent]} connected (${credentialKind === "subscription" ? "subscription" : "API key"} · ends ••${data?.last4 ?? "····"}). It is stored encrypted and sent only to run your Buildspace jobs.`,
+      });
       await refreshConnections();
     } catch (cause) {
-      setConnectionMessage(cause instanceof Error ? cause.message : "Connect failed.");
+      setConnectionMessage({
+        tone: "error",
+        text: cause instanceof Error ? cause.message : "Connect failed.",
+      });
     } finally {
       setConnectionBusy(false);
     }
@@ -1657,14 +1673,54 @@ function AgentRunnerCard({
       });
       const data = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) throw new Error(data?.error ?? `Disconnect failed (HTTP ${res.status}).`);
-      setConnectionMessage(
-        `${AGENT_LABELS[agent]} disconnected. Its stored credential was deleted.`,
-      );
+      setConnectionMessage({
+        tone: "ok",
+        text: `${AGENT_LABELS[agent]} disconnected. Its stored credential was deleted.`,
+      });
       await refreshConnections();
     } catch (cause) {
-      setConnectionMessage(cause instanceof Error ? cause.message : "Disconnect failed.");
+      setConnectionMessage({
+        tone: "error",
+        text: cause instanceof Error ? cause.message : "Disconnect failed.",
+      });
     } finally {
       setConnectionBusy(false);
+    }
+  };
+
+  const testConnection = async () => {
+    if (testingConnection) return;
+    setTestingConnection(true);
+    setConnectionMessage(null);
+    try {
+      const res = await fetch("/api/issues/agent-connection", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ agent, action: "test" }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        supported?: boolean;
+        ok?: boolean;
+        detail?: string;
+        error?: string;
+      } | null;
+      if (!res.ok && data?.error) throw new Error(data.error);
+      if (!res.ok) throw new Error(`Test failed (HTTP ${res.status}).`);
+      setConnectionMessage({
+        tone: data?.ok ? "ok" : "error",
+        text:
+          data?.detail ??
+          (data?.supported === false
+            ? "This credential type is verified when you run the agent."
+            : "Test completed."),
+      });
+    } catch (cause) {
+      setConnectionMessage({
+        tone: "error",
+        text: cause instanceof Error ? cause.message : "Connection test failed.",
+      });
+    } finally {
+      setTestingConnection(false);
     }
   };
 
@@ -1793,394 +1849,438 @@ function AgentRunnerCard({
           four gates pass; the agent gets no shortcut.
         </p>
       )}
-      {!repositoryFullName ? (
-        <p className="text-muted-foreground text-[11px]">
-          Connect a GitHub repository to run an agent against its code.
-        </p>
-      ) : (
-        <>
-          {simple && (
-            <div className="space-y-1.5 pt-4 text-center">
-              <p className="text-muted-foreground font-mono text-[9px] tracking-[0.22em] uppercase">
-                Buildspace
+      <>
+        {simple && repositoryFullName && (
+          <div className="space-y-1.5 pt-4 text-center">
+            <p className="text-muted-foreground font-mono text-[9px] tracking-[0.22em] uppercase">
+              Buildspace
+            </p>
+            <h3 className="text-[24px] leading-tight font-semibold tracking-tight">
+              What should we build?
+            </h3>
+            {selected && (
+              <p className="text-muted-foreground mx-auto max-w-md truncate text-[11px]">
+                For: {selected.title}
               </p>
-              <h3 className="text-[24px] leading-tight font-semibold tracking-tight">
-                What should we build?
-              </h3>
-              {selected && (
-                <p className="text-muted-foreground mx-auto max-w-md truncate text-[11px]">
-                  For: {selected.title}
-                </p>
+            )}
+          </div>
+        )}
+        {simple && !selectedConnection && !showConnect ? (
+          <div className="space-y-1.5">
+            {connectionError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-2.5 py-1.5 text-[10px] leading-relaxed text-amber-300"
+              >
+                {connectionError}
+              </p>
+            )}
+            <div className="flex items-center justify-center gap-2 text-[11px]">
+              <p className="text-muted-foreground">
+                Optional — connect your {AGENT_LABELS[agent]} to code on your own plan.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowConnect(true)}
+                className="text-primary shrink-0 font-semibold hover:underline"
+              >
+                Connect
+              </button>
+            </div>
+            {connectionMessage && (
+              <p
+                ref={connectionBannerRef}
+                role={connectionMessage.tone === "error" ? "alert" : "status"}
+                className={cn(
+                  "rounded-lg border px-2.5 py-1.5 text-center text-[11px] leading-relaxed",
+                  connectionMessage.tone === "error"
+                    ? "border-rose-400/40 bg-rose-400/10 text-rose-200"
+                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200",
+                )}
+              >
+                {connectionMessage.text}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="border-border bg-background/40 space-y-2 rounded-lg border px-3 py-2.5">
+            <div className="flex items-center gap-2">
+              <p className="flex-1 text-[11px] font-semibold">
+                Your {AGENT_LABELS[agent]} connection
+              </p>
+              {simple && (
+                <button
+                  type="button"
+                  onClick={() => setShowConnect(false)}
+                  className="text-muted-foreground hover:text-foreground text-[10px] font-medium"
+                >
+                  Less
+                </button>
               )}
             </div>
-          )}
-          {simple && !selectedConnection && !showConnect ? (
-            <div className="space-y-1.5">
-              {connectionError && (
-                <p
-                  role="alert"
-                  className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-2.5 py-1.5 text-[10px] leading-relaxed text-amber-300"
-                >
-                  {connectionError}
-                </p>
-              )}
-              <div className="flex items-center justify-center gap-2 text-[11px]">
-                <p className="text-muted-foreground">
-                  Optional — connect your {AGENT_LABELS[agent]} to code on your own plan.
+            {connectionError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-2.5 py-1.5 text-[10px] leading-relaxed text-amber-300"
+              >
+                {connectionError}
+              </p>
+            )}
+            {selectedConnection ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-primary flex-1 text-[11px]">
+                  Connected ·{" "}
+                  {selectedConnection.credentialKind === "subscription"
+                    ? "subscription"
+                    : "API key"}{" "}
+                  · ends ••{selectedConnection.last4}
                 </p>
                 <button
                   type="button"
-                  onClick={() => setShowConnect(true)}
-                  className="text-primary shrink-0 font-semibold hover:underline"
+                  onClick={() => void testConnection()}
+                  disabled={connectionBusy || testingConnection}
+                  className="border-border hover:border-primary/40 rounded-lg border px-2.5 py-1 text-[10px] font-medium disabled:opacity-60"
                 >
-                  Connect
+                  {testingConnection ? "Testing…" : "Test connection"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void disconnectAgent()}
+                  disabled={connectionBusy}
+                  className="border-border hover:border-primary/40 rounded-lg border px-2.5 py-1 text-[10px] font-medium disabled:opacity-60"
+                >
+                  Disconnect
                 </button>
               </div>
-              {connectionMessage && (
-                <p
-                  role="status"
-                  className="text-muted-foreground text-center text-[10px] leading-relaxed"
+            ) : (
+              <>
+                <p className="text-muted-foreground text-[10px] leading-relaxed">
+                  Not connected — runs will use Napier&apos;s operator key for this agent if one is
+                  configured, otherwise they fail closed. Connect yours to code on your own plan:
+                </p>
+                {connectHelp && (
+                  <>
+                    {agent !== "cursor" &&
+                      agent !== "opencode" &&
+                      agent !== "gemini" &&
+                      agent !== "qwen" && (
+                        <div className="flex gap-2" role="radiogroup" aria-label="Credential type">
+                          {(["subscription", "api_key"] as const).map((kind) => (
+                            <button
+                              key={kind}
+                              type="button"
+                              role="radio"
+                              aria-checked={credentialKind === kind}
+                              onClick={() => setCredentialKind(kind)}
+                              className={cn(
+                                "rounded-lg border px-2.5 py-1 text-[10px] font-semibold",
+                                credentialKind === kind
+                                  ? "border-primary/60 bg-primary/10 text-foreground"
+                                  : "border-border text-muted-foreground hover:text-foreground",
+                              )}
+                            >
+                              {kind === "subscription" ? "My subscription" : "API key"}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    <p className="text-muted-foreground text-[10px] leading-relaxed">
+                      {connectHelp.steps}{" "}
+                      <a
+                        href={connectHelp.link}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-primary hover:underline"
+                      >
+                        {connectHelp.linkLabel}
+                      </a>
+                    </p>
+                    {agent === "opencode" && (
+                      <select
+                        value={opencodeProvider}
+                        onChange={(e) => setOpencodeProvider(e.target.value)}
+                        aria-label="OpenCode provider"
+                        className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+                      >
+                        {OPENCODE_PROVIDER_OPTIONS.map((provider) => (
+                          <option key={provider.id} value={provider.id}>
+                            {provider.label} API key
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {agent === "codex" && credentialKind === "subscription" ? (
+                      <textarea
+                        value={credentialInput}
+                        onChange={(e) => setCredentialInput(e.target.value)}
+                        rows={3}
+                        spellCheck={false}
+                        autoComplete="off"
+                        placeholder={connectHelp.placeholder}
+                        aria-label={`${AGENT_LABELS[agent]} subscription credential`}
+                        className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
+                      />
+                    ) : (
+                      <input
+                        value={credentialInput}
+                        onChange={(e) => setCredentialInput(e.target.value)}
+                        type="password"
+                        spellCheck={false}
+                        autoComplete="off"
+                        placeholder={connectHelp.placeholder}
+                        aria-label={`${AGENT_LABELS[agent]} credential`}
+                        className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void connectAgent()}
+                      disabled={connectionBusy || !credentialInput.trim()}
+                      className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60"
+                    >
+                      {connectionBusy && <Loader2 className="size-3.5 animate-spin" />}
+                      Connect {AGENT_LABELS[agent]}
+                    </button>
+                    <p className="text-muted-foreground text-[9px] leading-relaxed">
+                      Stored encrypted on Napier&apos;s server, shown back only as its last 4
+                      characters, and sent only to Napier&apos;s sandbox to run your jobs. You can
+                      disconnect (deletes it) any time.
+                    </p>
+                  </>
+                )}
+              </>
+            )}
+            {selectedConnection && (
+              <p className="text-muted-foreground text-[9px]">
+                Runs below will use your connected {AGENT_LABELS[agent]}{" "}
+                {selectedConnection.credentialKind === "subscription" ? "subscription" : "API key"}.
+              </p>
+            )}
+            {connectionMessage && (
+              <p
+                ref={connectionBannerRef}
+                role={connectionMessage.tone === "error" ? "alert" : "status"}
+                className={cn(
+                  "rounded-lg border px-2.5 py-1.5 text-[11px] leading-relaxed",
+                  connectionMessage.tone === "error"
+                    ? "border-rose-400/40 bg-rose-400/10 text-rose-200"
+                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200",
+                )}
+              >
+                {connectionMessage.text}
+              </p>
+            )}
+          </div>
+        )}
+        {!repositoryFullName ? (
+          <p className="text-muted-foreground text-center text-[11px] leading-relaxed">
+            Connect a GitHub repository to run an agent against its code. You can connect your
+            provider above first.
+          </p>
+        ) : (
+          <>
+            {simple ? (
+              <div className="space-y-2">
+                <div
+                  className="flex flex-wrap justify-center gap-1.5"
+                  role="radiogroup"
+                  aria-label="Coding agent"
                 >
-                  {connectionMessage}
-                </p>
-              )}
-            </div>
-          ) : (
-            <div className="border-border bg-background/40 space-y-2 rounded-lg border px-3 py-2.5">
-              <div className="flex items-center gap-2">
-                <p className="flex-1 text-[11px] font-semibold">
-                  Your {AGENT_LABELS[agent]} connection
-                </p>
-                {simple && (
-                  <button
-                    type="button"
-                    onClick={() => setShowConnect(false)}
-                    className="text-muted-foreground hover:text-foreground text-[10px] font-medium"
+                  {AGENT_IDS.map((id) => (
+                    <motion.button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={agent === id}
+                      data-motion-tactile=""
+                      whileTap={{ scale: 0.96 }}
+                      transition={SPRING_TACTILE}
+                      onClick={() => {
+                        setAgent(id);
+                        // Clicking a provider you use opens its connection
+                        // form straight away — no second hunt for "Connect".
+                        if (!connections?.some((c) => c.agent === id)) setShowConnect(true);
+                      }}
+                      className={cn(
+                        "rounded-full border px-3.5 py-1.5 text-[11px] font-semibold transition-colors",
+                        agent === id
+                          ? "border-primary/60 bg-primary/10 text-foreground"
+                          : "border-border text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {AGENT_LABELS[id]}
+                      {connections?.some((c) => c.agent === id) && (
+                        <span
+                          className="bg-primary glow-ring ml-1.5 inline-block size-1.5 rounded-full"
+                          aria-label="connected"
+                        />
+                      )}
+                    </motion.button>
+                  ))}
+                </div>
+                {issues.length > 1 && (
+                  <select
+                    value={issueId}
+                    onChange={(e) => setIssueId(e.target.value)}
+                    aria-label="Issue for the agent to fix"
+                    className="border-border bg-surface-2 mx-auto block w-full max-w-md rounded-lg border px-2 py-1.5 text-[11px] outline-none"
                   >
-                    Less
-                  </button>
+                    {issues.map((issue) => (
+                      <option key={issue.id} value={issue.id}>
+                        {issue.title}
+                      </option>
+                    ))}
+                  </select>
                 )}
               </div>
-              {connectionError && (
-                <p
-                  role="alert"
-                  className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-2.5 py-1.5 text-[10px] leading-relaxed text-amber-300"
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                <select
+                  value={agent}
+                  onChange={(e) => setAgent(e.target.value as AgentId)}
+                  aria-label="Coding agent"
+                  className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
                 >
-                  {connectionError}
-                </p>
-              )}
-              {selectedConnection ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-primary flex-1 text-[11px]">
-                    Connected ·{" "}
-                    {selectedConnection.credentialKind === "subscription"
-                      ? "subscription"
-                      : "API key"}{" "}
-                    · ends ••{selectedConnection.last4}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => void disconnectAgent()}
-                    disabled={connectionBusy}
-                    className="border-border hover:border-primary/40 rounded-lg border px-2.5 py-1 text-[10px] font-medium disabled:opacity-60"
+                  {AGENT_IDS.map((id) => (
+                    <option key={id} value={id}>
+                      {AGENT_LABELS[id]}
+                    </option>
+                  ))}
+                </select>
+                {issues.length > 0 && (
+                  <select
+                    value={issueId}
+                    onChange={(e) => setIssueId(e.target.value)}
+                    aria-label="Issue for the agent to fix"
+                    className="border-border bg-surface-2 min-w-0 flex-1 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
                   >
-                    Disconnect
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <p className="text-muted-foreground text-[10px] leading-relaxed">
-                    Not connected — runs will use Napier&apos;s operator key for this agent if one
-                    is configured, otherwise they fail closed. Connect yours to code on your own
-                    plan:
-                  </p>
-                  {connectHelp && (
-                    <>
-                      {agent !== "cursor" &&
-                        agent !== "opencode" &&
-                        agent !== "gemini" &&
-                        agent !== "qwen" && (
-                          <div
-                            className="flex gap-2"
-                            role="radiogroup"
-                            aria-label="Credential type"
-                          >
-                            {(["subscription", "api_key"] as const).map((kind) => (
-                              <button
-                                key={kind}
-                                type="button"
-                                role="radio"
-                                aria-checked={credentialKind === kind}
-                                onClick={() => setCredentialKind(kind)}
-                                className={cn(
-                                  "rounded-lg border px-2.5 py-1 text-[10px] font-semibold",
-                                  credentialKind === kind
-                                    ? "border-primary/60 bg-primary/10 text-foreground"
-                                    : "border-border text-muted-foreground hover:text-foreground",
-                                )}
-                              >
-                                {kind === "subscription" ? "My subscription" : "API key"}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      <p className="text-muted-foreground text-[10px] leading-relaxed">
-                        {connectHelp.steps}{" "}
-                        <a
-                          href={connectHelp.link}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-primary hover:underline"
-                        >
-                          {connectHelp.linkLabel}
-                        </a>
-                      </p>
-                      {agent === "opencode" && (
-                        <select
-                          value={opencodeProvider}
-                          onChange={(e) => setOpencodeProvider(e.target.value)}
-                          aria-label="OpenCode provider"
-                          className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
-                        >
-                          {OPENCODE_PROVIDER_OPTIONS.map((provider) => (
-                            <option key={provider.id} value={provider.id}>
-                              {provider.label} API key
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                      {agent === "codex" && credentialKind === "subscription" ? (
-                        <textarea
-                          value={credentialInput}
-                          onChange={(e) => setCredentialInput(e.target.value)}
-                          rows={3}
-                          spellCheck={false}
-                          autoComplete="off"
-                          placeholder={connectHelp.placeholder}
-                          aria-label={`${AGENT_LABELS[agent]} subscription credential`}
-                          className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
-                        />
-                      ) : (
-                        <input
-                          value={credentialInput}
-                          onChange={(e) => setCredentialInput(e.target.value)}
-                          type="password"
-                          spellCheck={false}
-                          autoComplete="off"
-                          placeholder={connectHelp.placeholder}
-                          aria-label={`${AGENT_LABELS[agent]} credential`}
-                          className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
-                        />
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => void connectAgent()}
-                        disabled={connectionBusy || !credentialInput.trim()}
-                        className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60"
-                      >
-                        {connectionBusy && <Loader2 className="size-3.5 animate-spin" />}
-                        Connect {AGENT_LABELS[agent]}
-                      </button>
-                      <p className="text-muted-foreground text-[9px] leading-relaxed">
-                        Stored encrypted on Napier&apos;s server, shown back only as its last 4
-                        characters, and sent only to Napier&apos;s sandbox to run your jobs. You can
-                        disconnect (deletes it) any time.
-                      </p>
-                    </>
-                  )}
-                </>
-              )}
-              {selectedConnection && (
-                <p className="text-muted-foreground text-[9px]">
-                  Runs below will use your connected {AGENT_LABELS[agent]}{" "}
-                  {selectedConnection.credentialKind === "subscription"
-                    ? "subscription"
-                    : "API key"}
-                  .
-                </p>
-              )}
-              {connectionMessage && (
-                <p role="status" className="text-muted-foreground text-[10px] leading-relaxed">
-                  {connectionMessage}
-                </p>
-              )}
-            </div>
-          )}
-          {simple ? (
-            <div className="space-y-2">
-              <div
-                className="flex flex-wrap justify-center gap-1.5"
-                role="radiogroup"
-                aria-label="Coding agent"
-              >
-                {AGENT_IDS.map((id) => (
-                  <motion.button
-                    key={id}
-                    type="button"
-                    role="radio"
-                    aria-checked={agent === id}
-                    data-motion-tactile=""
-                    whileTap={{ scale: 0.96 }}
-                    transition={SPRING_TACTILE}
-                    onClick={() => setAgent(id)}
-                    className={cn(
-                      "rounded-full border px-3.5 py-1.5 text-[11px] font-semibold transition-colors",
-                      agent === id
-                        ? "border-primary/60 bg-primary/10 text-foreground"
-                        : "border-border text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {AGENT_LABELS[id]}
-                  </motion.button>
-                ))}
+                    {issues.map((issue) => (
+                      <option key={issue.id} value={issue.id}>
+                        {issue.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
-              {issues.length > 1 && (
-                <select
-                  value={issueId}
-                  onChange={(e) => setIssueId(e.target.value)}
-                  aria-label="Issue for the agent to fix"
-                  className="border-border bg-surface-2 mx-auto block w-full max-w-md rounded-lg border px-2 py-1.5 text-[11px] outline-none"
-                >
-                  {issues.map((issue) => (
-                    <option key={issue.id} value={issue.id}>
-                      {issue.title}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              <select
-                value={agent}
-                onChange={(e) => setAgent(e.target.value as AgentId)}
-                aria-label="Coding agent"
-                className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
-              >
-                {AGENT_IDS.map((id) => (
-                  <option key={id} value={id}>
-                    {AGENT_LABELS[id]}
-                  </option>
-                ))}
-              </select>
-              {issues.length > 0 && (
-                <select
-                  value={issueId}
-                  onChange={(e) => setIssueId(e.target.value)}
-                  aria-label="Issue for the agent to fix"
-                  className="border-border bg-surface-2 min-w-0 flex-1 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
-                >
-                  {issues.map((issue) => (
-                    <option key={issue.id} value={issue.id}>
-                      {issue.title}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-          )}
-          <textarea
-            ref={promptRef}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            rows={simple ? 4 : 2}
-            placeholder={selected ? `Fix: ${selected.title}` : "What should the agent do?"}
-            aria-label="Agent instructions"
-            className={
-              simple
-                ? "border-border bg-surface-2 focus:border-primary/50 w-full rounded-2xl border px-4 py-3 text-[13px] leading-relaxed outline-none"
-                : "border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 text-[11px] outline-none"
-            }
-          />
-          <motion.button
-            type="button"
-            data-motion-tactile=""
-            whileTap={{ scale: 0.97 }}
-            transition={SPRING_TACTILE}
-            onClick={() => void run()}
-            disabled={running}
-            className={
-              simple
-                ? "bg-primary text-primary-foreground inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-[12px] font-semibold disabled:opacity-60"
-                : "bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60"
-            }
-          >
-            {running ? <Loader2 className="size-3.5 animate-spin" /> : <Bot className="size-3.5" />}
-            {running ? "Agent running…" : `Run ${AGENT_LABELS[agent]}`}
-          </motion.button>
-          {statusText && (
-            <p role="status" className="text-muted-foreground text-[11px]">
-              {statusText}
-            </p>
-          )}
-          {error && (
-            <div
-              role="alert"
-              className="border-rose-400/30 bg-rose-400/5 rounded-lg border px-3 py-2 text-[11px] leading-relaxed text-rose-300"
+            )}
+            <textarea
+              ref={promptRef}
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              rows={simple ? 4 : 2}
+              placeholder={selected ? `Fix: ${selected.title}` : "What should the agent do?"}
+              aria-label="Agent instructions"
+              className={
+                simple
+                  ? "border-border bg-surface-2 focus:border-primary/50 w-full rounded-2xl border px-4 py-3 text-[13px] leading-relaxed outline-none"
+                  : "border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+              }
+            />
+            <motion.button
+              type="button"
+              data-motion-tactile=""
+              whileTap={{ scale: 0.97 }}
+              transition={SPRING_TACTILE}
+              onClick={() => void run()}
+              disabled={running}
+              className={
+                simple
+                  ? "bg-primary text-primary-foreground inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-[12px] font-semibold disabled:opacity-60"
+                  : "bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60"
+              }
             >
-              {error}
-            </div>
-          )}
-          {result && (
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-medium">
-                {result.appliedPatch
-                  ? "Agent produced a change — sent to the orchestrator as a candidate."
-                  : "Agent finished without changing any files."}
+              {running ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Bot className="size-3.5" />
+              )}
+              {running ? "Agent running…" : `Run ${AGENT_LABELS[agent]}`}
+            </motion.button>
+            {statusText && (
+              <p role="status" className="text-muted-foreground text-[11px]">
+                {statusText}
               </p>
-              {result.credentialSource && (
-                <p className="text-muted-foreground text-[10px]">
-                  Credential used:{" "}
-                  {result.credentialSource === "user-subscription"
-                    ? "your connected subscription"
-                    : result.credentialSource === "user-api-key"
-                      ? "your connected API key"
-                      : "Napier operator key"}
+            )}
+            {error && (
+              <div
+                role="alert"
+                className="border-rose-400/30 bg-rose-400/5 rounded-lg border px-3 py-2 text-[11px] leading-relaxed text-rose-300"
+              >
+                {error}
+              </div>
+            )}
+            {result && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-medium">
+                  {result.appliedPatch
+                    ? "Agent produced a change — sent to the orchestrator as a candidate."
+                    : "Agent finished without changing any files."}
                 </p>
-              )}
-              {result.gates.length > 0 && (
-                <ul className="space-y-0.5">
-                  {result.gates.map((gate) => (
-                    <li key={gate.label} className="flex items-center gap-1.5 text-[10px]">
-                      {gate.passed ? (
-                        <CheckCircle2 className="size-3 shrink-0 text-emerald-500" />
-                      ) : (
-                        <CircleAlert className="size-3 shrink-0 text-rose-400" />
-                      )}
-                      <span className={gate.passed ? "" : "text-muted-foreground"}>
-                        {gate.label}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {result.patchDiff && (
-                <details>
-                  <summary className="text-primary cursor-pointer text-[10px] hover:underline">
-                    Agent diff ({result.patchDiff.split("\n").length} lines)
-                  </summary>
-                  <pre className="bg-background/60 mt-1 max-h-56 overflow-auto rounded border border-border p-2 font-mono text-[9px] leading-relaxed">
-                    {result.patchDiff}
-                  </pre>
-                </details>
-              )}
-              {result.outputTail && (
-                <details>
-                  <summary className="text-muted-foreground cursor-pointer text-[10px] hover:underline">
-                    Agent output (tail)
-                  </summary>
-                  <pre className="bg-background/60 text-muted-foreground mt-1 max-h-40 overflow-auto rounded border border-border p-2 font-mono text-[9px] leading-relaxed">
-                    {result.outputTail}
-                  </pre>
-                </details>
-              )}
-              <p className="text-muted-foreground text-[10px]">
-                Open the Issues tab → Ready &amp; Blocked to see the orchestrator verdict.
-              </p>
-            </div>
-          )}
-        </>
-      )}
+                {result.credentialSource && (
+                  <p className="text-muted-foreground text-[10px]">
+                    Credential used:{" "}
+                    {result.credentialSource === "user-subscription"
+                      ? "your connected subscription"
+                      : result.credentialSource === "user-api-key"
+                        ? "your connected API key"
+                        : "Napier operator key"}
+                  </p>
+                )}
+                {result.gates.length > 0 && (
+                  <ul className="space-y-0.5">
+                    {result.gates.map((gate) => (
+                      <li key={gate.label} className="flex items-center gap-1.5 text-[10px]">
+                        {gate.passed ? (
+                          <CheckCircle2 className="size-3 shrink-0 text-emerald-500" />
+                        ) : (
+                          <CircleAlert className="size-3 shrink-0 text-rose-400" />
+                        )}
+                        <span className={gate.passed ? "" : "text-muted-foreground"}>
+                          {gate.label}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {result.patchDiff && (
+                  <details>
+                    <summary className="text-primary cursor-pointer text-[10px] hover:underline">
+                      Agent diff ({result.patchDiff.split("\n").length} lines)
+                    </summary>
+                    <pre className="bg-background/60 mt-1 max-h-56 overflow-auto rounded border border-border p-2 font-mono text-[9px] leading-relaxed">
+                      {result.patchDiff}
+                    </pre>
+                  </details>
+                )}
+                {!result.appliedPatch && result.outputTail && (
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-medium text-amber-200">
+                      The agent made no change. Its output — this is usually the provider&apos;s
+                      real error:
+                    </p>
+                    <pre className="border-rose-400/30 bg-rose-400/5 max-h-56 overflow-auto rounded-lg border px-2.5 py-2 font-mono text-[9px] leading-relaxed whitespace-pre-wrap">
+                      {result.outputTail}
+                    </pre>
+                  </div>
+                )}
+                {result.appliedPatch && result.outputTail && (
+                  <details>
+                    <summary className="text-muted-foreground cursor-pointer text-[10px] hover:underline">
+                      Agent output (tail)
+                    </summary>
+                    <pre className="bg-background/60 text-muted-foreground mt-1 max-h-40 overflow-auto rounded border border-border p-2 font-mono text-[9px] leading-relaxed">
+                      {result.outputTail}
+                    </pre>
+                  </details>
+                )}
+                <p className="text-muted-foreground text-[10px]">
+                  Open the Issues tab → Ready &amp; Blocked to see the orchestrator verdict.
+                </p>
+              </div>
+            )}
+          </>
+        )}
+      </>
     </>
   );
   if (embedded) return <div className="space-y-2.5">{body}</div>;

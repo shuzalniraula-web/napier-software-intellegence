@@ -7,6 +7,7 @@ import {
   isConnectableAgent,
   isCredentialKind,
   listAgentConnections,
+  probeAgentCredential,
   saveAgentConnection,
   validateAgentCredential,
 } from "@/lib/agent-connections.server";
@@ -70,12 +71,18 @@ export const Route = createFileRoute("/api/issues/agent-connection")({
           if (!userId) return unauthorized();
           const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
           const agent = body?.["agent"];
-          const credentialKind = body?.["credentialKind"];
           if (!isConnectableAgent(agent))
             return Response.json(
-              { error: "Choose Claude Code, Codex, or Cursor." },
+              { error: "Choose Claude Code, Codex, Cursor, Gemini, Qwen, or OpenCode." },
               { status: 400 },
             );
+          // Connection test: probes the stored credential against the real
+          // provider (server-side; the key never reaches the browser).
+          if (body?.["action"] === "test") {
+            const probe = await probeAgentCredential(userId, agent);
+            return Response.json({ agent, ...probe });
+          }
+          const credentialKind = body?.["credentialKind"];
           if (!isCredentialKind(credentialKind))
             return Response.json({ error: "Choose subscription or API key." }, { status: 400 });
           const credential = validateAgentCredential(agent, credentialKind, body?.["credential"]);

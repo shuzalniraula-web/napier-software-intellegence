@@ -433,4 +433,171 @@ export async function loadAgentCredential(
   }
 }
 
+/* ---------------- connection test (real provider probe) ---------------- */
+
+export type AgentCredentialProbe = {
+  /** False when the provider has no safe key-check endpoint; verified at run time instead. */
+  supported: boolean;
+  ok: boolean;
+  detail: string;
+};
+
+type ProbeRequest = { url: string; headers: Record<string, string> };
+
+function bearerProbe(url: string, key: string): ProbeRequest {
+  return { url, headers: { authorization: `Bearer ${key}` } };
+}
+
+/**
+ * The HTTP probe that validates an API key against its provider. Subscription
+ * tokens (Claude OAuth, Codex access token/auth.json) and providers without
+ * a safe key-check endpoint (Z.AI's split general/coding endpoints, OpenCode
+ * Zen) return null: they are verified by the agent CLI at run time, and the
+ * UI says exactly that instead of faking a pass.
+ */
+export function credentialProbeRequest(
+  agent: AgentConnectionKind,
+  stored: StoredAgentCredential,
+): ProbeRequest | null {
+  const key = stored.credential.trim();
+  if (agent === "claude") {
+    return stored.credentialKind === "api_key"
+      ? {
+          url: "https://api.anthropic.com/v1/models",
+          headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
+        }
+      : null;
+  }
+  if (agent === "codex") {
+    return stored.credentialKind === "api_key"
+      ? bearerProbe("https://api.openai.com/v1/models", key)
+      : null;
+  }
+  if (agent === "cursor") {
+    // Cursor's documented key-info endpoint uses Basic auth: key as username.
+    return {
+      url: "https://api.cursor.com/v0/me",
+      headers: { authorization: `Basic ${btoa(`${key}:`)}` },
+    };
+  }
+  if (agent === "gemini") {
+    return {
+      url: "https://generativelanguage.googleapis.com/v1beta/models",
+      headers: { "x-goog-api-key": key },
+    };
+  }
+  if (agent === "qwen") {
+    return bearerProbe("https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models", key);
+  }
+  // opencode: credential is {provider,key} JSON.
+  let provider = "";
+  let providerKey = key;
+  try {
+    const parsed = JSON.parse(key) as { provider?: unknown; key?: unknown };
+    provider = typeof parsed.provider === "string" ? parsed.provider : "";
+    providerKey = typeof parsed.key === "string" ? parsed.key : "";
+  } catch {
+    return null;
+  }
+  switch (provider) {
+    case "anthropic":
+      return {
+        url: "https://api.anthropic.com/v1/models",
+        headers: { "x-api-key": providerKey, "anthropic-version": "2023-06-01" },
+      };
+    case "openai":
+      return bearerProbe("https://api.openai.com/v1/models", providerKey);
+    case "google":
+      return {
+        url: "https://generativelanguage.googleapis.com/v1beta/models",
+        headers: { "x-goog-api-key": providerKey },
+      };
+    case "deepseek":
+      return bearerProbe("https://api.deepseek.com/models", providerKey);
+    case "openrouter":
+      return bearerProbe("https://openrouter.ai/api/v1/auth/key", providerKey);
+    case "groq":
+      return bearerProbe("https://api.groq.com/openai/v1/models", providerKey);
+    case "xai":
+      return bearerProbe("https://api.x.ai/v1/models", providerKey);
+    case "mistral":
+      return bearerProbe("https://api.mistral.ai/v1/models", providerKey);
+    case "moonshotai":
+      return bearerProbe("https://api.moonshot.ai/v1/models", providerKey);
+    case "alibaba":
+      return bearerProbe(
+        "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models",
+        providerKey,
+      );
+    default:
+      // zai (split general/coding endpoints) and opencode (Zen): no safe
+      // public key-check; verified by the agent at run time.
+      return null;
+  }
+}
+
+/**
+ * Tests the user's stored credential against the real provider. The secret
+ * never leaves the server except to the provider it belongs to, and error
+ * details are provider messages only — never the key itself.
+ */
+export async function probeAgentCredential(
+  userId: string,
+  agent: AgentConnectionKind,
+  fetchImpl: typeof fetch = fetch,
+): Promise<AgentCredentialProbe> {
+  const stored = await loadAgentCredential(userId, agent);
+  if (!stored) {
+    throw new AgentConnectionError(
+      `No ${AGENT_CREDENTIAL_SPEC[agent].label} credential is connected yet. Connect it first, then test.`,
+      404,
+    );
+  }
+  const label = AGENT_CREDENTIAL_SPEC[agent].label;
+  const request = credentialProbeRequest(agent, stored);
+  if (!request) {
+    return {
+      supported: false,
+      ok: false,
+      detail: `${label} credentials are verified by the agent CLI when you run it — there is no safe public key-check endpoint for this credential type.`,
+    };
+  }
+  let response: Response;
+  try {
+    response = await fetchImpl(request.url, { headers: request.headers });
+  } catch (cause) {
+    return {
+      supported: true,
+      ok: false,
+      detail: `Could not reach ${label}: ${cause instanceof Error ? cause.message : "network error"}`,
+    };
+  }
+  if (response.ok) {
+    return { supported: true, ok: true, detail: `${label} accepted this credential.` };
+  }
+  let providerMessage = "";
+  try {
+    const body = (await response.json()) as {
+      error?: { message?: unknown } | string;
+      message?: unknown;
+    };
+    const raw =
+      typeof body.error === "string"
+        ? body.error
+        : typeof body.error?.message === "string"
+          ? body.error.message
+          : typeof body.message === "string"
+            ? body.message
+            : "";
+    providerMessage = raw.slice(0, 200);
+  } catch {
+    // Non-JSON error body: status alone is the honest detail.
+  }
+  return {
+    supported: true,
+    ok: false,
+    detail: `${label} rejected this credential (HTTP ${response.status})${providerMessage ? `: ${providerMessage}` : "."}`,
+  };
+}
+
 export { currentUserId };

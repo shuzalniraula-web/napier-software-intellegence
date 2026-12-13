@@ -4,11 +4,19 @@ import {
   AgentConnectionError,
   CONNECTABLE_AGENTS,
   credentialLast4,
+  credentialProbeRequest,
   isCodexAuthJson,
   isConnectableAgent,
   isCredentialKind,
   validateAgentCredential,
+  type StoredAgentCredential,
 } from "../src/lib/agent-connections.server";
+
+const stored = (
+  agent: StoredAgentCredential["agent"],
+  credentialKind: StoredAgentCredential["credentialKind"],
+  credential: string,
+): StoredAgentCredential => ({ agent, credentialKind, credential, last4: credential.slice(-4) });
 
 describe("connectable agents and credential kinds", () => {
   test("offers claude, codex, cursor, gemini, qwen and opencode", () => {
@@ -167,6 +175,68 @@ describe("validateAgentCredential", () => {
     expect(AGENT_CREDENTIAL_SPEC.gemini.envVar.api_key).toBe("GEMINI_API_KEY");
     expect(AGENT_CREDENTIAL_SPEC.gemini.envVar.subscription).toBeNull();
     expect(AGENT_CREDENTIAL_SPEC.qwen.envVar.subscription).toBeNull();
+  });
+
+  test("connection probes hit the real provider key-check endpoints", () => {
+    const anthropic = credentialProbeRequest(
+      "claude",
+      stored("claude", "api_key", "sk-ant-api-value"),
+    );
+    expect(anthropic?.url).toBe("https://api.anthropic.com/v1/models");
+    expect(anthropic?.headers["x-api-key"]).toBe("sk-ant-api-value");
+
+    const openai = credentialProbeRequest("codex", stored("codex", "api_key", "sk-openai-value"));
+    expect(openai?.url).toBe("https://api.openai.com/v1/models");
+    expect(openai?.headers.authorization).toBe("Bearer sk-openai-value");
+
+    const cursor = credentialProbeRequest("cursor", stored("cursor", "api_key", "cursor-key-1"));
+    expect(cursor?.url).toBe("https://api.cursor.com/v0/me");
+    expect(
+      Buffer.from(cursor!.headers.authorization!.replace("Basic ", ""), "base64").toString(),
+    ).toBe("cursor-key-1:");
+
+    const gemini = credentialProbeRequest("gemini", stored("gemini", "api_key", "AIza-key-value"));
+    expect(gemini?.url).toContain("generativelanguage.googleapis.com");
+    expect(gemini?.headers["x-goog-api-key"]).toBe("AIza-key-value");
+
+    const qwen = credentialProbeRequest("qwen", stored("qwen", "api_key", "sk-dashscope-value"));
+    expect(qwen?.url).toBe("https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models");
+
+    const deepseek = credentialProbeRequest(
+      "opencode",
+      stored(
+        "opencode",
+        "api_key",
+        JSON.stringify({ provider: "deepseek", key: "sk-deepseek-value" }),
+      ),
+    );
+    expect(deepseek?.url).toBe("https://api.deepseek.com/models");
+    expect(deepseek?.headers.authorization).toBe("Bearer sk-deepseek-value");
+
+    const openrouter = credentialProbeRequest(
+      "opencode",
+      stored(
+        "opencode",
+        "api_key",
+        JSON.stringify({ provider: "openrouter", key: "sk-or-value-123" }),
+      ),
+    );
+    expect(openrouter?.url).toBe("https://openrouter.ai/api/v1/auth/key");
+  });
+
+  test("subscription tokens and endpoint-less providers have no fake probe", () => {
+    expect(
+      credentialProbeRequest("claude", stored("claude", "subscription", "sk-ant-oat01-token")),
+    ).toBeNull();
+    expect(
+      credentialProbeRequest("codex", stored("codex", "subscription", "access-token-value")),
+    ).toBeNull();
+    expect(
+      credentialProbeRequest(
+        "opencode",
+        stored("opencode", "api_key", JSON.stringify({ provider: "zai", key: "sk-zai-value-123" })),
+      ),
+    ).toBeNull();
   });
 
   test("last4 comes from the credential tail, never the whole secret", () => {
