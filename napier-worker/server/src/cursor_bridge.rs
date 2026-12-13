@@ -1,0 +1,891 @@
+//! Native Cursor control plane: per-user isolated workspaces with a
+//! persistent Cursor login, the official `cursor-agent` CLI driven over a
+//! PTY, and WebSocket streaming to the Napier web UI. Mirrors the Claude
+//! bridge (`claude_bridge`) so both share the ticket scheme, event-file
+//! tailer, index builder, and workspace conventions.
+//!
+//! Honest mechanics (from Cursor's official CLI docs):
+//! - The CLI runs UNMODIFIED. Napier never asks for, stores, or proxies a
+//!   Cursor API key on this path — the user signs in with their own Cursor
+//!   subscription in the browser.
+//! - Headless login: `cursor-agent login` with `NO_OPEN_BROWSER=1` prints a
+//!   `https://cursor.com/loginDeepControl?…` URL and waits for approval.
+//!   There is no code to paste back; approving in the browser completes it.
+//! - Auth state is read back with `cursor-agent status --format json`.
+//! - Login persists under the per-user HOME (`~/.config/cursor/auth.json`
+//!   on Linux file-backed installs), so it survives reconnects for the
+//!   machine's lifetime (point CLAUDE_WORKSPACES_DIR at a volume for
+//!   persistence across deploys).
+//! - Data dir is pinned per user via CURSOR_DATA_DIR — otherwise the CLI
+//!   would share `/opt/cursor` across every user on the machine.
+
+use crate::claude_bridge::{build_index, strip_ansi, verify_ticket, workspaces_base};
+use crate::{run_git, url_with_token, validate_clone_url, GatesConfig};
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{Path as AxumPath, Query, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use portable_pty::{CommandBuilder, PtySize};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::sync::broadcast;
+
+pub const CURSOR_HOOKS_DIR: &str = "/usr/local/lib/napier-cursor-hooks";
+const MAX_SESSIONS: usize = 32;
+const LOG_CHUNKS_CAP: usize = 200;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CursorPhase {
+    /// `cursor-agent login` is running, waiting for browser approval.
+    LoginPending,
+    /// Interactive TUI session is live.
+    Tui,
+}
+
+/** Detects Cursor's headless login URL in PTY output. */
+pub fn detect_cursor_login_url(text: &str) -> Option<String> {
+    const PREFIX: &str = "https://cursor.com/loginDeepControl";
+    let start = text.find(PREFIX)?;
+    let tail = &text[start..];
+    let end = tail
+        .find(|c: char| {
+            c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | ')' | ']')
+        })
+        .unwrap_or(tail.len());
+    let url = &tail[..end];
+    if url.len() > PREFIX.len() {
+        Some(url.to_string())
+    } else {
+        None
+    }
+}
+
+/// Parses `cursor-agent status --format json` output.
+pub fn parse_status_json(stdout: &str) -> bool {
+    serde_json::from_str::<Value>(stdout)
+        .ok()
+        .and_then(|v| v.get("isAuthenticated")?.as_bool())
+        .unwrap_or(false)
+}
+
+fn sanitize_user_key(raw: &str) -> Result<String, (StatusCode, String)> {
+    let key = raw.trim();
+    if key.is_empty()
+        || key.len() > 128
+        || !key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "userKey must be 1-128 chars of [A-Za-z0-9._-]".to_string(),
+        ));
+    }
+    Ok(key.to_string())
+}
+
+pub fn cursor_session_id_for(user_key: &str) -> String {
+    format!("cursor-{user_key}")
+}
+
+const CURSOR_HOOK_SCRIPTS: [(&str, &str); 4] = [
+    ("beforeSubmitPrompt", "on-before-submit-prompt.cjs"),
+    ("preToolUse", "on-pre-tool-use.cjs"),
+    ("postToolUse", "on-post-tool-use.cjs"),
+    ("stop", "on-stop.cjs"),
+];
+
+fn napier_hook_entries() -> Value {
+    let mut hooks = serde_json::Map::new();
+    for (event, script) in CURSOR_HOOK_SCRIPTS {
+        let mut entry = json!({
+            "command": format!("node {CURSOR_HOOKS_DIR}/{script}"),
+        });
+        if event == "preToolUse" {
+            entry
+                .as_object_mut()
+                .expect("object")
+                .insert("matcher".to_string(), json!("Read|Grep"));
+        }
+        hooks.insert(event.to_string(), json!([entry]));
+    }
+    Value::Object(hooks)
+}
+
+/// Merges Napier's hooks into a workspace `.cursor/hooks.json` (version 1),
+/// preserving any user hooks and never duplicating our own commands.
+pub fn cursor_hooks_settings(existing: Value) -> Value {
+    let mut root = if existing.is_object() {
+        existing
+    } else {
+        json!({})
+    };
+    let obj = root.as_object_mut().expect("object");
+    obj.insert("version".to_string(), json!(1));
+    let hooks = obj
+        .entry("hooks".to_string())
+        .or_insert_with(|| json!({}));
+    if !hooks.is_object() {
+        *hooks = json!({});
+    }
+    let hooks_obj = hooks.as_object_mut().expect("object");
+    for (event, value) in napier_hook_entries().as_object().cloned().unwrap_or_default() {
+        let ours = value[0]["command"].as_str().unwrap_or_default().to_string();
+        let list = hooks_obj.entry(event).or_insert_with(|| json!([]));
+        if !list.is_array() {
+            *list = json!([]);
+        }
+        let arr = list.as_array_mut().expect("array");
+        if !arr
+            .iter()
+            .any(|entry| entry["command"].as_str() == Some(ours.as_str()))
+        {
+            arr.push(value[0].clone());
+        }
+    }
+    root
+}
+
+pub fn initial_rules_content() -> String {
+    "---\ndescription: Napier auto context (compressed per prompt)\nalwaysApply: true\n---\n\nNo Napier context yet — it is rewritten per prompt by the beforeSubmitPrompt hook.\n".to_string()
+}
+
+fn write_hooks_and_rules(repo: &Path) {
+    let dir = repo.join(".cursor");
+    let _ = std::fs::create_dir_all(dir.join("rules"));
+    let settings_path = dir.join("hooks.json");
+    let existing = std::fs::read_to_string(&settings_path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .unwrap_or_else(|| json!({}));
+    let merged = cursor_hooks_settings(existing);
+    if let Ok(text) = serde_json::to_string_pretty(&merged) {
+        let _ = std::fs::write(&settings_path, text);
+    }
+    let rules_path = dir.join("rules").join("napier-context.mdc");
+    if !rules_path.exists() {
+        let _ = std::fs::write(&rules_path, initial_rules_content());
+    }
+}
+
+async fn ensure_cursor_workspace(
+    cfg: &GatesConfig,
+    user_key: &str,
+    clone_url: Option<&str>,
+) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), (StatusCode, String)> {
+    let user_dir = workspaces_base().join("cursor").join(user_key);
+    let home = user_dir.join("home");
+    let repo = user_dir.join("repo");
+    let data_dir = user_dir.join("data");
+    for dir in [&home, &repo, &data_dir] {
+        tokio::fs::create_dir_all(dir)
+            .await
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("workspace dir: {e}")))?;
+    }
+
+    let has_git = repo.join(".git").exists();
+    if !has_git {
+        if let Some(url) = clone_url {
+            validate_clone_url(url)?;
+            let url = url_with_token(url, cfg.github_token.as_deref());
+            run_git(
+                &["clone", "--depth", "50", &url, &repo.to_string_lossy()],
+                None,
+                300,
+            )
+            .await
+            .map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, format!("clone failed: {e}")))?;
+        } else {
+            run_git(&["init"], Some(&repo), 60)
+                .await
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("git init: {e}")))?;
+            let _ = tokio::fs::write(repo.join(".napier-workspace.txt"), "Napier Cursor workspace\n").await;
+            let _ = run_git(
+                &["-c", "user.email=napier@localhost", "-c", "user.name=napier", "add", "-A"],
+                Some(&repo),
+                60,
+            )
+            .await;
+            let _ = run_git(
+                &[
+                    "-c",
+                    "user.email=napier@localhost",
+                    "-c",
+                    "user.name=napier",
+                    "commit",
+                    "-m",
+                    "napier workspace init",
+                ],
+                Some(&repo),
+                60,
+            )
+            .await;
+        }
+    }
+
+    write_hooks_and_rules(&repo);
+    let index = build_index(&repo);
+    let index_path = user_dir.join(".napier-index.json");
+    if let Ok(text) = serde_json::to_string(&index) {
+        let _ = std::fs::write(&index_path, text);
+    }
+    Ok((user_dir, home, repo, data_dir))
+}
+
+/* ---------------- session ---------------- */
+
+pub struct CursorSession {
+    pub id: String,
+    pub user_key: String,
+    home: PathBuf,
+    repo: PathBuf,
+    data_dir: PathBuf,
+    index_path: PathBuf,
+    writer: Arc<Mutex<Box<dyn Write + Send>>>,
+    child: Arc<Mutex<Box<dyn portable_pty::Child + Send>>>,
+    tx: broadcast::Sender<String>,
+    log: Arc<Mutex<std::collections::VecDeque<String>>>,
+    auth_url: Arc<Mutex<Option<String>>>,
+    authenticated: Arc<AtomicBool>,
+    phase: Arc<Mutex<CursorPhase>>,
+    events_path: PathBuf,
+}
+
+impl CursorSession {
+    fn running(&self) -> bool {
+        let mut child = self.child.lock().expect("child lock");
+        matches!(child.try_wait(), Ok(None))
+    }
+
+    fn broadcast(&self, event: Value) {
+        let _ = self.tx.send(event.to_string());
+    }
+
+    fn write_input(&self, text: &str) -> Result<(), String> {
+        let mut writer = self.writer.lock().map_err(|_| "pty writer lock")?;
+        writer
+            .write_all(text.as_bytes())
+            .and_then(|_| writer.flush())
+            .map_err(|e| format!("pty write: {e}"))
+    }
+}
+
+pub type CursorSessions = Arc<Mutex<HashMap<String, Arc<CursorSession>>>>;
+
+fn apply_cursor_env(cmd: &mut CommandBuilder, home: &Path, data_dir: &Path, index_path: &Path, events_path: &Path) {
+    cmd.env_clear();
+    cmd.env("HOME", home);
+    cmd.env("TERM", "xterm-256color");
+    cmd.env("CURSOR_DATA_DIR", data_dir);
+    cmd.env("NAPIER_HOOK_EVENTS", events_path);
+    cmd.env("NAPIER_INDEX", index_path);
+    if let Ok(path) = std::env::var("PATH") {
+        cmd.env("PATH", path);
+    }
+    for key in ["SystemRoot", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA"] {
+        if let Ok(value) = std::env::var(key) {
+            cmd.env(key, value);
+        }
+    }
+}
+
+/// Runs `cursor-agent status --format json` in the workspace HOME.
+async fn cursor_authenticated(home: &Path, data_dir: &Path) -> bool {
+    let mut cmd = tokio::process::Command::new("cursor-agent");
+    cmd.args(["status", "--format", "json"])
+        .env_clear()
+        .env("HOME", home)
+        .env("CURSOR_DATA_DIR", data_dir)
+        .env("TERM", "dumb");
+    if let Ok(path) = std::env::var("PATH") {
+        cmd.env("PATH", path);
+    }
+    for key in ["SystemRoot", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA"] {
+        if let Ok(value) = std::env::var(key) {
+            cmd.env(key, value);
+        }
+    }
+    let output = tokio::time::timeout(Duration::from_secs(15), cmd.output()).await;
+    match output {
+        Ok(Ok(out)) if out.status.success() => {
+            parse_status_json(&String::from_utf8_lossy(&out.stdout))
+        }
+        _ => false,
+    }
+}
+
+fn spawn_reader(session: Arc<CursorSession>, mut reader: Box<dyn Read + Send>) {
+    std::thread::spawn(move || {
+        let mut buf = [0u8; 4096];
+        let mut tail = String::new();
+        loop {
+            match reader.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    let text = strip_ansi(&String::from_utf8_lossy(&buf[..n]));
+                    if text.is_empty() {
+                        continue;
+                    }
+                    {
+                        let mut log = session.log.lock().expect("log lock");
+                        log.push_back(text.clone());
+                        while log.len() > LOG_CHUNKS_CAP {
+                            log.pop_front();
+                        }
+                    }
+                    session.broadcast(json!({ "type": "output", "text": text }));
+                    tail.push_str(&text);
+                    if tail.len() > 8192 {
+                        tail = tail.split_off(tail.len() - 8192);
+                    }
+                    if let Some(url) = detect_cursor_login_url(&tail) {
+                        let mut stored = session.auth_url.lock().expect("auth url lock");
+                        if stored.as_deref() != Some(url.as_str()) {
+                            *stored = Some(url.clone());
+                            drop(stored);
+                            session.broadcast(json!({ "type": "auth_url", "url": url }));
+                        }
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+    });
+}
+
+fn spawn_pty_process(
+    session: &Arc<CursorSession>,
+    args: &[&str],
+    no_open_browser: bool,
+) -> Result<(), (StatusCode, String)> {
+    let pty_system = portable_pty::native_pty_system();
+    let pair = pty_system
+        .openpty(PtySize {
+            rows: 30,
+            cols: 120,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("openpty failed: {e}")))?;
+
+    let mut cmd = CommandBuilder::new("cursor-agent");
+    cmd.args(args);
+    cmd.cwd(&session.repo);
+    apply_cursor_env(&mut cmd, &session.home, &session.data_dir, &session.index_path, &session.events_path);
+    if no_open_browser {
+        cmd.env("NO_OPEN_BROWSER", "1");
+    }
+
+    let child = pair.slave.spawn_command(cmd).map_err(|e| {
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!(
+                "could not start cursor-agent CLI ({e}) — install it in the Docker image (curl https://cursor.com/install)"
+            ),
+        )
+    })?;
+    let writer = pair.master.take_writer().map_err(|e| {
+        (StatusCode::INTERNAL_SERVER_ERROR, format!("pty writer: {e}"))
+    })?;
+    let reader = pair.master.try_clone_reader().map_err(|e| {
+        (StatusCode::INTERNAL_SERVER_ERROR, format!("pty reader: {e}"))
+    })?;
+    // Keep the slave handle open for the process lifetime (ConPTY stdinEOF
+    // guard — same as the Claude bridge); the slave type is not Send.
+    std::mem::forget(pair.slave);
+
+    *session.writer.lock().expect("writer lock") = writer;
+    *session.child.lock().expect("child lock") = child;
+    spawn_reader(session.clone(), reader);
+    Ok(())
+}
+
+fn spawn_tui(session: &Arc<CursorSession>) -> Result<(), (StatusCode, String)> {
+    spawn_pty_process(session, &[], false)?;
+    *session.phase.lock().expect("phase lock") = CursorPhase::Tui;
+    Ok(())
+}
+
+fn create_session(
+    session_id: &str,
+    user_key: &str,
+    user_dir: &Path,
+    home: PathBuf,
+    repo: PathBuf,
+    data_dir: PathBuf,
+    authenticated: bool,
+) -> Arc<CursorSession> {
+    let (tx, _rx) = broadcast::channel::<String>(256);
+    // Placeholder writer/child replaced by the first spawn below; a broken
+    // pipe writer and a no-op child keep the types honest until then.
+    #[derive(Debug)]
+    struct NoopChild;
+    impl portable_pty::ChildKiller for NoopChild {
+        fn kill(&mut self) -> Result<(), std::io::Error> {
+            Ok(())
+        }
+        fn clone_killer(&self) -> Box<dyn portable_pty::ChildKiller + Send + Sync + 'static> {
+            Box::new(NoopChild)
+        }
+    }
+    impl portable_pty::Child for NoopChild {
+        fn try_wait(&mut self) -> Result<Option<portable_pty::ExitStatus>, std::io::Error> {
+            Ok(Some(portable_pty::ExitStatus::with_exit_code(1)))
+        }
+        fn wait(&mut self) -> Result<portable_pty::ExitStatus, std::io::Error> {
+            Ok(portable_pty::ExitStatus::with_exit_code(1))
+        }
+        fn process_id(&self) -> Option<u32> {
+            None
+        }
+        fn as_raw_handle(&self) -> Option<*mut std::ffi::c_void> {
+            None
+        }
+    }
+    struct SinkWriter;
+    impl Write for SinkWriter {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let _ = user_dir;
+    Arc::new(CursorSession {
+        id: session_id.to_string(),
+        user_key: user_key.to_string(),
+        home,
+        repo,
+        data_dir,
+        index_path: user_dir.join(".napier-index.json"),
+        writer: Arc::new(Mutex::new(Box::new(SinkWriter) as Box<dyn Write + Send>)),
+        child: Arc::new(Mutex::new(Box::new(NoopChild) as Box<dyn portable_pty::Child + Send>)),
+        tx,
+        log: Arc::new(Mutex::new(std::collections::VecDeque::new())),
+        auth_url: Arc::new(Mutex::new(None)),
+        authenticated: Arc::new(AtomicBool::new(authenticated)),
+        phase: Arc::new(Mutex::new(if authenticated {
+            CursorPhase::Tui
+        } else {
+            CursorPhase::LoginPending
+        })),
+        events_path: user_dir.join("home").join(".napier-hook-events.jsonl"),
+    })
+}
+
+fn start_background_tasks(session: Arc<CursorSession>, sessions: CursorSessions) {
+    // Hook-events tailer.
+    {
+        let session = session.clone();
+        let sessions_task = sessions.clone();
+        let session_id = session.id.clone();
+        tokio::spawn(async move {
+            let mut offset: u64 = 0;
+            loop {
+                tokio::time::sleep(Duration::from_millis(300)).await;
+                {
+                    let map = sessions_task.lock().expect("sessions lock");
+                    if !map.contains_key(&session_id) {
+                        break;
+                    }
+                }
+                let Ok(meta) = tokio::fs::metadata(&session.events_path).await else {
+                    continue;
+                };
+                if meta.len() < offset {
+                    offset = 0;
+                }
+                if meta.len() == offset {
+                    continue;
+                }
+                use tokio::io::{AsyncReadExt, AsyncSeekExt};
+                let Ok(mut file) = tokio::fs::File::open(&session.events_path).await else {
+                    continue;
+                };
+                if file.seek(std::io::SeekFrom::Start(offset)).await.is_err() {
+                    continue;
+                }
+                let mut bytes = Vec::new();
+                if file.read_to_end(&mut bytes).await.is_err() {
+                    continue;
+                }
+                offset += bytes.len() as u64;
+                for line in String::from_utf8_lossy(&bytes).lines() {
+                    let line = line.trim();
+                    if line.is_empty() {
+                        continue;
+                    }
+                    let event = serde_json::from_str::<Value>(line)
+                        .unwrap_or_else(|_| json!({ "type": "hook_raw", "text": line }));
+                    session.broadcast(json!({ "type": "hook", "event": event }));
+                }
+            }
+        });
+    }
+    // Auth poller: real status check; on flip, promote login → TUI session.
+    {
+        let session = session.clone();
+        let sessions_task = sessions.clone();
+        let session_id = session.id.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(3)).await;
+                {
+                    let map = sessions_task.lock().expect("sessions lock");
+                    if !map.contains_key(&session_id) {
+                        break;
+                    }
+                }
+                if session.authenticated.load(Ordering::Relaxed) {
+                    continue;
+                }
+                if cursor_authenticated(&session.home, &session.data_dir).await {
+                    session.authenticated.store(true, Ordering::Relaxed);
+                    session.broadcast(json!({ "type": "status", "authenticated": true }));
+                    let needs_tui = *session.phase.lock().expect("phase lock") != CursorPhase::Tui;
+                    if needs_tui {
+                        if let Err(e) = spawn_tui(&session) {
+                            session.broadcast(json!({ "type": "error", "message": e.1 }));
+                        }
+                    }
+                }
+            }
+        });
+    }
+}
+
+/* ---------------- HTTP handlers (sandbox-key, server-to-server) ---------------- */
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CursorSessionRequest {
+    pub user_key: String,
+    #[serde(default)]
+    pub clone_url: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CursorSessionResponse {
+    pub session_id: String,
+    pub authenticated: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auth_url: Option<String>,
+    pub running: bool,
+}
+
+fn session_view(session: &CursorSession) -> CursorSessionResponse {
+    CursorSessionResponse {
+        session_id: session.id.clone(),
+        authenticated: session.authenticated.load(Ordering::Relaxed),
+        auth_url: session.auth_url.lock().expect("auth url lock").clone(),
+        running: session.running(),
+    }
+}
+
+type ApiResult<T> = Result<Json<T>, (StatusCode, Json<Value>)>;
+
+fn api_err(code: StatusCode, message: impl Into<String>) -> (StatusCode, Json<Value>) {
+    (code, Json(json!({ "error": message.into() })))
+}
+
+pub async fn session_start_handler(
+    State(state): State<crate::ServerState>,
+    headers: axum::http::HeaderMap,
+    Json(req): Json<CursorSessionRequest>,
+) -> ApiResult<CursorSessionResponse> {
+    crate::require_sandbox(&state.cfg, &headers)?;
+    let user_key = sanitize_user_key(&req.user_key).map_err(|(c, m)| api_err(c, m))?;
+    let session_id = cursor_session_id_for(&user_key);
+
+    {
+        let map = state.cursor_sessions.lock().expect("sessions lock");
+        if let Some(existing) = map.get(&session_id) {
+            if existing.running() {
+                let view = session_view(existing);
+                return Ok(Json(view));
+            }
+        }
+    }
+    if state.cursor_sessions.lock().expect("sessions lock").len() >= MAX_SESSIONS {
+        return Err(api_err(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "too many active Cursor sessions on this machine — retry shortly",
+        ));
+    }
+
+    let clone_url = req.clone_url.as_deref().filter(|s| !s.trim().is_empty());
+    let (user_dir, home, repo, data_dir) =
+        ensure_cursor_workspace(&state.cfg, &user_key, clone_url)
+            .await
+            .map_err(|(c, m)| api_err(c, m))?;
+
+    let authenticated = cursor_authenticated(&home, &data_dir).await;
+    let session = create_session(
+        &session_id,
+        &user_key,
+        &user_dir,
+        home,
+        repo,
+        data_dir,
+        authenticated,
+    );
+    if authenticated {
+        spawn_tui(&session).map_err(|(c, m)| api_err(c, m))?;
+    } else {
+        spawn_pty_process(&session, &["login"], true).map_err(|(c, m)| api_err(c, m))?;
+    }
+    state
+        .cursor_sessions
+        .lock()
+        .expect("sessions lock")
+        .insert(session_id.clone(), session.clone());
+    start_background_tasks(session.clone(), state.cursor_sessions.clone());
+    Ok(Json(session_view(&session)))
+}
+
+pub async fn session_status_handler(
+    State(state): State<crate::ServerState>,
+    headers: axum::http::HeaderMap,
+    AxumPath(session_id): AxumPath<String>,
+) -> ApiResult<CursorSessionResponse> {
+    crate::require_sandbox(&state.cfg, &headers)?;
+    let map = state.cursor_sessions.lock().expect("sessions lock");
+    match map.get(&session_id) {
+        Some(session) => Ok(Json(session_view(session))),
+        None => Err(api_err(StatusCode::NOT_FOUND, "unknown Cursor session")),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RollbackRequest {
+    #[serde(default)]
+    pub sha: Option<String>,
+}
+
+pub async fn rollback_handler(
+    State(state): State<crate::ServerState>,
+    headers: axum::http::HeaderMap,
+    AxumPath(session_id): AxumPath<String>,
+    Json(req): Json<RollbackRequest>,
+) -> ApiResult<Value> {
+    crate::require_sandbox(&state.cfg, &headers)?;
+    let session = {
+        let map = state.cursor_sessions.lock().expect("sessions lock");
+        map.get(&session_id).cloned()
+    }
+    .ok_or_else(|| api_err(StatusCode::NOT_FOUND, "unknown Cursor session"))?;
+
+    let sha = match req.sha {
+        Some(sha) if !sha.trim().is_empty() => sha.trim().to_string(),
+        _ => {
+            let out = tokio::process::Command::new("git")
+                .args([
+                    "-C",
+                    &session.repo.to_string_lossy(),
+                    "log",
+                    "-1",
+                    "--format=%H",
+                    "--grep=napier checkpoint",
+                ])
+                .output()
+                .await
+                .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("git log: {e}")))?;
+            let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if text.is_empty() {
+                return Err(api_err(
+                    StatusCode::NOT_FOUND,
+                    "no git checkpoint exists yet — checkpoints are created on each prompt",
+                ));
+            }
+            text
+        }
+    };
+
+    let out = tokio::process::Command::new("git")
+        .args(["-C", &session.repo.to_string_lossy(), "reset", "--hard", &sha])
+        .output()
+        .await
+        .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("git reset: {e}")))?;
+    if !out.status.success() {
+        return Err(api_err(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            format!("rollback failed: {}", String::from_utf8_lossy(&out.stderr).trim()),
+        ));
+    }
+    session.broadcast(json!({ "type": "hook", "event": { "type": "rollback", "sha": sha } }));
+    Ok(Json(json!({ "sha": sha, "rolledBack": true })))
+}
+
+/* ---------------- WebSocket (ticket-authenticated) ---------------- */
+
+#[derive(Debug, Deserialize)]
+pub struct TicketQuery {
+    pub exp: i64,
+    pub ticket: String,
+}
+
+pub async fn ws_handler(
+    State(state): State<crate::ServerState>,
+    AxumPath(session_id): AxumPath<String>,
+    Query(query): Query<TicketQuery>,
+    ws: WebSocketUpgrade,
+) -> Response {
+    let Some(secret) = state.cfg.shared_secret.as_deref().filter(|s| !s.is_empty()) else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": "sandbox disabled: SANDBOX_SHARED_SECRET is not configured" })),
+        )
+            .into_response();
+    };
+    if !verify_ticket(secret, &session_id, query.exp, &query.ticket) {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "error": "invalid or expired Cursor session ticket" })),
+        )
+            .into_response();
+    }
+    let session = {
+        let map = state.cursor_sessions.lock().expect("sessions lock");
+        map.get(&session_id).cloned()
+    };
+    let Some(session) = session else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "unknown Cursor session — start it from Napier first" })),
+        )
+            .into_response();
+    };
+    ws.on_upgrade(move |socket| handle_socket(socket, session))
+}
+
+async fn handle_socket(mut socket: WebSocket, session: Arc<CursorSession>) {
+    let mut rx = session.tx.subscribe();
+    let replay: Option<String> = {
+        let log = session.log.lock().expect("log lock");
+        if log.is_empty() {
+            None
+        } else {
+            Some(log.iter().cloned().collect::<Vec<_>>().join(""))
+        }
+    };
+    if let Some(joined) = replay {
+        let _ = socket
+            .send(Message::Text(json!({ "type": "output", "text": joined }).to_string().into()))
+            .await;
+    }
+    let status = json!({
+        "type": "status",
+        "authenticated": session.authenticated.load(Ordering::Relaxed),
+        "authUrl": session.auth_url.lock().expect("auth url lock").clone(),
+    });
+    if socket.send(Message::Text(status.to_string().into())).await.is_err() {
+        return;
+    }
+
+    loop {
+        tokio::select! {
+            incoming = socket.recv() => {
+                let Some(Ok(message)) = incoming else { break };
+                let text = match message {
+                    Message::Text(text) => text.to_string(),
+                    Message::Close(_) => break,
+                    _ => continue,
+                };
+                let Ok(value) = serde_json::from_str::<Value>(&text) else { continue };
+                let kind = value["type"].as_str().unwrap_or_default();
+                let payload = value["text"].as_str().unwrap_or_default();
+                let to_write = match kind {
+                    "prompt" => format!("{payload}\r"),
+                    "input" => payload.to_string(),
+                    // Cursor login completes by browser approval (no code to
+                    // paste); auth_code is accepted for forward-compat.
+                    "auth_code" => {
+                        let code = value["code"].as_str().unwrap_or_default().trim();
+                        format!("{code}\r")
+                    }
+                    _ => continue,
+                };
+                if let Err(e) = session.write_input(&to_write) {
+                    let _ = socket
+                        .send(Message::Text(json!({ "type": "error", "message": e }).to_string().into()))
+                        .await;
+                }
+            }
+            event = rx.recv() => {
+                match event {
+                    Ok(text) => {
+                        if socket.send(Message::Text(text.into())).await.is_err() { break; }
+                    }
+                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(broadcast::error::RecvError::Closed) => break,
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_login_deep_control_url() {
+        let text = "Open a browser and navigate to this link: https://cursor.com/loginDeepControl?challenge=abc&uuid=def&mode=login&redirectTarget=cli done";
+        assert_eq!(
+            detect_cursor_login_url(text).as_deref(),
+            Some("https://cursor.com/loginDeepControl?challenge=abc&uuid=def&mode=login&redirectTarget=cli")
+        );
+        assert_eq!(detect_cursor_login_url("nothing here"), None);
+    }
+
+    #[test]
+    fn status_json_parsing() {
+        assert!(parse_status_json(r#"{"isAuthenticated":true,"status":"authenticated"}"#));
+        assert!(!parse_status_json(r#"{"isAuthenticated":false,"message":"Not logged in"}"#));
+        assert!(!parse_status_json("not json"));
+        assert!(!parse_status_json("{}"));
+    }
+
+    #[test]
+    fn hooks_settings_version_and_merge() {
+        let merged = cursor_hooks_settings(json!({
+            "version": 1,
+            "hooks": { "preToolUse": [{ "command": "node /mine.js" }] }
+        }));
+        assert_eq!(merged["version"], 1);
+        let hooks = merged["hooks"].as_object().unwrap();
+        let pre = hooks["preToolUse"].as_array().unwrap();
+        assert_eq!(pre.len(), 2, "user hook preserved, Napier hook appended");
+        assert!(hooks.contains_key("beforeSubmitPrompt"));
+        assert!(hooks.contains_key("postToolUse"));
+        assert!(hooks.contains_key("stop"));
+        // Idempotent: merging again does not duplicate Napier commands.
+        let again = cursor_hooks_settings(merged);
+        let pre2 = again["hooks"]["preToolUse"].as_array().unwrap();
+        assert_eq!(pre2.len(), 2);
+    }
+
+    #[test]
+    fn rules_frontmatter_always_apply() {
+        let rules = initial_rules_content();
+        assert!(rules.starts_with("---"));
+        assert!(rules.contains("alwaysApply: true"));
+    }
+
+    #[test]
+    fn user_key_sanitization() {
+        assert!(sanitize_user_key("gh-123").is_ok());
+        assert!(sanitize_user_key("../etc").is_err());
+        assert!(sanitize_user_key("a/b").is_err());
+    }
+}

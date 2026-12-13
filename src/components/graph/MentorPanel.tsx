@@ -25,6 +25,7 @@ import { OPENCODE_FREE_MODELS, OPENCODE_FREE_SHORTLIST } from "@/lib/model-catal
 import { SafeBoundary } from "@/components/SafeBoundary";
 import { openApiSettings } from "@/lib/ai-client";
 import { NativeWorkspace } from "@/components/claude-connect/NativeWorkspace";
+import { NativeCursorWorkspace } from "@/components/cursor-connect/NativeCursorWorkspace";
 import { IssueDeepDive } from "@/components/team/IssueDeepDive";
 import { enrichLiveIssueFiles } from "@/lib/issue-depth";
 import {
@@ -1520,6 +1521,7 @@ function AgentRunnerCard({
   agentValue,
   onAgentChange,
   onOpenNativeClaude,
+  onOpenNativeCursor,
 }: {
   repositoryFullName: string;
   issues: Array<{ id: string; title: string; file?: string; evidence: string }>;
@@ -1542,6 +1544,8 @@ function AgentRunnerCard({
   onAgentChange?: (agent: AgentId) => void;
   /** Opens the native PTY-backed Claude Code workspace (simple mode, Claude pill). */
   onOpenNativeClaude?: (() => void) | undefined;
+  /** Opens the native PTY-backed Cursor workspace (simple mode, Cursor pill). */
+  onOpenNativeCursor?: (() => void) | undefined;
 }) {
   const [internalAgent, setInternalAgent] = useState<AgentId>("claude");
   const agent: AgentId = agentValue ?? internalAgent;
@@ -1788,9 +1792,14 @@ function AgentRunnerCard({
       // Simple Buildspace has no connect form by design — keys live in API
       // Settings (one place), Claude subscription lives in its workspace.
       if (agent === "claude" && onOpenNativeClaude) onOpenNativeClaude();
+      else if (agent === "cursor" && onOpenNativeCursor) onOpenNativeCursor();
       else openApiSettings();
       return `${message} — connect ${AGENT_LABELS[agent]} in API Settings${
-        agent === "claude" ? " or open the Claude workspace" : ""
+        agent === "claude"
+          ? " or open the Claude workspace"
+          : agent === "cursor"
+            ? " or Connect Cursor to use your subscription natively"
+            : ""
       }, then run again.`;
     }
     return message;
@@ -2032,6 +2041,15 @@ function AgentRunnerCard({
                     Native workspace
                   </button>
                 )}
+                {agent === "cursor" && onOpenNativeCursor && (
+                  <button
+                    type="button"
+                    onClick={onOpenNativeCursor}
+                    className="border-primary/40 text-primary hover:bg-primary/10 rounded-lg border px-2.5 py-1 text-[10px] font-semibold"
+                  >
+                    Native workspace
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => void disconnectAgent()}
@@ -2265,6 +2283,17 @@ function AgentRunnerCard({
                     )}
                   </select>
                 )}
+              </div>
+            )}
+            {agent === "cursor" && onOpenNativeCursor && (
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={onOpenNativeCursor}
+                  className="border-primary/40 text-primary hover:bg-primary/10 rounded-full border px-3.5 py-1.5 text-[11px] font-semibold"
+                >
+                  Connect Cursor — use your subscription
+                </button>
               </div>
             )}
             {repositoryFullName && issues.length > 1 && (
@@ -2727,6 +2756,7 @@ function MentorPanelInner({
   const [buildspaceHistory, setBuildspaceHistory] = useState<AgentRunHistoryEntry[]>([]);
   const [buildspaceAgent, setBuildspaceAgent] = useState<AgentId>("claude");
   const [showNativeClaude, setShowNativeClaude] = useState(false);
+  const [showNativeCursor, setShowNativeCursor] = useState(false);
   const [runnerKey, setRunnerKey] = useState(0);
 
   useEffect(() => {
@@ -3357,6 +3387,11 @@ function MentorPanelInner({
                     repositoryFullName={deepRepository}
                     onClose={() => setShowNativeClaude(false)}
                   />
+                ) : showNativeCursor ? (
+                  <NativeCursorWorkspace
+                    repositoryFullName={deepRepository}
+                    onClose={() => setShowNativeCursor(false)}
+                  />
                 ) : (
                   <BuildspaceSimple
                     repositoryFullName={deepRepository}
@@ -3417,6 +3452,7 @@ function MentorPanelInner({
                         agentValue={buildspaceAgent}
                         onAgentChange={setBuildspaceAgent}
                         onOpenNativeClaude={() => setShowNativeClaude(true)}
+                        onOpenNativeCursor={() => setShowNativeCursor(true)}
                         onRunComplete={(entry) =>
                           setBuildspaceHistory((prev) => [entry, ...prev].slice(0, 20))
                         }

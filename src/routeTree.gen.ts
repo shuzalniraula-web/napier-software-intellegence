@@ -61,6 +61,8 @@ import { Route as ApiCompanyMetricsRouteImport } from './routes/api.company.metr
 import { Route as ApiCompanyPolicyRouteImport } from './routes/api.company.policy'
 import { Route as ApiCompanyReportRouteImport } from './routes/api.company.report'
 import { Route as ApiConsequencePourRouteImport } from './routes/api.consequence.pour'
+import { Route as ApiCursorRollbackRouteImport } from './routes/api.cursor.rollback'
+import { Route as ApiCursorSessionRouteImport } from './routes/api.cursor.session'
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
 import { Route as ApiInternalObserveRouteImport } from './routes/api.internal.observe'
 import { Route as ApiInternalRetuneRouteImport } from './routes/api.internal.retune'
@@ -408,6 +410,16 @@ const ApiCompanyReportRoute = ApiCompanyReportRouteImport.update({
 const ApiConsequencePourRoute = ApiConsequencePourRouteImport.update({
   id: '/api/consequence/pour',
   path: '/api/consequence/pour',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCursorRollbackRoute = ApiCursorRollbackRouteImport.update({
+  id: '/api/cursor/rollback',
+  path: '/api/cursor/rollback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCursorSessionRoute = ApiCursorSessionRouteImport.update({
+  id: '/api/cursor/session',
+  path: '/api/cursor/session',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiIntegrationsConnectorsRoute =
@@ -959,6 +971,8 @@ export interface FileRoutesByFullPath {
   '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/company/report': typeof ApiCompanyReportRoute
   '/api/consequence/pour': typeof ApiConsequencePourRoute
+  '/api/cursor/rollback': typeof ApiCursorRollbackRoute
+  '/api/cursor/session': typeof ApiCursorSessionRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
@@ -1099,6 +1113,8 @@ export interface FileRoutesByTo {
   '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/company/report': typeof ApiCompanyReportRoute
   '/api/consequence/pour': typeof ApiConsequencePourRoute
+  '/api/cursor/rollback': typeof ApiCursorRollbackRoute
+  '/api/cursor/session': typeof ApiCursorSessionRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
@@ -1241,6 +1257,8 @@ export interface FileRoutesById {
   '/api/company/policy': typeof ApiCompanyPolicyRoute
   '/api/company/report': typeof ApiCompanyReportRoute
   '/api/consequence/pour': typeof ApiConsequencePourRoute
+  '/api/cursor/rollback': typeof ApiCursorRollbackRoute
+  '/api/cursor/session': typeof ApiCursorSessionRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
@@ -1384,6 +1402,8 @@ export interface FileRouteTypes {
     | '/api/company/policy'
     | '/api/company/report'
     | '/api/consequence/pour'
+    | '/api/cursor/rollback'
+    | '/api/cursor/session'
     | '/api/integrations/connectors'
     | '/api/internal/observe'
     | '/api/internal/retune'
@@ -1524,6 +1544,8 @@ export interface FileRouteTypes {
     | '/api/company/policy'
     | '/api/company/report'
     | '/api/consequence/pour'
+    | '/api/cursor/rollback'
+    | '/api/cursor/session'
     | '/api/integrations/connectors'
     | '/api/internal/observe'
     | '/api/internal/retune'
@@ -1665,6 +1687,8 @@ export interface FileRouteTypes {
     | '/api/company/policy'
     | '/api/company/report'
     | '/api/consequence/pour'
+    | '/api/cursor/rollback'
+    | '/api/cursor/session'
     | '/api/integrations/connectors'
     | '/api/internal/observe'
     | '/api/internal/retune'
@@ -1804,6 +1828,8 @@ export interface RootRouteChildren {
   ApiCompanyPolicyRoute: typeof ApiCompanyPolicyRoute
   ApiCompanyReportRoute: typeof ApiCompanyReportRoute
   ApiConsequencePourRoute: typeof ApiConsequencePourRoute
+  ApiCursorRollbackRoute: typeof ApiCursorRollbackRoute
+  ApiCursorSessionRoute: typeof ApiCursorSessionRoute
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
   ApiInternalObserveRoute: typeof ApiInternalObserveRoute
   ApiInternalRetuneRoute: typeof ApiInternalRetuneRoute
@@ -2224,6 +2250,20 @@ declare module '@tanstack/react-router' {
       path: '/api/consequence/pour'
       fullPath: '/api/consequence/pour'
       preLoaderRoute: typeof ApiConsequencePourRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cursor/rollback': {
+      id: '/api/cursor/rollback'
+      path: '/api/cursor/rollback'
+      fullPath: '/api/cursor/rollback'
+      preLoaderRoute: typeof ApiCursorRollbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cursor/session': {
+      id: '/api/cursor/session'
+      path: '/api/cursor/session'
+      fullPath: '/api/cursor/session'
+      preLoaderRoute: typeof ApiCursorSessionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/integrations/connectors': {
@@ -3074,6 +3114,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCompanyPolicyRoute: ApiCompanyPolicyRoute,
   ApiCompanyReportRoute: ApiCompanyReportRoute,
   ApiConsequencePourRoute: ApiConsequencePourRoute,
+  ApiCursorRollbackRoute: ApiCursorRollbackRoute,
+  ApiCursorSessionRoute: ApiCursorSessionRoute,
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,
   ApiInternalObserveRoute: ApiInternalObserveRoute,
   ApiInternalRetuneRoute: ApiInternalRetuneRoute,

@@ -1,0 +1,531 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, CheckCircle2, Loader2, RotateCcw, Send } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ConnectCursorModal } from "./ConnectCursorModal";
+
+/**
+ * Native Cursor workspace: the user's own Cursor subscription, running the
+ * official `cursor-agent` CLI (unmodified) in an isolated Fly workspace,
+ * driven from this UI.
+ *
+ * Flow: Connect → session starts on Fly (persistent HOME login) → the CLI
+ * prints its loginDeepControl URL → modal signs the user in by browser
+ * approval → bridge status flips to Connected via `cursor-agent status`.
+ * Prompts go over WebSocket into the PTY; Cursor's text, tool diffs (from
+ * Napier's silent hooks), checkpoints, and token-savings estimates stream
+ * back live — no raw terminal required, and Napier never handles a Cursor
+ * API key or session token on this path.
+ */
+
+type Phase = "idle" | "starting" | "waiting-auth" | "connected" | "error";
+
+type FeedItem =
+  | { kind: "you"; text: string; at: string }
+  | { kind: "output"; text: string }
+  | { kind: "diff"; path: string; diff: string; at: string }
+  | {
+      kind: "checkpoint";
+      sha: string | null;
+      files: string[];
+      tokensSavedEstimate: number;
+      at: string;
+    }
+  | { kind: "system"; text: string; tone: "muted" | "ok" | "error" };
+
+type HookEvent = {
+  type?: string;
+  sha?: string | null;
+  files?: string[];
+  path?: string;
+  diff?: string;
+  tokensSavedEstimate?: number;
+  at?: string;
+};
+
+type BridgeEvent =
+  | { type: "status"; authenticated?: boolean; authUrl?: string | null }
+  | { type: "auth_url"; url?: string }
+  | { type: "output"; text?: string }
+  | { type: "hook"; event?: HookEvent }
+  | { type: "error"; message?: string };
+
+export function NativeCursorWorkspace({
+  repositoryFullName,
+  onClose,
+}: {
+  repositoryFullName: string;
+  onClose: () => void;
+}) {
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [authUrl, setAuthUrl] = useState<string | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [feed, setFeed] = useState<FeedItem[]>([]);
+  const [prompt, setPrompt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [tokensSaved, setTokensSaved] = useState(0);
+  const [checkpoints, setCheckpoints] = useState(0);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const phaseRef = useRef<Phase>("idle");
+  const feedEndRef = useRef<HTMLDivElement | null>(null);
+
+  const setPhaseBoth = useCallback((next: Phase) => {
+    phaseRef.current = next;
+    setPhase(next);
+  }, []);
+
+  useEffect(() => {
+    feedEndRef.current?.scrollIntoView({ block: "nearest" });
+  }, [feed]);
+
+  useEffect(
+    () => () => {
+      wsRef.current?.close();
+      wsRef.current = null;
+    },
+    [],
+  );
+
+  const pushSystem = useCallback((text: string, tone: "muted" | "ok" | "error" = "muted") => {
+    setFeed((prev) => [...prev.slice(-199), { kind: "system", text, tone }]);
+  }, []);
+
+  const appendOutput = useCallback((text: string) => {
+    if (!text) return;
+    setFeed((prev) => {
+      const next = [...prev];
+      const last = next[next.length - 1];
+      if (last?.kind === "output") {
+        next[next.length - 1] = { kind: "output", text: (last.text + text).slice(-12000) };
+        return next;
+      }
+      return [...next.slice(-199), { kind: "output", text }];
+    });
+  }, []);
+
+  const handleHookEvent = useCallback(
+    (event: HookEvent) => {
+      if (event.type === "checkpoint") {
+        const saved = typeof event.tokensSavedEstimate === "number" ? event.tokensSavedEstimate : 0;
+        if (saved > 0) setTokensSaved((n) => n + saved);
+        setCheckpoints((n) => n + 1);
+        setFeed((prev) => [
+          ...prev.slice(-199),
+          {
+            kind: "checkpoint",
+            sha: event.sha ?? null,
+            files: event.files ?? [],
+            tokensSavedEstimate: saved,
+            at: event.at ?? new Date().toISOString(),
+          },
+        ]);
+      } else if (event.type === "pretool") {
+        const saved = typeof event.tokensSavedEstimate === "number" ? event.tokensSavedEstimate : 0;
+        if (saved > 0) setTokensSaved((n) => n + saved);
+      } else if (event.type === "diff") {
+        setFeed((prev) => [
+          ...prev.slice(-199),
+          {
+            kind: "diff",
+            path: event.path ?? "file",
+            diff: event.diff ?? "",
+            at: event.at ?? new Date().toISOString(),
+          },
+        ]);
+      } else if (event.type === "complete") {
+        setBusy(false);
+        pushSystem("Cursor finished this turn.", "ok");
+      } else if (event.type === "rollback") {
+        pushSystem(
+          `Rolled back to checkpoint ${(event.sha ?? "").slice(0, 7)}. Cursor may need a fresh prompt to see the reverted files.`,
+          "muted",
+        );
+      }
+    },
+    [pushSystem],
+  );
+
+  const connectSocket = useCallback(
+    (wsUrl: string, alreadyAuthed: boolean, initialAuthUrl: string | null) => {
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
+      if (alreadyAuthed) {
+        setPhaseBoth("connected");
+      } else {
+        setPhaseBoth("waiting-auth");
+        if (initialAuthUrl) setAuthUrl(initialUrlOrNull(initialAuthUrl));
+        setModalOpen(true);
+      }
+      ws.onmessage = (message) => {
+        let parsed: BridgeEvent;
+        try {
+          parsed = JSON.parse(String(message.data)) as BridgeEvent;
+        } catch {
+          return;
+        }
+        if (parsed.type === "status") {
+          if (parsed.authenticated) {
+            setPhaseBoth("connected");
+            setModalOpen(false);
+            pushSystem("Cursor connected — your subscription, your workspace.", "ok");
+          } else if (phaseRef.current !== "connected") {
+            setPhaseBoth("waiting-auth");
+            if (parsed.authUrl) {
+              setAuthUrl(parsed.authUrl);
+              // Reconnects replay status (not the live auth_url event), so
+              // the modal must also open from status carrying the URL.
+              setModalOpen(true);
+            }
+          }
+        } else if (parsed.type === "auth_url" && parsed.url) {
+          setAuthUrl(parsed.url);
+          setPhaseBoth("waiting-auth");
+          setModalOpen(true);
+        } else if (parsed.type === "output") {
+          appendOutput(parsed.text ?? "");
+        } else if (parsed.type === "hook" && parsed.event) {
+          handleHookEvent(parsed.event);
+        } else if (parsed.type === "error" && parsed.message) {
+          pushSystem(parsed.message, "error");
+        }
+      };
+      ws.onclose = () => {
+        if (wsRef.current === ws) wsRef.current = null;
+        if (phaseRef.current === "connected" || phaseRef.current === "waiting-auth") {
+          setPhaseBoth("error");
+          setError(
+            "Connection to your Cursor session dropped. Reconnect — your login persists in the workspace.",
+          );
+        }
+      };
+    },
+    [appendOutput, handleHookEvent, pushSystem, setPhaseBoth],
+  );
+
+  const startSession = useCallback(async () => {
+    setError(null);
+    setPhaseBoth("starting");
+    try {
+      wsRef.current?.close();
+      const res = await fetch("/api/cursor/session", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          ...(repositoryFullName ? { cloneUrl: `https://github.com/${repositoryFullName}` } : {}),
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        sessionId?: string;
+        wsUrl?: string;
+        authenticated?: boolean;
+        authUrl?: string | null;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.wsUrl || !data?.sessionId) {
+        throw new Error(
+          data?.error ?? `Could not start your Cursor workspace (HTTP ${res.status}).`,
+        );
+      }
+      setSessionId(data.sessionId);
+      connectSocket(data.wsUrl, Boolean(data.authenticated), data.authUrl ?? null);
+    } catch (cause) {
+      setPhaseBoth("error");
+      setError(cause instanceof Error ? cause.message : "Could not start your Cursor workspace.");
+      setModalOpen(false);
+    }
+  }, [connectSocket, repositoryFullName, setPhaseBoth]);
+
+  const sendPrompt = () => {
+    const text = prompt.trim();
+    const ws = wsRef.current;
+    if (!text || !ws || ws.readyState !== WebSocket.OPEN || busy) return;
+    ws.send(JSON.stringify({ type: "prompt", text }));
+    setFeed((prev) => [...prev.slice(-199), { kind: "you", text, at: new Date().toISOString() }]);
+    setPrompt("");
+    setBusy(true);
+  };
+
+  const rollback = async () => {
+    if (!sessionId) return;
+    try {
+      const res = await fetch("/api/cursor/rollback", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sessionId }),
+      });
+      const data = (await res.json().catch(() => null)) as { sha?: string; error?: string } | null;
+      if (!res.ok) throw new Error(data?.error ?? `Rollback failed (HTTP ${res.status}).`);
+      pushSystem(
+        `Rolled back to checkpoint ${(data?.sha ?? "").slice(0, 7)}. Cursor may need a fresh prompt to see the reverted files.`,
+        "ok",
+      );
+    } catch (cause) {
+      pushSystem(cause instanceof Error ? cause.message : "Rollback failed.", "error");
+    }
+  };
+
+  const statusLabel =
+    phase === "connected"
+      ? "Connected"
+      : phase === "waiting-auth"
+        ? "Waiting for sign-in"
+        : phase === "starting"
+          ? "Starting workspace…"
+          : phase === "error"
+            ? "Disconnected"
+            : "Not connected";
+
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-3 py-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={onClose}
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-[11px] font-medium"
+        >
+          <ArrowLeft className="size-3.5" /> Back
+        </button>
+        <p className="text-[13px] font-semibold">Cursor</p>
+        <span
+          className={cn(
+            "rounded-full border px-2 py-0.5 text-[9px] font-semibold",
+            phase === "connected"
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+              : "border-border bg-surface-2 text-muted-foreground",
+          )}
+          role="status"
+        >
+          {statusLabel}
+        </span>
+        <span className="ml-auto flex items-center gap-2">
+          {tokensSaved > 0 && (
+            <span
+              className="text-primary font-mono text-[10px]"
+              title="Estimated from Napier's context hooks (baseline full reads vs injected slices)"
+            >
+              ≈{tokensSaved.toLocaleString()} tokens saved
+              {checkpoints > 0 ? ` · ${checkpoints} checkpoint${checkpoints === 1 ? "" : "s"}` : ""}
+            </span>
+          )}
+          {checkpoints > 0 && (
+            <button
+              type="button"
+              onClick={() => void rollback()}
+              className="border-border hover:border-primary/40 inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] font-medium"
+            >
+              <RotateCcw className="size-3" /> Roll back last prompt
+            </button>
+          )}
+        </span>
+      </div>
+
+      {error && (
+        <p
+          role="alert"
+          className="rounded-lg border border-rose-400/40 bg-rose-400/10 px-3 py-2 text-[11px] leading-relaxed text-rose-200"
+        >
+          {error}
+        </p>
+      )}
+
+      {phase === "idle" || (phase === "error" && !sessionId) ? (
+        <div className="space-y-3 py-10 text-center">
+          <h3 className="text-[22px] font-semibold tracking-tight">
+            Code with your Cursor subscription, natively.
+          </h3>
+          <p className="text-muted-foreground mx-auto max-w-md text-[12px] leading-relaxed">
+            The official Cursor Agent CLI runs unmodified in your isolated Napier workspace
+            {repositoryFullName ? (
+              <>
+                {" "}
+                on{" "}
+                <span className="text-foreground font-mono text-[11px]">{repositoryFullName}</span>
+              </>
+            ) : (
+              " (clone a repository from Buildspace to work on code)"
+            )}
+            . You sign in once and stay logged in; every prompt starts from a git checkpoint, and
+            Napier compresses context silently to stretch your subscription.
+          </p>
+          <button
+            type="button"
+            onClick={() => void startSession()}
+            className="bg-primary text-primary-foreground inline-flex items-center rounded-xl px-5 py-2.5 text-[13px] font-semibold"
+          >
+            Connect Cursor
+          </button>
+        </div>
+      ) : phase === "starting" ? (
+        <p
+          role="status"
+          className="text-muted-foreground flex items-center justify-center gap-2 py-16 text-[12px]"
+        >
+          <Loader2 className="text-primary size-4 animate-spin" /> Starting your Cursor workspace
+          {repositoryFullName ? ` (cloning ${repositoryFullName})` : ""}…
+        </p>
+      ) : (
+        <>
+          {phase === "waiting-auth" && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/5 px-3 py-2">
+              <p className="text-muted-foreground flex-1 text-[11px] leading-relaxed">
+                Cursor is waiting for sign-in. Finish it in the modal — your login stays in this
+                workspace for future sessions.
+              </p>
+              <button
+                type="button"
+                onClick={() => setModalOpen(true)}
+                className="border-amber-400/40 text-amber-200 hover:bg-amber-400/10 rounded-lg border px-2.5 py-1 text-[10px] font-semibold"
+              >
+                Finish sign-in
+              </button>
+              <button
+                type="button"
+                onClick={() => void startSession()}
+                className="text-muted-foreground hover:text-foreground text-[10px] font-medium"
+              >
+                Restart
+              </button>
+            </div>
+          )}
+          {phase === "error" && sessionId && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-400/30 bg-rose-400/5 px-3 py-2">
+              <p className="text-muted-foreground flex-1 text-[11px] leading-relaxed">
+                Session socket dropped. Your Cursor login persists in the workspace — reconnect to
+                resume.
+              </p>
+              <button
+                type="button"
+                onClick={() => void startSession()}
+                className="border-rose-400/40 text-rose-200 hover:bg-rose-400/10 rounded-lg border px-2.5 py-1 text-[10px] font-semibold"
+              >
+                Reconnect
+              </button>
+            </div>
+          )}
+
+          <div className="border-border bg-background/60 h-[420px] space-y-3 overflow-y-auto rounded-xl border px-4 py-3">
+            {feed.length === 0 && (
+              <p className="text-muted-foreground py-8 text-center text-[12px]">
+                {phase === "connected"
+                  ? "Ask Cursor to build, fix, or refactor — diffs and checkpoints appear here live."
+                  : "Cursor's output will stream here once you're signed in."}
+              </p>
+            )}
+            {feed.map((item, i) => {
+              if (item.kind === "you") {
+                return (
+                  <div key={i} className="space-y-1">
+                    <p className="text-muted-foreground font-mono text-[9px] tracking-[0.18em] uppercase">
+                      You
+                    </p>
+                    <p className="text-[12px] leading-relaxed whitespace-pre-wrap">{item.text}</p>
+                  </div>
+                );
+              }
+              if (item.kind === "output") {
+                return (
+                  <pre
+                    key={i}
+                    className="text-muted-foreground font-mono text-[10px] leading-relaxed whitespace-pre-wrap"
+                  >
+                    {item.text}
+                  </pre>
+                );
+              }
+              if (item.kind === "diff") {
+                return (
+                  <details
+                    key={i}
+                    className="border-border bg-surface/60 rounded-lg border px-3 py-2"
+                  >
+                    <summary className="text-primary cursor-pointer font-mono text-[11px] hover:underline">
+                      {item.path}
+                      {item.diff ? ` · ${item.diff.split("\n").length} diff lines` : " · changed"}
+                    </summary>
+                    {item.diff && (
+                      <pre className="mt-2 max-h-64 overflow-auto font-mono text-[9px] leading-relaxed whitespace-pre">
+                        {item.diff}
+                      </pre>
+                    )}
+                  </details>
+                );
+              }
+              if (item.kind === "checkpoint") {
+                return (
+                  <p
+                    key={i}
+                    className="text-muted-foreground flex items-center gap-1.5 text-[10px]"
+                  >
+                    <CheckCircle2 className="text-primary size-3.5 shrink-0" />
+                    Checkpoint {item.sha ? item.sha.slice(0, 7) : "—"}
+                    {item.files.length > 0 ? ` · ${item.files.join(", ")}` : ""}
+                    {item.tokensSavedEstimate > 0
+                      ? ` · ≈${item.tokensSavedEstimate.toLocaleString()} tokens saved`
+                      : ""}
+                  </p>
+                );
+              }
+              return (
+                <p
+                  key={i}
+                  className={cn(
+                    "text-center text-[10px]",
+                    item.tone === "error"
+                      ? "text-rose-300"
+                      : item.tone === "ok"
+                        ? "text-emerald-300/90"
+                        : "text-muted-foreground",
+                  )}
+                >
+                  {item.text}
+                </p>
+              );
+            })}
+            <div ref={feedEndRef} />
+          </div>
+
+          {phase === "connected" && (
+            <div className="flex items-end gap-2">
+              <textarea
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    sendPrompt();
+                  }
+                }}
+                rows={2}
+                placeholder={busy ? "Cursor is working…" : "Ask Cursor to build, fix, or refactor…"}
+                aria-label="Prompt for Cursor"
+                className="border-border bg-surface-2 focus:border-primary/50 flex-1 rounded-2xl border px-4 py-2.5 text-[13px] leading-relaxed outline-none"
+              />
+              <button
+                type="button"
+                onClick={sendPrompt}
+                disabled={!prompt.trim() || busy}
+                className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-[12px] font-semibold disabled:opacity-50"
+              >
+                {busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                {busy ? "Working…" : "Send"}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
+      <ConnectCursorModal
+        open={modalOpen && phase !== "connected"}
+        authUrl={authUrl}
+        onClose={() => setModalOpen(false)}
+        onRetry={() => void startSession()}
+      />
+    </div>
+  );
+}
+
+function initialUrlOrNull(url: string): string | null {
+  return url.trim() ? url : null;
+}

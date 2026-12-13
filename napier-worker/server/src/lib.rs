@@ -14,6 +14,7 @@
 
 pub mod agent;
 pub mod claude_bridge;
+pub mod cursor_bridge;
 
 use axum::extract::{DefaultBodyLimit, Path as AxumPath, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -61,6 +62,7 @@ pub struct ServerState {
     pub cfg: GatesConfig,
     pub jobs: agent::AgentJobs,
     pub claude_sessions: claude_bridge::ClaudeSessions,
+    pub cursor_sessions: cursor_bridge::CursorSessions,
 }
 
 /// Fail-closed authorization for the gates endpoint.
@@ -483,6 +485,11 @@ async fn health_handler(State(state): State<ServerState>) -> Json<serde_json::Va
             .lock()
             .map(|sessions| sessions.len())
             .unwrap_or(0),
+        "cursorNativeSessions": state
+            .cursor_sessions
+            .lock()
+            .map(|sessions| sessions.len())
+            .unwrap_or(0),
     }))
 }
 
@@ -527,7 +534,7 @@ async fn root_handler(
         "service": "napier-issues-native",
         "description": "Napier issue-intelligence native server (classify, sandbox gates, coding-agent runner)",
         "website": "https://napier-software-intelligence.shuzalniraula.workers.dev",
-        "routes": ["GET /", "GET /health", "POST /classify", "POST /depth", "POST /closed", "POST /go/depth", "POST /go/closed", "POST /gates/run", "POST /agent/run", "GET /agent/status/:runId"],
+        "routes": ["GET /", "GET /health", "POST /classify", "POST /depth", "POST /closed", "POST /go/depth", "POST /go/closed", "POST /gates/run", "POST /agent/run", "GET /agent/status/:runId", "POST /claude/session", "POST /cursor/session", "GET /cursor/session/:id/status", "POST /cursor/session/:id/rollback", "GET /cursor/ws/:id"],
         "treeSitterSourceScan": cfg!(feature = "tree-sitter"),
         "sandboxConfigured": cfg.shared_secret.is_some(),
         "agents": ["claude", "codex", "cursor", "gemini", "qwen", "opencode"],
@@ -773,10 +780,24 @@ pub fn router(cfg: GatesConfig) -> Router {
             post(claude_bridge::rollback_handler),
         )
         .route("/claude/ws/{session_id}", get(claude_bridge::ws_handler))
+        .route(
+            "/cursor/session",
+            post(cursor_bridge::session_start_handler),
+        )
+        .route(
+            "/cursor/session/{session_id}/status",
+            get(cursor_bridge::session_status_handler),
+        )
+        .route(
+            "/cursor/session/{session_id}/rollback",
+            post(cursor_bridge::rollback_handler),
+        )
+        .route("/cursor/ws/{session_id}", get(cursor_bridge::ws_handler))
         .with_state(ServerState {
             cfg,
             jobs: Arc::new(Mutex::new(HashMap::new())),
             claude_sessions: Arc::new(Mutex::new(HashMap::new())),
+            cursor_sessions: Arc::new(Mutex::new(HashMap::new())),
         })
         .layer(CorsLayer::permissive())
         .layer(DefaultBodyLimit::max(8 * 1024 * 1024))

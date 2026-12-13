@@ -45,6 +45,8 @@ COPY --from=go-build /usr/local/bin/napier-go-backend /usr/local/bin/napier-go-b
 # Silent Claude Code hooks for the native workspace bridge (.cjs: always
 # CommonJS regardless of any surrounding package.json "type").
 COPY napier-worker/server/claude-hooks /usr/local/lib/napier-claude-hooks
+# Silent Cursor hooks for the native Cursor workspace bridge (same reason).
+COPY napier-worker/server/cursor-hooks /usr/local/lib/napier-cursor-hooks
 ENV CLAUDE_WORKSPACES_DIR=/tmp/napier-claude-workspaces
 ENV PORT=8080
 ENV GO_BACKEND_BIN=/usr/local/bin/napier-go-backend
