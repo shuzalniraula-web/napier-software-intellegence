@@ -10,13 +10,7 @@
 export type ProviderProtocol = "openai" | "anthropic" | "gemini" | "ollama";
 
 export type ProviderGroupId =
-  | "frontier"
-  | "openweight"
-  | "speed"
-  | "router"
-  | "enterprise"
-  | "local"
-  | "custom";
+  "frontier" | "openweight" | "speed" | "router" | "enterprise" | "local" | "custom";
 
 export type ProviderDefinition = {
   id: string;
@@ -55,75 +49,302 @@ export const PROVIDER_GROUPS: { id: ProviderGroupId; label: string; hint: string
 type Row = readonly [string, string, ProviderProtocol, string, string, string?];
 
 const FRONTIER: Row[] = [
-  ["openai", "OpenAI", "openai", "https://api.openai.com/v1", "gpt-4o-mini", "gpt-4o-mini|gpt-4o|gpt-4.1-mini|o4-mini"],
-  ["anthropic", "Anthropic", "anthropic", "https://api.anthropic.com", "claude-3-5-haiku-latest", "claude-3-5-haiku-latest|claude-sonnet-4-20250514|claude-opus-4-20250514"],
-  ["google-gemini", "Google Gemini", "gemini", "https://generativelanguage.googleapis.com", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite|gemini-2.5-flash|gemini-2.5-pro"],
-  ["mistral", "Mistral AI", "openai", "https://api.mistral.ai/v1", "mistral-small-latest", "mistral-small-latest|mistral-large-latest|codestral-latest"],
-  ["xai", "xAI Grok", "openai", "https://api.x.ai/v1", "grok-3-mini", "grok-3-mini|grok-4|grok-2-1212"],
-  ["deepseek", "DeepSeek", "openai", "https://api.deepseek.com/v1", "deepseek-chat", "deepseek-chat|deepseek-reasoner"],
-  ["moonshot", "Moonshot Kimi", "openai", "https://api.moonshot.ai/v1", "kimi-latest", "kimi-latest|kimi-k2-0711-preview"],
+  [
+    "openai",
+    "OpenAI",
+    "openai",
+    "https://api.openai.com/v1",
+    "gpt-4o-mini",
+    "gpt-4o-mini|gpt-4o|gpt-4.1-mini|o4-mini",
+  ],
+  [
+    "anthropic",
+    "Anthropic",
+    "anthropic",
+    "https://api.anthropic.com",
+    "claude-3-5-haiku-latest",
+    "claude-3-5-haiku-latest|claude-sonnet-4-20250514|claude-opus-4-20250514",
+  ],
+  [
+    "google-gemini",
+    "Google Gemini",
+    "gemini",
+    "https://generativelanguage.googleapis.com",
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite|gemini-2.5-flash|gemini-2.5-pro",
+  ],
+  [
+    "mistral",
+    "Mistral AI",
+    "openai",
+    "https://api.mistral.ai/v1",
+    "mistral-small-latest",
+    "mistral-small-latest|mistral-large-latest|codestral-latest",
+  ],
+  [
+    "xai",
+    "xAI Grok",
+    "openai",
+    "https://api.x.ai/v1",
+    "grok-3-mini",
+    "grok-3-mini|grok-4|grok-2-1212",
+  ],
+  [
+    "deepseek",
+    "DeepSeek",
+    "openai",
+    "https://api.deepseek.com/v1",
+    "deepseek-chat",
+    "deepseek-chat|deepseek-reasoner",
+  ],
+  [
+    "moonshot",
+    "Moonshot Kimi",
+    "openai",
+    "https://api.moonshot.ai/v1",
+    "kimi-latest",
+    "kimi-latest|kimi-k2-0711-preview",
+  ],
   ["moonshot-cn", "Moonshot Kimi (China)", "openai", "https://api.moonshot.cn/v1", "kimi-latest"],
-  ["zai", "Z.ai (Zhipu)", "openai", "https://api.z.ai/api/paas/v4", "glm-4-flash", "glm-4-flash|glm-4-plus|glm-4-air"],
+  [
+    "zai",
+    "Z.ai (Zhipu)",
+    "openai",
+    "https://api.z.ai/api/paas/v4",
+    "glm-4-flash",
+    "glm-4-flash|glm-4-plus|glm-4-air",
+  ],
   ["zhipu", "Zhipu Open Platform", "openai", "https://open.bigmodel.cn/api/paas/v4", "glm-4-flash"],
-  ["qwen", "Alibaba Qwen", "openai", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-plus", "qwen-plus|qwen-max|qwen-turbo"],
+  [
+    "qwen",
+    "Alibaba Qwen",
+    "openai",
+    "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "qwen-plus",
+    "qwen-plus|qwen-max|qwen-turbo",
+  ],
   ["minimax", "MiniMax", "openai", "https://api.minimax.chat/v1", "MiniMax-M1"],
-  ["doubao", "ByteDance Doubao", "openai", "https://ark.cn-beijing.volces.com/api/v3", "doubao-1-5-lite-32k"],
+  [
+    "doubao",
+    "ByteDance Doubao",
+    "openai",
+    "https://ark.cn-beijing.volces.com/api/v3",
+    "doubao-1-5-lite-32k",
+  ],
   ["stepfun", "StepFun", "openai", "https://api.stepfun.com/v1", "step-1-8k"],
   ["01ai", "01.AI Yi", "openai", "https://api.01.ai/v1", "yi-large"],
-  ["modelscope", "ModelScope", "openai", "https://api-inference.modelscope.cn/v1", "Qwen/Qwen2.5-72B-Instruct"],
+  [
+    "modelscope",
+    "ModelScope",
+    "openai",
+    "https://api-inference.modelscope.cn/v1",
+    "Qwen/Qwen2.5-72B-Instruct",
+  ],
 ];
 
 const OPEN_WEIGHT: Row[] = [
-  ["huggingface", "Hugging Face", "openai", "https://router.huggingface.co/v1", "Qwen/Qwen2.5-72B-Instruct", "Qwen/Qwen2.5-72B-Instruct|meta-llama/Llama-3.3-70B-Instruct|mistralai/Mistral-7B-Instruct-v0.3"],
-  ["together", "Together AI", "openai", "https://api.together.xyz/v1", "meta-llama/Llama-3.3-70B-Instruct-Turbo", "meta-llama/Llama-3.3-70B-Instruct-Turbo|meta-llama/Meta-Llama-3.1-8B-Instruct"],
-  ["fireworks", "Fireworks AI", "openai", "https://api.fireworks.ai/inference/v1", "accounts/fireworks/models/llama-v3p3-70b-instruct"],
-  ["replicate", "Replicate", "openai", "https://api.replicate.com/v1", "meta/meta-llama-3.1-405b-instruct"],
-  ["deepinfra", "DeepInfra", "openai", "https://api.deepinfra.com/v1/openai", "meta-llama/Meta-Llama-3-70B-Instruct"],
-  ["novita", "Novita AI", "openai", "https://api.novita.ai/v3/openai", "meta-llama/llama-3.1-70b-instruct"],
-  ["hyperbolic", "Hyperbolic", "openai", "https://api.hyperbolic.xyz/v1", "meta-llama/Meta-Llama-3.1-405B-Instruct"],
-  ["chutes", "Chutes AI", "openai", "https://api.chutes.ai/v1", "meta-llama/Llama-3.3-70B-Instruct"],
+  [
+    "huggingface",
+    "Hugging Face",
+    "openai",
+    "https://router.huggingface.co/v1",
+    "Qwen/Qwen2.5-72B-Instruct",
+    "Qwen/Qwen2.5-72B-Instruct|meta-llama/Llama-3.3-70B-Instruct|mistralai/Mistral-7B-Instruct-v0.3",
+  ],
+  [
+    "together",
+    "Together AI",
+    "openai",
+    "https://api.together.xyz/v1",
+    "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+    "meta-llama/Llama-3.3-70B-Instruct-Turbo|meta-llama/Meta-Llama-3.1-8B-Instruct",
+  ],
+  [
+    "fireworks",
+    "Fireworks AI",
+    "openai",
+    "https://api.fireworks.ai/inference/v1",
+    "accounts/fireworks/models/llama-v3p3-70b-instruct",
+  ],
+  [
+    "replicate",
+    "Replicate",
+    "openai",
+    "https://api.replicate.com/v1",
+    "meta/meta-llama-3.1-405b-instruct",
+  ],
+  [
+    "deepinfra",
+    "DeepInfra",
+    "openai",
+    "https://api.deepinfra.com/v1/openai",
+    "meta-llama/Meta-Llama-3-70B-Instruct",
+  ],
+  [
+    "novita",
+    "Novita AI",
+    "openai",
+    "https://api.novita.ai/v3/openai",
+    "meta-llama/llama-3.1-70b-instruct",
+  ],
+  [
+    "hyperbolic",
+    "Hyperbolic",
+    "openai",
+    "https://api.hyperbolic.xyz/v1",
+    "meta-llama/Meta-Llama-3.1-405B-Instruct",
+  ],
+  [
+    "chutes",
+    "Chutes AI",
+    "openai",
+    "https://api.chutes.ai/v1",
+    "meta-llama/Llama-3.3-70B-Instruct",
+  ],
   ["lambda", "Lambda", "openai", "https://api.lambda.ai/v1", "meta-llama/Llama-3.1-70B-Instruct"],
   ["modal", "Modal", "openai", "https://api.modal.com/v1", "meta-llama/Llama-3.1-70B-Instruct"],
-  ["baseten", "Baseten", "openai", "https://api.baseten.co/v1", "meta-llama/Llama-3.1-70B-Instruct"],
-  ["nebius", "Nebius AI Studio", "openai", "https://api.studio.nebius.ai/v1", "meta-llama/Llama-3.1-70B-Instruct"],
+  [
+    "baseten",
+    "Baseten",
+    "openai",
+    "https://api.baseten.co/v1",
+    "meta-llama/Llama-3.1-70B-Instruct",
+  ],
+  [
+    "nebius",
+    "Nebius AI Studio",
+    "openai",
+    "https://api.studio.nebius.ai/v1",
+    "meta-llama/Llama-3.1-70B-Instruct",
+  ],
 ];
 
 const SPEED: Row[] = [
-  ["groq", "Groq", "openai", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", "llama-3.3-70b-versatile|llama-3.1-8b-instant|mixtral-8x7b-32768"],
-  ["cerebras", "Cerebras", "openai", "https://api.cerebras.ai/v1", "llama3.1-8b", "llama3.1-8b|llama-3.3-70b"],
+  [
+    "groq",
+    "Groq",
+    "openai",
+    "https://api.groq.com/openai/v1",
+    "llama-3.3-70b-versatile",
+    "llama-3.3-70b-versatile|llama-3.1-8b-instant|mixtral-8x7b-32768",
+  ],
+  [
+    "cerebras",
+    "Cerebras",
+    "openai",
+    "https://api.cerebras.ai/v1",
+    "llama3.1-8b",
+    "llama3.1-8b|llama-3.3-70b",
+  ],
   ["sambanova", "SambaNova", "openai", "https://api.sambanova.ai/v1", "Meta-Llama-3.1-8B-Instruct"],
 ];
 
 const ROUTERS: Row[] = [
-  ["openrouter", "OpenRouter", "openai", "https://openrouter.ai/api/v1", "deepseek/deepseek-chat", "deepseek/deepseek-chat|anthropic/claude-3.5-haiku|meta-llama/llama-3.3-70b-instruct:free"],
+  [
+    "openrouter",
+    "OpenRouter",
+    "openai",
+    "https://openrouter.ai/api/v1",
+    "deepseek/deepseek-chat",
+    "deepseek/deepseek-chat|anthropic/claude-3.5-haiku|meta-llama/llama-3.3-70b-instruct:free",
+  ],
   ["litellm", "LiteLLM Cloud", "openai", "https://api.litellm.ai/v1", "gpt-4o-mini"],
   ["requesty", "Requesty", "openai", "https://api.requesty.ai/v1", "openai/gpt-4o-mini"],
   ["aimlapi", "AIML API", "openai", "https://api.aimlapi.com/v1", "openai/gpt-4o-mini"],
   ["portkey", "Portkey", "openai", "https://api.portkey.ai/v1", "gpt-4o-mini"],
-  ["vercel", "Vercel AI Gateway", "openai", "https://ai-gateway.vercel.sh/v1", "openai/gpt-4o-mini"],
+  [
+    "vercel",
+    "Vercel AI Gateway",
+    "openai",
+    "https://ai-gateway.vercel.sh/v1",
+    "openai/gpt-4o-mini",
+  ],
   ["unify", "Unify", "openai", "https://api.unify.ai/v0", "openai/gpt-4o-mini"],
 ];
 
 const ENTERPRISE: Row[] = [
-  ["azure", "Azure OpenAI", "openai", "https://YOUR-RESOURCE.openai.azure.com/openai/v1", "gpt-4o-mini", "gpt-4o-mini|gpt-4o|gpt-4.1-mini"],
-  ["databricks", "Databricks", "openai", "https://YOUR-WORKSPACE.serving-endpoints/v1", "databricks-dbrx-instruct"],
-  ["cloudflare", "Cloudflare Workers AI", "openai", "https://gateway.ai.cloudflare.com/v1/YOUR_ACCOUNT_ID", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
-  ["github-models", "GitHub Models", "openai", "https://models.inference.ai.azure.com", "gpt-4o-mini"],
-  ["nvidia", "NVIDIA NIM", "openai", "https://integrate.api.nvidia.com/v1", "meta/llama-3.1-8b-instruct"],
-  ["perplexity", "Perplexity", "openai", "https://api.perplexity.ai", "sonar", "sonar|sonar-pro|sonar-reasoning-pro"],
+  [
+    "azure",
+    "Azure OpenAI",
+    "openai",
+    "https://YOUR-RESOURCE.openai.azure.com/openai/v1",
+    "gpt-4o-mini",
+    "gpt-4o-mini|gpt-4o|gpt-4.1-mini",
+  ],
+  [
+    "databricks",
+    "Databricks",
+    "openai",
+    "https://YOUR-WORKSPACE.serving-endpoints/v1",
+    "databricks-dbrx-instruct",
+  ],
+  [
+    "cloudflare",
+    "Cloudflare Workers AI",
+    "openai",
+    "https://gateway.ai.cloudflare.com/v1/YOUR_ACCOUNT_ID",
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  ],
+  [
+    "github-models",
+    "GitHub Models",
+    "openai",
+    "https://models.inference.ai.azure.com",
+    "gpt-4o-mini",
+  ],
+  [
+    "nvidia",
+    "NVIDIA NIM",
+    "openai",
+    "https://integrate.api.nvidia.com/v1",
+    "meta/llama-3.1-8b-instruct",
+  ],
+  [
+    "perplexity",
+    "Perplexity",
+    "openai",
+    "https://api.perplexity.ai",
+    "sonar",
+    "sonar|sonar-pro|sonar-reasoning-pro",
+  ],
   ["ai21", "AI21 Labs", "openai", "https://api.ai21.com/studio/v1", "jamba-1.5-mini"],
   ["reka", "Reka AI", "openai", "https://api.reka.ai/v1", "reka-flash"],
-  ["scaleway", "Scaleway", "openai", "https://api.scaleway.com/llama/v1", "meta/llama-3.1-8b-instruct"],
-  ["ovh", "OVHcloud AI Endpoints", "openai", "https://oai.ovhcloud.com/v1", "meta/llama-3.3-70b-instruct"],
+  [
+    "scaleway",
+    "Scaleway",
+    "openai",
+    "https://api.scaleway.com/llama/v1",
+    "meta/llama-3.1-8b-instruct",
+  ],
+  [
+    "ovh",
+    "OVHcloud AI Endpoints",
+    "openai",
+    "https://oai.ovhcloud.com/v1",
+    "meta/llama-3.3-70b-instruct",
+  ],
   ["baidu", "Baidu Qianfan", "openai", "https://qianfan.baidubce.com/v2", "ernie-4.5-turbo"],
-  ["tencent", "Tencent Hunyuan", "openai", "https://api.hunyuan.cloud.tencent.com/v1", "hunyuan-turbos-latest"],
+  [
+    "tencent",
+    "Tencent Hunyuan",
+    "openai",
+    "https://api.hunyuan.cloud.tencent.com/v1",
+    "hunyuan-turbos-latest",
+  ],
   ["upstage", "Upstage Solar", "openai", "https://api.upstage.ai/v1", "solar-pro2"],
   ["deepgram", "Deepgram Nova", "openai", "https://api.deepgram.com/v1", "nova-3"],
   ["iflytek", "iFlytek Spark", "openai", "https://spark-api-open.xf-yun.com/v1", "generalv3.5"],
 ];
 
 const LOCAL: Row[] = [
-  ["ollama", "Ollama", "ollama", "http://localhost:11434", "llama3.2", "llama3.2|llama3.1|qwen2.5-coder|mistral|phi3"],
+  [
+    "ollama",
+    "Ollama",
+    "ollama",
+    "http://localhost:11434",
+    "llama3.2",
+    "llama3.2|llama3.1|qwen2.5-coder|mistral|phi3",
+  ],
   ["lmstudio", "LM Studio", "openai", "http://localhost:1234/v1", "local-model"],
   ["llamacpp", "llama.cpp", "openai", "http://localhost:8080/v1", "local-model"],
   ["vllm", "vLLM", "openai", "http://localhost:8000/v1", "local-model"],
@@ -136,7 +357,13 @@ const LOCAL: Row[] = [
   ["gpt4all", "GPT4All Server", "openai", "http://localhost:4891/v1", "local-model"],
   ["tgi", "Text Generation Inference", "openai", "http://localhost:8080/v1", "local-model"],
   ["xinference", "Xinference", "openai", "http://localhost:9997/v1", "local-model"],
-  ["nimgpu", "NVIDIA NIM (local)", "openai", "http://localhost:8000/v1", "meta/llama-3.1-8b-instruct"],
+  [
+    "nimgpu",
+    "NVIDIA NIM (local)",
+    "openai",
+    "http://localhost:8000/v1",
+    "meta/llama-3.1-8b-instruct",
+  ],
   ["litellmproxy", "LiteLLM Proxy", "openai", "http://localhost:4000/v1", "gpt-4o-mini"],
   ["fastchat", "FastChat", "openai", "http://localhost:8000/v1", "fastchat"],
   ["aphrodite", "Aphrodite", "openai", "http://localhost:2345/v1", "local-model"],
@@ -353,19 +580,63 @@ export function buildChatRequest(args: {
   };
 }
 
+export type ChatUsage = { inputTokens: number; outputTokens: number };
+
+function usageNumber(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
+}
+
+/**
+ * Reads provider-reported token usage (the REAL counts the provider bills
+ * by) from each protocol's response shape. Missing/unrecognized usage is
+ * reported as 0 — callers must show 0, never an estimate dressed as real.
+ */
+export function parseChatUsage(protocol: ProviderProtocol, data: unknown): ChatUsage {
+  const record = (data ?? {}) as Record<string, unknown>;
+  if (protocol === "anthropic") {
+    const usage = (record["usage"] ?? {}) as Record<string, unknown>;
+    return {
+      inputTokens: usageNumber(usage["input_tokens"]),
+      outputTokens: usageNumber(usage["output_tokens"]),
+    };
+  }
+  if (protocol === "gemini") {
+    const usage = (record["usageMetadata"] ?? {}) as Record<string, unknown>;
+    return {
+      inputTokens: usageNumber(usage["promptTokenCount"]),
+      outputTokens: usageNumber(usage["candidatesTokenCount"]),
+    };
+  }
+  if (protocol === "ollama") {
+    return {
+      inputTokens: usageNumber(record["prompt_eval_count"]),
+      outputTokens: usageNumber(record["eval_count"]),
+    };
+  }
+  const usage = (record["usage"] ?? {}) as Record<string, unknown>;
+  return {
+    inputTokens: usageNumber(usage["prompt_tokens"]),
+    outputTokens: usageNumber(usage["completion_tokens"]),
+  };
+}
+
 /** Reads the assistant text out of each protocol's differently shaped reply. */
 export function parseChatResponse(protocol: ProviderProtocol, data: unknown): string {
   const record = (data ?? {}) as Record<string, unknown>;
 
   if (protocol === "anthropic") {
     const content = record["content"] as { text?: string }[] | undefined;
-    return content?.map((part) => part.text ?? "").join("").trim() ?? "";
+    return (
+      content
+        ?.map((part) => part.text ?? "")
+        .join("")
+        .trim() ?? ""
+    );
   }
 
   if (protocol === "gemini") {
     const candidates = record["candidates"] as
-      | { content?: { parts?: { text?: string }[] } }[]
-      | undefined;
+      { content?: { parts?: { text?: string }[] } }[] | undefined;
     return (
       candidates?.[0]?.content?.parts
         ?.map((part) => part.text ?? "")
@@ -380,8 +651,7 @@ export function parseChatResponse(protocol: ProviderProtocol, data: unknown): st
   }
 
   const choices = record["choices"] as
-    | { message?: { content?: unknown }; text?: unknown }[]
-    | undefined;
+    { message?: { content?: unknown }; text?: unknown }[] | undefined;
   const content = choices?.[0]?.message?.content ?? choices?.[0]?.text;
   if (typeof content === "string") return content.trim();
   if (Array.isArray(content))

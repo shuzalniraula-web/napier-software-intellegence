@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { chatWithUserKey, loadUserKey, AiKeyError } from "@/lib/byok.server";
+import { chatWithUserKeyDetailed, loadUserKey, AiKeyError } from "@/lib/byok.server";
 import { githubContent } from "@/lib/integrations/github";
 import {
   coworkConcurrency,
@@ -153,25 +153,23 @@ function evidenceForPillars(
   priorRuns: Record<string, unknown>[],
 ) {
   const code = summaries
-    .map(
-      (repo) =>
-        `${repo.name} (snapshot ${repo.snapshotAt}; branch ${repo.branch})\nFiles: ${repo.files
-          .slice(0, 18)
-          .map((item) => string(object(item)["path"]))
-          .filter(Boolean)
-          .join(", ")}\nStats: ${JSON.stringify(repo.stats ?? {})}`.slice(
-          0,
-          perRepoBudget(30_000, summaries.length),
-        ),
+    .map((repo) =>
+      `${repo.name} (snapshot ${repo.snapshotAt}; branch ${repo.branch})\nFiles: ${repo.files
+        .slice(0, 18)
+        .map((item) => string(object(item)["path"]))
+        .filter(Boolean)
+        .join(", ")}\nStats: ${JSON.stringify(repo.stats ?? {})}`.slice(
+        0,
+        perRepoBudget(30_000, summaries.length),
+      ),
     )
     .join("\n\n");
   const architecture = summaries
-    .map(
-      (repo) =>
-        `${repo.name}\nPackages: ${compactList(repo.packages)}\nServices: ${repo.services.map((item) => `${item.name} (${item.type})`).join(", ")}\nResources: ${repo.resources.map((item) => `${item.service ? `${item.service}:` : ""}${item.name} [${item.kind}]`).join(", ")}\nDependency cycles: ${JSON.stringify(repo.cycles).slice(0, 800)}`.slice(
-          0,
-          perRepoBudget(20_000, summaries.length),
-        ),
+    .map((repo) =>
+      `${repo.name}\nPackages: ${compactList(repo.packages)}\nServices: ${repo.services.map((item) => `${item.name} (${item.type})`).join(", ")}\nResources: ${repo.resources.map((item) => `${item.service ? `${item.service}:` : ""}${item.name} [${item.kind}]`).join(", ")}\nDependency cycles: ${JSON.stringify(repo.cycles).slice(0, 800)}`.slice(
+        0,
+        perRepoBudget(20_000, summaries.length),
+      ),
     )
     .join("\n\n");
   const selectedNames = new Set(summaries.map((repo) => repo.name));
@@ -185,19 +183,18 @@ function evidenceForPillars(
     )
     .join("\n");
   const history = summaries
-    .map(
-      (repo) =>
-        `${repo.name}\nCommits: ${repo.commits
-          .map((item) => {
-            const c = object(item);
-            return `${string(c["sha"]).slice(0, 10)} ${string(c["message"]).slice(0, 180)}`;
-          })
-          .join(" | ")}\nPull requests: ${repo.pullRequests
-          .map((item) => {
-            const p = object(item);
-            return `#${p["number"]} ${string(p["title"])} (${string(p["state"])})`;
-          })
-          .join(" | ")}`.slice(0, perRepoBudget(16_000, summaries.length)),
+    .map((repo) =>
+      `${repo.name}\nCommits: ${repo.commits
+        .map((item) => {
+          const c = object(item);
+          return `${string(c["sha"]).slice(0, 10)} ${string(c["message"]).slice(0, 180)}`;
+        })
+        .join(" | ")}\nPull requests: ${repo.pullRequests
+        .map((item) => {
+          const p = object(item);
+          return `#${p["number"]} ${string(p["title"])} (${string(p["state"])})`;
+        })
+        .join(" | ")}`.slice(0, perRepoBudget(16_000, summaries.length)),
     )
     .join("\n\n");
   const memory = priorRuns
@@ -337,10 +334,19 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
             signals: [],
           }));
           if (signalFeed.signals.length) {
-            const lines = signalFeed.signals.slice(0, 40).map((signal) =>
-              `- [${signal.source}${signal.repository_full_name ? ` ${signal.repository_full_name}` : ""}] ${signal.title}: ${signal.summary}`.slice(0, 220),
-            );
-            pillarContexts.memory = `${pillarContexts.memory ?? ""}\n\nWORKSPACE SIGNALS:\n${lines.join("\n")}`.slice(0, 12_000);
+            const lines = signalFeed.signals
+              .slice(0, 40)
+              .map((signal) =>
+                `- [${signal.source}${signal.repository_full_name ? ` ${signal.repository_full_name}` : ""}] ${signal.title}: ${signal.summary}`.slice(
+                  0,
+                  220,
+                ),
+              );
+            pillarContexts.memory =
+              `${pillarContexts.memory ?? ""}\n\nWORKSPACE SIGNALS:\n${lines.join("\n")}`.slice(
+                0,
+                12_000,
+              );
           }
           const contextSize = Object.values(pillarContexts).reduce(
             (sum, value) => sum + value.length,
@@ -418,6 +424,30 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                     runController.abort("The client disconnected.");
                   }
                 }
+              };
+              // Real provider-reported usage, accumulated across every call
+              // in this run and streamed cumulatively (see api.ai.cowork).
+              const usageTotals = { inputTokens: 0, outputTokens: 0 };
+              const chatCounted = async (
+                keyArg: Parameters<typeof chatWithUserKeyDetailed>[0],
+                systemArg: string,
+                promptArg: string,
+                signalArg?: AbortSignal,
+              ): Promise<string> => {
+                const detailed = await chatWithUserKeyDetailed(
+                  keyArg,
+                  systemArg,
+                  promptArg,
+                  signalArg,
+                );
+                usageTotals.inputTokens += detailed.usage.inputTokens;
+                usageTotals.outputTokens += detailed.usage.outputTokens;
+                send({
+                  type: "usage",
+                  inputTokens: usageTotals.inputTokens,
+                  outputTokens: usageTotals.outputTokens,
+                });
+                return detailed.answer;
               };
               const run = async () => {
                 const sourceEvidence: {
@@ -507,7 +537,7 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                     // ONE call for the whole team roster; shared evidence is paid once.
                     for (const agent of input.agents) send({ type: "agent_started", id: agent.id });
                     try {
-                      const combined = await chatWithUserKey(
+                      const combined = await chatCounted(
                         key,
                         `${AGENT_SYSTEM} Apply the ${perspective.name} perspective: ${perspective.coWorkFocus}`,
                         batchedPrompt({
@@ -586,111 +616,113 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                       send({ type: "synthesis_result", ok: false, error: message });
                     }
                   } else {
-                  // Agents work in bounded waves, so an unlimited roster never opens a provider
-                  // call for every agent at once.
-                  await runWithConcurrency(
-                    input.agents,
-                    coworkConcurrency(input.agents.length),
-                    async (agent) => {
-                      send({ type: "agent_started", id: agent.id });
+                    // Agents work in bounded waves, so an unlimited roster never opens a provider
+                    // call for every agent at once.
+                    await runWithConcurrency(
+                      input.agents,
+                      coworkConcurrency(input.agents.length),
+                      async (agent) => {
+                        send({ type: "agent_started", id: agent.id });
+                        try {
+                          const answer = await chatCounted(
+                            key,
+                            `${AGENT_SYSTEM} Apply the ${perspective.name} perspective: ${perspective.coWorkFocus}`,
+                            sourcePrompt(
+                              input.question,
+                              agent,
+                              pillarContexts,
+                              sourceEvidence,
+                              perspective,
+                            ),
+                            signal,
+                          );
+                          const report: AgentReport = {
+                            id: agent.id,
+                            name: agent.name,
+                            ok: true,
+                            answer,
+                            plainAnswer: plainEnglish(answer),
+                            work: buildAgentWorkArtifact({
+                              agentId: agent.id,
+                              agentName: agent.name,
+                              pillars: agent.pillars,
+                              answer,
+                              pillarContexts,
+                              sourcePaths: sourceEvidence.map(
+                                (file) => `${file.repository}:${file.path}`,
+                              ),
+                              repository: input.repositoryNames[0] ?? null,
+                            }),
+                          };
+                          reports.push(report);
+                          send({ type: "agent_result", ...report, provider: key.provider });
+                        } catch (cause) {
+                          const message =
+                            cause instanceof AiKeyError
+                              ? cause.message
+                              : signal.aborted
+                                ? "This agent request was stopped or timed out."
+                                : "This agent could not complete its provider request.";
+                          const report: AgentReport = {
+                            id: agent.id,
+                            name: agent.name,
+                            ok: false,
+                            error: message,
+                          };
+                          reports.push(report);
+                          send({ type: "agent_result", ...report, provider: key.provider });
+                        }
+                      },
+                    );
+                    const successfulDeep = reports.filter(
+                      (item): item is typeof item & { answer: string } =>
+                        item.ok && Boolean(item.answer),
+                    );
+                    if (successfulDeep.length >= 2 && !signal.aborted) {
+                      send({ type: "synthesis_started" });
                       try {
-                        const answer = await chatWithUserKey(
+                        synthesis = await chatCounted(
                           key,
-                          `${AGENT_SYSTEM} Apply the ${perspective.name} perspective: ${perspective.coWorkFocus}`,
-                          sourcePrompt(
-                            input.question,
-                            agent,
-                            pillarContexts,
-                            sourceEvidence,
-                            perspective,
-                          ),
+                          `${SYNTHESIS_SYSTEM} Apply the ${perspective.name} perspective: ${perspective.coWorkFocus}`,
+                          JSON.stringify({
+                            user_task: input.question,
+                            role_perspective: {
+                              name: perspective.name,
+                              focus: perspective.coWorkFocus,
+                            },
+                            specialist_reports: successfulDeep.map(({ name, answer }) => ({
+                              name,
+                              report: answer.slice(0, 7000),
+                            })),
+                          }),
                           signal,
                         );
-                        const report: AgentReport = {
-                          id: agent.id,
-                          name: agent.name,
+                        send({
+                          type: "synthesis_result",
                           ok: true,
-                          answer,
-                          plainAnswer: plainEnglish(answer),
-                          work: buildAgentWorkArtifact({
-                            agentId: agent.id,
-                            agentName: agent.name,
-                            pillars: agent.pillars,
-                            answer,
-                            pillarContexts,
-                            sourcePaths: sourceEvidence.map(
-                              (file) => `${file.repository}:${file.path}`,
-                            ),
-                            repository: input.repositoryNames[0] ?? null,
-                          }),
-                        };
-                        reports.push(report);
-                        send({ type: "agent_result", ...report, provider: key.provider });
+                          answer: synthesis,
+                          provider: key.provider,
+                        });
                       } catch (cause) {
-                        const message =
-                          cause instanceof AiKeyError
-                            ? cause.message
-                            : signal.aborted
-                              ? "This agent request was stopped or timed out."
-                              : "This agent could not complete its provider request.";
-                        const report: AgentReport = {
-                          id: agent.id,
-                          name: agent.name,
+                        send({
+                          type: "synthesis_result",
                           ok: false,
-                          error: message,
-                        };
-                        reports.push(report);
-                        send({ type: "agent_result", ...report, provider: key.provider });
+                          error:
+                            cause instanceof AiKeyError
+                              ? cause.message
+                              : "Synthesis could not run.",
+                        });
                       }
-                    },
-                  );
-                  const successfulDeep = reports.filter(
-                    (item): item is typeof item & { answer: string } =>
-                      item.ok && Boolean(item.answer),
-                  );
-                  if (successfulDeep.length >= 2 && !signal.aborted) {
-                    send({ type: "synthesis_started" });
-                    try {
-                      synthesis = await chatWithUserKey(
-                        key,
-                        `${SYNTHESIS_SYSTEM} Apply the ${perspective.name} perspective: ${perspective.coWorkFocus}`,
-                        JSON.stringify({
-                          user_task: input.question,
-                          role_perspective: {
-                            name: perspective.name,
-                            focus: perspective.coWorkFocus,
-                          },
-                          specialist_reports: successfulDeep.map(({ name, answer }) => ({
-                            name,
-                            report: answer.slice(0, 7000),
-                          })),
-                        }),
-                        signal,
-                      );
-                      send({
-                        type: "synthesis_result",
-                        ok: true,
-                        answer: synthesis,
-                        provider: key.provider,
-                      });
-                    } catch (cause) {
+                    } else {
                       send({
                         type: "synthesis_result",
                         ok: false,
-                        error:
-                          cause instanceof AiKeyError ? cause.message : "Synthesis could not run.",
+                        skipped: true,
+                        error: successfulDeep.length
+                          ? "A synthesis needs at least two completed reports."
+                          : "No agent produced a report to synthesize.",
                       });
                     }
-                  } else {
-                    send({
-                      type: "synthesis_result",
-                      ok: false,
-                      skipped: true,
-                      error: successfulDeep.length
-                        ? "A synthesis needs at least two completed reports."
-                        : "No agent produced a report to synthesize.",
-                    });
-                  }
                   }
                   const successful = reports.filter(
                     (item): item is typeof item & { answer: string } =>

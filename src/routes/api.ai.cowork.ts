@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { chatWithUserKey, currentUserId, loadUserKey, AiKeyError } from "@/lib/byok.server";
+import { chatWithUserKeyDetailed, currentUserId, loadUserKey, AiKeyError } from "@/lib/byok.server";
 import { githubContent, githubToken } from "@/lib/integrations/github";
 import { buildCoworkContext } from "@/lib/cowork-context";
 import {
@@ -13,11 +13,7 @@ import { buildRepositoryGraph, type RepositorySnapshot } from "@/lib/repository-
 import { buildSystemGraph } from "@/lib/system-graph";
 import type { GraphNode } from "@/lib/graph-data";
 import { redactSource } from "@/lib/source-redaction";
-import {
-  batchedPrompt,
-  economySynthesis,
-  parseBatchedReports,
-} from "@/lib/cowork-batched";
+import { batchedPrompt, economySynthesis, parseBatchedReports } from "@/lib/cowork-batched";
 import { buildAgentWorkArtifact, plainEnglish } from "@/lib/agent-work";
 
 const encoder = new TextEncoder();
@@ -320,6 +316,31 @@ export const Route = createFileRoute("/api/ai/cowork")({
               if (!runController.signal.aborted)
                 controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
             };
+            // Real provider-reported usage, accumulated across every call in
+            // this run and streamed cumulatively — the UI shows only this,
+            // never an estimate.
+            const usageTotals = { inputTokens: 0, outputTokens: 0 };
+            const chatCounted = async (
+              keyArg: Parameters<typeof chatWithUserKeyDetailed>[0],
+              systemArg: string,
+              promptArg: string,
+              signalArg?: AbortSignal,
+            ): Promise<string> => {
+              const detailed = await chatWithUserKeyDetailed(
+                keyArg,
+                systemArg,
+                promptArg,
+                signalArg,
+              );
+              usageTotals.inputTokens += detailed.usage.inputTokens;
+              usageTotals.outputTokens += detailed.usage.outputTokens;
+              send({
+                type: "usage",
+                inputTokens: usageTotals.inputTokens,
+                outputTokens: usageTotals.outputTokens,
+              });
+              return detailed.answer;
+            };
             const run = async () => {
               const workFor = (agent: (typeof input.agents)[number], answer: string) =>
                 buildAgentWorkArtifact({
@@ -386,7 +407,7 @@ export const Route = createFileRoute("/api/ai/cowork")({
                   // five-pillar brain are paid for once, not once per agent.
                   for (const agent of input.agents) send({ type: "agent_started", id: agent.id });
                   try {
-                    const combined = await chatWithUserKey(
+                    const combined = await chatCounted(
                       personalKey,
                       AGENT_SYSTEM,
                       batchedPrompt({
@@ -417,7 +438,8 @@ export const Route = createFileRoute("/api/ai/cowork")({
                         });
                         reports.push({ id: agent.id, name: agent.name, ok: true, answer: text });
                       } else {
-                        const message = "This agent's report was missing from the batched response.";
+                        const message =
+                          "This agent's report was missing from the batched response.";
                         send({ type: "agent_result", id: agent.id, ok: false, error: message });
                         reports.push({ id: agent.id, name: agent.name, ok: false, error: message });
                       }
@@ -443,101 +465,105 @@ export const Route = createFileRoute("/api/ai/cowork")({
                     send({ type: "synthesis_result", ok: false, error: message });
                   }
                 } else {
-                await runWithConcurrency(input.agents, coworkConcurrency(input.agents.length), async (agent) => {
-                  send({ type: "agent_started", id: agent.id });
-                  try {
-                    const answer = await chatWithUserKey(
-                      personalKey,
-                      AGENT_SYSTEM,
-                      agentPrompt(
-                        input.question,
-                        context.scope,
-                        agent,
-                        pillarContexts,
-                        sourceFiles,
-                      ),
-                      signal,
-                    );
-                    send({
-                      type: "agent_result",
-                      id: agent.id,
-                      name: agent.name,
-                      ok: true,
-                      answer,
-                      plainAnswer: plainEnglish(answer),
-                      work: workFor(agent, answer),
-                      provider: personalKey.provider,
-                    });
-                    reports.push({ id: agent.id, name: agent.name, ok: true, answer });
-                  } catch (error) {
-                    const message =
-                      error instanceof AiKeyError
-                        ? error.message
-                        : signal.aborted
-                          ? "This agent request was stopped or timed out."
-                          : "This agent could not complete its provider request.";
-                    send({
-                      type: "agent_result",
-                      id: agent.id,
-                      ok: false,
-                      error: message,
-                      provider: personalKey.provider,
-                    });
-                    reports.push({ id: agent.id, name: agent.name, ok: false, error: message });
-                  }
-                });
+                  await runWithConcurrency(
+                    input.agents,
+                    coworkConcurrency(input.agents.length),
+                    async (agent) => {
+                      send({ type: "agent_started", id: agent.id });
+                      try {
+                        const answer = await chatCounted(
+                          personalKey,
+                          AGENT_SYSTEM,
+                          agentPrompt(
+                            input.question,
+                            context.scope,
+                            agent,
+                            pillarContexts,
+                            sourceFiles,
+                          ),
+                          signal,
+                        );
+                        send({
+                          type: "agent_result",
+                          id: agent.id,
+                          name: agent.name,
+                          ok: true,
+                          answer,
+                          plainAnswer: plainEnglish(answer),
+                          work: workFor(agent, answer),
+                          provider: personalKey.provider,
+                        });
+                        reports.push({ id: agent.id, name: agent.name, ok: true, answer });
+                      } catch (error) {
+                        const message =
+                          error instanceof AiKeyError
+                            ? error.message
+                            : signal.aborted
+                              ? "This agent request was stopped or timed out."
+                              : "This agent could not complete its provider request.";
+                        send({
+                          type: "agent_result",
+                          id: agent.id,
+                          ok: false,
+                          error: message,
+                          provider: personalKey.provider,
+                        });
+                        reports.push({ id: agent.id, name: agent.name, ok: false, error: message });
+                      }
+                    },
+                  );
 
-                const successful = reports.filter(
-                  (report): report is typeof report & { ok: true; answer: string } => report.ok,
-                );
-                if (successful.length >= 2) {
-                  send({ type: "synthesis_started" });
-                  try {
-                    const synthesisInput = JSON.stringify({
-                      user_task: input.question,
-                      specialist_reports: successful.map(({ name, answer }) => ({
-                        name,
-                        report: answer.slice(0, 9000),
-                      })),
-                      reminder:
-                        "Every factual claim must already be present in a specialist report with a citation. Point out conflicts or missing evidence; do not fill gaps.",
-                    });
-                    const synthesis = await chatWithUserKey(
-                      personalKey,
-                      SYNTHESIS_SYSTEM,
-                      synthesisInput,
-                      signal,
-                    );
-                    send({
-                      type: "synthesis_result",
-                      ok: true,
-                      answer: synthesis,
-                      provider: personalKey.provider,
-                    });
-                  } catch (error) {
-                    const message =
-                      error instanceof AiKeyError
-                        ? error.message
-                        : signal.aborted
-                          ? "Synthesis was stopped or timed out; individual reports are preserved."
-                          : "The reports completed, but synthesis could not run.";
+                  const successful = reports.filter(
+                    (report): report is typeof report & { ok: true; answer: string } => report.ok,
+                  );
+                  if (successful.length >= 2) {
+                    send({ type: "synthesis_started" });
+                    try {
+                      const synthesisInput = JSON.stringify({
+                        user_task: input.question,
+                        specialist_reports: successful.map(({ name, answer }) => ({
+                          name,
+                          report: answer.slice(0, 9000),
+                        })),
+                        reminder:
+                          "Every factual claim must already be present in a specialist report with a citation. Point out conflicts or missing evidence; do not fill gaps.",
+                      });
+                      const synthesis = await chatCounted(
+                        personalKey,
+                        SYNTHESIS_SYSTEM,
+                        synthesisInput,
+                        signal,
+                      );
+                      send({
+                        type: "synthesis_result",
+                        ok: true,
+                        answer: synthesis,
+                        provider: personalKey.provider,
+                      });
+                    } catch (error) {
+                      const message =
+                        error instanceof AiKeyError
+                          ? error.message
+                          : signal.aborted
+                            ? "Synthesis was stopped or timed out; individual reports are preserved."
+                            : "The reports completed, but synthesis could not run.";
+                      send({
+                        type: "synthesis_result",
+                        ok: false,
+                        error: message,
+                        provider: personalKey.provider,
+                      });
+                    }
+                  } else {
                     send({
                       type: "synthesis_result",
                       ok: false,
-                      error: message,
-                      provider: personalKey.provider,
+                      skipped: true,
+                      error: successful.length
+                        ? "One agent completed; a cross-agent synthesis needs at least two reports."
+                        : "No agent produced a report to synthesize.",
                     });
                   }
-                } else {
-                  send({
-                    type: "synthesis_result",
-                    ok: false,
-                    skipped: true,
-                    error: successful.length
-                      ? "One agent completed; a cross-agent synthesis needs at least two reports."
-                      : "No agent produced a report to synthesize.",
-                  });
-                }
                 }
                 send({ type: "run_complete" });
               } catch {

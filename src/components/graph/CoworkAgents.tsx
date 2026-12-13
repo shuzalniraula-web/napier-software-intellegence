@@ -179,14 +179,9 @@ export function CoworkAgents({
     const files = snapshot?.analysis?.files.length ?? snapshot?.files?.length ?? 0;
     return `${realRepository || "No repository connected"} · ${files.toLocaleString()} indexed file paths`;
   }, [realRepository, snapshot]);
-  const estimatedTokens = useMemo(() => {
-    const files = snapshot?.analysis?.files?.length ?? snapshot?.files?.length ?? 0;
-    const chars =
-      runMode === "economy"
-        ? files * 150 + profiles.length * 450
-        : files * 600 + profiles.length * 3_200;
-    return Math.max(200, Math.round(chars / 4));
-  }, [snapshot, profiles.length, runMode]);
+  // Real provider-reported usage only (streamed cumulatively by the
+  // server). 0 until a provider reports actual counts — never estimated.
+  const [tokensUsed, setTokensUsed] = useState(0);
 
   const updateProfile = (id: string, update: Partial<CoworkAgentProfile>) => {
     setProfiles((current) =>
@@ -450,7 +445,11 @@ export function CoworkAgents({
             perspectiveId: perspectiveId ?? "staff_architect",
           },
           (frame) => {
-            if (frame.type === "agent_started" && typeof frame.id === "string") {
+            if (frame.type === "usage") {
+              const input = typeof frame["inputTokens"] === "number" ? frame["inputTokens"] : 0;
+              const output = typeof frame["outputTokens"] === "number" ? frame["outputTokens"] : 0;
+              setTokensUsed(input + output);
+            } else if (frame.type === "agent_started" && typeof frame.id === "string") {
               setRun((current) =>
                 current
                   ? {
@@ -555,7 +554,11 @@ export function CoworkAgents({
           mode: runMode,
         },
         (frame) => {
-          if (frame.type === "agent_started" && typeof frame.id === "string") {
+          if (frame.type === "usage") {
+            const input = typeof frame["inputTokens"] === "number" ? frame["inputTokens"] : 0;
+            const output = typeof frame["outputTokens"] === "number" ? frame["outputTokens"] : 0;
+            setTokensUsed(input + output);
+          } else if (frame.type === "agent_started" && typeof frame.id === "string") {
             setRun((current) =>
               current
                 ? {
@@ -708,7 +711,7 @@ export function CoworkAgents({
     );
 
   return (
-    <div className="space-y-4">
+    <div className="flex min-h-[560px] flex-col gap-4">
       <div className="flex items-center gap-2 px-1">
         <p className="text-[13px] font-semibold tracking-tight">Co Work</p>
         <p
@@ -897,27 +900,22 @@ export function CoworkAgents({
         </motion.section>
       )}
 
-      <div className="space-y-2">
-        <p className="text-muted-foreground text-[10px]">
-          Start with a task, or write your own below.
-        </p>
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            "Map the main system flow",
-            "Find a concrete logic risk and cite its source",
-            "Propose a minimal fix and the tests it needs",
-          ].map((suggestion) => (
-            <button
-              type="button"
-              key={suggestion}
-              onClick={() => setQuestion(suggestion)}
-              className="border-border text-muted-foreground hover:border-primary/30 hover:text-foreground rounded-full border px-2.5 py-1 text-[10px] transition-colors"
-            >
-              {suggestion}
-            </button>
-          ))}
-        </div>
-      </div>
+      {/* Idle hint only — vanishes the moment typing or a run starts, so
+          the composer docks calmly at the bottom like Claude's. */}
+      <AnimatePresence initial={false}>
+        {!run && thread.length === 0 && !question.trim() && (
+          <motion.p
+            key="idle-hint"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.25 }}
+            className="text-muted-foreground my-auto px-1 py-10 text-center text-[12px]"
+          >
+            Ask anything about {node.label} — agents answer from repository evidence.
+          </motion.p>
+        )}
+      </AnimatePresence>
 
       {thread.length > 0 && (
         <div className="space-y-3 border-t border-border pt-3">
@@ -944,7 +942,7 @@ export function CoworkAgents({
         </div>
       )}
 
-      <form onSubmit={submit} className="sticky bottom-3 z-10 mt-2">
+      <form onSubmit={submit} className="sticky bottom-3 z-10 mt-auto">
         <AnimatePresence>
           {editing && (
             <motion.section
@@ -1083,7 +1081,7 @@ export function CoworkAgents({
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
             placeholder={`Give ${profiles.length} agent${profiles.length === 1 ? "" : "s"} a task about ${node.label}…`}
-            rows={2}
+            rows={Math.min(6, Math.max(2, question.split("\n").length))}
             maxLength={4000}
             className="w-full resize-none bg-transparent px-2 pt-1 text-[13px] leading-relaxed outline-none"
             aria-label="Task for Co Work agents"
@@ -1106,6 +1104,15 @@ export function CoworkAgents({
             >
               <SlidersHorizontal className="size-3.5" />
               {profiles.length} agent{profiles.length === 1 ? "" : "s"}
+            </button>
+            <button
+              type="button"
+              onClick={addAgent}
+              aria-label="Add another agent"
+              title="Add another agent — there is no limit"
+              className="border-primary/40 text-primary hover:bg-primary/10 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-colors"
+            >
+              <Plus className="size-3.5" /> Add agent
             </button>
             <div
               className="border-border bg-background inline-flex rounded-full border p-0.5 text-[10px]"
@@ -1158,7 +1165,7 @@ export function CoworkAgents({
               </button>
             )}
             <span className="text-muted-foreground hidden text-[9px] sm:inline">
-              ≈{estimatedTokens.toLocaleString()} tokens
+              {tokensUsed.toLocaleString()} tokens used
             </span>
             <span className="flex-1" />
             <button

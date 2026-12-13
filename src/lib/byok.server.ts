@@ -6,6 +6,7 @@ import {
   buildListRequest,
   getProvider,
   parseChatResponse,
+  parseChatUsage,
   parseModelList,
   resolveProviderId,
   type ProviderDefinition,
@@ -84,15 +85,21 @@ export function platformGeminiKey(): StoredKey | null {
   };
 }
 
-const PRIVATE_HOST =
-  /^(?:localhost|.*\.localhost|.*\.local|.*\.internal|.*\.test|.*\.example)$/i;
+const PRIVATE_HOST = /^(?:localhost|.*\.localhost|.*\.local|.*\.internal|.*\.test|.*\.example)$/i;
 
 function isPrivateHost(hostname: string): boolean {
   if (PRIVATE_HOST.test(hostname)) return true;
   // IPv4 literals in the loopback, link-local and private ranges.
   if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname)) {
     const [a, b] = hostname.split(".").map(Number);
-    return a === 127 || a === 10 || a === 0 || (a === 172 && b! >= 16 && b! <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+    return (
+      a === 127 ||
+      a === 10 ||
+      a === 0 ||
+      (a === 172 && b! >= 16 && b! <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 169 && b === 254)
+    );
   }
   // IPv6 literals and anything with a port are refused for hosted providers.
   return hostname.includes(":");
@@ -359,12 +366,12 @@ export async function listProviderModels(
   return parseModelList(definition.protocol, await response.json());
 }
 
-export async function chatWithUserKey(
+export async function chatWithUserKeyDetailed(
   key: StoredKey,
   system: string,
   prompt: string,
   signal?: AbortSignal,
-): Promise<string> {
+): Promise<{ answer: string; usage: { inputTokens: number; outputTokens: number } }> {
   // Safety net for every route: a loopback or LAN endpoint can only be
   // reached from the user's own browser, never from the Worker.
   if (key.local)
@@ -386,5 +393,18 @@ export async function chatWithUserKey(
       response.status,
     );
   const data = (await response.json()) as unknown;
-  return parseChatResponse(key.protocol, data) || "No answer returned.";
+  return {
+    answer: parseChatResponse(key.protocol, data) || "No answer returned.",
+    usage: parseChatUsage(key.protocol, data),
+  };
+}
+
+export async function chatWithUserKey(
+  key: StoredKey,
+  system: string,
+  prompt: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const detailed = await chatWithUserKeyDetailed(key, system, prompt, signal);
+  return detailed.answer;
 }
