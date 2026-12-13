@@ -7,6 +7,59 @@ import {
   platformGeminiKey,
 } from "@/lib/byok.server";
 import { systemForMode } from "@/lib/ai-prompts";
+import { callerKey, rateLimited } from "@/lib/public-api-limit";
+
+/**
+ * Keyless fallback shared by chat + Virtual Code Lab generation: when the
+ * user has no BYOK key and no operator platform key is configured, ask the
+ * Fly sidecar to run OpenCode's free models (big-pickle) through the CLI.
+ * The direct Zen API refuses anonymous server-IP calls, but the CLI's
+ * keyless free tier answers (verified locally). Free quota is OpenCode's
+ * and shared by this server's egress — exhaustion surfaces as an honest
+ * 429, never a silent substitution. Returns null when no sandbox is
+ * configured so the caller keeps the explicit needsKey response.
+ */
+async function chatWithFreeModels(
+  system: string,
+  prompt: string,
+): Promise<{ answer: string } | { error: string; status: number } | null> {
+  const url = (process.env["NAPIER_SANDBOX_URL"] ?? "").replace(/\/$/, "");
+  const sandboxKey = process.env["NAPIER_SANDBOX_KEY"] ?? "";
+  if (!url || !sandboxKey) return null;
+  let response: Response;
+  try {
+    response = await fetch(`${url}/free-gen`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-napier-sandbox-key": sandboxKey,
+      },
+      body: JSON.stringify({ system, prompt }),
+      signal: AbortSignal.timeout(240_000),
+    });
+  } catch {
+    return {
+      error:
+        "Free generation is busy or unreachable right now — try again shortly, or connect a provider in API Settings.",
+      status: 502,
+    };
+  }
+  const payload = (await response.json().catch(() => null)) as {
+    answer?: unknown;
+    error?: unknown;
+  } | null;
+  if (!response.ok) {
+    return {
+      error:
+        typeof payload?.error === "string"
+          ? payload.error
+          : "OpenCode free models are busy or rate-limited right now — try again shortly, or connect a provider in API Settings.",
+      status: response.status === 429 ? 429 : 502,
+    };
+  }
+  const answer = typeof payload?.answer === "string" ? payload.answer : "";
+  return answer ? { answer } : { error: "Free generation returned no text.", status: 502 };
+}
 
 async function readBoundedJson(request: Request): Promise<unknown> {
   const maxBytes = 150_000;
@@ -61,6 +114,11 @@ export const Route = createFileRoute("/api/ai/chat")({
             { status: 403 },
           );
         }
+        if (rateLimited(callerKey(request)))
+          return Response.json(
+            { error: "Too many requests. Try again shortly.", needsKey: false },
+            { status: 429 },
+          );
         const userId = await currentUserId(request);
         if (!userId)
           return Response.json(
@@ -70,19 +128,11 @@ export const Route = createFileRoute("/api/ai/chat")({
 
         const personalKey = await loadUserKey(userId);
         const key = personalKey ?? platformGeminiKey();
-        if (!key)
-          return Response.json(
-            {
-              error: "Add your AI provider key in API Settings to run code intelligence and chat.",
-              needsKey: true,
-            },
-            { status: 428 },
-          );
 
         // A local runtime is unreachable from a Cloudflare Worker, so tell the
         // caller to run it in the browser instead of timing out against a
         // loopback address the Worker can never dial.
-        if (key.local)
+        if (key?.local)
           return Response.json(
             { error: "This provider runs on your own machine.", local: true, needsKey: false },
             { status: 409 },
@@ -100,11 +150,34 @@ export const Route = createFileRoute("/api/ai/chat")({
               { status: 400 },
             );
 
-          const answer = await chatWithUserKey(
-            key,
-            systemForMode(mode),
-            context ? `Graph context:\n${context}\n\nQuestion: ${prompt}` : prompt,
-          );
+          const fullPrompt = context ? `Graph context:\n${context}\n\nQuestion: ${prompt}` : prompt;
+          if (!key) {
+            // No BYOK and no operator platform key: OpenCode free models via
+            // the Fly CLI (same free tier OpenCode users get in Buildspace).
+            const free = await chatWithFreeModels(systemForMode(mode), fullPrompt);
+            if (!free)
+              return Response.json(
+                {
+                  error:
+                    "Add your AI provider key in API Settings to run code intelligence and chat. (Free OpenCode generation is not available on this deployment.)",
+                  needsKey: true,
+                },
+                { status: 428 },
+              );
+            if ("error" in free)
+              return Response.json(
+                { error: free.error, needsKey: false, freeLimit: free.status === 429 },
+                { status: free.status },
+              );
+            return Response.json({
+              answer: free.answer,
+              provider: "opencode/big-pickle",
+              platformFallback: true,
+              free: true,
+            });
+          }
+
+          const answer = await chatWithUserKey(key, systemForMode(mode), fullPrompt);
           return Response.json({
             answer,
             provider: key.provider,

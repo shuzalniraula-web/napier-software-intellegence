@@ -713,6 +713,22 @@ async fn agent_start_handler(
     ))
 }
 
+async fn free_gen_handler(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    Json(req): Json<agent::FreeGenRequest>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    require_sandbox(&state.cfg, &headers)?;
+    let answer = agent::run_free_generation(req)
+        .await
+        .map_err(|(code, msg)| (code, Json(serde_json::json!({ "error": msg }))))?;
+    Ok(Json(serde_json::json!({
+        "answer": answer,
+        "provider": "opencode/big-pickle",
+        "free": true,
+    })))
+}
+
 async fn agent_status_handler(
     State(state): State<ServerState>,
     headers: HeaderMap,
@@ -742,6 +758,7 @@ pub fn router(cfg: GatesConfig) -> Router {
         .route("/go/closed", post(go_closed_handler))
         .route("/gates/run", post(gates_handler))
         .route("/agent/run", post(agent_start_handler))
+        .route("/free-gen", post(free_gen_handler))
         .route("/agent/status/{run_id}", get(agent_status_handler))
         .route(
             "/claude/session",

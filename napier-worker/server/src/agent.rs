@@ -738,6 +738,131 @@ pub(crate) async fn check_agent_binary(
     }
 }
 
+/// Request for a one-shot free-model completion (no user credential, no
+/// operator key): used by the web worker as the keyless fallback for chat /
+/// Virtual Code Lab generation via OpenCode's $0 models.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FreeGenRequest {
+    #[serde(default)]
+    pub system: String,
+    pub prompt: String,
+}
+
+/// Extracts the model's answer text from `opencode run` formatted output:
+/// strips ANSI, drops the "> build · <model>" header line opencode prints.
+pub fn clean_free_answer(raw: &str) -> String {
+    let text = crate::claude_bridge::strip_ansi(raw);
+    let mut lines: Vec<&str> = text.lines().collect();
+    while lines
+        .first()
+        .is_some_and(|l| l.trim().is_empty() || l.trim_start().starts_with("> build"))
+    {
+        lines.remove(0);
+    }
+    while lines.last().is_some_and(|l| l.trim().is_empty()) {
+        lines.pop();
+    }
+    lines.join("\n").trim().to_string()
+}
+
+/// Runs OpenCode's free tier (`opencode/big-pickle`) headlessly with NO
+/// credential in the environment. The CLI's free models answer keyless
+/// (verified locally against the installed CLI); the direct Zen API
+/// refuses anonymous server-IP calls, which is why this goes through the
+/// CLI like a real OpenCode user. Free quota is OpenCode's, shared by
+/// this machine's egress — exhaustion surfaces as an honest 429.
+pub async fn run_free_generation(req: FreeGenRequest) -> Result<String, (StatusCode, String)> {
+    let system = req.system.trim();
+    let prompt = req.prompt.trim();
+    if prompt.is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "prompt must not be empty".to_string(),
+        ));
+    }
+    if prompt.len() + system.len() > 64 * 1024 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "free generation request is too large".to_string(),
+        ));
+    }
+    check_agent_binary("opencode", &["--version".to_string()]).await?;
+
+    let root = crate::unique_temp_dir("napier-freegen");
+    let work = root.join("work");
+    let home = root.join("home");
+    let result = async {
+        for sub in ["data", "config", "cache"] {
+            tokio::fs::create_dir_all(home.join(sub))
+                .await
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("freegen home: {e}")))?;
+        }
+        tokio::fs::create_dir_all(&work)
+            .await
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("freegen workdir: {e}")))?;
+
+        let combined = if system.is_empty() {
+            prompt.to_string()
+        } else {
+            format!("{system}\n\n{prompt}")
+        };
+        let mut command = tokio::process::Command::new("opencode");
+        command
+            .current_dir(&work)
+            .args(["run", "--auto", "--model", "opencode/big-pickle"])
+            .arg(&combined)
+            .env("HOME", &home)
+            .env("XDG_DATA_HOME", home.join("data"))
+            .env("XDG_CONFIG_HOME", home.join("config"))
+            .env("XDG_CACHE_HOME", home.join("cache"));
+        // No credential env survives: free models are the point.
+        clear_credential_env(&mut command);
+
+        let output = tokio::time::timeout(Duration::from_secs(240), command.output())
+            .await
+            .map_err(|_| (StatusCode::GATEWAY_TIMEOUT, "free generation timed out".to_string()))?
+            .map_err(|e| {
+                (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    format!("could not start opencode: {e}"),
+                )
+            })?;
+
+        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        let combined_out = format!("{stdout}\n{stderr}");
+        if combined_out.contains("FreeUsageLimitError")
+            || combined_out.contains("Free usage limit")
+        {
+            return Err((
+                StatusCode::TOO_MANY_REQUESTS,
+                "OpenCode free limit reached for this server — connect a provider key in API Settings, or retry later".to_string(),
+            ));
+        }
+        if !output.status.success() {
+            return Err((
+                StatusCode::BAD_GATEWAY,
+                format!(
+                    "free generation failed: {}",
+                    tail(&crate::claude_bridge::strip_ansi(&combined_out), 500)
+                ),
+            ));
+        }
+        let answer = clean_free_answer(&stdout);
+        if answer.is_empty() {
+            return Err((
+                StatusCode::BAD_GATEWAY,
+                "free generation returned no text".to_string(),
+            ));
+        }
+        Ok(answer)
+    }
+    .await;
+    let _ = tokio::fs::remove_dir_all(&root).await;
+    result
+}
+
 /// Run one agent session end to end on a disposable clone.
 pub async fn run_agent(
     req: AgentRunRequest,
@@ -1216,6 +1341,14 @@ mod tests {
         assert_eq!(AgentKind::Qwen.program(), "qwen");
         assert_eq!(AgentKind::parse("gemini-cli"), Some(AgentKind::Gemini));
         assert_eq!(AgentKind::parse("qwen-code"), Some(AgentKind::Qwen));
+    }
+
+    #[test]
+    fn free_answer_extraction_drops_header_and_ansi() {
+        let raw = "\u{1b}[36m> build · big-pickle\u{1b}[0m\n\nconst x = 1;\n";
+        assert_eq!(clean_free_answer(raw), "const x = 1;");
+        assert_eq!(clean_free_answer("\n\nhello\n\n"), "hello");
+        assert_eq!(clean_free_answer("  \n"), "");
     }
 
     #[test]

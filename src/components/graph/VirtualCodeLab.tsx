@@ -47,7 +47,13 @@ export function VirtualCodeLab({
 }) {
   const repositoryFullName = snapshot?.repository?.full_name ?? node.repo ?? null;
   const branch = snapshot?.repository?.default_branch || "main";
-  const relatedIds = useMemo(() => childrenOf(node).slice(0, 30).map((c) => c.id), [node]);
+  const relatedIds = useMemo(
+    () =>
+      childrenOf(node)
+        .slice(0, 30)
+        .map((c) => c.id),
+    [node],
+  );
   const suggestedPath = node.detail?.path ?? node.analysisRef?.paths[0] ?? null;
   const [prompt, setPrompt] = useState(SAMPLE_PROMPT);
   const [code, setCode] = useState("");
@@ -115,7 +121,11 @@ export function VirtualCodeLab({
           suggestedPath?: string | null;
         };
         if (controller.signal.aborted || !data.brief) return;
-        setBrief({ text: data.brief, scope: data.scope ?? node.label, sourcePaths: data.sourcePaths ?? [] });
+        setBrief({
+          text: data.brief,
+          scope: data.scope ?? node.label,
+          sourcePaths: data.sourcePaths ?? [],
+        });
         if (!targetPath && data.suggestedPath) setTargetPath(data.suggestedPath);
       } catch {
         // Offline mode: the deterministic local review still works below.
@@ -156,19 +166,23 @@ export function VirtualCodeLab({
       );
       setPreflight({
         code: fileData?.evidence?.content ?? "",
-        commits: (fileData?.evidence?.commits ?? []).slice(0, 8).map((c: Record<string, unknown>) => ({
-          message: String(c["message"] ?? ""),
-          sha: String(c["sha"] ?? ""),
-          date: String(c["date"] ?? ""),
-          url: String(c["url"] ?? ""),
-          files: Array.isArray(c["files"]) ? (c["files"] as string[]) : [],
-        })),
-        pullRequests: (evData?.pullRequests ?? []).slice(0, 8).map((p: Record<string, unknown>) => ({
-          number: String(p["number"] ?? ""),
-          title: String(p["title"] ?? ""),
-          url: String(p["url"] ?? ""),
-          state: String(p["state"] ?? ""),
-        })),
+        commits: (fileData?.evidence?.commits ?? [])
+          .slice(0, 8)
+          .map((c: Record<string, unknown>) => ({
+            message: String(c["message"] ?? ""),
+            sha: String(c["sha"] ?? ""),
+            date: String(c["date"] ?? ""),
+            url: String(c["url"] ?? ""),
+            files: Array.isArray(c["files"]) ? (c["files"] as string[]) : [],
+          })),
+        pullRequests: (evData?.pullRequests ?? [])
+          .slice(0, 8)
+          .map((p: Record<string, unknown>) => ({
+            number: String(p["number"] ?? ""),
+            title: String(p["title"] ?? ""),
+            url: String(p["url"] ?? ""),
+            state: String(p["state"] ?? ""),
+          })),
         importers: (evData?.dependents ?? [])
           .map((d: { path?: string }) => String(d?.path ?? ""))
           .filter(Boolean),
@@ -243,7 +257,8 @@ export function VirtualCodeLab({
             suggestedPath?: string;
             error?: string;
           };
-          if (!res.ok || !data.review) throw new Error(data.error ?? "Could not review this change.");
+          if (!res.ok || !data.review)
+            throw new Error(data.error ?? "Could not review this change.");
           next = data.review;
           setTargetPath(data.suggestedPath || preferredPath || targetPath);
         } catch {
@@ -332,7 +347,9 @@ export function VirtualCodeLab({
           "Five-pillar evidence: unavailable — graph structure only.",
         ].join("\n"),
       ...(teamBrief
-        ? [`SECOND CONTEXT — THE WHOLE TEAM (use it to avoid breaking other repositories):\n${teamBrief}`]
+        ? [
+            `SECOND CONTEXT — THE WHOLE TEAM (use it to avoid breaking other repositories):\n${teamBrief}`,
+          ]
         : []),
       ...(preflight
         ? [
@@ -365,7 +382,7 @@ export function VirtualCodeLab({
       if (!result.ok) {
         setGenerationError(
           result.needsKey
-            ? "No AI provider connected — this is an offline deterministic draft. Connect AI Providers for model-generated code."
+            ? "No AI provider connected and free generation is unavailable on this deployment — this is an offline deterministic draft. Connect AI Providers for model-generated code."
             : result.error,
         );
       }
@@ -460,7 +477,8 @@ export function VirtualCodeLab({
         branch?: string;
         error?: string;
       };
-      if (!prRes.ok) throw new Error(created.error ?? "Could not open the production pull request.");
+      if (!prRes.ok)
+        throw new Error(created.error ?? "Could not open the production pull request.");
       const url = created.pullRequest?.html_url ?? created.pullRequest?.url;
       setDeployResult(
         `Deployed for production review${url ? `: ${url}` : ` on branch ${created.branch ?? "the new branch"}`}. Repository CI must pass before merge.`,
@@ -583,8 +601,15 @@ export function VirtualCodeLab({
                     <p className="text-muted-foreground">No stored commit touched this file.</p>
                   )}
                   {preflight.pullRequests.map((pull) => (
-                    <a key={pull.number} href={pull.url} target="_blank" rel="noreferrer" className="text-primary inline-flex items-center gap-1 hover:underline">
-                      <GitPullRequest className="size-2.5" /> #{pull.number} {pull.title} · {pull.state}
+                    <a
+                      key={pull.number}
+                      href={pull.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-primary inline-flex items-center gap-1 hover:underline"
+                    >
+                      <GitPullRequest className="size-2.5" /> #{pull.number} {pull.title} ·{" "}
+                      {pull.state}
                     </a>
                   ))}
                 </div>
@@ -641,10 +666,10 @@ export function VirtualCodeLab({
           />
           <div className="mt-2.5 flex items-center justify-between">
             <p className="text-muted-foreground text-[10px] leading-relaxed">
-              Before writing a line, Napier reads the code that made this part what it is —
-              the earlier file, the pull request and commit behind it, what imports it and what
-              it reaches, and the lessons recorded on that path. The edit is written from all
-              of that, then reviewed.
+              Before writing a line, Napier reads the code that made this part what it is — the
+              earlier file, the pull request and commit behind it, what imports it and what it
+              reaches, and the lessons recorded on that path. The edit is written from all of that,
+              then reviewed.
             </p>
             <button
               onClick={generate}
@@ -863,9 +888,7 @@ export function VirtualCodeLab({
                 ))}
               </ul>
             )}
-            <div className="text-muted-foreground mt-4 text-[10px] tracking-normal">
-              Owners
-            </div>
+            <div className="text-muted-foreground mt-4 text-[10px] tracking-normal">Owners</div>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {context.owners.map((o) => (
                 <span
@@ -923,7 +946,9 @@ export function VirtualCodeLab({
             ) : (
               <CircleAlert
                 className="size-5 shrink-0"
-                style={{ color: review?.verdict === "breaking" ? "var(--break)" : "var(--attention)" }}
+                style={{
+                  color: review?.verdict === "breaking" ? "var(--break)" : "var(--attention)",
+                }}
               />
             )}
             <div className="min-w-0 flex-1">
@@ -1069,12 +1094,17 @@ export function VirtualCodeLab({
                       ))}
                     </div>
                   ) : (
-                    <p className="text-muted-foreground text-[10px]">No registered contract is touched.</p>
+                    <p className="text-muted-foreground text-[10px]">
+                      No registered contract is touched.
+                    </p>
                   )}
                   {review.simulation?.commands.length ? (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {review.simulation.commands.slice(0, 6).map((command) => (
-                        <code key={command} className="bg-surface-2 rounded px-1.5 py-0.5 text-[10px]">
+                        <code
+                          key={command}
+                          className="bg-surface-2 rounded px-1.5 py-0.5 text-[10px]"
+                        >
                           {command}
                         </code>
                       ))}
@@ -1155,7 +1185,10 @@ export function VirtualCodeLab({
                 </h3>
                 <ul className="space-y-2">
                   {review.parts.map((item) => (
-                    <li key={`${item.kind}-${item.part}`} className="border-border bg-surface rounded-lg border px-3 py-2">
+                    <li
+                      key={`${item.kind}-${item.part}`}
+                      className="border-border bg-surface rounded-lg border px-3 py-2"
+                    >
                       <div className="flex items-center justify-between gap-3 text-[11px]">
                         <span className="min-w-0 truncate font-mono">{item.part}</span>
                         <span className="shrink-0 font-semibold">{item.health}/100</span>
@@ -1189,7 +1222,10 @@ export function VirtualCodeLab({
                   </h3>
                   <ul className="space-y-1 text-[10px] leading-relaxed">
                     {review.reasons.map((reason, index) => (
-                      <li key={index} className="border-border bg-surface rounded-md border px-2.5 py-1.5">
+                      <li
+                        key={index}
+                        className="border-border bg-surface rounded-md border px-2.5 py-1.5"
+                      >
                         {reason}
                       </li>
                     ))}
@@ -1234,7 +1270,11 @@ export function VirtualCodeLab({
                   disabled={deploying || !repositoryFullName}
                   className="bg-primary text-primary-foreground hover:bg-primary-glow flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-[11px] font-semibold transition-colors disabled:opacity-50"
                 >
-                  {deploying ? <Loader2 className="size-3.5 animate-spin" /> : <GitPullRequest className="size-3.5" />}
+                  {deploying ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <GitPullRequest className="size-3.5" />
+                  )}
                   Deploy to production
                 </button>
               )}
