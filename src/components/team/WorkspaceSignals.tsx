@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, RefreshCw, Search } from "lucide-react";
 
 type Signal = {
   id: string;
@@ -136,7 +135,9 @@ export function WorkspaceSignals({
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/signals`);
+      const response = await fetch(
+        `/api/team/workspaces/${encodeURIComponent(workspaceId)}/signals`,
+      );
       const data = (await response.json()) as Feed & { error?: string };
       if (!response.ok) throw new Error(data.error ?? "Could not load signals.");
       setFeed(data);
@@ -149,9 +150,7 @@ export function WorkspaceSignals({
 
   const loadBrief = useCallback(async () => {
     try {
-      const response = await fetch(
-        `/api/team/workspaces/${encodeURIComponent(workspaceId)}/brief`,
-      );
+      const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/brief`);
       if (!response.ok) return;
       setBrief((await response.json()) as BriefResponse);
     } catch {
@@ -263,29 +262,26 @@ export function WorkspaceSignals({
 
   // Diagnose one real signal: Napier joins it to the stored repository evidence
   // and asks for a root-cause candidate with every claim sourced.
-  const diagnose = useCallback(
-    async (signalId: string) => {
-      setDiagnosing(signalId);
-      setDiagnosisError("");
-      setDiagnosis(null);
-      try {
-        const response = await fetch("/api/diagnosis", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ signalId }),
-        });
-        const data = await response.json();
-        if (!response.ok || !data.ok)
-          throw new Error(data.error ?? "Could not diagnose this signal.");
-        setDiagnosis({ id: signalId, payload: data });
-      } catch (cause) {
-        setDiagnosisError(cause instanceof Error ? cause.message : "Diagnosis failed.");
-      } finally {
-        setDiagnosing(null);
-      }
-    },
-    [],
-  );
+  const diagnose = useCallback(async (signalId: string) => {
+    setDiagnosing(signalId);
+    setDiagnosisError("");
+    setDiagnosis(null);
+    try {
+      const response = await fetch("/api/diagnosis", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ signalId }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok)
+        throw new Error(data.error ?? "Could not diagnose this signal.");
+      setDiagnosis({ id: signalId, payload: data });
+    } catch (cause) {
+      setDiagnosisError(cause instanceof Error ? cause.message : "Diagnosis failed.");
+    } finally {
+      setDiagnosing(null);
+    }
+  }, []);
 
   // Relevance stays silent: important signals simply move up the feed.
   const orderedVisible = useMemo(() => {
@@ -305,47 +301,30 @@ export function WorkspaceSignals({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-primary text-[10px] font-mono tracking-normal">
-            Your tools, in one feed
-          </p>
-          <h2 className="mt-1 text-lg font-semibold tracking-tight">Activity</h2>
-          <p className="text-muted-foreground mt-0.5 text-xs">
-            Pull requests, CI results and issues — what your team just did, with the code it touched.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void sync()}
-            disabled={loading}
-            className="bg-primary text-primary-foreground hover:bg-primary-glow rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50"
-          >
-            Sync sources
-          </button>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="border-border bg-surface hover:bg-surface-2 inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium"
-          >
-            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
-          </button>
-        </div>
+        <h2 className="text-lg font-semibold tracking-tight">Activity</h2>
+        <button
+          type="button"
+          onClick={() => void sync()}
+          disabled={loading}
+          className="border-border bg-card hover:border-primary/40 rounded-lg border px-3 py-2 text-xs font-medium disabled:opacity-50"
+        >
+          {loading ? "Syncing…" : "Sync now"}
+        </button>
       </div>
 
       {error && <p className="text-destructive text-xs">{error}</p>}
 
       {gaps.length > 0 && (
         <section className="border-border bg-card/60 rounded-xl border p-3">
-          <p className="text-primary font-mono text-[10px] font-semibold tracking-normal">
+          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
             Knowledge gaps
-          </p>
-          <p className="text-muted-foreground mt-1 text-[10px]">
-            Asked repeatedly with no saved answer. A proposed decision is saved automatically — answer once to close it.
           </p>
           <div className="mt-2 space-y-1.5">
             {gaps.slice(0, 3).map((gap) => (
-              <div key={gap.question} className="border-border bg-background/60 flex flex-wrap items-center gap-2 rounded-lg border p-2.5">
+              <div
+                key={gap.question}
+                className="border-border bg-background/60 flex flex-wrap items-center gap-2 rounded-lg border p-2.5"
+              >
                 <span className="min-w-0 flex-1 text-[11px] font-medium">{gap.question}</span>
                 <span className="text-muted-foreground text-[10px]">asked {gap.asked}×</span>
                 <button
@@ -361,24 +340,24 @@ export function WorkspaceSignals({
         </section>
       )}
 
-      <form onSubmit={(event) => void askAnswer(event)} className="border-border bg-card/60 rounded-xl border p-3">
-        <label htmlFor="memory-search" className="text-xs font-semibold">
-          Understand anything
+      <form
+        onSubmit={(event) => void askAnswer(event)}
+        className="border-border bg-card/60 rounded-xl border p-3"
+      >
+        <label
+          htmlFor="memory-search"
+          className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase"
+        >
+          Ask the team&apos;s memory
         </label>
-        <p className="text-muted-foreground mt-0.5 text-[11px]">
-          One question, one cited answer from GitHub, Gmail, Jira and past decisions — in under two minutes.
-        </p>
         <div className="mt-2 flex gap-2">
-          <div className="relative min-w-0 flex-1">
-            <Search className="text-muted-foreground absolute top-1/2 left-3 size-3.5 -translate-y-1/2" />
-            <input
-              id="memory-search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="e.g. why does checkout retry payments?"
-              className="border-border bg-background w-full rounded-lg border py-2 pr-3 pl-9 text-xs outline-none focus:border-primary"
-            />
-          </div>
+          <input
+            id="memory-search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="e.g. why does checkout retry payments?"
+            className="border-border bg-background min-w-0 flex-1 rounded-lg border px-3 py-2 text-xs outline-none focus:border-primary"
+          />
           <button
             type="submit"
             disabled={answering || !search.trim()}
@@ -403,16 +382,25 @@ export function WorkspaceSignals({
               </p>
             )}
             {memory.map((item, index) => (
-              <div key={`${item.at}-${index}`} className="border-border bg-background/60 rounded-lg border p-2.5">
+              <div
+                key={`${item.at}-${index}`}
+                className="border-border bg-background/60 rounded-lg border p-2.5"
+              >
                 <div className="flex flex-wrap items-center gap-2 text-[10px]">
                   <span className="text-primary font-mono uppercase">{item.source}</span>
-                  {item.repository && <span className="text-muted-foreground font-mono">{item.repository}</span>}
-                  {item.path && <span className="text-muted-foreground font-mono">{item.path}</span>}
+                  {item.repository && (
+                    <span className="text-muted-foreground font-mono">{item.repository}</span>
+                  )}
+                  {item.path && (
+                    <span className="text-muted-foreground font-mono">{item.path}</span>
+                  )}
                   {item.actor && <span className="text-muted-foreground">@{item.actor}</span>}
                   <span className="text-muted-foreground ml-auto">{timeAgo(item.at)}</span>
                 </div>
                 <p className="mt-1 text-xs font-medium">{item.title}</p>
-                <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">{item.detail}</p>
+                <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">
+                  {item.detail}
+                </p>
               </div>
             ))}
           </div>
@@ -424,11 +412,11 @@ export function WorkspaceSignals({
           <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
             <span className="text-primary font-mono font-semibold uppercase">Answer</span>
             <span>· {answer.provider}</span>
-            {!!answer.semanticSources && (
-              <span>· {answer.semanticSources} semantic</span>
-            )}
+            {!!answer.semanticSources && <span>· {answer.semanticSources} semantic</span>}
             <span>· {(answer.elapsedMs / 1000).toFixed(1)}s</span>
-            <span className="ml-auto">{answer.saved ? "Saved to company memory" : "Not saved"}</span>
+            <span className="ml-auto">
+              {answer.saved ? "Saved to company memory" : "Not saved"}
+            </span>
           </div>
           <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-wrap">
             {renderAnswer(answer.answer, answer.citations)}
@@ -441,17 +429,26 @@ export function WorkspaceSignals({
               {answer.evidence
                 .filter((item) => answer.citations.includes(item.id))
                 .map((item) => (
-                  <div key={item.id} className="border-border bg-background/60 rounded-lg border p-2.5">
+                  <div
+                    key={item.id}
+                    className="border-border bg-background/60 rounded-lg border p-2.5"
+                  >
                     <div className="flex flex-wrap items-center gap-2 text-[10px]">
                       <span className="text-primary font-mono font-semibold">{item.id}</span>
                       <span className="text-primary font-mono uppercase">{item.source}</span>
-                      {item.repository && <span className="text-muted-foreground font-mono">{item.repository}</span>}
-                      {item.path && <span className="text-muted-foreground font-mono">{item.path}</span>}
+                      {item.repository && (
+                        <span className="text-muted-foreground font-mono">{item.repository}</span>
+                      )}
+                      {item.path && (
+                        <span className="text-muted-foreground font-mono">{item.path}</span>
+                      )}
                       {item.actor && <span className="text-muted-foreground">@{item.actor}</span>}
                       <span className="text-muted-foreground ml-auto">{timeAgo(item.at)}</span>
                     </div>
                     <p className="mt-1 text-xs font-medium">{item.title}</p>
-                    <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">{item.detail}</p>
+                    <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">
+                      {item.detail}
+                    </p>
                   </div>
                 ))}
             </div>
@@ -481,12 +478,9 @@ export function WorkspaceSignals({
 
           <div className="border-border bg-card/60 rounded-2xl border p-4">
             {orderedVisible.length === 0 ? (
-              <div className="text-center">
-                <Activity className="text-muted-foreground/50 mx-auto size-7" />
-                <p className="text-muted-foreground mt-2 text-xs">
-                  No signals here yet. Connect a repository or Gmail to start the nervous system.
-                </p>
-              </div>
+              <p className="text-muted-foreground py-6 text-center text-xs">
+                No activity yet. Connect a repository, then sync.
+              </p>
             ) : (
               <ul className="space-y-1">
                 {orderedVisible.map((signal) => (
@@ -519,15 +513,10 @@ export function WorkspaceSignals({
                       type="button"
                       onClick={() => void diagnose(signal.id)}
                       disabled={diagnosing === signal.id}
-                      className="text-primary inline-flex shrink-0 items-center gap-1 text-[10px] hover:underline disabled:opacity-50"
+                      className="text-primary shrink-0 text-[10px] hover:underline disabled:opacity-50"
                       title="Find the root cause from stored evidence"
                     >
-                      {diagnosing === signal.id ? (
-                        <Activity className="size-3 animate-spin" />
-                      ) : (
-                        <Activity className="size-3" />
-                      )}
-                      Diagnose
+                      {diagnosing === signal.id ? "Diagnosing…" : "Diagnose"}
                     </button>
                     <span className="text-muted-foreground shrink-0 text-[10px]">
                       {timeAgo(signal.occurred_at)}
@@ -564,11 +553,9 @@ export function WorkspaceSignals({
               </ul>
             )}
           </div>
-          <p className="text-muted-foreground text-[10px]">
-            {feed.source === "rpc"
-              ? "Live workspace signal feed"
-              : "Derived from saved repository context — apply 20261127100000_workspace_signals.sql for the live feed."}
-          </p>
+          {feed.source === "rpc" && (
+            <p className="text-muted-foreground text-[10px]">Live workspace signal feed</p>
+          )}
         </>
       )}
     </div>

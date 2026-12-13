@@ -1,19 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Building2,
-  CircleAlert,
-  ExternalLink,
-  FileCode2,
-  GitCommit,
-  LoaderCircle,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  Wrench,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, LoaderCircle } from "lucide-react";
 import { issuePriority } from "@/lib/issue-priority";
 
 type WorkspaceIssue = {
@@ -75,9 +62,17 @@ type IssueDetail = {
     services: string[];
     entrypoints: string[];
   };
-  impact: { level: "Low" | "Moderate" | "High" | "Critical"; runtimeDependents: number; verdict: string };
+  impact: {
+    level: "Low" | "Moderate" | "High" | "Critical";
+    runtimeDependents: number;
+    verdict: string;
+  };
   organizationImpact: {
-    repositories: Array<{ repository: string; importers: DependencyEdge[]; sharedServices: string[] }>;
+    repositories: Array<{
+      repository: string;
+      importers: DependencyEdge[];
+      sharedServices: string[];
+    }>;
     totalImporters: number;
   };
   areas: Array<{ area: string; files: string[] }>;
@@ -111,7 +106,11 @@ function readFixPlans(): FixPlan[] {
 function writeFixPlan(plan: FixPlan) {
   try {
     const current = readFixPlans().filter(
-      (item) => !(item.repositoryFullName === plan.repositoryFullName && item.issueNumber === plan.issueNumber),
+      (item) =>
+        !(
+          item.repositoryFullName === plan.repositoryFullName &&
+          item.issueNumber === plan.issueNumber
+        ),
     );
     localStorage.setItem(FIX_PLANS_KEY, JSON.stringify([plan, ...current].slice(0, 50)));
   } catch {
@@ -137,7 +136,9 @@ function safeGithubUrl(issue: WorkspaceIssue) {
     const url = new URL(issue.url);
     const [owner, repo] = issue.repository_full_name.split("/");
     const prefix = `/${owner}/${repo}/${issue.is_pull_request ? "pull" : "issues"}/${issue.issue_number}`;
-    return url.protocol === "https:" && url.hostname === "github.com" && url.pathname.startsWith(prefix)
+    return url.protocol === "https:" &&
+      url.hostname === "github.com" &&
+      url.pathname.startsWith(prefix)
       ? url.href
       : "";
   } catch {
@@ -195,7 +196,9 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
   const [domainFilter, setDomainFilter] = useState("all");
 
   // The open issue's full picture: code, dependencies, impact, PRs, commits.
-  const [selected, setSelected] = useState<{ repo: string; number: string; title: string } | null>(null);
+  const [selected, setSelected] = useState<{ repo: string; number: string; title: string } | null>(
+    null,
+  );
   const [detail, setDetail] = useState<IssueDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
@@ -275,7 +278,9 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
         if (domainFilter !== "all") {
           const inDomain = issue.touchedPaths.some(
             (path) =>
-              path === domainFilter || path.startsWith(`${domainFilter}/`) || path.startsWith(domainFilter + "/"),
+              path === domainFilter ||
+              path.startsWith(`${domainFilter}/`) ||
+              path.startsWith(domainFilter + "/"),
           );
           if (!inDomain) return false;
         }
@@ -290,7 +295,11 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
   }, [issues, openOnly, repoFilter, domainFilter, search, topics]);
 
   async function openIssue(issue: WorkspaceIssue) {
-    setSelected({ repo: issue.repository_full_name, number: issue.issue_number, title: issue.title });
+    setSelected({
+      repo: issue.repository_full_name,
+      number: issue.issue_number,
+      title: issue.title,
+    });
     setDetail(null);
     setDetailError("");
     setDetailLoading(true);
@@ -365,13 +374,19 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             {/* The issue itself */}
             <div className="space-y-2">
               <p className="text-muted-foreground text-[11px]">
-                {detail.issue.repositoryFullName} · {detail.issue.isPullRequest ? "Pull request" : "Issue"} #
-                {detail.issue.number} · opened by @{detail.issue.author} · {detail.issue.comments} comment(s)
+                {detail.issue.repositoryFullName} ·{" "}
+                {detail.issue.isPullRequest ? "Pull request" : "Issue"} #{detail.issue.number} ·
+                opened by @{detail.issue.author} · {detail.issue.comments} comment(s)
               </p>
               <h2 className="flex items-center gap-2 text-lg font-semibold leading-snug">
                 {detail.issue.title}
                 {detail.issue.url && (
-                  <a href={detail.issue.url} target="_blank" rel="noreferrer" className="text-primary">
+                  <a
+                    href={detail.issue.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-primary"
+                  >
                     <ExternalLink className="size-4" />
                   </a>
                 )}
@@ -400,7 +415,10 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
                   {detail.issue.state}
                 </span>
                 {detail.issue.labels.map((label) => (
-                  <span key={label} className="rounded-full border border-border px-2 py-0.5 text-[10px]">
+                  <span
+                    key={label}
+                    className="rounded-full border border-border px-2 py-0.5 text-[10px]"
+                  >
                     {label}
                   </span>
                 ))}
@@ -415,20 +433,20 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             {/* WHERE the problem is — touched code grouped by area */}
             {detail.areas.length > 0 && (
               <section className="rounded-xl border border-border p-4">
-                <h3 className="flex items-center gap-2 text-sm font-semibold">
-                  <FileCode2 className="size-4" /> Where the problem is
+                <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+                  Where the problem is
                 </h3>
-                <p className="text-muted-foreground mt-0.5 text-[11px]">
-                  The code this issue actually touched, grouped by area of the codebase.
-                </p>
                 <div className="mt-3 space-y-2">
                   {detail.areas.map((area) => (
-                    <div key={area.area} className="border-border/60 bg-background/40 rounded-lg border p-2.5">
+                    <div
+                      key={area.area}
+                      className="border-border/60 bg-background/40 rounded-lg border p-2.5"
+                    >
                       <p className="font-mono text-[11px] font-semibold">
                         {area.area} · {area.files.length} file(s)
                       </p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {area.files.slice(0, 8).map((file) => (
+                        {area.files.map((file) => (
                           <a
                             key={file}
                             href={detail.codeLink.replace(/\/[^/]*$/, `/${file}`)}
@@ -439,11 +457,6 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
                             {file.split("/").pop()}
                           </a>
                         ))}
-                        {area.files.length > 8 && (
-                          <span className="text-muted-foreground text-[10px]">
-                            +{area.files.length - 8} more
-                          </span>
-                        )}
                       </div>
                     </div>
                   ))}
@@ -453,21 +466,20 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
 
             {/* The code behind this issue */}
             <section className="rounded-xl border border-border p-4">
-              <h3 className="flex items-center gap-2 text-sm font-semibold">
-                <GitCommit className="size-4" /> The code behind this issue
+              <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+                Commits & pull requests
               </h3>
-              <p className="text-muted-foreground mt-0.5 text-[11px]">
-                Commits and pull requests that created or closed it, and the files they touched.
-              </p>
               {detail.linkedCommits.length === 0 && detail.linkedPulls.length === 0 ? (
                 <p className="text-muted-foreground mt-3 text-[11px]">
-                  No commit or pull request is linked to this issue yet. Every line Napier shows comes from
-                  real GitHub data — nothing is invented.
+                  No commit or pull request is linked to this issue yet.
                 </p>
               ) : (
                 <div className="mt-3 space-y-3">
                   {detail.linkedCommits.map((commit) => (
-                    <div key={commit.sha} className="border-border/60 bg-background/40 rounded-lg border p-3">
+                    <div
+                      key={commit.sha}
+                      className="border-border/60 bg-background/40 rounded-lg border p-3"
+                    >
                       <a
                         href={commit.url}
                         target="_blank"
@@ -476,10 +488,12 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
                       >
                         {commit.sha}
                       </a>
-                      <span className="text-muted-foreground ml-2 text-[10px]">{shortDate(commit.date)}</span>
+                      <span className="text-muted-foreground ml-2 text-[10px]">
+                        {shortDate(commit.date)}
+                      </span>
                       <p className="mt-1 text-xs">{commit.message}</p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {commit.files.slice(0, 6).map((file) => (
+                        {commit.files.map((file) => (
                           <a
                             key={file}
                             href={detail.codeLink.replace(/\/[^/]*$/, `/${file}`)}
@@ -490,16 +504,14 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
                             {file}
                           </a>
                         ))}
-                        {commit.files.length > 6 && (
-                          <span className="text-muted-foreground text-[10px]">
-                            +{commit.files.length - 6} more
-                          </span>
-                        )}
                       </div>
                     </div>
                   ))}
                   {detail.linkedPulls.map((pull) => (
-                    <div key={pull.number} className="border-border/60 bg-background/40 rounded-lg border p-3">
+                    <div
+                      key={pull.number}
+                      className="border-border/60 bg-background/40 rounded-lg border p-3"
+                    >
                       <a
                         href={pull.url}
                         target="_blank"
@@ -510,7 +522,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
                       </a>
                       <span className="text-muted-foreground ml-2 text-[10px]">{pull.state}</span>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {pull.files.slice(0, 6).map((file) => (
+                        {pull.files.map((file) => (
                           <a
                             key={file}
                             href={detail.codeLink.replace(/\/[^/]*$/, `/${file}`)}
@@ -530,22 +542,23 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
 
             {/* Dependencies: who breaks, what it depends on */}
             <section className="rounded-xl border border-border p-4">
-              <h3 className="flex items-center gap-2 text-sm font-semibold">
-                <ShieldCheck className="size-4" /> Dependencies & impact
+              <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+                Dependencies & impact
               </h3>
-              <p className="text-muted-foreground mt-0.5 text-[11px]">{detail.impact.verdict}</p>
+              <p className="text-muted-foreground mt-1 text-[11px]">{detail.impact.verdict}</p>
               <div className="mt-3 grid gap-4 sm:grid-cols-2">
                 <div>
                   <p className="text-[10px] font-semibold tracking-wide uppercase">
                     Direct dependents · {detail.dependencies.directCount}
                   </p>
-                  <p className="text-muted-foreground text-[10px]">
-                    Change this code and these break — with the exact import line.
-                  </p>
                   {detail.dependencies.direct.length ? (
                     <ul className="mt-1.5 divide-y divide-border/50">
                       {detail.dependencies.direct.map((edge) => (
-                        <DepRow key={edge.path} edge={edge} repo={detail.issue.repositoryFullName} />
+                        <DepRow
+                          key={edge.path}
+                          edge={edge}
+                          repo={detail.issue.repositoryFullName}
+                        />
                       ))}
                     </ul>
                   ) : (
@@ -558,17 +571,20 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
                   <p className="text-[10px] font-semibold tracking-wide uppercase">
                     Micro-dependencies · {detail.dependencies.micro.length}
                   </p>
-                  <p className="text-muted-foreground text-[10px]">
-                    What this code itself imports — the layer a fix must respect.
-                  </p>
                   {detail.dependencies.micro.length ? (
                     <ul className="mt-1.5 divide-y divide-border/50">
                       {detail.dependencies.micro.map((edge) => (
-                        <DepRow key={edge.path} edge={edge} repo={detail.issue.repositoryFullName} />
+                        <DepRow
+                          key={edge.path}
+                          edge={edge}
+                          repo={detail.issue.repositoryFullName}
+                        />
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-muted-foreground mt-2 text-[11px]">No stored imports for this code.</p>
+                    <p className="text-muted-foreground mt-2 text-[11px]">
+                      No stored imports for this code.
+                    </p>
                   )}
                 </div>
               </div>
@@ -606,55 +622,44 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
 
             {/* The logic — how the impact travels from this code to the rest */}
             <section className="rounded-xl border border-border p-4">
-              <h3 className="flex items-center gap-2 text-sm font-semibold">
-                <ShieldCheck className="size-4" /> The logic of the impact
+              <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+                How the impact travels
               </h3>
               <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
-                The issue touches{" "}
-                <span className="text-foreground font-medium">{detail.touchedPaths.length} file(s)</span> in{" "}
-                <span className="text-foreground font-medium">{detail.areas.length} area(s)</span>. Those
-                files are imported by{" "}
-                <span className="text-foreground font-medium">{detail.dependencies.directCount}</span>{" "}
-                dependent file(s), which themselves import{" "}
-                <span className="text-foreground font-medium">{detail.dependencies.micro.length}</span>{" "}
-                other file(s)
+                Touches{" "}
+                <span className="text-foreground font-medium">
+                  {detail.touchedPaths.length} file(s)
+                </span>{" "}
+                in{" "}
+                <span className="text-foreground font-medium">{detail.areas.length} area(s)</span> ·
+                imported by{" "}
+                <span className="text-foreground font-medium">
+                  {detail.dependencies.directCount}
+                </span>{" "}
+                dependent(s) · which import{" "}
+                <span className="text-foreground font-medium">
+                  {detail.dependencies.micro.length}
+                </span>{" "}
+                more
                 {detail.dependencies.entrypoints.length > 0
-                  ? ` — and the chain reaches ${detail.dependencies.entrypoints.length} page/API entry point(s)`
+                  ? ` · reaches ${detail.dependencies.entrypoints.length} entry point(s)`
                   : ""}
                 {detail.dependencies.services.length > 0
-                  ? ` and ${detail.dependencies.services.length} service(s)`
-                  : ""}
-                . That is the path a failure travels along: a change in the touched code propagates
-                through its importers to those endpoints, and anything upstream of them breaks with it.
+                  ? ` · ${detail.dependencies.services.length} service(s)`
+                  : ""}{" "}
+                ·{" "}
+                <span className="text-foreground font-medium">
+                  {detail.dependencies.tests.length}
+                </span>{" "}
+                covering test(s).
               </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
-                  {detail.dependencies.directCount} direct dependents
-                </span>
-                <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
-                  {detail.dependencies.micro.length} micro-dependencies
-                </span>
-                <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
-                  {detail.dependencies.tests.length} covering tests
-                </span>
-                <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
-                  {detail.dependencies.entrypoints.length} entry points
-                </span>
-                <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
-                  {detail.dependencies.services.length} services
-                </span>
-              </div>
             </section>
 
             {/* Organization-wide impact — what a single repository cannot see */}
             <section className="rounded-xl border border-border p-4">
-              <h3 className="flex items-center gap-2 text-sm font-semibold">
-                <Building2 className="size-4" /> Impact on the organization
+              <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+                Impact on the organization
               </h3>
-              <p className="text-muted-foreground mt-0.5 text-[11px]">
-                Other team repositories whose code imports the code behind this issue — visible only at
-                the workspace level.
-              </p>
               {detail.organizationImpact.repositories.length ? (
                 <div className="mt-3 space-y-3">
                   {detail.organizationImpact.repositories.map((entry) => (
@@ -670,8 +675,11 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
                           : ""}
                       </p>
                       <ul className="mt-1.5 divide-y divide-border/50">
-                        {entry.importers.slice(0, 6).map((edge) => (
-                          <li key={edge.path} className="flex items-center justify-between gap-2 py-1">
+                        {entry.importers.map((edge) => (
+                          <li
+                            key={edge.path}
+                            className="flex items-center justify-between gap-2 py-1"
+                          >
                             <span className="truncate font-mono text-[11px]">{edge.path}</span>
                             <span className="text-muted-foreground shrink-0 rounded-full border border-border px-2 py-0.5 text-[9px]">
                               {edge.role}
@@ -701,20 +709,15 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
 
             {/* Fix it — the deterministic plan */}
             <section className="rounded-xl border border-border p-4">
-              <h3 className="flex items-center gap-2 text-sm font-semibold">
-                <Wrench className="size-4" /> Fix it
+              <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+                Fix it
               </h3>
-              <p className="text-muted-foreground mt-0.5 text-[11px]">
-                A fix plan built from the real code and the real graph: what to change, who to update, what
-                to run. Verify with the guard before you commit — that is what keeps the issue from coming
-                back.
-              </p>
               <button
                 type="button"
                 onClick={() => createFixPlan(detail)}
                 className="mt-3 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90"
               >
-                <Wrench className="size-3.5" /> Create fix plan for #{detail.issue.number}
+                Create fix plan for #{detail.issue.number}
               </button>
 
               {fixPlans.some(
@@ -730,39 +733,45 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
                     <li>
                       <span className="font-semibold">1. Change:</span>{" "}
                       <span className="font-mono">
-                        {(fixPlans.find(
-                          (plan) =>
-                            plan.repositoryFullName === detail.issue.repositoryFullName &&
-                            plan.issueNumber === detail.issue.number,
-                        )?.files ?? []).join(", ") || "the files behind this issue"}
+                        {(
+                          fixPlans.find(
+                            (plan) =>
+                              plan.repositoryFullName === detail.issue.repositoryFullName &&
+                              plan.issueNumber === detail.issue.number,
+                          )?.files ?? []
+                        ).join(", ") || "the files behind this issue"}
                       </span>
                     </li>
                     <li>
                       <span className="font-semibold">2. Update dependents:</span>{" "}
                       <span className="font-mono">
-                        {(fixPlans.find(
-                          (plan) =>
-                            plan.repositoryFullName === detail.issue.repositoryFullName &&
-                            plan.issueNumber === detail.issue.number,
-                        )?.dependents ?? []).join(", ") || "none recorded"}
+                        {(
+                          fixPlans.find(
+                            (plan) =>
+                              plan.repositoryFullName === detail.issue.repositoryFullName &&
+                              plan.issueNumber === detail.issue.number,
+                          )?.dependents ?? []
+                        ).join(", ") || "none recorded"}
                       </span>
                     </li>
                     <li>
                       <span className="font-semibold">3. Run:</span>{" "}
                       <span className="font-mono">
-                        {(fixPlans.find(
-                          (plan) =>
-                            plan.repositoryFullName === detail.issue.repositoryFullName &&
-                            plan.issueNumber === detail.issue.number,
-                        )?.tests ?? []).join(", ") || "your test suite"}
+                        {(
+                          fixPlans.find(
+                            (plan) =>
+                              plan.repositoryFullName === detail.issue.repositoryFullName &&
+                              plan.issueNumber === detail.issue.number,
+                          )?.tests ?? []
+                        ).join(", ") || "your test suite"}
                       </span>
                     </li>
                     <li>
-                      <span className="font-semibold">4. Verify with the guard:</span> run blast_radius with
-                      the exact before/after of every changed file. Blast level here is{" "}
-                      <span className="font-semibold">{detail.impact.level}</span> —{" "}
-                      {detail.impact.runtimeDependents} runtime dependent(s). Only a clear verdict means the
-                      issue is truly fixed.
+                      <span className="font-semibold">4. Verify with the guard:</span> run
+                      blast_radius with the exact before/after of every changed file. Blast level
+                      here is <span className="font-semibold">{detail.impact.level}</span> —{" "}
+                      {detail.impact.runtimeDependents} runtime dependent(s). Only a clear verdict
+                      means the issue is truly fixed.
                     </li>
                   </ol>
                 </div>
@@ -777,101 +786,83 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card/60">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
-        <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold">
-            Issues & pull requests
-            {source === "github-live" && (
-              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
-                Live from GitHub
-              </span>
-            )}
-          </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            What your team is working on — read straight from your connected repositories. Click any issue
-            for the code behind it, its dependencies and the fix plan.
-          </p>
-        </div>
+        <h2 className="flex items-center gap-2 text-base font-semibold">
+          Issues & pull requests
+          {source === "github-live" && (
+            <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
+              Live from GitHub
+            </span>
+          )}
+        </h2>
         <button
           onClick={() => void load(true)}
           disabled={loading}
-          className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs hover:bg-background disabled:opacity-50"
+          className="rounded-lg border border-border px-3 py-2 text-xs hover:bg-background disabled:opacity-50"
         >
-          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
+          {loading ? "Refreshing…" : "Refresh"}
         </button>
       </header>
 
-      {/* Domains: all system issues, or one domain/path at a time */}
-      {domains.length > 0 && (
-        <div className="flex flex-wrap gap-2 border-b border-border px-4 py-3 sm:px-5">
-          <button
-            type="button"
-            onClick={() => setDomainFilter("all")}
-            className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
-              domainFilter === "all"
-                ? "border-primary/40 bg-primary/10 text-primary"
-                : "border-border text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            All system issues · {issues.filter((i) => i.state.toLowerCase() === "open").length} open
-          </button>
-          {domains.map((domain) => (
-            <button
-              key={domain.domain}
-              type="button"
-              onClick={() => setDomainFilter(domainFilter === domain.domain ? "all" : domain.domain)}
-              className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
-                domainFilter === domain.domain
-                  ? "border-primary/40 bg-primary/10 text-primary"
-                  : "border-border text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {domain.domain} · {domain.open} open
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-2 border-b border-border p-4 sm:px-5">
-        <label className="relative min-w-[180px] flex-1">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <div className="space-y-2 border-b border-border p-4 sm:px-5">
+        <div className="flex flex-wrap gap-2">
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search issues"
-            className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-sm outline-none focus:border-primary"
+            aria-label="Search issues"
+            className="border-border bg-background min-w-[180px] flex-1 rounded-lg border px-3 py-2 text-sm outline-none focus:border-primary"
           />
-        </label>
-        <button
-          type="button"
-          onClick={() => setOpenOnly((value) => !value)}
-          aria-pressed={openOnly}
-          className={`rounded-lg border px-3 py-2 text-sm transition-colors ${
-            openOnly
-              ? "border-primary/40 bg-primary/10 text-primary"
-              : "border-border bg-background text-muted-foreground"
-          }`}
-        >
-          {openOnly ? "Open only" : "All states"}
-        </button>
-        {domains.length <= 1 && (
-          <select
-            value={domainFilter}
-            onChange={(event) => setDomainFilter(event.target.value)}
-            aria-label="Domain"
-            className="max-w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+          <button
+            type="button"
+            onClick={() => setOpenOnly((value) => !value)}
+            aria-pressed={openOnly}
+            className={`rounded-lg border px-3 py-2 text-sm transition-colors ${
+              openOnly
+                ? "border-primary/40 bg-primary/10 text-primary"
+                : "border-border bg-background text-muted-foreground"
+            }`}
           >
-            <option value="all">All system issues</option>
+            {openOnly ? "Open only" : "All states"}
+          </button>
+        </div>
+        {domains.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setDomainFilter("all")}
+              className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
+                domainFilter === "all"
+                  ? "border-primary/40 bg-primary/10 text-primary"
+                  : "border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              All · {issues.filter((i) => i.state.toLowerCase() === "open").length} open
+            </button>
             {domains.map((domain) => (
-              <option key={domain.domain} value={domain.domain}>
-                {domain.domain}
-              </option>
+              <button
+                key={domain.domain}
+                type="button"
+                onClick={() =>
+                  setDomainFilter(domainFilter === domain.domain ? "all" : domain.domain)
+                }
+                className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
+                  domainFilter === domain.domain
+                    ? "border-primary/40 bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {domain.domain} · {domain.open} open
+              </button>
             ))}
-          </select>
+          </div>
         )}
       </div>
 
       {error && (
-        <p role="alert" className="border-b border-destructive/20 bg-destructive/5 px-5 py-3 text-sm text-destructive">
+        <p
+          role="alert"
+          className="border-b border-destructive/20 bg-destructive/5 px-5 py-3 text-sm text-destructive"
+        >
           {error}
         </p>
       )}
@@ -941,8 +932,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
       ) : (
         <div className="grid min-h-52 place-items-center px-6 text-center">
           <div>
-            <CircleAlert className="mx-auto size-5 text-muted-foreground" />
-            <p className="mt-2 text-sm font-medium">
+            <p className="text-sm font-medium">
               {source === "no-linked-repositories"
                 ? "No repository is connected to this workspace yet"
                 : "No matching issues"}
