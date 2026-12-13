@@ -26,6 +26,31 @@ type Member = { github_login: string; role?: string; team_name?: string | null }
 
 type Memory = { verifiedOutcomes: number; lessons: number } | null;
 
+type OrgUnitView = {
+  id: string;
+  kind: "org" | "domain" | "pod";
+  name: string;
+  parentId: string | null;
+  leadLogin: string | null;
+  memberLogins: string[];
+  repositories: string[];
+};
+
+type OrgContractView = {
+  id: string;
+  name: string;
+  owner: string;
+  ownerUnitId: string;
+  visibility: "public" | "internal";
+  externalConsumers: Array<{ repository: string; unitId: string; file: string }>;
+};
+
+type OrgDataView = {
+  units: OrgUnitView[];
+  boundaryContracts: OrgContractView[];
+  notes: string[];
+};
+
 function areaOf(path: string | null) {
   if (!path) return null;
   const parts = path.replace(/\\/g, "/").split("/");
@@ -54,6 +79,8 @@ export function WorkspaceCompany({
   repositories: { repository_full_name: string; ingestion_id: string | null }[];
 }) {
   const [memory, setMemory] = useState<Memory>(null);
+  const [org, setOrg] = useState<OrgDataView | null>(null);
+  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -73,6 +100,14 @@ export function WorkspaceCompany({
       })
       .catch(() => {
         /* the company tab still works without the ledger */
+      });
+    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`)
+      .then((response) => (response.ok ? readJson<OrgDataView>(response) : null))
+      .then((data) => {
+        if (active && data) setOrg(data);
+      })
+      .catch(() => {
+        /* the org block simply does not render without it */
       });
     return () => {
       active = false;
@@ -152,6 +187,88 @@ export function WorkspaceCompany({
           </div>
         ))}
       </div>
+
+      {org && org.units.length > 1 && (
+        <section className="border-border bg-card/70 space-y-3 rounded-2xl border p-5">
+          <h2 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Organization
+          </h2>
+          <div className="space-y-1">
+            {org.units
+              .filter((u) => u.kind !== "org")
+              .map((unit) => {
+                const publicCount = org.boundaryContracts.filter(
+                  (c) => c.ownerUnitId === unit.id && c.visibility === "public",
+                ).length;
+                const indent = unit.kind === "pod" && unit.parentId !== "org" ? "pl-6" : "pl-0";
+                const selected = selectedUnitId === unit.id;
+                return (
+                  <button
+                    key={unit.id}
+                    type="button"
+                    onClick={() => setSelectedUnitId(selected ? null : unit.id)}
+                    aria-expanded={selected}
+                    className={`block w-full rounded-lg px-2 py-2 text-left transition-colors hover:bg-background/70 ${indent} ${selected ? "bg-primary/5" : ""}`}
+                  >
+                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <span className="text-muted-foreground font-mono text-[9px] tracking-[0.18em] uppercase">
+                        {unit.kind}
+                      </span>
+                      <span className="text-sm font-medium">{unit.name}</span>
+                      {unit.leadLogin && (
+                        <span className="text-muted-foreground text-[11px]">
+                          lead @{unit.leadLogin}
+                        </span>
+                      )}
+                      <span className="text-muted-foreground ml-auto text-[11px]">
+                        {unit.memberLogins.length} people · {unit.repositories.length} repos ·{" "}
+                        {publicCount} public contract{publicCount === 1 ? "" : "s"}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+          </div>
+          {selectedUnitId &&
+            (() => {
+              const unit = org.units.find((u) => u.id === selectedUnitId);
+              const contracts = org.boundaryContracts.filter(
+                (c) => c.ownerUnitId === selectedUnitId && c.visibility === "public",
+              );
+              const unitName = (id: string) => org.units.find((u) => u.id === id)?.name ?? id;
+              return (
+                <div className="border-border bg-background/60 rounded-xl border px-4 py-3">
+                  <p className="text-[11px] font-medium">{unit?.name} — public contracts</p>
+                  {contracts.length ? (
+                    <ul className="mt-1.5 space-y-1">
+                      {contracts.map((c) => (
+                        <li
+                          key={c.id}
+                          className="text-muted-foreground text-[11px] leading-relaxed"
+                        >
+                          <span className="text-foreground font-mono">{c.name}</span> ({c.owner}) —
+                          consumed outside this unit by{" "}
+                          {[...new Set(c.externalConsumers.map((x) => unitName(x.unitId)))].join(
+                            ", ",
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-muted-foreground mt-1 text-[11px]">
+                      No public contracts detected from stored analysis. Changes here stay internal.
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
+          {org.notes.length > 0 && (
+            <p className="text-muted-foreground text-[10px] leading-relaxed">
+              {org.notes.slice(0, 2).join(" ")}
+            </p>
+          )}
+        </section>
+      )}
 
       <section className="border-border bg-card/70 space-y-4 rounded-2xl border p-5">
         <header>

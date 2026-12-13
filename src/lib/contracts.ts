@@ -16,14 +16,14 @@ export type Contract = {
   consumers: string[];
 };
 
-function normalize(path: string) {
+export function normalizeContractPath(path: string) {
   return path.replace(/\\/g, "/").replace(/^\.\//, "");
 }
 
-function inScope(candidate: string, paths: string[]) {
-  const value = normalize(candidate);
+export function contractPathInScope(candidate: string, paths: string[]) {
+  const value = normalizeContractPath(candidate);
   return paths.some((path) => {
-    const target = normalize(path);
+    const target = normalizeContractPath(path);
     return value === target || value.endsWith(`/${target}`) || target.endsWith(`/${value}`);
   });
 }
@@ -37,8 +37,10 @@ export function contractsForSnapshot(snapshot: RepositorySnapshot): Contract[] {
     files
       .filter(
         (candidate) =>
-          normalize(candidate.path) !== normalize(path) &&
-          (candidate.imports ?? []).some((entry) => entry.target && inScope(entry.target, [path])),
+          normalizeContractPath(candidate.path) !== normalizeContractPath(path) &&
+          (candidate.imports ?? []).some(
+            (entry) => entry.target && contractPathInScope(entry.target, [path]),
+          ),
       )
       .map((candidate) => candidate.path)
       .slice(0, 8);
@@ -101,19 +103,24 @@ export function contractImpact(
   for (const snapshot of snapshots) {
     const owner = snapshot.repository?.full_name ?? "unknown repository";
     for (const contract of contractsForSnapshot(snapshot)) {
-      if (!inScope(contract.path, changedPaths) || seen.has(contract.id)) continue;
+      if (!contractPathInScope(contract.path, changedPaths) || seen.has(contract.id)) continue;
       seen.add(contract.id);
       const consumers = new Set<string>(contract.consumers);
       for (const candidate of snapshots) {
         const consumerRepo = candidate.repository?.full_name ?? "unknown repository";
         for (const file of candidate.analysis?.files ?? []) {
           if (
-            normalize(file.path) !== normalize(contract.path) &&
-            (file.imports ?? []).some((entry) => entry.target && inScope(entry.target, [contract.path]))
+            normalizeContractPath(file.path) !== normalizeContractPath(contract.path) &&
+            (file.imports ?? []).some(
+              (entry) => entry.target && contractPathInScope(entry.target, [contract.path]),
+            )
           ) {
             consumers.add(file.path);
             if (consumerRepo !== owner && consumerRepo !== currentRepo)
-              crossRepo.push({ contract: contract.name, consumer: `${consumerRepo}: ${file.path}` });
+              crossRepo.push({
+                contract: contract.name,
+                consumer: `${consumerRepo}: ${file.path}`,
+              });
           }
         }
       }

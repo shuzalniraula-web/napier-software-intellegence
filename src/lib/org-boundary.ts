@@ -1,0 +1,186 @@
+/**
+ * Boundary classification + merge bundles — the Palantir objects of the team
+ * workspace, computed deterministically from stored analysis.
+ *
+ * A contract is *public* when a consumer lives outside its owning unit
+ * (another pod/domain, or a repo with no unit). Public contracts are the
+ * boundary line every level above the pod sees. Internal contracts stay
+ * inside the pod: they never roll up.
+ *
+ * A *merge bundle* groups open PRs that touch the same public contract:
+ * PRs that must land together (or in order) because they share a boundary.
+ * A PR touching no public contract is contained — it never becomes a bundle
+ * and never reaches a parent level.
+ *
+ * Consumers here mean real importers found in stored analysis (the same
+ * evidence contractImpact uses). Nothing is guessed from names.
+ */
+
+import {
+  contractPathInScope,
+  contractsForSnapshot,
+  normalizeContractPath,
+  type Contract,
+} from "@/lib/contracts";
+import type { RepositorySnapshot } from "@/lib/repository-graph";
+
+export type BoundaryContract = Contract & {
+  ownerUnitId: string;
+  visibility: "public" | "internal";
+  externalConsumers: Array<{ repository: string; unitId: string; file: string }>;
+};
+
+export type BundlePrInput = {
+  repositoryFullName: string;
+  number: string;
+  title: string;
+  url?: string;
+  touchedPaths: string[];
+};
+
+/**
+ * Classifies every contract in the workspace snapshots as internal/public.
+ * `unitOfRepo` maps repository full name → org unit id ("org" for root).
+ */
+export function classifyBoundaries(
+  snapshots: RepositorySnapshot[],
+  unitOfRepo: (repositoryFullName: string) => string,
+): BoundaryContract[] {
+  const seen = new Set<string>();
+  const result: BoundaryContract[] = [];
+
+  for (const snapshot of snapshots) {
+    const ownerRepo = snapshot.repository?.full_name ?? "unknown repository";
+    const ownerUnitId = unitOfRepo(ownerRepo);
+    for (const contract of contractsForSnapshot(snapshot)) {
+      if (seen.has(contract.id)) continue;
+      seen.add(contract.id);
+
+      const externalConsumers: BoundaryContract["externalConsumers"] = [];
+      if (contract.path) {
+        for (const other of snapshots) {
+          const consumerRepo = other.repository?.full_name ?? "unknown repository";
+          const consumerUnitId = unitOfRepo(consumerRepo);
+          for (const file of other.analysis?.files ?? []) {
+            if (normalizeContractPath(file.path) === normalizeContractPath(contract.path)) continue;
+            const importsContract = (file.imports ?? []).some(
+              (entry) => entry.target && contractPathInScope(entry.target, [contract.path]),
+            );
+            if (!importsContract) continue;
+            externalConsumers.push({
+              repository: consumerRepo,
+              unitId: consumerUnitId,
+              file: file.path,
+            });
+          }
+        }
+      }
+
+      const visibility = externalConsumers.some((c) => c.unitId !== ownerUnitId)
+        ? "public"
+        : "internal";
+      result.push({
+        ...contract,
+        ownerUnitId,
+        visibility,
+        externalConsumers,
+      });
+    }
+  }
+
+  return result.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+export type MergeBundle = {
+  id: string;
+  contracts: BoundaryContract[];
+  prs: BundlePrInput[];
+  /** units outside the bundle's own repos that consume a touched contract */
+  externalUnitIds: string[];
+  verdict: string;
+};
+
+function sameRepoPath(contractRepo: string, prRepo: string) {
+  return contractRepo === prRepo;
+}
+
+/**
+ * Groups PRs into merge bundles by shared public contracts they touch.
+ * Union-find over PRs: two PRs are in one bundle when they touch the same
+ * public contract (in the contract owner's repo). Returns only bundles —
+ * contained PRs (no public contract touched) produce nothing.
+ */
+export function groupMergeBundles(
+  prs: BundlePrInput[],
+  boundary: BoundaryContract[],
+): MergeBundle[] {
+  const publicContracts = boundary.filter((c) => c.visibility === "public" && c.path);
+  if (!publicContracts.length || !prs.length) return [];
+
+  const touches = (pr: BundlePrInput, contract: BoundaryContract) =>
+    sameRepoPath(contract.owner, pr.repositoryFullName) &&
+    pr.touchedPaths.some((p) => contractPathInScope(contract.path, [p]));
+
+  // Union-find
+  const parent = prs.map((_, i) => i);
+  const find = (x: number): number => (parent[x] === x ? x : (parent[x] = find(parent[x]!)));
+  const union = (a: number, b: number) => {
+    parent[find(a)] = find(b);
+  };
+
+  const prContractIdx = new Map<number, BoundaryContract[]>();
+  prs.forEach((pr, i) => {
+    const hit = publicContracts.filter((c) => touches(pr, c));
+    if (hit.length) prContractIdx.set(i, hit);
+  });
+
+  const byContract = new Map<string, number[]>();
+  for (const [i, contracts] of prContractIdx)
+    for (const c of contracts) {
+      const list = byContract.get(c.id) ?? [];
+      list.push(i);
+      byContract.set(c.id, list);
+    }
+  for (const list of byContract.values())
+    for (let k = 1; k < list.length; k++) union(list[0]!, list[k]!);
+
+  const groups = new Map<number, number[]>();
+  for (const i of prContractIdx.keys()) {
+    const rootIdx = find(i);
+    const list = groups.get(rootIdx) ?? [];
+    list.push(i);
+    groups.set(rootIdx, list);
+  }
+
+  const bundles: MergeBundle[] = [];
+  for (const members of groups.values()) {
+    const contracts = new Map<string, BoundaryContract>();
+    for (const i of members) for (const c of prContractIdx.get(i) ?? []) contracts.set(c.id, c);
+    const contractList = [...contracts.values()].sort((a, b) => a.id.localeCompare(b.id));
+    const bundlePrs = members
+      .map((i) => prs[i]!)
+      .sort(
+        (a, b) =>
+          a.repositoryFullName.localeCompare(b.repositoryFullName) ||
+          a.number.localeCompare(b.number),
+      );
+    const externalUnitIds = [
+      ...new Set(contractList.flatMap((c) => c.externalConsumers.map((x) => x.unitId))),
+    ].sort();
+    const ownerUnitIds = [...new Set(contractList.map((c) => c.ownerUnitId))];
+    const externalOutsideOwners = externalUnitIds.filter((u) => !ownerUnitIds.includes(u));
+    const verdict =
+      externalOutsideOwners.length > 0
+        ? `Touches ${contractList.length === 1 ? "a contract" : `${contractList.length} contracts`} consumed outside its pod (${externalOutsideOwners.join(", ")}). Merge together, in the order shown.`
+        : `Touches ${contractList.length === 1 ? "a contract" : `${contractList.length} contracts`} whose consumers are all inside the owning pod.`;
+    bundles.push({
+      id: `bundle:${contractList.map((c) => c.id).join("+")}`,
+      contracts: contractList,
+      prs: bundlePrs,
+      externalUnitIds,
+      verdict,
+    });
+  }
+
+  return bundles.sort((a, b) => a.id.localeCompare(b.id));
+}

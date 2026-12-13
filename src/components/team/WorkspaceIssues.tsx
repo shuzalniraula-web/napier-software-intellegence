@@ -203,6 +203,14 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
   const [fixPlans, setFixPlans] = useState<FixPlan[]>([]);
+  const [bundles, setBundles] = useState<
+    Array<{
+      id: string;
+      contracts: Array<{ id: string; name: string; owner: string }>;
+      prs: Array<{ repository: string; number: string; title: string; url: string }>;
+      verdict: string;
+    }>
+  >([]);
 
   useEffect(() => {
     setFixPlans(readFixPlans());
@@ -248,6 +256,21 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { topics?: string[] } | null) => setTopics(data?.topics ?? []))
       .catch(() => setTopics([]));
+    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then(
+        (
+          data: {
+            bundles?: Array<{
+              id: string;
+              contracts: Array<{ id: string; name: string; owner: string }>;
+              prs: Array<{ repository: string; number: string; title: string; url: string }>;
+              verdict: string;
+            }>;
+          } | null,
+        ) => setBundles(data?.bundles ?? []),
+      )
+      .catch(() => setBundles([]));
     // Reload only when the workspace changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId]);
@@ -802,6 +825,46 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
           {loading ? "Refreshing…" : "Refresh"}
         </button>
       </header>
+
+      {bundles.length > 0 && (
+        <div className="space-y-2 border-b border-border p-4 sm:px-5">
+          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Merge bundles
+          </p>
+          {bundles.map((bundle) => (
+            <div
+              key={bundle.id}
+              className="border-primary/25 bg-primary/5 rounded-xl border px-4 py-3"
+            >
+              <p className="text-[12px] leading-relaxed">{bundle.verdict}</p>
+              <ul className="mt-2 space-y-1">
+                {bundle.prs.map((pr) => (
+                  <li key={`${pr.repository}#${pr.number}`} className="text-[11px] leading-relaxed">
+                    {pr.url ? (
+                      <a
+                        href={pr.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-primary font-mono hover:underline"
+                      >
+                        {pr.repository}#{pr.number}
+                      </a>
+                    ) : (
+                      <span className="font-mono">
+                        {pr.repository}#{pr.number}
+                      </span>
+                    )}{" "}
+                    <span className="text-muted-foreground">{pr.title}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-muted-foreground mt-2 font-mono text-[10px]">
+                {bundle.contracts.map((c) => `${c.name} (${c.owner})`).join(" · ")}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="space-y-2 border-b border-border p-4 sm:px-5">
         <div className="flex flex-wrap gap-2">
