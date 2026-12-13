@@ -77,6 +77,7 @@ export const OPENCODE_PROVIDERS = [
   "moonshotai",
   "alibaba",
   "zai",
+  "nvidia",
   "opencode",
   // No-key free models (big-pickle, muse-ember-1.1-free, hy4-flash-free,
   // iceman-free, … — the $0 tier of Opencode's own catalog).
@@ -234,8 +235,21 @@ export function validateAgentCredential(
       );
     }
     if (provider === "opencode-free") {
-      // No key exists to validate: OpenCode's $0 models run keyless.
-      return JSON.stringify({ provider, key: "" });
+      // No key exists to validate: OpenCode's $0 models run keyless. The
+      // chosen free model rides along (strict id shape; Rust re-validates).
+      const modelRaw = typeof record["model"] === "string" ? record["model"].trim() : "";
+      const model = modelRaw || "opencode/big-pickle";
+      if (
+        !/^opencode\/[a-z0-9][a-z0-9._-]*$/.test(model) ||
+        model.length > 80 ||
+        model.includes("..")
+      ) {
+        throw new AgentConnectionError(
+          "Choose a free OpenCode model from the list (e.g. opencode/big-pickle).",
+          400,
+        );
+      }
+      return JSON.stringify({ provider, key: "", model });
     }
     if (key.length < 12 || key.length > 8192 || hasControlOrWhitespace(key)) {
       throw new AgentConnectionError(
@@ -537,6 +551,8 @@ export function credentialProbeRequest(
         "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models",
         providerKey,
       );
+    case "nvidia":
+      return bearerProbe("https://integrate.api.nvidia.com/v1/models", providerKey);
     default:
       // zai (split general/coding endpoints) and opencode (Zen): no safe
       // public key-check; verified by the agent at run time.

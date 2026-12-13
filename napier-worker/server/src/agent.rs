@@ -206,6 +206,7 @@ const CREDENTIAL_ENV_VARS: &[&str] = &[
     "XAI_API_KEY",
     "MISTRAL_API_KEY",
     "MOONSHOT_API_KEY",
+    "NVIDIA_API_KEY",
     "ZHIPU_API_KEY",
     "OPENCODE_API_KEY",
 ];
@@ -342,7 +343,7 @@ enum CredentialPlan {
     /// OpenCode's $0 models (big-pickle, muse-ember-1.1-free, hy4-flash-free,
     /// iceman-free, …): no key at all, rate-limited by OpenCode. Verified
     /// against the installed CLI with zero env keys configured.
-    OpenCodeFree,
+    OpenCodeFree { model: String },
     /// Operator keys from this server's env (existing behaviour).
     Operator,
 }
@@ -359,7 +360,7 @@ impl CredentialPlan {
             | CredentialPlan::GeminiApiKey(_)
             | CredentialPlan::QwenApiKey(_)
             | CredentialPlan::OpenCodeApiKey { .. } => "user-api-key",
-            CredentialPlan::OpenCodeFree => "free",
+            CredentialPlan::OpenCodeFree { .. } => "free",
             CredentialPlan::Operator => "operator",
         }
     }
@@ -395,7 +396,7 @@ impl CredentialPlan {
                     }
                 }
             }
-            CredentialPlan::OpenCodeFree | CredentialPlan::Operator => {}
+            CredentialPlan::OpenCodeFree { .. } | CredentialPlan::Operator => {}
         }
         for key in [
             &cfg.anthropic_api_key,
@@ -475,6 +476,7 @@ fn opencode_provider_env(provider: &str) -> Option<&'static str> {
         "xai" => "XAI_API_KEY",
         "mistral" => "MISTRAL_API_KEY",
         "moonshotai" => "MOONSHOT_API_KEY",
+        "nvidia" => "NVIDIA_API_KEY",
         "alibaba" => "DASHSCOPE_API_KEY",
         "zai" => "ZHIPU_API_KEY",
         "opencode" => "OPENCODE_API_KEY",
@@ -540,12 +542,38 @@ fn plan_user_credential(
                 .to_lowercase();
             if provider == "opencode-free" {
                 // $0 OpenCode models need no key at all (verified against
-                // the installed CLI with zero env keys configured).
-                return Ok(CredentialPlan::OpenCodeFree);
+                // the installed CLI with zero env keys configured). The
+                // user picks which free model; ids are validated strictly
+                // and the CLI itself errors honestly on unknown models.
+                let model_raw = parsed["model"].as_str().unwrap_or_default().trim();
+                let model = if model_raw.is_empty() {
+                    "opencode/big-pickle".to_string()
+                } else {
+                    model_raw.to_string()
+                };
+                let valid = model.len() <= 80
+                    && model.starts_with("opencode/")
+                    && !model.contains("..")
+                    && model
+                        .strip_prefix("opencode/")
+                        .is_some_and(|rest| {
+                            rest.chars().next().is_some_and(|c| c.is_ascii_lowercase())
+                                && rest.chars().all(|c| {
+                                    c.is_ascii_lowercase()
+                                        || c.is_ascii_digit()
+                                        || matches!(c, '.' | '_' | '-')
+                                })
+                        });
+                if !valid {
+                    return Err(bad_credential(
+                        "Free model must be an opencode/<model-id> from the free catalog",
+                    ));
+                }
+                return Ok(CredentialPlan::OpenCodeFree { model });
             }
             if opencode_provider_env(&provider).is_none() {
                 return Err(bad_credential(
-                    "OpenCode provider is not one Napier offers (anthropic, openai, google, deepseek, openrouter, groq, xai, mistral, moonshotai, alibaba, zai, opencode)",
+                    "OpenCode provider is not one Napier offers (anthropic, openai, google, deepseek, openrouter, groq, xai, mistral, moonshotai, alibaba, zai, nvidia, opencode)",
                 ));
             }
             let key = parsed["key"].as_str().unwrap_or_default();
@@ -956,14 +984,14 @@ async fn run_agent_inner(
 
     let prompt = build_agent_prompt(req);
     let (mut agent_args, _) = kind.command(&prompt);
-    if matches!(plan, CredentialPlan::OpenCodeFree) {
-        // $0 tier: pin OpenCode's flagship free model explicitly (verified
+    if let CredentialPlan::OpenCodeFree { model } = plan {
+        // $0 tier: pin the user's chosen free model explicitly (verified
         // against opencode-ai 1.19.6 with zero keys configured).
         agent_args = vec![
             "run".to_string(),
             "--auto".to_string(),
             "--model".to_string(),
-            "opencode/big-pickle".to_string(),
+            model.clone(),
             prompt.clone(),
         ];
     }
@@ -1021,7 +1049,7 @@ async fn run_agent_inner(
             command.env("OPENAI_API_KEY", key);
             command.env("QWEN_CODE_SUPPRESS_YOLO_WARNING", "1");
         }
-        CredentialPlan::OpenCodeFree => {
+        CredentialPlan::OpenCodeFree { .. } => {
             // No key anywhere: the $0 models need none (rate-limited by
             // OpenCode). HOME/XDG isolation above keeps this run's free
             // session separate from every keyed run.
@@ -1534,8 +1562,39 @@ mod tests {
             &cred("api_key", r#"{"provider":"opencode-free","key":""}"#),
         )
         .unwrap();
-        assert!(matches!(plan, CredentialPlan::OpenCodeFree));
+        assert!(matches!(plan, CredentialPlan::OpenCodeFree { .. }));
         assert_eq!(plan.source(), "free");
+        // A chosen free model rides along; traversal/other-provider ids fail.
+        let plan = plan_user_credential(
+            AgentKind::OpenCode,
+            &cred(
+                "api_key",
+                r#"{"provider":"opencode-free","key":"","model":"opencode/muse-ember-1.1-free"}"#,
+            ),
+        )
+        .unwrap();
+        match &plan {
+            CredentialPlan::OpenCodeFree { model } => {
+                assert_eq!(model, "opencode/muse-ember-1.1-free");
+            }
+            other => panic!("expected OpenCodeFree, got {other:?}"),
+        }
+        assert!(plan_user_credential(
+            AgentKind::OpenCode,
+            &cred(
+                "api_key",
+                r#"{"provider":"opencode-free","key":"","model":"opencode/../etc"}"#
+            )
+        )
+        .is_err());
+        assert!(plan_user_credential(
+            AgentKind::OpenCode,
+            &cred(
+                "api_key",
+                r#"{"provider":"opencode-free","key":"","model":"anthropic/claude-sonnet"}"#
+            )
+        )
+        .is_err());
     }
 
     #[test]

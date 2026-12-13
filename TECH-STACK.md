@@ -280,7 +280,13 @@ user's Claude subscription token — stages Codex logins into a throwaway
 `CODEX_HOME` via stdin, redacts secrets from all output, and reports
 `credentialSource` (`user-subscription` / `user-api-key` / `operator`) with
 every result. Without a connection, operator Fly secrets are the fallback;
-without either, runs fail closed naming what to connect.
+without either, runs fail closed naming what to connect. A Free Model
+Library (models.dev + OpenRouter $0 catalogs, snapshot in
+`src/lib/model-catalog.ts`) in both the landing dashboard and Buildspace
+lets users pick a free/OpenAI-compatible model and work immediately:
+no-key OpenCode free models preselect in the runner via a one-shot
+intent, free-key providers (OpenRouter, NVIDIA, Google, Groq, Mistral)
+open the connection UI.
 
 ---
 

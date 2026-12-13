@@ -5,6 +5,8 @@ import { SystemMapVisual } from "@/components/brand/SystemMapVisual";
 import { ProviderPicker } from "@/components/landing/ProviderPicker";
 import { ScrollStory } from "@/components/landing/ScrollStory";
 import { ApiSettingsButton } from "@/components/graph/ApiSettings";
+import { FreeModelLibrary } from "@/components/FreeModelLibrary";
+import { openApiSettings } from "@/lib/ai-client";
 
 import { cn } from "@/lib/utils";
 import { hasNavigatedThisPageLoad } from "@/lib/entrance";
@@ -168,16 +170,8 @@ const LandingContent = () => {
     // the app linked to any of them: a visitor could not reach /loop, /safer or
     // /intelligence from any navigation, so three finished features were
     // invisible. They are listed here, where the rest of the reading lives.
-    [
-      "/graph?demo=1",
-      "Demo company",
-      "See Napier on a real repository without connecting GitHub.",
-    ],
-    [
-      "/loop",
-      "The loop",
-      "What Napier predicted, what happened, and what it is still waiting on.",
-    ],
+    ["/graph?demo=1", "Demo company", "See Napier on a real repository without connecting GitHub."],
+    ["/loop", "The loop", "What Napier predicted, what happened, and what it is still waiting on."],
     ["/safer", "Getting safer over time", "The break-rate trend, measured against CI."],
     [
       "/intelligence",
@@ -300,94 +294,112 @@ const LandingContent = () => {
       <section className="napier-landing-hero relative w-full">
         <div className="napier-ambient-drift" aria-hidden="true" />
         <div className="mx-auto max-w-7xl px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-28 lg:px-10">
-        <div className="grid items-center gap-10 md:grid-cols-[1.05fr_0.95fr] lg:gap-16">
-          <motion.div
-            variants={cascadeParent}
-            initial="hidden"
-            animate="show"
-            className="flex flex-col"
-          >
-            <motion.h1
-              variants={cascade}
-              className="font-display text-[2.7rem] leading-[1.03] font-semibold tracking-[-0.045em] text-foreground sm:text-5xl lg:text-[3.9rem]"
+          <div className="grid items-center gap-10 md:grid-cols-[1.05fr_0.95fr] lg:gap-16">
+            <motion.div
+              variants={cascadeParent}
+              initial="hidden"
+              animate="show"
+              className="flex flex-col"
             >
-              The first living system
-              <br />
-              that knows itself.
-            </motion.h1>
-            <motion.p
-              variants={cascade}
-              className="text-muted-foreground mt-6 max-w-lg text-[16px] leading-[1.7]"
-            >
-              Your entire company's software system in one living map.
-            </motion.p>
-
-            {/* Primary action glows cyan; the secondary stays a quiet outline. */}
-            <motion.div variants={cascade} className="mt-9 flex flex-wrap items-center gap-3">
-              {githubConnected ? (
-                <Link
-                  to="/graph"
-                  className="premium-button inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-[#04222b]"
-                >
-                  Begin <ArrowRight className="size-3.5" />
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => (githubConnected ? undefined : setProviderOpen(true))}
-                  className="premium-button inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-[#04222b]"
-                >
-                  Begin <ArrowRight className="size-3.5" />
-                </button>
-              )}
-              <a
-                href="/team"
-                className="premium-hover inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.035] px-7 py-3 text-sm font-semibold text-foreground backdrop-blur-xl hover:bg-white/[0.07]"
+              <motion.h1
+                variants={cascade}
+                className="font-display text-[2.7rem] leading-[1.03] font-semibold tracking-[-0.045em] text-foreground sm:text-5xl lg:text-[3.9rem]"
               >
-                Team workspace <ArrowRight className="size-3.5 text-muted-foreground" />
-              </a>
-            </motion.div>
-
-            {githubNotice && (
+                The first living system
+                <br />
+                that knows itself.
+              </motion.h1>
               <motion.p
                 variants={cascade}
-                className="mt-5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300"
+                className="text-muted-foreground mt-6 max-w-lg text-[16px] leading-[1.7]"
               >
-                {githubNotice}
+                Your entire company's software system in one living map.
               </motion.p>
-            )}
-          </motion.div>
 
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 30 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ type: "spring", stiffness: 70, damping: 20, delay: 0.25 }}
-          >
-            <SystemMapVisual />
-          </motion.div>
-        </div>
+              {/* Primary action glows cyan; the secondary stays a quiet outline. */}
+              <motion.div variants={cascade} className="mt-9 flex flex-wrap items-center gap-3">
+                {githubConnected ? (
+                  <Link
+                    to="/graph"
+                    className="premium-button inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-[#04222b]"
+                  >
+                    Begin <ArrowRight className="size-3.5" />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => (githubConnected ? undefined : setProviderOpen(true))}
+                    className="premium-button inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-[#04222b]"
+                  >
+                    Begin <ArrowRight className="size-3.5" />
+                  </button>
+                )}
+                <a
+                  href="/team"
+                  className="premium-hover inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.035] px-7 py-3 text-sm font-semibold text-foreground backdrop-blur-xl hover:bg-white/[0.07]"
+                >
+                  Team workspace <ArrowRight className="size-3.5 text-muted-foreground" />
+                </a>
+              </motion.div>
 
-        {/* Trust bar: a live status dot and the promise, no separating rule. */}
-        <div className="mt-14 pt-5">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
-            <span className="flex items-center gap-2.5">
-              <span
-                className={
-                  githubConnected
-                    ? "bg-positive size-2 rounded-full shadow-[0_0_10px_var(--positive)]"
-                    : "bg-muted-foreground size-2 rounded-full"
-                }
-              />
-              <span
-                className={
-                  githubConnected ? "font-medium text-foreground" : "text-muted-foreground"
-                }
-              >
-                {githubConnected ? "GitHub ready" : "GitHub not connected"}
+              {githubNotice && (
+                <motion.p
+                  variants={cascade}
+                  className="mt-5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300"
+                >
+                  {githubNotice}
+                </motion.p>
+              )}
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 30 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ type: "spring", stiffness: 70, damping: 20, delay: 0.25 }}
+            >
+              <SystemMapVisual />
+            </motion.div>
+          </div>
+
+          {/* Trust bar: a live status dot and the promise, no separating rule. */}
+          <div className="mt-14 pt-5">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+              <span className="flex items-center gap-2.5">
+                <span
+                  className={
+                    githubConnected
+                      ? "bg-positive size-2 rounded-full shadow-[0_0_10px_var(--positive)]"
+                      : "bg-muted-foreground size-2 rounded-full"
+                  }
+                />
+                <span
+                  className={
+                    githubConnected ? "font-medium text-foreground" : "text-muted-foreground"
+                  }
+                >
+                  {githubConnected ? "GitHub ready" : "GitHub not connected"}
+                </span>
               </span>
-            </span>
+            </div>
           </div>
         </div>
+      </section>
+
+      {/* Free models, learned from OpenCode: pick one and it just works. */}
+      <section className="mx-auto w-full max-w-5xl px-5 py-16 sm:px-8">
+        <p className="text-primary font-mono text-[10px] tracking-[0.22em] uppercase">
+          Free models
+        </p>
+        <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+          Pick a free model. Start coding in Napier.
+        </h2>
+        <p className="text-muted-foreground mt-3 max-w-xl text-[14px] leading-relaxed">
+          No card, no maze. The $0 OpenCode models run in Napier today with no key at all — tap “Use
+          free” and Buildspace opens with it preselected. Everything else here needs only a free API
+          key (60-second signup), never a paid plan to start.
+        </p>
+        <div className="mt-8">
+          <FreeModelLibrary onOpenConnect={() => openApiSettings()} />
         </div>
       </section>
 
@@ -673,8 +685,15 @@ const IntroAnimation = () => {
           style={{ willChange: "transform, opacity, filter" }}
         >
           {"Napier".split("").map((letter, index) => (
-            <motion.span key={`${letter}-${index}`} variants={letterVariant} className="relative inline-block">
-              <span className="absolute inset-0 translate-y-[6px] text-[#04222b]" aria-hidden="true">
+            <motion.span
+              key={`${letter}-${index}`}
+              variants={letterVariant}
+              className="relative inline-block"
+            >
+              <span
+                className="absolute inset-0 translate-y-[6px] text-[#04222b]"
+                aria-hidden="true"
+              >
                 {letter}
               </span>
               <span

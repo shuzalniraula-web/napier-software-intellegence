@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CheckCircle2, ChevronRight, CircleAlert, Loader2, Network, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SafeBoundary } from "@/components/SafeBoundary";
+import { FreeModelLibrary } from "@/components/FreeModelLibrary";
 import type { AgentRunHistoryEntry } from "./MentorPanel";
 
 /**
@@ -49,7 +50,7 @@ export function groupFilesByDirectory(
     }));
 }
 
-type DisclosureId = "plan" | "files" | "history" | "lab";
+type DisclosureId = "plan" | "files" | "models" | "history" | "lab";
 
 function Disclosure({
   label,
@@ -99,6 +100,7 @@ export function BuildspaceSimple({
   initialPath,
   history,
   onJumpToPath,
+  onUseFreeModel,
   agentPanel,
   virtualLab,
 }: {
@@ -112,6 +114,8 @@ export function BuildspaceSimple({
   initialPath?: string | null;
   history: AgentRunHistoryEntry[];
   onJumpToPath?: ((path: string) => void) | undefined;
+  /** Preselect a free OpenCode model in the runner (workspace library). */
+  onUseFreeModel?: ((modelId: string) => void) | undefined;
   agentPanel: ReactNode;
   virtualLab: ReactNode;
 }) {
@@ -343,6 +347,15 @@ export function BuildspaceSimple({
               )}
             </div>
           )}
+        </Disclosure>
+
+        <Disclosure
+          label="Free & provider models"
+          hint="pick one and work"
+          open={Boolean(open.models)}
+          onToggle={() => toggle("models")}
+        >
+          <FreeModelLibrary compact {...(onUseFreeModel ? { onUseFreeModel } : {})} />
         </Disclosure>
 
         {history.length > 0 && (

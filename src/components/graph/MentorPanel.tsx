@@ -20,6 +20,7 @@ import type { ProblemTrace, RepositorySnapshot } from "@/lib/repository-graph";
 import { CoworkAgents } from "./CoworkAgents";
 import { VirtualCodeLab } from "./VirtualCodeLab";
 import { BuildspaceSimple, type AnalyzedFileLike } from "./BuildspaceSimple";
+import { OPENCODE_FREE_MODELS, OPENCODE_FREE_SHORTLIST } from "@/lib/model-catalog";
 import { SafeBoundary } from "@/components/SafeBoundary";
 import { NativeWorkspace } from "@/components/claude-connect/NativeWorkspace";
 import { IssueDeepDive } from "@/components/team/IssueDeepDive";
@@ -1398,6 +1399,7 @@ const OPENCODE_PROVIDER_OPTIONS: Array<{ id: string; label: string }> = [
   { id: "moonshotai", label: "Moonshot (Kimi)" },
   { id: "alibaba", label: "Alibaba (Qwen)" },
   { id: "zai", label: "Z.AI (GLM)" },
+  { id: "nvidia", label: "NVIDIA (NIM)" },
   { id: "opencode", label: "OpenCode Zen" },
 ];
 
@@ -1569,6 +1571,7 @@ function AgentRunnerCard({
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [credentialKind, setCredentialKind] = useState<"subscription" | "api_key">("subscription");
   const [opencodeProvider, setOpencodeProvider] = useState("anthropic");
+  const [freeModel, setFreeModel] = useState("opencode/big-pickle");
   const [credentialInput, setCredentialInput] = useState("");
   const [connectionBusy, setConnectionBusy] = useState(false);
   const [connectionMessage, setConnectionMessage] = useState<{
@@ -1618,6 +1621,32 @@ function AgentRunnerCard({
     setConnectionMessage(null);
   }, [agent]);
 
+  // Model-library intent (dashboard/workspace picker): preselect agent,
+  // provider and free model once, then clear it. A hint only — never fatal.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("napier.model-intent");
+      if (!raw) return;
+      localStorage.removeItem("napier.model-intent");
+      const intent = JSON.parse(raw) as { agent?: unknown; provider?: unknown; model?: unknown };
+      if (intent.agent === "opencode") {
+        setAgent("opencode");
+        setShowConnect(true);
+      }
+      if (intent.provider === "opencode-free") setOpencodeProvider("opencode-free");
+      if (
+        typeof intent.model === "string" &&
+        /^opencode\/[a-z0-9][a-z0-9._-]*$/.test(intent.model)
+      ) {
+        setFreeModel(intent.model);
+      }
+    } catch {
+      // Storage/JSON failures just mean "no intent" — defaults apply.
+    }
+    // Mount-only by design (intent is consumed once).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const isFreeOpenCode = agent === "opencode" && opencodeProvider === "opencode-free";
   const selectedConnection = connections?.find((c) => c.agent === agent) ?? null;
   const connectHelp =
@@ -1645,6 +1674,7 @@ function AgentRunnerCard({
               ? JSON.stringify({
                   provider: opencodeProvider,
                   key: isFreeOpenCode ? "" : credentialInput.trim(),
+                  ...(isFreeOpenCode ? { model: freeModel } : {}),
                 })
               : credentialInput.trim(),
         }),
@@ -2051,10 +2081,26 @@ function AgentRunnerCard({
                       </select>
                     )}
                     {isFreeOpenCode ? (
-                      <p className="text-muted-foreground rounded-lg border border-border bg-background/40 px-3 py-2 text-[11px] leading-relaxed">
-                        No key needed. Runs use OpenCode&apos;s free models (big-pickle by default)
-                        — free and rate-limited by OpenCode.
-                      </p>
+                      <div className="space-y-2">
+                        <select
+                          value={freeModel}
+                          onChange={(e) => setFreeModel(e.target.value)}
+                          aria-label="Free OpenCode model"
+                          className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+                        >
+                          {OPENCODE_FREE_SHORTLIST.map((id) => (
+                            <option key={id} value={id}>
+                              {OPENCODE_FREE_MODELS.find((m) => m.id === id)?.name ?? id}
+                            </option>
+                          ))}
+                          {!OPENCODE_FREE_SHORTLIST.includes(freeModel) && (
+                            <option value={freeModel}>{freeModel}</option>
+                          )}
+                        </select>
+                        <p className="text-muted-foreground text-[11px] leading-relaxed">
+                          No key needed — this free model runs as-is, rate-limited by OpenCode.
+                        </p>
+                      </div>
                     ) : agent === "codex" && credentialKind === "subscription" ? (
                       <textarea
                         value={credentialInput}
@@ -2580,6 +2626,7 @@ function MentorPanelInner({
   const [buildspaceHistory, setBuildspaceHistory] = useState<AgentRunHistoryEntry[]>([]);
   const [buildspaceAgent, setBuildspaceAgent] = useState<AgentId>("claude");
   const [showNativeClaude, setShowNativeClaude] = useState(false);
+  const [runnerKey, setRunnerKey] = useState(0);
 
   useEffect(() => {
     if (visibleTab !== "brief" || !repositorySnapshot) return;
@@ -3243,8 +3290,27 @@ function MentorPanelInner({
                     initialPath={node.detail?.path ?? panelIssues[0]?.likelyFiles?.[0] ?? null}
                     history={buildspaceHistory}
                     {...(onJumpToPath ? { onJumpToPath } : {})}
+                    onUseFreeModel={(modelId) => {
+                      // Preselect in the runner: intent is consumed on mount,
+                      // so bump the key to remount it with the intent applied.
+                      try {
+                        localStorage.setItem(
+                          "napier.model-intent",
+                          JSON.stringify({
+                            agent: "opencode",
+                            provider: "opencode-free",
+                            model: modelId,
+                          }),
+                        );
+                      } catch {
+                        // Intent is a hint; agent state below still applies.
+                      }
+                      setBuildspaceAgent("opencode");
+                      setRunnerKey((k) => k + 1);
+                    }}
                     agentPanel={
                       <AgentRunnerCard
+                        key={runnerKey}
                         embedded
                         simple
                         agentValue={buildspaceAgent}

@@ -163,7 +163,11 @@ describe("validateAgentCredential", () => {
       "api_key",
       JSON.stringify({ provider: "opencode-free", key: "" }),
     );
-    expect(JSON.parse(freeStored)).toEqual({ provider: "opencode-free", key: "" });
+    expect(JSON.parse(freeStored)).toEqual({
+      provider: "opencode-free",
+      key: "",
+      model: "opencode/big-pickle",
+    });
     expect(credentialLast4(freeStored)).toBe("free");
     // Probe for free models is unsupported (verified at run time).
     expect(

@@ -24,7 +24,10 @@ export type KeyStatus = {
   protocol?: ProviderProtocol | null;
 };
 
-const STATUS_EVENT = "nykst:api-key-updated";
+// Must match the names ApiSettings dispatches/listens for ("Napier:…") —
+// a previous "nykst:" prefix here meant key-status invalidation and the
+// settings-dialog opener silently never fired.
+const STATUS_EVENT = "Napier:api-key-updated";
 const localKeyStore = (id: string) => `nykst.local.key.${id}`;
 
 /**
@@ -352,5 +355,5 @@ export async function runCoworkRequest(
 /** Opens the API Settings dialog from anywhere in the app. */
 export function openApiSettings() {
   if (typeof window !== "undefined")
-    window.dispatchEvent(new CustomEvent("nykst:open-api-settings"));
+    window.dispatchEvent(new CustomEvent("Napier:open-api-settings"));
 }
