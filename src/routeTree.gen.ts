@@ -25,10 +25,12 @@ import { Route as LessonsRouteImport } from './routes/lessons'
 import { Route as LoopRouteImport } from './routes/loop'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as MembershipRouteImport } from './routes/membership'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SaferRouteImport } from './routes/safer'
 import { Route as ScanRouteImport } from './routes/scan'
 import { Route as TeamRouteImport } from './routes/team'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ValueRouteImport } from './routes/value'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known.$'
 import { Route as AdminActivationRouteImport } from './routes/admin.activation'
@@ -231,6 +233,11 @@ const MembershipRoute = MembershipRouteImport.update({
   path: '/membership',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
@@ -249,6 +256,11 @@ const ScanRoute = ScanRouteImport.update({
 const TeamRoute = TeamRouteImport.update({
   id: '/team',
   path: '/team',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ValueRoute = ValueRouteImport.update({
@@ -935,10 +947,12 @@ export interface FileRoutesByFullPath {
   '/loop': typeof LoopRoute
   '/mcp': typeof McpRoute
   '/membership': typeof MembershipRoute
+  '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
   '/scan': typeof ScanRoute
   '/team': typeof TeamRouteWithChildren
+  '/terms': typeof TermsRoute
   '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/activation': typeof AdminActivationRoute
@@ -1078,9 +1092,11 @@ export interface FileRoutesByTo {
   '/loop': typeof LoopRoute
   '/mcp': typeof McpRoute
   '/membership': typeof MembershipRoute
+  '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
   '/scan': typeof ScanRoute
+  '/terms': typeof TermsRoute
   '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/activation': typeof AdminActivationRoute
@@ -1221,10 +1237,12 @@ export interface FileRoutesById {
   '/loop': typeof LoopRoute
   '/mcp': typeof McpRoute
   '/membership': typeof MembershipRoute
+  '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
   '/scan': typeof ScanRoute
   '/team': typeof TeamRouteWithChildren
+  '/terms': typeof TermsRoute
   '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/activation': typeof AdminActivationRoute
@@ -1366,10 +1384,12 @@ export interface FileRouteTypes {
     | '/loop'
     | '/mcp'
     | '/membership'
+    | '/privacy'
     | '/register'
     | '/safer'
     | '/scan'
     | '/team'
+    | '/terms'
     | '/value'
     | '/.well-known/$'
     | '/admin/activation'
@@ -1509,9 +1529,11 @@ export interface FileRouteTypes {
     | '/loop'
     | '/mcp'
     | '/membership'
+    | '/privacy'
     | '/register'
     | '/safer'
     | '/scan'
+    | '/terms'
     | '/value'
     | '/.well-known/$'
     | '/admin/activation'
@@ -1651,10 +1673,12 @@ export interface FileRouteTypes {
     | '/loop'
     | '/mcp'
     | '/membership'
+    | '/privacy'
     | '/register'
     | '/safer'
     | '/scan'
     | '/team'
+    | '/terms'
     | '/value'
     | '/.well-known/$'
     | '/admin/activation'
@@ -1795,10 +1819,12 @@ export interface RootRouteChildren {
   LoopRoute: typeof LoopRoute
   McpRoute: typeof McpRoute
   MembershipRoute: typeof MembershipRoute
+  PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
   SaferRoute: typeof SaferRoute
   ScanRoute: typeof ScanRoute
   TeamRoute: typeof TeamRouteWithChildren
+  TermsRoute: typeof TermsRoute
   ValueRoute: typeof ValueRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   AdminActivationRoute: typeof AdminActivationRoute
@@ -2000,6 +2026,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MembershipRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/register': {
       id: '/register'
       path: '/register'
@@ -2026,6 +2059,13 @@ declare module '@tanstack/react-router' {
       path: '/team'
       fullPath: '/team'
       preLoaderRoute: typeof TeamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/value': {
@@ -3081,10 +3121,12 @@ const rootRouteChildren: RootRouteChildren = {
   LoopRoute: LoopRoute,
   McpRoute: McpRoute,
   MembershipRoute: MembershipRoute,
+  PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,
   SaferRoute: SaferRoute,
   ScanRoute: ScanRoute,
   TeamRoute: TeamRouteWithChildren,
+  TermsRoute: TermsRoute,
   ValueRoute: ValueRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   AdminActivationRoute: AdminActivationRoute,

@@ -189,6 +189,8 @@ const LandingContent = () => {
       "Analyze any repository",
       "Run Napier's engine over any public GitHub repo. Measured, not invented.",
     ],
+    ["/terms", "Terms of Service", "Including third-party subscription and credential terms."],
+    ["/privacy", "Privacy Policy", "What Napier processes, where it goes, and how to delete it."],
   ] as const;
 
   const connect = async () => {
