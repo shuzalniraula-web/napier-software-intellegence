@@ -13,6 +13,7 @@
 //! credentials; the optional `GITHUB_TOKEN` is injected server-side only.
 
 pub mod agent;
+pub mod claude_bridge;
 
 use axum::extract::{DefaultBodyLimit, Path as AxumPath, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -59,6 +60,7 @@ impl GatesConfig {
 pub struct ServerState {
     pub cfg: GatesConfig,
     pub jobs: agent::AgentJobs,
+    pub claude_sessions: claude_bridge::ClaudeSessions,
 }
 
 /// Fail-closed authorization for the gates endpoint.
@@ -476,6 +478,11 @@ async fn health_handler(State(state): State<ServerState>) -> Json<serde_json::Va
             "cursor": cfg.cursor_api_key.is_some(),
             "gemini": cfg.gemini_api_key.is_some(),
         },
+        "claudeNativeSessions": state
+            .claude_sessions
+            .lock()
+            .map(|sessions| sessions.len())
+            .unwrap_or(0),
     }))
 }
 
@@ -736,9 +743,23 @@ pub fn router(cfg: GatesConfig) -> Router {
         .route("/gates/run", post(gates_handler))
         .route("/agent/run", post(agent_start_handler))
         .route("/agent/status/{run_id}", get(agent_status_handler))
+        .route(
+            "/claude/session",
+            post(claude_bridge::session_start_handler),
+        )
+        .route(
+            "/claude/session/{session_id}/status",
+            get(claude_bridge::session_status_handler),
+        )
+        .route(
+            "/claude/session/{session_id}/rollback",
+            post(claude_bridge::rollback_handler),
+        )
+        .route("/claude/ws/{session_id}", get(claude_bridge::ws_handler))
         .with_state(ServerState {
             cfg,
             jobs: Arc::new(Mutex::new(HashMap::new())),
+            claude_sessions: Arc::new(Mutex::new(HashMap::new())),
         })
         .layer(CorsLayer::permissive())
         .layer(DefaultBodyLimit::max(8 * 1024 * 1024))

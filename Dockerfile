@@ -42,6 +42,10 @@ RUN curl -fsSL https://cursor.com/install | bash \
  ; cursor-agent --version || echo "WARNING: cursor-agent not available in this image"
 COPY --from=build /usr/local/bin/napier-issues-serve /usr/local/bin/napier-issues-serve
 COPY --from=go-build /usr/local/bin/napier-go-backend /usr/local/bin/napier-go-backend
+# Silent Claude Code hooks for the native workspace bridge (.cjs: always
+# CommonJS regardless of any surrounding package.json "type").
+COPY napier-worker/server/claude-hooks /usr/local/lib/napier-claude-hooks
+ENV CLAUDE_WORKSPACES_DIR=/tmp/napier-claude-workspaces
 ENV PORT=8080
 ENV GO_BACKEND_BIN=/usr/local/bin/napier-go-backend
 ENV GO_BACKEND_PORT=8081
