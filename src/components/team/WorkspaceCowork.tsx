@@ -27,11 +27,7 @@ import {
 } from "@/lib/cowork";
 import type { TeamPerspective } from "@/lib/team-perspectives";
 import { ArtifactStage } from "@/components/graph/ArtifactStage";
-import {
-  buildAgentWorkArtifact,
-  plainEnglish,
-  type AgentWorkArtifact,
-} from "@/lib/agent-work";
+import { buildAgentWorkArtifact, plainEnglish, type AgentWorkArtifact } from "@/lib/agent-work";
 
 type WorkspaceRepo = {
   repository_full_name: string;
@@ -67,15 +63,18 @@ export function WorkspaceCowork({
   workspaceId,
   repositories,
   perspective,
+  initialTask,
 }: {
   workspaceId: string;
   repositories: WorkspaceRepo[];
   perspective: TeamPerspective;
+  /** Prefilled from a handoff (e.g. a root-cause thread in Activity). */
+  initialTask?: string;
 }) {
   const [selectedRepos, setSelectedRepos] = useState<Set<string>>(new Set());
   const [profiles, setProfiles] = useState<CoworkAgentProfile[]>(DEFAULT_COWORK_AGENTS);
   const [profilesLoaded, setProfilesLoaded] = useState(false);
-  const [task, setTask] = useState("");
+  const [task, setTask] = useState(initialTask ?? "");
   const [keyStatus, setKeyStatus] = useState<KeyStatus | null>(null);
   const [keyLoading, setKeyLoading] = useState(true);
   const [running, setRunning] = useState(false);
@@ -261,7 +260,9 @@ export function WorkspaceCowork({
         return;
       } catch (cause) {
         if (!controller.signal.aborted)
-          setStreamError(cause instanceof Error ? cause.message : "Offline Co Work could not start.");
+          setStreamError(
+            cause instanceof Error ? cause.message : "Offline Co Work could not start.",
+          );
         abortRef.current = null;
         setRunning(false);
         return;

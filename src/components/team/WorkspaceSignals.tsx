@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { signalContractImpact, type BoundaryContract } from "@/lib/org-boundary";
 
 type Signal = {
   id: string;
@@ -119,10 +120,12 @@ export function WorkspaceSignals({
   workspaceId,
   initialFeed,
   onOpenIssues,
+  onOpenCowork,
 }: {
   workspaceId: string;
   initialFeed?: Feed | null;
   onOpenIssues?: (() => void) | undefined;
+  onOpenCowork?: ((question: string) => void) | undefined;
 }) {
   const [feed, setFeed] = useState<Feed | null>(initialFeed ?? null);
   const [filter, setFilter] = useState<(typeof SOURCES)[number]>("All");
@@ -149,6 +152,8 @@ export function WorkspaceSignals({
   const [diagnosisError, setDiagnosisError] = useState("");
   const [threads, setThreads] = useState<OrgThread[]>([]);
   const [unitNames, setUnitNames] = useState<Record<string, string>>({});
+  const [unitLeads, setUnitLeads] = useState<Record<string, string>>({});
+  const [boundaryContracts, setBoundaryContracts] = useState<BoundaryContract[]>([]);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -202,11 +207,20 @@ export function WorkspaceSignals({
         (
           data: {
             threads?: OrgThread[];
-            units?: Array<{ id: string; name: string }>;
+            units?: Array<{ id: string; name: string; leadLogin: string | null }>;
+            boundaryContracts?: BoundaryContract[];
           } | null,
         ) => {
           setThreads(data?.threads ?? []);
           setUnitNames(Object.fromEntries((data?.units ?? []).map((u) => [u.id, u.name])));
+          setUnitLeads(
+            Object.fromEntries(
+              (data?.units ?? [])
+                .filter((u) => u.leadLogin)
+                .map((u) => [u.id, u.leadLogin as string]),
+            ),
+          );
+          setBoundaryContracts(data?.boundaryContracts ?? []);
         },
       )
       .catch(() => setThreads([]));
@@ -421,15 +435,47 @@ export function WorkspaceSignals({
                     </li>
                   ))}
                 </ul>
-                {onOpenIssues && (
-                  <button
-                    type="button"
-                    onClick={onOpenIssues}
-                    className="text-primary mt-2 text-[10px] hover:underline"
-                  >
-                    Open in Issues &amp; PRs →
-                  </button>
-                )}
+                <p className="text-muted-foreground mt-2 text-[10px] leading-relaxed">
+                  Origin in {unitNames[thread.ownerUnitId] ?? thread.ownerUnitId} →{" "}
+                  {thread.symptoms.length} symptom{thread.symptoms.length === 1 ? "" : "s"} across{" "}
+                  {[...new Set(thread.symptoms.map((s) => s.repository))].length} repo
+                  {[...new Set(thread.symptoms.map((s) => s.repository))].length === 1 ? "" : "s"}
+                  {feed
+                    ? ` · ${
+                        feed.signals.filter((sig) =>
+                          thread.symptoms.some((s) => s.repository === sig.repository_full_name),
+                        ).length
+                      } related signals in the feed`
+                    : ""}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-3">
+                  {onOpenIssues && (
+                    <button
+                      type="button"
+                      onClick={onOpenIssues}
+                      className="text-primary text-[10px] hover:underline"
+                    >
+                      Open in Issues &amp; PRs →
+                    </button>
+                  )}
+                  {onOpenCowork && thread.state === "open" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenCowork(
+                          `Investigate root-cause thread ${originLabel}: ${thread.symptoms
+                            .map((s) => s.title)
+                            .join(
+                              "; ",
+                            )}. Find the owning fix, name who must change what, and propose it with evidence.`,
+                        )
+                      }
+                      className="text-primary text-[10px] hover:underline"
+                    >
+                      Hand to Co Work →
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })}
@@ -604,6 +650,26 @@ export function WorkspaceSignals({
                         {signal.path && <span>{signal.path}</span>}
                         {signal.actor && <span>@{signal.actor}</span>}
                       </p>
+                      {(() => {
+                        const impact = signalContractImpact(boundaryContracts, {
+                          repositoryFullName: signal.repository_full_name,
+                          path: signal.path,
+                        });
+                        if (!impact.length) return null;
+                        const c = impact[0]!;
+                        const outside = [
+                          ...new Set(
+                            c.externalConsumers.map((x) => unitNames[x.unitId] ?? x.unitId),
+                          ),
+                        ];
+                        const lead = unitLeads[c.ownerUnitId];
+                        return (
+                          <p className="text-primary mt-1 text-[10px] leading-relaxed">
+                            Public contract {c.name} · consumed by {outside.join(", ")}
+                            {lead ? ` · owner @${lead}` : ""}
+                          </p>
+                        );
+                      })()}
                     </div>
                     <button
                       type="button"

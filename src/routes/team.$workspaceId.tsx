@@ -117,6 +117,8 @@ function TeamWorkspaceDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<WorkspaceTab>("company");
+  const [coworkTask, setCoworkTask] = useState("");
+  const [coworkKey, setCoworkKey] = useState(0);
   // The workspace rail collapses with one click so the dashboard owns the
   // screen. The choice is remembered between visits.
   const [sidebarOpen, setSidebarOpen] = useState(
@@ -609,14 +611,21 @@ function TeamWorkspaceDashboardPage() {
                     workspaceId={workspaceId}
                     initialFeed={signalFeed}
                     onOpenIssues={() => setTab("issues")}
+                    onOpenCowork={(question) => {
+                      setCoworkTask(question);
+                      setCoworkKey((k) => k + 1);
+                      setTab("cowork");
+                    }}
                   />
                 )}
                 {tab === "issues" && <WorkspaceIssues workspaceId={workspaceId} />}
                 {tab === "cowork" && (
                   <WorkspaceCowork
+                    key={coworkKey}
                     workspaceId={workspaceId}
                     repositories={repositories}
                     perspective={perspective}
+                    initialTask={coworkTask}
                   />
                 )}
                 {tab === "consequence" && <WorkspaceConsequence workspaceId={workspaceId} />}

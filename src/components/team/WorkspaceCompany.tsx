@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { deriveProjectStatus } from "@/lib/project-status";
 
 /**
  * The Company tab — the first thing a team sees when they open a workspace.
@@ -48,6 +49,8 @@ type OrgContractView = {
 type OrgDataView = {
   units: OrgUnitView[];
   boundaryContracts: OrgContractView[];
+  bundles: unknown[];
+  threads: Array<{ state: string }>;
   notes: string[];
 };
 
@@ -147,6 +150,23 @@ export function WorkspaceCompany({
     [signals],
   );
 
+  const liveStatus = useMemo(
+    () =>
+      deriveProjectStatus({
+        signals: signals.map((s) => ({
+          source: s.source,
+          sourceId: (s as { source_id?: string | null }).source_id ?? null,
+          repositoryFullName: s.repository_full_name,
+          path: s.path,
+          severity: s.severity,
+          occurredAt: s.occurred_at,
+        })),
+        openThreads: (org?.threads ?? []).filter((t) => t.state === "open").length,
+        pendingBundles: org?.bundles.length ?? 0,
+      }),
+    [signals, org],
+  );
+
   const stats = [
     {
       value: people.length,
@@ -187,6 +207,34 @@ export function WorkspaceCompany({
           </div>
         ))}
       </div>
+
+      {(liveStatus.lastActivityAt ||
+        liveStatus.openThreads > 0 ||
+        liveStatus.pendingBundles > 0) && (
+        <section className="border-border bg-background rounded-xl border px-4 py-3">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+              Live status
+            </p>
+            <p className="text-[11px]">
+              {liveStatus.shippedLast7Days} shipped this week · {liveStatus.openThreads} open thread
+              {liveStatus.openThreads === 1 ? "" : "s"} · {liveStatus.pendingBundles} merge bundle
+              {liveStatus.pendingBundles === 1 ? "" : "s"} waiting
+              {liveStatus.feedbackSignals > 0
+                ? ` · ${liveStatus.feedbackSignals} feedback signal${liveStatus.feedbackSignals === 1 ? "" : "s"}`
+                : ""}
+              {liveStatus.attentionSignals > 0
+                ? ` · ${liveStatus.attentionSignals} needing attention`
+                : ""}
+            </p>
+          </div>
+          <p className="text-muted-foreground mt-1 text-[10px]">
+            Automatic from commits, PRs and feedback — nothing to update by hand.
+            {liveStatus.topAreas.length > 0 &&
+              ` Most active: ${liveStatus.topAreas.map((a) => `${a.area} ×${a.count}`).join(", ")}.`}
+          </p>
+        </section>
+      )}
 
       {org && org.units.length > 1 && (
         <section className="border-border bg-card/70 space-y-3 rounded-2xl border p-5">

@@ -182,6 +182,26 @@ export function groupRootThreads(symptoms: ThreadSymptom[]): RootCauseThread[] {
   return threads.sort((a, b) => a.id.localeCompare(b.id));
 }
 
+/**
+ * Live architectural awareness for one signal: when a signal touches a file
+ * that is (part of) a public contract, the outside units consuming that
+ * contract are the downstream teams impacted before any code is written.
+ * Returns the matching public contracts (same owner repo, path in scope).
+ */
+export function signalContractImpact(
+  boundary: BoundaryContract[],
+  signal: { repositoryFullName: string | null; path: string | null },
+): BoundaryContract[] {
+  if (!signal.repositoryFullName || !signal.path) return [];
+  return boundary.filter(
+    (c) =>
+      c.visibility === "public" &&
+      c.owner === signal.repositoryFullName &&
+      c.path &&
+      contractPathInScope(c.path, [signal.path!]),
+  );
+}
+
 export type MergeBundle = {
   id: string;
   contracts: BoundaryContract[];
