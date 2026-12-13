@@ -445,6 +445,7 @@ fn create_session(
         fn process_id(&self) -> Option<u32> {
             None
         }
+        #[cfg(windows)]
         fn as_raw_handle(&self) -> Option<*mut std::ffi::c_void> {
             None
         }
