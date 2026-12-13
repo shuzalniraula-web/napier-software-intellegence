@@ -19,6 +19,7 @@ import { useChatMemory } from "@/lib/chat-memory";
 import type { ProblemTrace, RepositorySnapshot } from "@/lib/repository-graph";
 import { CoworkAgents } from "./CoworkAgents";
 import { VirtualCodeLab } from "./VirtualCodeLab";
+import { BuildspaceIde, type AnalyzedFileLike } from "./BuildspaceIde";
 import { IssueDeepDive } from "@/components/team/IssueDeepDive";
 import { enrichLiveIssueFiles } from "@/lib/issue-depth";
 import {
@@ -1486,16 +1487,35 @@ type AgentConnectionWire = {
  * connection the operator key is used when configured; otherwise the run
  * fails closed naming what is missing.
  */
+export type AgentRunHistoryEntry = {
+  agent: string;
+  issueId?: string;
+  appliedPatch: boolean;
+  credentialSource?: string;
+  gates: Array<{ label: string; passed: boolean }>;
+  at: string;
+};
+
 function AgentRunnerCard({
   repositoryFullName,
   issues,
   blastSummary,
   onCandidate,
+  embedded = false,
+  focusSignal = 0,
+  onRunComplete,
+  onRunningChange,
 }: {
   repositoryFullName: string;
   issues: Array<{ id: string; title: string; file?: string; evidence: string }>;
   blastSummary: string;
   onCandidate: (candidate: CandidateForClassify) => void;
+  /** Inside the Buildspace IDE agent panel: no outer card chrome/heading. */
+  embedded?: boolean;
+  /** Increment to move keyboard focus to the prompt (Planner → Agent). */
+  focusSignal?: number;
+  onRunComplete?: (entry: AgentRunHistoryEntry) => void;
+  onRunningChange?: (running: boolean) => void;
 }) {
   const [agent, setAgent] = useState<
     "claude" | "codex" | "cursor" | "gemini" | "qwen" | "opencode"
@@ -1507,6 +1527,15 @@ function AgentRunnerCard({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AgentRunWire | null>(null);
   const pollRef = useRef<number | null>(null);
+  const promptRef = useRef<HTMLTextAreaElement | null>(null);
+  const setRunningBoth = (value: boolean) => {
+    setRunning(value);
+    onRunningChange?.(value);
+  };
+
+  useEffect(() => {
+    if (focusSignal > 0) promptRef.current?.focus();
+  }, [focusSignal]);
 
   // The user's own connected agent credentials (status only — Napier never
   // sends a stored credential back to the browser).
@@ -1634,7 +1663,7 @@ function AgentRunnerCard({
 
   const run = async () => {
     if (!repositoryFullName || running) return;
-    setRunning(true);
+    setRunningBoth(true);
     setError(null);
     setResult(null);
     setStatusText("Starting agent in the Napier sandbox…");
@@ -1667,7 +1696,7 @@ function AgentRunnerCard({
       const poll = async (): Promise<void> => {
         polls += 1;
         if (polls > 300) {
-          setRunning(false);
+          setRunningBoth(false);
           setStatusText(null);
           setError("Agent run timed out waiting (over 15 minutes).");
           return;
@@ -1682,7 +1711,17 @@ function AgentRunnerCard({
           if (!sres.ok) throw new Error(job?.error ?? `Status check failed (HTTP ${sres.status})`);
           if (job?.status === "done" && job.result) {
             setResult(job.result);
-            setRunning(false);
+            onRunComplete?.({
+              agent: job.result.agent ?? agent,
+              ...(job.result.issueId ? { issueId: job.result.issueId } : {}),
+              appliedPatch: job.result.appliedPatch,
+              ...(job.result.credentialSource
+                ? { credentialSource: job.result.credentialSource }
+                : {}),
+              gates: job.result.gates.map((g) => ({ label: g.label, passed: g.passed })),
+              at: new Date().toISOString(),
+            });
+            setRunningBoth(false);
             setStatusText(null);
             if (job.result.appliedPatch && job.result.patchDiff) {
               onCandidate({
@@ -1700,7 +1739,7 @@ function AgentRunnerCard({
             void poll();
           }, 3000);
         } catch (cause) {
-          setRunning(false);
+          setRunningBoth(false);
           setStatusText(null);
           setError(cause instanceof Error ? cause.message : "Agent run failed.");
         }
@@ -1709,31 +1748,30 @@ function AgentRunnerCard({
         void poll();
       }, 1500);
     } catch (cause) {
-      setRunning(false);
+      setRunningBoth(false);
       setStatusText(null);
       setError(cause instanceof Error ? cause.message : "Agent run failed to start.");
     }
   };
 
-  return (
-    <motion.div
-      variants={cardIn}
-      initial="hidden"
-      animate="show"
-      className="border-border bg-surface space-y-2.5 rounded-xl border px-4 py-3"
-    >
-      <div className="flex items-center gap-2">
-        <Bot className="text-primary size-4 shrink-0" />
-        <h3 className="text-[13px] font-semibold">
-          Coding agent · Claude Code / Codex / Cursor / Gemini / Qwen / OpenCode
-        </h3>
-      </div>
-      <p className="text-muted-foreground text-[11px] leading-relaxed">
-        Connect your own paid Claude, Codex, Cursor, Gemini, Qwen or OpenCode credential and the
-        agent codes in Napier&apos;s sandbox clone on YOUR plan, with this issue&apos;s evidence and
-        blast context — not in your browser. Its diff becomes Ready only after Napier&apos;s four
-        gates pass; the agent gets no shortcut.
-      </p>
+  const body = (
+    <>
+      {!embedded && (
+        <div className="flex items-center gap-2">
+          <Bot className="text-primary size-4 shrink-0" />
+          <h3 className="text-[13px] font-semibold">
+            Coding agent · Claude Code / Codex / Cursor / Gemini / Qwen / OpenCode
+          </h3>
+        </div>
+      )}
+      {!embedded && (
+        <p className="text-muted-foreground text-[11px] leading-relaxed">
+          Connect your own paid Claude, Codex, Cursor, Gemini, Qwen or OpenCode credential and the
+          agent codes in Napier&apos;s sandbox clone on YOUR plan, with this issue&apos;s evidence
+          and blast context — not in your browser. Its diff becomes Ready only after Napier&apos;s
+          four gates pass; the agent gets no shortcut.
+        </p>
+      )}
       {!repositoryFullName ? (
         <p className="text-muted-foreground text-[11px]">
           Connect a GitHub repository to run an agent against its code.
@@ -1912,6 +1950,7 @@ function AgentRunnerCard({
             )}
           </div>
           <textarea
+            ref={promptRef}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             rows={2}
@@ -2004,6 +2043,17 @@ function AgentRunnerCard({
           )}
         </>
       )}
+    </>
+  );
+  if (embedded) return <div className="space-y-2.5">{body}</div>;
+  return (
+    <motion.div
+      variants={cardIn}
+      initial="hidden"
+      animate="show"
+      className="border-border bg-surface space-y-2.5 rounded-xl border px-4 py-3"
+    >
+      {body}
     </motion.div>
   );
 }
@@ -2238,6 +2288,11 @@ export function MentorPanel({
   // A verified agent diff from Buildspace, fed to the orchestrator as a
   // candidate on the next classify — Ready only if all four gates pass.
   const [agentCandidate, setAgentCandidate] = useState<CandidateForClassify | null>(null);
+  // Buildspace IDE shell state: run history for the History tab, live run
+  // flag for the status bar, and the Planner→Agent focus signal.
+  const [buildspaceHistory, setBuildspaceHistory] = useState<AgentRunHistoryEntry[]>([]);
+  const [buildspaceRunning, setBuildspaceRunning] = useState(false);
+  const [agentFocusSignal, setAgentFocusSignal] = useState(0);
 
   useEffect(() => {
     if (visibleTab !== "brief" || !repositorySnapshot) return;
@@ -2861,23 +2916,91 @@ export function MentorPanel({
         {visibleTab === "code" &&
           (canCode ? (
             <>
-              <AgentRunnerCard
-                repositoryFullName={deepRepository}
-                issues={panelIssues.map((issue) => ({
-                  id: issue.id,
-                  title: issue.title,
-                  ...(issue.likelyFiles?.[0] ? { file: issue.likelyFiles[0] } : {}),
-                  evidence: issue.evidence,
-                }))}
-                blastSummary={`${node.blast.level} blast · ${node.blast.services} service(s) · ${node.blast.files} file(s) · ${node.blast.teams} team(s)`}
-                onCandidate={setAgentCandidate}
-              />
-              <VirtualCodeLab
-                node={node}
-                {...(repositorySnapshot ? { snapshot: repositorySnapshot } : {})}
-                {...(teamSnapshots?.length ? { teamSnapshots } : {})}
-                {...(teamBrief ? { teamBrief } : {})}
-              />
+              {expanded ? (
+                <BuildspaceIde
+                  repositoryFullName={deepRepository}
+                  branch={repositorySnapshot?.repository?.default_branch ?? null}
+                  files={(repositorySnapshot?.analysis?.files ?? []) as AnalyzedFileLike[]}
+                  edges={(
+                    (repositorySnapshot?.dependency_graph?.edges ?? []) as Array<
+                      Record<string, unknown>
+                    >
+                  )
+                    .map((e) => ({ from: String(e["from"] ?? ""), to: String(e["to"] ?? "") }))
+                    .filter((e) => e.from && e.to)}
+                  issues={panelIssues.map((issue) => ({
+                    id: issue.id,
+                    title: issue.title,
+                    ...(issue.likelyFiles?.[0] ? { file: issue.likelyFiles[0] } : {}),
+                    evidence: issue.evidence,
+                  }))}
+                  blastSummary={`${node.blast.level} blast · ${node.blast.services} service(s) · ${node.blast.files} file(s) · ${node.blast.teams} team(s)`}
+                  blastLines={
+                    classifyState.status === "done"
+                      ? classifyState.data.blastRisk.slice(0, 5).map((b) => {
+                          const blast = b.blast;
+                          const origin = blast?.originFile ?? b.file ?? b.title;
+                          const detail = blast
+                            ? `${blast.originFile} (${blast.originSymbol}) → ${blast.totalImpactedFiles} file(s) at risk`
+                            : `${origin} — ${b.evidence}`;
+                          return detail;
+                        })
+                      : []
+                  }
+                  initialPath={node.detail?.path ?? panelIssues[0]?.likelyFiles?.[0] ?? null}
+                  agentRunning={buildspaceRunning}
+                  history={buildspaceHistory}
+                  {...(onJumpToPath ? { onJumpToPath } : {})}
+                  onApprovePlan={() => setAgentFocusSignal((n) => n + 1)}
+                  agentPanel={
+                    <AgentRunnerCard
+                      embedded
+                      focusSignal={agentFocusSignal}
+                      onRunningChange={setBuildspaceRunning}
+                      onRunComplete={(entry) =>
+                        setBuildspaceHistory((prev) => [entry, ...prev].slice(0, 20))
+                      }
+                      repositoryFullName={deepRepository}
+                      issues={panelIssues.map((issue) => ({
+                        id: issue.id,
+                        title: issue.title,
+                        ...(issue.likelyFiles?.[0] ? { file: issue.likelyFiles[0] } : {}),
+                        evidence: issue.evidence,
+                      }))}
+                      blastSummary={`${node.blast.level} blast · ${node.blast.services} service(s) · ${node.blast.files} file(s) · ${node.blast.teams} team(s)`}
+                      onCandidate={setAgentCandidate}
+                    />
+                  }
+                  virtualLab={
+                    <VirtualCodeLab
+                      node={node}
+                      {...(repositorySnapshot ? { snapshot: repositorySnapshot } : {})}
+                      {...(teamSnapshots?.length ? { teamSnapshots } : {})}
+                      {...(teamBrief ? { teamBrief } : {})}
+                    />
+                  }
+                />
+              ) : (
+                <>
+                  <AgentRunnerCard
+                    repositoryFullName={deepRepository}
+                    issues={panelIssues.map((issue) => ({
+                      id: issue.id,
+                      title: issue.title,
+                      ...(issue.likelyFiles?.[0] ? { file: issue.likelyFiles[0] } : {}),
+                      evidence: issue.evidence,
+                    }))}
+                    blastSummary={`${node.blast.level} blast · ${node.blast.services} service(s) · ${node.blast.files} file(s) · ${node.blast.teams} team(s)`}
+                    onCandidate={setAgentCandidate}
+                  />
+                  <VirtualCodeLab
+                    node={node}
+                    {...(repositorySnapshot ? { snapshot: repositorySnapshot } : {})}
+                    {...(teamSnapshots?.length ? { teamSnapshots } : {})}
+                    {...(teamBrief ? { teamBrief } : {})}
+                  />
+                </>
+              )}
             </>
           ) : (
             <p className="text-muted-foreground rounded-xl border border-border bg-surface p-4 text-sm">
