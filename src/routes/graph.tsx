@@ -1,6 +1,8 @@
 import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GraphCanvas, type NodeSignal } from "@/components/graph/GraphCanvas";
+import { BrandMark } from "@/components/BrandMark";
+import { AnimatePresence, motion } from "motion/react";
 import { MentorPanel } from "@/components/graph/MentorPanel";
 import { NodeInspector } from "@/components/graph/NodeInspector";
 import { BeforeYouAct } from "@/components/graph/BeforeYouAct";
@@ -71,9 +73,6 @@ export const Route = createFileRoute("/graph")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
-    // The opening film (public/opening.mp4) plays while the snapshot loads;
-    // preload it with the page so the first paint is never a blank dot.
-    links: [{ rel: "preload", href: "/opening.mp4", as: "video", fetchPriority: "low" }],
   }),
   component: GraphPage,
 });
@@ -98,48 +97,9 @@ function GraphPage() {
   const [snapshotLoading, setSnapshotLoading] = useState(true);
   // A wait longer than eight seconds is not a load, it is a dead end.
   const [mainLoadingSlow, setMainLoadingSlow] = useState(false);
-  // The opening film never plays for people who asked their OS for less motion.
-  const [reduceMotion, setReduceMotion] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReduceMotion(query.matches);
-    const onChange = (event: MediaQueryListEvent) => setReduceMotion(event.matches);
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-  }, []);
-  // Real opening progress. The percentage only ever claims stages that
-  // actually completed in the snapshot effect below (fetch issued ->
-  // response received -> snapshot applied); the elapsed clock is the
-  // real wall time since loading began. Remaining time is not shown —
-  // it cannot be known honestly.
+  // Opening stage text only ("Reading your repository" → "Building your
+  // graph"): the calm overlay shows no percentages or elapsed counters.
   const [openingStage, setOpeningStage] = useState(0);
-  const [openingPct, setOpeningPct] = useState(0);
-  const [openingElapsed, setOpeningElapsed] = useState(0);
-  const openingStartedAt = useRef<number>(Date.now());
-  useEffect(() => {
-    if (!snapshotLoading) return;
-    openingStartedAt.current = Date.now();
-    const timer = window.setInterval(() => {
-      setOpeningElapsed((Date.now() - openingStartedAt.current) / 1000);
-    }, 100);
-    return () => window.clearInterval(timer);
-  }, [snapshotLoading]);
-  useEffect(() => {
-    if (!snapshotLoading) return;
-    const targets = [5, 35, 75, 100];
-    let raf = 0;
-    const tick = () => {
-      const target = targets[openingStage] ?? 5;
-      setOpeningPct((prev) => {
-        if (reduceMotion) return target;
-        const next = prev + (target - prev) * 0.07;
-        return Math.abs(target - next) < 0.4 ? target : next;
-      });
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [snapshotLoading, openingStage, reduceMotion]);
   const [beforeYouActOpen, setBeforeYouActOpen] = useState(false);
   const [connectorsOpen, setConnectorsOpen] = useState(false);
   const [connectorMessage, setConnectorMessage] = useState<string | null>(null);
@@ -588,48 +548,22 @@ function GraphPage() {
         role="status"
         aria-label="Opening Napier"
       >
-        {/* The number sits at 50.9% / 39.7% and the glow bar at 62.3% of the
-            processed film; both live texts are positioned in container-query
-            units so they track the film at any display size. The percentage
-            is real stage progress (see openingStage), eased toward the last
-            completed stage — it never claims work that has not happened. */}
-        <div className="relative w-[min(80vw,360px)] [container-type:inline-size]">
-          {reduceMotion ? (
-            <img
-              src="/opening-poster.jpg"
-              alt=""
-              className="block w-full rounded-[2rem] shadow-[0_0_90px_rgba(34,211,238,0.28)] ring-1 ring-white/10"
-            />
-          ) : (
-            <video
-              autoPlay
-              muted
-              loop
-              playsInline
-              poster="/opening-poster.jpg"
-              aria-hidden="true"
-              className="block w-full rounded-[2rem] shadow-[0_0_90px_rgba(34,211,238,0.28)] ring-1 ring-white/10"
-            >
-              <source src="/opening.mp4" type="video/mp4" />
-            </video>
-          )}
-          <span
-            aria-hidden="true"
-            className="absolute top-[39.7%] left-[50.9%] -translate-x-1/2 -translate-y-1/2 text-[20cqw] leading-none font-bold text-white [text-shadow:0_0_24px_rgba(34,211,238,0.45)] tabular-nums"
+        {/* Calm opening: the mark breathing, one quiet status line that
+            crossfades between the real stages. No percentages, no timers,
+            no frozen film frames — nothing here can feel stuck. */}
+        <BrandMark variant="loop" size={96} className="text-white" />
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.p
+            key={openingStage >= 2 ? "build" : "read"}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.35, ease: "easeOut" }}
+            className="text-muted-foreground text-[12px]"
           >
-            {Math.round(openingPct)}%
-          </span>
-          <span
-            aria-hidden="true"
-            className="absolute top-[62.3%] left-[50.9%] -translate-x-1/2 -translate-y-1/2 text-[5.6cqw] font-bold tracking-[0.22em] whitespace-nowrap text-white [text-shadow:0_0_18px_rgba(34,211,238,0.5)]"
-          >
-            OPENING
-          </span>
-        </div>
-        <p className="text-muted-foreground font-mono text-[11px] tabular-nums">
-          {openingStage >= 2 ? "Building your graph" : "Reading your repository"} ·{" "}
-          {openingElapsed.toFixed(1)}s elapsed
-        </p>
+            {openingStage >= 2 ? "Building your graph" : "Reading your repository"}
+          </motion.p>
+        </AnimatePresence>
         {mainLoadingSlow && (
           <p className="text-muted-foreground/70 max-w-sm text-[11px] leading-relaxed">
             A large repository takes a moment, and a connection can still be pending. You can start

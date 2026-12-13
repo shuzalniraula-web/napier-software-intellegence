@@ -6,6 +6,7 @@ import { ProviderPicker } from "@/components/landing/ProviderPicker";
 import { ScrollStory } from "@/components/landing/ScrollStory";
 import { ApiSettingsButton } from "@/components/graph/ApiSettings";
 import { FreeModelLibrary } from "@/components/FreeModelLibrary";
+import { BrandMark } from "@/components/BrandMark";
 import { openApiSettings } from "@/lib/ai-client";
 
 import { cn } from "@/lib/utils";
@@ -441,7 +442,7 @@ const loadIntroFonts = async () => {
 /** Top-level Landing component — the brand entrance plays on every open of
     Napier, then reveals the dashboard. Three phases: waiting for the display
     font (so the wordmark never swaps faces mid-animation), the intro itself,
-    and the dashboard. Reduced motion is the only skip. */
+    and the dashboard (2.1s, click to skip). Reduced motion skips it entirely. */
 function Landing() {
   const [phase, setPhase] = useState<"fonts" | "intro" | "done">("fonts");
 
@@ -497,226 +498,56 @@ function Landing() {
   // down. The beats then start on time instead of racing the webfont.
   if (phase === "fonts")
     return <main className="napier-landing min-h-screen" style={{ backgroundColor: "#000000" }} />;
-  if (phase === "intro") return <IntroAnimation />;
+  if (phase === "intro") return <IntroAnimation onSkip={() => setPhase("done")} />;
   return <LandingContent />;
 }
 
-/** Napier entrance — a slow, steady, 120fps-feeling reveal.
+/** Napier entrance — the reference logo-draw motion, with Napier's mark.
  *
- * The mark and the name are the whole point: they arrive slowly, hold still
- * for over two seconds, and only then give way to the dashboard. No sharp
- * spark, no bounce, no early vanish — one continuous expo-out glide throughout.
- *
- * Beats (11s total):
- * 0.0 — Dark ground, a soft cyan bloom breathes in.
- * 0.5 — Four soft cyan ovals orbit slowly, then dissolve inward (no spark).
- * 3.2 — A soft green ring blooms and fades.
- * 3.6 — The N mark grows in slowly and steadily (2.4s), blur clearing.
- * 4.6 — "Napier" letters rise in gently (2.4s total), no stamp, no bounce.
- * 7.0 — "SOFTWARE INTELLIGENCE" fades in.
- * 7.9 → 10.2 — HOLD. Fully visible, perfectly still, for 2.3 seconds.
- * 10.2 — The lockup lifts and dissolves into the dashboard. Never a cut.
+ * Beats (2.1s total, click to skip):
+ * 0.00 — black ground
+ * 0.10 — first circle stroke draws itself
+ * 0.42 — second circle intertwines into the monogram
+ * 0.82 — NAPIER letters slice in one by one
+ * 1.35 — subline fades in
+ * 1.85 — hold complete, then a gentle fade into the dashboard
  */
-const INTRO_MS = 11000;
+const INTRO_MS = 2100;
 
-const INTRO_GROUND = "#06070a";
-const PRIMARY = "#22d3ee";
-const GLOW = "#67e8f9";
-const POSITIVE = "#22c55e";
-
-/** One expo-out ease for every beat — this is what makes it feel like one
- *  continuous, silky motion rather than a stack of unrelated animations. */
-const SILK = [0.16, 1, 0.3, 1] as const;
-
-/** Soft orbit: ovals drift in and dissolve away, never snapping to a point. */
-function orbitKeys(phase: number, radius: number) {
-  const steps = 32;
-  const xs: number[] = [];
-  const ys: number[] = [];
-  const opacity: number[] = [];
-  const scale: number[] = [];
-  const rotate: number[] = [];
-  for (let i = 0; i <= steps; i += 1) {
-    const p = i / steps;
-    const angle = phase + p * Math.PI * 2.4;
-    const r = radius * Math.pow(1 - p, 1.7);
-    xs.push(Math.cos(angle) * r);
-    ys.push(Math.sin(angle) * r * 0.85);
-    // Smooth bell: fade in at the start, fade out completely by the end.
-    opacity.push(p < 0.12 ? p / 0.12 : Math.pow(Math.max(0, 1 - p) / 0.88, 1.5));
-    scale.push(p < 0.1 ? 0.6 + (0.4 * p) / 0.1 : 1 - (0.7 * Math.max(0, p - 0.55)) / 0.45);
-    rotate.push(p * 300);
-  }
-  return { xs, ys, opacity, scale, rotate };
-}
-
-const PARTICLES = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].map((phase, i) => ({
-  ...orbitKeys(phase, 78 + (i % 2) * 14),
-  delay: i * 0.08,
-}));
-
-/** Letters glide up and clear — no overshoot, no stamp. */
-const letterVariant: Variants = {
-  hidden: { opacity: 0, y: 20, filter: "blur(12px)" },
-  show: {
-    opacity: 1,
-    y: 0,
-    filter: "blur(0px)",
-    transition: { duration: 1.4, ease: SILK },
-  },
-};
-
-const letterParent = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.2, delayChildren: 4.6 } },
-};
-
-/** Hold at full opacity through 10.2s, then dissolve. The name never
- *  disappears early — it stays long enough to become the last impression. */
-const liftVariant: Variants = {
-  hidden: { y: 0, opacity: 1 },
-  show: {
-    y: [0, 0, -12],
-    opacity: [1, 1, 0],
-    transition: {
-      duration: INTRO_MS / 1000,
-      times: [0, 10.2 / 11, 1],
-      ease: SILK,
-    },
-  },
-};
-
-const sublineVariant: Variants = {
-  hidden: { opacity: 0, y: 8, filter: "blur(8px)" },
-  show: {
-    opacity: 1,
-    y: 0,
-    filter: "blur(0px)",
-    transition: { duration: 0.9, delay: 7.0, ease: SILK },
-  },
-};
-
-const IntroAnimation = () => {
+const IntroAnimation = ({ onSkip }: { onSkip: () => void }) => {
   return (
     <main
-      className="napier-landing relative flex min-h-screen items-center justify-center overflow-hidden"
-      style={{ backgroundColor: INTRO_GROUND }}
+      onClick={onSkip}
+      className="napier-landing relative flex min-h-screen cursor-pointer items-center justify-center overflow-hidden"
+      style={{ backgroundColor: "#000000" }}
+      aria-label="Opening Napier — click to skip"
     >
-      {/* Soft breathing bloom — the whole screen feels alive, not a hard cut. */}
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: [0, 0.7, 0.55, 0.7], scale: [1, 1.04, 1, 1.04] }}
-        transition={{ duration: 6, times: [0, 0.2, 0.7, 1], ease: SILK, repeat: Infinity }}
-        style={{
-          background:
-            "radial-gradient(ellipse 55% 50% at 50% 50%, rgb(34 211 238 / 0.12), transparent 72%), radial-gradient(ellipse 40% 36% at 50% 62%, rgb(139 92 246 / 0.1), transparent 72%)",
-        }}
-      />
-
-      {/* Soft orbiting ovals — they dissolve inward, with no sharp point. */}
+      {/* A whisper of Napier cyan on the black ground — the reference is
+          pure black/white; the glow keeps it ours without changing it. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 flex items-center justify-center"
-      >
-        {PARTICLES.map((p, i) => (
-          <motion.div
-            key={i}
-            className="absolute size-[48px] rounded-[50%] sm:size-[58px]"
-            style={{
-              background: `linear-gradient(145deg, ${GLOW} 0%, ${PRIMARY} 55%, #0891b2 100%)`,
-              boxShadow: `0 0 40px ${PRIMARY}33`,
-              filter: "blur(1px)",
-            }}
-            initial={{ x: p.xs[0]!, y: p.ys[0]!, opacity: 0, scale: 0.6, rotate: 0 }}
-            animate={{ x: p.xs, y: p.ys, opacity: p.opacity, scale: p.scale, rotate: p.rotate }}
-            transition={{ duration: 3.2, delay: p.delay, ease: SILK }}
-          />
-        ))}
-
-        {/* Soft green ring blooms and fades — a halo, not a hard line. */}
-        <motion.div
-          className="absolute h-[30px] w-[240px] rounded-[50%] border-2"
-          style={{ borderColor: POSITIVE, boxShadow: `0 0 30px ${POSITIVE}4d`, opacity: 0.5 }}
-          initial={{ scaleX: 0, scaleY: 0.35, opacity: 0, rotate: -12 }}
-          animate={{
-            scaleX: [0, 1.05, 1],
-            scaleY: [0.35, 1, 0.85],
-            opacity: [0, 0.5, 0.5, 0],
-            rotate: [-12, 6],
-          }}
-          transition={{ duration: 2.4, delay: 3.2, ease: SILK }}
-        />
-      </div>
-
-      {/* The lockup — N mark + name, both slow and steady. */}
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse 50% 45% at 50% 50%, rgb(34 211 238 / 0.07), transparent 70%)",
+        }}
+      />
       <motion.div
-        variants={liftVariant}
-        initial="hidden"
-        animate="show"
-        className="relative flex flex-col items-center"
+        initial={{ opacity: 1 }}
+        animate={{ opacity: [1, 1, 0] }}
+        transition={{ duration: INTRO_MS / 1000, times: [0, 0.88, 1], ease: "easeInOut" }}
+        className="relative flex flex-col items-center gap-5 text-white"
       >
-        <motion.div
-          className="size-[126px] sm:size-[152px]"
-          style={{
-            background: `linear-gradient(160deg, ${GLOW} 0%, ${PRIMARY} 48%, #0891b2 100%)`,
-            WebkitMaskImage: "url(/nykst-mark.png)",
-            maskImage: "url(/nykst-mark.png)",
-            WebkitMaskSize: "contain",
-            maskSize: "contain",
-            WebkitMaskRepeat: "no-repeat",
-            maskRepeat: "no-repeat",
-            WebkitMaskPosition: "center",
-            maskPosition: "center",
-            filter: `drop-shadow(0 5px 0 ${PRIMARY}2e) drop-shadow(0 0 34px ${PRIMARY}66)`,
-            willChange: "transform, opacity, filter",
-          }}
-          initial={{ scale: 0.86, opacity: 0, y: 20, filter: "blur(18px)" }}
-          animate={{ scale: 1, opacity: 1, y: 0, filter: "blur(0px)" }}
-          transition={{ duration: 2.4, delay: 3.6, ease: SILK }}
-        />
-
-        <motion.div
-          variants={letterParent}
-          initial="hidden"
-          animate="show"
-          className="font-display mt-2 flex text-[3.4rem] leading-none font-bold tracking-[-0.05em] sm:text-[5rem]"
-          style={{ willChange: "transform, opacity, filter" }}
-        >
-          {"Napier".split("").map((letter, index) => (
-            <motion.span
-              key={`${letter}-${index}`}
-              variants={letterVariant}
-              className="relative inline-block"
-            >
-              <span
-                className="absolute inset-0 translate-y-[6px] text-[#04222b]"
-                aria-hidden="true"
-              >
-                {letter}
-              </span>
-              <span
-                className="relative bg-clip-text text-transparent"
-                style={{
-                  backgroundImage: `linear-gradient(180deg, ${GLOW} 0%, ${PRIMARY} 55%, #0891b2 100%)`,
-                }}
-              >
-                {letter}
-              </span>
-            </motion.span>
-          ))}
-        </motion.div>
-
-        <motion.span
-          variants={sublineVariant}
-          initial="hidden"
-          animate="show"
-          className="mt-4 font-mono text-[10px] font-medium tracking-[0.42em] uppercase sm:text-xs"
-          style={{ color: GLOW }}
+        <BrandMark variant="once" wordmark size={104} />
+        <motion.p
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.5, delay: 1.35, ease: "easeOut" }}
+          className="font-mono text-[9px] tracking-[0.42em] uppercase"
+          style={{ color: "#67e8f9" }}
         >
           Software Intelligence
-        </motion.span>
+        </motion.p>
       </motion.div>
     </main>
   );
