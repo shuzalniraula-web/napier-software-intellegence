@@ -99,12 +99,30 @@ function timeAgo(value: string) {
   return `${Math.round(hours / 24)}d ago`;
 }
 
+type OrgThread = {
+  id: string;
+  originRef: string;
+  ownerUnitId: string;
+  unitIds: string[];
+  state: "open" | "contained";
+  symptoms: Array<{
+    kind: "issue" | "signal";
+    repository: string;
+    unitId: string;
+    title: string;
+    url: string;
+    state: string;
+  }>;
+};
+
 export function WorkspaceSignals({
   workspaceId,
   initialFeed,
+  onOpenIssues,
 }: {
   workspaceId: string;
   initialFeed?: Feed | null;
+  onOpenIssues?: (() => void) | undefined;
 }) {
   const [feed, setFeed] = useState<Feed | null>(initialFeed ?? null);
   const [filter, setFilter] = useState<(typeof SOURCES)[number]>("All");
@@ -129,6 +147,8 @@ export function WorkspaceSignals({
     };
   } | null>(null);
   const [diagnosisError, setDiagnosisError] = useState("");
+  const [threads, setThreads] = useState<OrgThread[]>([]);
+  const [unitNames, setUnitNames] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -176,7 +196,21 @@ export function WorkspaceSignals({
     else void load();
     void loadBrief();
     void loadGaps();
-  }, [load, loadBrief, loadGaps, initialFeed]);
+    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then(
+        (
+          data: {
+            threads?: OrgThread[];
+            units?: Array<{ id: string; name: string }>;
+          } | null,
+        ) => {
+          setThreads(data?.threads ?? []);
+          setUnitNames(Object.fromEntries((data?.units ?? []).map((u) => [u.id, u.name])));
+        },
+      )
+      .catch(() => setThreads([]));
+  }, [load, loadBrief, loadGaps, initialFeed, workspaceId]);
 
   const sync = async () => {
     setLoading(true);
@@ -337,6 +371,68 @@ export function WorkspaceSignals({
               </div>
             ))}
           </div>
+        </section>
+      )}
+
+      {threads.length > 0 && (
+        <section className="space-y-2">
+          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Root-cause threads
+          </p>
+          {threads.map((thread) => {
+            const originLabel = thread.originRef.startsWith("commit:")
+              ? `commit ${thread.originRef.slice("commit:".length, "commit:".length + 10)}`
+              : thread.originRef;
+            return (
+              <div key={thread.id} className="border-border bg-card/60 rounded-xl border px-4 py-3">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <span className="font-mono text-[11px] font-medium">{originLabel}</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[9px] font-medium ${
+                      thread.state === "open"
+                        ? "bg-rose-500/10 text-rose-300"
+                        : "bg-emerald-500/10 text-emerald-300"
+                    }`}
+                  >
+                    {thread.state === "open" ? "Still open" : "All linked issues closed"}
+                  </span>
+                  <span className="text-muted-foreground ml-auto text-[10px]">
+                    Affects: {thread.unitIds.map((id) => unitNames[id] ?? id).join(", ")}
+                  </span>
+                </div>
+                <ul className="mt-2 space-y-1">
+                  {thread.symptoms.map((s, i) => (
+                    <li key={`${s.repository}-${i}`} className="text-[11px] leading-relaxed">
+                      {s.url ? (
+                        <a
+                          href={s.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-primary hover:underline"
+                        >
+                          {s.repository}
+                        </a>
+                      ) : (
+                        <span className="font-mono">{s.repository}</span>
+                      )}{" "}
+                      <span className="text-muted-foreground">
+                        {s.title} · {unitNames[s.unitId] ?? s.unitId}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {onOpenIssues && (
+                  <button
+                    type="button"
+                    onClick={onOpenIssues}
+                    className="text-primary mt-2 text-[10px] hover:underline"
+                  >
+                    Open in Issues &amp; PRs →
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </section>
       )}
 

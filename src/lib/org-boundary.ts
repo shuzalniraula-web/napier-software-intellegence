@@ -91,6 +91,97 @@ export function classifyBoundaries(
   return result.sort((a, b) => a.id.localeCompare(b.id));
 }
 
+/* ---------------- Root-cause threads (Phase 3) ---------------- */
+
+/**
+ * A symptom: an open issue or error signal, with the upstream change(s) it
+ * references — commit shas / pull refs from real GitHub timeline evidence
+ * (the same extraction the issue detail view uses). Symptoms sharing an
+ * origin ref collapse into ONE thread anchored at that origin.
+ */
+export type ThreadSymptom = {
+  kind: "issue" | "signal";
+  repositoryFullName: string;
+  unitId: string;
+  title: string;
+  url?: string;
+  state: string;
+  /** e.g. "commit:<sha>", "pull:<owner/repo>#<n>" */
+  originRefs: string[];
+};
+
+export type RootCauseThread = {
+  id: string;
+  /** the shared origin ref that anchored the thread */
+  originRef: string;
+  symptoms: ThreadSymptom[];
+  unitIds: string[];
+  ownerUnitId: string;
+  /** open while any linked issue is open; contained when all are closed */
+  state: "open" | "contained";
+};
+
+/**
+ * Collapses symptoms into root-cause threads by shared origin ref.
+ * Union-find: two symptoms join when they reference a common origin.
+ * Symptoms with no origin ref stay unthreaded (never guessed into a thread).
+ * A thread's identity is its most-shared origin ref (ties: lexicographic),
+ * so the same evidence always produces the same thread id.
+ */
+export function groupRootThreads(symptoms: ThreadSymptom[]): RootCauseThread[] {
+  const withRefs = symptoms.filter((s) => s.originRefs.length > 0);
+  if (!withRefs.length) return [];
+
+  const parent = withRefs.map((_, i) => i);
+  const find = (x: number): number => (parent[x] === x ? x : (parent[x] = find(parent[x]!)));
+  const union = (a: number, b: number) => {
+    parent[find(a)] = find(b);
+  };
+
+  const byRef = new Map<string, number[]>();
+  withRefs.forEach((s, i) => {
+    for (const ref of s.originRefs) {
+      const list = byRef.get(ref) ?? [];
+      list.push(i);
+      byRef.set(ref, list);
+    }
+  });
+  for (const list of byRef.values())
+    for (let k = 1; k < list.length; k++) union(list[0]!, list[k]!);
+
+  const groups = new Map<number, ThreadSymptom[]>();
+  withRefs.forEach((s, i) => {
+    const rootIdx = find(i);
+    const list = groups.get(rootIdx) ?? [];
+    list.push(s);
+    groups.set(rootIdx, list);
+  });
+
+  const threads: RootCauseThread[] = [];
+  for (const members of groups.values()) {
+    const refCounts = new Map<string, number>();
+    for (const s of members)
+      for (const ref of s.originRefs) refCounts.set(ref, (refCounts.get(ref) ?? 0) + 1);
+    const originRef = [...refCounts.entries()].sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+    )[0]![0];
+    const unitIds = [...new Set(members.map((s) => s.unitId))].sort();
+    const state = members.some((s) => s.kind === "issue" && s.state.toLowerCase() === "open")
+      ? "open"
+      : "contained";
+    threads.push({
+      id: `thread:${originRef}`,
+      originRef,
+      symptoms: members,
+      unitIds,
+      ownerUnitId: unitIds[0] ?? "org",
+      state,
+    });
+  }
+
+  return threads.sort((a, b) => a.id.localeCompare(b.id));
+}
+
 export type MergeBundle = {
   id: string;
   contracts: BoundaryContract[];

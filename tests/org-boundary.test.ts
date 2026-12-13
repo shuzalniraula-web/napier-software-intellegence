@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { classifyBoundaries, groupMergeBundles } from "../src/lib/org-boundary";
+import {
+  classifyBoundaries,
+  groupMergeBundles,
+  groupRootThreads,
+  type ThreadSymptom,
+} from "../src/lib/org-boundary";
 import type { RepositorySnapshot } from "../src/lib/repository-graph";
 
 function snapshot(repo: string, files: Array<Record<string, unknown>>): RepositorySnapshot {
@@ -94,5 +99,49 @@ describe("merge bundles", () => {
         boundary,
       ),
     ).toEqual([]);
+  });
+});
+
+describe("root-cause threads", () => {
+  const symptom = (over: Partial<ThreadSymptom>): ThreadSymptom => ({
+    kind: "issue",
+    repositoryFullName: "acme/store",
+    unitId: "pod:checkout",
+    title: "Checkout fails",
+    state: "open",
+    originRefs: [],
+    ...over,
+  });
+
+  test("symptoms sharing an origin commit collapse into one thread", () => {
+    const threads = groupRootThreads([
+      symptom({ title: "Checkout fails", originRefs: ["commit:abc123"] }),
+      symptom({
+        title: "Notify retry loop",
+        repositoryFullName: "acme/notify",
+        unitId: "pod:platform",
+        originRefs: ["commit:abc123", "commit:def456"],
+      }),
+      symptom({ title: "Unrelated bug", originRefs: ["commit:xyz789"] }),
+      symptom({ title: "No evidence", originRefs: [] }),
+    ]);
+    expect(threads.length).toBe(2);
+    const main = threads.find((t) => t.originRef === "commit:abc123")!;
+    expect(main.symptoms.length).toBe(2);
+    expect(main.unitIds).toEqual(["pod:checkout", "pod:platform"]);
+    expect(main.state).toBe("open");
+  });
+
+  test("thread is contained when every linked issue is closed", () => {
+    const threads = groupRootThreads([
+      symptom({ state: "closed", originRefs: ["commit:abc123"] }),
+      symptom({ kind: "signal", state: "error", originRefs: ["commit:abc123"] }),
+    ]);
+    expect(threads.length).toBe(1);
+    expect(threads[0]!.state).toBe("contained");
+  });
+
+  test("no origin refs anywhere -> no threads (never guessed)", () => {
+    expect(groupRootThreads([symptom({}), symptom({ title: "x" })])).toEqual([]);
   });
 });

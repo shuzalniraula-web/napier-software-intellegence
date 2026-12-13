@@ -605,7 +605,11 @@ function TeamWorkspaceDashboardPage() {
                   </>
                 )}
                 {tab === "signals" && (
-                  <WorkspaceSignals workspaceId={workspaceId} initialFeed={signalFeed} />
+                  <WorkspaceSignals
+                    workspaceId={workspaceId}
+                    initialFeed={signalFeed}
+                    onOpenIssues={() => setTab("issues")}
+                  />
                 )}
                 {tab === "issues" && <WorkspaceIssues workspaceId={workspaceId} />}
                 {tab === "cowork" && (

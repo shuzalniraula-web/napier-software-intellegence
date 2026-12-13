@@ -1,9 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { githubFetch, json } from "@/lib/integrations/github";
+import { githubFetch, githubListIssues, json } from "@/lib/integrations/github";
 import { apiError, getTeamIdentity, requireWorkspaceMember } from "@/lib/team-workspaces.server";
 import { buildOrgUnits, type OrgMemberInput } from "@/lib/org-units";
-import { classifyBoundaries, groupMergeBundles, type BundlePrInput } from "@/lib/org-boundary";
+import {
+  classifyBoundaries,
+  groupMergeBundles,
+  groupRootThreads,
+  type BundlePrInput,
+  type ThreadSymptom,
+} from "@/lib/org-boundary";
+import { loadWorkspaceSignals } from "@/lib/workspace-signals.server";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 
 /**
@@ -19,9 +26,10 @@ import type { RepositorySnapshot } from "@/lib/repository-graph";
  * `notes` in the payload — never invented structure.
  */
 
-const MAX_SNAPSHOT_REPOS = 10;
+const MAX_SNAPSHOT_REPOS = 8;
 const MAX_PR_REPOS = 6;
-const MAX_PR_FILE_FETCHES = 15;
+const MAX_PR_FILE_FETCHES = 8;
+const MAX_THREAD_ISSUES = 10;
 
 type MemberRow = {
   github_user_id: string;
@@ -110,6 +118,142 @@ async function openPrsWithFiles(
   return out;
 }
 
+/**
+ * Upstream origin refs for one GitHub issue, from its timeline — the same
+ * evidence the issue detail view uses: commits that referenced/closed it and
+ * pulls cross-referenced from it. Real GitHub data only.
+ */
+async function originRefsForIssue(
+  token: string,
+  repositoryFullName: string,
+  issueNumber: string,
+): Promise<string[]> {
+  const [owner, repo] = repositoryFullName.split("/");
+  if (!owner || !repo) return [];
+  const refs = new Set<string>();
+  try {
+    const timeline = await githubFetch<Array<Record<string, unknown>>>(
+      token,
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${encodeURIComponent(issueNumber)}/timeline?per_page=50`,
+    );
+    for (const event of Array.isArray(timeline) ? timeline : []) {
+      const eventName = String(event["event"] ?? "");
+      const source = (event["source"] ?? {}) as Record<string, unknown>;
+      const referenced = Object.keys(source).length ? source : event;
+      if (eventName === "closed" || eventName === "referenced") {
+        const sha = String(event["commit_id"] ?? referenced["commit_id"] ?? "");
+        if (sha) refs.add(`commit:${sha}`);
+      }
+      if (eventName === "cross-referenced") {
+        const sha = String(referenced["commit_id"] ?? "");
+        if (sha) refs.add(`commit:${sha}`);
+        const pullNumber = String(referenced["number"] ?? "");
+        if (pullNumber && referenced["pull_request"])
+          refs.add(`pull:${repositoryFullName}#${pullNumber}`);
+      }
+    }
+  } catch {
+    // A missing timeline just means this issue stays unthreaded.
+  }
+  return [...refs];
+}
+
+function signalOriginSha(payload: Record<string, unknown> | null | undefined): string {
+  if (!payload) return "";
+  const candidates = [
+    payload["head_sha"],
+    payload["sha"],
+    (payload["commit"] as Record<string, unknown> | undefined)?.["id"],
+  ];
+  for (const c of candidates) if (typeof c === "string" && c) return c;
+  return "";
+}
+
+/**
+ * Root-cause threads: open issues grouped by shared upstream origin
+ * (commit/pull from their timelines), plus error/warning signals that
+ * reference the same origin sha. Bounded and fail-soft per issue.
+ */
+async function computeThreads(
+  token: string | null,
+  workspaceId: string,
+  repositories: string[],
+  unitOfRepo: (repo: string) => string,
+  notes: string[],
+) {
+  const symptoms: ThreadSymptom[] = [];
+
+  if (token) {
+    const openIssues: Array<{
+      repositoryFullName: string;
+      number: string;
+      title: string;
+      url: string;
+    }> = [];
+    for (const repositoryFullName of repositories.slice(0, MAX_PR_REPOS)) {
+      const [owner, repo] = repositoryFullName.split("/");
+      if (!owner || !repo) continue;
+      try {
+        const rows = await githubListIssues(token, owner, repo, 1);
+        for (const row of rows) {
+          if (String(row["state"] ?? "") !== "open") continue;
+          if (row["pull_request"] !== undefined) continue; // issues only; PRs are bundles
+          openIssues.push({
+            repositoryFullName,
+            number: String(row["number"] ?? ""),
+            title: String(row["title"] ?? "Untitled issue").slice(0, 200),
+            url: String(row["html_url"] ?? ""),
+          });
+        }
+      } catch {
+        notes.push(`Open issues could not be read for ${repositoryFullName}.`);
+      }
+    }
+    for (const issue of openIssues.slice(0, MAX_THREAD_ISSUES)) {
+      const originRefs = await originRefsForIssue(token, issue.repositoryFullName, issue.number);
+      if (!originRefs.length) continue;
+      symptoms.push({
+        kind: "issue",
+        repositoryFullName: issue.repositoryFullName,
+        unitId: unitOfRepo(issue.repositoryFullName),
+        title: issue.title,
+        url: issue.url,
+        state: "open",
+        originRefs,
+      });
+    }
+    if (openIssues.length > MAX_THREAD_ISSUES)
+      notes.push(`Root-cause threading covered the first ${MAX_THREAD_ISSUES} open issues.`);
+  }
+
+  try {
+    const { signals } = await loadWorkspaceSignals(workspaceId, null, 200);
+    for (const signal of signals) {
+      if (signal.source !== "github") continue;
+      if (
+        signal.severity !== "warning" &&
+        signal.severity !== "error" &&
+        signal.severity !== "critical"
+      )
+        continue;
+      const sha = signalOriginSha(signal.payload);
+      if (!sha || !signal.repository_full_name) continue;
+      symptoms.push({
+        kind: "signal",
+        repositoryFullName: signal.repository_full_name,
+        unitId: unitOfRepo(signal.repository_full_name),
+        title: signal.title,
+        state: signal.severity,
+        originRefs: [`commit:${sha}`],
+      });
+    }
+  } catch {
+    // Signals are additive; threads from issues still stand.
+  }
+
+  return groupRootThreads(symptoms);
+}
+
 export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
   server: {
     handlers: {
@@ -191,6 +335,13 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
             notes.push("Connect GitHub to see merge bundles from open pull requests.");
 
           const bundles = groupMergeBundles(prs, boundary);
+          const threads = await computeThreads(
+            tokenForGithub,
+            params.workspaceId,
+            repositories.map((r) => r.repository_full_name),
+            (repo) => org.repoToUnitId[repo] ?? "org",
+            notes,
+          );
 
           return json({
             units: org.units,
@@ -218,6 +369,21 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
               })),
               externalUnitIds: b.externalUnitIds,
               verdict: b.verdict,
+            })),
+            threads: threads.map((t) => ({
+              id: t.id,
+              originRef: t.originRef,
+              ownerUnitId: t.ownerUnitId,
+              unitIds: t.unitIds,
+              state: t.state,
+              symptoms: t.symptoms.map((s) => ({
+                kind: s.kind,
+                repository: s.repositoryFullName,
+                unitId: s.unitId,
+                title: s.title,
+                url: s.url ?? "",
+                state: s.state,
+              })),
             })),
             notes,
           });
