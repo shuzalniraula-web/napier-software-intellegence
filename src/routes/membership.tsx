@@ -164,10 +164,11 @@ export const Route = createFileRoute("/membership")({
               <p className="text-muted-foreground mt-1 text-sm">
                 Pay for outcome. Never above $20.
               </p>
-              <p className="mt-8 text-6xl font-semibold tracking-tight">
-                $8.80
-                <span className="text-muted-foreground ml-2 align-middle text-sm font-normal">
-                  USD / month
+              <p className="mt-8 flex items-end gap-2">
+                <span className="text-6xl leading-none font-semibold tracking-tight">$8.80</span>
+                <span className="text-muted-foreground pb-1 text-xs leading-tight font-normal">
+                  USD
+                  <br />/ month
                 </span>
               </p>
               <p className="text-muted-foreground mt-1 text-xs">
@@ -203,10 +204,11 @@ export const Route = createFileRoute("/membership")({
             >
               <h2 className="text-2xl font-semibold tracking-tight">Team</h2>
               <p className="mt-1 text-sm opacity-60">For the whole company, at full speed.</p>
-              <p className="mt-8 text-6xl font-semibold tracking-tight">
-                $250
-                <span className="ml-2 align-middle text-sm font-normal opacity-60">
-                  USD / month
+              <p className="mt-8 flex items-end gap-2">
+                <span className="text-6xl leading-none font-semibold tracking-tight">$250</span>
+                <span className="pb-1 text-xs leading-tight font-normal opacity-60">
+                  USD
+                  <br />/ month
                 </span>
               </p>
               <p className="mt-1 text-xs opacity-60">
