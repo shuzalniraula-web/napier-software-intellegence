@@ -203,7 +203,8 @@ export function WorkspaceIssues({
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [openOnly, setOpenOnly] = useState(true);
+  // No open/closed toggle by design: these places always show open work.
+  // One click (the tab) must be enough to get value — never two.
   const [podFilter, setPodFilter] = useState("all");
 
   // The open issue's full picture: code, dependencies, impact, PRs, commits.
@@ -327,7 +328,7 @@ export function WorkspaceIssues({
         // threads never see merges. Bundles/threads above carry the rest.
         if (mode === "merges" && !issue.is_pull_request) return false;
         if (mode === "threads" && issue.is_pull_request) return false;
-        if (openOnly && issue.state.toLowerCase() !== "open") return false;
+        if (issue.state.toLowerCase() !== "open") return false;
         if (podFilter !== "all") {
           // Visible when the repo's unit is the selected unit or below it
           // (walk the parent chain: pod -> domain -> org).
@@ -353,7 +354,7 @@ export function WorkspaceIssues({
         );
       })
       .sort((a, b) => issuePriority(b, topics) - issuePriority(a, topics));
-  }, [issues, mode, openOnly, podFilter, repoToUnitId, unitParents, search, topics]);
+  }, [issues, mode, podFilter, repoToUnitId, unitParents, search, topics]);
 
   async function openIssue(issue: WorkspaceIssue) {
     setSelected({
@@ -1005,18 +1006,6 @@ export function WorkspaceIssues({
             aria-label="Search issues"
             className="border-border bg-background min-w-[180px] flex-1 rounded-lg border px-3 py-2 text-sm outline-none focus:border-primary"
           />
-          <button
-            type="button"
-            onClick={() => setOpenOnly((value) => !value)}
-            aria-pressed={openOnly}
-            className={`rounded-lg border px-3 py-2 text-sm transition-colors ${
-              openOnly
-                ? "border-primary/40 bg-primary/10 text-primary"
-                : "border-border bg-background text-muted-foreground"
-            }`}
-          >
-            {openOnly ? "Open only" : "All states"}
-          </button>
         </div>
         {podOptions.length > 0 && (
           <div className="flex flex-wrap gap-2">
