@@ -185,7 +185,14 @@ function DepRow({ edge, repo }: { edge: DependencyEdge; repo: string }) {
   );
 }
 
-export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
+export function WorkspaceIssues({
+  workspaceId,
+  mode = "threads",
+}: {
+  workspaceId: string;
+  /** "merges" = pre-merge bundles + open merges; "threads" = root-cause threads + open issues. */
+  mode?: "merges" | "threads";
+}) {
   const [issues, setIssues] = useState<WorkspaceIssue[]>([]);
   const [topics, setTopics] = useState<string[]>([]);
   const [offset, setOffset] = useState(0);
@@ -316,6 +323,10 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
     const query = search.trim().toLowerCase();
     return issues
       .filter((issue) => {
+        // Each place shows only its own kind: merges never see plain issues,
+        // threads never see merges. Bundles/threads above carry the rest.
+        if (mode === "merges" && !issue.is_pull_request) return false;
+        if (mode === "threads" && issue.is_pull_request) return false;
         if (openOnly && issue.state.toLowerCase() !== "open") return false;
         if (podFilter !== "all") {
           // Visible when the repo's unit is the selected unit or below it
@@ -342,7 +353,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
         );
       })
       .sort((a, b) => issuePriority(b, topics) - issuePriority(a, topics));
-  }, [issues, openOnly, podFilter, repoToUnitId, unitParents, search, topics]);
+  }, [issues, mode, openOnly, podFilter, repoToUnitId, unitParents, search, topics]);
 
   async function openIssue(issue: WorkspaceIssue) {
     setSelected({
@@ -397,7 +408,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             }}
             className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs hover:bg-background"
           >
-            <ArrowLeft className="size-3.5" /> All issues
+            <ArrowLeft className="size-3.5" /> {mode === "merges" ? "All merges" : "All threads"}
           </button>
           {detail && (
             <span
@@ -424,9 +435,9 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             {/* The issue itself */}
             <div className="space-y-2">
               <p className="text-muted-foreground text-[11px]">
-                {detail.issue.repositoryFullName} ·{" "}
-                {detail.issue.isPullRequest ? "Pull request" : "Issue"} #{detail.issue.number} ·
-                opened by @{detail.issue.author} · {detail.issue.comments} comment(s)
+                {detail.issue.repositoryFullName} · {detail.issue.isPullRequest ? "Merge" : "Issue"}{" "}
+                #{detail.issue.number} · opened by @{detail.issue.author} · {detail.issue.comments}{" "}
+                comment(s)
               </p>
               <h2 className="flex items-center gap-2 text-lg font-semibold leading-snug">
                 {detail.issue.title}
@@ -837,7 +848,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
     <section className="overflow-hidden rounded-2xl border border-border bg-card/60">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
         <h2 className="flex items-center gap-2 text-base font-semibold">
-          Issues & pull requests
+          {mode === "merges" ? "Merges" : "Threads"}
           {source === "github-live" && (
             <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
               Live from GitHub
@@ -853,7 +864,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
         </button>
       </header>
 
-      {bundles.length > 0 && (
+      {mode === "merges" && bundles.length > 0 && (
         <div className="space-y-2 border-b border-border p-4 sm:px-5">
           <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
             Merge bundles
@@ -909,7 +920,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
         </div>
       )}
 
-      {threads.length > 0 && (
+      {mode === "threads" && threads.length > 0 && (
         <div className="space-y-2 border-b border-border p-4 sm:px-5">
           <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
             Root-cause threads
@@ -1062,9 +1073,14 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             {visible.map((issue) => {
               const href = safeGithubUrl(issue);
               const labels = labelNames(issue.labels);
-              const context = labels.length
-                ? `Labelled ${labels.slice(0, 3).join(", ")} · opened by @${issue.author_login || "unknown"}`
-                : `Opened by @${issue.author_login || "unknown"}`;
+              const podName = unitNames[repoToUnitId[issue.repository_full_name] ?? ""];
+              const context = [
+                labels.length ? `Labelled ${labels.slice(0, 3).join(", ")}` : null,
+                `Opened by @${issue.author_login || "unknown"}`,
+                podName ? `@${podName}` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ");
               return (
                 <article
                   key={`${issue.repository_full_name}:${issue.issue_id}`}
@@ -1073,8 +1089,8 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-[10px] text-muted-foreground">
-                        {issue.repository_full_name} ·{" "}
-                        {issue.is_pull_request ? "Pull request" : "Issue"} #{issue.issue_number}
+                        {issue.repository_full_name} · {issue.is_pull_request ? "Merge" : "Issue"} #
+                        {issue.issue_number}
                       </p>
                       <h3 className="mt-1 text-sm font-medium leading-snug">
                         <Link

@@ -19,6 +19,7 @@ import {
   MemoryIcon,
   PolicyIcon,
   ScorecardIcon,
+  ThreadIcon,
   UploadIcon,
 } from "@/components/graph/WorkspaceIcons";
 import { TeamWorkspaceGraph } from "@/components/graph/TeamWorkspaceGraph";
@@ -76,7 +77,8 @@ type WorkspaceTab =
   | "company"
   | "graph"
   | "signals"
-  | "issues"
+  | "merges"
+  | "threads"
   | "cowork"
   | "consequence"
   | "report"
@@ -91,7 +93,8 @@ const TOOL_ITEMS = [
   { id: "company", label: "Company", icon: CompanyIcon },
   { id: "graph", label: "The Map", icon: MapIcon },
   { id: "signals", label: "Activity", icon: ActivityIcon },
-  { id: "issues", label: "Issues & PRs", icon: IssuesPrIcon },
+  { id: "merges", label: "Merges", icon: IssuesPrIcon },
+  { id: "threads", label: "Threads", icon: ThreadIcon },
   { id: "cowork", label: "Co Work", icon: CoworkIcon },
   { id: "consequence", label: "Consequence Memory", icon: MemoryIcon },
   { id: "report", label: "The Scorecard", icon: ScorecardIcon },
@@ -610,7 +613,7 @@ function TeamWorkspaceDashboardPage() {
                   <WorkspaceSignals
                     workspaceId={workspaceId}
                     initialFeed={signalFeed}
-                    onOpenIssues={() => setTab("issues")}
+                    onOpenThreads={() => setTab("threads")}
                     onOpenCowork={(question) => {
                       setCoworkTask(question);
                       setCoworkKey((k) => k + 1);
@@ -618,7 +621,8 @@ function TeamWorkspaceDashboardPage() {
                     }}
                   />
                 )}
-                {tab === "issues" && <WorkspaceIssues workspaceId={workspaceId} />}
+                {tab === "merges" && <WorkspaceIssues workspaceId={workspaceId} mode="merges" />}
+                {tab === "threads" && <WorkspaceIssues workspaceId={workspaceId} mode="threads" />}
                 {tab === "cowork" && (
                   <WorkspaceCowork
                     key={coworkKey}

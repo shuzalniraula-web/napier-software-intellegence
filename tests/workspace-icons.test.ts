@@ -13,6 +13,7 @@ import {
   OverviewIcon,
   PolicyIcon,
   ScorecardIcon,
+  ThreadIcon,
   UploadIcon,
 } from "../src/components/graph/WorkspaceIcons";
 
@@ -56,6 +57,7 @@ describe("bespoke workspace icons", () => {
       IssuesPrIcon,
       MemoryIcon,
       PolicyIcon,
+      ThreadIcon,
       UploadIcon,
     ] as const;
     for (const Icon of teamIcons) {

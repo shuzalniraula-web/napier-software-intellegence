@@ -133,7 +133,7 @@ export function ActivityIcon(props: WorkspaceIconProps) {
   );
 }
 
-/** Issues & PRs: one branch, splitting. */
+/** Merges: one branch, splitting. */
 export function IssuesPrIcon(props: WorkspaceIconProps) {
   return (
     <Svg {...props}>
@@ -163,6 +163,19 @@ export function PolicyIcon(props: WorkspaceIconProps) {
     <Svg {...props}>
       <circle cx="12" cy="12" r="7.5" />
       <path d="m9 12.2 2 2 4-4.2" />
+    </Svg>
+  );
+}
+
+/** Root-cause thread: one origin, rippling out to affected nodes. */
+export function ThreadIcon(props: WorkspaceIconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 11.2 6.5 17M12 11.2l5.5 5.8M12 13.5v4.5" />
+      <circle cx="12" cy="8.6" r="2.1" />
+      <circle cx="5.8" cy="17.8" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="18.2" cy="18.2" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none" />
     </Svg>
   );
 }

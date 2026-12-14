@@ -143,12 +143,12 @@ type OrgThread = {
 export function WorkspaceSignals({
   workspaceId,
   initialFeed,
-  onOpenIssues,
+  onOpenThreads,
   onOpenCowork,
 }: {
   workspaceId: string;
   initialFeed?: Feed | null;
-  onOpenIssues?: (() => void) | undefined;
+  onOpenThreads?: (() => void) | undefined;
   onOpenCowork?: ((question: string) => void) | undefined;
 }) {
   const [feed, setFeed] = useState<Feed | null>(initialFeed ?? null);
@@ -469,13 +469,13 @@ export function WorkspaceSignals({
                     : ""}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-3">
-                  {onOpenIssues && (
+                  {onOpenThreads && (
                     <button
                       type="button"
-                      onClick={onOpenIssues}
+                      onClick={onOpenThreads}
                       className="text-primary text-[10px] hover:underline"
                     >
-                      Open in Issues &amp; PRs →
+                      Open in Threads →
                     </button>
                   )}
                   {onOpenCowork && thread.state === "open" && (
