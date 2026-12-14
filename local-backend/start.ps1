@@ -1,13 +1,15 @@
 # One-command start for the local Napier backend (Windows PowerShell).
 # Usage (from this directory):  .\start.ps1            (builds if needed, starts backend + tunnel)
 #                               .\start.ps1 -NoBuild   (skip rebuild)
+# NOTE: keep this file ASCII-only. Windows PowerShell 5.1 misreads UTF-8
+# punctuation (em dashes etc.) saved without a BOM and fails to parse.
 param([switch]$NoBuild)
 
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
 if (-not (Test-Path ".env")) {
-  throw "Missing .env — copy .env.example to .env and set SANDBOX_SHARED_SECRET first (see README.md step 2)."
+  throw "Missing .env - copy .env.example to .env and set SANDBOX_SHARED_SECRET first (see README.md step 2)."
 }
 
 Write-Host "Starting Napier backend (Rust + Go)..."
