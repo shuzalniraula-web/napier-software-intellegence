@@ -12,7 +12,7 @@ import {
 } from "@/lib/org-boundary";
 import { loadWorkspaceSignals } from "@/lib/workspace-signals.server";
 import { deriveContractRisks, deriveMemoryHits, deriveRecurrences } from "@/lib/deep-activity";
-import { buildPreflight, deriveRadar, findCollisions } from "@/lib/cross-changes";
+import { buildPreflight, deriveHandoffs, deriveRadar, findCollisions } from "@/lib/cross-changes";
 import { consequenceOverview } from "@/lib/consequence-memory.server";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 
@@ -509,6 +509,14 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
               // Fall through to the labelled TS fallback below.
             }
           }
+          const handoffs = deriveHandoffs({
+            preflight,
+            threads,
+            boundary,
+            lessons,
+            units: org.units,
+          });
+
           if (verdictEngine === "ts-fallback")
             notes.push(
               "Collision verdicts computed by the TypeScript fallback (Rust engine unreachable).",
@@ -622,6 +630,18 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
                 ownerUnitId: r.ownerUnitId,
                 notifyUnitIds: r.notifyUnitIds,
               })),
+            },
+            handoffs: {
+              lanes: handoffs.lanes.map((lane) => ({
+                upstreamUnitId: lane.upstreamUnitId,
+                contractId: lane.contractId,
+                contractName: lane.contractName,
+                pr: lane.pr ?? null,
+                downstreamUnitIds: lane.downstreamUnitIds,
+                status: lane.status,
+                signal: lane.signal,
+              })),
+              invariants: handoffs.invariants,
             },
             notes,
           });

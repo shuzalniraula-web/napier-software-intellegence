@@ -257,9 +257,36 @@ export function WorkspaceIssues({
   const [repoToUnitId, setRepoToUnitId] = useState<Record<string, string>>({});
   const [unitParents, setUnitParents] = useState<Record<string, string | null>>({});
   const [boundaryContracts, setBoundaryContracts] = useState<BoundaryContract[]>([]);
-  const [segment, setSegment] = useState<"open-issues" | "preflight" | "ripple" | "radar">(
-    "open-issues",
-  );
+  const [segment, setSegment] = useState<
+    "open-issues" | "preflight" | "ripple" | "radar" | "handoffs"
+  >("open-issues");
+  const [handoffs, setHandoffs] = useState<{
+    lanes: Array<{
+      upstreamUnitId: string;
+      contractId: string;
+      contractName: string;
+      pr: {
+        repository: string;
+        number: string;
+        title: string;
+        url: string;
+        authorLogin?: string;
+      } | null;
+      downstreamUnitIds: string[];
+      status: "in-flight" | "unblocked";
+      signal: string;
+    }>;
+    invariants: Array<{
+      contractId: string | null;
+      contractName: string | null;
+      repository: string;
+      path: string | null;
+      title: string;
+      rule: string;
+      breakRatePercent: number;
+      confidence: number;
+    }>;
+  }>({ lanes: [], invariants: [] });
   const [radar, setRadar] = useState<{
     presence: Array<{
       contractId: string;
@@ -375,6 +402,7 @@ export function WorkspaceIssues({
             repoToUnitId?: Record<string, string>;
             boundaryContracts?: BoundaryContract[];
             radar?: typeof radar;
+            handoffs?: typeof handoffs;
             collisions?: typeof collisions;
             preflight?: typeof preflight;
           } | null,
@@ -383,6 +411,7 @@ export function WorkspaceIssues({
           setThreads(data?.threads ?? []);
           setBoundaryContracts(data?.boundaryContracts ?? []);
           if (data?.radar) setRadar(data.radar);
+          if (data?.handoffs) setHandoffs(data.handoffs);
           setCollisions(data?.collisions ?? []);
           setPreflight(data?.preflight ?? []);
           setRepoToUnitId(data?.repoToUnitId ?? {});
@@ -922,6 +951,7 @@ export function WorkspaceIssues({
                 count: new Set(preflight.flatMap((pf) => pf.contracts.map((c) => c.id))).size,
               },
               { id: "radar", label: "Radar", count: radar.presence.length },
+              { id: "handoffs", label: "Handoffs", count: handoffs.lanes.length },
             ] as const
           ).map((t) => (
             <button
@@ -1173,6 +1203,87 @@ export function WorkspaceIssues({
                     Hand to Co Work →
                   </button>
                 )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {segment === "handoffs" && (
+        <div className="space-y-4 border-b border-border p-4 sm:px-5">
+          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Capability handoffs
+          </p>
+          {handoffs.lanes.length === 0 ? (
+            <p className="text-muted-foreground text-[11px] leading-relaxed">
+              No pod is waiting on another right now. When an upstream change is in flight, the pods
+              it unblocks light up here — signalled by Napier, not discovered by chatter.
+            </p>
+          ) : (
+            handoffs.lanes.map((lane, i) => (
+              <div
+                key={`${lane.contractId}-${lane.upstreamUnitId}-${i}`}
+                className="flex flex-wrap items-baseline gap-x-2 gap-y-1 py-1"
+              >
+                <span className="text-[12px] font-medium">
+                  {unitNames[lane.upstreamUnitId] ?? lane.upstreamUnitId}
+                </span>
+                <span className="text-primary" aria-hidden="true">
+                  →
+                </span>
+                <span className="font-mono text-[11px]">{lane.contractName}</span>
+                <span className="text-primary" aria-hidden="true">
+                  →
+                </span>
+                <span className="text-[12px]">
+                  {lane.downstreamUnitIds.map((id) => unitNames[id] ?? id).join(", ")}
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[9px] font-semibold ${
+                    lane.status === "unblocked"
+                      ? "bg-emerald-500/10 text-emerald-300"
+                      : "bg-primary/10 text-primary"
+                  }`}
+                >
+                  {lane.status === "unblocked" ? "Unblocked" : "In flight"}
+                </span>
+                <span className="text-muted-foreground w-full text-[11px] leading-relaxed">
+                  {lane.signal}
+                  {lane.pr ? ` ${lane.pr.repository}#${lane.pr.number} — ${lane.pr.title}` : ""}
+                </span>
+              </div>
+            ))
+          )}
+
+          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Living invariants
+          </p>
+          {handoffs.invariants.length === 0 ? (
+            <p className="text-muted-foreground text-[11px] leading-relaxed">
+              No measured rule is attached to a contract yet. When a break is resolved, its lesson
+              becomes a living invariant here — on the exact edge it governs.
+            </p>
+          ) : (
+            handoffs.invariants.map((inv, i) => (
+              <div
+                key={`${inv.repository}-${inv.path ?? inv.title}-${i}`}
+                className="border-l-2 border-amber-400/60 py-1 pl-3"
+              >
+                <p className="text-[12px] leading-relaxed">
+                  <span className="font-medium">{inv.title}</span>{" "}
+                  <span className="text-muted-foreground">
+                    · {inv.repository}
+                    {inv.path ? ` · ${inv.path}` : ""}
+                    {inv.contractName ? ` · contract ${inv.contractName}` : ""}
+                  </span>
+                </p>
+                <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">
+                  {inv.rule}
+                </p>
+                <p className="text-muted-foreground mt-0.5 text-[10px]">
+                  Broke {inv.breakRatePercent}% of checked changes · confidence{" "}
+                  {Math.round(inv.confidence * 100)}%
+                </p>
               </div>
             ))
           )}

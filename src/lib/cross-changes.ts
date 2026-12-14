@@ -351,4 +351,136 @@ export function deriveRadar(
   return { presence, reviews };
 }
 
+/* ---------------- Handoffs: swimlanes + living invariants ---------------- */
+
+export type HandoffLane = {
+  /** unit whose change others are waiting on */
+  upstreamUnitId: string;
+  contractId: string;
+  contractName: string;
+  /** the in-flight change carrying the handoff, when one exists */
+  pr?: {
+    repository: string;
+    number: string;
+    title: string;
+    url: string;
+    authorLogin?: string | undefined;
+  };
+  downstreamUnitIds: string[];
+  status: "in-flight" | "unblocked";
+  /** plain sentence: who is unblocked, waiting on what */
+  signal: string;
+};
+
+export type LivingInvariant = {
+  contractId: string | null;
+  contractName: string | null;
+  repository: string;
+  path: string | null;
+  title: string;
+  rule: string;
+  breakRatePercent: number;
+  confidence: number;
+};
+
+export type Handoffs = {
+  lanes: HandoffLane[];
+  invariants: LivingInvariant[];
+};
+
+/**
+ * Capability handoffs across the graph, in both directions of time:
+ *
+ * - Lanes (forward): an upstream pod's in-flight change on a public
+ *   contract signals every downstream pod waiting on that contract —
+ *   the handoff is visible before merge, not discovered by chatter.
+ *   Resolved root-cause threads contribute "unblocked" lanes: the
+ *   root change landed, downstream pods are clear.
+ * - Living invariants (backward): measured lessons attached to the
+ *   exact contract/path they govern, so the rule and its reason sit
+ *   on the graph edge where future engineers and agents work.
+ *
+ * Pure derivation over already-computed objects (pre-flight entries,
+ * threads, boundary contracts, lessons, units). No new ingestion,
+ * no invented signals: a lane exists only where a real downstream
+ * consumer exists in stored analysis.
+ */
+export function deriveHandoffs(input: {
+  preflight: PreflightEntry[];
+  threads: Array<{
+    originRef: string;
+    ownerUnitId: string;
+    unitIds: string[];
+    state: "open" | "contained";
+  }>;
+  boundary: BoundaryContract[];
+  lessons: ConsequenceLesson[];
+  units: Array<{ id: string; name: string }>;
+}): Handoffs {
+  const lanes: HandoffLane[] = [];
+
+  for (const pf of input.preflight) {
+    for (const contract of pf.contracts) {
+      if (!contract.externalUnitIds.length) continue;
+      lanes.push({
+        upstreamUnitId: pf.pr.unitId,
+        contractId: contract.id,
+        contractName: contract.name,
+        pr: {
+          repository: pf.pr.repositoryFullName,
+          number: pf.pr.number,
+          title: pf.pr.title,
+          url: pf.pr.url ?? "",
+          authorLogin: pf.pr.authorLogin,
+        },
+        downstreamUnitIds: contract.externalUnitIds,
+        status: "in-flight",
+        signal: `${pf.pr.unitId} is changing ${contract.name} — ${contract.externalUnitIds.join(", ")} is waiting on it.`,
+      });
+    }
+  }
+
+  for (const thread of input.threads) {
+    if (thread.state !== "contained") continue;
+    const downstream = thread.unitIds.filter((u) => u !== thread.ownerUnitId);
+    if (!downstream.length) continue;
+    lanes.push({
+      upstreamUnitId: thread.ownerUnitId,
+      contractId: thread.originRef,
+      contractName: thread.originRef,
+      downstreamUnitIds: downstream,
+      status: "unblocked",
+      signal: `Root cause resolved (${thread.originRef}) — ${downstream.join(", ")} unblocked.`,
+    });
+  }
+
+  lanes.sort((a, b) => a.signal.localeCompare(b.signal));
+
+  const invariants: LivingInvariant[] = [];
+  for (const lesson of input.lessons) {
+    if (!lesson.path) continue;
+    if (!(lesson.breaks > 0 || lesson.lift > 1.5)) continue;
+    const contract = input.boundary.find(
+      (c) =>
+        c.owner === lesson.repository &&
+        c.path &&
+        (contractPathInScope(c.path, [lesson.path!]) ||
+          contractPathInScope(lesson.path!, [c.path])),
+    );
+    invariants.push({
+      contractId: contract?.id ?? null,
+      contractName: contract?.name ?? null,
+      repository: lesson.repository,
+      path: lesson.path,
+      title: lesson.title,
+      rule: lesson.lesson,
+      breakRatePercent: lesson.breakRatePercent,
+      confidence: lesson.confidence,
+    });
+  }
+  invariants.sort((a, b) => b.breakRatePercent - a.breakRatePercent);
+
+  return { lanes, invariants };
+}
+
 export type { Contract };

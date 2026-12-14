@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { buildPreflight, deriveRadar, findCollisions, type OpenPr } from "../src/lib/cross-changes";
+import {
+  buildPreflight,
+  deriveHandoffs,
+  deriveRadar,
+  findCollisions,
+  type OpenPr,
+} from "../src/lib/cross-changes";
 import { classifyBoundaries } from "../src/lib/org-boundary";
 import type { RepositorySnapshot } from "../src/lib/repository-graph";
 import type { ConsequenceLesson } from "../src/lib/neural-consequence";
@@ -181,5 +187,80 @@ describe("collision radar (live presence + boundary reviews)", () => {
     const radar = deriveRadar([pr({ touchedPaths: ["src/internal.ts"] })], boundary, units);
     expect(radar.presence).toEqual([]);
     expect(radar.reviews).toEqual([]);
+  });
+});
+
+describe("handoffs + living invariants", () => {
+  const lesson = {
+    id: "l1",
+    repository: "acme/billing",
+    path: "src/charge.ts",
+    kind: "protected-path",
+    title: "Treat this path as protected",
+    lesson: "Changes to src/charge.ts broke something in about 44% of reviewed changes.",
+    confidence: 0.8,
+    reviews: 10,
+    resolved: 9,
+    breaks: 4,
+    caught: 3,
+    misses: 1,
+    falseAlarms: 0,
+    breakRate: 0.44,
+    breakRatePercent: 44,
+    baseRate: 0.1,
+    lift: 4.4,
+    riskMultiplier: 1.5,
+    firstAt: "2026-11-01T00:00:00Z",
+    lastAt: "2026-12-01T00:00:00Z",
+    evidenceRefs: [],
+    calibration: {},
+  } as unknown as ConsequenceLesson;
+
+  test("in-flight upstream change signals downstream pods waiting on it", () => {
+    const prA = pr({ number: "88", touchedPaths: ["src/charge.ts"], authorLogin: "amy" });
+    const collisions = findCollisions([prA], boundary);
+    const preflight = buildPreflight([prA], boundary, [lesson], collisions);
+    const handoffs = deriveHandoffs({
+      preflight,
+      threads: [],
+      boundary,
+      lessons: [lesson],
+      units: [],
+    });
+    expect(handoffs.lanes.length).toBe(1);
+    expect(handoffs.lanes[0]!.status).toBe("in-flight");
+    expect(handoffs.lanes[0]!.downstreamUnitIds).toContain("pod:checkout");
+    expect(handoffs.lanes[0]!.signal).toContain("waiting on it");
+    // The lesson attaches to the exact contract edge as a living invariant.
+    expect(handoffs.invariants.length).toBe(1);
+    expect(handoffs.invariants[0]!.contractName).toBe("chargeCard");
+    expect(handoffs.invariants[0]!.breakRatePercent).toBe(44);
+  });
+
+  test("contained thread becomes an unblocked lane; unproven lessons never attach", () => {
+    const handoffs = deriveHandoffs({
+      preflight: [],
+      threads: [
+        {
+          originRef: "commit:abc123",
+          ownerUnitId: "pod:payments",
+          unitIds: ["pod:payments", "pod:checkout"],
+          state: "contained",
+        },
+        {
+          originRef: "commit:open1",
+          ownerUnitId: "pod:payments",
+          unitIds: ["pod:payments", "pod:checkout"],
+          state: "open",
+        },
+      ],
+      boundary,
+      lessons: [{ ...lesson, breaks: 0, lift: 1 } as ConsequenceLesson],
+      units: [],
+    });
+    expect(handoffs.lanes.length).toBe(1);
+    expect(handoffs.lanes[0]!.status).toBe("unblocked");
+    expect(handoffs.lanes[0]!.downstreamUnitIds).toEqual(["pod:checkout"]);
+    expect(handoffs.invariants).toEqual([]);
   });
 });
