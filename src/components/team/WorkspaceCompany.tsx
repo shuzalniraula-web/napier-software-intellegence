@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { motion } from "motion/react";
+import { SPRING_TACTILE } from "@/lib/motion";
 import { deriveProjectStatus } from "@/lib/project-status";
 
 /**
@@ -195,23 +197,30 @@ export function WorkspaceCompany({
   ];
 
   return (
-    <section className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map((stat) => (
-          <div key={stat.label} className="border-border bg-background rounded-xl border px-4 py-3">
+    <section className="space-y-10">
+      <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map((stat, i) => (
+          <motion.div
+            key={stat.label}
+            className="py-1"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...SPRING_TACTILE, delay: i * 0.07 }}
+            whileHover={{ y: -3 }}
+          >
             <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
               {stat.label}
             </p>
-            <p className="mt-2 text-2xl font-semibold tracking-tight">{stat.value}</p>
+            <p className="mt-2 text-4xl font-semibold tracking-tight">{stat.value}</p>
             <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">{stat.note}</p>
-          </div>
+          </motion.div>
         ))}
       </div>
 
       {(liveStatus.lastActivityAt ||
         liveStatus.openThreads > 0 ||
         liveStatus.pendingBundles > 0) && (
-        <section className="border-border bg-background rounded-xl border px-4 py-3">
+        <section className="py-1">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
               Live status
@@ -237,7 +246,13 @@ export function WorkspaceCompany({
       )}
 
       {org && org.units.length > 1 && (
-        <section className="border-border bg-card/70 space-y-3 rounded-2xl border p-5">
+        <motion.section
+          className="space-y-3 border-t border-border/60 pt-8"
+          initial={{ opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-40px" }}
+          transition={SPRING_TACTILE}
+        >
           <h2 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
             Organization
           </h2>
@@ -285,7 +300,7 @@ export function WorkspaceCompany({
               );
               const unitName = (id: string) => org.units.find((u) => u.id === id)?.name ?? id;
               return (
-                <div className="border-border bg-background/60 rounded-xl border px-4 py-3">
+                <div className="mt-4 border-t border-border/60 pt-4">
                   <p className="text-[11px] font-medium">{unit?.name} — public contracts</p>
                   {contracts.length ? (
                     <ul className="mt-1.5 space-y-1">
@@ -315,18 +330,24 @@ export function WorkspaceCompany({
               {org.notes.slice(0, 2).join(" ")}
             </p>
           )}
-        </section>
+        </motion.section>
       )}
 
-      <section className="border-border bg-card/70 space-y-4 rounded-2xl border p-5">
+      <motion.section
+        className="space-y-5 border-t border-border/60 pt-8"
+        initial={{ opacity: 0, y: 18 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-40px" }}
+        transition={SPRING_TACTILE}
+      >
         <header>
           <h2 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
             Your team&apos;s work
           </h2>
         </header>
 
-        <div className="grid gap-3 lg:grid-cols-2">
-          <div className="border-border bg-background rounded-xl border px-4 py-3">
+        <div className="grid gap-10 lg:grid-cols-2">
+          <div className="py-1">
             <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
               Contributors
             </p>
@@ -357,7 +378,7 @@ export function WorkspaceCompany({
             )}
           </div>
 
-          <div className="border-border bg-background rounded-xl border px-4 py-3">
+          <div className="py-1">
             <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
               Repositories
             </p>
@@ -383,7 +404,7 @@ export function WorkspaceCompany({
           </div>
         </div>
 
-        <div className="border-border bg-background rounded-xl border px-4 py-3 lg:col-span-2">
+        <div className="py-1 lg:col-span-2">
           <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
             Parts of the system being worked on
           </p>
@@ -406,7 +427,7 @@ export function WorkspaceCompany({
         </div>
 
         {recentWork.length > 0 && (
-          <div className="border-border bg-background space-y-1.5 rounded-xl border px-4 py-3">
+          <div className="space-y-1.5 py-1">
             <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
               What moved recently
             </p>
@@ -423,7 +444,7 @@ export function WorkspaceCompany({
             ))}
           </div>
         )}
-      </section>
+      </motion.section>
     </section>
   );
 }

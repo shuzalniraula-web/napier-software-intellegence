@@ -279,10 +279,14 @@ function TeamWorkspaceDashboardPage() {
   const activeTool = visibleTools.find((item) => item.id === tab) ?? visibleTools[0]!;
 
   return (
-    <main className="nykst-surface min-h-screen bg-background text-foreground">
-      <div className="flex min-h-screen flex-col md:flex-row">
+    <main className="nykst-surface relative min-h-screen overflow-x-clip bg-background text-foreground">
+      <div
+        aria-hidden="true"
+        className="from-primary/10 pointer-events-none absolute inset-x-0 top-0 h-80 bg-gradient-to-b to-transparent"
+      />
+      <div className="relative flex min-h-screen flex-col md:flex-row">
         <aside
-          className={`${sidebarOpen ? "flex" : "hidden"} shrink-0 flex-col border-b border-border bg-card/50 md:min-h-screen md:w-[248px] md:border-b-0 md:border-r`}
+          className={`${sidebarOpen ? "flex" : "hidden"} shrink-0 flex-col border-b border-border md:min-h-screen md:w-[248px] md:border-b-0 md:border-r`}
         >
           <div className="flex items-center justify-between gap-3 px-4 py-4 md:px-5">
             <div className="min-w-0">
@@ -307,7 +311,7 @@ function TeamWorkspaceDashboardPage() {
               type="button"
               onClick={() => setRolesOpen((open) => !open)}
               aria-expanded={rolesOpen}
-              className="border-border bg-background/60 flex w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors hover:border-primary/40"
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-primary/5"
             >
               <span className="text-muted-foreground text-[10px]">View as</span>
               <span className="truncate text-xs font-semibold">{perspective.name}</span>
@@ -411,7 +415,7 @@ function TeamWorkspaceDashboardPage() {
           {/* The company-system numbers live in the Company tab and nowhere
               else — one place for the core facts about the company, so the map
               and every other tab stay about their own work. */}
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6 lg:px-8">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
@@ -458,7 +462,7 @@ function TeamWorkspaceDashboardPage() {
 
           <div className="mx-auto max-w-[1600px] space-y-4 px-3 py-4 sm:px-5 sm:py-5 lg:px-8 lg:py-7">
             {loading && (
-              <div className="flex items-center gap-2 rounded-xl border border-border bg-card/50 px-4 py-8 text-sm text-muted-foreground">
+              <div className="flex items-center gap-2 rounded-xl border border-border px-4 py-8 text-sm text-muted-foreground">
                 <LoaderCircle className="size-4 animate-spin" /> Connecting to your system…
               </div>
             )}
