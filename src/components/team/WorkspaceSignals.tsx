@@ -383,7 +383,7 @@ export function WorkspaceSignals({
       {error && <p className="text-destructive text-xs">{error}</p>}
 
       {gaps.length > 0 && (
-        <section className="border-border bg-card/60 rounded-xl border p-3">
+        <section className="border-t border-border/60 pt-5">
           <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
             Knowledge gaps
           </p>
@@ -585,10 +585,7 @@ export function WorkspaceSignals({
         </section>
       )}
 
-      <form
-        onSubmit={(event) => void askAnswer(event)}
-        className="border-border bg-card/60 rounded-xl border p-3"
-      >
+      <form onSubmit={(event) => void askAnswer(event)} className="border-t border-border/60 pt-5">
         <label
           htmlFor="memory-search"
           className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase"
@@ -706,7 +703,7 @@ export function WorkspaceSignals({
           <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
             Recent work
           </p>
-          <div className="border-border bg-card/60 rounded-2xl border p-4">
+          <div className="py-2">
             {orderedVisible.length === 0 ? (
               <p className="text-muted-foreground py-6 text-center text-xs">
                 No recent work yet. Connect a repository and it appears here automatically.

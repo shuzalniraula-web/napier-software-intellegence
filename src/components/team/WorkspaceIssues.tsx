@@ -394,7 +394,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
   // ---------- detail view ----------
   if (selected)
     return (
-      <section className="overflow-hidden rounded-2xl border border-border bg-card/60">
+      <section className="">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
           <button
             type="button"
@@ -489,16 +489,13 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
 
             {/* WHERE the problem is — touched code grouped by area */}
             {detail.areas.length > 0 && (
-              <section className="rounded-xl border border-border p-4">
+              <section className="border-t border-border/60 pt-5">
                 <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
                   Where the problem is
                 </h3>
                 <div className="mt-3 space-y-2">
                   {detail.areas.map((area) => (
-                    <div
-                      key={area.area}
-                      className="border-border/60 bg-background/40 rounded-lg border p-2.5"
-                    >
+                    <div key={area.area} className="py-2">
                       <p className="font-mono text-[11px] font-semibold">
                         {area.area} · {area.files.length} file(s)
                       </p>
@@ -522,7 +519,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             )}
 
             {/* The code behind this issue */}
-            <section className="rounded-xl border border-border p-4">
+            <section className="border-t border-border/60 pt-5">
               <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
                 Commits & pull requests
               </h3>
@@ -533,10 +530,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
               ) : (
                 <div className="mt-3 space-y-3">
                   {detail.linkedCommits.map((commit) => (
-                    <div
-                      key={commit.sha}
-                      className="border-border/60 bg-background/40 rounded-lg border p-3"
-                    >
+                    <div key={commit.sha} className="py-2">
                       <a
                         href={commit.url}
                         target="_blank"
@@ -565,10 +559,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
                     </div>
                   ))}
                   {detail.linkedPulls.map((pull) => (
-                    <div
-                      key={pull.number}
-                      className="border-border/60 bg-background/40 rounded-lg border p-3"
-                    >
+                    <div key={pull.number} className="py-2">
                       <a
                         href={pull.url}
                         target="_blank"
@@ -598,7 +589,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             </section>
 
             {/* Dependencies: who breaks, what it depends on */}
-            <section className="rounded-xl border border-border p-4">
+            <section className="border-t border-border/60 pt-5">
               <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
                 Dependencies & impact
               </h3>
@@ -678,7 +669,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             </section>
 
             {/* The logic — how the impact travels from this code to the rest */}
-            <section className="rounded-xl border border-border p-4">
+            <section className="border-t border-border/60 pt-5">
               <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
                 How the impact travels
               </h3>
@@ -713,17 +704,14 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             </section>
 
             {/* Organization-wide impact — what a single repository cannot see */}
-            <section className="rounded-xl border border-border p-4">
+            <section className="border-t border-border/60 pt-5">
               <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
                 Impact on the organization
               </h3>
               {detail.organizationImpact.repositories.length ? (
                 <div className="mt-3 space-y-3">
                   {detail.organizationImpact.repositories.map((entry) => (
-                    <div
-                      key={entry.repository}
-                      className="border-border/60 bg-background/40 rounded-lg border p-3"
-                    >
+                    <div key={entry.repository} className="py-2">
                       <p className="text-[11px] font-semibold">{entry.repository}</p>
                       <p className="text-muted-foreground text-[10px]">
                         {entry.importers.length} file(s) import this code
@@ -765,7 +753,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             </section>
 
             {/* Fix it — the deterministic plan */}
-            <section className="rounded-xl border border-border p-4">
+            <section className="border-t border-border/60 pt-5">
               <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
                 Fix it
               </h3>
@@ -841,7 +829,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
 
   // ---------- list view ----------
   return (
-    <section className="overflow-hidden rounded-2xl border border-border bg-card/60">
+    <section className="">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
         <h2 className="flex items-center gap-2 text-base font-semibold">
           Issues

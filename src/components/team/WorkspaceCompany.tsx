@@ -72,13 +72,33 @@ async function readJson<T>(response: Response): Promise<T | null> {
   }
 }
 
+/** Counts up from 0 with an ease-out when the value lands. */
+function AnimatedNumber({ value }: { value: number | string }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (typeof value !== "number") return;
+    let raf = 0;
+    const start = performance.now();
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - start) / 900);
+      setN(Math.round(value * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <>{typeof value === "number" ? n.toLocaleString() : value}</>;
+}
+
 export function WorkspaceCompany({
   workspaceId,
+  workspaceName,
   signals,
   members,
   repositories,
 }: {
   workspaceId: string;
+  workspaceName?: string;
   signals: Signal[];
   members: Member[];
   repositories: { repository_full_name: string; ingestion_id: string | null }[];
@@ -198,6 +218,18 @@ export function WorkspaceCompany({
 
   return (
     <section className="space-y-10">
+      {workspaceName && (
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={SPRING_TACTILE}
+        >
+          <p className="text-primary font-mono text-[10px] tracking-[0.22em] uppercase">Company</p>
+          <h2 className="from-foreground to-foreground/45 mt-2 bg-gradient-to-br bg-clip-text text-4xl font-semibold tracking-tight text-transparent sm:text-5xl">
+            {workspaceName}
+          </h2>
+        </motion.div>
+      )}
       <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat, i) => (
           <motion.div
@@ -211,7 +243,9 @@ export function WorkspaceCompany({
             <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
               {stat.label}
             </p>
-            <p className="mt-2 text-4xl font-semibold tracking-tight">{stat.value}</p>
+            <p className="mt-2 text-4xl font-semibold tracking-tight">
+              <AnimatedNumber value={stat.value} />
+            </p>
             <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">{stat.note}</p>
           </motion.div>
         ))}

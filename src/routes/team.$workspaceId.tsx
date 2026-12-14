@@ -334,10 +334,10 @@ function TeamWorkspaceDashboardPage() {
                       setPerspectiveId(role.id);
                       setRolesOpen(false);
                     }}
-                    className={`rounded-lg border px-2.5 py-1.5 text-left text-[11px] transition-colors ${
+                    className={`rounded-md px-2.5 py-1.5 text-left text-[11px] transition-colors ${
                       perspectiveId === role.id
-                        ? "border-primary/40 bg-primary/10 text-foreground"
-                        : "border-transparent text-muted-foreground hover:border-border hover:bg-background/70 hover:text-foreground"
+                        ? "text-primary font-medium"
+                        : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     {role.name}
@@ -352,7 +352,7 @@ function TeamWorkspaceDashboardPage() {
 
           <nav
             aria-label="Company workspace tools"
-            className="flex gap-1 overflow-x-auto border-t border-border px-2 py-2 md:flex-1 md:flex-col md:overflow-visible md:px-3 md:py-4"
+            className="flex gap-1 overflow-x-auto px-2 py-2 md:flex-1 md:flex-col md:overflow-visible md:px-3 md:py-4"
           >
             <p className="hidden px-2 pb-1 text-[10px] font-semibold tracking-normal text-muted-foreground md:block">
               Workspace
@@ -366,12 +366,12 @@ function TeamWorkspaceDashboardPage() {
                 data-motion-tactile=""
                 whileTap={{ scale: 0.97 }}
                 transition={SPRING_TACTILE}
-                className={`relative inline-flex shrink-0 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition-colors md:w-full ${tab === id ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                className={`relative inline-flex shrink-0 items-center gap-2.5 py-2 pr-2.5 pl-4 text-left text-[13px] font-medium transition-colors md:w-full ${tab === id ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}
               >
                 {tab === id && (
                   <motion.span
                     layoutId="workspace-tab-indicator"
-                    className="bg-primary/10 absolute inset-0 rounded-lg"
+                    className="bg-primary absolute top-1/2 left-0 h-4 w-[3px] -translate-y-1/2 rounded-full"
                     transition={SPRING_SHEET}
                   />
                 )}
@@ -385,12 +385,12 @@ function TeamWorkspaceDashboardPage() {
             ))}
           </nav>
 
-          <div className="flex flex-wrap gap-2 border-t border-border p-3 md:mt-auto md:flex-col md:p-4">
+          <div className="flex flex-wrap gap-1 border-t border-border/60 p-3 md:mt-auto md:flex-col md:p-4">
             {workspace && (
               <Link
                 to="/team"
                 search={{ workspaceId }}
-                className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors"
               >
                 Manage repositories
               </Link>
@@ -398,13 +398,13 @@ function TeamWorkspaceDashboardPage() {
             <Link
               to="/team"
               search={{ workspaceId: undefined }}
-              className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors"
             >
               <ArrowLeft className="size-3.5" /> All workspaces
             </Link>
             <Link
               to="/company"
-              className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors"
             >
               Company graph
             </Link>
@@ -422,7 +422,7 @@ function TeamWorkspaceDashboardPage() {
                 onClick={() => setSidebarOpen((open) => !open)}
                 aria-label={sidebarOpen ? "Hide workspace sidebar" : "Show workspace sidebar"}
                 title={sidebarOpen ? "Hide workspace sidebar" : "Show workspace sidebar"}
-                className="border-border bg-card hover:border-primary/40 grid size-9 shrink-0 place-items-center rounded-xl border transition-colors"
+                className="text-muted-foreground hover:text-foreground grid size-9 shrink-0 place-items-center rounded-lg transition-colors"
               >
                 {sidebarOpen ? (
                   <PanelLeftClose className="text-muted-foreground size-4" />
@@ -434,7 +434,7 @@ function TeamWorkspaceDashboardPage() {
                 <p className="text-primary font-mono text-[10px] tracking-[0.18em] uppercase">
                   Viewing as {perspective.name}
                 </p>
-                <h1 className="mt-0.5 truncate text-lg font-semibold tracking-tight sm:text-xl">
+                <h1 className="from-foreground to-foreground/55 mt-0.5 truncate bg-gradient-to-br bg-clip-text text-lg font-semibold tracking-tight text-transparent sm:text-xl">
                   {activeTool.label}
                 </h1>
               </div>
@@ -449,12 +449,12 @@ function TeamWorkspaceDashboardPage() {
                     setInviteError("");
                     setInviteCopied(false);
                   }}
-                  className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium transition-colors hover:border-primary/40"
+                  className="text-primary inline-flex items-center gap-2 px-2 py-2 text-xs font-semibold transition-colors hover:underline"
                 >
                   <CoworkIcon size={14} strokeWidth={1.75} /> Invite teammates
                 </button>
               )}
-              <span className="hidden rounded-full border border-border px-3 py-1.5 text-[11px] text-muted-foreground sm:inline-flex">
+              <span className="text-muted-foreground hidden px-2 py-1.5 text-[11px] sm:inline-flex">
                 {workspace ? TEAM_ROLE_LABELS[workspace.role] : "Workspace member"}
               </span>
             </div>
@@ -543,6 +543,7 @@ function TeamWorkspaceDashboardPage() {
                 {tab === "company" && (
                   <WorkspaceCompany
                     workspaceId={workspaceId}
+                    workspaceName={workspace.name}
                     signals={signalFeed?.signals ?? []}
                     members={members}
                     repositories={repositories}
@@ -551,7 +552,7 @@ function TeamWorkspaceDashboardPage() {
                 {tab === "graph" && (
                   <>
                     {!loading && !error && workspace && repositories.length > 0 && (
-                      <section className="border-border bg-card/70 animate-rise space-y-4 rounded-2xl border p-4 sm:p-5 mb-4">
+                      <section className="animate-rise space-y-4 border-b border-border/60 pb-6 mb-6">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <p className="text-primary text-[10px] font-mono tracking-normal">
