@@ -52,6 +52,39 @@ describe("boundary classification", () => {
   });
 });
 
+describe("boundary visibility", () => {
+  test("cross-repo consumer in the SAME unit still counts as public", () => {
+    const both = classifyBoundaries(
+      [
+        snap("acme/billing", [{ path: "src/charge.ts", exports: ["chargeCard"], imports: [] }]),
+        snap("acme/store", [
+          {
+            path: "src/checkout.ts",
+            exports: ["checkout"],
+            imports: [{ target: "src/charge.ts" }],
+          },
+        ]),
+      ],
+      () => "pod:only",
+    );
+    const charge = both.find((c) => c.name === "chargeCard")!;
+    expect(charge.visibility).toBe("public");
+  });
+
+  test("consumers only in the owning repo stay internal", () => {
+    const internal = classifyBoundaries(
+      [
+        snap("acme/billing", [
+          { path: "src/charge.ts", exports: ["chargeCard"], imports: [] },
+          { path: "src/internal.ts", exports: ["helper"], imports: [{ target: "src/charge.ts" }] },
+        ]),
+      ],
+      () => "pod:only",
+    );
+    expect(internal.find((c) => c.name === "chargeCard")!.visibility).toBe("internal");
+  });
+});
+
 describe("merge bundles", () => {
   const boundary = classifyBoundaries([billing, store], unitOf);
 

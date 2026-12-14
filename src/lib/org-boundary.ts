@@ -2,10 +2,11 @@
  * Boundary classification + merge bundles — the Palantir objects of the team
  * workspace, computed deterministically from stored analysis.
  *
- * A contract is *public* when a consumer lives outside its owning unit
- * (another pod/domain, or a repo with no unit). Public contracts are the
- * boundary line every level above the pod sees. Internal contracts stay
- * inside the pod: they never roll up.
+ * A contract is *public* when a consumer lives in another repository
+ * (another pod/domain, or another repo in the same pod). Public contracts
+ * are the boundary line every level above the pod sees — and the surface
+ * pre-flight watches even inside one pod. Internal contracts (consumers
+ * only in the owning repo) stay inside: they never roll up.
  *
  * A *merge bundle* groups open PRs that touch the same public contract:
  * PRs that must land together (or in order) because they share a boundary.
@@ -76,7 +77,11 @@ export function classifyBoundaries(
         }
       }
 
-      const visibility = externalConsumers.some((c) => c.unitId !== ownerUnitId)
+      // Public = consumed from another repository. A cross-pod consumer is
+      // always cross-repo; a single-pod workspace can still have cross-repo
+      // boundaries (repo B consumes repo A's contract) — those are exactly
+      // the collisions/pre-flight surfaces, so they must light up too.
+      const visibility = externalConsumers.some((c) => c.repository !== ownerRepo)
         ? "public"
         : "internal";
       result.push({

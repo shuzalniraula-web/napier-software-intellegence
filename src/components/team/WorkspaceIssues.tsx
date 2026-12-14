@@ -870,14 +870,21 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
   return (
     <section className="">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
-        <h2 className="flex items-center gap-2 text-base font-semibold">
-          Issues
-          {source === "github-live" && (
-            <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
-              Live from GitHub
-            </span>
-          )}
-        </h2>
+        <div>
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            Issues
+            {source === "github-live" && (
+              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
+                Live from GitHub
+              </span>
+            )}
+          </h2>
+          <p className="text-muted-foreground mt-1 text-[11px]">
+            {collisions.length} cross-team collision{collisions.length === 1 ? "" : "s"} ·{" "}
+            {preflight.length} in pre-flight ·{" "}
+            {issues.filter((i) => i.state.toLowerCase() === "open").length} open
+          </p>
+        </div>
         <button
           onClick={() => void load(true)}
           disabled={loading}
@@ -887,11 +894,19 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
         </button>
       </header>
 
-      {collisions.length > 0 && (
+      {
         <div className="space-y-2 border-b border-border p-4 sm:px-5">
           <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
             Open issues · cross-team collisions
+            {collisions.length > 0 ? ` (${collisions.length})` : ""}
           </p>
+          {collisions.length === 0 && (
+            <p className="text-muted-foreground text-[11px] leading-relaxed">
+              No cross-team collisions right now. When two teams&rsquo; changes interact — same
+              contract, or a contract and its consumer changing together — Napier names it here
+              before merge, while the fix still costs one edit.
+            </p>
+          )}
           {collisions.map((group) => (
             <div
               key={group.id}
@@ -944,13 +959,19 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             </div>
           ))}
         </div>
-      )}
+      }
 
-      {preflight.length > 0 && (
+      {
         <div className="space-y-2 border-b border-border p-4 sm:px-5">
           <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-            Pre-flight
+            Pre-flight{preflight.length > 0 ? ` (${preflight.length})` : ""}
           </p>
+          {preflight.length === 0 && (
+            <p className="text-muted-foreground text-[11px] leading-relaxed">
+              No open change touches a public contract right now. The moment one does, its
+              downstream pods, other active edits, and history show here — before you write code.
+            </p>
+          )}
           {preflight.map((pf) => {
             const match = issues.find(
               (x) => x.repository_full_name === pf.pr.repository && x.issue_number === pf.pr.number,
@@ -1005,7 +1026,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             );
           })}
         </div>
-      )}
+      }
 
       <div className="space-y-2 border-b border-border p-4 sm:px-5">
         <div className="flex flex-wrap gap-2">
