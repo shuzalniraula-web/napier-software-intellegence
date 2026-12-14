@@ -79,14 +79,37 @@ export type Feed = {
   total: number;
 };
 
-const SOURCES = ["All", "github", "gmail", "deploy", "system"] as const;
-const SOURCE_COLOR: Record<string, string> = {
-  github: "var(--primary)",
-  gmail: "var(--data)",
-  deploy: "var(--attention)",
-  system: "var(--node-capability)",
-  jira: "var(--node-service)",
-  slack: "var(--node-module)",
+type DeepActivity = {
+  contractRisks: Array<{
+    signalTitle: string;
+    repository: string;
+    path: string;
+    at: string;
+    contracts: Array<{
+      id: string;
+      name: string;
+      ownerUnitId: string;
+      externalUnitIds: string[];
+    }>;
+  }>;
+  recurrences: Array<{
+    repository: string;
+    path: string | null;
+    count: number;
+    firstAt: string;
+    lastAt: string;
+    titles: string[];
+  }>;
+  memoryHits: Array<{
+    lessonTitle: string;
+    lesson: string;
+    kind: string;
+    confidence: number;
+    breakRatePercent: number;
+    repository: string;
+    path: string | null;
+    matchedSignalTitles: string[];
+  }>;
 };
 
 function timeAgo(value: string) {
@@ -128,7 +151,7 @@ export function WorkspaceSignals({
   onOpenCowork?: ((question: string) => void) | undefined;
 }) {
   const [feed, setFeed] = useState<Feed | null>(initialFeed ?? null);
-  const [filter, setFilter] = useState<(typeof SOURCES)[number]>("All");
+  const [deepActivity, setDeepActivity] = useState<DeepActivity | null>(null);
   const [search, setSearch] = useState("");
   const [memory, setMemory] = useState<MemoryResult[] | null>(null);
   const [answer, setAnswer] = useState<AnswerResponse | null>(null);
@@ -209,9 +232,11 @@ export function WorkspaceSignals({
             threads?: OrgThread[];
             units?: Array<{ id: string; name: string; leadLogin: string | null }>;
             boundaryContracts?: BoundaryContract[];
+            deepActivity?: DeepActivity | null;
           } | null,
         ) => {
           setThreads(data?.threads ?? []);
+          setDeepActivity(data?.deepActivity ?? null);
           setUnitNames(Object.fromEntries((data?.units ?? []).map((u) => [u.id, u.name])));
           setUnitLeads(
             Object.fromEntries(
@@ -225,23 +250,6 @@ export function WorkspaceSignals({
       )
       .catch(() => setThreads([]));
   }, [load, loadBrief, loadGaps, initialFeed, workspaceId]);
-
-  const sync = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const response = await fetch(
-        `/api/team/workspaces/${encodeURIComponent(workspaceId)}/signals/sync`,
-        { method: "POST" },
-      );
-      const data = (await response.json()) as { error?: string; imported?: number };
-      if (!response.ok) throw new Error(data.error ?? "Could not sync sources.");
-      await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not sync sources.");
-      setLoading(false);
-    }
-  };
 
   const askMemory = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -333,8 +341,7 @@ export function WorkspaceSignals({
 
   // Relevance stays silent: important signals simply move up the feed.
   const orderedVisible = useMemo(() => {
-    const list =
-      feed?.signals.filter((signal) => filter === "All" || signal.source === filter) ?? [];
+    const list = feed?.signals ?? [];
     if (!brief?.items.length) return list;
     const rank = new Map(
       brief.items.map((item, index) => [`${item.title}|${item.source}|${item.at}`, index]),
@@ -344,7 +351,7 @@ export function WorkspaceSignals({
       const right = rank.get(`${b.title}|${b.source}|${b.occurred_at}`) ?? 999;
       return left - right;
     });
-  }, [feed, filter, brief]);
+  }, [feed, brief]);
 
   return (
     <div className="space-y-4">
@@ -352,11 +359,11 @@ export function WorkspaceSignals({
         <h2 className="text-lg font-semibold tracking-tight">Activity</h2>
         <button
           type="button"
-          onClick={() => void sync()}
+          onClick={() => void load()}
           disabled={loading}
           className="border-border bg-card hover:border-primary/40 rounded-lg border px-3 py-2 text-xs font-medium disabled:opacity-50"
         >
-          {loading ? "Syncing…" : "Sync now"}
+          {loading ? "Refreshing…" : "Refresh"}
         </button>
       </div>
 
@@ -482,6 +489,89 @@ export function WorkspaceSignals({
         </section>
       )}
 
+      {deepActivity && deepActivity.contractRisks.length > 0 && (
+        <section className="space-y-2">
+          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Contract risks
+          </p>
+          {deepActivity.contractRisks.map((risk, i) => (
+            <div
+              key={`${risk.contracts[0]?.id ?? "risk"}-${risk.at}-${i}`}
+              className="border-border bg-card/60 rounded-xl border px-4 py-3"
+            >
+              <p className="text-[11px] leading-relaxed">
+                <span className="font-medium">{risk.signalTitle}</span>{" "}
+                <span className="text-muted-foreground">
+                  · {risk.repository} · {risk.path} · {timeAgo(risk.at)}
+                </span>
+              </p>
+              <p className="text-primary mt-1 text-[10px] leading-relaxed">
+                {risk.contracts.map((c) => c.name).join(", ")} — consumed by{" "}
+                {[...new Set(risk.contracts.flatMap((c) => c.externalUnitIds))]
+                  .map((id) => unitNames[id] ?? id)
+                  .join(", ") || "its own pod"}
+                {risk.contracts[0] && unitLeads[risk.contracts[0].ownerUnitId]
+                  ? ` · owner @${unitLeads[risk.contracts[0].ownerUnitId]}`
+                  : ""}
+              </p>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {deepActivity && deepActivity.recurrences.length > 0 && (
+        <section className="space-y-2">
+          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Recurring problems
+          </p>
+          {deepActivity.recurrences.map((r) => (
+            <div
+              key={`${r.repository}-${r.path ?? r.titles[0] ?? ""}`}
+              className="border-border bg-card/60 rounded-xl border px-4 py-3"
+            >
+              <p className="text-[11px] leading-relaxed">
+                <span className="font-medium">{r.path ?? r.titles[0]}</span>{" "}
+                <span className="text-muted-foreground">
+                  · {r.repository} · broke {r.count}× · first {timeAgo(r.firstAt)} · last{" "}
+                  {timeAgo(r.lastAt)}
+                </span>
+              </p>
+              {r.titles.length > 0 && (
+                <p className="text-muted-foreground mt-0.5 truncate text-[10px]">
+                  {r.titles.join(" · ")}
+                </p>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {deepActivity && deepActivity.memoryHits.length > 0 && (
+        <section className="space-y-2">
+          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Napier memory
+          </p>
+          {deepActivity.memoryHits.map((hit) => (
+            <div
+              key={`${hit.repository}-${hit.path}`}
+              className="border-primary/25 bg-primary/5 rounded-xl border px-4 py-3"
+            >
+              <p className="text-[11px] font-medium">{hit.lessonTitle}</p>
+              <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">
+                {hit.lesson}
+              </p>
+              <p className="text-muted-foreground mt-1 text-[10px]">
+                Break rate {hit.breakRatePercent}% · confidence {Math.round(hit.confidence * 100)}%
+                · {hit.repository} · {hit.path}
+              </p>
+              <p className="text-muted-foreground mt-0.5 truncate text-[10px]">
+                Touching it now: {hit.matchedSignalTitles.join(" · ")}
+              </p>
+            </div>
+          ))}
+        </section>
+      )}
+
       <form
         onSubmit={(event) => void askAnswer(event)}
         className="border-border bg-card/60 rounded-xl border p-3"
@@ -600,28 +690,13 @@ export function WorkspaceSignals({
 
       {feed && (
         <>
-          <div className="flex flex-wrap gap-2">
-            {SOURCES.map((source) => (
-              <button
-                key={source}
-                type="button"
-                onClick={() => setFilter(source)}
-                aria-pressed={filter === source}
-                className={`rounded-full border px-3 py-1 text-[11px] font-medium capitalize transition-colors ${
-                  filter === source
-                    ? "border-primary/40 bg-primary/10 text-primary"
-                    : "border-border bg-surface text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {source} {source === "All" ? feed.total : (feed.counts[source] ?? 0)}
-              </button>
-            ))}
-          </div>
-
+          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Recent work
+          </p>
           <div className="border-border bg-card/60 rounded-2xl border p-4">
             {orderedVisible.length === 0 ? (
               <p className="text-muted-foreground py-6 text-center text-xs">
-                No activity yet. Connect a repository, then sync.
+                No recent work yet. Connect a repository and it appears here automatically.
               </p>
             ) : (
               <ul className="space-y-1">
@@ -636,7 +711,9 @@ export function WorkspaceSignals({
                         background:
                           signal.severity === "error" || signal.severity === "critical"
                             ? "var(--break)"
-                            : (SOURCE_COLOR[signal.source] ?? "var(--muted-foreground)"),
+                            : signal.severity === "warning"
+                              ? "var(--attention)"
+                              : "var(--muted-foreground)",
                       }}
                     />
                     <div className="min-w-0 flex-1">
@@ -645,7 +722,6 @@ export function WorkspaceSignals({
                         {signal.summary}
                       </p>
                       <p className="text-muted-foreground mt-1 flex flex-wrap gap-2 font-mono text-[10px]">
-                        <span className="capitalize">{signal.source}</span>
                         {signal.repository_full_name && <span>{signal.repository_full_name}</span>}
                         {signal.path && <span>{signal.path}</span>}
                         {signal.actor && <span>@{signal.actor}</span>}
@@ -715,9 +791,6 @@ export function WorkspaceSignals({
               </ul>
             )}
           </div>
-          {feed.source === "rpc" && (
-            <p className="text-muted-foreground text-[10px]">Live workspace signal feed</p>
-          )}
         </>
       )}
     </div>

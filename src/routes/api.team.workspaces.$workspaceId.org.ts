@@ -11,6 +11,8 @@ import {
   type ThreadSymptom,
 } from "@/lib/org-boundary";
 import { loadWorkspaceSignals } from "@/lib/workspace-signals.server";
+import { deriveContractRisks, deriveMemoryHits, deriveRecurrences } from "@/lib/deep-activity";
+import { consequenceOverview } from "@/lib/consequence-memory.server";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 
 /**
@@ -180,6 +182,7 @@ async function computeThreads(
   repositories: string[],
   unitOfRepo: (repo: string) => string,
   notes: string[],
+  prefetchedSignals?: Awaited<ReturnType<typeof loadWorkspaceSignals>>["signals"],
 ) {
   const symptoms: ThreadSymptom[] = [];
 
@@ -227,7 +230,8 @@ async function computeThreads(
   }
 
   try {
-    const { signals } = await loadWorkspaceSignals(workspaceId, null, 200);
+    const signals =
+      prefetchedSignals ?? (await loadWorkspaceSignals(workspaceId, null, 200)).signals;
     for (const signal of signals) {
       if (signal.source !== "github") continue;
       if (
@@ -335,13 +339,45 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
             notes.push("Connect GitHub to see merge bundles from open pull requests.");
 
           const bundles = groupMergeBundles(prs, boundary);
+
+          // Signals load once, shared by threads + deep activity.
+          let sharedSignals: Awaited<ReturnType<typeof loadWorkspaceSignals>>["signals"] = [];
+          try {
+            sharedSignals = (await loadWorkspaceSignals(params.workspaceId, null, 200)).signals;
+          } catch {
+            notes.push("Activity signals could not be read for derived intelligence.");
+          }
+          const activitySignals = sharedSignals.map((s) => ({
+            source: s.source,
+            repositoryFullName: s.repository_full_name,
+            path: s.path,
+            actor: s.actor,
+            severity: s.severity,
+            title: s.title,
+            occurredAt: s.occurred_at,
+          }));
+
           const threads = await computeThreads(
             tokenForGithub,
             params.workspaceId,
             repositories.map((r) => r.repository_full_name),
             (repo) => org.repoToUnitId[repo] ?? "org",
             notes,
+            sharedSignals,
           );
+
+          // Deep activity: contract risks, recurrences, memory hits.
+          let lessons: Awaited<ReturnType<typeof consequenceOverview>>["lessons"] = [];
+          try {
+            lessons = (await consequenceOverview(params.workspaceId)).lessons;
+          } catch {
+            notes.push("Consequence memory could not be read for lesson hits.");
+          }
+          const deepActivity = {
+            contractRisks: deriveContractRisks(activitySignals, boundary),
+            recurrences: deriveRecurrences(activitySignals),
+            memoryHits: deriveMemoryHits(activitySignals, lessons),
+          };
 
           return json({
             units: org.units,
@@ -385,6 +421,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
                 state: s.state,
               })),
             })),
+            deepActivity,
             notes,
           });
         } catch (error) {
