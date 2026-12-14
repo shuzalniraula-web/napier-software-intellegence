@@ -80,6 +80,7 @@ function TeamWorkspacePage() {
   const [githubManageUrl, setGithubManageUrl] = useState("");
   const [selectedRepos, setSelectedRepos] = useState<Set<string>>(new Set());
   const [workspaceName, setWorkspaceName] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
   const [inviteToken, setInviteToken] = useState("");
   const [inviteWorkspace, setInviteWorkspace] = useState<{ id: string; name: string } | null>(null);
   const [inviteUrl, setInviteUrl] = useState("");
@@ -507,59 +508,77 @@ function TeamWorkspacePage() {
           <section className="animate-rise relative px-1 py-6">
             <div className="relative grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
               <div>
-                <p className="text-primary text-xs font-semibold tracking-normal uppercase">
-                  Napier Team OS
-                </p>
-                <h1 className="font-display text-gradient mt-2.5 text-[2.4rem] leading-[1.06] font-semibold tracking-[-0.02em] sm:text-[2.75rem] lg:text-[3.25rem]">
-                  One company.
-                  <br />
-                  One living system.
-                </h1>
-                <p className="text-muted-foreground mt-4 max-w-xl text-[15px] leading-relaxed">
-                  Everyone connects their own work — repositories, services, decisions. Napier folds
-                  it into one system map that understands the whole company, then adapts to the lens
-                  of every role. This is the operating system for your team.
-                </p>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  {user ? (
-                    workspaces[0] ? (
-                      <Link
-                        to="/team/$workspaceId"
-                        params={{ workspaceId: workspaces[0].id }}
-                        search={{ workspaceId: undefined }}
-                        className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-6 py-2.5 text-sm font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_28px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5"
-                      >
-                        <Layers3 className="size-4" /> Open your workspace
-                      </Link>
-                    ) : null
-                  ) : (
-                    <>
-                      <button
-                        onClick={connectGitHub}
-                        className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-6 py-2.5 text-sm font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_28px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5"
-                      >
-                        <GitBranch className="size-4" /> Connect GitHub
-                      </button>
-                      <button
-                        onClick={connectGoogle}
-                        className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-white/40 hover:bg-white/5"
-                      >
-                        <Mail className="size-4" /> Continue with Gmail
-                      </button>
-                    </>
-                  )}
-                </div>
-                <div className="text-muted-foreground mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px]">
-                  <span>Unlimited teammates</span>
-                  <span aria-hidden="true" className="text-[#2a3242]">
-                    ·
-                  </span>
-                  <span>One shared graph</span>
-                  <span aria-hidden="true" className="text-[#2a3242]">
-                    ·
-                  </span>
-                  <span>Role-aware by design</span>
-                </div>
+                {user ? (
+                  <>
+                    <p className="text-primary text-xs font-semibold tracking-normal uppercase">
+                      Napier Team OS
+                    </p>
+                    <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+                      Team workspace
+                    </h1>
+                    <p className="text-muted-foreground mt-2 max-w-xl text-[15px] leading-relaxed">
+                      {workspaces.length
+                        ? "Choose a workspace to open."
+                        : "Create your first workspace — one place, that is all it takes."}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-primary text-xs font-semibold tracking-normal uppercase">
+                      Napier Team OS
+                    </p>
+                    <h1 className="font-display text-gradient mt-2.5 text-[2.4rem] leading-[1.06] font-semibold tracking-[-0.02em] sm:text-[2.75rem] lg:text-[3.25rem]">
+                      One company.
+                      <br />
+                      One living system.
+                    </h1>
+                    <p className="text-muted-foreground mt-4 max-w-xl text-[15px] leading-relaxed">
+                      Everyone connects their own work — repositories, services, decisions. Napier
+                      folds it into one system map that understands the whole company, then adapts
+                      to the lens of every role. This is the operating system for your team.
+                    </p>
+                    <div className="mt-6 flex flex-wrap gap-3">
+                      {user ? (
+                        workspaces[0] ? (
+                          <Link
+                            to="/team/$workspaceId"
+                            params={{ workspaceId: workspaces[0].id }}
+                            search={{ workspaceId: undefined }}
+                            className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-6 py-2.5 text-sm font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_28px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5"
+                          >
+                            <Layers3 className="size-4" /> Open your workspace
+                          </Link>
+                        ) : null
+                      ) : (
+                        <>
+                          <button
+                            onClick={connectGitHub}
+                            className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-6 py-2.5 text-sm font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_28px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5"
+                          >
+                            <GitBranch className="size-4" /> Connect GitHub
+                          </button>
+                          <button
+                            onClick={connectGoogle}
+                            className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-white/40 hover:bg-white/5"
+                          >
+                            <Mail className="size-4" /> Continue with Gmail
+                          </button>
+                        </>
+                      )}
+                    </div>
+                    <div className="text-muted-foreground mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px]">
+                      <span>Unlimited teammates</span>
+                      <span aria-hidden="true" className="text-[#2a3242]">
+                        ·
+                      </span>
+                      <span>One shared graph</span>
+                      <span aria-hidden="true" className="text-[#2a3242]">
+                        ·
+                      </span>
+                      <span>Role-aware by design</span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </section>
@@ -628,72 +647,87 @@ function TeamWorkspacePage() {
               </section>
             )}
             <div
-              className={`grid gap-5 ${managementRoute ? "" : "lg:grid-cols-[280px_minmax(0,1fr)]"}`}
+              className={`grid gap-5 ${managementRoute || !active ? "" : "lg:grid-cols-[280px_minmax(0,1fr)]"}`}
             >
               <aside className={managementRoute ? "hidden" : "space-y-4"}>
-                <form
-                  onSubmit={(event) => void createWorkspace(event)}
-                  className="rounded-2xl border border-border bg-card p-4"
-                >
-                  <h2 className="text-sm font-semibold">Create a workspace</h2>
-                  <label
-                    htmlFor="team-workspace-name"
-                    className="mt-3 block text-xs text-muted-foreground"
+                {!workspaces.length || showCreate ? (
+                  <form
+                    onSubmit={(event) => void createWorkspace(event)}
+                    className="border-t border-border/60 pt-4"
                   >
-                    Workspace name
-                  </label>
-                  <input
-                    id="team-workspace-name"
-                    value={workspaceName}
-                    onChange={(event) => setWorkspaceName(event.target.value)}
-                    maxLength={80}
-                    placeholder="e.g. Product Engineering"
-                    className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-                  />
+                    <h2 className="text-sm font-semibold">Create a workspace</h2>
+                    <label
+                      htmlFor="team-workspace-name"
+                      className="mt-3 block text-xs text-muted-foreground"
+                    >
+                      Workspace name
+                    </label>
+                    <input
+                      id="team-workspace-name"
+                      value={workspaceName}
+                      onChange={(event) => setWorkspaceName(event.target.value)}
+                      maxLength={80}
+                      placeholder="e.g. Product Engineering"
+                      className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+                    />
+                    <button
+                      disabled={!workspaceName.trim()}
+                      className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                    >
+                      <Plus className="size-4" /> Create workspace
+                    </button>
+                  </form>
+                ) : (
                   <button
-                    disabled={!workspaceName.trim()}
-                    className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                    type="button"
+                    onClick={() => setShowCreate(true)}
+                    className="text-primary inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-semibold hover:underline"
                   >
-                    <Plus className="size-4" /> Create workspace
+                    <Plus className="size-3.5" /> Create a workspace
                   </button>
-                </form>
-                <div className="rounded-2xl border border-border bg-card p-3">
-                  <h2 className="px-2 py-1 text-sm font-semibold">Your workspaces</h2>
-                  {workspaces.length ? (
-                    workspaces.map((workspace) => (
-                      <div key={workspace.id} className="mt-1 rounded-lg border border-border">
-                        <Link
-                          to="/team/$workspaceId"
-                          params={{ workspaceId: workspace.id }}
-                          search={{ workspaceId: undefined }}
-                          className="flex items-center justify-between gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-background"
+                )}
+                {workspaces.length > 0 && (
+                  <div className="border-t border-border/60 pt-4">
+                    <h2 className="py-1 text-sm font-semibold">Your workspaces</h2>
+                    {workspaces.length ? (
+                      workspaces.map((workspace) => (
+                        <div
+                          key={workspace.id}
+                          className="mt-1 border-t border-border/60 first:border-0"
                         >
-                          <span className="truncate">{workspace.name}</span>
-                          <span className="text-[10px] tracking-wide text-muted-foreground">
-                            {TEAM_ROLE_LABELS[workspace.role]}
-                          </span>
-                        </Link>
-                        <Link
-                          to="/team"
-                          search={{ workspaceId: workspace.id }}
-                          className="block border-t border-border px-3 py-2 text-[11px] text-muted-foreground hover:text-primary"
-                        >
-                          Manage repositories and members
-                        </Link>
-                      </div>
-                    ))
-                  ) : (
-                    <p className="px-2 py-3 text-xs leading-relaxed text-muted-foreground">
-                      No workspace yet. Create one or accept a teammate invite.
-                    </p>
-                  )}
-                </div>
+                          <Link
+                            to="/team/$workspaceId"
+                            params={{ workspaceId: workspace.id }}
+                            search={{ workspaceId: undefined }}
+                            className="flex items-center justify-between gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-background"
+                          >
+                            <span className="truncate">{workspace.name}</span>
+                            <span className="text-[10px] tracking-wide text-muted-foreground">
+                              {TEAM_ROLE_LABELS[workspace.role]}
+                            </span>
+                          </Link>
+                          <Link
+                            to="/team"
+                            search={{ workspaceId: workspace.id }}
+                            className="block border-t border-border px-3 py-2 text-[11px] text-muted-foreground hover:text-primary"
+                          >
+                            Manage repositories and members
+                          </Link>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="px-2 py-3 text-xs leading-relaxed text-muted-foreground">
+                        No workspace yet. Create one or accept a teammate invite.
+                      </p>
+                    )}
+                  </div>
+                )}
               </aside>
 
               <div className="min-w-0 space-y-5">
                 {active ? (
                   <>
-                    <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+                    <section className="border-t border-border/60 pt-6">
                       <div className="flex flex-wrap items-start justify-between gap-4">
                         <div>
                           <p className="text-xs text-muted-foreground">Workspace</p>
@@ -884,7 +918,7 @@ function TeamWorkspacePage() {
                       </div>
                     </section>
 
-                    <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+                    <section className="border-t border-border/60 pt-6">
                       <div className="flex flex-wrap items-end justify-between gap-3">
                         <div>
                           <h2 className="text-base font-semibold">Repositories</h2>
@@ -1054,32 +1088,22 @@ function TeamWorkspacePage() {
                       )}
                     </section>
                   </>
-                ) : (
-                  <section className="grid min-h-64 place-items-center rounded-2xl border border-dashed border-border bg-card/30 p-8 text-center">
-                    <div>
-                      <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
-                        <GitBranch className="size-5" />
-                      </div>
-                      <h2 className="mt-4 text-base font-semibold">
-                        {managementRoute ? "Workspace not selected" : "Start with a workspace"}
-                      </h2>
-                      <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-                        {managementRoute
-                          ? "Choose a workspace that is available to your GitHub account, or return to the workspace list."
-                          : "Create a workspace or accept an invitation. Once ready, open its company dashboard to explore shared repositories and tools."}
-                      </p>
-                      {managementRoute && (
-                        <Link
-                          to="/team"
-                          search={{ workspaceId: undefined }}
-                          className="mt-4 inline-flex rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"
-                        >
-                          All workspaces
-                        </Link>
-                      )}
-                    </div>
+                ) : managementRoute ? (
+                  <section className="border-t border-border/60 pt-6">
+                    <h2 className="text-base font-semibold">Workspace not selected</h2>
+                    <p className="text-muted-foreground mt-2 max-w-sm text-sm leading-relaxed">
+                      Choose a workspace that is available to your GitHub account, or return to the
+                      workspace list.
+                    </p>
+                    <Link
+                      to="/team"
+                      search={{ workspaceId: undefined }}
+                      className="bg-primary text-primary-foreground mt-4 inline-flex rounded-lg px-3 py-2 text-xs font-semibold"
+                    >
+                      All workspaces
+                    </Link>
                   </section>
-                )}
+                ) : null}
               </div>
             </div>
           </>
