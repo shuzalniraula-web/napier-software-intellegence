@@ -9,11 +9,11 @@ import { SPRING_TACTILE } from "@/lib/motion";
  * Membership — three boxes, nothing else.
  *
  * Apple/Claude-simple: plan name, one line, one huge price, one pill
- * button, five short lines of what you get. Pro is highlighted
+ * button, five short lines of what you get. Max is highlighted
  * ("Most popular"); Team is the solid heavy card.
  *
  *   Free  $0                 1 repository, the full engine
- *   Pro   $8.80–$19.99/mo    pay for outcome — never above $20, in writing
+ *   Max   $8.80–$19.99/mo    pay for outcome — never above $20, in writing
  *   Team  $250/mo flat       the whole company, every member included
  *
  * Checkout in this preview is simulated; terms live in /terms.
@@ -28,7 +28,7 @@ const FREE_ITEMS = [
   "Outcome basics vs your CI",
 ];
 
-const PRO_ITEMS = [
+const MAX_ITEMS = [
   "Everything in Free",
   "Up to 10 repositories, one system",
   "6 months of legacy history",
@@ -38,7 +38,7 @@ const PRO_ITEMS = [
 ];
 
 const TEAM_ITEMS = [
-  "Everything in Pro",
+  "Everything in Max",
   "Unlimited members — one flat price",
   "1 year of legacy understanding",
   "Every feature, unlocked",
@@ -108,7 +108,7 @@ export const Route = createFileRoute("/membership")({
               Plans that grow with you.
             </h1>
             <p className="text-muted-foreground mx-auto mt-4 max-w-xl text-lg leading-relaxed">
-              Pay for outcome. Pro never costs more than $20 a month.
+              Pay for outcome. Max never costs more than $20 a month.
             </p>
           </motion.header>
 
@@ -149,7 +149,7 @@ export const Route = createFileRoute("/membership")({
               </div>
             </motion.section>
 
-            {/* Pro — most popular */}
+            {/* Max — most popular */}
             <motion.section
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
@@ -160,9 +160,9 @@ export const Route = createFileRoute("/membership")({
               <span className="bg-primary text-primary-foreground absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-[11px] font-semibold whitespace-nowrap">
                 Most popular
               </span>
-              <h2 className="text-2xl font-semibold tracking-tight">Pro</h2>
+              <h2 className="text-2xl font-semibold tracking-tight">Max</h2>
               <p className="text-muted-foreground mt-1 text-sm">
-                Pay for outcome. Never above $20.
+                Pay for outcome. It will never exceed $20.
               </p>
               <p className="mt-8 flex items-end gap-2">
                 <span className="text-6xl leading-none font-semibold tracking-tight">$8.80</span>
@@ -171,8 +171,8 @@ export const Route = createFileRoute("/membership")({
                   <br />/ month
                 </span>
               </p>
-              <p className="text-muted-foreground mt-1 text-xs">
-                Scales to $19.99 with outcomes — never more than $20, in writing.
+              <p className="text-foreground/80 mt-2 text-xs font-medium">
+                Guaranteed: never more than $20/month — worst case $20, in writing.
               </p>
               <motion.button
                 type="button"
@@ -184,13 +184,13 @@ export const Route = createFileRoute("/membership")({
               >
                 {payment.status === "processing" && payment.tier === "outcome"
                   ? "Processing…"
-                  : "Get Pro plan"}
+                  : "Get Max plan"}
               </motion.button>
               <p className="text-muted-foreground mt-3 text-center text-xs">
                 No commitment · Cancel anytime
               </p>
               <div className="border-border mt-8 border-t pt-6">
-                <CheckList items={PRO_ITEMS} />
+                <CheckList items={MAX_ITEMS} />
               </div>
             </motion.section>
 
@@ -200,18 +200,20 @@ export const Route = createFileRoute("/membership")({
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...SPRING_TACTILE, delay: 0.19 }}
               whileHover={{ y: -4 }}
-              className="bg-foreground text-background flex flex-col rounded-[28px] p-8"
+              className="border-border bg-card/70 flex flex-col rounded-[28px] border p-8 transition-colors hover:border-primary/30"
             >
               <h2 className="text-2xl font-semibold tracking-tight">Team</h2>
-              <p className="mt-1 text-sm opacity-60">For the whole company, at full speed.</p>
+              <p className="text-muted-foreground mt-1 text-sm">
+                For the whole company, at full speed.
+              </p>
               <p className="mt-8 flex items-end gap-2">
                 <span className="text-6xl leading-none font-semibold tracking-tight">$250</span>
-                <span className="pb-1 text-xs leading-tight font-normal opacity-60">
+                <span className="text-muted-foreground pb-1 text-xs leading-tight font-normal">
                   USD
                   <br />/ month
                 </span>
               </p>
-              <p className="mt-1 text-xs opacity-60">
+              <p className="text-muted-foreground mt-1 text-xs">
                 Flat for everyone — not per person, not per seat.
               </p>
               <motion.button
@@ -220,15 +222,17 @@ export const Route = createFileRoute("/membership")({
                 onClick={() => beginPayment("ultra", 250)}
                 whileTap={{ scale: 0.97 }}
                 transition={SPRING_TACTILE}
-                className="bg-background text-foreground mt-6 w-full rounded-full py-3.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-60"
+                className="bg-primary text-primary-foreground mt-6 w-full rounded-full py-3.5 text-sm font-semibold transition-opacity hover:opacity-95 disabled:opacity-60"
               >
                 {payment.status === "processing" && payment.tier === "ultra"
                   ? "Processing…"
                   : "Get Team plan"}
               </motion.button>
-              <p className="mt-3 text-center text-xs opacity-60">No commitment · Cancel anytime</p>
-              <div className="mt-8 border-t border-current/15 pt-6">
-                <CheckList items={TEAM_ITEMS} dark />
+              <p className="text-muted-foreground mt-3 text-center text-xs">
+                No commitment · Cancel anytime
+              </p>
+              <div className="border-border mt-8 border-t pt-6">
+                <CheckList items={TEAM_ITEMS} />
               </div>
             </motion.section>
           </div>

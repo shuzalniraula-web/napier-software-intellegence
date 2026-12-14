@@ -22,7 +22,7 @@ type TierKey = "outcome" | "max" | "ultra";
 
 const TIER_DATA: Record<TierKey, { name: string; icon: React.ReactNode; color: string }> = {
   outcome: {
-    name: "Pro · Pay for Outcome",
+    name: "Max · Pay for Outcome",
     icon: <Target className="size-5" />,
     color: "border-primary/40 bg-primary/10 text-primary",
   },
