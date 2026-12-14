@@ -188,7 +188,6 @@ function DepRow({ edge, repo }: { edge: DependencyEdge; repo: string }) {
 
 export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
   const [issues, setIssues] = useState<WorkspaceIssue[]>([]);
-  const [topics, setTopics] = useState<string[]>([]);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [source, setSource] = useState("");
@@ -240,7 +239,8 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
   const [repoToUnitId, setRepoToUnitId] = useState<Record<string, string>>({});
   const [unitParents, setUnitParents] = useState<Record<string, string | null>>({});
   const [boundaryContracts, setBoundaryContracts] = useState<BoundaryContract[]>([]);
-  const [segment, setSegment] = useState<"open-issues" | "preflight" | "all-open">("open-issues");
+  const [segment, setSegment] = useState<"open-issues" | "preflight" | "ripple">("open-issues");
+  const [rippleId, setRippleId] = useState<string | null>(null);
   const [collisions, setCollisions] = useState<
     Array<{
       id: string;
@@ -317,10 +317,6 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
     setSelected(null);
     setDetail(null);
     void load(true);
-    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/brief`)
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: { topics?: string[] } | null) => setTopics(data?.topics ?? []))
-      .catch(() => setTopics([]));
     setPodFilter("all");
     fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`)
       .then((response) => (response.ok ? response.json() : null))
@@ -357,40 +353,6 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
 
   // Pod filter: the org unit that owns the issue's repository (derived in
   // /org). "all" shows every pod's contained work; a pod shows only its own.
-  const visible = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return issues
-      .filter((issue) => {
-        // One panel: open issues and open merges together, always.
-        // (No toggle — one click on the tab is the whole interaction.)
-        if (issue.state.toLowerCase() !== "open") return false;
-        if (podFilter !== "all") {
-          // Visible when the repo's unit is the selected unit or below it
-          // (walk the parent chain: pod -> domain -> org).
-          let current: string | null | undefined =
-            repoToUnitId[issue.repository_full_name] ?? "org";
-          let found = false;
-          const seen = new Set<string>();
-          while (current && !seen.has(current)) {
-            if (current === podFilter) {
-              found = true;
-              break;
-            }
-            seen.add(current);
-            current = unitParents[current];
-          }
-          if (!found) return false;
-        }
-        return (
-          !query ||
-          `${issue.repository_full_name} ${issue.issue_number} ${issue.title} ${issue.body} ${issue.author_login}`
-            .toLowerCase()
-            .includes(query)
-        );
-      })
-      .sort((a, b) => issuePriority(b, topics) - issuePriority(a, topics));
-  }, [issues, podFilter, repoToUnitId, unitParents, search, topics]);
-
   async function openIssue(issue: WorkspaceIssue) {
     setSelected({
       repo: issue.repository_full_name,
@@ -883,7 +845,8 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
           <p className="text-muted-foreground mt-1 text-[11px]">
             {collisions.length} cross-team collision{collisions.length === 1 ? "" : "s"} ·{" "}
             {preflight.length} in pre-flight ·{" "}
-            {issues.filter((i) => i.state.toLowerCase() === "open").length} open
+            {new Set(preflight.flatMap((pf) => pf.contracts.map((c) => c.id))).size} boundary
+            contracts in ripple
           </p>
         </div>
         <button
@@ -906,9 +869,9 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
               { id: "open-issues", label: "Open issues", count: collisions.length },
               { id: "preflight", label: "Pre-flight", count: preflight.length },
               {
-                id: "all-open",
-                label: "All open",
-                count: issues.filter((i) => i.state.toLowerCase() === "open").length,
+                id: "ripple",
+                label: "Ripple",
+                count: new Set(preflight.flatMap((pf) => pf.contracts.map((c) => c.id))).size,
               },
             ] as const
           ).map((t) => (
@@ -1073,187 +1036,115 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
         </div>
       )}
 
-      {segment === "all-open" && (
-        <>
-          <div className="space-y-2 border-b border-border p-4 sm:px-5">
-            <div className="flex flex-wrap gap-2">
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search issues"
-                aria-label="Search issues"
-                className="border-border bg-background min-w-[180px] flex-1 rounded-lg border px-3 py-2 text-sm outline-none focus:border-primary"
-              />
-            </div>
-            {podOptions.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPodFilter("all")}
-                  aria-pressed={podFilter === "all"}
-                  className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
-                    podFilter === "all"
-                      ? "border-primary/40 bg-primary/10 text-primary"
-                      : "border-border text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  All pods · {issues.filter((i) => i.state.toLowerCase() === "open").length} open
-                </button>
-                {podOptions.map((unit) => (
-                  <button
-                    key={unit.id}
-                    type="button"
-                    onClick={() => setPodFilter(podFilter === unit.id ? "all" : unit.id)}
-                    aria-pressed={podFilter === unit.id}
-                    className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
-                      podFilter === unit.id
-                        ? "border-primary/40 bg-primary/10 text-primary"
-                        : "border-border text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {unit.name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </>
-      )}
-
-      {error && (
-        <p
-          role="alert"
-          className="border-b border-destructive/20 bg-destructive/5 px-5 py-3 text-sm text-destructive"
-        >
-          {error}
-        </p>
-      )}
-
-      {segment !== "all-open" ? null : loading ? (
-        <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-          <LoaderCircle className="size-4 animate-spin" /> Loading issues…
-        </div>
-      ) : visible.length ? (
-        <>
-          <p className="text-muted-foreground border-b border-border px-4 py-2.5 font-mono text-[10px] font-medium tracking-[0.18em] uppercase sm:px-5">
-            Contained work
+      {segment === "ripple" && (
+        <div className="space-y-3 border-b border-border p-4 sm:px-5">
+          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Pre-merge ripple check
           </p>
-          <div className="divide-y divide-border/70">
-            {visible.map((issue) => {
-              const href = safeGithubUrl(issue);
-              const labels = labelNames(issue.labels);
-              const podName = unitNames[repoToUnitId[issue.repository_full_name] ?? ""];
-              const context = [
-                labels.length ? `Labelled ${labels.slice(0, 3).join(", ")}` : null,
-                `Opened by @${issue.author_login || "unknown"}`,
-                podName ? `@${podName}` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ");
+          {(() => {
+            const touchedIds = new Set(preflight.flatMap((pf) => pf.contracts.map((c) => c.id)));
+            const watched = boundaryContracts.filter(
+              (c) => c.visibility === "public" && touchedIds.has(c.id),
+            );
+            if (!watched.length)
               return (
-                <article
-                  key={`${issue.repository_full_name}:${issue.issue_id}`}
-                  className="px-4 py-3.5 transition-colors hover:bg-background/40 sm:px-5"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-[10px] text-muted-foreground">
-                        {issue.repository_full_name} · {issue.is_pull_request ? "Merge" : "Issue"} #
-                        {issue.issue_number}
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  No open change touches a boundary contract right now. When one does, its full
+                  ripple — every affected pod, domain, and capability — shows here before merge.
+                </p>
+              );
+            const selectedContract = watched.find((c) => c.id === rippleId) ?? watched[0]!;
+            const pfForContract = preflight.filter((pf) =>
+              pf.contracts.some((c) => c.id === selectedContract.id),
+            );
+            const byUnit = new Map<string, { files: number; repos: Set<string> }>();
+            for (const consumer of selectedContract.externalConsumers) {
+              const row = byUnit.get(consumer.unitId) ?? { files: 0, repos: new Set<string>() };
+              row.files += 1;
+              row.repos.add(consumer.repository);
+              byUnit.set(consumer.unitId, row);
+            }
+            return (
+              <>
+                <div className="flex flex-wrap gap-1.5">
+                  {watched.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setRippleId(c.id)}
+                      aria-pressed={selectedContract.id === c.id}
+                      className={`rounded-full border px-3 py-1.5 font-mono text-[11px] transition-colors ${
+                        selectedContract.id === c.id
+                          ? "border-primary/50 bg-primary/15 text-primary"
+                          : "border-border text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
+                </div>
+                <div className="py-1">
+                  <p className="text-[13px] leading-relaxed">
+                    <span className="font-mono font-medium">{selectedContract.name}</span>{" "}
+                    <span className="text-muted-foreground">
+                      · owned by{" "}
+                      {unitNames[selectedContract.ownerUnitId] ?? selectedContract.ownerUnitId} (
+                      {selectedContract.owner})
+                    </span>
+                  </p>
+                  {byUnit.size > 0 ? (
+                    <ul className="mt-2 space-y-1">
+                      {[...byUnit.entries()].map(([unitId, row]) => (
+                        <li key={unitId} className="text-[11px] leading-relaxed">
+                          <span className="text-primary">→ @{unitNames[unitId] ?? unitId}</span>{" "}
+                          <span className="text-muted-foreground">
+                            {row.files} consuming file{row.files === 1 ? "" : "s"} in{" "}
+                            {[...row.repos].join(", ")}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-muted-foreground mt-1 text-[11px]">
+                      No consumers outside its owning repository in stored analysis.
+                    </p>
+                  )}
+                  {pfForContract.map((pf) => (
+                    <div key={`${pf.pr.repository}#${pf.pr.number}`} className="mt-2">
+                      <p className="text-[11px] leading-relaxed">
+                        <span className="text-muted-foreground">Active edit: </span>
+                        {pf.pr.url ? (
+                          <a
+                            href={pf.pr.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-primary font-mono hover:underline"
+                          >
+                            {pf.pr.repository}#{pf.pr.number}
+                          </a>
+                        ) : (
+                          <span className="font-mono">
+                            {pf.pr.repository}#{pf.pr.number}
+                          </span>
+                        )}{" "}
+                        <span className="text-muted-foreground">
+                          · @{unitNames[pf.pr.unitId] ?? pf.pr.unitId}
+                        </span>
                       </p>
-                      <h3 className="mt-1 text-sm font-medium leading-snug">
-                        <button
-                          type="button"
-                          onClick={() => void openIssue(issue)}
-                          className="text-left hover:text-primary hover:underline"
-                        >
-                          {issue.title}
-                        </button>
-                      </h3>
-                      <p className="text-muted-foreground mt-1 text-[11px]">{context}</p>
-                      {(() => {
-                        const hit = issue.touchedPaths
-                          .map((path) =>
-                            signalContractImpact(boundaryContracts, {
-                              repositoryFullName: issue.repository_full_name,
-                              path,
-                            }),
-                          )
-                          .find((list) => list.length > 0)?.[0];
-                        if (!hit) return null;
-                        const outside = [
-                          ...new Set(
-                            hit.externalConsumers.map((x) => unitNames[x.unitId] ?? x.unitId),
-                          ),
-                        ];
-                        return (
-                          <p className="text-primary mt-1 text-[10px] leading-relaxed">
-                            Public contract {hit.name} · consumed by {outside.join(", ")}
-                          </p>
-                        );
-                      })()}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${
-                          issue.state === "open"
-                            ? "bg-emerald-500/10 text-emerald-400"
-                            : "bg-muted text-muted-foreground"
-                        }`}
-                      >
-                        {issue.state}
-                      </span>
-                      {href && (
-                        <a
-                          href={href}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-muted-foreground hover:text-primary"
-                          aria-label="Open on GitHub"
-                        >
-                          <ExternalLink className="size-3.5" />
-                        </a>
+                      {pf.invariants.length > 0 && (
+                        <p className="text-amber-300/90 mt-0.5 text-[11px] leading-relaxed">
+                          History: {pf.invariants[0]!.title} — broke{" "}
+                          {pf.invariants[0]!.breakRatePercent}% of checked changes.
+                        </p>
                       )}
                     </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </>
-      ) : (
-        <div className="grid min-h-52 place-items-center px-6 text-center">
-          <div>
-            <p className="text-sm font-medium">
-              {source === "no-linked-repositories"
-                ? "No repository is connected to this workspace yet"
-                : "No matching issues"}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {hint ||
-                (source === "github-live"
-                  ? "Every issue in the connected repositories is shown above."
-                  : "Connect a repository and sync it to bring in real GitHub work.")}
-            </p>
-          </div>
+                  ))}
+                </div>
+              </>
+            );
+          })()}
         </div>
       )}
-
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-[11px] text-muted-foreground sm:px-5">
-        <span>
-          {visible.length} from saved GitHub snapshots
-          {podFilter !== "all" && ` · ${unitNames[podFilter] ?? podFilter}`}
-        </span>
-        {hasMore && (
-          <button
-            onClick={() => void load(false)}
-            disabled={loadingMore}
-            className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-1.5 hover:bg-background disabled:opacity-50"
-          >
-            {loadingMore && <LoaderCircle className="size-3 animate-spin" />}Load more
-          </button>
-        )}
-      </footer>
     </section>
   );
 }
