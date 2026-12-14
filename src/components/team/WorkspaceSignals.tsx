@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { signalContractImpact, type BoundaryContract } from "@/lib/org-boundary";
+import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 
 type Signal = {
   id: string;
@@ -186,8 +187,9 @@ export function WorkspaceSignals({
       const response = await fetch(
         `/api/team/workspaces/${encodeURIComponent(workspaceId)}/signals`,
       );
-      const data = (await response.json()) as Feed & { error?: string };
-      if (!response.ok) throw new Error(data.error ?? "Could not load signals.");
+      const raw = await readJsonSafe(response);
+      const data = (raw ?? {}) as Feed & { error?: string };
+      if (!response.ok) throw new Error(apiErrorMessage(raw, response.status));
       setFeed(data);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load signals.");
@@ -260,11 +262,12 @@ export function WorkspaceSignals({
       const response = await fetch(
         `/api/team/workspaces/${encodeURIComponent(workspaceId)}/memory-search?q=${encodeURIComponent(search.trim())}`,
       );
-      const data = (await response.json()) as {
+      const raw = await readJsonSafe(response);
+      const data = (raw ?? {}) as {
         results?: MemoryResult[];
         error?: string;
       };
-      if (!response.ok) throw new Error(data.error ?? "Could not search company memory.");
+      if (!response.ok) throw new Error(apiErrorMessage(raw, response.status));
       setMemory(data.results ?? []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not search company memory.");
@@ -288,8 +291,9 @@ export function WorkspaceSignals({
           body: JSON.stringify({ question: search.trim() }),
         },
       );
-      const data = (await response.json()) as AnswerResponse & { error?: string };
-      if (!response.ok) throw new Error(data.error ?? "Could not answer that question.");
+      const raw = await readJsonSafe(response);
+      const data = (raw ?? {}) as AnswerResponse & { error?: string };
+      if (!response.ok) throw new Error(apiErrorMessage(raw, response.status));
       setAnswer(data);
       setMemory(null);
     } catch (cause) {
@@ -328,9 +332,18 @@ export function WorkspaceSignals({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ signalId }),
       });
-      const data = await response.json();
-      if (!response.ok || !data.ok)
-        throw new Error(data.error ?? "Could not diagnose this signal.");
+      const raw = await readJsonSafe(response);
+      const data = (raw ?? {}) as {
+        ok?: boolean;
+        error?: string;
+        title?: string;
+        confidence?: string;
+        explanation?: string;
+        evidence?: Array<{ source: string; detail: string }>;
+        dependencies?: string[];
+        recommendedNextSteps?: string[];
+      };
+      if (!response.ok || !data.ok) throw new Error(apiErrorMessage(raw, response.status));
       setDiagnosis({ id: signalId, payload: data });
     } catch (cause) {
       setDiagnosisError(cause instanceof Error ? cause.message : "Diagnosis failed.");

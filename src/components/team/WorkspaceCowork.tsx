@@ -28,6 +28,7 @@ import {
 import type { TeamPerspective } from "@/lib/team-perspectives";
 import { ArtifactStage } from "@/components/graph/ArtifactStage";
 import { buildAgentWorkArtifact, plainEnglish, type AgentWorkArtifact } from "@/lib/agent-work";
+import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 
 type WorkspaceRepo = {
   repository_full_name: string;
@@ -54,8 +55,12 @@ type RunSummary = {
 type SavedRun = RunSummary & { report: string | null; evidence: unknown };
 
 async function readResponse<T>(response: Response): Promise<T> {
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "The request could not be completed.");
+  const data = await readJsonSafe(response);
+  if (!response.ok) throw new Error(apiErrorMessage(data, response.status));
+  if (data === null)
+    throw new Error(
+      `The server returned an unexpected response (HTTP ${response.status}). Try again.`,
+    );
   return data as T;
 }
 

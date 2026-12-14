@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ExternalLink, LoaderCircle } from "lucide-react";
 import { issuePriority } from "@/lib/issue-priority";
+import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 
 type WorkspaceIssue = {
   repository_full_name: string;
@@ -119,8 +120,12 @@ function writeFixPlan(plan: FixPlan) {
 }
 
 async function readResponse<T>(response: Response): Promise<T> {
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "Could not load issues.");
+  const data = await readJsonSafe(response);
+  if (!response.ok) throw new Error(apiErrorMessage(data, response.status));
+  if (data === null)
+    throw new Error(
+      `The server returned an unexpected response (HTTP ${response.status}). Try Refresh.`,
+    );
   return data as T;
 }
 
