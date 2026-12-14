@@ -667,6 +667,18 @@ async fn classify_handler(Json(req): Json<ClassifyRequest>) -> Json<serde_json::
     ))
 }
 
+/// Cross-team collisions + pre-flight (team workspace verdict layer).
+/// Sandbox-key protected like gates/agent: only the main worker calls it,
+/// with evidence it already loaded (PR files, contracts, lessons).
+async fn collisions_handler(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    Json(req): Json<napier_core::collisions::CollisionsRequest>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    require_sandbox(&state.cfg, &headers)?;
+    Ok(Json(napier_issues_worker::collisions_value(req)))
+}
+
 async fn gates_handler(
     State(state): State<ServerState>,
     headers: HeaderMap,
@@ -760,6 +772,7 @@ pub fn router(cfg: GatesConfig) -> Router {
         .route("/health", get(health_handler))
         .route("/classify", post(classify_handler))
         .route("/depth", post(depth_handler))
+        .route("/collisions", post(collisions_handler))
         .route("/closed", post(closed_handler))
         .route("/go/depth", post(go_depth_handler))
         .route("/go/closed", post(go_closed_handler))

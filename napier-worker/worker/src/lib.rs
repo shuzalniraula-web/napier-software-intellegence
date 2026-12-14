@@ -167,6 +167,13 @@ pub fn closed_value(
         .unwrap_or_else(|e| serde_json::json!({ "error": format!("serialization failed: {e}") }))
 }
 
+/// [`napier_core::collisions::compute_collisions`] serialized for the wire.
+pub fn collisions_value(req: napier_core::collisions::CollisionsRequest) -> serde_json::Value {
+    let response = napier_core::collisions::compute_collisions(&req);
+    serde_json::to_value(&response)
+        .unwrap_or_else(|e| serde_json::json!({ "error": format!("serialization failed: {e}") }))
+}
+
 /// [`classify`] serialized for the wire.
 pub fn classify_value(req: ClassifyRequest, generated_at: &str) -> serde_json::Value {
     let response = classify(req, generated_at);
@@ -263,6 +270,29 @@ mod wasm_fetch {
                 };
                 let generated_at = worker::Date::now().to_string();
                 let value = super::closed_value(request, &generated_at);
+                json_response(&value)
+            }
+            (Method::Post, "/collisions") => {
+                let body = match req.json::<serde_json::Value>().await {
+                    Ok(value) => value,
+                    Err(e) => {
+                        return with_cors(Response::from_json(&serde_json::json!({
+                            "error": format!("request body is not valid JSON: {e}")
+                        }))?)
+                        .map(|r| r.with_status(400));
+                    }
+                };
+                let request: napier_core::collisions::CollisionsRequest =
+                    match serde_json::from_value(body) {
+                        Ok(request) => request,
+                        Err(e) => {
+                            return with_cors(Response::from_json(&serde_json::json!({
+                                "error": format!("invalid collisions request: {e}")
+                            }))?)
+                            .map(|r| r.with_status(400));
+                        }
+                    };
+                let value = super::collisions_value(request);
                 json_response(&value)
             }
             (Method::Options, _) => {

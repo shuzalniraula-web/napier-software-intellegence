@@ -29,6 +29,12 @@ import type { RepositorySnapshot } from "@/lib/repository-graph";
  * `notes` in the payload — never invented structure.
  */
 
+function sandboxConfig() {
+  const url = (process.env["NAPIER_SANDBOX_URL"] ?? "").replace(/\/$/, "");
+  const key = process.env["NAPIER_SANDBOX_KEY"] ?? "";
+  return url && key ? { url, key } : null;
+}
+
 const MAX_SNAPSHOT_REPOS = 6;
 const MAX_PR_REPOS = 6;
 const MAX_PR_FILE_FETCHES = 14;
@@ -390,8 +396,120 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
             unitId: org.repoToUnitId[p.repositoryFullName] ?? "org",
             touchedPaths: p.touchedPaths,
           }));
-          const collisions = findCollisions(prInputs, boundary);
-          const preflight = buildPreflight(prInputs, boundary, lessons, collisions);
+          // Rust verdict engine first (napier-core collisions); the pure TS
+          // grouping above stays only as a labelled fallback if Fly is
+          // unreachable — never a silent substitution.
+          let collisions = findCollisions(prInputs, boundary);
+          let preflight = buildPreflight(prInputs, boundary, lessons, collisions);
+          let verdictEngine: "rust" | "ts-fallback" = "ts-fallback";
+          const sandbox = sandboxConfig();
+          if (sandbox) {
+            try {
+              const res = await fetch(`${sandbox.url}/collisions`, {
+                method: "POST",
+                headers: {
+                  "content-type": "application/json",
+                  "x-napier-sandbox-key": sandbox.key,
+                },
+                body: JSON.stringify({
+                  prs: prInputs,
+                  contracts: boundary,
+                  lessons: lessons.slice(0, 500).map((l) => ({
+                    repository: l.repository,
+                    path: l.path,
+                    title: l.title,
+                    breakRatePercent: l.breakRatePercent,
+                    confidence: l.confidence,
+                    breaks: l.breaks,
+                    lift: l.lift,
+                  })),
+                }),
+                signal: AbortSignal.timeout(20_000),
+              });
+              if (res.ok) {
+                const data = (await res.json().catch(() => null)) as {
+                  collisions?: Array<{
+                    id: string;
+                    kind: string;
+                    contracts: Array<{ id: string; name: string; owner: string }>;
+                    prs: Array<{
+                      repository?: string;
+                      repositoryFullName?: string;
+                      number: string;
+                      title: string;
+                      url?: string;
+                      unitId: string;
+                    }>;
+                    affectedUnitIds: string[];
+                    verdict: string;
+                  }>;
+                  preflight?: Array<{
+                    pr: {
+                      repository?: string;
+                      repositoryFullName?: string;
+                      number: string;
+                      title: string;
+                      url?: string;
+                      unitId: string;
+                    };
+                    contracts: Array<{
+                      id: string;
+                      name: string;
+                      ownerUnitId: string;
+                      externalUnitIds: string[];
+                    }>;
+                    activeEdits: Array<{
+                      repository?: string;
+                      repositoryFullName?: string;
+                      number: string;
+                      title: string;
+                      url?: string;
+                      unitId: string;
+                    }>;
+                    invariants: Array<{
+                      title: string;
+                      breakRatePercent: number;
+                      confidence: number;
+                    }>;
+                  }>;
+                } | null;
+                if (data && Array.isArray(data.collisions) && Array.isArray(data.preflight)) {
+                  const toPr = (p: {
+                    repository?: string;
+                    repositoryFullName?: string;
+                    number: string;
+                    title: string;
+                    url?: string;
+                    unitId: string;
+                  }) => ({
+                    repositoryFullName: p.repositoryFullName ?? p.repository ?? "",
+                    number: p.number,
+                    title: p.title,
+                    url: p.url ?? "",
+                    unitId: p.unitId,
+                    touchedPaths: [] as string[],
+                  });
+                  collisions = data.collisions.map((g) => ({
+                    ...g,
+                    kind: g.kind as (typeof collisions)[number]["kind"],
+                    prs: g.prs.map(toPr),
+                  }));
+                  preflight = data.preflight.map((pf) => ({
+                    ...pf,
+                    pr: toPr(pf.pr),
+                    activeEdits: pf.activeEdits.map(toPr),
+                  }));
+                  verdictEngine = "rust";
+                }
+              }
+            } catch {
+              // Fall through to the labelled TS fallback below.
+            }
+          }
+          if (verdictEngine === "ts-fallback")
+            notes.push(
+              "Collision verdicts computed by the TypeScript fallback (Rust engine unreachable).",
+            );
 
           return json({
             units: org.units,
@@ -437,6 +555,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
               })),
             })),
             deepActivity,
+            verdictEngine,
             collisions: collisions.map((c) => ({
               id: c.id,
               kind: c.kind,

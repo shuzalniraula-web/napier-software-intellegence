@@ -8,6 +8,7 @@
 //! are snake_case (`blast_risk`, `signature_change`, …).
 
 pub mod closed;
+pub mod collisions;
 pub mod depth;
 pub mod graph;
 
