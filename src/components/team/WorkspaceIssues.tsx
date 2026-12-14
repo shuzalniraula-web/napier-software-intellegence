@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ExternalLink, LoaderCircle } from "lucide-react";
 import { issuePriority } from "@/lib/issue-priority";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
+import { signalContractImpact, type BoundaryContract } from "@/lib/org-boundary";
 
 type WorkspaceIssue = {
   repository_full_name: string;
@@ -185,14 +186,7 @@ function DepRow({ edge, repo }: { edge: DependencyEdge; repo: string }) {
   );
 }
 
-export function WorkspaceIssues({
-  workspaceId,
-  mode = "threads",
-}: {
-  workspaceId: string;
-  /** "merges" = pre-merge bundles + open merges; "threads" = root-cause threads + open issues. */
-  mode?: "merges" | "threads";
-}) {
+export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
   const [issues, setIssues] = useState<WorkspaceIssue[]>([]);
   const [topics, setTopics] = useState<string[]>([]);
   const [offset, setOffset] = useState(0);
@@ -245,6 +239,7 @@ export function WorkspaceIssues({
   const [podOptions, setPodOptions] = useState<Array<{ id: string; name: string }>>([]);
   const [repoToUnitId, setRepoToUnitId] = useState<Record<string, string>>({});
   const [unitParents, setUnitParents] = useState<Record<string, string | null>>({});
+  const [boundaryContracts, setBoundaryContracts] = useState<BoundaryContract[]>([]);
 
   useEffect(() => {
     setFixPlans(readFixPlans());
@@ -300,10 +295,12 @@ export function WorkspaceIssues({
             threads?: typeof threads;
             units?: Array<{ id: string; kind: string; name: string; parentId: string | null }>;
             repoToUnitId?: Record<string, string>;
+            boundaryContracts?: BoundaryContract[];
           } | null,
         ) => {
           setBundles(data?.bundles ?? []);
           setThreads(data?.threads ?? []);
+          setBoundaryContracts(data?.boundaryContracts ?? []);
           setRepoToUnitId(data?.repoToUnitId ?? {});
           setUnitNames(Object.fromEntries((data?.units ?? []).map((u) => [u.id, u.name])));
           setPodOptions((data?.units ?? []).filter((u) => u.kind === "pod" || u.kind === "domain"));
@@ -324,10 +321,8 @@ export function WorkspaceIssues({
     const query = search.trim().toLowerCase();
     return issues
       .filter((issue) => {
-        // Each place shows only its own kind: merges never see plain issues,
-        // threads never see merges. Bundles/threads above carry the rest.
-        if (mode === "merges" && !issue.is_pull_request) return false;
-        if (mode === "threads" && issue.is_pull_request) return false;
+        // One panel: open issues and open merges together, always.
+        // (No toggle — one click on the tab is the whole interaction.)
         if (issue.state.toLowerCase() !== "open") return false;
         if (podFilter !== "all") {
           // Visible when the repo's unit is the selected unit or below it
@@ -354,7 +349,7 @@ export function WorkspaceIssues({
         );
       })
       .sort((a, b) => issuePriority(b, topics) - issuePriority(a, topics));
-  }, [issues, mode, podFilter, repoToUnitId, unitParents, search, topics]);
+  }, [issues, podFilter, repoToUnitId, unitParents, search, topics]);
 
   async function openIssue(issue: WorkspaceIssue) {
     setSelected({
@@ -409,7 +404,7 @@ export function WorkspaceIssues({
             }}
             className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs hover:bg-background"
           >
-            <ArrowLeft className="size-3.5" /> {mode === "merges" ? "All merges" : "All threads"}
+            <ArrowLeft className="size-3.5" /> All issues
           </button>
           {detail && (
             <span
@@ -849,7 +844,7 @@ export function WorkspaceIssues({
     <section className="overflow-hidden rounded-2xl border border-border bg-card/60">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
         <h2 className="flex items-center gap-2 text-base font-semibold">
-          {mode === "merges" ? "Merges" : "Threads"}
+          Issues
           {source === "github-live" && (
             <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
               Live from GitHub
@@ -865,7 +860,7 @@ export function WorkspaceIssues({
         </button>
       </header>
 
-      {mode === "merges" && bundles.length > 0 && (
+      {bundles.length > 0 && (
         <div className="space-y-2 border-b border-border p-4 sm:px-5">
           <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
             Merge bundles
@@ -921,7 +916,7 @@ export function WorkspaceIssues({
         </div>
       )}
 
-      {mode === "threads" && threads.length > 0 && (
+      {threads.length > 0 && (
         <div className="space-y-2 border-b border-border p-4 sm:px-5">
           <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
             Root-cause threads
@@ -1082,16 +1077,36 @@ export function WorkspaceIssues({
                         {issue.issue_number}
                       </p>
                       <h3 className="mt-1 text-sm font-medium leading-snug">
-                        <Link
-                          to="/issues/$workspaceId/$number"
-                          params={{ workspaceId, number: issue.issue_number }}
-                          search={{ repo: issue.repository_full_name }}
+                        <button
+                          type="button"
+                          onClick={() => void openIssue(issue)}
                           className="text-left hover:text-primary hover:underline"
                         >
                           {issue.title}
-                        </Link>
+                        </button>
                       </h3>
                       <p className="text-muted-foreground mt-1 text-[11px]">{context}</p>
+                      {(() => {
+                        const hit = issue.touchedPaths
+                          .map((path) =>
+                            signalContractImpact(boundaryContracts, {
+                              repositoryFullName: issue.repository_full_name,
+                              path,
+                            }),
+                          )
+                          .find((list) => list.length > 0)?.[0];
+                        if (!hit) return null;
+                        const outside = [
+                          ...new Set(
+                            hit.externalConsumers.map((x) => unitNames[x.unitId] ?? x.unitId),
+                          ),
+                        ];
+                        return (
+                          <p className="text-primary mt-1 text-[10px] leading-relaxed">
+                            Public contract {hit.name} · consumed by {outside.join(", ")}
+                          </p>
+                        );
+                      })()}
                     </div>
                     <div className="flex items-center gap-2">
                       <span
