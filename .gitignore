@@ -35,3 +35,4 @@ __pycache__/
 *.sln
 *.sw?
 .env
+local-backend/.env

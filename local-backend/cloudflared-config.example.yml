@@ -1,0 +1,17 @@
+# Named-tunnel config template (stable hostname). See README.md step 4.
+# Copy to ~/.cloudflared/config.yml (or pass --config <path>), after:
+#   cloudflared tunnel create napier-backend
+#   cloudflared tunnel route dns napier-backend backend.example.com
+#
+# Replace backend.example.com with your hostname and the credentials-file
+# path printed by `cloudflared tunnel create`.
+
+tunnel: <TUNNEL-UUID-FROM-CREATE>
+credentials-file: <PATH-TO-TUNNEL-JSON>
+
+ingress:
+  # Your stable hostname -> the local backend (localhost only, see compose).
+  - hostname: backend.example.com
+    service: http://localhost:8080
+  # Everything else: Cloudflare Access-style deny via 404 catch-all.
+  - service: http_status:404

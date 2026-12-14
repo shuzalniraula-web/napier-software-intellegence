@@ -1,0 +1,45 @@
+# Napier native backend (Rust + Go sidecar) on your own machine.
+#
+# Same image as production (../Dockerfile): Rust issue engine + Go
+# orchestrator sidecar + agent CLIs (Claude Code, Codex, Cursor, Gemini,
+# Qwen, OpenCode) + silent hooks. The only differences from Fly:
+#   - workspaces live on a Docker volume on YOUR disk (logins persist
+#     across restarts/rebuilds forever — the Fly machine-lifetime limit
+#     disappears)
+#   - the port binds to localhost only; Cloudflare Tunnel is the door
+#
+# Usage: see README.md in this directory.
+services:
+  napier-backend:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: napier-backend:local
+    container_name: napier-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Bind inside the container; compose maps it to 127.0.0.1 on the host.
+      PORT: "8080"
+      GO_BACKEND_BIN: /usr/local/bin/napier-go-backend
+      GO_BACKEND_PORT: "8081"
+      GO_BACKEND_URL: http://127.0.0.1:8081
+      RUST_DEPTH_URL: http://127.0.0.1:8080/depth
+      RUST_CLOSED_URL: http://127.0.0.1:8080/closed
+      # Persistent workspace disk (volume below), not /tmp.
+      CLAUDE_WORKSPACES_DIR: /data/workspaces
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - napier-workspaces:/data/workspaces
+    healthcheck:
+      # The server answers GET /health with 200 (Fly probes use the same).
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:8080/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  napier-workspaces:
