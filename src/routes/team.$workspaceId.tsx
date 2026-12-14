@@ -279,14 +279,10 @@ function TeamWorkspaceDashboardPage() {
   const activeTool = visibleTools.find((item) => item.id === tab) ?? visibleTools[0]!;
 
   return (
-    <main className="nykst-surface relative min-h-screen overflow-x-clip bg-background text-foreground">
-      <div
-        aria-hidden="true"
-        className="from-primary/10 pointer-events-none absolute inset-x-0 top-0 h-80 bg-gradient-to-b to-transparent"
-      />
-      <div className="relative flex min-h-screen flex-col md:flex-row">
+    <main className="nykst-surface flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+      <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
         <aside
-          className={`${sidebarOpen ? "flex" : "hidden"} shrink-0 flex-col border-b border-border md:min-h-screen md:w-[248px] md:border-b-0 md:border-r`}
+          className={`${sidebarOpen ? "flex" : "hidden"} shrink-0 flex-col border-b border-border md:h-full md:w-[248px] md:overflow-y-auto md:border-b-0 md:border-r`}
         >
           <div className="flex items-center justify-between gap-3 px-4 py-4 md:px-5">
             <div className="min-w-0">
@@ -411,11 +407,11 @@ function TeamWorkspaceDashboardPage() {
           </div>
         </aside>
 
-        <div className="min-w-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {/* The company-system numbers live in the Company tab and nowhere
               else — one place for the core facts about the company, so the map
               and every other tab stay about their own work. */}
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-4 sm:px-6 lg:px-8">
+          <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
@@ -460,7 +456,7 @@ function TeamWorkspaceDashboardPage() {
             </div>
           </header>
 
-          <div className="mx-auto max-w-[1600px] space-y-4 px-3 py-4 sm:px-5 sm:py-5 lg:px-8 lg:py-7">
+          <div className="mx-auto min-h-0 w-full max-w-[1600px] flex-1 space-y-4 overflow-y-auto px-3 py-4 sm:px-5 sm:py-5 lg:px-8 lg:py-7">
             {loading && (
               <div className="flex items-center gap-2 rounded-xl border border-border px-4 py-8 text-sm text-muted-foreground">
                 <LoaderCircle className="size-4 animate-spin" /> Connecting to your system…
@@ -539,7 +535,10 @@ function TeamWorkspaceDashboardPage() {
               </section>
             )}
             {!loading && !error && workspace && repositories.length > 0 && (
-              <div key={tab} className="animate-page-in">
+              <div
+                key={tab}
+                className={`animate-page-in ${tab === "graph" ? "flex h-full min-h-0 flex-col" : ""}`}
+              >
                 {tab === "company" && (
                   <WorkspaceCompany
                     workspaceId={workspaceId}
@@ -552,7 +551,7 @@ function TeamWorkspaceDashboardPage() {
                 {tab === "graph" && (
                   <>
                     {!loading && !error && workspace && repositories.length > 0 && (
-                      <section className="animate-rise space-y-4 border-b border-border/60 pb-6 mb-6">
+                      <section className="animate-rise mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <p className="text-primary text-[10px] font-mono tracking-normal">
@@ -561,11 +560,6 @@ function TeamWorkspaceDashboardPage() {
                             <h2 className="mt-1 text-base font-semibold">
                               One codebase. One graph. The whole team.
                             </h2>
-                            <p className="text-muted-foreground mt-1 max-w-2xl text-xs leading-relaxed">
-                              Small teams share a single repository. Everyone here can understand
-                              the same graph, ask the agents and prepare changes with the whole
-                              company in context.
-                            </p>
                           </div>
                           <div className="border-border bg-surface inline-flex rounded-lg border p-1 text-[11px]">
                             <button

@@ -406,9 +406,13 @@ export function TeamWorkspaceGraph({
           children: sharedResources,
         }
       : null;
-    const systemChildren = [components, serviceGroup, resourceGroup, peopleGroup, signalGroup].filter(
-      (node): node is GraphNode => Boolean(node),
-    );
+    const systemChildren = [
+      components,
+      serviceGroup,
+      resourceGroup,
+      peopleGroup,
+      signalGroup,
+    ].filter((node): node is GraphNode => Boolean(node));
     return {
       id: `workspace:${workspaceId}`,
       kind: "org",
@@ -420,12 +424,21 @@ export function TeamWorkspaceGraph({
       owners: [],
       dependencies: [],
       dependents: [],
-      blast: { ...emptyBlast, services: repositories.length, teams: members.length, modules: totalFeatureCount },
+      blast: {
+        ...emptyBlast,
+        services: repositories.length,
+        teams: members.length,
+        modules: totalFeatureCount,
+      },
       expandable: true,
       children:
         view === "system"
           ? [...systemChildren]
-          : [...ownerGroups, ...(peopleGroup ? [peopleGroup] : []), ...(signalGroup ? [signalGroup] : [])],
+          : [
+              ...ownerGroups,
+              ...(peopleGroup ? [peopleGroup] : []),
+              ...(signalGroup ? [signalGroup] : []),
+            ],
     };
   }, [contextRows, repositories, members, signals, view, workspaceId, workspaceName]);
 
@@ -526,7 +539,7 @@ export function TeamWorkspaceGraph({
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-border bg-card/60">
+    <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card/60">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -597,7 +610,7 @@ export function TeamWorkspaceGraph({
           Add repositories to this workspace to see its graph.
         </div>
       ) : (
-        <div className="grid h-[min(70vh,720px)] min-h-[480px] grid-cols-1 md:grid-cols-[224px_minmax(0,1fr)]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[224px_minmax(0,1fr)]">
           <TreePanel
             root={graphRoot}
             activeId={center.id}
