@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type TierKey = "outcome" | "max" | "ultra";
+type TierKey = "outcome" | "max" | "ultra" | "golden";
 
 const TIER_DATA: Record<TierKey, { name: string; icon: React.ReactNode; color: string }> = {
   outcome: {
@@ -35,6 +35,11 @@ const TIER_DATA: Record<TierKey, { name: string; icon: React.ReactNode; color: s
     name: "Team",
     icon: <Crown className="size-5" />,
     color: "border-border bg-surface text-foreground",
+  },
+  golden: {
+    name: "Golden Founding — 1 of 50",
+    icon: <Crown className="size-5" />,
+    color: "border-amber-400/50 bg-amber-400/10 text-amber-300",
   },
 };
 

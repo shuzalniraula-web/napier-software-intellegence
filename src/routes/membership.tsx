@@ -19,7 +19,7 @@ import { SPRING_TACTILE } from "@/lib/motion";
  * Checkout in this preview is simulated; terms live in /terms.
  */
 
-type PaidTier = "outcome" | "ultra";
+type PaidTier = "outcome" | "ultra" | "golden";
 
 const FREE_ITEMS = [
   "1 connected repository",
@@ -35,6 +35,16 @@ const MAX_ITEMS = [
   "Know before you write a line",
   "The Napier window, always with you",
   "Proof in numbers: your outcome scorecard",
+];
+
+const GOLDEN_ITEMS = [
+  "Everything in Max — for 70 days",
+  "9 months of legacy code understanding",
+  "30% off every future subscription, forever",
+  "A human, always — never a queue",
+  "Founding number — 1 of only 50, ever",
+  "Direct founder line + roadmap vote",
+  "Early access: every feature, 2 weeks first",
 ];
 
 const TEAM_ITEMS = [
@@ -112,7 +122,7 @@ export const Route = createFileRoute("/membership")({
             </p>
           </motion.header>
 
-          <div className="grid items-stretch gap-5 md:grid-cols-3">
+          <div className="grid items-stretch gap-5 md:grid-cols-2 lg:grid-cols-4">
             {/* Free */}
             <motion.section
               initial={{ opacity: 0, y: 16 }}
@@ -233,6 +243,54 @@ export const Route = createFileRoute("/membership")({
               </p>
               <div className="border-border mt-8 border-t pt-6">
                 <CheckList items={TEAM_ITEMS} />
+              </div>
+            </motion.section>
+
+            {/* Golden — founding, 50 only */}
+            <motion.section
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...SPRING_TACTILE, delay: 0.26 }}
+              whileHover={{ y: -4 }}
+              className="border-amber-400/50 relative flex flex-col rounded-[28px] border-2 bg-gradient-to-b from-amber-400/15 via-card/80 to-card/80 p-8 shadow-[0_0_70px_-18px_rgba(245,197,66,0.45)]"
+            >
+              <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-semibold whitespace-nowrap text-black">
+                Founding · 50 only
+              </span>
+              <h2 className="text-2xl font-semibold tracking-tight">Golden</h2>
+              <p className="text-muted-foreground mt-1 text-sm">
+                The founding membership. Once in a lifetime — when the 50 are gone, Golden never
+                opens again.
+              </p>
+              <p className="mt-8 flex items-end gap-2">
+                <span className="text-6xl leading-none font-semibold tracking-tight">$39</span>
+                <span className="text-muted-foreground pb-1 text-xs leading-tight font-normal">
+                  one-time
+                  <br />
+                  claim
+                </span>
+              </p>
+              <p className="text-amber-300/90 mt-2 text-xs font-medium">
+                70 days of Max included — not 30. Plus 30% off every subscription you ever take,
+                forever.
+              </p>
+              <motion.button
+                type="button"
+                disabled={payment.status === "processing" && payment.tier === "golden"}
+                onClick={() => beginPayment("golden", 39)}
+                whileTap={{ scale: 0.97 }}
+                transition={SPRING_TACTILE}
+                className="mt-6 w-full rounded-full bg-amber-400 py-3.5 text-sm font-semibold text-black transition-opacity hover:opacity-95 disabled:opacity-60"
+              >
+                {payment.status === "processing" && payment.tier === "golden"
+                  ? "Claiming…"
+                  : "Claim Golden — 1 of 50"}
+              </motion.button>
+              <p className="text-muted-foreground mt-3 text-center text-xs">
+                No commitment · Cancel anytime · Simulated checkout in this preview
+              </p>
+              <div className="border-amber-400/25 mt-8 border-t pt-6">
+                <CheckList items={GOLDEN_ITEMS} />
               </div>
             </motion.section>
           </div>
