@@ -240,6 +240,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
   const [repoToUnitId, setRepoToUnitId] = useState<Record<string, string>>({});
   const [unitParents, setUnitParents] = useState<Record<string, string | null>>({});
   const [boundaryContracts, setBoundaryContracts] = useState<BoundaryContract[]>([]);
+  const [segment, setSegment] = useState<"open-issues" | "preflight" | "all-open">("open-issues");
   const [collisions, setCollisions] = useState<
     Array<{
       id: string;
@@ -894,7 +895,51 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
         </button>
       </header>
 
-      {
+      <div className="sticky top-0 z-10 border-b border-border bg-background/95 px-4 py-3 backdrop-blur sm:px-5">
+        <div
+          className="border-border bg-surface inline-flex max-w-full flex-wrap gap-1 rounded-full border p-1"
+          role="tablist"
+          aria-label="Issues views"
+        >
+          {(
+            [
+              { id: "open-issues", label: "Open issues", count: collisions.length },
+              { id: "preflight", label: "Pre-flight", count: preflight.length },
+              {
+                id: "all-open",
+                label: "All open",
+                count: issues.filter((i) => i.state.toLowerCase() === "open").length,
+              },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={segment === t.id}
+              onClick={() => setSegment(t.id)}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors ${
+                segment === t.id
+                  ? "bg-primary/15 text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t.label}
+              <span
+                className={`rounded-full px-1.5 py-0.5 font-mono text-[9px] ${
+                  segment === t.id
+                    ? "bg-primary/20 text-primary"
+                    : "bg-surface-2 text-muted-foreground"
+                }`}
+              >
+                {t.count}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {segment === "open-issues" && (
         <div className="space-y-2 border-b border-border p-4 sm:px-5">
           <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
             Open issues · cross-team collisions
@@ -959,9 +1004,9 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             </div>
           ))}
         </div>
-      }
+      )}
 
-      {
+      {segment === "preflight" && (
         <div className="space-y-2 border-b border-border p-4 sm:px-5">
           <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
             Pre-flight{preflight.length > 0 ? ` (${preflight.length})` : ""}
@@ -1026,50 +1071,54 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             );
           })}
         </div>
-      }
+      )}
 
-      <div className="space-y-2 border-b border-border p-4 sm:px-5">
-        <div className="flex flex-wrap gap-2">
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search issues"
-            aria-label="Search issues"
-            className="border-border bg-background min-w-[180px] flex-1 rounded-lg border px-3 py-2 text-sm outline-none focus:border-primary"
-          />
-        </div>
-        {podOptions.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setPodFilter("all")}
-              aria-pressed={podFilter === "all"}
-              className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
-                podFilter === "all"
-                  ? "border-primary/40 bg-primary/10 text-primary"
-                  : "border-border text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              All pods · {issues.filter((i) => i.state.toLowerCase() === "open").length} open
-            </button>
-            {podOptions.map((unit) => (
-              <button
-                key={unit.id}
-                type="button"
-                onClick={() => setPodFilter(podFilter === unit.id ? "all" : unit.id)}
-                aria-pressed={podFilter === unit.id}
-                className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
-                  podFilter === unit.id
-                    ? "border-primary/40 bg-primary/10 text-primary"
-                    : "border-border text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {unit.name}
-              </button>
-            ))}
+      {segment === "all-open" && (
+        <>
+          <div className="space-y-2 border-b border-border p-4 sm:px-5">
+            <div className="flex flex-wrap gap-2">
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search issues"
+                aria-label="Search issues"
+                className="border-border bg-background min-w-[180px] flex-1 rounded-lg border px-3 py-2 text-sm outline-none focus:border-primary"
+              />
+            </div>
+            {podOptions.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPodFilter("all")}
+                  aria-pressed={podFilter === "all"}
+                  className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
+                    podFilter === "all"
+                      ? "border-primary/40 bg-primary/10 text-primary"
+                      : "border-border text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  All pods · {issues.filter((i) => i.state.toLowerCase() === "open").length} open
+                </button>
+                {podOptions.map((unit) => (
+                  <button
+                    key={unit.id}
+                    type="button"
+                    onClick={() => setPodFilter(podFilter === unit.id ? "all" : unit.id)}
+                    aria-pressed={podFilter === unit.id}
+                    className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
+                      podFilter === unit.id
+                        ? "border-primary/40 bg-primary/10 text-primary"
+                        : "border-border text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {unit.name}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      )}
 
       {error && (
         <p
@@ -1080,7 +1129,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
         </p>
       )}
 
-      {loading ? (
+      {segment !== "all-open" ? null : loading ? (
         <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
           <LoaderCircle className="size-4 animate-spin" /> Loading issues…
         </div>
