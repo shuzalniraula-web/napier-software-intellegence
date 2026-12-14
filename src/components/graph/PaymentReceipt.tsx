@@ -22,19 +22,19 @@ type TierKey = "outcome" | "max" | "ultra";
 
 const TIER_DATA: Record<TierKey, { name: string; icon: React.ReactNode; color: string }> = {
   outcome: {
-    name: "Pay for Outcome",
+    name: "Pro · Pay for Outcome",
     icon: <Target className="size-5" />,
-    color: "border-emerald-500/40 bg-emerald-500/10 text-emerald-600",
+    color: "border-primary/40 bg-primary/10 text-primary",
   },
   max: {
     name: "Max",
     icon: <ShieldCheck className="size-5" />,
-    color: "border-blue-500/40 bg-blue-500/10 text-blue-600",
+    color: "border-primary/30 bg-primary/5 text-primary",
   },
   ultra: {
-    name: "Ultra",
+    name: "Team",
     icon: <Crown className="size-5" />,
-    color: "border-violet-500/40 bg-violet-500/10 text-violet-600",
+    color: "border-border bg-surface text-foreground",
   },
 };
 
@@ -147,9 +147,7 @@ export function PaymentReceipt({ tier, amount, onClose, onDownload }: PaymentRec
                   <CheckCircle2 className="size-3.5" />
                   Deterministic engine included
                 </span>
-                <span className="text-emerald-600 font-semibold">
-                  Active
-                </span>
+                <span className="text-emerald-600 font-semibold">Active</span>
               </div>
 
               <div className="mt-6 flex gap-2">
