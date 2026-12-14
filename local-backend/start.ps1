@@ -35,4 +35,10 @@ Write-Host "Starting Cloudflare Tunnel (Ctrl+C stops the tunnel; backend keeps r
 Write-Host "Quick tunnel mode: a random trycloudflare.com URL is printed below."
 Write-Host "For a stable hostname, use the named tunnel in README.md step 4 instead:"
 Write-Host "  cloudflared tunnel run napier-backend"
-cloudflared tunnel --url http://localhost:8080
+# Prefer a bundled standalone binary (no install/admin needed), else PATH.
+$cf = Join-Path $PSScriptRoot "tools\cloudflared.exe"
+if (Test-Path $cf) {
+  & $cf tunnel --url http://localhost:8080
+} else {
+  cloudflared tunnel --url http://localhost:8080
+}

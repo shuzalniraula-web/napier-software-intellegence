@@ -36,3 +36,4 @@ __pycache__/
 *.sw?
 .env
 local-backend/.env
+local-backend/tools/
