@@ -29,7 +29,6 @@ const FREE_ITEMS = [
 ];
 
 const MAX_ITEMS = [
-  "Everything in Free",
   "Up to 10 repositories, one system",
   "6 months of legacy history",
   "Know before you write a line",
@@ -38,39 +37,39 @@ const MAX_ITEMS = [
 ];
 
 const GOLDEN_ITEMS = [
-  "Everything in Max — for 70 days",
   "9 months of legacy code understanding",
   "30% off every future subscription, forever",
   "A human, always — never a queue",
   "Founding number — 1 of only 50, ever",
-  "Direct founder line + roadmap vote",
-  "Early access: every feature, 2 weeks first",
+  "Founder line, roadmap vote, early access",
 ];
 
 const TEAM_ITEMS = [
-  "Everything in Max",
   "Unlimited members — one flat price",
   "1 year of legacy understanding",
   "Every feature, unlocked",
   "Priority support, real humans",
 ];
 
-function CheckList({ items, dark }: { items: string[]; dark?: boolean }) {
+function CheckList({ items, intro }: { items: string[]; intro?: string }) {
   return (
-    <ul className="space-y-2.5">
-      {items.map((item, i) => (
-        <motion.li
-          key={item}
-          initial={{ opacity: 0, x: -6 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ ...SPRING_TACTILE, delay: 0.25 + i * 0.05 }}
-          className="flex items-start gap-2.5 text-sm leading-relaxed"
-        >
-          <Check className={`mt-0.5 size-4 shrink-0 ${dark ? "text-primary" : "text-primary"}`} />
-          <span>{item}</span>
-        </motion.li>
-      ))}
-    </ul>
+    <>
+      {intro && <p className="text-muted-foreground mb-2.5 text-xs">{intro}</p>}
+      <ul className="space-y-2">
+        {items.map((item, i) => (
+          <motion.li
+            key={item}
+            initial={{ opacity: 0, x: -6 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ ...SPRING_TACTILE, delay: 0.25 + i * 0.05 }}
+            className="flex items-start gap-2.5 text-sm leading-relaxed"
+          >
+            <Check className="text-primary mt-0.5 size-4 shrink-0" />
+            <span>{item}</span>
+          </motion.li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -96,7 +95,7 @@ export const Route = createFileRoute("/membership")({
     }, [payment.status]);
 
     return (
-      <main className="nykst-surface relative min-h-screen px-4 py-10 sm:px-8 sm:py-16">
+      <main className="nykst-surface relative min-h-screen px-4 py-8 sm:px-8 sm:py-10">
         <div className="relative mx-auto max-w-6xl">
           <Link
             to="/"
@@ -109,7 +108,7 @@ export const Route = createFileRoute("/membership")({
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={SPRING_TACTILE}
-            className="mt-8 mb-12 text-center"
+            className="mt-6 mb-8 text-center"
           >
             <p className="text-primary font-mono text-[10px] tracking-[0.22em] uppercase">
               Membership
@@ -128,19 +127,24 @@ export const Route = createFileRoute("/membership")({
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...SPRING_TACTILE, delay: 0.05 }}
-              whileHover={{ y: -4 }}
-              className="border-border bg-card/70 flex flex-col rounded-[28px] border p-8 transition-colors hover:border-primary/30"
+              whileHover={{ y: -6 }}
+              className="border-border bg-card/70 group relative flex flex-col overflow-hidden rounded-[28px] border p-6 transition-colors hover:border-primary/30"
             >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
+              />
               <h2 className="text-2xl font-semibold tracking-tight">Free</h2>
               <p className="text-muted-foreground mt-1 text-sm">Meet Napier</p>
-              <p className="mt-8 text-6xl font-semibold tracking-tight">
+              <p className="mt-5 text-5xl font-semibold tracking-tight">
                 $0
                 <span className="text-muted-foreground ml-2 align-middle text-sm font-normal">
                   forever
                 </span>
               </p>
               <motion.span
-                whileTap={{ scale: 0.97 }}
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.95 }}
                 transition={SPRING_TACTILE}
                 className="mt-6 block"
               >
@@ -154,7 +158,7 @@ export const Route = createFileRoute("/membership")({
               <p className="text-muted-foreground mt-3 text-center text-xs">
                 No commitment · Cancel anytime
               </p>
-              <div className="border-border mt-8 border-t pt-6">
+              <div className="border-border mt-6 border-t pt-6">
                 <CheckList items={FREE_ITEMS} />
               </div>
             </motion.section>
@@ -164,18 +168,22 @@ export const Route = createFileRoute("/membership")({
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...SPRING_TACTILE, delay: 0.12 }}
-              whileHover={{ y: -4 }}
-              className="border-primary relative flex flex-col rounded-[28px] border-2 bg-card/80 p-8 shadow-[0_0_70px_-20px_rgba(34,211,238,0.5)]"
+              whileHover={{ y: -6 }}
+              className="border-primary relative group relative flex flex-col overflow-hidden rounded-[28px] border-2 bg-card/80 p-6 shadow-[0_0_70px_-20px_rgba(34,211,238,0.5)]"
             >
               <span className="bg-primary text-primary-foreground absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-[11px] font-semibold whitespace-nowrap">
                 Most popular
               </span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
+              />
               <h2 className="text-2xl font-semibold tracking-tight">Max</h2>
               <p className="text-muted-foreground mt-1 text-sm">
                 Pay for outcome. It will never exceed $20.
               </p>
-              <p className="mt-8 flex items-end gap-2">
-                <span className="text-6xl leading-none font-semibold tracking-tight">$8.80</span>
+              <p className="mt-5 flex items-end gap-2">
+                <span className="text-5xl leading-none font-semibold tracking-tight">$8.80</span>
                 <span className="text-muted-foreground pb-1 text-xs leading-tight font-normal">
                   USD
                   <br />/ month
@@ -188,7 +196,8 @@ export const Route = createFileRoute("/membership")({
                 type="button"
                 disabled={payment.status === "processing" && payment.tier === "outcome"}
                 onClick={() => beginPayment("outcome", 8.8)}
-                whileTap={{ scale: 0.97 }}
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.95 }}
                 transition={SPRING_TACTILE}
                 className="bg-primary text-primary-foreground mt-6 w-full rounded-full py-3.5 text-sm font-semibold transition-opacity hover:opacity-95 disabled:opacity-60"
               >
@@ -199,8 +208,8 @@ export const Route = createFileRoute("/membership")({
               <p className="text-muted-foreground mt-3 text-center text-xs">
                 No commitment · Cancel anytime
               </p>
-              <div className="border-border mt-8 border-t pt-6">
-                <CheckList items={MAX_ITEMS} />
+              <div className="border-border mt-6 border-t pt-6">
+                <CheckList items={MAX_ITEMS} intro="Everything in Free, plus:" />
               </div>
             </motion.section>
 
@@ -209,15 +218,19 @@ export const Route = createFileRoute("/membership")({
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...SPRING_TACTILE, delay: 0.19 }}
-              whileHover={{ y: -4 }}
-              className="border-border bg-card/70 flex flex-col rounded-[28px] border p-8 transition-colors hover:border-primary/30"
+              whileHover={{ y: -6 }}
+              className="border-border bg-card/70 group relative flex flex-col overflow-hidden rounded-[28px] border p-6 transition-colors hover:border-primary/30"
             >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
+              />
               <h2 className="text-2xl font-semibold tracking-tight">Team</h2>
               <p className="text-muted-foreground mt-1 text-sm">
                 For the whole company, at full speed.
               </p>
-              <p className="mt-8 flex items-end gap-2">
-                <span className="text-6xl leading-none font-semibold tracking-tight">$250</span>
+              <p className="mt-5 flex items-end gap-2">
+                <span className="text-5xl leading-none font-semibold tracking-tight">$250</span>
                 <span className="text-muted-foreground pb-1 text-xs leading-tight font-normal">
                   USD
                   <br />/ month
@@ -230,7 +243,8 @@ export const Route = createFileRoute("/membership")({
                 type="button"
                 disabled={payment.status === "processing" && payment.tier === "ultra"}
                 onClick={() => beginPayment("ultra", 250)}
-                whileTap={{ scale: 0.97 }}
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.95 }}
                 transition={SPRING_TACTILE}
                 className="bg-primary text-primary-foreground mt-6 w-full rounded-full py-3.5 text-sm font-semibold transition-opacity hover:opacity-95 disabled:opacity-60"
               >
@@ -241,8 +255,8 @@ export const Route = createFileRoute("/membership")({
               <p className="text-muted-foreground mt-3 text-center text-xs">
                 No commitment · Cancel anytime
               </p>
-              <div className="border-border mt-8 border-t pt-6">
-                <CheckList items={TEAM_ITEMS} />
+              <div className="border-border mt-6 border-t pt-6">
+                <CheckList items={TEAM_ITEMS} intro="Everything in Max, plus:" />
               </div>
             </motion.section>
 
@@ -251,19 +265,23 @@ export const Route = createFileRoute("/membership")({
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...SPRING_TACTILE, delay: 0.26 }}
-              whileHover={{ y: -4 }}
-              className="border-amber-400/50 relative flex flex-col rounded-[28px] border-2 bg-gradient-to-b from-amber-400/15 via-card/80 to-card/80 p-8 shadow-[0_0_70px_-18px_rgba(245,197,66,0.45)]"
+              whileHover={{ y: -6 }}
+              className="border-amber-400/50 relative group relative flex flex-col overflow-hidden rounded-[28px] border-2 bg-gradient-to-b from-amber-400/15 via-card/80 to-card/80 p-6 shadow-[0_0_70px_-18px_rgba(245,197,66,0.45)]"
             >
               <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-semibold whitespace-nowrap text-black">
                 Founding · 50 only
               </span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
+              />
               <h2 className="text-2xl font-semibold tracking-tight">Golden</h2>
               <p className="text-muted-foreground mt-1 text-sm">
                 The founding membership. Once in a lifetime — when the 50 are gone, Golden never
                 opens again.
               </p>
-              <p className="mt-8 flex items-end gap-2">
-                <span className="text-6xl leading-none font-semibold tracking-tight">$39</span>
+              <p className="mt-5 flex items-end gap-2">
+                <span className="text-5xl leading-none font-semibold tracking-tight">$39</span>
                 <span className="text-muted-foreground pb-1 text-xs leading-tight font-normal">
                   one-time
                   <br />
@@ -278,7 +296,8 @@ export const Route = createFileRoute("/membership")({
                 type="button"
                 disabled={payment.status === "processing" && payment.tier === "golden"}
                 onClick={() => beginPayment("golden", 39)}
-                whileTap={{ scale: 0.97 }}
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.95 }}
                 transition={SPRING_TACTILE}
                 className="mt-6 w-full rounded-full bg-amber-400 py-3.5 text-sm font-semibold text-black transition-opacity hover:opacity-95 disabled:opacity-60"
               >
@@ -289,8 +308,8 @@ export const Route = createFileRoute("/membership")({
               <p className="text-muted-foreground mt-3 text-center text-xs">
                 No commitment · Cancel anytime · Simulated checkout in this preview
               </p>
-              <div className="border-amber-400/25 mt-8 border-t pt-6">
-                <CheckList items={GOLDEN_ITEMS} />
+              <div className="border-amber-400/25 mt-6 border-t pt-6">
+                <CheckList items={GOLDEN_ITEMS} intro="Everything in Max, for 70 days:" />
               </div>
             </motion.section>
           </div>
