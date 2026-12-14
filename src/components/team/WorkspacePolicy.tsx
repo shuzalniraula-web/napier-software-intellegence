@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { DEFAULT_POLICY, type WorkspacePolicy as Policy } from "@/lib/workspace-policy";
+import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 
 type Decision = {
   id: string;
@@ -24,8 +25,9 @@ type Grant = {
 };
 
 async function read<T>(response: Response): Promise<T> {
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? "Could not load policy.");
+  const data = await readJsonSafe(response);
+  if (!response.ok) throw new Error(apiErrorMessage(data, response.status));
+  if (data === null) throw new Error(apiErrorMessage(data, response.status));
   return data as T;
 }
 
@@ -85,7 +87,9 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
       })
       .catch(() => active && setLedgerVerified(null));
     fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}`)
-      .then((response) => (response.ok ? (response.json() as Promise<{ members?: Member[] }>) : null))
+      .then((response) =>
+        response.ok ? (response.json() as Promise<{ members?: Member[] }>) : null,
+      )
       .then((data) => {
         if (!active || !data) return;
         setMembers(data.members ?? []);
@@ -94,9 +98,7 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
       .catch(() => undefined);
     fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/permissions`)
       .then((response) =>
-        response.ok
-          ? (response.json() as Promise<{ grants: Grant[]; actions: string[] }>)
-          : null,
+        response.ok ? (response.json() as Promise<{ grants: Grant[]; actions: string[] }>) : null,
       )
       .then((data) => {
         if (!active || !data) return;
@@ -105,7 +107,9 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
       })
       .catch(() => undefined);
     fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/decisions/settings`)
-      .then((response) => (response.ok ? (response.json() as Promise<{ retentionDays: number }>) : null))
+      .then((response) =>
+        response.ok ? (response.json() as Promise<{ retentionDays: number }>) : null,
+      )
       .then((data) => active && data && setRetentionDays(data.retentionDays))
       .catch(() => undefined);
     return () => {
@@ -145,11 +149,7 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
       setPolicy(data.policy);
       setSaved(true);
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not save the operating policy.",
-      );
+      setError(cause instanceof Error ? cause.message : "Could not save the operating policy.");
     } finally {
       setSaving(false);
     }
@@ -237,9 +237,7 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
           min={0}
           max={100}
           value={policy.maxRiskScore}
-          onChange={(event) =>
-            setPolicy({ ...policy, maxRiskScore: Number(event.target.value) })
-          }
+          onChange={(event) => setPolicy({ ...policy, maxRiskScore: Number(event.target.value) })}
           className="border-border bg-background w-32 rounded-lg border px-3 py-2 text-sm"
         />
         <span className="text-muted-foreground block text-[10px]">
@@ -268,7 +266,9 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
           placeholder={"src/payments\nsrc/auth"}
           className="border-border bg-background w-full rounded-lg border p-3 font-mono text-xs outline-none focus:border-primary"
         />
-        <span className="text-muted-foreground block text-[10px]">One path or folder per line.</span>
+        <span className="text-muted-foreground block text-[10px]">
+          One path or folder per line.
+        </span>
       </label>
 
       <label className="block space-y-1.5">
@@ -358,11 +358,16 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
         </div>
         <div className="mt-2 space-y-1">
           {grants.slice(0, 8).map((grant) => (
-            <div key={grant.id} className="border-border bg-background/60 flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-2 text-[10px]">
+            <div
+              key={grant.id}
+              className="border-border bg-background/60 flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-2 text-[10px]"
+            >
               <span className="text-primary font-mono uppercase">{grant.effect}</span>
               <span className="font-medium">{grant.action}</span>
               <span className="text-muted-foreground">{grant.github_user_id}</span>
-              {grant.repository && <span className="text-muted-foreground font-mono">{grant.repository}</span>}
+              {grant.repository && (
+                <span className="text-muted-foreground font-mono">{grant.repository}</span>
+              )}
               {grant.path && <span className="text-muted-foreground font-mono">{grant.path}</span>}
               <button
                 type="button"
@@ -424,14 +429,24 @@ export function WorkspacePolicy({ workspaceId }: { workspaceId: string }) {
           >
             Export CSV
           </a>
-          {ledgerNotice && <span className="text-muted-foreground text-[10px]">{ledgerNotice}</span>}
+          {ledgerNotice && (
+            <span className="text-muted-foreground text-[10px]">{ledgerNotice}</span>
+          )}
         </div>
         <div className="mt-2 space-y-1">
           {decisions.slice(0, 6).map((entry) => (
-            <div key={entry.id} className="border-border bg-background/60 rounded-lg border px-2.5 py-2 text-[10px]">
+            <div
+              key={entry.id}
+              className="border-border bg-background/60 rounded-lg border px-2.5 py-2 text-[10px]"
+            >
               <span className="text-primary font-mono uppercase">{entry.event_type}</span>
-              <span className="text-muted-foreground"> · {entry.actor_github_login} · {entry.subject}</span>
-              <span className="text-muted-foreground ml-2 font-mono">{entry.hash.slice(0, 10)}</span>
+              <span className="text-muted-foreground">
+                {" "}
+                · {entry.actor_github_login} · {entry.subject}
+              </span>
+              <span className="text-muted-foreground ml-2 font-mono">
+                {entry.hash.slice(0, 10)}
+              </span>
             </div>
           ))}
           {!decisions.length && (

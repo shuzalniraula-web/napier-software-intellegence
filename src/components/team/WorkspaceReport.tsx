@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Building2, Gauge, LineChart, ShieldCheck, Target, HelpCircle, Link2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 
 /**
  * The Report tab: everything the company report used to answer, one click
@@ -80,15 +81,7 @@ type Report = {
   industryAvailable?: boolean;
 };
 
-function Stat({
-  value,
-  label,
-  hint,
-}: {
-  value: string;
-  label: string;
-  hint: string;
-}) {
+function Stat({ value, label, hint }: { value: string; label: string; hint: string }) {
   return (
     <div className="border-border bg-surface rounded-xl border px-4 py-3">
       <p className="text-2xl font-semibold tracking-tight">{value}</p>
@@ -108,9 +101,10 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
     setLoading(true);
     fetch(`/api/team/workspaces/${workspaceId}/consequence`)
       .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error ?? "The report could not be loaded.");
-        return data;
+        const raw = await readJsonSafe(response);
+        if (!response.ok) throw new Error(apiErrorMessage(raw, response.status));
+        if (raw === null) throw new Error(apiErrorMessage(raw, response.status));
+        return raw;
       })
       .then((data) => {
         if (!alive) return;
@@ -118,7 +112,8 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
         setError("");
       })
       .catch((cause) => {
-        if (alive) setError(cause instanceof Error ? cause.message : "The report could not be loaded.");
+        if (alive)
+          setError(cause instanceof Error ? cause.message : "The report could not be loaded.");
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -155,7 +150,9 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
         <div className="flex items-center gap-2 text-[10px] font-mono tracking-normal text-primary">
           <Building2 className="size-3" /> Company report
         </div>
-        <h2 className="text-2xl font-bold tracking-tight">What your company knows, and how sure it is</h2>
+        <h2 className="text-2xl font-bold tracking-tight">
+          What your company knows, and how sure it is
+        </h2>
         <p className="text-muted-foreground max-w-2xl text-sm leading-relaxed">
           Every number here comes from a change Napier reviewed joined to the real CI outcome that
           followed it. Nothing is estimated. When the evidence is thin, this page says so.
@@ -168,7 +165,11 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
         </h3>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Stat
-            value={calibration.resolved ? `${calibration.accuracy === null ? "—" : `${Math.round(calibration.accuracy * 100)}%`}` : "—"}
+            value={
+              calibration.resolved
+                ? `${calibration.accuracy === null ? "—" : `${Math.round(calibration.accuracy * 100)}%`}`
+                : "—"
+            }
             label="Verdict accuracy"
             hint={`Right calls out of ${calibration.resolved || "no"} verified outcome(s). Measured, not claimed.`}
           />
@@ -229,13 +230,17 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
               const rate = calibration?.breakRatePercent ?? lesson.breakRatePercent;
               const interval = calibration?.intervalPoints;
               return (
-                <li key={lesson.id} className="border-border bg-surface rounded-xl border px-4 py-3">
+                <li
+                  key={lesson.id}
+                  className="border-border bg-surface rounded-xl border px-4 py-3"
+                >
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                     <span className="text-xs font-medium">
                       {lesson.path ?? "Whole repository"} · {lesson.repository}
                     </span>
                     <span className="text-muted-foreground font-mono text-[11px]">
-                      breaks {rate}%{interval === null || interval === undefined ? "" : ` ±${interval}`} ·{" "}
+                      breaks {rate}%
+                      {interval === null || interval === undefined ? "" : ` ±${interval}`} ·{" "}
                       {lesson.breaks}/{lesson.resolved}
                     </span>
                   </div>
@@ -245,8 +250,12 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
                   {calibration?.gateRightPercent !== null &&
                     calibration?.gateRightPercent !== undefined && (
                       <p className="text-muted-foreground mt-1 text-[11px]">
-                        The guard was right {calibration.gateRightPercent}% of the changes it flagged
-                        here {calibration.falseAlarms ? `(${calibration.falseAlarms} false alarm(s))` : ""}.
+                        The guard was right {calibration.gateRightPercent}% of the changes it
+                        flagged here{" "}
+                        {calibration.falseAlarms
+                          ? `(${calibration.falseAlarms} false alarm(s))`
+                          : ""}
+                        .
                       </p>
                     )}
                 </li>
@@ -255,8 +264,8 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
           </ul>
         ) : (
           <p className="text-muted-foreground text-sm">
-            No path has a verified outcome yet. The first CI result after a reviewed change fills this
-            in — and from then on the number is yours, not a guess.
+            No path has a verified outcome yet. The first CI result after a reviewed change fills
+            this in — and from then on the number is yours, not a guess.
           </p>
         )}
       </section>
@@ -285,8 +294,8 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
         {report.outstanding ? (
           <p className="text-muted-foreground flex items-center gap-2 text-xs">
             <HelpCircle className="size-3.5 shrink-0" />
-            {report.outstanding} change(s) proposed through the gate have no recorded CI outcome yet —
-            those predictions are open questions, not answers.
+            {report.outstanding} change(s) proposed through the gate have no recorded CI outcome yet
+            — those predictions are open questions, not answers.
           </p>
         ) : null}
       </section>
@@ -298,9 +307,14 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
           </h3>
           <ul className="border-border divide-border bg-surface divide-y overflow-hidden rounded-xl border">
             {report.verdicts.map((verdict) => (
-              <li key={`${verdict.ref}-${verdict.at}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5">
+              <li
+                key={`${verdict.ref}-${verdict.at}`}
+                className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5"
+              >
                 <code className="font-mono text-[11px]">{verdict.ref}</code>
-                <span className="text-muted-foreground truncate text-[11px]">{verdict.path ?? "whole repository"}</span>
+                <span className="text-muted-foreground truncate text-[11px]">
+                  {verdict.path ?? "whole repository"}
+                </span>
                 <span
                   className={cn(
                     "text-[11px] font-semibold",
@@ -311,7 +325,11 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
                         : "text-muted-foreground",
                   )}
                 >
-                  {verdict.outcome === null ? "awaiting outcome" : verdict.outcome ? "broke" : "held"}
+                  {verdict.outcome === null
+                    ? "awaiting outcome"
+                    : verdict.outcome
+                      ? "broke"
+                      : "held"}
                 </span>
                 <span className="text-muted-foreground ml-auto font-mono text-[10px]">
                   guard said {verdict.verdict} · {verdict.attribution}
@@ -329,25 +347,29 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
           </h3>
           <p className="text-muted-foreground max-w-2xl text-xs leading-relaxed">
             Anonymised benchmarks across every Napier company, published only when enough companies
-            contribute that no single one can be identified. Your own evidence always wins; this is the
-            context a fresh repository starts from.
+            contribute that no single one can be identified. Your own evidence always wins; this is
+            the context a fresh repository starts from.
           </p>
           <ul className="space-y-2">
             {report.industry.map((prior) => (
               <li
-              key={`${prior.bucket.role}-${prior.bucket.domain}-${prior.bucket.kind}`}
-              className="border-border bg-surface rounded-xl border px-4 py-3"
-            >
+                key={`${prior.bucket.role}-${prior.bucket.domain}-${prior.bucket.kind}`}
+                className="border-border bg-surface rounded-xl border px-4 py-3"
+              >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                   <span className="text-xs font-medium">
-                    {prior.bucket.domain === "other" ? prior.bucket.role : `${prior.bucket.role} · ${prior.bucket.domain}`}
+                    {prior.bucket.domain === "other"
+                      ? prior.bucket.role
+                      : `${prior.bucket.role} · ${prior.bucket.domain}`}
                   </span>
                   <span className="text-muted-foreground font-mono text-[11px]">
                     {prior.breakRatePercent === null ? "—" : `${prior.breakRatePercent}%`} ·{" "}
                     {prior.companies} companies · {prior.outcomes} outcomes
                   </span>
                 </div>
-                <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">{prior.detail}</p>
+                <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+                  {prior.detail}
+                </p>
               </li>
             ))}
           </ul>
@@ -359,9 +381,9 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
           <ShieldCheck className="size-4" /> What this can't tell you
         </h3>
         <p className="text-muted-foreground text-xs leading-relaxed">
-          Napier never runs your tests and never deploys. CI stays authoritative; these numbers measure
-          how well Napier's verdict predicted what CI then said. A path with one review shows a wide
-          interval on purpose — a small sample is an open question, not a fact.
+          Napier never runs your tests and never deploys. CI stays authoritative; these numbers
+          measure how well Napier's verdict predicted what CI then said. A path with one review
+          shows a wide interval on purpose — a small sample is an open question, not a fact.
         </p>
       </section>
     </div>

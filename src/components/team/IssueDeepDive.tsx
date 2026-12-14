@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 
 /**
  * The deep dive into one issue — full screen, every fact attached.
@@ -43,7 +44,13 @@ type IssueDetail = {
     isPullRequest: boolean;
     comments: number;
   };
-  linkedCommits: Array<{ sha: string; message: string; date: string; url: string; files: string[] }>;
+  linkedCommits: Array<{
+    sha: string;
+    message: string;
+    date: string;
+    url: string;
+    files: string[];
+  }>;
   linkedPulls: Array<{
     number: string;
     title: string;
@@ -67,7 +74,11 @@ type IssueDetail = {
     verdict: string;
   };
   organizationImpact: {
-    repositories: Array<{ repository: string; importers: DependencyEdge[]; sharedServices: string[] }>;
+    repositories: Array<{
+      repository: string;
+      importers: DependencyEdge[];
+      sharedServices: string[];
+    }>;
     totalImporters: number;
   };
   areas: Array<{ area: string; files: string[] }>;
@@ -99,8 +110,7 @@ function markResolved(repository: string, number: string) {
     const raw = localStorage.getItem(RESOLVED_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     const list = Array.isArray(parsed) ? (parsed as string[]) : [];
-    if (!list.includes(`${repository}#${number}`))
-      list.push(`${repository}#${number}`);
+    if (!list.includes(`${repository}#${number}`)) list.push(`${repository}#${number}`);
     localStorage.setItem(RESOLVED_KEY, JSON.stringify(list.slice(-200)));
   } catch {
     // Storage must never break the action.
@@ -113,8 +123,9 @@ function shortDate(value: string) {
 }
 
 async function readJson<T>(response: Response): Promise<T> {
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "Could not load this issue.");
+  const data = await readJsonSafe(response);
+  if (!response.ok) throw new Error(apiErrorMessage(data, response.status));
+  if (data === null) throw new Error(apiErrorMessage(data, response.status));
   return data as T;
 }
 
@@ -219,11 +230,13 @@ export function IssueDeepDive({
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {detail && (
-              <span className={cn("rounded-full border px-3 py-1 text-[10px] font-bold", impactTone)}>
+              <span
+                className={cn("rounded-full border px-3 py-1 text-[10px] font-bold", impactTone)}
+              >
                 {detail.impact.level} impact · {detail.impact.runtimeDependents} dependent(s)
               </span>
             )}
-{/* One pointer-down closes it. An onClick here could be swallowed by
+            {/* One pointer-down closes it. An onClick here could be swallowed by
                 an overlay backdrop, which is why closing took several clicks. */}
             <button
               type="button"
@@ -241,8 +254,8 @@ export function IssueDeepDive({
 
         {loading ? (
           <div className="text-muted-foreground flex items-center gap-2 px-5 py-20 text-sm">
-            <LoaderCircle className="size-4 animate-spin" /> Reading the issue, its commits, the import
-            graph and the other repositories…
+            <LoaderCircle className="size-4 animate-spin" /> Reading the issue, its commits, the
+            import graph and the other repositories…
           </div>
         ) : error ? (
           <div className="space-y-3 px-5 py-16 text-center">
@@ -250,8 +263,8 @@ export function IssueDeepDive({
               {error}
             </p>
             <p className="text-muted-foreground text-xs">
-              Connect GitHub and make sure this repository is analysed — the deep dive reads real data
-              only.
+              Connect GitHub and make sure this repository is analysed — the deep dive reads real
+              data only.
             </p>
             <button
               onClick={onClose}
@@ -276,7 +289,10 @@ export function IssueDeepDive({
                   {detail.issue.state}
                 </span>
                 {detail.issue.labels.map((label) => (
-                  <span key={label} className="rounded-full border border-border px-2 py-0.5 text-[10px]">
+                  <span
+                    key={label}
+                    className="rounded-full border border-border px-2 py-0.5 text-[10px]"
+                  >
                     {label}
                   </span>
                 ))}
@@ -310,7 +326,10 @@ export function IssueDeepDive({
                 </h3>
                 <div className="mt-3 space-y-2">
                   {detail.areas.map((area) => (
-                    <div key={area.area} className="border-border/60 bg-background/40 rounded-lg border p-2.5">
+                    <div
+                      key={area.area}
+                      className="border-border/60 bg-background/40 rounded-lg border p-2.5"
+                    >
                       <p className="font-mono text-[11px] font-semibold">
                         {area.area} · {area.files.length} file(s)
                       </p>
@@ -345,17 +364,27 @@ export function IssueDeepDive({
               </h3>
               {detail.linkedCommits.length === 0 && detail.linkedPulls.length === 0 ? (
                 <p className="text-muted-foreground mt-3 text-[11px]">
-                  No commit or pull request is linked to this issue yet — every line here comes from real
-                  GitHub data.
+                  No commit or pull request is linked to this issue yet — every line here comes from
+                  real GitHub data.
                 </p>
               ) : (
                 <div className="mt-3 space-y-3">
                   {detail.linkedCommits.map((commit) => (
-                    <div key={commit.sha} className="border-border/60 bg-background/40 rounded-lg border p-3">
-                      <a href={commit.url} target="_blank" rel="noreferrer" className="font-mono text-[11px] hover:text-primary">
+                    <div
+                      key={commit.sha}
+                      className="border-border/60 bg-background/40 rounded-lg border p-3"
+                    >
+                      <a
+                        href={commit.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-mono text-[11px] hover:text-primary"
+                      >
                         {commit.sha}
                       </a>
-                      <span className="text-muted-foreground ml-2 text-[10px]">{shortDate(commit.date)}</span>
+                      <span className="text-muted-foreground ml-2 text-[10px]">
+                        {shortDate(commit.date)}
+                      </span>
                       <p className="mt-1 text-xs">{commit.message}</p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {commit.files.slice(0, 6).map((file) => (
@@ -373,8 +402,16 @@ export function IssueDeepDive({
                     </div>
                   ))}
                   {detail.linkedPulls.map((pull) => (
-                    <div key={pull.number} className="border-border/60 bg-background/40 rounded-lg border p-3">
-                      <a href={pull.url} target="_blank" rel="noreferrer" className="text-[11px] font-medium hover:text-primary">
+                    <div
+                      key={pull.number}
+                      className="border-border/60 bg-background/40 rounded-lg border p-3"
+                    >
+                      <a
+                        href={pull.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[11px] font-medium hover:text-primary"
+                      >
                         <GitPullRequest className="mr-1 inline size-3" />#{pull.number} {pull.title}
                       </a>
                       <span className="text-muted-foreground ml-2 text-[10px]">{pull.state}</span>
@@ -411,10 +448,15 @@ export function IssueDeepDive({
                   {detail.dependencies.direct.length ? (
                     <ul className="mt-1.5 divide-y divide-border/50">
                       {detail.dependencies.direct.slice(0, 10).map((edge) => (
-                        <li key={edge.path} className="flex items-center justify-between gap-2 py-1">
+                        <li
+                          key={edge.path}
+                          className="flex items-center justify-between gap-2 py-1"
+                        >
                           <span className="truncate font-mono text-[11px]">
                             {edge.path}
-                            {edge.line ? <span className="text-muted-foreground">:{edge.line}</span> : null}
+                            {edge.line ? (
+                              <span className="text-muted-foreground">:{edge.line}</span>
+                            ) : null}
                           </span>
                           <span className="text-muted-foreground shrink-0 rounded-full border border-border px-2 py-0.5 text-[9px]">
                             {edge.role}
@@ -433,7 +475,10 @@ export function IssueDeepDive({
                   {detail.dependencies.micro.length ? (
                     <ul className="mt-1.5 divide-y divide-border/50">
                       {detail.dependencies.micro.slice(0, 10).map((edge) => (
-                        <li key={edge.path} className="flex items-center justify-between gap-2 py-1">
+                        <li
+                          key={edge.path}
+                          className="flex items-center justify-between gap-2 py-1"
+                        >
                           <span className="truncate font-mono text-[11px]">{edge.path}</span>
                           <span className="text-muted-foreground shrink-0 rounded-full border border-border px-2 py-0.5 text-[9px]">
                             {edge.role}
@@ -442,7 +487,9 @@ export function IssueDeepDive({
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-muted-foreground mt-2 text-[11px]">No stored imports for this code.</p>
+                    <p className="text-muted-foreground mt-2 text-[11px]">
+                      No stored imports for this code.
+                    </p>
                   )}
                 </div>
               </div>
@@ -485,21 +532,29 @@ export function IssueDeepDive({
               </h3>
               <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
                 The issue touches{" "}
-                <span className="text-foreground font-medium">{detail.touchedPaths.length} file(s)</span> in{" "}
-                <span className="text-foreground font-medium">{detail.areas.length} area(s)</span>. Those files
-                are imported by{" "}
-                <span className="text-foreground font-medium">{detail.dependencies.directCount}</span>{" "}
+                <span className="text-foreground font-medium">
+                  {detail.touchedPaths.length} file(s)
+                </span>{" "}
+                in{" "}
+                <span className="text-foreground font-medium">{detail.areas.length} area(s)</span>.
+                Those files are imported by{" "}
+                <span className="text-foreground font-medium">
+                  {detail.dependencies.directCount}
+                </span>{" "}
                 dependent file(s), which themselves import{" "}
-                <span className="text-foreground font-medium">{detail.dependencies.micro.length}</span> other
-                file(s)
+                <span className="text-foreground font-medium">
+                  {detail.dependencies.micro.length}
+                </span>{" "}
+                other file(s)
                 {detail.dependencies.entrypoints.length > 0
                   ? ` — and the chain reaches ${detail.dependencies.entrypoints.length} page/API entry point(s)`
                   : ""}
                 {detail.dependencies.services.length > 0
                   ? ` and ${detail.dependencies.services.length} service(s)`
                   : ""}
-                . That is the path a failure travels along: a change in the touched code propagates through
-                its importers to those endpoints, and anything upstream of them breaks with it.
+                . That is the path a failure travels along: a change in the touched code propagates
+                through its importers to those endpoints, and anything upstream of them breaks with
+                it.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
@@ -528,7 +583,10 @@ export function IssueDeepDive({
               {detail.organizationImpact.repositories.length ? (
                 <div className="mt-3 space-y-3">
                   {detail.organizationImpact.repositories.map((entry) => (
-                    <div key={entry.repository} className="border-border/60 bg-background/40 rounded-lg border p-3">
+                    <div
+                      key={entry.repository}
+                      className="border-border/60 bg-background/40 rounded-lg border p-3"
+                    >
                       <p className="text-[11px] font-semibold">{entry.repository}</p>
                       <p className="text-muted-foreground text-[10px]">
                         {entry.importers.length} file(s) import this code
@@ -538,7 +596,10 @@ export function IssueDeepDive({
                       </p>
                       <ul className="mt-1.5 divide-y divide-border/50">
                         {entry.importers.slice(0, 5).map((edge) => (
-                          <li key={edge.path} className="flex items-center justify-between gap-2 py-1">
+                          <li
+                            key={edge.path}
+                            className="flex items-center justify-between gap-2 py-1"
+                          >
                             <span className="truncate font-mono text-[11px]">{edge.path}</span>
                             <span className="text-muted-foreground shrink-0 rounded-full border border-border px-2 py-0.5 text-[9px]">
                               {edge.role}
@@ -589,13 +650,16 @@ export function IssueDeepDive({
                 </li>
                 <li>
                   <span className="font-semibold">3. Run:</span>{" "}
-                  <span className="font-mono">{detail.dependencies.tests.slice(0, 5).join(", ") || "your test suite"}</span>
+                  <span className="font-mono">
+                    {detail.dependencies.tests.slice(0, 5).join(", ") || "your test suite"}
+                  </span>
                 </li>
                 <li>
-                  <span className="font-semibold">4. Verify with the guard:</span> run blast_radius with the
-                  exact before/after — blast level here is{" "}
-                  <span className="font-semibold">{detail.impact.level}</span> ({detail.impact.runtimeDependents}{" "}
-                  runtime dependent(s)). Only a clear verdict means the issue is truly fixed.
+                  <span className="font-semibold">4. Verify with the guard:</span> run blast_radius
+                  with the exact before/after — blast level here is{" "}
+                  <span className="font-semibold">{detail.impact.level}</span> (
+                  {detail.impact.runtimeDependents} runtime dependent(s)). Only a clear verdict
+                  means the issue is truly fixed.
                 </li>
               </ol>
               <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -610,17 +674,19 @@ export function IssueDeepDive({
                 </button>
                 {resolved && (
                   <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400">
-                    <Clock className="size-3" /> Resolved — pattern stored for the next change on this
-                    path.
+                    <Clock className="size-3" /> Resolved — pattern stored for the next change on
+                    this path.
                   </span>
                 )}
-                {solveNote && <span className="text-muted-foreground text-[10px]">{solveNote}</span>}
+                {solveNote && (
+                  <span className="text-muted-foreground text-[10px]">{solveNote}</span>
+                )}
               </div>
               {resolved && (
                 <p className="text-muted-foreground mt-3 flex items-start gap-2 text-[11px]">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                  This resolution now shows in “Check before changing” whenever these files come up, so the
-                  same issue does not silently return.
+                  This resolution now shows in “Check before changing” whenever these files come up,
+                  so the same issue does not silently return.
                 </p>
               )}
             </section>

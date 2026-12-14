@@ -4,6 +4,7 @@ import { GraphCanvas, type NodeSignal } from "@/components/graph/GraphCanvas";
 import { BrandMark } from "@/components/BrandMark";
 import { AnimatePresence, motion } from "motion/react";
 import { MentorPanel } from "@/components/graph/MentorPanel";
+import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 import { NodeInspector } from "@/components/graph/NodeInspector";
 import { BeforeYouAct } from "@/components/graph/BeforeYouAct";
 import { ConnectorsPanel } from "@/components/graph/ConnectorsPanel";
@@ -146,8 +147,10 @@ function GraphPage() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ owner, repo }),
       });
-      const payload = (await response.json()) as { error?: string } & RepositorySnapshot;
-      if (!response.ok) throw new Error(payload.error ?? "Analysis failed.");
+      const raw = await readJsonSafe(response);
+      if (!response.ok) throw new Error(apiErrorMessage(raw, response.status));
+      if (raw === null) throw new Error(apiErrorMessage(raw, response.status));
+      const payload = raw as { error?: string } & RepositorySnapshot;
       const { ingestionId: _id, ...rest } = payload as RepositorySnapshot & {
         ingestionId?: string;
       };
