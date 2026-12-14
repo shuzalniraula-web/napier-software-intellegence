@@ -1,0 +1,130 @@
+import { describe, expect, test } from "bun:test";
+import { buildPreflight, findCollisions, type OpenPr } from "../src/lib/cross-changes";
+import { classifyBoundaries } from "../src/lib/org-boundary";
+import type { RepositorySnapshot } from "../src/lib/repository-graph";
+import type { ConsequenceLesson } from "../src/lib/neural-consequence";
+
+const snap = (repo: string, files: Array<Record<string, unknown>>): RepositorySnapshot => ({
+  repository: { full_name: repo },
+  analysis: { files } as RepositorySnapshot["analysis"],
+});
+
+const boundary = classifyBoundaries(
+  [
+    snap("acme/billing", [
+      { path: "src/charge.ts", exports: ["chargeCard"], imports: [] },
+      { path: "src/internal.ts", exports: ["helper"], imports: [{ target: "src/charge.ts" }] },
+    ]),
+    snap("acme/store", [
+      { path: "src/checkout.ts", exports: ["checkout"], imports: [{ target: "src/charge.ts" }] },
+    ]),
+  ],
+  (repo) => (repo === "acme/billing" ? "pod:payments" : "pod:checkout"),
+);
+
+const pr = (over: Partial<OpenPr>): OpenPr => ({
+  repositoryFullName: "acme/billing",
+  number: "1",
+  title: "Change",
+  unitId: "pod:payments",
+  touchedPaths: [],
+  ...over,
+});
+
+describe("cross-team collisions (pre-merge, semantic)", () => {
+  test("two PRs touching the same public contract collide", () => {
+    const collisions = findCollisions(
+      [
+        pr({ number: "88", touchedPaths: ["src/charge.ts"] }),
+        pr({ number: "91", touchedPaths: ["src/charge.ts"] }),
+      ],
+      boundary,
+    );
+    expect(collisions.length).toBe(1);
+    expect(collisions[0]!.kind).toBe("shared-contract");
+    expect(collisions[0]!.prs.map((p) => p.number)).toEqual(["88", "91"]);
+    expect(collisions[0]!.verdict).toContain("same public contract");
+  });
+
+  test("contract change + downstream consumer change collide across pods", () => {
+    const collisions = findCollisions(
+      [
+        pr({ number: "88", touchedPaths: ["src/charge.ts"] }),
+        pr({
+          repositoryFullName: "acme/store",
+          unitId: "pod:checkout",
+          number: "12",
+          touchedPaths: ["src/checkout.ts"],
+        }),
+      ],
+      boundary,
+    );
+    expect(collisions.length).toBe(1);
+    expect(collisions[0]!.kind).toBe("downstream-break");
+    expect(collisions[0]!.affectedUnitIds).toContain("pod:checkout");
+    expect(collisions[0]!.affectedUnitIds).toContain("pod:payments");
+  });
+
+  test("a solo change is not a collision; internal-only changes never collide", () => {
+    expect(findCollisions([pr({ touchedPaths: ["src/charge.ts"] })], boundary)).toEqual([]);
+    expect(
+      findCollisions(
+        [
+          pr({ number: "1", touchedPaths: ["src/internal.ts"] }),
+          pr({ number: "2", touchedPaths: ["src/internal.ts"] }),
+        ],
+        boundary,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("pre-flight ground truth", () => {
+  const lesson = {
+    id: "l1",
+    repository: "acme/billing",
+    path: "src/charge.ts",
+    kind: "protected-path",
+    title: "Treat this path as protected",
+    lesson: "broke often",
+    confidence: 0.8,
+    reviews: 10,
+    resolved: 9,
+    breaks: 4,
+    caught: 3,
+    misses: 1,
+    falseAlarms: 0,
+    breakRate: 0.44,
+    breakRatePercent: 44,
+    baseRate: 0.1,
+    lift: 4.4,
+    riskMultiplier: 1.5,
+    firstAt: "2026-11-01T00:00:00Z",
+    lastAt: "2026-12-01T00:00:00Z",
+    evidenceRefs: [],
+    calibration: {},
+  } as ConsequenceLesson;
+
+  test("shows downstream pods, active edits and the historical invariant", () => {
+    const prA = pr({ number: "88", touchedPaths: ["src/charge.ts"] });
+    const prB = pr({
+      repositoryFullName: "acme/store",
+      unitId: "pod:checkout",
+      number: "12",
+      touchedPaths: ["src/checkout.ts"],
+    });
+    const collisions = findCollisions([prA, prB], boundary);
+    const entries = buildPreflight([prA, prB], boundary, [lesson], collisions);
+    const entryA = entries.find((e) => e.pr.number === "88")!;
+    expect(entryA.contracts.map((c) => c.name)).toEqual(["chargeCard"]);
+    expect(entryA.contracts[0]!.externalUnitIds).toContain("pod:checkout");
+    expect(entryA.activeEdits.map((p) => p.number)).toEqual(["12"]);
+    expect(entryA.invariants[0]!.breakRatePercent).toBe(44);
+  });
+
+  test("changes touching no public contract get no pre-flight entry", () => {
+    expect(
+      buildPreflight([pr({ touchedPaths: ["src/internal.ts"] })], boundary, [lesson], []),
+    ).toEqual([]);
+  });
+});

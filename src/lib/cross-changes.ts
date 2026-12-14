@@ -1,0 +1,260 @@
+/**
+ * Cross-team change intelligence — the pre-merge layer.
+ *
+ * Two derived objects, both pure functions over evidence Napier already
+ * stores (open PR files from GitHub, boundary contracts from stored
+ * analysis, consequence lessons from joined CI outcomes):
+ *
+ * 1. Collisions ("open issues" between teams): pairs/groups of simultaneous
+ *    changes that interact semantically — they touch the same public
+ *    contract, or one changes a contract the other's pod consumes. Each
+ *    change passes alone; together they break. Detected BEFORE merge,
+ *    while the fix still costs one edit.
+ *
+ * 2. Pre-flight: for any open change touching a public contract, the shared
+ *    ground truth in one place — contracts touched, downstream consuming
+ *    pods, other active edits on the same boundary, and the historical
+ *    invariants (measured lessons) for those paths.
+ *
+ * Nothing here needs runtime telemetry: it all comes from code structure
+ * and recorded history, which is exactly the side of the merge line the
+ * runtime tools cannot see.
+ */
+
+import { contractPathInScope, type Contract } from "@/lib/contracts";
+import type { BoundaryContract } from "@/lib/org-boundary";
+import type { ConsequenceLesson } from "@/lib/neural-consequence";
+
+export type OpenPr = {
+  repositoryFullName: string;
+  number: string;
+  title: string;
+  url?: string;
+  unitId: string;
+  touchedPaths: string[];
+};
+
+export type CollisionGroup = {
+  id: string;
+  kind: "shared-contract" | "downstream-break" | "mixed";
+  prs: OpenPr[];
+  contracts: Array<{ id: string; name: string; owner: string }>;
+  affectedUnitIds: string[];
+  verdict: string;
+};
+
+export type PreflightEntry = {
+  pr: OpenPr;
+  contracts: Array<{
+    id: string;
+    name: string;
+    ownerUnitId: string;
+    externalUnitIds: string[];
+  }>;
+  /** other PRs interacting with this one right now (its collision group, if any) */
+  activeEdits: OpenPr[];
+  /** measured historical invariants for the touched contract paths */
+  invariants: Array<{ title: string; breakRatePercent: number; confidence: number }>;
+};
+
+function contractsTouchedBy(pr: OpenPr, boundary: BoundaryContract[]): BoundaryContract[] {
+  return boundary.filter(
+    (c) =>
+      c.visibility === "public" &&
+      c.owner === pr.repositoryFullName &&
+      c.path &&
+      pr.touchedPaths.some((p) => contractPathInScope(c.path, [p])),
+  );
+}
+
+function externalUnitsOf(contracts: BoundaryContract[]): string[] {
+  return [
+    ...new Set(
+      contracts.flatMap((c) =>
+        c.externalConsumers.map((x) => x.unitId).filter((u) => u !== c.ownerUnitId),
+      ),
+    ),
+  ].sort();
+}
+
+/**
+ * Groups simultaneous changes whose interaction can break a sibling pod:
+ * union-find over PRs linked by (a) touching the same public contract, or
+ * (b) one touching a contract whose consumers include the other's repo.
+ * Solo changes are not collisions — they surface only in pre-flight.
+ */
+export function findCollisions(prs: OpenPr[], boundary: BoundaryContract[]): CollisionGroup[] {
+  const publicContracts = boundary.filter((c) => c.visibility === "public");
+  if (!prs.length || !publicContracts.length) return [];
+
+  const touched = new Map<number, BoundaryContract[]>();
+  prs.forEach((pr, i) => {
+    const hits = contractsTouchedBy(pr, publicContracts);
+    if (hits.length) touched.set(i, hits);
+  });
+  if (!touched.size) return [];
+
+  const parent = prs.map((_, i) => i);
+  const find = (x: number): number => (parent[x] === x ? x : (parent[x] = find(parent[x]!)));
+  const union = (a: number, b: number) => {
+    parent[find(a)] = find(b);
+  };
+
+  const edgeKinds = new Map<string, Set<string>>(); // groupKey later; per-pair kinds stored during union
+  const pairKinds = new Map<string, string>();
+  const key = (a: number, b: number) => `${Math.min(a, b)}:${Math.max(a, b)}`;
+
+  // (a) shared contract
+  const byContract = new Map<string, number[]>();
+  for (const [i, contracts] of touched)
+    for (const c of contracts) {
+      const list = byContract.get(c.id) ?? [];
+      list.push(i);
+      byContract.set(c.id, list);
+    }
+  for (const list of byContract.values())
+    for (let k = 1; k < list.length; k++) {
+      union(list[0]!, list[k]!);
+      pairKinds.set(key(list[0]!, list[k]!), "shared-contract");
+    }
+
+  // (b) downstream break: PR i changes contract C; PR j (other repo) touches
+  // a file that stored analysis shows consuming C, or lives in a unit that does.
+  prs.forEach((prI, i) => {
+    for (const c of touched.get(i) ?? []) {
+      prs.forEach((prJ, j) => {
+        if (i === j) return;
+        const consumerHit =
+          c.externalConsumers.some(
+            (x) =>
+              x.repository === prJ.repositoryFullName &&
+              prJ.touchedPaths.some(
+                (p) => contractPathInScope(x.file, [p]) || contractPathInScope(p, [x.file]),
+              ),
+          ) ||
+          c.externalConsumers.some((x) => x.unitId === prJ.unitId && x.unitId !== c.ownerUnitId);
+        if (consumerHit) {
+          union(i, j);
+          const prev = pairKinds.get(key(i, j));
+          pairKinds.set(
+            key(i, j),
+            prev && prev !== "downstream-break" ? "mixed" : "downstream-break",
+          );
+          edgeKinds.set(key(i, j), new Set([prev ?? "", "downstream-break"]));
+        }
+      });
+    }
+  });
+
+  const groups = new Map<number, number[]>();
+  // Group EVERY pr, not just contract-touching ones: the downstream side of
+  // a collision often touches no contract itself (it touches the consumer).
+  for (let i = 0; i < prs.length; i++) {
+    const root = find(i);
+    const list = groups.get(root) ?? [];
+    list.push(i);
+    groups.set(root, list);
+  }
+
+  const collisions: CollisionGroup[] = [];
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    if (!members.some((i) => touched.has(i))) continue;
+    const memberSet = new Set(members);
+    const kinds = new Set<string>();
+    for (const [k, kind] of pairKinds) {
+      const [a, b] = k.split(":").map(Number);
+      if (memberSet.has(a!) && memberSet.has(b!)) kinds.add(kind);
+    }
+    const contractsMap = new Map<string, BoundaryContract>();
+    for (const i of members) for (const c of touched.get(i) ?? []) contractsMap.set(c.id, c);
+    const contracts = [...contractsMap.values()].sort((a, b) => a.id.localeCompare(b.id));
+    const groupPrs = members
+      .map((i) => prs[i]!)
+      .sort(
+        (a, b) =>
+          a.repositoryFullName.localeCompare(b.repositoryFullName) ||
+          a.number.localeCompare(b.number),
+      );
+    const affected = [
+      ...new Set([...contracts.map((c) => c.ownerUnitId), ...externalUnitsOf(contracts)]),
+    ].sort();
+    const kind: CollisionGroup["kind"] =
+      kinds.size > 1 || kinds.has("mixed")
+        ? "mixed"
+        : kinds.has("downstream-break")
+          ? "downstream-break"
+          : "shared-contract";
+    const contractNames = contracts.map((c) => c.name).join(", ");
+    const verdict =
+      kind === "shared-contract"
+        ? `${groupPrs.length} changes touch the same public contract (${contractNames}) at the same time. Each passes alone; together they collide. Land them as one bundle, in order.`
+        : kind === "downstream-break"
+          ? `One change alters a contract another active change depends on (${contractNames}). Land the contract change and its consumers together, in order.`
+          : `These changes interact through ${contractNames}: shared contracts and downstream consumers. Treat them as one bundle and merge in order.`;
+    collisions.push({
+      id: `collision:${contracts.map((c) => c.id).join("+")}:${groupPrs.map((p) => `${p.repositoryFullName}#${p.number}`).join(",")}`,
+      kind,
+      prs: groupPrs,
+      contracts: contracts.map((c) => ({ id: c.id, name: c.name, owner: c.owner })),
+      affectedUnitIds: affected,
+      verdict,
+    });
+  }
+
+  return collisions.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/**
+ * Pre-flight ground truth for every open change that touches a public
+ * contract: contract diff surface, downstream consuming pods, other active
+ * edits on the same boundary, and measured historical invariants.
+ */
+export function buildPreflight(
+  prs: OpenPr[],
+  boundary: BoundaryContract[],
+  lessons: ConsequenceLesson[],
+  collisions: CollisionGroup[],
+): PreflightEntry[] {
+  const entries: PreflightEntry[] = [];
+  for (const pr of prs) {
+    const contracts = contractsTouchedBy(pr, boundary);
+    if (!contracts.length) continue;
+    const group = collisions.find((g) =>
+      g.prs.some((p) => p.repositoryFullName === pr.repositoryFullName && p.number === pr.number),
+    );
+    const invariants = contracts.flatMap((c) =>
+      lessons
+        .filter(
+          (l) =>
+            l.repository === c.owner &&
+            l.path &&
+            (contractPathInScope(c.path, [l.path]) || contractPathInScope(l.path, [c.path])) &&
+            (l.breaks > 0 || l.lift > 1.5),
+        )
+        .map((l) => ({
+          title: l.title,
+          breakRatePercent: l.breakRatePercent,
+          confidence: l.confidence,
+        })),
+    );
+    entries.push({
+      pr,
+      contracts: contracts.map((c) => ({
+        id: c.id,
+        name: c.name,
+        ownerUnitId: c.ownerUnitId,
+        externalUnitIds: externalUnitsOf([c]),
+      })),
+      activeEdits: group
+        ? group.prs.filter(
+            (p) => !(p.repositoryFullName === pr.repositoryFullName && p.number === pr.number),
+          )
+        : [],
+      invariants,
+    });
+  }
+  return entries;
+}
+
+export type { Contract };

@@ -12,6 +12,7 @@ import {
 } from "@/lib/org-boundary";
 import { loadWorkspaceSignals } from "@/lib/workspace-signals.server";
 import { deriveContractRisks, deriveMemoryHits, deriveRecurrences } from "@/lib/deep-activity";
+import { buildPreflight, findCollisions } from "@/lib/cross-changes";
 import { consequenceOverview } from "@/lib/consequence-memory.server";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 
@@ -28,10 +29,10 @@ import type { RepositorySnapshot } from "@/lib/repository-graph";
  * `notes` in the payload — never invented structure.
  */
 
-const MAX_SNAPSHOT_REPOS = 8;
+const MAX_SNAPSHOT_REPOS = 6;
 const MAX_PR_REPOS = 6;
-const MAX_PR_FILE_FETCHES = 8;
-const MAX_THREAD_ISSUES = 10;
+const MAX_PR_FILE_FETCHES = 14;
+const MAX_THREAD_ISSUES = 8;
 
 type MemberRow = {
   github_user_id: string;
@@ -380,6 +381,18 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
             memoryHits: deriveMemoryHits(activitySignals, lessons),
           };
 
+          // Cross-team collisions + pre-flight (from the same bounded PR fetches).
+          const prInputs = prs.map((p) => ({
+            repositoryFullName: p.repositoryFullName,
+            number: p.number,
+            title: p.title,
+            url: p.url ?? "",
+            unitId: org.repoToUnitId[p.repositoryFullName] ?? "org",
+            touchedPaths: p.touchedPaths,
+          }));
+          const collisions = findCollisions(prInputs, boundary);
+          const preflight = buildPreflight(prInputs, boundary, lessons, collisions);
+
           return json({
             units: org.units,
             repoToUnitId: org.repoToUnitId,
@@ -424,6 +437,38 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
               })),
             })),
             deepActivity,
+            collisions: collisions.map((c) => ({
+              id: c.id,
+              kind: c.kind,
+              contracts: c.contracts,
+              prs: c.prs.map((p) => ({
+                repository: p.repositoryFullName,
+                number: p.number,
+                title: p.title,
+                url: p.url ?? "",
+                unitId: p.unitId,
+              })),
+              affectedUnitIds: c.affectedUnitIds,
+              verdict: c.verdict,
+            })),
+            preflight: preflight.map((pf) => ({
+              pr: {
+                repository: pf.pr.repositoryFullName,
+                number: pf.pr.number,
+                title: pf.pr.title,
+                url: pf.pr.url ?? "",
+                unitId: pf.pr.unitId,
+              },
+              contracts: pf.contracts,
+              activeEdits: pf.activeEdits.map((p) => ({
+                repository: p.repositoryFullName,
+                number: p.number,
+                title: p.title,
+                url: p.url ?? "",
+                unitId: p.unitId,
+              })),
+              invariants: pf.invariants,
+            })),
             notes,
           });
         } catch (error) {

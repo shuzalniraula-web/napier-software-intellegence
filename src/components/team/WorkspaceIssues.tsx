@@ -240,6 +240,41 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
   const [repoToUnitId, setRepoToUnitId] = useState<Record<string, string>>({});
   const [unitParents, setUnitParents] = useState<Record<string, string | null>>({});
   const [boundaryContracts, setBoundaryContracts] = useState<BoundaryContract[]>([]);
+  const [collisions, setCollisions] = useState<
+    Array<{
+      id: string;
+      kind: string;
+      contracts: Array<{ id: string; name: string; owner: string }>;
+      prs: Array<{
+        repository: string;
+        number: string;
+        title: string;
+        url: string;
+        unitId: string;
+      }>;
+      affectedUnitIds: string[];
+      verdict: string;
+    }>
+  >([]);
+  const [preflight, setPreflight] = useState<
+    Array<{
+      pr: { repository: string; number: string; title: string; url: string; unitId: string };
+      contracts: Array<{
+        id: string;
+        name: string;
+        ownerUnitId: string;
+        externalUnitIds: string[];
+      }>;
+      activeEdits: Array<{
+        repository: string;
+        number: string;
+        title: string;
+        url: string;
+        unitId: string;
+      }>;
+      invariants: Array<{ title: string; breakRatePercent: number; confidence: number }>;
+    }>
+  >([]);
 
   useEffect(() => {
     setFixPlans(readFixPlans());
@@ -296,11 +331,15 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             units?: Array<{ id: string; kind: string; name: string; parentId: string | null }>;
             repoToUnitId?: Record<string, string>;
             boundaryContracts?: BoundaryContract[];
+            collisions?: typeof collisions;
+            preflight?: typeof preflight;
           } | null,
         ) => {
           setBundles(data?.bundles ?? []);
           setThreads(data?.threads ?? []);
           setBoundaryContracts(data?.boundaryContracts ?? []);
+          setCollisions(data?.collisions ?? []);
+          setPreflight(data?.preflight ?? []);
           setRepoToUnitId(data?.repoToUnitId ?? {});
           setUnitNames(Object.fromEntries((data?.units ?? []).map((u) => [u.id, u.name])));
           setPodOptions((data?.units ?? []).filter((u) => u.kind === "pod" || u.kind === "domain"));
@@ -848,19 +887,19 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
         </button>
       </header>
 
-      {bundles.length > 0 && (
+      {collisions.length > 0 && (
         <div className="space-y-2 border-b border-border p-4 sm:px-5">
           <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-            Merge bundles
+            Open issues · cross-team collisions
           </p>
-          {bundles.map((bundle) => (
+          {collisions.map((group) => (
             <div
-              key={bundle.id}
-              className="border-primary/25 bg-primary/5 rounded-xl border px-4 py-3"
+              key={group.id}
+              className="border-rose-400/30 bg-rose-400/5 rounded-xl border px-4 py-3"
             >
-              <p className="text-[12px] leading-relaxed">{bundle.verdict}</p>
+              <p className="text-[12px] leading-relaxed">{group.verdict}</p>
               <ul className="mt-2 space-y-1">
-                {bundle.prs.map((pr) => {
+                {group.prs.map((pr) => {
                   const match = issues.find(
                     (x) => x.repository_full_name === pr.repository && x.issue_number === pr.number,
                   );
@@ -891,89 +930,77 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
                           {pr.repository}#{pr.number}
                         </span>
                       )}{" "}
-                      <span className="text-muted-foreground">{pr.title}</span>
+                      <span className="text-muted-foreground">
+                        {pr.title} · @{unitNames[pr.unitId] ?? pr.unitId}
+                      </span>
                     </li>
                   );
                 })}
               </ul>
               <p className="text-muted-foreground mt-2 font-mono text-[10px]">
-                {bundle.contracts.map((c) => `${c.name} (${c.owner})`).join(" · ")}
+                {group.contracts.map((c) => `${c.name} (${c.owner})`).join(" · ")} — affects{" "}
+                {group.affectedUnitIds.map((id) => unitNames[id] ?? id).join(", ")}
               </p>
             </div>
           ))}
         </div>
       )}
 
-      {threads.length > 0 && (
+      {preflight.length > 0 && (
         <div className="space-y-2 border-b border-border p-4 sm:px-5">
           <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-            Root-cause threads
+            Pre-flight
           </p>
-          {threads.map((thread) => {
-            const originLabel = thread.originRef.startsWith("commit:")
-              ? `commit ${thread.originRef.slice("commit:".length, "commit:".length + 10)}`
-              : thread.originRef;
+          {preflight.map((pf) => {
+            const match = issues.find(
+              (x) => x.repository_full_name === pf.pr.repository && x.issue_number === pf.pr.number,
+            );
             return (
-              <div
-                key={thread.id}
-                className="border-border bg-background/60 rounded-xl border px-4 py-3"
-              >
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <span className="font-mono text-[11px] font-medium">{originLabel}</span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[9px] font-medium ${
-                      thread.state === "open"
-                        ? "bg-rose-500/10 text-rose-300"
-                        : "bg-emerald-500/10 text-emerald-300"
-                    }`}
-                  >
-                    {thread.state === "open" ? "Still open" : "All linked issues closed"}
+              <div key={`${pf.pr.repository}#${pf.pr.number}`} className="py-2">
+                <p className="text-[12px] leading-relaxed">
+                  {match ? (
+                    <button
+                      type="button"
+                      onClick={() => void openIssue(match)}
+                      className="text-primary font-mono hover:underline"
+                    >
+                      {pf.pr.repository}#{pf.pr.number}
+                    </button>
+                  ) : pf.pr.url ? (
+                    <a
+                      href={pf.pr.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-primary font-mono hover:underline"
+                    >
+                      {pf.pr.repository}#{pf.pr.number}
+                    </a>
+                  ) : (
+                    <span className="font-mono">
+                      {pf.pr.repository}#{pf.pr.number}
+                    </span>
+                  )}{" "}
+                  <span className="font-medium">{pf.pr.title}</span>{" "}
+                  <span className="text-muted-foreground">
+                    · @{unitNames[pf.pr.unitId] ?? pf.pr.unitId}
                   </span>
-                  <span className="text-muted-foreground ml-auto text-[10px]">
-                    Affects: {thread.unitIds.map((id) => unitNames[id] ?? id).join(", ")}
-                  </span>
-                </div>
-                <ul className="mt-2 space-y-1">
-                  {thread.symptoms.map((s, i) => {
-                    const match = s.number
-                      ? issues.find(
-                          (x) =>
-                            x.repository_full_name === s.repository && x.issue_number === s.number,
-                        )
-                      : undefined;
-                    return (
-                      <li
-                        key={`${s.repository}-${s.number || i}`}
-                        className="text-[11px] leading-relaxed"
-                      >
-                        {match ? (
-                          <button
-                            type="button"
-                            onClick={() => void openIssue(match)}
-                            className="text-primary hover:underline"
-                          >
-                            {s.repository}#{s.number}
-                          </button>
-                        ) : s.url ? (
-                          <a
-                            href={s.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-primary hover:underline"
-                          >
-                            {s.repository}
-                            {s.number ? `#${s.number}` : ""}
-                          </a>
-                        ) : (
-                          <span className="font-mono">{s.repository}</span>
-                        )}{" "}
-                        <span className="text-muted-foreground">
-                          {s.title} · {unitNames[s.unitId] ?? s.unitId}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
+                </p>
+                <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+                  Touches {pf.contracts.map((c) => c.name).join(", ")} — consumed by{" "}
+                  {[...new Set(pf.contracts.flatMap((c) => c.externalUnitIds))]
+                    .map((id) => unitNames[id] ?? id)
+                    .join(", ") || "its own pod"}
+                  {pf.activeEdits.length > 0
+                    ? ` · also being edited now: ${pf.activeEdits.map((p) => `${p.repository}#${p.number}`).join(", ")}`
+                    : " · no other active edits on this boundary"}
+                </p>
+                {pf.invariants.length > 0 && (
+                  <p className="text-amber-300/90 mt-1 text-[11px] leading-relaxed">
+                    History here: {pf.invariants[0]!.title} — broke{" "}
+                    {pf.invariants[0]!.breakRatePercent}% of checked changes (confidence{" "}
+                    {Math.round(pf.invariants[0]!.confidence * 100)}%).
+                  </p>
+                )}
               </div>
             );
           })}
