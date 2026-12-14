@@ -186,7 +186,25 @@ function DepRow({ edge, repo }: { edge: DependencyEdge; repo: string }) {
   );
 }
 
-export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
+function timeAgo(value: string): string {
+  if (!value) return "";
+  const delta = Date.now() - Date.parse(value);
+  if (!Number.isFinite(delta)) return "";
+  const minutes = Math.round(delta / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.round(hours / 24)}d ago`;
+}
+
+export function WorkspaceIssues({
+  workspaceId,
+  onOpenCowork,
+}: {
+  workspaceId: string;
+  onOpenCowork?: ((question: string) => void) | undefined;
+}) {
   const [issues, setIssues] = useState<WorkspaceIssue[]>([]);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -239,7 +257,35 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
   const [repoToUnitId, setRepoToUnitId] = useState<Record<string, string>>({});
   const [unitParents, setUnitParents] = useState<Record<string, string | null>>({});
   const [boundaryContracts, setBoundaryContracts] = useState<BoundaryContract[]>([]);
-  const [segment, setSegment] = useState<"open-issues" | "preflight" | "ripple">("open-issues");
+  const [segment, setSegment] = useState<"open-issues" | "preflight" | "ripple" | "radar">(
+    "open-issues",
+  );
+  const [radar, setRadar] = useState<{
+    presence: Array<{
+      contractId: string;
+      contractName: string;
+      ownerUnitId: string;
+      ownerLeadLogin: string | null;
+      collision: boolean;
+      edits: Array<{
+        repository: string;
+        number: string;
+        title: string;
+        url: string;
+        authorLogin: string;
+        updatedAt: string;
+        unitId: string;
+      }>;
+    }>;
+    reviews: Array<{
+      pr: { repository: string; number: string; title: string; url: string; unitId: string };
+      contractId: string;
+      contractName: string;
+      reviewByLeadLogin: string | null;
+      ownerUnitId: string;
+      notifyUnitIds: string[];
+    }>;
+  }>({ presence: [], reviews: [] });
   const [rippleId, setRippleId] = useState<string | null>(null);
   const [collisions, setCollisions] = useState<
     Array<{
@@ -328,6 +374,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             units?: Array<{ id: string; kind: string; name: string; parentId: string | null }>;
             repoToUnitId?: Record<string, string>;
             boundaryContracts?: BoundaryContract[];
+            radar?: typeof radar;
             collisions?: typeof collisions;
             preflight?: typeof preflight;
           } | null,
@@ -335,6 +382,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
           setBundles(data?.bundles ?? []);
           setThreads(data?.threads ?? []);
           setBoundaryContracts(data?.boundaryContracts ?? []);
+          if (data?.radar) setRadar(data.radar);
           setCollisions(data?.collisions ?? []);
           setPreflight(data?.preflight ?? []);
           setRepoToUnitId(data?.repoToUnitId ?? {});
@@ -873,6 +921,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
                 label: "Ripple",
                 count: new Set(preflight.flatMap((pf) => pf.contracts.map((c) => c.id))).size,
               },
+              { id: "radar", label: "Radar", count: radar.presence.length },
             ] as const
           ).map((t) => (
             <button
@@ -1033,6 +1082,100 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {segment === "radar" && (
+        <div className="space-y-4 border-b border-border p-4 sm:px-5">
+          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Live presence · who is editing what now
+          </p>
+          {radar.presence.length === 0 ? (
+            <p className="text-muted-foreground text-[11px] leading-relaxed">
+              No live edits on a boundary contract right now. The moment a pod or agent starts
+              changing one, their presence shows here — and if two pods overlap, Radar alerts before
+              anything merges.
+            </p>
+          ) : (
+            radar.presence.map((entry) => (
+              <div
+                key={entry.contractId}
+                className={
+                  entry.collision
+                    ? "border-l-2 border-rose-400 py-1 pl-3"
+                    : "border-l-2 border-transparent py-1 pl-3"
+                }
+              >
+                <p className="text-[12px]">
+                  <span className="font-mono font-medium">{entry.contractName}</span>{" "}
+                  <span className="text-muted-foreground">
+                    · owned by {unitNames[entry.ownerUnitId] ?? entry.ownerUnitId}
+                    {entry.ownerLeadLogin ? ` (@${entry.ownerLeadLogin})` : ""}
+                  </span>
+                  {entry.collision && (
+                    <span className="ml-2 rounded-full bg-rose-500/10 px-2 py-0.5 text-[9px] font-semibold text-rose-300">
+                      Collision
+                    </span>
+                  )}
+                </p>
+                {entry.edits.map((e, i) => (
+                  <p
+                    key={`${e.repository}#${e.number}-${i}`}
+                    className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed"
+                  >
+                    {e.authorLogin ? `@${e.authorLogin}` : "unknown author"} ·{" "}
+                    {unitNames[e.unitId] ?? e.unitId} · {e.repository}#{e.number}
+                    {e.updatedAt ? ` · edited ${timeAgo(e.updatedAt)}` : ""}
+                    <span className="text-foreground/80"> — {e.title}</span>
+                  </p>
+                ))}
+              </div>
+            ))
+          )}
+
+          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Boundary reviews
+          </p>
+          {radar.reviews.length === 0 ? (
+            <p className="text-muted-foreground text-[11px] leading-relaxed">
+              No boundary-crossing change is waiting for review. When one appears, it routes here to
+              the owning pod&apos;s lead — with every downstream pod named.
+            </p>
+          ) : (
+            radar.reviews.map((r, i) => (
+              <div
+                key={`${r.pr.repository}#${r.pr.number}-${r.contractId}-${i}`}
+                className="flex flex-wrap items-baseline justify-between gap-2 py-1"
+              >
+                <p className="min-w-0 text-[11px] leading-relaxed">
+                  <span className="font-mono">
+                    {r.pr.repository}#{r.pr.number}
+                  </span>{" "}
+                  <span className="text-muted-foreground">
+                    touches {r.contractName} → review by{" "}
+                    {r.reviewByLeadLogin ? `@${r.reviewByLeadLogin}` : "the owning lead"} (
+                    {unitNames[r.ownerUnitId] ?? r.ownerUnitId})
+                    {r.notifyUnitIds.length > 0
+                      ? ` · also notify ${r.notifyUnitIds.map((id) => unitNames[id] ?? id).join(", ")}`
+                      : ""}
+                  </span>
+                </p>
+                {onOpenCowork && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenCowork(
+                        `Boundary review: ${r.pr.repository}#${r.pr.number} (${r.pr.title}) touches ${r.contractName}. Check its downstream consumers and propose the review checks.`,
+                      )
+                    }
+                    className="text-primary shrink-0 text-[10px] font-medium hover:underline"
+                  >
+                    Hand to Co Work →
+                  </button>
+                )}
+              </div>
+            ))
+          )}
         </div>
       )}
 

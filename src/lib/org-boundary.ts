@@ -36,6 +36,8 @@ export type BundlePrInput = {
   number: string;
   title: string;
   url?: string;
+  authorLogin?: string;
+  updatedAt?: string;
   touchedPaths: string[];
 };
 

@@ -12,7 +12,7 @@ import {
 } from "@/lib/org-boundary";
 import { loadWorkspaceSignals } from "@/lib/workspace-signals.server";
 import { deriveContractRisks, deriveMemoryHits, deriveRecurrences } from "@/lib/deep-activity";
-import { buildPreflight, findCollisions } from "@/lib/cross-changes";
+import { buildPreflight, deriveRadar, findCollisions } from "@/lib/cross-changes";
 import { consequenceOverview } from "@/lib/consequence-memory.server";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 
@@ -120,6 +120,8 @@ async function openPrsWithFiles(
         number,
         title: String(pull["title"] ?? "Untitled pull request").slice(0, 200),
         url: String(pull["html_url"] ?? ""),
+        authorLogin: String((pull["user"] as Record<string, unknown> | undefined)?.["login"] ?? ""),
+        updatedAt: String(pull["updated_at"] ?? ""),
         touchedPaths,
       });
     }
@@ -399,6 +401,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
           // Rust verdict engine first (napier-core collisions); the pure TS
           // grouping above stays only as a labelled fallback if Fly is
           // unreachable — never a silent substitution.
+          const radar = deriveRadar(prInputs, boundary, org.units);
           let collisions = findCollisions(prInputs, boundary);
           let preflight = buildPreflight(prInputs, boundary, lessons, collisions);
           let verdictEngine: "rust" | "ts-fallback" = "ts-fallback";
@@ -588,6 +591,38 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
               })),
               invariants: pf.invariants,
             })),
+            radar: {
+              presence: radar.presence.map((entry) => ({
+                contractId: entry.contractId,
+                contractName: entry.contractName,
+                ownerUnitId: entry.ownerUnitId,
+                ownerLeadLogin: entry.ownerLeadLogin,
+                collision: entry.collision,
+                edits: entry.edits.map((e) => ({
+                  repository: e.pr.repositoryFullName,
+                  number: e.pr.number,
+                  title: e.pr.title,
+                  url: e.pr.url ?? "",
+                  authorLogin: e.pr.authorLogin ?? "",
+                  updatedAt: e.pr.updatedAt ?? "",
+                  unitId: e.unitId,
+                })),
+              })),
+              reviews: radar.reviews.map((r) => ({
+                pr: {
+                  repository: r.pr.repositoryFullName,
+                  number: r.pr.number,
+                  title: r.pr.title,
+                  url: r.pr.url ?? "",
+                  unitId: r.pr.unitId,
+                },
+                contractId: r.contractId,
+                contractName: r.contractName,
+                reviewByLeadLogin: r.reviewByLeadLogin,
+                ownerUnitId: r.ownerUnitId,
+                notifyUnitIds: r.notifyUnitIds,
+              })),
+            },
             notes,
           });
         } catch (error) {

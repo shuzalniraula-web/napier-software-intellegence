@@ -30,6 +30,8 @@ export type OpenPr = {
   number: string;
   title: string;
   url?: string;
+  authorLogin?: string;
+  updatedAt?: string;
   unitId: string;
   touchedPaths: string[];
 };
@@ -255,6 +257,98 @@ export function buildPreflight(
     });
   }
   return entries;
+}
+
+/* ---------------- Collision Radar (live presence + boundary reviews) ---------------- */
+
+export type RadarEdit = {
+  pr: OpenPr;
+  unitId: string;
+};
+
+export type RadarContract = {
+  contractId: string;
+  contractName: string;
+  ownerUnitId: string;
+  ownerLeadLogin: string | null;
+  edits: RadarEdit[];
+  /** ≥2 distinct units editing this boundary simultaneously */
+  collision: boolean;
+};
+
+export type RadarReview = {
+  pr: OpenPr;
+  contractId: string;
+  contractName: string;
+  reviewByLeadLogin: string | null;
+  ownerUnitId: string;
+  notifyUnitIds: string[];
+};
+
+export type Radar = {
+  presence: RadarContract[];
+  reviews: RadarReview[];
+};
+
+/**
+ * Live spatial presence over boundary contracts: who (which pod, which
+ * author) is editing what right now, sorted by most recent activity.
+ * A contract edited from ≥2 units at once is a collision-radar alert.
+ * Boundary reviews are the complement: a change whose owner pod differs
+ * from the contract's owning pod routes to that pod's lead, with the
+ * downstream pods named as reviewers to notify.
+ */
+export function deriveRadar(
+  prs: OpenPr[],
+  boundary: BoundaryContract[],
+  units: Array<{ id: string; leadLogin: string | null }>,
+): Radar {
+  const leadOf = new Map(units.map((u) => [u.id, u.leadLogin]));
+  const byContract = new Map<string, RadarContract>();
+  const reviews: RadarReview[] = [];
+
+  for (const pr of prs) {
+    for (const contract of contractsTouchedBy(pr, boundary)) {
+      const entry =
+        byContract.get(contract.id) ??
+        ({
+          contractId: contract.id,
+          contractName: contract.name,
+          ownerUnitId: contract.ownerUnitId,
+          ownerLeadLogin: leadOf.get(contract.ownerUnitId) ?? null,
+          edits: [],
+          collision: false,
+        } as RadarContract);
+      entry.edits.push({ pr, unitId: pr.unitId });
+      byContract.set(contract.id, entry);
+
+      if (pr.unitId !== contract.ownerUnitId) {
+        reviews.push({
+          pr,
+          contractId: contract.id,
+          contractName: contract.name,
+          reviewByLeadLogin: leadOf.get(contract.ownerUnitId) ?? null,
+          ownerUnitId: contract.ownerUnitId,
+          notifyUnitIds: externalUnitsOf([contract]),
+        });
+      }
+    }
+  }
+
+  const presence = [...byContract.values()].map((entry) => ({
+    ...entry,
+    edits: [...entry.edits].sort((a, b) =>
+      (b.pr.updatedAt ?? "").localeCompare(a.pr.updatedAt ?? ""),
+    ),
+    collision: new Set(entry.edits.map((e) => e.unitId)).size >= 2,
+  }));
+  presence.sort((a, b) => {
+    const ta = a.edits[0]?.pr.updatedAt ?? "";
+    const tb = b.edits[0]?.pr.updatedAt ?? "";
+    return tb.localeCompare(ta);
+  });
+
+  return { presence, reviews };
 }
 
 export type { Contract };

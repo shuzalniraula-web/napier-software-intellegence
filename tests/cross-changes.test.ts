@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildPreflight, findCollisions, type OpenPr } from "../src/lib/cross-changes";
+import { buildPreflight, deriveRadar, findCollisions, type OpenPr } from "../src/lib/cross-changes";
 import { classifyBoundaries } from "../src/lib/org-boundary";
 import type { RepositorySnapshot } from "../src/lib/repository-graph";
 import type { ConsequenceLesson } from "../src/lib/neural-consequence";
@@ -126,5 +126,60 @@ describe("pre-flight ground truth", () => {
     expect(
       buildPreflight([pr({ touchedPaths: ["src/internal.ts"] })], boundary, [lesson], []),
     ).toEqual([]);
+  });
+});
+
+describe("collision radar (live presence + boundary reviews)", () => {
+  const units = [
+    { id: "pod:payments", leadLogin: "amy" },
+    { id: "pod:checkout", leadLogin: "cy" },
+  ];
+
+  test("two pods editing one contract simultaneously flag a collision", () => {
+    const radar = deriveRadar(
+      [
+        pr({
+          number: "88",
+          touchedPaths: ["src/charge.ts"],
+          authorLogin: "amy",
+          updatedAt: "2026-12-14T09:00:00Z",
+        }),
+        pr({
+          repositoryFullName: "acme/billing",
+          unitId: "pod:checkout",
+          number: "90",
+          touchedPaths: ["src/charge.ts"],
+          authorLogin: "cy",
+          updatedAt: "2026-12-14T10:00:00Z",
+        }),
+      ],
+      boundary,
+      units,
+    );
+    expect(radar.presence.length).toBe(1);
+    expect(radar.presence[0]!.collision).toBe(true);
+    expect(radar.presence[0]!.ownerLeadLogin).toBe("amy");
+    // Most recent edit first.
+    expect(radar.presence[0]!.edits[0]!.pr.number).toBe("90");
+    // The checkout-pod edit crosses the payments boundary -> review routed to amy.
+    expect(radar.reviews.length).toBe(1);
+    expect(radar.reviews[0]!.reviewByLeadLogin).toBe("amy");
+    expect(radar.reviews[0]!.notifyUnitIds).toContain("pod:checkout");
+  });
+
+  test("single-pod edit is presence without collision or review", () => {
+    const radar = deriveRadar(
+      [pr({ touchedPaths: ["src/charge.ts"], authorLogin: "amy" })],
+      boundary,
+      units,
+    );
+    expect(radar.presence[0]!.collision).toBe(false);
+    expect(radar.reviews).toEqual([]);
+  });
+
+  test("no boundary touches -> empty radar", () => {
+    const radar = deriveRadar([pr({ touchedPaths: ["src/internal.ts"] })], boundary, units);
+    expect(radar.presence).toEqual([]);
+    expect(radar.reviews).toEqual([]);
   });
 });

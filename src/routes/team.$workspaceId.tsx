@@ -617,7 +617,16 @@ function TeamWorkspaceDashboardPage() {
                     }}
                   />
                 )}
-                {tab === "issues" && <WorkspaceIssues workspaceId={workspaceId} />}
+                {tab === "issues" && (
+                  <WorkspaceIssues
+                    workspaceId={workspaceId}
+                    onOpenCowork={(question) => {
+                      setCoworkTask(question);
+                      setCoworkKey((k) => k + 1);
+                      setTab("cowork");
+                    }}
+                  />
+                )}
                 {tab === "cowork" && (
                   <WorkspaceCowork
                     key={coworkKey}
