@@ -504,12 +504,7 @@ function TeamWorkspacePage() {
             </p>
           </section>
         ) : (
-          <section className="border-border bg-card/60 animate-rise relative overflow-hidden rounded-3xl border px-5 py-8 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:px-10 sm:py-12">
-            <div
-              aria-hidden="true"
-              className="bg-grid pointer-events-none absolute inset-0 opacity-30"
-            />
-            <div aria-hidden="true" className="aurora -top-24 -left-24 size-72 bg-primary/10" />
+          <section className="animate-rise relative px-1 py-6">
             <div className="relative grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
               <div>
                 <p className="text-primary text-xs font-semibold tracking-normal uppercase">
@@ -591,7 +586,7 @@ function TeamWorkspacePage() {
             <LoaderCircle className="size-4 animate-spin" /> Reading your workspace…
           </div>
         ) : !user ? (
-          <section className="max-w-xl rounded-2xl border border-border bg-card p-6 sm:p-8">
+          <section className="max-w-xl border-t border-border/60 pt-8">
             <h2 className="text-lg font-semibold">Connect your account</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               Join a workspace with your GitHub or Gmail account, then choose which repositories to
@@ -1012,8 +1007,8 @@ function TeamWorkspacePage() {
                             )}
                           {sharing && (
                             <p className="mt-2 text-xs text-muted-foreground">
-                              {shareProgress}. You can keep this page open while Napier analyzes each
-                              repository.
+                              {shareProgress}. You can keep this page open while Napier analyzes
+                              each repository.
                             </p>
                           )}
                         </>
