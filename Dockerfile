@@ -4,7 +4,9 @@
 # override). The web app itself stays on Cloudflare Workers (Nitro
 # cloudflare target, deployed via wrangler); this image is the Rust
 # server from napier-worker/.
-FROM rust:1-slim AS build
+# Pinned to bookworm to match the runtime (debian:bookworm-slim, glibc 2.36):
+# unpinned rust:1-slim (trixie) produced GLIBC_2.39 weak-version warnings.
+FROM rust:1-slim-bookworm AS build
 RUN apt-get update \
  && apt-get install -y --no-install-recommends pkg-config libssl-dev git \
  && rm -rf /var/lib/apt/lists/*
