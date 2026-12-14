@@ -221,6 +221,7 @@ async function computeThreads(
         unitId: unitOfRepo(issue.repositoryFullName),
         title: issue.title,
         url: issue.url,
+        number: issue.number,
         state: "open",
         originRefs,
       });
@@ -418,6 +419,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
                 unitId: s.unitId,
                 title: s.title,
                 url: s.url ?? "",
+                number: s.number ?? "",
                 state: s.state,
               })),
             })),

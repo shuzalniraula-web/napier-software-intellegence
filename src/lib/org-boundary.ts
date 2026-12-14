@@ -105,6 +105,8 @@ export type ThreadSymptom = {
   unitId: string;
   title: string;
   url?: string;
+  /** GitHub issue/PR number, for issues — lets the UI open the full detail. */
+  number?: string;
   state: string;
   /** e.g. "commit:<sha>", "pull:<owner/repo>#<n>" */
   originRefs: string[];

@@ -192,8 +192,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [openOnly, setOpenOnly] = useState(true);
-  const [repoFilter, setRepoFilter] = useState("all");
-  const [domainFilter, setDomainFilter] = useState("all");
+  const [podFilter, setPodFilter] = useState("all");
 
   // The open issue's full picture: code, dependencies, impact, PRs, commits.
   const [selected, setSelected] = useState<{ repo: string; number: string; title: string } | null>(
@@ -211,6 +210,28 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
       verdict: string;
     }>
   >([]);
+  const [threads, setThreads] = useState<
+    Array<{
+      id: string;
+      originRef: string;
+      ownerUnitId: string;
+      unitIds: string[];
+      state: "open" | "contained";
+      symptoms: Array<{
+        kind: "issue" | "signal";
+        repository: string;
+        unitId: string;
+        title: string;
+        url: string;
+        number: string;
+        state: string;
+      }>;
+    }>
+  >([]);
+  const [unitNames, setUnitNames] = useState<Record<string, string>>({});
+  const [podOptions, setPodOptions] = useState<Array<{ id: string; name: string }>>([]);
+  const [repoToUnitId, setRepoToUnitId] = useState<Record<string, string>>({});
+  const [unitParents, setUnitParents] = useState<Record<string, string | null>>({});
 
   useEffect(() => {
     setFixPlans(readFixPlans());
@@ -256,56 +277,57 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { topics?: string[] } | null) => setTopics(data?.topics ?? []))
       .catch(() => setTopics([]));
+    setPodFilter("all");
     fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`)
       .then((response) => (response.ok ? response.json() : null))
       .then(
         (
           data: {
-            bundles?: Array<{
-              id: string;
-              contracts: Array<{ id: string; name: string; owner: string }>;
-              prs: Array<{ repository: string; number: string; title: string; url: string }>;
-              verdict: string;
-            }>;
+            bundles?: typeof bundles;
+            threads?: typeof threads;
+            units?: Array<{ id: string; kind: string; name: string; parentId: string | null }>;
+            repoToUnitId?: Record<string, string>;
           } | null,
-        ) => setBundles(data?.bundles ?? []),
+        ) => {
+          setBundles(data?.bundles ?? []);
+          setThreads(data?.threads ?? []);
+          setRepoToUnitId(data?.repoToUnitId ?? {});
+          setUnitNames(Object.fromEntries((data?.units ?? []).map((u) => [u.id, u.name])));
+          setPodOptions((data?.units ?? []).filter((u) => u.kind === "pod" || u.kind === "domain"));
+          setUnitParents(Object.fromEntries((data?.units ?? []).map((u) => [u.id, u.parentId])));
+        },
       )
-      .catch(() => setBundles([]));
+      .catch(() => {
+        setBundles([]);
+        setThreads([]);
+      });
     // Reload only when the workspace changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId]);
 
-  // Domains: top-level directories that issues touch, with open/closed counts.
-  // Clicking a domain shows only issues whose code lives in that part of the system.
-  const domains = useMemo(() => {
-    const map = new Map<string, { domain: string; total: number; open: number }>();
-    for (const issue of issues) {
-      for (const path of issue.touchedPaths) {
-        const parts = path.split("/");
-        const domain = parts.length > 1 ? parts.slice(0, -1).join("/") : "(root)";
-        const row = map.get(domain) ?? { domain, total: 0, open: 0 };
-        row.total += 1;
-        if (issue.state.toLowerCase() === "open") row.open += 1;
-        map.set(domain, row);
-      }
-    }
-    return [...map.values()].sort((a, b) => b.open - a.open || a.domain.localeCompare(b.domain));
-  }, [issues]);
-
+  // Pod filter: the org unit that owns the issue's repository (derived in
+  // /org). "all" shows every pod's contained work; a pod shows only its own.
   const visible = useMemo(() => {
     const query = search.trim().toLowerCase();
     return issues
       .filter((issue) => {
         if (openOnly && issue.state.toLowerCase() !== "open") return false;
-        if (repoFilter !== "all" && issue.repository_full_name !== repoFilter) return false;
-        if (domainFilter !== "all") {
-          const inDomain = issue.touchedPaths.some(
-            (path) =>
-              path === domainFilter ||
-              path.startsWith(`${domainFilter}/`) ||
-              path.startsWith(domainFilter + "/"),
-          );
-          if (!inDomain) return false;
+        if (podFilter !== "all") {
+          // Visible when the repo's unit is the selected unit or below it
+          // (walk the parent chain: pod -> domain -> org).
+          let current: string | null | undefined =
+            repoToUnitId[issue.repository_full_name] ?? "org";
+          let found = false;
+          const seen = new Set<string>();
+          while (current && !seen.has(current)) {
+            if (current === podFilter) {
+              found = true;
+              break;
+            }
+            seen.add(current);
+            current = unitParents[current];
+          }
+          if (!found) return false;
         }
         return (
           !query ||
@@ -315,7 +337,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
         );
       })
       .sort((a, b) => issuePriority(b, topics) - issuePriority(a, topics));
-  }, [issues, openOnly, repoFilter, domainFilter, search, topics]);
+  }, [issues, openOnly, podFilter, repoToUnitId, unitParents, search, topics]);
 
   async function openIssue(issue: WorkspaceIssue) {
     setSelected({
@@ -838,31 +860,123 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             >
               <p className="text-[12px] leading-relaxed">{bundle.verdict}</p>
               <ul className="mt-2 space-y-1">
-                {bundle.prs.map((pr) => (
-                  <li key={`${pr.repository}#${pr.number}`} className="text-[11px] leading-relaxed">
-                    {pr.url ? (
-                      <a
-                        href={pr.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-primary font-mono hover:underline"
-                      >
-                        {pr.repository}#{pr.number}
-                      </a>
-                    ) : (
-                      <span className="font-mono">
-                        {pr.repository}#{pr.number}
-                      </span>
-                    )}{" "}
-                    <span className="text-muted-foreground">{pr.title}</span>
-                  </li>
-                ))}
+                {bundle.prs.map((pr) => {
+                  const match = issues.find(
+                    (x) => x.repository_full_name === pr.repository && x.issue_number === pr.number,
+                  );
+                  return (
+                    <li
+                      key={`${pr.repository}#${pr.number}`}
+                      className="text-[11px] leading-relaxed"
+                    >
+                      {match ? (
+                        <button
+                          type="button"
+                          onClick={() => void openIssue(match)}
+                          className="text-primary font-mono hover:underline"
+                        >
+                          {pr.repository}#{pr.number}
+                        </button>
+                      ) : pr.url ? (
+                        <a
+                          href={pr.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-primary font-mono hover:underline"
+                        >
+                          {pr.repository}#{pr.number}
+                        </a>
+                      ) : (
+                        <span className="font-mono">
+                          {pr.repository}#{pr.number}
+                        </span>
+                      )}{" "}
+                      <span className="text-muted-foreground">{pr.title}</span>
+                    </li>
+                  );
+                })}
               </ul>
               <p className="text-muted-foreground mt-2 font-mono text-[10px]">
                 {bundle.contracts.map((c) => `${c.name} (${c.owner})`).join(" · ")}
               </p>
             </div>
           ))}
+        </div>
+      )}
+
+      {threads.length > 0 && (
+        <div className="space-y-2 border-b border-border p-4 sm:px-5">
+          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Root-cause threads
+          </p>
+          {threads.map((thread) => {
+            const originLabel = thread.originRef.startsWith("commit:")
+              ? `commit ${thread.originRef.slice("commit:".length, "commit:".length + 10)}`
+              : thread.originRef;
+            return (
+              <div
+                key={thread.id}
+                className="border-border bg-background/60 rounded-xl border px-4 py-3"
+              >
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <span className="font-mono text-[11px] font-medium">{originLabel}</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[9px] font-medium ${
+                      thread.state === "open"
+                        ? "bg-rose-500/10 text-rose-300"
+                        : "bg-emerald-500/10 text-emerald-300"
+                    }`}
+                  >
+                    {thread.state === "open" ? "Still open" : "All linked issues closed"}
+                  </span>
+                  <span className="text-muted-foreground ml-auto text-[10px]">
+                    Affects: {thread.unitIds.map((id) => unitNames[id] ?? id).join(", ")}
+                  </span>
+                </div>
+                <ul className="mt-2 space-y-1">
+                  {thread.symptoms.map((s, i) => {
+                    const match = s.number
+                      ? issues.find(
+                          (x) =>
+                            x.repository_full_name === s.repository && x.issue_number === s.number,
+                        )
+                      : undefined;
+                    return (
+                      <li
+                        key={`${s.repository}-${s.number || i}`}
+                        className="text-[11px] leading-relaxed"
+                      >
+                        {match ? (
+                          <button
+                            type="button"
+                            onClick={() => void openIssue(match)}
+                            className="text-primary hover:underline"
+                          >
+                            {s.repository}#{s.number}
+                          </button>
+                        ) : s.url ? (
+                          <a
+                            href={s.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-primary hover:underline"
+                          >
+                            {s.repository}
+                            {s.number ? `#${s.number}` : ""}
+                          </a>
+                        ) : (
+                          <span className="font-mono">{s.repository}</span>
+                        )}{" "}
+                        <span className="text-muted-foreground">
+                          {s.title} · {unitNames[s.unitId] ?? s.unitId}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -888,33 +1002,33 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
             {openOnly ? "Open only" : "All states"}
           </button>
         </div>
-        {domains.length > 0 && (
+        {podOptions.length > 0 && (
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => setDomainFilter("all")}
+              onClick={() => setPodFilter("all")}
+              aria-pressed={podFilter === "all"}
               className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
-                domainFilter === "all"
+                podFilter === "all"
                   ? "border-primary/40 bg-primary/10 text-primary"
                   : "border-border text-muted-foreground hover:text-foreground"
               }`}
             >
-              All · {issues.filter((i) => i.state.toLowerCase() === "open").length} open
+              All pods · {issues.filter((i) => i.state.toLowerCase() === "open").length} open
             </button>
-            {domains.map((domain) => (
+            {podOptions.map((unit) => (
               <button
-                key={domain.domain}
+                key={unit.id}
                 type="button"
-                onClick={() =>
-                  setDomainFilter(domainFilter === domain.domain ? "all" : domain.domain)
-                }
+                onClick={() => setPodFilter(podFilter === unit.id ? "all" : unit.id)}
+                aria-pressed={podFilter === unit.id}
                 className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
-                  domainFilter === domain.domain
+                  podFilter === unit.id
                     ? "border-primary/40 bg-primary/10 text-primary"
                     : "border-border text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {domain.domain} · {domain.open} open
+                {unit.name}
               </button>
             ))}
           </div>
@@ -935,63 +1049,68 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
           <LoaderCircle className="size-4 animate-spin" /> Loading issues…
         </div>
       ) : visible.length ? (
-        <div className="divide-y divide-border/70">
-          {visible.map((issue) => {
-            const href = safeGithubUrl(issue);
-            const labels = labelNames(issue.labels);
-            const context = labels.length
-              ? `Labelled ${labels.slice(0, 3).join(", ")} · opened by @${issue.author_login || "unknown"}`
-              : `Opened by @${issue.author_login || "unknown"}`;
-            return (
-              <article
-                key={`${issue.repository_full_name}:${issue.issue_id}`}
-                className="px-4 py-3.5 transition-colors hover:bg-background/40 sm:px-5"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[10px] text-muted-foreground">
-                      {issue.repository_full_name} ·{" "}
-                      {issue.is_pull_request ? "Pull request" : "Issue"} #{issue.issue_number}
-                    </p>
-                    <h3 className="mt-1 text-sm font-medium leading-snug">
-                      <Link
-                        to="/issues/$workspaceId/$number"
-                        params={{ workspaceId, number: issue.issue_number }}
-                        search={{ repo: issue.repository_full_name }}
-                        className="text-left hover:text-primary hover:underline"
+        <>
+          <p className="text-muted-foreground border-b border-border px-4 py-2.5 font-mono text-[10px] font-medium tracking-[0.18em] uppercase sm:px-5">
+            Contained work
+          </p>
+          <div className="divide-y divide-border/70">
+            {visible.map((issue) => {
+              const href = safeGithubUrl(issue);
+              const labels = labelNames(issue.labels);
+              const context = labels.length
+                ? `Labelled ${labels.slice(0, 3).join(", ")} · opened by @${issue.author_login || "unknown"}`
+                : `Opened by @${issue.author_login || "unknown"}`;
+              return (
+                <article
+                  key={`${issue.repository_full_name}:${issue.issue_id}`}
+                  className="px-4 py-3.5 transition-colors hover:bg-background/40 sm:px-5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[10px] text-muted-foreground">
+                        {issue.repository_full_name} ·{" "}
+                        {issue.is_pull_request ? "Pull request" : "Issue"} #{issue.issue_number}
+                      </p>
+                      <h3 className="mt-1 text-sm font-medium leading-snug">
+                        <Link
+                          to="/issues/$workspaceId/$number"
+                          params={{ workspaceId, number: issue.issue_number }}
+                          search={{ repo: issue.repository_full_name }}
+                          className="text-left hover:text-primary hover:underline"
+                        >
+                          {issue.title}
+                        </Link>
+                      </h3>
+                      <p className="text-muted-foreground mt-1 text-[11px]">{context}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${
+                          issue.state === "open"
+                            ? "bg-emerald-500/10 text-emerald-400"
+                            : "bg-muted text-muted-foreground"
+                        }`}
                       >
-                        {issue.title}
-                      </Link>
-                    </h3>
-                    <p className="text-muted-foreground mt-1 text-[11px]">{context}</p>
+                        {issue.state}
+                      </span>
+                      {href && (
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-muted-foreground hover:text-primary"
+                          aria-label="Open on GitHub"
+                        >
+                          <ExternalLink className="size-3.5" />
+                        </a>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${
-                        issue.state === "open"
-                          ? "bg-emerald-500/10 text-emerald-400"
-                          : "bg-muted text-muted-foreground"
-                      }`}
-                    >
-                      {issue.state}
-                    </span>
-                    {href && (
-                      <a
-                        href={href}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-muted-foreground hover:text-primary"
-                        aria-label="Open on GitHub"
-                      >
-                        <ExternalLink className="size-3.5" />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
       ) : (
         <div className="grid min-h-52 place-items-center px-6 text-center">
           <div>
@@ -1013,7 +1132,7 @@ export function WorkspaceIssues({ workspaceId }: { workspaceId: string }) {
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-[11px] text-muted-foreground sm:px-5">
         <span>
           {visible.length} from saved GitHub snapshots
-          {domainFilter !== "all" && ` · ${domainFilter}`}
+          {podFilter !== "all" && ` · ${unitNames[podFilter] ?? podFilter}`}
         </span>
         {hasMore && (
           <button
