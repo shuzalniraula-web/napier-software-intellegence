@@ -393,13 +393,9 @@ const LandingContent = () => {
         <p className="text-primary font-mono text-[10px] tracking-[0.22em] uppercase">
           Free models
         </p>
-        <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-          Pick a free model. Start coding in Napier.
-        </h2>
+        <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Free models.</h2>
         <p className="text-muted-foreground mt-3 max-w-xl text-[14px] leading-relaxed">
-          No card, no maze. The $0 OpenCode models run in Napier today with no key at all — tap “Use
-          free” and Buildspace opens with it preselected. Everything else here needs only a free API
-          key (60-second signup), never a paid plan to start.
+          No key, no card. Pick one — Buildspace opens with it ready to run.
         </p>
         <div className="mt-8">
           <FreeModelLibrary onOpenConnect={() => openApiSettings()} />

@@ -83,7 +83,19 @@ function GraphPage() {
   const [orgSlug, setOrgSlug] = useState("acme");
   const [provider, setProvider] = useState("github");
   const [graphView, setGraphView] = useState<GraphView>("repo");
-  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("overview");
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>(() => {
+    // One-shot handoff (e.g. "Use free" on the landing page): open straight
+    // in Buildspace where the chosen free model is already preselected.
+    try {
+      if (sessionStorage.getItem("napier.open-buildspace")) {
+        sessionStorage.removeItem("napier.open-buildspace");
+        return "buildspace";
+      }
+    } catch {
+      // Storage unavailable — default overview.
+    }
+    return "overview";
+  });
   const [pathIds, setPathIds] = useState<string[]>([]);
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const [dossier, setDossier] = useState<GraphNode | null>(null);

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertCircle,
   Check,
@@ -129,6 +130,12 @@ export function CoworkAgents({
   const [teamMode, setTeamMode] = useState(Boolean(teamWorkspaceId && teamRepositoryNames?.length));
   const [runMode, setRunMode] = useState<"economy" | "deep">("economy");
   const abortRef = useRef<AbortController | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const [openArtifact, setOpenArtifact] = useState<{
+    title: string;
+    full: string;
+    evidence: string[];
+  } | null>(null);
   const realRepository = snapshot?.repository?.full_name ?? "";
   const [owner, repo] = realRepository.split("/");
 
@@ -855,6 +862,12 @@ export function CoworkAgents({
             onFollowUp={(next) => setQuestion(next.slice(0, COWORK_MAX_TASK_CHARS))}
             {...(teamWorkspaceId ? { teamWorkspaceId } : {})}
           />
+          {run.status !== "running" && !run.agents.some((a) => a.status === "complete") && (
+            <p className="text-muted-foreground px-1 text-[11px] leading-relaxed">
+              No agent returned an answer. Check your provider key (AI Providers, top right), then
+              ask again.
+            </p>
+          )}
           {run.synthesisStatus !== "skipped" && (
             <motion.article
               initial={{ opacity: 0, y: 8 }}
@@ -878,9 +891,25 @@ export function CoworkAgents({
                 </span>
               </div>
               {run.synthesis && (
-                <p className="mt-2 whitespace-pre-wrap break-words text-[11px] leading-relaxed">
-                  {run.synthesis}
-                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOpenArtifact({
+                      title: `Synthesis — ${run.question}`,
+                      full: plainEnglish(run.synthesis ?? "", 12000),
+                      evidence: run.sources.map((s) => s.path),
+                    })
+                  }
+                  className="mt-2 block w-full text-left"
+                  aria-label="Open the full synthesis artifact"
+                >
+                  <span className="text-muted-foreground line-clamp-2 text-[11px] leading-relaxed">
+                    {plainEnglish(run.synthesis, 280)}
+                  </span>
+                  <span className="text-primary mt-1 block text-[10px] font-medium">
+                    Open artifact →
+                  </span>
+                </button>
               )}
               {run.synthesisError && (
                 <p className="text-muted-foreground mt-2 text-[10px] leading-relaxed">
@@ -938,14 +967,114 @@ export function CoworkAgents({
               <div className="bg-secondary text-foreground ml-5 rounded-lg px-3 py-2 text-[11px]">
                 {turn.q}
               </div>
-              <p className="whitespace-pre-wrap break-words text-[11px] leading-relaxed">
-                {turn.a}
-              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenArtifact({
+                    title: turn.q,
+                    full: turn.a,
+                    evidence: turn.evidence.map((e) => e.label),
+                  })
+                }
+                className="border-border bg-background/60 hover:border-primary/40 block w-full rounded-xl border p-2.5 text-left transition-colors"
+                aria-label="Open the full answer artifact"
+              >
+                <span className="text-muted-foreground line-clamp-2 text-[11px] leading-relaxed">
+                  {plainEnglish(turn.a, 280)}
+                </span>
+                <span className="text-primary mt-1 block text-[10px] font-medium">
+                  Open artifact →
+                </span>
+              </button>
               <div className="flex flex-wrap gap-1">{turn.evidence.map(threadEvidence)}</div>
             </motion.div>
           ))}
         </div>
       )}
+
+      {openArtifact &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <motion.div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+            onClick={() => setOpenArtifact(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={openArtifact.title}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+          >
+            <motion.div
+              onClick={(event) => event.stopPropagation()}
+              className="border-border bg-surface flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border shadow-2xl"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={SPRING_TACTILE}
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+                <div className="min-w-0">
+                  <p className="text-muted-foreground font-mono text-[9px] tracking-[0.18em] uppercase">
+                    Artifact
+                  </p>
+                  <h3 className="mt-1 truncate text-[15px] font-semibold tracking-tight">
+                    {openArtifact.title}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpenArtifact(null)}
+                  aria-label="Close artifact"
+                  className="text-muted-foreground hover:text-foreground shrink-0"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+                <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
+                  {openArtifact.full}
+                </p>
+                {openArtifact.evidence.length > 0 && (
+                  <p className="text-muted-foreground mt-4 border-t border-border pt-3 font-mono text-[10px] leading-relaxed">
+                    Evidence: {openArtifact.evidence.join(" · ")}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuestion(`About this answer — ${openArtifact.title.slice(0, 120)}: `);
+                    setOpenArtifact(null);
+                    window.setTimeout(() => composerRef.current?.focus(), 60);
+                  }}
+                  className="bg-primary text-primary-foreground rounded-full px-4 py-2 text-[12px] font-semibold"
+                >
+                  Continue in Co Work
+                </button>
+                {onOpenBuildspace && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenArtifact(null);
+                      onOpenBuildspace();
+                    }}
+                    className="border-primary/40 text-primary hover:bg-primary/10 rounded-full border px-4 py-2 text-[12px] font-semibold transition-colors"
+                  >
+                    Open in Buildspace →
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void navigator.clipboard?.writeText(openArtifact.full)}
+                  className="text-muted-foreground hover:text-foreground rounded-full px-3 py-2 text-[12px] font-medium"
+                >
+                  Copy
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>,
+          document.body,
+        )}
 
       <form onSubmit={submit} className="sticky bottom-3 z-10 mt-auto">
         <AnimatePresence>
@@ -1110,6 +1239,7 @@ export function CoworkAgents({
         </AnimatePresence>
         <div className="border-border bg-surface/95 focus-within:border-primary/50 rounded-2xl border p-2 shadow-lg backdrop-blur transition-colors">
           <textarea
+            ref={composerRef}
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
             placeholder={`Give ${profiles.length} agent${profiles.length === 1 ? "" : "s"} a task about ${node.label}…`}
