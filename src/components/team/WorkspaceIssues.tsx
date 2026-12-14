@@ -1303,8 +1303,14 @@ export function WorkspaceIssues({
             if (!watched.length)
               return (
                 <p className="text-muted-foreground text-[11px] leading-relaxed">
-                  No open change touches a boundary contract right now. When one does, its full
-                  ripple — every affected pod, domain, and capability — shows here before merge.
+                  No open change touches a boundary contract right now.{" "}
+                  {boundaryContracts.filter((c) => c.visibility === "public").length} boundary
+                  contract
+                  {boundaryContracts.filter((c) => c.visibility === "public").length === 1
+                    ? " is"
+                    : "s are"}{" "}
+                  being watched across this workspace — the moment a change touches one, its full
+                  ripple (every affected pod, domain, and capability) shows here before merge.
                 </p>
               );
             const selectedContract = watched.find((c) => c.id === rippleId) ?? watched[0]!;

@@ -669,9 +669,21 @@ export async function fetchGithubMetadata(token: string, owner: string, repo: st
     ),
     paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/commits`, MAPPING_MAX_PAGES),
     paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/branches`, MAPPING_MAX_PAGES),
-    paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/pulls?state=all`, MAPPING_MAX_PAGES),
-    paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/issues?state=all`, MAPPING_MAX_PAGES),
-    paginate<Record<string, unknown>>(token, `/repos/${owner}/${repo}/contributors`, MAPPING_MAX_PAGES),
+    paginate<Record<string, unknown>>(
+      token,
+      `/repos/${owner}/${repo}/pulls?state=all`,
+      MAPPING_MAX_PAGES,
+    ),
+    paginate<Record<string, unknown>>(
+      token,
+      `/repos/${owner}/${repo}/issues?state=all`,
+      MAPPING_MAX_PAGES,
+    ),
+    paginate<Record<string, unknown>>(
+      token,
+      `/repos/${owner}/${repo}/contributors`,
+      MAPPING_MAX_PAGES,
+    ),
   ]);
   const history = await buildRepositoryHistory(token, owner, repo, commits, pullRequests);
   return {
@@ -725,6 +737,33 @@ export async function ingestGithubRepository(token: string, owner: string, repo:
     ...metadata,
     dependency_graph: source.dependency_graph,
     validation_profile,
+    analysis: source.analysis,
+  };
+}
+
+/**
+ * Live analysis for one repository, for callers that need contract facts
+ * without a stored ingestion (e.g. the team org route when a shared repo
+ * was linked before analysis existed). Same tarball + engine path as
+ * ingestion; returns a minimal snapshot shape consumers can classify.
+ */
+export async function analyzeRepositoryLive(
+  token: string,
+  repositoryFullName: string,
+): Promise<{
+  repository: { full_name: string };
+  analysis: Awaited<ReturnType<typeof analyzeRepositorySource>>["analysis"];
+}> {
+  const [owner, repo] = repositoryFullName.split("/");
+  if (!owner || !repo) throw new Error("Repository must look like owner/name.");
+  const meta = await githubFetch<{ default_branch?: string }>(
+    token,
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+  );
+  const ref = meta.default_branch?.trim() || "main";
+  const source = await analyzeRepositorySource(token, owner, repo, ref);
+  return {
+    repository: { full_name: repositoryFullName },
     analysis: source.analysis,
   };
 }

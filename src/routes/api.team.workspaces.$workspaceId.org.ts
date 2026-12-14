@@ -1,6 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { githubFetch, githubListIssues, json } from "@/lib/integrations/github";
+import {
+  analyzeRepositoryLive,
+  githubFetch,
+  githubListIssues,
+  json,
+} from "@/lib/integrations/github";
 import { apiError, getTeamIdentity, requireWorkspaceMember } from "@/lib/team-workspaces.server";
 import { buildOrgUnits, type OrgMemberInput } from "@/lib/org-units";
 import {
@@ -56,7 +61,11 @@ type RepoRow = {
   ingestion_id: string | null;
 };
 
-async function loadSnapshot(repositoryFullName: string): Promise<RepositorySnapshot | null> {
+async function loadSnapshot(
+  repositoryFullName: string,
+  token: string | null,
+  liveAnalyzed: string[],
+): Promise<RepositorySnapshot | null> {
   const { data } = await supabaseAdmin
     .from("repository_ingestions")
     .select("payload")
@@ -66,11 +75,25 @@ async function loadSnapshot(repositoryFullName: string): Promise<RepositorySnaps
     .limit(1)
     .maybeSingle();
   const payload = data?.payload as RepositorySnapshot | null;
-  if (!payload?.analysis) return null;
-  return {
-    ...payload,
-    repository: { full_name: repositoryFullName, ...(payload.repository ?? {}) },
-  };
+  if (payload?.analysis) {
+    return {
+      ...payload,
+      repository: { full_name: repositoryFullName, ...(payload.repository ?? {}) },
+    };
+  }
+  // No stored analysis: analyze live from GitHub with the caller's token
+  // (same tarball + engine ingestion uses) so connected workspaces light
+  // up immediately instead of staying empty until a manual re-ingest.
+  if (token) {
+    try {
+      const live = await analyzeRepositoryLive(token, repositoryFullName);
+      liveAnalyzed.push(repositoryFullName);
+      return live as RepositorySnapshot;
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 async function openPrsWithFiles(
@@ -320,16 +343,26 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
             })),
           });
 
+          const tokenForGithub = github ? token : null;
           const notes: string[] = [];
+          const liveAnalyzed: string[] = [];
           const snapshots: RepositorySnapshot[] = [];
           for (const repo of repositories.slice(0, MAX_SNAPSHOT_REPOS)) {
-            const snapshot = await loadSnapshot(repo.repository_full_name);
+            const snapshot = await loadSnapshot(
+              repo.repository_full_name,
+              tokenForGithub,
+              liveAnalyzed,
+            );
             if (snapshot) snapshots.push(snapshot);
             else
               notes.push(
                 `No stored analysis for ${repo.repository_full_name} — its contracts are unknown.`,
               );
           }
+          if (liveAnalyzed.length)
+            notes.push(
+              `Analyzed live from GitHub (no stored analysis): ${liveAnalyzed.join(", ")}.`,
+            );
           if (repositories.length > MAX_SNAPSHOT_REPOS)
             notes.push(
               `Boundary analysis covered the first ${MAX_SNAPSHOT_REPOS} of ${repositories.length} repositories.`,
@@ -337,7 +370,6 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
 
           const boundary = classifyBoundaries(snapshots, (repo) => org.repoToUnitId[repo] ?? "org");
 
-          const tokenForGithub = github ? token : null;
           const prs = tokenForGithub
             ? await openPrsWithFiles(
                 tokenForGithub,
