@@ -119,7 +119,15 @@ export async function loadConsequenceLedger(workspaceId: string): Promise<Ledger
       .eq("workspace_id", workspaceId)
       .limit(200),
   ]);
-  if (error) return [];
+  if (error) {
+    console.error("[consequence] ledger events read failed", error.message);
+    return [];
+  }
+  if (links.error) {
+    // Visible in worker logs: a failed links read scopes the ledger to
+    // nothing, which reads to users as "memory lost everything".
+    console.error("[consequence] repository links read failed", links.error.message);
+  }
 
   const repositories = new Set(
     (links.data ?? []).map((row) => String(row.repository_full_name ?? "")).filter(Boolean),
@@ -257,12 +265,16 @@ export async function loadStoredLessons(workspaceId: string): Promise<Consequenc
       if (tableMissing(error)) memoryTableAvailable = false;
       return loadConsequenceLessons(workspaceId);
     }
+    const num = (value: unknown) => {
+      const n = Number(value ?? 0);
+      return Number.isFinite(n) ? n : 0;
+    };
     return data.map((row) => {
-      const resolved = Number(row["resolved"] ?? 0);
-      const breaks = Number(row["breaks"] ?? 0);
-      const caught = Number(row["caught"] ?? 0);
-      const misses = Number(row["misses"] ?? 0);
-      const falseAlarms = Number(row["false_alarms"] ?? 0);
+      const resolved = num(row["resolved"]);
+      const breaks = num(row["breaks"]);
+      const caught = num(row["caught"]);
+      const misses = num(row["misses"]);
+      const falseAlarms = num(row["false_alarms"]);
       return {
         id: String(row["id"]).slice(String(row["id"]).indexOf(":") + 1) || String(row["id"]),
         repository: String(row["repository"]),
@@ -270,18 +282,18 @@ export async function loadStoredLessons(workspaceId: string): Promise<Consequenc
         kind: row["kind"] as ConsequenceLesson["kind"],
         title: String(row["title"]),
         lesson: String(row["lesson"]),
-        confidence: Number(row["confidence"] ?? 0),
-        reviews: Number(row["reviews"] ?? 0),
+        confidence: num(row["confidence"]),
+        reviews: num(row["reviews"]),
         resolved,
         breaks,
         caught,
         misses,
         falseAlarms,
-        breakRate: Number(row["break_rate"] ?? 0),
-        breakRatePercent: Math.round(Number(row["break_rate"] ?? 0) * 100),
-        baseRate: Number(row["base_rate"] ?? 0),
-        lift: Number(row["lift"] ?? 1),
-        riskMultiplier: Number(row["risk_multiplier"] ?? 1),
+        breakRate: num(row["break_rate"]),
+        breakRatePercent: Math.round(num(row["break_rate"]) * 100),
+        baseRate: num(row["base_rate"]),
+        lift: num(row["lift"]) || 1,
+        riskMultiplier: num(row["risk_multiplier"]) || 1,
         firstAt: String(row["first_at"] ?? row["last_at"] ?? ""),
         lastAt: String(row["last_at"] ?? ""),
         evidenceRefs: Array.isArray(row["evidence_refs"]) ? (row["evidence_refs"] as string[]) : [],
@@ -343,7 +355,24 @@ export async function consequenceForecast(
  * how the evidence was attributed, what is still unanswered, and what the
  * industry layer says next to it.
  */
-export async function consequenceReport(workspaceId: string) {
+type ReportResult = Awaited<ReturnType<typeof consequenceReportInner>>;
+
+// Same 60s memo discipline as the overview: the Scorecard tab and the
+// consequence route ask for this on every mount.
+const reportCache = new Map<string, { at: number; promise: Promise<ReportResult> }>();
+
+export async function consequenceReport(workspaceId: string): Promise<ReportResult> {
+  const hit = reportCache.get(workspaceId);
+  if (hit && Date.now() - hit.at < 60_000) return hit.promise;
+  const promise = consequenceReportInner(workspaceId).catch((cause) => {
+    reportCache.delete(workspaceId);
+    throw cause;
+  });
+  reportCache.set(workspaceId, { at: Date.now(), promise });
+  return promise;
+}
+
+async function consequenceReportInner(workspaceId: string) {
   const [overview, industryModule, industry, ledger] = await Promise.all([
     consequenceOverview(workspaceId),
     import("@/lib/industry-memory.server"),
@@ -456,6 +485,7 @@ export async function refreshConsequenceMemory(repository: string): Promise<numb
       const lessons = await loadConsequenceLessons(workspaceId);
       stored += await persistConsequenceLessons(workspaceId, lessons);
       overviewCache.delete(workspaceId);
+      reportCache.delete(workspaceId);
     } catch {
       // Learning must never break the webhook that delivered the outcome.
     }
