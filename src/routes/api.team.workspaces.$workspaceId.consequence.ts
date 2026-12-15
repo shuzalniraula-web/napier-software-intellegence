@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { json } from "@/lib/integrations/github";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { ensureRepositoryWebhook, json } from "@/lib/integrations/github";
+import { mapConcurrent } from "@/lib/map-concurrent";
 import { apiError, getTeamIdentity, requireWorkspaceMember } from "@/lib/team-workspaces.server";
 import {
   loadStoredLessons,
@@ -9,13 +11,16 @@ import {
 import { consequenceForecast } from "@/lib/consequence-memory.server";
 import { consequenceSummary, forecastConsequence } from "@/lib/neural-consequence";
 
+/** Per-isolate throttle for live-feed heal attempts (repo -> last attempt at). */
+const healAttempts = new Map<string, number>();
+
 /** Neural consequence memory for a workspace: what the company actually learned. */
 export const Route = createFileRoute("/api/team/workspaces/$workspaceId/consequence")({
   server: {
     handlers: {
       GET: async ({ request, params }) => {
         try {
-          const { identity } = await getTeamIdentity(request);
+          const { identity, token, github } = await getTeamIdentity(request);
           await requireWorkspaceMember(params.workspaceId, identity);
 
           const url = new URL(request.url);
@@ -52,6 +57,51 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/conseque
           // verdict history and the industry layer — not just the lesson list.
           const report = await reportPromise;
 
+          // Live-feed heal: memory with no joined outcomes usually means no
+          // webhook ever streamed events for these repos (connected before
+          // auto-registration existed, or never shared since). Register it
+          // now with the caller's own GitHub token — throttled per isolate,
+          // admin-gated, best-effort. The App install remains the path for
+          // repos the caller cannot administer.
+          const needsFeed =
+            overview.lessons.length === 0 || overview.lessons.every((l) => l.resolved === 0);
+          let liveFeed: Record<string, string> | null = null;
+          if (github && needsFeed) {
+            try {
+              const { data: repoRows } = await supabaseAdmin
+                .from("team_workspace_repositories")
+                .select("repository_full_name")
+                .eq("workspace_id", params.workspaceId)
+                .limit(20);
+              const names = [
+                ...new Set(
+                  ((repoRows ?? []) as Array<{ repository_full_name: string }>).map(
+                    (r) => r.repository_full_name,
+                  ),
+                ),
+              ];
+              const now = Date.now();
+              const due = names.filter((name) => {
+                const key = `${params.workspaceId}:${name}`;
+                if (now - (healAttempts.get(key) ?? 0) < 3_600_000) return false;
+                healAttempts.set(key, now);
+                return true;
+              });
+              if (due.length) {
+                const secret = process.env["GITHUB_WEBHOOK_SECRET"]?.trim() ?? "";
+                const origin = new URL(request.url).origin;
+                const results = await mapConcurrent(due, 3, (name) =>
+                  secret
+                    ? ensureRepositoryWebhook(token, name, `${origin}/api/webhooks/github`, secret)
+                    : Promise.resolve("unavailable" as const),
+                );
+                liveFeed = Object.fromEntries(due.map((name, i) => [name, results[i]!]));
+              }
+            } catch {
+              // Healing is best-effort; the read itself already succeeded.
+            }
+          }
+
           return json({
             lessons: overview.lessons,
             summary: overview.summary,
@@ -62,6 +112,12 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/conseque
             calibration: overview.summary.calibration,
             forecast,
             ...(degradedNote ? { degraded: true, note: degradedNote } : {}),
+            ...(!degradedNote && overview.lessons.length === 0
+              ? {
+                  note: "No joined outcomes yet. Napier learns from changes it reviews after the live feed connects — reconnect a repository, or install the GitHub App so every PR is gated and streamed.",
+                }
+              : {}),
+            ...(liveFeed ? { liveFeed } : {}),
             ...(report
               ? {
                   attribution: report.attribution,

@@ -62,6 +62,7 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
   const [org, setOrg] = useState<OrgView | null>(null);
+  const [feedNote, setFeedNote] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ConsequenceLesson | null>(null);
   const [watchingOpen, setWatchingOpen] = useState(false);
@@ -80,6 +81,7 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
           note?: string;
         };
         if (data.degraded && data.note) setLoadError(data.note);
+        else setFeedNote(data.note ?? null);
         if (!active) return;
         setLessons(Array.isArray(data.lessons) ? data.lessons : []);
       } catch (cause) {
@@ -160,6 +162,11 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
           deploy outcome that follows. Connect a repository and review a change — the first lesson
           appears here.
         </p>
+        {feedNote && (
+          <p className="text-muted-foreground mt-3 max-w-xl text-[11px] leading-relaxed">
+            {feedNote}
+          </p>
+        )}
       </div>
     );
 
