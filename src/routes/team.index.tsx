@@ -602,18 +602,6 @@ function TeamWorkspacePage() {
                         onChange={setTermsAgreed}
                       />
                     </motion.div>
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.6, delay: 0.72, ease: [0.16, 1, 0.3, 1] }}
-                      className="text-muted-foreground mt-8 flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[11px] tracking-wide"
-                    >
-                      <span>Unlimited teammates</span>
-                      <span aria-hidden="true" className="size-1 rotate-45 bg-cyan-300/50" />
-                      <span>One shared graph</span>
-                      <span aria-hidden="true" className="size-1 rotate-45 bg-cyan-300/50" />
-                      <span>Role-aware by design</span>
-                    </motion.div>
                   </>
                 )}
               </div>
