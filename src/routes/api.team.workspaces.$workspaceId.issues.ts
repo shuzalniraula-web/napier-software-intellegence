@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { githubFetch, githubListIssues, githubToken, json } from "@/lib/integrations/github";
+import { mapConcurrent } from "@/lib/map-concurrent";
 import { indexAnalysis } from "@/lib/analysis/impact";
 import { apiError, getTeamIdentity, requireWorkspaceMember } from "@/lib/team-workspaces.server";
 import type { RepoAnalysis } from "@/lib/analysis/types";
@@ -58,7 +59,13 @@ type IssueDetail = {
     isPullRequest: boolean;
     comments: number;
   };
-  linkedCommits: Array<{ sha: string; message: string; date: string; url: string; files: string[] }>;
+  linkedCommits: Array<{
+    sha: string;
+    message: string;
+    date: string;
+    url: string;
+    files: string[];
+  }>;
   linkedPulls: Array<{
     number: string;
     title: string;
@@ -100,7 +107,9 @@ function str(value: unknown, fallback = ""): string {
 }
 
 function normPath(value: unknown): string {
-  return str(value).replace(/\\/g, "/").replace(/^\.?\//, "");
+  return str(value)
+    .replace(/\\/g, "/")
+    .replace(/^\.?\//, "");
 }
 
 function nearby(touched: string, candidate: string) {
@@ -231,20 +240,18 @@ async function liveIssueFeed(
     ),
   ].slice(0, LIVE_MAX_REPOS);
 
-  const perRepo = await Promise.all(
-    repositories.map(async (repositoryFullName) => {
-      const [owner, repo] = repositoryFullName.split("/");
-      if (!owner || !repo) return [] as IssueRow[];
-      try {
-        const items = await githubListIssues(token, owner, repo, LIVE_MAX_PAGES);
-        return items
-          .filter((item) => typeof item === "object" && item !== null)
-          .map((item) => toIssueRow(item, repositoryFullName));
-      } catch {
-        return [] as IssueRow[];
-      }
-    }),
-  );
+  const perRepo = await mapConcurrent(repositories, 3, async (repositoryFullName) => {
+    const [owner, repo] = repositoryFullName.split("/");
+    if (!owner || !repo) return [] as IssueRow[];
+    try {
+      const items = await githubListIssues(token, owner, repo, LIVE_MAX_PAGES);
+      return items
+        .filter((item) => typeof item === "object" && item !== null)
+        .map((item) => toIssueRow(item, repositoryFullName));
+    } catch {
+      return [] as IssueRow[];
+    }
+  });
 
   const issues = perRepo
     .flat()
@@ -255,18 +262,16 @@ async function liveIssueFeed(
   // and pull requests — nothing invented. Limited to keep requests bounded.
   const firstBatch = issues.slice(0, 12);
   const rest = issues.slice(12);
-  const pathResults = await Promise.allSettled(
-    firstBatch.map(async (issue) => {
-      const [owner, repo] = issue.repository_full_name.split("/");
-      if (!owner || !repo) return issue;
+  const resolvedFirstBatch = await mapConcurrent(firstBatch, 3, async (issue) => {
+    const [owner, repo] = issue.repository_full_name.split("/");
+    if (!owner || !repo) return issue;
+    try {
       const paths = await touchedPathsForIssue(token, owner, repo, issue.issue_number);
       return { ...issue, touchedPaths: paths };
-    }),
-  );
-  const resolvedFirstBatch = pathResults.map((result, index) => {
-    if (result.status === "fulfilled") return result.value;
-    return firstBatch[index];
-  }) as IssueRow[];
+    } catch {
+      return issue;
+    }
+  });
   const finalIssues = [...resolvedFirstBatch, ...rest];
 
   return { issues: finalIssues, repositories };
@@ -282,19 +287,17 @@ async function issueDetail(
   const [owner, name] = repo.split("/");
   if (!owner || !name) throw new Error("Repository must look like owner/name.");
 
+  // Issue and timeline are independent reads — fetch them together.
+  // (A missing timeline just means the issue stays partially unthreaded.)
+  const timelinePromise = githubFetch<Array<Record<string, unknown>>>(
+    token,
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/issues/${encodeURIComponent(number)}/timeline?per_page=100`,
+  ).catch(() => [] as Array<Record<string, unknown>>);
   const issue = await githubFetch<Record<string, unknown>>(
     token,
     `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/issues/${encodeURIComponent(number)}`,
   );
-  let timeline: Array<Record<string, unknown>> = [];
-  try {
-    timeline = await githubFetch<Array<Record<string, unknown>>>(
-      token,
-      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/issues/${encodeURIComponent(number)}/timeline?per_page=100`,
-    );
-  } catch {
-    // Timeline is a preview feature on some repos; the issue still stands.
-  }
+  const timeline = await timelinePromise;
 
   // Commits and pulls named by the timeline. `cross-referenced` carries a
   // commit or a pull; `closed` carries the commit that closed the issue.
@@ -320,7 +323,7 @@ async function issueDetail(
   // the code that actually moved.
   const linkedCommits: IssueDetail["linkedCommits"] = [];
   const touchedPaths = new Set<string>();
-  for (const sha of [...commitShas].slice(0, 12)) {
+  const commitResults = await mapConcurrent([...commitShas].slice(0, 12), 3, async (sha) => {
     try {
       const commit = await githubFetch<Record<string, unknown>>(
         token,
@@ -333,21 +336,26 @@ async function issueDetail(
         : [];
       const commitData = (commit["commit"] ?? {}) as Record<string, unknown>;
       const author = (commitData["author"] ?? {}) as Record<string, unknown>;
-      for (const file of files) touchedPaths.add(file);
-      linkedCommits.push({
+      return {
         sha: sha.slice(0, 7),
         message: str(commitData["message"], "(no message)").split("\n")[0]!.slice(0, 120),
         date: str(author["date"]),
         url: str(commit["html_url"]),
         files,
-      });
+      };
     } catch {
       // A commit can vanish or be private to a fork; skip it silently.
+      return null;
     }
+  });
+  for (const item of commitResults) {
+    if (!item) continue;
+    linkedCommits.push(item);
+    for (const file of item.files) touchedPaths.add(file);
   }
 
   const linkedPulls: IssueDetail["linkedPulls"] = [];
-  for (const pullNumber of [...pullNumbers].slice(0, 8)) {
+  const pullResults = await mapConcurrent([...pullNumbers].slice(0, 8), 3, async (pullNumber) => {
     try {
       const pull = await githubFetch<Record<string, unknown>>(
         token,
@@ -359,18 +367,23 @@ async function issueDetail(
       )
         .then((rows) => rows.map((row) => normPath(row["filename"])).filter(Boolean))
         .catch(() => [] as string[]);
-      for (const file of files) touchedPaths.add(file);
-      linkedPulls.push({
+      return {
         number: pullNumber,
         title: str(pull["title"], "(no title)"),
         state: str(pull["state"]) + (pull["merged_at"] ? " (merged)" : ""),
         merged: Boolean(pull["merged_at"]),
         url: str(pull["html_url"]),
         files,
-      });
+      };
     } catch {
       // Same as commits: a missing pull must not fail the page.
+      return null;
     }
+  });
+  for (const item of pullResults) {
+    if (!item) continue;
+    linkedPulls.push(item);
+    for (const file of item.files) touchedPaths.add(file);
   }
 
   // The stored analysis turns touched paths into real dependency facts.
@@ -382,7 +395,8 @@ async function issueDetail(
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const analysis = (ingestion.data?.payload as { analysis?: RepoAnalysis } | null)?.analysis ?? null;
+  const analysis =
+    (ingestion.data?.payload as { analysis?: RepoAnalysis } | null)?.analysis ?? null;
 
   const direct: DependencyEdge[] = [];
   const micro: DependencyEdge[] = [];
@@ -461,38 +475,44 @@ async function issueDetail(
     ),
   ].slice(0, 6);
 
-  for (const otherRepo of otherRepositories) {
-    const ingestion = await supabaseAdmin
-      .from("repository_ingestions")
-      .select("payload")
-      .eq("provider", "github")
-      .eq("repository_full_name", otherRepo)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const otherAnalysis = (ingestion.data?.payload as { analysis?: RepoAnalysis } | null)?.analysis;
-    if (!otherAnalysis) continue;
-    const otherIndex = indexAnalysis(otherAnalysis);
-    const importers: DependencyEdge[] = [];
-    for (const [filePath] of otherIndex.files)
-      for (const edge of otherIndex.dependents.get(filePath) ?? []) {
-        const importer = edge.path;
-        if (![...touchedPaths].some((item) => nearby(item, filePath))) continue;
-        if (importers.some((item) => item.path === importer)) continue;
-        importers.push({
-          path: importer,
-          role: str(otherIndex.files.get(importer)?.role, "other"),
-          line: edge.line,
-        });
-      }
-    if (importers.length === 0) continue;
-    const shared = [...new Set(importers.flatMap((item) => otherIndex.files.get(item.path)?.services ?? []))];
-    organizationRepositories.push({
-      repository: otherRepo,
-      importers: importers.slice(0, 20),
-      sharedServices: shared.map((service) => str(service)).slice(0, 8),
-    });
-  }
+  const otherResults = await Promise.all(
+    otherRepositories.map(async (otherRepo) => {
+      const ingestion = await supabaseAdmin
+        .from("repository_ingestions")
+        .select("payload")
+        .eq("provider", "github")
+        .eq("repository_full_name", otherRepo)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const otherAnalysis = (ingestion.data?.payload as { analysis?: RepoAnalysis } | null)
+        ?.analysis;
+      if (!otherAnalysis) return null;
+      const otherIndex = indexAnalysis(otherAnalysis);
+      const importers: DependencyEdge[] = [];
+      for (const [filePath] of otherIndex.files)
+        for (const edge of otherIndex.dependents.get(filePath) ?? []) {
+          const importer = edge.path;
+          if (![...touchedPaths].some((item) => nearby(item, filePath))) continue;
+          if (importers.some((item) => item.path === importer)) continue;
+          importers.push({
+            path: importer,
+            role: str(otherIndex.files.get(importer)?.role, "other"),
+            line: edge.line,
+          });
+        }
+      if (importers.length === 0) return null;
+      const shared = [
+        ...new Set(importers.flatMap((item) => otherIndex.files.get(item.path)?.services ?? [])),
+      ];
+      return {
+        repository: otherRepo,
+        importers: importers.slice(0, 20),
+        sharedServices: shared.map((service) => str(service)).slice(0, 8),
+      };
+    }),
+  );
+  for (const entry of otherResults) if (entry) organizationRepositories.push(entry);
 
   // Touched paths grouped by directory — "where in the codebase" in one glance.
   const areaMap = new Map<string, string[]>();
@@ -544,7 +564,10 @@ async function issueDetail(
     },
     organizationImpact: {
       repositories: organizationRepositories,
-      totalImporters: organizationRepositories.reduce((sum, item) => sum + item.importers.length, 0),
+      totalImporters: organizationRepositories.reduce(
+        (sum, item) => sum + item.importers.length,
+        0,
+      ),
     },
     areas,
     codeLink:
@@ -612,8 +635,8 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/issues")
               if (!existing) merged.set(key, row);
               else if (existing.issue_updated_at < row.issue_updated_at) merged.set(key, row);
             }
-            const issues = [...merged.values()].sort(
-              (a, b) => b.issue_updated_at.localeCompare(a.issue_updated_at),
+            const issues = [...merged.values()].sort((a, b) =>
+              b.issue_updated_at.localeCompare(a.issue_updated_at),
             );
             if (issues.length > 0)
               return json({
@@ -643,8 +666,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/issues")
             ...(token
               ? {}
               : {
-                  hint:
-                    "Connect GitHub in this workspace to read live issues in addition to stored snapshots.",
+                  hint: "Connect GitHub in this workspace to read live issues in addition to stored snapshots.",
                 }),
           });
         } catch (error) {

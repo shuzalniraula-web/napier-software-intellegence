@@ -376,6 +376,7 @@ export function WorkspaceIssues({
         }>(
           await fetch(
             `/api/team/workspaces/${encodeURIComponent(workspaceId)}/issues?offset=${pageOffset}`,
+            { signal: AbortSignal.timeout(20_000) },
           ),
         );
       // First page is cached for a minute (tab switches are instant);

@@ -46,7 +46,9 @@ export function clearOrgCache(workspaceId?: string): void {
  */
 export function fetchOrgPayload(workspaceId: string): Promise<unknown> {
   return fetchOrgCached(workspaceId, async () => {
-    const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`);
+    const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`, {
+      signal: AbortSignal.timeout(20_000),
+    });
     if (!response.ok) return null;
     return (await response.json().catch(() => null)) as unknown;
   });

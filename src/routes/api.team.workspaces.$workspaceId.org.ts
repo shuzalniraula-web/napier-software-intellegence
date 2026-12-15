@@ -19,6 +19,7 @@ import { loadWorkspaceSignals } from "@/lib/workspace-signals.server";
 import { deriveContractRisks, deriveMemoryHits, deriveRecurrences } from "@/lib/deep-activity";
 import { buildPreflight, deriveHandoffs, deriveRadar, findCollisions } from "@/lib/cross-changes";
 import { consequenceOverview } from "@/lib/consequence-memory.server";
+import { mapConcurrent } from "@/lib/map-concurrent";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 
 /**
@@ -121,11 +122,15 @@ async function openPrsWithFiles(
   repositories: string[],
   notes: string[],
 ): Promise<BundlePrInput[]> {
-  // Repositories and their PR-file fetches run concurrently (the file
-  // budget counter increments synchronously per launch, so the cap holds).
+  // Repositories and their PR-file fetches run with bounded concurrency
+  // (3 in flight): enough speed, never a GitHub burst that triggers
+  // secondary rate-limit sleeps. The file budget counter increments
+  // synchronously per launch, so the cap holds.
   let fileFetches = 0;
-  const perRepo = await Promise.all(
-    repositories.slice(0, MAX_PR_REPOS).map(async (repositoryFullName) => {
+  const perRepo = await mapConcurrent(
+    repositories.slice(0, MAX_PR_REPOS),
+    3,
+    async (repositoryFullName) => {
       const [owner, repo] = repositoryFullName.split("/");
       if (!owner || !repo) return [] as BundlePrInput[];
       let pulls: Array<Record<string, unknown>>;
@@ -139,43 +144,41 @@ async function openPrsWithFiles(
         notes.push(`Open PRs could not be read for ${repositoryFullName}.`);
         return [] as BundlePrInput[];
       }
-      const mapped = await Promise.all(
-        pulls.map(async (pull): Promise<BundlePrInput | null> => {
-          const number = String(pull["number"] ?? "");
-          if (!number) return null;
-          let touchedPaths: string[] = [];
-          if (fileFetches < MAX_PR_FILE_FETCHES) {
-            fileFetches += 1;
-            touchedPaths = await githubFetch<Array<Record<string, unknown>>>(
-              token,
-              `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${encodeURIComponent(number)}/files?per_page=100`,
+      const mapped = await mapConcurrent(pulls, 3, async (pull): Promise<BundlePrInput | null> => {
+        const number = String(pull["number"] ?? "");
+        if (!number) return null;
+        let touchedPaths: string[] = [];
+        if (fileFetches < MAX_PR_FILE_FETCHES) {
+          fileFetches += 1;
+          touchedPaths = await githubFetch<Array<Record<string, unknown>>>(
+            token,
+            `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${encodeURIComponent(number)}/files?per_page=100`,
+          )
+            .then((rows) =>
+              (Array.isArray(rows) ? rows : [])
+                .map((r) =>
+                  String(r["filename"] ?? "")
+                    .replace(/\\/g, "/")
+                    .replace(/^\.\//, ""),
+                )
+                .filter(Boolean),
             )
-              .then((rows) =>
-                (Array.isArray(rows) ? rows : [])
-                  .map((r) =>
-                    String(r["filename"] ?? "")
-                      .replace(/\\/g, "/")
-                      .replace(/^\.\//, ""),
-                  )
-                  .filter(Boolean),
-              )
-              .catch(() => [] as string[]);
-          }
-          return {
-            repositoryFullName,
-            number,
-            title: String(pull["title"] ?? "Untitled pull request").slice(0, 200),
-            url: String(pull["html_url"] ?? ""),
-            authorLogin: String(
-              (pull["user"] as Record<string, unknown> | undefined)?.["login"] ?? "",
-            ),
-            updatedAt: String(pull["updated_at"] ?? ""),
-            touchedPaths,
-          };
-        }),
-      );
+            .catch(() => [] as string[]);
+        }
+        return {
+          repositoryFullName,
+          number,
+          title: String(pull["title"] ?? "Untitled pull request").slice(0, 200),
+          url: String(pull["html_url"] ?? ""),
+          authorLogin: String(
+            (pull["user"] as Record<string, unknown> | undefined)?.["login"] ?? "",
+          ),
+          updatedAt: String(pull["updated_at"] ?? ""),
+          touchedPaths,
+        };
+      });
       return mapped.filter((r): r is BundlePrInput => r !== null);
-    }),
+    },
   );
   return perRepo.flat();
 }
@@ -253,8 +256,10 @@ async function computeThreads(
       title: string;
       url: string;
     }> = [];
-    const perRepoIssues = await Promise.all(
-      repositories.slice(0, MAX_PR_REPOS).map(async (repositoryFullName) => {
+    const perRepoIssues = await mapConcurrent(
+      repositories.slice(0, MAX_PR_REPOS),
+      3,
+      async (repositoryFullName) => {
         const [owner, repo] = repositoryFullName.split("/");
         if (!owner || !repo) return [];
         try {
@@ -273,14 +278,16 @@ async function computeThreads(
           notes.push(`Open issues could not be read for ${repositoryFullName}.`);
           return [];
         }
-      }),
+      },
     );
     openIssues.push(...perRepoIssues.flat());
-    const traced = await Promise.all(
-      openIssues.slice(0, MAX_THREAD_ISSUES).map(async (issue) => ({
+    const traced = await mapConcurrent(
+      openIssues.slice(0, MAX_THREAD_ISSUES),
+      3,
+      async (issue) => ({
         issue,
         originRefs: await originRefsForIssue(token, issue.repositoryFullName, issue.number),
-      })),
+      }),
     );
     for (const { issue, originRefs } of traced) {
       if (!originRefs.length) continue;

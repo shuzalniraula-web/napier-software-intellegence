@@ -25,6 +25,9 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/conseque
           // Degrade, never explode: a ledger read failure returns an honest
           // empty memory with a note, so the tab explains itself instead of
           // surfacing a raw HTTP error to the user.
+          // Report runs concurrently with the overview (its internal
+          // overview call hits the same 60s memo, so this costs one read).
+          const reportPromise = consequenceReport(params.workspaceId).catch(() => null);
           let overview: Awaited<ReturnType<typeof consequenceOverview>>;
           let degradedNote: string | null = null;
           try {
@@ -47,7 +50,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/conseque
               : null;
           // The Report tab needs the evidence quality, the open questions, the
           // verdict history and the industry layer — not just the lesson list.
-          const report = await consequenceReport(params.workspaceId).catch(() => null);
+          const report = await reportPromise;
 
           return json({
             lessons: overview.lessons,

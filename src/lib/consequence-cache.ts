@@ -19,6 +19,7 @@ export async function fetchConsequenceCached(
   const promise = (async () => {
     const response = await fetch(
       `/api/team/workspaces/${encodeURIComponent(workspaceId)}/consequence`,
+      { signal: AbortSignal.timeout(15_000) },
     );
     const raw = await readJsonSafe(response);
     if (!response.ok) throw new Error(apiErrorMessage(raw, response.status));

@@ -295,7 +295,8 @@ export async function loadStoredLessons(workspaceId: string): Promise<Consequenc
           precision: caught + falseAlarms > 0 ? caught / (caught + falseAlarms) : null,
           recall: breaks > 0 ? caught / breaks : null,
           brier: null,
-          gateRightPercent: breaks + falseAlarms > 0 ? (caught / (breaks + falseAlarms)) * 100 : null,
+          gateRightPercent:
+            breaks + falseAlarms > 0 ? (caught / (breaks + falseAlarms)) * 100 : null,
           misses,
           falseAlarms,
           breakRate: resolved > 0 ? wilsonInterval(breaks, resolved) : null,
@@ -319,7 +320,8 @@ export async function consequenceForecast(
   // The industry layer speaks only when the company has nothing to say.
   if (forecast.matched) return forecast;
   const prior = await industryPriorFor(bucketFor(path, "unproven")).catch(() => null);
-  const protectedPrior = prior ?? (await industryPriorFor(bucketFor(path, "protected-path")).catch(() => null));
+  const protectedPrior =
+    prior ?? (await industryPriorFor(bucketFor(path, "protected-path")).catch(() => null));
   const blended = protectedPrior ?? prior;
   if (!blended) return forecast;
   return {
@@ -388,11 +390,33 @@ export async function consequenceReport(workspaceId: string) {
   };
 }
 
-/** Company-level view of what the layer has learned. */
-export async function consequenceOverview(workspaceId: string) {
+type OverviewResult = {
+  lessons: ConsequenceLesson[];
+  summary: ReturnType<typeof consequenceSummary>;
+  generatedAt: string;
+};
+
+// Per-isolate 60s memo: the overview is requested by the consequence route
+// AND again inside consequenceReport, plus the org route — one ledger read
+// per workspace per minute instead of three. Cleared when refresh writes.
+const overviewCache = new Map<string, { at: number; promise: Promise<OverviewResult> }>();
+
+async function consequenceOverviewInner(workspaceId: string): Promise<OverviewResult> {
   const lessons = await loadStoredLessons(workspaceId);
   const summary = consequenceSummary(lessons);
   return { lessons, summary, generatedAt: new Date().toISOString() };
+}
+
+/** Company-level view of what the layer has learned. */
+export async function consequenceOverview(workspaceId: string): Promise<OverviewResult> {
+  const hit = overviewCache.get(workspaceId);
+  if (hit && Date.now() - hit.at < 60_000) return hit.promise;
+  const promise = consequenceOverviewInner(workspaceId).catch((cause) => {
+    overviewCache.delete(workspaceId);
+    throw cause;
+  });
+  overviewCache.set(workspaceId, { at: Date.now(), promise });
+  return promise;
 }
 
 /**
@@ -431,6 +455,7 @@ export async function refreshConsequenceMemory(repository: string): Promise<numb
     try {
       const lessons = await loadConsequenceLessons(workspaceId);
       stored += await persistConsequenceLessons(workspaceId, lessons);
+      overviewCache.delete(workspaceId);
     } catch {
       // Learning must never break the webhook that delivered the outcome.
     }
