@@ -73,6 +73,7 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [kindFilter, setKindFilter] = useState("all");
   const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [watchingOpen, setWatchingOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -195,6 +196,13 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
   const liveRegistered = liveFeed
     ? Object.values(liveFeed).filter((v) => v === "registered" || v === "already-present").length
     : 0;
+  // Nothing proven yet: the preview carries the story; the watching rows
+  // collapse behind one quiet toggle instead of flooding the first screen.
+  // Explicit search/kind intent always shows rows directly.
+  const collapseWatching =
+    provenCount === 0 && !debouncedQuery && kindFilter === "all" && !watchingOpen;
+  const watchingLoaded = lessons.filter((l) => l.resolved === 0).length;
+  const visibleLessons = collapseWatching ? lessons.filter((l) => l.resolved > 0) : lessons;
 
   const clipCode = (code: string) => {
     const lines = code.split("\n");
@@ -478,10 +486,22 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
       ) : (
         <div>
           <ul className="animate-rise divide-border divide-y">
-            {lessons.map((lesson) =>
+            {visibleLessons.map((lesson) =>
               lesson.resolved > 0 ? provenRow(lesson) : watchingRow(lesson),
             )}
           </ul>
+          {collapseWatching && watchingLoaded > 0 && (
+            <button
+              type="button"
+              onClick={() => setWatchingOpen(true)}
+              className="border-border/60 flex w-full items-center justify-between gap-4 border-t px-1 py-4 text-left"
+            >
+              <span className="text-muted-foreground text-xs">
+                {watchingLoaded} being watched — outcomes pending
+              </span>
+              <span className="text-muted-foreground shrink-0 text-xs">Show</span>
+            </button>
+          )}
           {lessons.length === 0 && (
             <p className="text-muted-foreground py-6 text-center text-xs">
               {debouncedQuery || kindFilter !== "all"
