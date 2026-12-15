@@ -26,6 +26,8 @@ import {
 import { mapRepositoryInBrowser } from "@/lib/browser-ingest";
 import { TermsCheckbox } from "@/components/TermsCheckbox";
 import { recordTermsAcceptance, termsAcceptanceRecorded } from "@/lib/terms-version";
+import { motion } from "motion/react";
+import { HeroConstellation } from "@/components/HeroConstellation";
 import { track } from "@/lib/analytics";
 
 type Workspace = {
@@ -511,6 +513,14 @@ function TeamWorkspacePage() {
           </section>
         ) : (
           <section className="animate-rise relative px-1 py-6">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-16 right-[6%] size-80 rounded-full bg-cyan-400/10 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-0 left-[28%] size-64 rounded-full bg-emerald-400/[0.05] blur-3xl"
+            />
             <div className="relative grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
               <div>
                 {user ? (
@@ -529,20 +539,48 @@ function TeamWorkspacePage() {
                   </>
                 ) : (
                   <>
-                    <p className="text-primary text-xs font-semibold tracking-normal uppercase">
+                    <motion.p
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.55, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
+                      className="text-primary text-xs font-semibold tracking-normal uppercase"
+                    >
                       Napier Team OS
-                    </p>
-                    <h1 className="font-display text-gradient mt-2.5 text-[2.4rem] leading-[1.06] font-semibold tracking-[-0.02em] sm:text-[2.75rem] lg:text-[3.25rem]">
-                      One company.
-                      <br />
-                      One living system.
+                    </motion.p>
+                    <h1 className="font-display hero-title-gradient mt-2.5 text-[2.4rem] leading-[1.06] font-semibold tracking-[-0.02em] sm:text-[2.75rem] lg:text-[3.25rem]">
+                      <motion.span
+                        className="block"
+                        initial={{ opacity: 0, y: 18, filter: "blur(6px)" }}
+                        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                        transition={{ duration: 0.7, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
+                      >
+                        One company.
+                      </motion.span>
+                      <motion.span
+                        className="block"
+                        initial={{ opacity: 0, y: 18, filter: "blur(6px)" }}
+                        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                        transition={{ duration: 0.7, delay: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                      >
+                        One living system.
+                      </motion.span>
                     </h1>
-                    <p className="text-muted-foreground mt-4 max-w-xl text-[15px] leading-relaxed">
+                    <motion.p
+                      initial={{ opacity: 0, y: 14 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.65, delay: 0.42, ease: [0.16, 1, 0.3, 1] }}
+                      className="text-muted-foreground mt-4 max-w-xl text-[15px] leading-relaxed"
+                    >
                       Everyone connects their own work — repositories, services, decisions. Napier
                       folds it into one system map that understands the whole company, then adapts
                       to the lens of every role. This is the operating system for your team.
-                    </p>
-                    <div className="mt-6 flex flex-wrap gap-3">
+                    </motion.p>
+                    <motion.div
+                      initial={{ opacity: 0, y: 14 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.65, delay: 0.56, ease: [0.16, 1, 0.3, 1] }}
+                      className="mt-7 flex flex-wrap gap-3"
+                    >
                       {user ? (
                         workspaces[0] ? (
                           <Link
@@ -577,21 +615,27 @@ function TeamWorkspacePage() {
                           </button>
                         </>
                       )}
-                    </div>
-                    <div className="text-muted-foreground mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px]">
+                    </motion.div>
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.6, delay: 0.72, ease: [0.16, 1, 0.3, 1] }}
+                      className="text-muted-foreground mt-7 flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[11px] tracking-wide"
+                    >
                       <span>Unlimited teammates</span>
-                      <span aria-hidden="true" className="text-[#2a3242]">
-                        ·
-                      </span>
+                      <span aria-hidden="true" className="size-1 rotate-45 bg-cyan-300/50" />
                       <span>One shared graph</span>
-                      <span aria-hidden="true" className="text-[#2a3242]">
-                        ·
-                      </span>
+                      <span aria-hidden="true" className="size-1 rotate-45 bg-cyan-300/50" />
                       <span>Role-aware by design</span>
-                    </div>
+                    </motion.div>
                   </>
                 )}
               </div>
+              {!user && (
+                <div className="animate-node-in">
+                  <HeroConstellation />
+                </div>
+              )}
             </div>
           </section>
         )}

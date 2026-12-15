@@ -1123,6 +1123,47 @@ body:has(.napier-landing) header {
   }
 }
 
+/* Hero constellation: edges draw themselves in once (pathLength=1 keeps the
+   dash math independent of on-screen size), then two carry a live flow. */
+@keyframes nyk-draw {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+.hero-edge-draw {
+  stroke-dasharray: 1;
+  animation: nyk-draw 1.05s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* The hero headline gradient breathes: a slow sheen drift across the words
+   instead of a static tint. One sweep there and back over nine seconds. */
+@keyframes nyk-gradient-drift {
+  from {
+    background-position-x: 0%;
+  }
+  to {
+    background-position-x: 100%;
+  }
+}
+.hero-title-gradient {
+  background: linear-gradient(
+    108deg,
+    var(--foreground) 8%,
+    var(--primary-glow) 52%,
+    color-mix(in oklab, #a78bfa 85%, white) 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: nyk-gradient-drift 9s ease-in-out infinite alternate;
+}
+
 .nykst-node-halo {
   transition: r 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
