@@ -64,6 +64,7 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
   const [retryNonce, setRetryNonce] = useState(0);
   const [org, setOrg] = useState<OrgView | null>(null);
   const [feedNote, setFeedNote] = useState<string | null>(null);
+  const [liveFeed, setLiveFeed] = useState<Record<string, string> | null>(null);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ConsequenceLesson | null>(null);
   const [watchingOpen, setWatchingOpen] = useState(false);
@@ -80,9 +81,11 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
           summary: Summary;
           degraded?: boolean;
           note?: string;
+          liveFeed?: Record<string, string>;
         };
         if (data.degraded && data.note) setLoadError(data.note);
         else setFeedNote(data.note ?? null);
+        if (data.liveFeed) setLiveFeed(data.liveFeed);
         if (!active) return;
         setLessons(Array.isArray(data.lessons) ? data.lessons : []);
       } catch (cause) {
@@ -174,6 +177,15 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
       </div>
     );
 
+  // Live-runtime telemetry, computed from the payload already in hand:
+  // reviews seen, outcomes actually joined, lessons proven, feed state.
+  const provenCount = lessons.filter((lesson) => lesson.resolved > 0).length;
+  const totalReviews = lessons.reduce((sum, lesson) => sum + lesson.reviews, 0);
+  const totalOutcomes = lessons.reduce((sum, lesson) => sum + lesson.resolved, 0);
+  const liveRegistered = liveFeed
+    ? Object.values(liveFeed).filter((v) => v === "registered" || v === "already-present").length
+    : 0;
+
   const clipCode = (code: string) => {
     const lines = code.split("\n");
     return lines.length > 14 ? [...lines.slice(0, 14), "…"].join("\n") : code;
@@ -208,7 +220,16 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
         What your company already paid for. Every lesson came from a reviewed change and a real CI
         or deploy outcome.
       </p>
-      {!lessons.some((lesson) => lesson.resolved > 0) && <ConsequencePreview />}
+      {lessons.length > 0 && (
+        <p className="text-muted-foreground font-mono text-[10px] tracking-[0.14em] uppercase">
+          Live runtime · {totalReviews} reviewed · {totalOutcomes} outcomes joined · {provenCount}{" "}
+          proven
+          {liveRegistered > 0
+            ? ` · feed on ${liveRegistered} repo${liveRegistered === 1 ? "" : "s"}`
+            : ""}
+        </p>
+      )}
+      {provenCount < 3 && <ConsequencePreview />}
       <div className="relative max-w-md">
         <Search className="text-muted-foreground pointer-events-none absolute top-2 left-0.5 size-3.5" />
         <input
