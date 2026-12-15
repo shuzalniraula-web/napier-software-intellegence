@@ -12,7 +12,7 @@ const GITHUB_API = "https://api.github.com";
 const GITHUB_AUTHORIZE = "https://github.com/login/oauth/authorize";
 const GITHUB_TOKEN = "https://github.com/login/oauth/access_token";
 // GitHub rejects requests without a User-Agent. Node adds one by default; Workers do not.
-export const GITHUB_USER_AGENT = "nykst-software-intelligence";
+export const GITHUB_USER_AGENT = "napier-software-intelligence";
 // 2 pages × 100 items per resource keeps the whole mapping run comfortably
 // under Cloudflare's 50-subrequest-per-invocation limit on the Free plan.
 const MAPPING_MAX_PAGES = 2;

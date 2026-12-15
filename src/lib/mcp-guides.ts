@@ -348,7 +348,8 @@ export const GUIDES: Guide[] = [
   {
     id: "other",
     name: "Any other client",
-    summary: "Napier speaks standard MCP over HTTP, so anything that supports remote servers works.",
+    summary:
+      "Napier speaks standard MCP over HTTP, so anything that supports remote servers works.",
     steps: [
       "Add a remote server with the Streamable HTTP transport.",
       "Set the URL and the Authorization header below.",
@@ -482,7 +483,7 @@ export const TOOLS: Tool[] = [
 
 /** One click installs the GitHub App, which turns on PR checks and comments. */
 export const GITHUB_APP_INSTALL_URL =
-  "https://github.com/apps/nykst-software-intelligence/installations/new";
+  "https://github.com/apps/napier-software-intelligence/installations/new";
 
 /** Instruction text that makes agents consult Napier before editing, for the repo's rules file. */
 export const AGENT_RULES = `## Napier — impact gate and company consequence memory (always on)

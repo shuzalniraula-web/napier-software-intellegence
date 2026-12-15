@@ -12,7 +12,7 @@ import { createSign } from "node:crypto";
  */
 
 const GITHUB_API = "https://api.github.com";
-const USER_AGENT = "nykst-software-intelligence";
+const USER_AGENT = "napier-software-intelligence";
 
 function appId() {
   return process.env["GITHUB_APP_ID"]?.trim() || "";
@@ -92,9 +92,11 @@ export async function installationToken(
       },
     },
   );
-  const body = (await response.json().catch(() => null)) as
-    | { token?: string; expires_at?: string; message?: string }
-    | null;
+  const body = (await response.json().catch(() => null)) as {
+    token?: string;
+    expires_at?: string;
+    message?: string;
+  } | null;
   if (!response.ok || !body?.token)
     throw new Error(body?.message ?? `GitHub refused the installation token (${response.status})`);
   const token = {

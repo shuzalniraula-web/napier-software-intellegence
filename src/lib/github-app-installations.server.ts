@@ -56,7 +56,7 @@ export async function resolveInstallSlug(): Promise<string> {
       const res = await fetch(`https://api.github.com/apps/${encodeURIComponent(slug)}`, {
         headers: {
           Accept: "application/vnd.github+json",
-          "User-Agent": "nykst-software-intelligence",
+          "User-Agent": "napier-software-intelligence",
         },
       });
       if (res.ok) {

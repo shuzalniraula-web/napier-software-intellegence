@@ -402,7 +402,7 @@ async function postPullRequestComment(
     Accept: "application/vnd.github+json",
     Authorization: `Bearer ${token}`,
     "X-GitHub-Api-Version": "2022-11-28",
-    "User-Agent": "nykst-software-intelligence",
+    "User-Agent": "napier-software-intelligence",
   };
   const existing = await fetch(
     `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${pullNumber}/comments?per_page=100`,
@@ -450,7 +450,7 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
           Accept: "application/vnd.github+json",
           Authorization: `Bearer ${token.token}`,
           "X-GitHub-Api-Version": "2022-11-28",
-          "User-Agent": "nykst-software-intelligence",
+          "User-Agent": "napier-software-intelligence",
         },
       },
     );

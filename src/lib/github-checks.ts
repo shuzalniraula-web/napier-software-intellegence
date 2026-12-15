@@ -63,8 +63,14 @@ export function annotationsForReport(report: BlastReport, limit = 45): CheckAnno
   return annotations;
 }
 
-export function checkForReport(report: BlastReport, extraAnnotations?: CheckAnnotation[]): GateCheck {
-  const reasons = report.reasons.slice(0, 8).map((reason) => `- ${reason}`).join("\n");
+export function checkForReport(
+  report: BlastReport,
+  extraAnnotations?: CheckAnnotation[],
+): GateCheck {
+  const reasons = report.reasons
+    .slice(0, 8)
+    .map((reason) => `- ${reason}`)
+    .join("\n");
   const tests = report.verification.tests.slice(0, 6);
   const conclusion = conclusionForVerdict(report.verdict);
   const headline =
@@ -77,7 +83,9 @@ export function checkForReport(report: BlastReport, extraAnnotations?: CheckAnno
     headline,
     gateSummary(report),
     reasons,
-    tests.length ? `\nTests that cover the changed files (CI still runs them):\n${tests.map((t) => `- ${t}`).join("\n")}` : "",
+    tests.length
+      ? `\nTests that cover the changed files (CI still runs them):\n${tests.map((t) => `- ${t}`).join("\n")}`
+      : "",
     "\nDeterministic over the repository graph and the exact before/after contents. Napier did not run tests or deploy.",
   ]
     .filter(Boolean)
@@ -97,7 +105,7 @@ async function githubApi(token: string, path: string, init?: RequestInit) {
       Accept: "application/vnd.github+json",
       Authorization: `Bearer ${token}`,
       "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "nykst-software-intelligence",
+      "User-Agent": "napier-software-intelligence",
       ...(init?.headers || {}),
     },
   });
