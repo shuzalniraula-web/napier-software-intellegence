@@ -56,7 +56,7 @@ type Props = { workspaceId: string };
  */
 export function WorkspaceConsequence({ workspaceId }: Props) {
   const [lessons, setLessons] = useState<ConsequenceLesson[]>([]);
-  const [summary, setSummary] = useState<Summary | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
@@ -86,11 +86,9 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
         if (data.degraded && data.note) setLoadError(data.note);
         if (!active) return;
         setLessons(Array.isArray(data.lessons) ? data.lessons : []);
-        setSummary(data.summary ?? null);
       } catch (cause) {
         if (!active) return;
         setLessons([]);
-        setSummary(null);
         setLoadError(cause instanceof Error ? cause.message : "Could not load consequence memory.");
       } finally {
         if (active) setLoading(false);
@@ -171,24 +169,23 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
     return lines.length > 14 ? [...lines.slice(0, 14), "…"].join("\n") : code;
   };
 
-  /** One quiet row for a lesson with no checked outcomes — no fake stats. */
+  /** One quiet row for a lesson with no checked outcomes — path + one sentence. */
   const watchingRow = (lesson: ConsequenceLesson) => (
     <li key={lesson.id}>
       <button
         type="button"
         onClick={() => setSelected(lesson)}
-        className="hover:bg-surface-2 w-full px-1 py-3 text-left transition-colors"
+        className="hover:bg-surface-2 w-full px-1 py-3.5 text-left transition-colors"
       >
-        <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
-          <span className="text-foreground font-medium">
-            {KIND_TITLE[lesson.kind] ?? lesson.title}
-          </span>
-          <span className="text-muted-foreground font-mono text-[10px]">
-            {lesson.repository}
-            {lesson.path ? ` · ${lesson.path}` : ""}
-          </span>
-        </div>
-        <p className="text-muted-foreground mt-0.5 max-w-2xl text-[11px] leading-relaxed">
+        <p className="text-foreground text-[13px] font-medium">
+          {lesson.path ?? lesson.repository}
+          {lesson.path && (
+            <span className="text-muted-foreground ml-2 font-mono text-[11px] font-normal">
+              {lesson.repository}
+            </span>
+          )}
+        </p>
+        <p className="text-muted-foreground mt-1 max-w-xl text-xs leading-relaxed">
           {lessonDisplay(lesson).summary}
         </p>
       </button>
@@ -197,41 +194,17 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
 
   return (
     <div className="space-y-5">
-      <p className="text-muted-foreground max-w-xl text-xs leading-relaxed">
+      <p className="text-muted-foreground max-w-xl text-[13px] leading-relaxed">
         What your company already paid for. Every lesson came from a reviewed change and a real CI
         or deploy outcome.
       </p>
-      {summary && (
-        <div className="flex flex-wrap gap-x-8 gap-y-2 text-xs">
-          <span>
-            <strong className="font-mono">{summary.learned}</strong> learned lessons
-          </span>
-          <span>
-            <strong className="font-mono">{summary.protectedPaths}</strong> protected paths
-          </span>
-          <span>
-            <strong className="font-mono">{summary.blindSpots}</strong> blind spots
-          </span>
-          <span>
-            <strong className="font-mono">{summary.overGuards}</strong> over-guarded paths
-          </span>
-          <span>
-            <strong className="font-mono">{summary.outcomesExplained}</strong> outcomes explained
-          </span>
-          <span>
-            <strong className="font-mono">{Math.round(summary.averageConfidence * 100)}%</strong>{" "}
-            avg confidence
-          </span>
-        </div>
-      )}
-
-      <div className="relative">
-        <Search className="text-muted-foreground pointer-events-none absolute top-2.5 left-2.5 size-3.5" />
+      <div className="relative max-w-md">
+        <Search className="text-muted-foreground pointer-events-none absolute top-2 left-0.5 size-3.5" />
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Filter by repository, path or lesson"
-          className="border-border bg-background focus-visible:border-primary w-full rounded-lg py-1.5 pr-3 pl-8 text-xs outline-none"
+          placeholder="Filter lessons"
+          className="border-border/60 focus-visible:border-primary/70 w-full border-b bg-transparent py-1.5 pr-3 pl-6 text-xs outline-none transition-colors"
         />
       </div>
 
@@ -396,23 +369,19 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
                   <button
                     type="button"
                     onClick={() => setSelected(lesson)}
-                    className="hover:bg-surface-2 w-full px-1 py-4 text-left transition-colors"
+                    className="hover:bg-surface-2 w-full px-1 py-5 text-left transition-colors"
                   >
-                    <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
-                      <span className="text-foreground font-medium">
+                    <div className="flex flex-wrap items-baseline gap-x-2.5">
+                      <span className="text-foreground text-[13px] font-medium">
                         {KIND_TITLE[lesson.kind] ?? lesson.title}
                       </span>
-                      <span className="text-muted-foreground font-mono text-[10px]">
+                      <span className="text-muted-foreground font-mono text-[11px]">
                         {lesson.repository}
                         {lesson.path ? ` · ${lesson.path}` : ""}
                       </span>
                     </div>
-                    <p className="text-muted-foreground mt-1 max-w-2xl text-[11px] leading-relaxed">
+                    <p className="text-muted-foreground mt-1.5 max-w-xl text-xs leading-relaxed">
                       {lessonDisplay(lesson).summary}
-                    </p>
-                    <p className="text-muted-foreground mt-1.5 font-mono text-[10px]">
-                      {lesson.breaks}/{lesson.resolved} broke · {lesson.breakRatePercent}% · caught{" "}
-                      {lesson.caught} · missed {lesson.misses} · last {shortDate(lesson.lastAt)}
                     </p>
                   </button>
                 </li>
@@ -428,19 +397,20 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
 
           {watching.length > 0 && !searching && (
             <div className="border-border/60 border-t">
+              {proven.length === 0 && (
+                <p className="text-muted-foreground max-w-xl px-1 pt-6 pb-2 text-[13px] leading-relaxed">
+                  No lessons learned yet. Napier is watching — the first lesson lands here once a
+                  reviewed change meets its real CI outcome.
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => setWatchingOpen((v) => !v)}
                 aria-expanded={watchingOpen}
                 className="flex w-full items-center justify-between gap-4 px-1 py-4 text-left"
               >
-                <span>
-                  <span className="text-xs font-medium">
-                    {watching.length} pattern{watching.length === 1 ? "" : "s"} still being watched
-                  </span>
-                  <span className="text-muted-foreground mt-0.5 block text-[11px]">
-                    No outcomes checked for these yet — Napier claims nothing here.
-                  </span>
+                <span className="text-muted-foreground text-xs">
+                  {watching.length} more being watched
                 </span>
                 <span className="text-muted-foreground shrink-0 text-xs">
                   {watchingOpen ? "Hide" : "Show"}

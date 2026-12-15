@@ -123,5 +123,13 @@ export function lessonDisplay(lesson: ConsequenceLesson): LessonDisplay {
       summary: `A lesson was recorded for ${where}. Open it to see the measured history.`,
     };
   }
+  if (unproven && /^no reviewed changes recorded/i.test(raw)) {
+    // The stored texts repeat this verbatim for every unwatched path; one
+    // calm sentence is all a reader needs here.
+    return {
+      unproven,
+      summary: "Napier is still watching this path — no reviewed changes recorded yet.",
+    };
+  }
   return { unproven, summary: raw.replace(/\s+/g, " ") };
 }

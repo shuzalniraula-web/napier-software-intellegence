@@ -116,6 +116,21 @@ describe("lessonDisplay (list rows never dump raw payloads)", () => {
     expect(malformed.summary).toContain("A lesson was recorded");
   });
 
+  test("repetitive unproven texts shorten to one calm line", () => {
+    const display = lessonDisplay(
+      lesson({
+        kind: "unproven",
+        resolved: 0,
+        lesson:
+          "No reviewed changes recorded for self-healing/audit-123 yet. The guard stays neutral until real outcomes arrive.",
+      }),
+    );
+    expect(display.summary).toBe(
+      "Napier is still watching this path — no reviewed changes recorded yet.",
+    );
+    expect(display.unproven).toBe(true);
+  });
+
   test("flat fix shape (no wrapper key) is also understood", () => {
     const flat = JSON.stringify({
       patternName: "Empty catch block",
