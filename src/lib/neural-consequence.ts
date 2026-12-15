@@ -417,7 +417,8 @@ export function forecastFromArea(
         precision: caught + falseAlarms > 0 ? caught / (caught + falseAlarms) : null,
         recall: area.breaks > 0 ? caught / area.breaks : null,
         brier: null,
-        gateRightPercent: area.breaks + falseAlarms > 0 ? (caught / (area.breaks + falseAlarms)) * 100 : null,
+        gateRightPercent:
+          area.breaks + falseAlarms > 0 ? (caught / (area.breaks + falseAlarms)) * 100 : null,
         misses,
         falseAlarms,
         breakRate: area.resolved > 0 ? wilsonInterval(area.breaks, area.resolved) : null,
@@ -460,7 +461,8 @@ export function consequenceSummary(lessons: ConsequenceLesson[]) {
   const flaggedTotal = lessons.reduce((sum, lesson) => {
     const calibration = calibrationOf(lesson);
     if (!calibration.resolved || calibration.gateRightPercent === null) return sum;
-    const flagged = calibration.falseAlarms + Math.round((calibration.recall ?? 0) * calibration.breaks);
+    const flagged =
+      calibration.falseAlarms + Math.round((calibration.recall ?? 0) * calibration.breaks);
     return sum + flagged;
   }, 0);
   const flaggedCorrect = lessons.reduce((sum, lesson) => {
@@ -487,5 +489,62 @@ export function consequenceSummary(lessons: ConsequenceLesson[]) {
       gateRightPercent: flaggedTotal ? Math.round((flaggedCorrect / flaggedTotal) * 100) : null,
       flagged: flaggedTotal,
     },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Scalable lesson paging: at thousands of lessons the tab must never load
+// (or render) the whole memory. These pure helpers define the filter/sort/
+// slice semantics shared by the SQL path and the ledger-derivation fallback,
+// so both answer identically.
+// ---------------------------------------------------------------------------
+
+export type LessonPageQuery = {
+  /** Free-text search over repository, path, title, and lesson text. */
+  q?: string | undefined;
+  /** all | proven | watching | protected-path | blind-spot | over-guard | stable-path | unproven */
+  kind?: string | undefined;
+  limit: number;
+  offset: number;
+};
+
+export function lessonMatchesKind(lesson: ConsequenceLesson, kind?: string): boolean {
+  if (!kind || kind === "all") return true;
+  if (kind === "proven") return lesson.kind !== "unproven";
+  if (kind === "watching") return lesson.kind === "unproven";
+  return lesson.kind === kind;
+}
+
+export function filterLessons(
+  lessons: ConsequenceLesson[],
+  query: { q?: string | undefined; kind?: string | undefined },
+): ConsequenceLesson[] {
+  const needle = query.q?.trim().toLowerCase() ?? "";
+  return lessons.filter(
+    (lesson) =>
+      lessonMatchesKind(lesson, query.kind) &&
+      (!needle ||
+        lesson.repository.toLowerCase().includes(needle) ||
+        (lesson.path ?? "").toLowerCase().includes(needle) ||
+        lesson.title.toLowerCase().includes(needle) ||
+        lesson.lesson.toLowerCase().includes(needle)),
+  );
+}
+
+/** Proven-first (resolved desc), then most recent — the SQL path's order. */
+export function pageLessons(
+  lessons: ConsequenceLesson[],
+  query: LessonPageQuery,
+): { page: ConsequenceLesson[]; total: number; hasMore: boolean } {
+  const filtered = filterLessons(lessons, query);
+  const sorted = [...filtered].sort(
+    (a, b) => b.resolved - a.resolved || (a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : 0),
+  );
+  const offset = Math.max(0, Math.floor(query.offset) || 0);
+  const limit = Math.min(100, Math.max(1, Math.floor(query.limit) || 25));
+  return {
+    page: sorted.slice(offset, offset + limit),
+    total: sorted.length,
+    hasMore: offset + limit < sorted.length,
   };
 }

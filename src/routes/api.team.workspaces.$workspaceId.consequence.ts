@@ -5,6 +5,7 @@ import { mapConcurrent } from "@/lib/map-concurrent";
 import { apiError, getTeamIdentity, requireWorkspaceMember } from "@/lib/team-workspaces.server";
 import {
   loadStoredLessons,
+  loadStoredLessonsPage,
   consequenceOverview,
   consequenceReport,
 } from "@/lib/consequence-memory.server";
@@ -102,8 +103,26 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/conseque
             }
           }
 
+          // Scalable paging: when the tab asks for a page (search / kind /
+          // limit / offset), serve exactly that page from storage instead
+          // of the full lesson list — thousands of lessons stay navigable.
+          const pagingRequested =
+            url.searchParams.has("q") ||
+            url.searchParams.has("kind") ||
+            url.searchParams.has("limit") ||
+            url.searchParams.has("offset");
+          const paged = pagingRequested
+            ? await loadStoredLessonsPage(params.workspaceId, {
+                q: url.searchParams.get("q") ?? undefined,
+                kind: url.searchParams.get("kind") ?? undefined,
+                limit: Number(url.searchParams.get("limit") ?? 25),
+                offset: Number(url.searchParams.get("offset") ?? 0),
+              }).catch(() => null)
+            : null;
+
           return json({
-            lessons: overview.lessons,
+            lessons: paged ? paged.page : overview.lessons,
+            ...(paged ? { total: paged.total, hasMore: paged.hasMore } : {}),
             summary: overview.summary,
             scorecard: {
               ...overview.summary,

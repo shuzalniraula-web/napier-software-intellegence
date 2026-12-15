@@ -67,7 +67,12 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
   const [liveFeed, setLiveFeed] = useState<Record<string, string> | null>(null);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ConsequenceLesson | null>(null);
-  const [watchingOpen, setWatchingOpen] = useState(false);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [total, setTotal] = useState<number | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [kindFilter, setKindFilter] = useState("all");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -75,10 +80,23 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
     setLoadError(null);
     (async () => {
       try {
-        const raw = await fetchConsequenceCached(workspaceId);
+        // Paged fetch: one page from storage (server-side search/kind),
+        // never the whole memory — the tab stays fast at any scale.
+        const params = new URLSearchParams({ limit: "25", offset: "0" });
+        if (debouncedQuery) params.set("q", debouncedQuery);
+        if (kindFilter !== "all") params.set("kind", kindFilter);
+        const response = await fetch(
+          `/api/team/workspaces/${encodeURIComponent(workspaceId)}/consequence?${params}`,
+          { signal: AbortSignal.timeout(15_000) },
+        );
+        const raw = await readJsonSafe(response);
+        if (!response.ok) throw new Error(apiErrorMessage(raw, response.status));
+        if (raw === null) throw new Error(apiErrorMessage(raw, response.status));
         const data = raw as {
           lessons: ConsequenceLesson[];
           summary: Summary;
+          total?: number;
+          hasMore?: boolean;
           degraded?: boolean;
           note?: string;
           liveFeed?: Record<string, string>;
@@ -87,7 +105,12 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
         else setFeedNote(data.note ?? null);
         if (data.liveFeed) setLiveFeed(data.liveFeed);
         if (!active) return;
-        setLessons(Array.isArray(data.lessons) ? data.lessons : []);
+        const firstPage = Array.isArray(data.lessons) ? data.lessons : [];
+        setLessons(firstPage);
+        setSummary(data.summary ?? null);
+        setTotal(typeof data.total === "number" ? data.total : firstPage.length);
+        setHasMore(data.hasMore ?? false);
+        setSelected(null);
       } catch (cause) {
         if (!active) return;
         setLessons([]);
@@ -108,26 +131,12 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
     return () => {
       active = false;
     };
-  }, [workspaceId, retryNonce]);
+  }, [workspaceId, retryNonce, debouncedQuery, kindFilter]);
 
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return lessons;
-    return lessons.filter(
-      (lesson) =>
-        lesson.repository.toLowerCase().includes(needle) ||
-        (lesson.path ?? "").toLowerCase().includes(needle) ||
-        lesson.lesson.toLowerCase().includes(needle) ||
-        lessonDisplay(lesson).summary.toLowerCase().includes(needle),
-    );
-  }, [lessons, query]);
-
-  // Calm structure: lessons with checked outcomes are the story. Everything
-  // still unproven collapses into one quiet group instead of repeating
-  // "not enough outcomes yet" down the whole page.
-  const proven = useMemo(() => filtered.filter((l) => l.resolved > 0), [filtered]);
-  const watching = useMemo(() => filtered.filter((l) => l.resolved === 0), [filtered]);
-  const searching = query.trim().length > 0;
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    return () => clearTimeout(t);
+  }, [query]);
 
   if (loading)
     return (
@@ -157,7 +166,7 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
       </div>
     );
 
-  if (!lessons.length)
+  if (!lessons.length && total === 0 && !debouncedQuery && kindFilter === "all")
     return (
       <div className="py-10">
         <h2 className="text-sm font-semibold">Consequence Memory</h2>
@@ -177,11 +186,12 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
       </div>
     );
 
-  // Live-runtime telemetry, computed from the payload already in hand:
-  // reviews seen, outcomes actually joined, lessons proven, feed state.
-  const provenCount = lessons.filter((lesson) => lesson.resolved > 0).length;
-  const totalReviews = lessons.reduce((sum, lesson) => sum + lesson.reviews, 0);
-  const totalOutcomes = lessons.reduce((sum, lesson) => sum + lesson.resolved, 0);
+  // Live-runtime telemetry from the server summary (global counts, correct
+  // at any scale — the loaded page alone would undercount).
+  const provenCount = summary?.learned ?? lessons.filter((l) => l.resolved > 0).length;
+  const totalReviews = summary?.reviewsExplained ?? lessons.reduce((sum, l) => sum + l.reviews, 0);
+  const totalOutcomes =
+    summary?.outcomesExplained ?? lessons.reduce((sum, l) => sum + l.resolved, 0);
   const liveRegistered = liveFeed
     ? Object.values(liveFeed).filter((v) => v === "registered" || v === "already-present").length
     : 0;
@@ -214,6 +224,58 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
     </li>
   );
 
+  /** Full row for a lesson with checked outcomes. */
+  const provenRow = (lesson: ConsequenceLesson) => (
+    <li key={lesson.id} className="animate-rise">
+      <button
+        type="button"
+        onClick={() => setSelected(lesson)}
+        className="hover:bg-surface-2 w-full px-1 py-5 text-left transition-colors"
+      >
+        <div className="flex flex-wrap items-baseline gap-x-2.5">
+          <span className="text-foreground text-[13px] font-medium">
+            {KIND_TITLE[lesson.kind] ?? lesson.title}
+          </span>
+          <span className="text-muted-foreground font-mono text-[11px]">
+            {lesson.repository}
+            {lesson.path ? ` · ${lesson.path}` : ""}
+          </span>
+        </div>
+        <p className="text-muted-foreground mt-1.5 max-w-xl text-xs leading-relaxed">
+          {lessonDisplay(lesson).summary}
+        </p>
+      </button>
+    </li>
+  );
+
+  const loadMore = async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const params = new URLSearchParams({ limit: "25", offset: String(lessons.length) });
+      if (debouncedQuery) params.set("q", debouncedQuery);
+      if (kindFilter !== "all") params.set("kind", kindFilter);
+      const response = await fetch(
+        `/api/team/workspaces/${encodeURIComponent(workspaceId)}/consequence?${params}`,
+        { signal: AbortSignal.timeout(15_000) },
+      );
+      const raw = await readJsonSafe(response);
+      if (!response.ok || raw === null) return;
+      const data = raw as {
+        lessons?: ConsequenceLesson[];
+        total?: number;
+        hasMore?: boolean;
+      };
+      setLessons((current) => [...current, ...(data.lessons ?? [])]);
+      if (typeof data.total === "number") setTotal(data.total);
+      setHasMore(data.hasMore ?? false);
+    } catch {
+      // Keep the loaded pages; Show more simply re-enables.
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <p className="text-muted-foreground max-w-xl text-[13px] leading-relaxed">
@@ -230,6 +292,31 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
         </p>
       )}
       {provenCount < 3 && <ConsequencePreview />}
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {(
+          [
+            ["all", "All"],
+            ["proven", "Proven"],
+            ["watching", "Still watching"],
+            ["protected-path", "Protected"],
+            ["blind-spot", "Blind spots"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={kindFilter === id}
+            onClick={() => setKindFilter(id)}
+            className={`text-[11px] transition-colors ${
+              kindFilter === id
+                ? "text-foreground font-medium"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="relative max-w-md">
         <Search className="text-muted-foreground pointer-events-none absolute top-2 left-0.5 size-3.5" />
         <input
@@ -390,74 +477,34 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
         </div>
       ) : (
         <div>
-          {proven.length > 0 && (
-            <ul className="animate-rise divide-border divide-y">
-              {proven.map((lesson, i) => (
-                <li
-                  key={lesson.id}
-                  className="animate-rise"
-                  style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}
+          <ul className="animate-rise divide-border divide-y">
+            {lessons.map((lesson) =>
+              lesson.resolved > 0 ? provenRow(lesson) : watchingRow(lesson),
+            )}
+          </ul>
+          {lessons.length === 0 && (
+            <p className="text-muted-foreground py-6 text-center text-xs">
+              {debouncedQuery || kindFilter !== "all"
+                ? "Nothing matches that filter."
+                : "No lessons match yet."}
+            </p>
+          )}
+          {total !== null && lessons.length > 0 && (
+            <div className="border-border/60 flex items-center justify-between gap-4 border-t pt-4">
+              <p className="text-muted-foreground text-[11px]">
+                Showing {lessons.length} of {total}
+              </p>
+              {hasMore && (
+                <button
+                  type="button"
+                  onClick={() => void loadMore()}
+                  disabled={loadingMore}
+                  className="border-border hover:border-primary/40 rounded-lg border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
                 >
-                  <button
-                    type="button"
-                    onClick={() => setSelected(lesson)}
-                    className="hover:bg-surface-2 w-full px-1 py-5 text-left transition-colors"
-                  >
-                    <div className="flex flex-wrap items-baseline gap-x-2.5">
-                      <span className="text-foreground text-[13px] font-medium">
-                        {KIND_TITLE[lesson.kind] ?? lesson.title}
-                      </span>
-                      <span className="text-muted-foreground font-mono text-[11px]">
-                        {lesson.repository}
-                        {lesson.path ? ` · ${lesson.path}` : ""}
-                      </span>
-                    </div>
-                    <p className="text-muted-foreground mt-1.5 max-w-xl text-xs leading-relaxed">
-                      {lessonDisplay(lesson).summary}
-                    </p>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {watching.length > 0 && searching && (
-            <ul className="divide-border divide-y border-t border-border/60">
-              {watching.map(watchingRow)}
-            </ul>
-          )}
-
-          {watching.length > 0 && !searching && (
-            <div className="border-border/60 border-t">
-              {proven.length === 0 && (
-                <p className="text-muted-foreground max-w-xl px-1 pt-6 pb-2 text-[13px] leading-relaxed">
-                  No lessons learned yet. Napier is watching — the first lesson lands here once a
-                  reviewed change meets its real CI outcome.
-                </p>
-              )}
-              <button
-                type="button"
-                onClick={() => setWatchingOpen((v) => !v)}
-                aria-expanded={watchingOpen}
-                className="flex w-full items-center justify-between gap-4 px-1 py-4 text-left"
-              >
-                <span className="text-muted-foreground text-xs">
-                  {watching.length} more being watched
-                </span>
-                <span className="text-muted-foreground shrink-0 text-xs">
-                  {watchingOpen ? "Hide" : "Show"}
-                </span>
-              </button>
-              {watchingOpen && (
-                <ul className="animate-rise divide-border divide-y">{watching.map(watchingRow)}</ul>
+                  {loadingMore ? "Loading…" : "Show more"}
+                </button>
               )}
             </div>
-          )}
-
-          {!filtered.length && (
-            <p className="text-muted-foreground py-6 text-center text-xs">
-              Nothing matches that filter.
-            </p>
           )}
         </div>
       )}

@@ -10,8 +10,10 @@ import {
   buildConsequenceLessons,
   consequenceSummary,
   forecastConsequence,
+  pageLessons,
   type ConsequenceForecast,
   type ConsequenceLesson,
+  type LessonPageQuery,
 } from "@/lib/neural-consequence";
 import {
   joinOutcomes,
@@ -234,6 +236,61 @@ export async function persistConsequenceLessons(
   }
 }
 
+const STORED_COLUMNS =
+  "id, repository, path, kind, title, lesson, confidence, reviews, resolved, breaks, caught, misses, false_alarms, break_rate, base_rate, lift, risk_multiplier, first_at, last_at, evidence_refs";
+
+function storedNum(value: unknown) {
+  const n = Number(value ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function storedRowToLesson(row: Record<string, unknown>): ConsequenceLesson {
+  const resolved = storedNum(row["resolved"]);
+  const breaks = storedNum(row["breaks"]);
+  const caught = storedNum(row["caught"]);
+  const misses = storedNum(row["misses"]);
+  const falseAlarms = storedNum(row["false_alarms"]);
+  return {
+    id: String(row["id"]).slice(String(row["id"]).indexOf(":") + 1) || String(row["id"]),
+    repository: String(row["repository"]),
+    path: typeof row["path"] === "string" ? row["path"] : null,
+    kind: row["kind"] as ConsequenceLesson["kind"],
+    title: String(row["title"]),
+    lesson: String(row["lesson"]),
+    confidence: storedNum(row["confidence"]),
+    reviews: storedNum(row["reviews"]),
+    resolved,
+    breaks,
+    caught,
+    misses,
+    falseAlarms,
+    breakRate: storedNum(row["break_rate"]),
+    breakRatePercent: Math.round(storedNum(row["break_rate"]) * 100),
+    baseRate: storedNum(row["base_rate"]),
+    lift: storedNum(row["lift"]) || 1,
+    riskMultiplier: storedNum(row["risk_multiplier"]) || 1,
+    firstAt: String(row["first_at"] ?? row["last_at"] ?? ""),
+    lastAt: String(row["last_at"] ?? ""),
+    evidenceRefs: Array.isArray(row["evidence_refs"]) ? (row["evidence_refs"] as string[]) : [],
+    // The durable row stores counts, not per-entry verdicts, so accuracy and
+    // Brier cannot be recomputed from it. Those stay null rather than being
+    // reconstructed from the very numbers they are supposed to check.
+    calibration: {
+      resolved,
+      breaks,
+      accuracy: null,
+      precision: caught + falseAlarms > 0 ? caught / (caught + falseAlarms) : null,
+      recall: breaks > 0 ? caught / breaks : null,
+      brier: null,
+      gateRightPercent: breaks + falseAlarms > 0 ? (caught / (breaks + falseAlarms)) * 100 : null,
+      misses,
+      falseAlarms,
+      breakRate: resolved > 0 ? wilsonInterval(breaks, resolved) : null,
+      attribution: { exact: 0, causal: 0, repository: 0 },
+    },
+  } as ConsequenceLesson;
+}
+
 /** Reads persisted lessons; falls back to deriving them from the raw ledger. */
 export async function loadStoredLessons(workspaceId: string): Promise<ConsequenceLesson[]> {
   if (!memoryTableAvailable) return loadConsequenceLessons(workspaceId);
@@ -261,9 +318,7 @@ export async function loadStoredLessons(workspaceId: string): Promise<Consequenc
       }
     )
       .from("nykst_consequence_memory")
-      .select(
-        "id, repository, path, kind, title, lesson, confidence, reviews, resolved, breaks, caught, misses, false_alarms, break_rate, base_rate, lift, risk_multiplier, first_at, last_at, evidence_refs",
-      )
+      .select(STORED_COLUMNS)
       .eq("workspace_id", workspaceId)
       .order("last_at", { ascending: false })
       .limit(500);
@@ -271,59 +326,79 @@ export async function loadStoredLessons(workspaceId: string): Promise<Consequenc
       if (tableMissing(error)) memoryTableAvailable = false;
       return loadConsequenceLessons(workspaceId);
     }
-    const num = (value: unknown) => {
-      const n = Number(value ?? 0);
-      return Number.isFinite(n) ? n : 0;
-    };
-    return data.map((row) => {
-      const resolved = num(row["resolved"]);
-      const breaks = num(row["breaks"]);
-      const caught = num(row["caught"]);
-      const misses = num(row["misses"]);
-      const falseAlarms = num(row["false_alarms"]);
-      return {
-        id: String(row["id"]).slice(String(row["id"]).indexOf(":") + 1) || String(row["id"]),
-        repository: String(row["repository"]),
-        path: typeof row["path"] === "string" ? row["path"] : null,
-        kind: row["kind"] as ConsequenceLesson["kind"],
-        title: String(row["title"]),
-        lesson: String(row["lesson"]),
-        confidence: num(row["confidence"]),
-        reviews: num(row["reviews"]),
-        resolved,
-        breaks,
-        caught,
-        misses,
-        falseAlarms,
-        breakRate: num(row["break_rate"]),
-        breakRatePercent: Math.round(num(row["break_rate"]) * 100),
-        baseRate: num(row["base_rate"]),
-        lift: num(row["lift"]) || 1,
-        riskMultiplier: num(row["risk_multiplier"]) || 1,
-        firstAt: String(row["first_at"] ?? row["last_at"] ?? ""),
-        lastAt: String(row["last_at"] ?? ""),
-        evidenceRefs: Array.isArray(row["evidence_refs"]) ? (row["evidence_refs"] as string[]) : [],
-        // The durable row stores counts, not per-entry verdicts, so accuracy and
-        // Brier cannot be recomputed from it. Those stay null rather than being
-        // reconstructed from the very numbers they are supposed to check.
-        calibration: {
-          resolved,
-          breaks,
-          accuracy: null,
-          precision: caught + falseAlarms > 0 ? caught / (caught + falseAlarms) : null,
-          recall: breaks > 0 ? caught / breaks : null,
-          brier: null,
-          gateRightPercent:
-            breaks + falseAlarms > 0 ? (caught / (breaks + falseAlarms)) * 100 : null,
-          misses,
-          falseAlarms,
-          breakRate: resolved > 0 ? wilsonInterval(breaks, resolved) : null,
-          attribution: { exact: 0, causal: 0, repository: 0 },
-        },
-      };
-    });
+    return data.map(storedRowToLesson);
   } catch {
     return loadConsequenceLessons(workspaceId);
+  }
+}
+
+/**
+ * One page of stored lessons for the tab: server-side search/kind filters
+ * and range paging, proven-first order — the same semantics `pageLessons`
+ * applies to the derivation fallback, so both paths answer identically.
+ * At thousands of lessons the tab loads a page, not the whole memory.
+ */
+export async function loadStoredLessonsPage(
+  workspaceId: string,
+  query: LessonPageQuery,
+): Promise<{ page: ConsequenceLesson[]; total: number; hasMore: boolean }> {
+  const derived = async () => pageLessons(await loadConsequenceLessons(workspaceId), query);
+  if (!memoryTableAvailable) return derived();
+  try {
+    type PageResult = Promise<{
+      data: Array<Record<string, unknown>> | null;
+      error: { message: string; code?: string } | null;
+      count: number | null;
+    }>;
+    type PageBuilder = PageResult & {
+      eq(column: string, value: unknown): PageBuilder;
+      neq(column: string, value: unknown): PageBuilder;
+      or(filters: string): PageBuilder;
+      order(column: string, options: { ascending: boolean }): PageBuilder;
+      range(from: number, to: number): PageBuilder;
+    };
+    const client = supabaseAdmin as unknown as {
+      from(name: string): {
+        select(columns: string, options?: { count: string }): PageBuilder;
+      };
+    };
+    const limit = Math.min(100, Math.max(1, Math.floor(query.limit) || 25));
+    const offset = Math.max(0, Math.floor(query.offset) || 0);
+    let builder = client
+      .from("nykst_consequence_memory")
+      .select(STORED_COLUMNS, { count: "exact" })
+      .eq("workspace_id", workspaceId);
+    const kind = (query.kind ?? "").trim();
+    if (kind === "proven") builder = builder.neq("kind", "unproven");
+    else if (kind === "watching") builder = builder.eq("kind", "unproven");
+    else if (kind && kind !== "all") builder = builder.eq("kind", kind);
+    // Search needle: strip PostgREST or-filter metacharacters and spaces so
+    // user input can never break out of the filter grammar.
+    const needle = (query.q ?? "")
+      .replace(/[%_,()*\s\\]/g, "")
+      .trim()
+      .slice(0, 80);
+    if (needle)
+      builder = builder.or(
+        `path.ilike.%${needle}%,repository.ilike.%${needle}%,title.ilike.%${needle}%`,
+      );
+    const { data, error, count } = await builder
+      .order("resolved", { ascending: false })
+      .order("last_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+    if (error) {
+      if (tableMissing(error)) memoryTableAvailable = false;
+      return derived();
+    }
+    if (!data?.length && !count) return derived();
+    const total = count ?? 0;
+    return {
+      page: (data ?? []).map(storedRowToLesson),
+      total,
+      hasMore: offset + limit < total,
+    };
+  } catch {
+    return derived();
   }
 }
 
