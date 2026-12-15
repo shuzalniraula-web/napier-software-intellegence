@@ -29,10 +29,48 @@ export function githubAppInstallConfigured() {
 }
 
 /** GitHub's install picker URL. `state` round-trips back to our callback. */
-export function buildInstallUrl(workspaceId?: string | null) {
-  const slug = githubAppSlug();
+export function buildInstallUrl(workspaceId?: string | null, slugOverride?: string) {
+  const slug = slugOverride?.trim() || githubAppSlug();
   const base = `https://github.com/apps/${encodeURIComponent(slug)}/installations/new`;
   return workspaceId ? `${base}?state=${encodeURIComponent(workspaceId)}` : base;
+}
+
+/**
+ * App slugs go stale when an app is renamed (ours was: nykst-… → napier-…,
+ * which 404'd every install). Resolve the live slug against GitHub's public
+ * API at request time: the configured slug wins when it exists, otherwise
+ * the known candidates are probed and the first live one is used. Cached
+ * per isolate for an hour; failures fall back to the configured slug.
+ */
+let slugCache: { slug: string; at: number } | null = null;
+
+export async function resolveInstallSlug(): Promise<string> {
+  const configured = githubAppSlug();
+  const now = Date.now();
+  if (slugCache && now - slugCache.at < 3_600_000) return slugCache.slug;
+  const candidates = [
+    ...new Set(
+      [configured, "napier-software-intelligence", "nykst-software-intelligence"].filter(Boolean),
+    ),
+  ];
+  for (const slug of candidates) {
+    try {
+      const res = await fetch(`https://api.github.com/apps/${encodeURIComponent(slug)}`, {
+        headers: {
+          Accept: "application/vnd.github+json",
+          "User-Agent": "nykst-software-intelligence",
+        },
+      });
+      if (res.ok) {
+        slugCache = { slug, at: now };
+        return slug;
+      }
+    } catch {
+      // Try the next candidate.
+    }
+  }
+  slugCache = { slug: configured, at: now };
+  return configured;
 }
 
 // ---------------------------------------------------------------------------

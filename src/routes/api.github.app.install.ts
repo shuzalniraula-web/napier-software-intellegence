@@ -1,6 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { json } from "@/lib/integrations/github";
-import { buildInstallUrl, githubAppInstallConfigured } from "@/lib/github-app-installations.server";
+import {
+  buildInstallUrl,
+  githubAppInstallConfigured,
+  resolveInstallSlug,
+} from "@/lib/github-app-installations.server";
 import {
   getTeamIdentity,
   isWorkspaceId,
@@ -43,9 +47,10 @@ export const Route = createFileRoute("/api/github/app/install")({
               state = undefined; // not a member — callback binds the first workspace
             }
           }
+          const slug = await resolveInstallSlug();
           return new Response(null, {
             status: 302,
-            headers: { location: buildInstallUrl(state) },
+            headers: { location: buildInstallUrl(state, slug) },
           });
         } catch (error) {
           if (error instanceof Response) return redirectTo("/team");
