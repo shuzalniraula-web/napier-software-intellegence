@@ -47,3 +47,81 @@ export function explainLesson(lesson: ConsequenceLesson): LessonExplanation {
       };
   }
 }
+
+// ---------------------------------------------------------------------------
+// Display text for list rows and panels.
+//
+// Stored lessons sometimes carry a structured JSON payload in the `lesson`
+// field (self-healing fixes: pattern name, file, before/after code). That
+// payload must NEVER be rendered verbatim — it reads as noise and overwhelms
+// the page. lessonDisplay turns it into one plain sentence for lists, and
+// keeps the before/after code as quiet evidence for the detail view.
+// ---------------------------------------------------------------------------
+
+export type LessonFixEvidence = {
+  patternName: string;
+  filePath: string;
+  before: string;
+  after: string;
+};
+
+export type LessonDisplay = {
+  /** One plain sentence. Never raw JSON, never braces-and-keys. */
+  summary: string;
+  /** True when no outcome has been checked yet — nothing is claimed. */
+  unproven: boolean;
+  /** The prepared fix, when the stored lesson carries one. */
+  fix?: LessonFixEvidence;
+};
+
+function parseSelfHealFix(raw: string): LessonFixEvidence | null {
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("{")) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object") return null;
+  const root = parsed as Record<string, unknown>;
+  const nested = root["nykSelfHealFix"] ?? root["selfHealFix"];
+  const fix = (nested && typeof nested === "object" ? nested : root) as Record<string, unknown>;
+  const field = (key: string) => String(fix[key] ?? "").trim();
+  const evidence: LessonFixEvidence = {
+    patternName: field("patternName"),
+    filePath: field("filePath"),
+    before: field("originalCode"),
+    after: field("fixedCode"),
+  };
+  if (!evidence.patternName && !evidence.filePath && !evidence.before && !evidence.after)
+    return null;
+  return evidence;
+}
+
+export function lessonDisplay(lesson: ConsequenceLesson): LessonDisplay {
+  const unproven = lesson.resolved === 0;
+  const fix = parseSelfHealFix(lesson.lesson) ?? undefined;
+  if (fix) {
+    const where = fix.filePath || lesson.path || lesson.repository;
+    const what = fix.patternName ? `“${fix.patternName}”` : "A fixable pattern";
+    return {
+      unproven,
+      fix,
+      summary: unproven
+        ? `${what} noticed in ${where}. A fix is prepared — no outcomes checked for it yet.`
+        : `${what} in ${where}. A fix is prepared for this pattern.`,
+    };
+  }
+  const raw = lesson.lesson.trim();
+  if (!raw || raw.startsWith("{")) {
+    // A structured payload we don't recognise (or a malformed one): say so
+    // in plain words instead of dumping keys and braces at the reader.
+    const where = lesson.path ?? lesson.repository;
+    return {
+      unproven,
+      summary: `A lesson was recorded for ${where}. Open it to see the measured history.`,
+    };
+  }
+  return { unproven, summary: raw.replace(/\s+/g, " ") };
+}

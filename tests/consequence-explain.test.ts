@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { explainLesson } from "../src/lib/consequence-explain";
+import { explainLesson, lessonDisplay } from "../src/lib/consequence-explain";
 import type { ConsequenceLesson } from "../src/lib/neural-consequence";
 
 const lesson = (over: Partial<ConsequenceLesson>): ConsequenceLesson =>
@@ -59,5 +59,72 @@ describe("consequence explanations (plain language from measured numbers)", () =
     const ex = explainLesson(lesson({ kind: "unproven", resolved: 1, reviews: 3 }));
     expect(ex.what).toContain("Not enough evidence");
     expect(ex.handled).toContain("stays neutral");
+  });
+});
+
+describe("lessonDisplay (list rows never dump raw payloads)", () => {
+  const selfHealJson = JSON.stringify({
+    nykSelfHealFix: {
+      patternId: "unguarded-fetch",
+      patternName: "fetch with no error handling",
+      severity: "medium",
+      filePath: "src/lib/unsafe.ts",
+      originalCode: "export function read(id: string) {\n  return fetch(url);\n}",
+      fixedCode:
+        "export function read(id: string) {\n  try {\n    return fetch(url);\n  } catch {}\n}",
+      origin: "deterministic",
+      provider: null,
+      changedLines: 7,
+      reuseCount: 0,
+    },
+  });
+
+  test("self-heal JSON becomes one plain sentence + kept evidence", () => {
+    const display = lessonDisplay(
+      lesson({ kind: "unproven", resolved: 0, reviews: 0, lesson: selfHealJson }),
+    );
+    expect(display.unproven).toBe(true);
+    expect(display.summary).toContain("fetch with no error handling");
+    expect(display.summary).toContain("src/lib/unsafe.ts");
+    expect(display.summary).toContain("no outcomes checked");
+    // The mess being fixed: no raw JSON syntax may reach the row.
+    expect(display.summary).not.toContain("{");
+    expect(display.summary).not.toContain("originalCode");
+    expect(display.fix?.before).toContain("return fetch(url)");
+    expect(display.fix?.after).toContain("catch");
+    expect(display.fix?.patternName).toBe("fetch with no error handling");
+  });
+
+  test("self-heal JSON with checked outcomes is not flagged unproven", () => {
+    const display = lessonDisplay(lesson({ resolved: 6, lesson: selfHealJson }));
+    expect(display.unproven).toBe(false);
+    expect(display.summary).not.toContain("no outcomes checked");
+  });
+
+  test("plain lesson text passes through, whitespace collapsed", () => {
+    const display = lessonDisplay(lesson({ lesson: "Changes here\n  broke things   often." }));
+    expect(display.summary).toBe("Changes here broke things often.");
+    expect(display.fix).toBeUndefined();
+  });
+
+  test("unrecognised or malformed JSON never renders raw", () => {
+    const unknown = lessonDisplay(lesson({ lesson: JSON.stringify({ something: 1 }) }));
+    expect(unknown.summary).not.toContain("{");
+    expect(unknown.summary).toContain("A lesson was recorded");
+    const malformed = lessonDisplay(lesson({ lesson: '{"broken": ' }));
+    expect(malformed.summary).not.toContain("{");
+    expect(malformed.summary).toContain("A lesson was recorded");
+  });
+
+  test("flat fix shape (no wrapper key) is also understood", () => {
+    const flat = JSON.stringify({
+      patternName: "Empty catch block",
+      filePath: "src/lib/demo-bug.ts",
+      originalCode: "try { work(); } catch {}",
+      fixedCode: "try { work(); } catch (e) { console.error(e); }",
+    });
+    const display = lessonDisplay(lesson({ kind: "unproven", resolved: 0, lesson: flat }));
+    expect(display.summary).toContain("Empty catch block");
+    expect(display.fix?.filePath).toBe("src/lib/demo-bug.ts");
   });
 });

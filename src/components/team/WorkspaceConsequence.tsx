@@ -4,7 +4,7 @@ import type { ConsequenceLesson } from "@/lib/neural-consequence";
 import { ConsequencePanel } from "@/components/graph/ConsequencePanel";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 import { fetchOrgCached } from "@/lib/org-cache";
-import { explainLesson } from "@/lib/consequence-explain";
+import { explainLesson, lessonDisplay } from "@/lib/consequence-explain";
 import { contractPathInScope } from "@/lib/contracts";
 import type { BoundaryContract } from "@/lib/org-boundary";
 
@@ -63,6 +63,7 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
   const [org, setOrg] = useState<OrgView | null>(null);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ConsequenceLesson | null>(null);
+  const [watchingOpen, setWatchingOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -116,9 +117,17 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
       (lesson) =>
         lesson.repository.toLowerCase().includes(needle) ||
         (lesson.path ?? "").toLowerCase().includes(needle) ||
-        lesson.lesson.toLowerCase().includes(needle),
+        lesson.lesson.toLowerCase().includes(needle) ||
+        lessonDisplay(lesson).summary.toLowerCase().includes(needle),
     );
   }, [lessons, query]);
+
+  // Calm structure: lessons with checked outcomes are the story. Everything
+  // still unproven collapses into one quiet group instead of repeating
+  // "not enough outcomes yet" down the whole page.
+  const proven = useMemo(() => filtered.filter((l) => l.resolved > 0), [filtered]);
+  const watching = useMemo(() => filtered.filter((l) => l.resolved === 0), [filtered]);
+  const searching = query.trim().length > 0;
 
   if (loading)
     return (
@@ -157,17 +166,43 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
       </div>
     );
 
+  const clipCode = (code: string) => {
+    const lines = code.split("\n");
+    return lines.length > 14 ? [...lines.slice(0, 14), "…"].join("\n") : code;
+  };
+
+  /** One quiet row for a lesson with no checked outcomes — no fake stats. */
+  const watchingRow = (lesson: ConsequenceLesson) => (
+    <li key={lesson.id}>
+      <button
+        type="button"
+        onClick={() => setSelected(lesson)}
+        className="hover:bg-surface-2 w-full px-1 py-3 text-left transition-colors"
+      >
+        <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
+          <span className="text-foreground font-medium">
+            {KIND_TITLE[lesson.kind] ?? lesson.title}
+          </span>
+          <span className="text-muted-foreground font-mono text-[10px]">
+            {lesson.repository}
+            {lesson.path ? ` · ${lesson.path}` : ""}
+          </span>
+        </div>
+        <p className="text-muted-foreground mt-0.5 max-w-2xl text-[11px] leading-relaxed">
+          {lessonDisplay(lesson).summary}
+        </p>
+      </button>
+    </li>
+  );
+
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="text-sm font-semibold">Consequence memory</h2>
-        <p className="text-muted-foreground mt-1 text-xs">
-          What your company already paid for. Every lesson came from a reviewed change and a real CI
-          or deploy outcome.
-        </p>
-      </div>
+      <p className="text-muted-foreground max-w-xl text-xs leading-relaxed">
+        What your company already paid for. Every lesson came from a reviewed change and a real CI
+        or deploy outcome.
+      </p>
       {summary && (
-        <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
+        <div className="flex flex-wrap gap-x-8 gap-y-2 text-xs">
           <span>
             <strong className="font-mono">{summary.learned}</strong> learned lessons
           </span>
@@ -300,44 +335,129 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
                     {explain.handled}
                   </p>
                 </section>
+
+                {(() => {
+                  const fix = lessonDisplay(selected).fix;
+                  if (!fix || (!fix.before && !fix.after)) return null;
+                  return (
+                    <section className="space-y-2.5">
+                      <Eyebrow>The prepared fix</Eyebrow>
+                      {fix.patternName && (
+                        <p className="text-muted-foreground text-[12px]">
+                          Pattern “{fix.patternName}”
+                          {fix.filePath ? (
+                            <>
+                              {" "}
+                              in <span className="font-mono">{fix.filePath}</span>
+                            </>
+                          ) : (
+                            ""
+                          )}
+                          .
+                        </p>
+                      )}
+                      {fix.before && (
+                        <div className="space-y-1">
+                          <p className="text-muted-foreground font-mono text-[10px] tracking-wide uppercase">
+                            Before
+                          </p>
+                          <pre className="text-muted-foreground max-w-2xl overflow-x-auto font-mono text-[11px] leading-relaxed">
+                            {clipCode(fix.before)}
+                          </pre>
+                        </div>
+                      )}
+                      {fix.after && (
+                        <div className="space-y-1">
+                          <p className="text-muted-foreground font-mono text-[10px] tracking-wide uppercase">
+                            After
+                          </p>
+                          <pre className="text-foreground max-w-2xl overflow-x-auto font-mono text-[11px] leading-relaxed">
+                            {clipCode(fix.after)}
+                          </pre>
+                        </div>
+                      )}
+                    </section>
+                  );
+                })()}
               </>
             );
           })()}
         </div>
       ) : (
-        <ul className="divide-border divide-y">
-          {filtered.map((lesson) => (
-            <li key={lesson.id}>
+        <div>
+          {proven.length > 0 && (
+            <ul className="animate-rise divide-border divide-y">
+              {proven.map((lesson, i) => (
+                <li
+                  key={lesson.id}
+                  className="animate-rise"
+                  style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelected(lesson)}
+                    className="hover:bg-surface-2 w-full px-1 py-4 text-left transition-colors"
+                  >
+                    <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
+                      <span className="text-foreground font-medium">
+                        {KIND_TITLE[lesson.kind] ?? lesson.title}
+                      </span>
+                      <span className="text-muted-foreground font-mono text-[10px]">
+                        {lesson.repository}
+                        {lesson.path ? ` · ${lesson.path}` : ""}
+                      </span>
+                    </div>
+                    <p className="text-muted-foreground mt-1 max-w-2xl text-[11px] leading-relaxed">
+                      {lessonDisplay(lesson).summary}
+                    </p>
+                    <p className="text-muted-foreground mt-1.5 font-mono text-[10px]">
+                      {lesson.breaks}/{lesson.resolved} broke · {lesson.breakRatePercent}% · caught{" "}
+                      {lesson.caught} · missed {lesson.misses} · last {shortDate(lesson.lastAt)}
+                    </p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {watching.length > 0 && searching && (
+            <ul className="divide-border divide-y border-t border-border/60">
+              {watching.map(watchingRow)}
+            </ul>
+          )}
+
+          {watching.length > 0 && !searching && (
+            <div className="border-border/60 border-t">
               <button
                 type="button"
-                onClick={() => setSelected(lesson)}
-                className="hover:bg-surface-2 w-full px-1 py-2.5 text-left transition-colors"
+                onClick={() => setWatchingOpen((v) => !v)}
+                aria-expanded={watchingOpen}
+                className="flex w-full items-center justify-between gap-4 px-1 py-4 text-left"
               >
-                <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
-                  <span className="text-foreground font-medium">
-                    {KIND_TITLE[lesson.kind] ?? lesson.title}
+                <span>
+                  <span className="text-xs font-medium">
+                    {watching.length} pattern{watching.length === 1 ? "" : "s"} still being watched
                   </span>
-                  <span className="text-muted-foreground font-mono text-[10px]">
-                    {lesson.repository}
-                    {lesson.path ? ` · ${lesson.path}` : ""}
+                  <span className="text-muted-foreground mt-0.5 block text-[11px]">
+                    No outcomes checked for these yet — Napier claims nothing here.
                   </span>
-                </div>
-                <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">
-                  {lesson.lesson}
-                </p>
-                <p className="text-muted-foreground mt-1 font-mono text-[10px]">
-                  {lesson.breaks}/{lesson.resolved} broke · {lesson.breakRatePercent}% · caught{" "}
-                  {lesson.caught} · missed {lesson.misses} · last {shortDate(lesson.lastAt)}
-                </p>
+                </span>
+                <span className="text-muted-foreground shrink-0 text-xs">
+                  {watchingOpen ? "Hide" : "Show"}
+                </span>
               </button>
-            </li>
-          ))}
-          {!filtered.length && (
-            <li className="text-muted-foreground py-6 text-center text-xs">
-              Nothing matches that filter.
-            </li>
+              {watchingOpen && (
+                <ul className="animate-rise divide-border divide-y">{watching.map(watchingRow)}</ul>
+              )}
+            </div>
           )}
-        </ul>
+
+          {!filtered.length && (
+            <p className="text-muted-foreground py-6 text-center text-xs">
+              Nothing matches that filter.
+            </p>
+          )}
+        </div>
       )}
     </div>
   );

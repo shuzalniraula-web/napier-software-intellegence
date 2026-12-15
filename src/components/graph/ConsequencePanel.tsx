@@ -1,4 +1,5 @@
 import type { ConsequenceForecast, ConsequenceLesson } from "@/lib/neural-consequence";
+import { lessonDisplay } from "@/lib/consequence-explain";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -23,7 +24,8 @@ function calibrationLine(lesson: ConsequenceLesson) {
   const rate = calibration.breakRate
     ? `${Math.round(calibration.breakRate.center * 100)}% ±${Math.round((calibration.breakRate.high - calibration.breakRate.low) * 50)}`
     : "—";
-  const flagged = calibration.falseAlarms + Math.round((calibration.recall ?? 0) * calibration.breaks);
+  const flagged =
+    calibration.falseAlarms + Math.round((calibration.recall ?? 0) * calibration.breaks);
   const right =
     calibration.gateRightPercent === null ? "—" : `${calibration.gateRightPercent}% (n=${flagged})`;
   return `Changes here break ${rate} of the time. Our guard was right ${right}.`;
@@ -56,8 +58,8 @@ export function ConsequencePanel({ lesson, industry, className }: Props) {
           <div className="space-y-1">
             <p className="text-xs text-foreground">{industry.headline}</p>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              {industry.detail} An anonymised industry benchmark — your own history will take over as
-              soon as Napier observes your first outcomes here.
+              {industry.detail} An anonymised industry benchmark — your own history will take over
+              as soon as Napier observes your first outcomes here.
             </p>
           </div>
         ) : (
@@ -81,7 +83,9 @@ export function ConsequencePanel({ lesson, industry, className }: Props) {
         </span>
         <span className="text-xs text-foreground">{KIND_TITLE[lesson.kind] ?? lesson.title}</span>
       </div>
-      <p className="text-xs leading-relaxed text-muted-foreground">{lesson.lesson}</p>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        {lessonDisplay(lesson).summary}
+      </p>
       {calibrationLine(lesson) && (
         <p className="text-xs leading-relaxed text-foreground">{calibrationLine(lesson)}</p>
       )}
