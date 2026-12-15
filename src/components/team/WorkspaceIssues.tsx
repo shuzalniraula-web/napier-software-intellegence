@@ -257,6 +257,7 @@ export function WorkspaceIssues({
   const [repoToUnitId, setRepoToUnitId] = useState<Record<string, string>>({});
   const [unitParents, setUnitParents] = useState<Record<string, string | null>>({});
   const [boundaryContracts, setBoundaryContracts] = useState<BoundaryContract[]>([]);
+  const [orgNotes, setOrgNotes] = useState<string[]>([]);
   const [segment, setSegment] = useState<
     "open-issues" | "preflight" | "ripple" | "radar" | "handoffs"
   >("open-issues");
@@ -401,6 +402,7 @@ export function WorkspaceIssues({
             units?: Array<{ id: string; kind: string; name: string; parentId: string | null }>;
             repoToUnitId?: Record<string, string>;
             boundaryContracts?: BoundaryContract[];
+            notes?: string[];
             radar?: typeof radar;
             handoffs?: typeof handoffs;
             collisions?: typeof collisions;
@@ -410,6 +412,7 @@ export function WorkspaceIssues({
           setBundles(data?.bundles ?? []);
           setThreads(data?.threads ?? []);
           setBoundaryContracts(data?.boundaryContracts ?? []);
+          setOrgNotes(data?.notes ?? []);
           if (data?.radar) setRadar(data.radar);
           if (data?.handoffs) setHandoffs(data.handoffs);
           setCollisions(data?.collisions ?? []);
@@ -925,6 +928,11 @@ export function WorkspaceIssues({
             {new Set(preflight.flatMap((pf) => pf.contracts.map((c) => c.id))).size} boundary
             contracts in ripple
           </p>
+          {orgNotes.length > 0 && (
+            <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
+              {orgNotes.slice(0, 2).join(" ")}
+            </p>
+          )}
         </div>
         <button
           onClick={() => void load(true)}
@@ -1297,23 +1305,29 @@ export function WorkspaceIssues({
           </p>
           {(() => {
             const touchedIds = new Set(preflight.flatMap((pf) => pf.contracts.map((c) => c.id)));
-            const watched = boundaryContracts.filter(
-              (c) => c.visibility === "public" && touchedIds.has(c.id),
-            );
+            // Every watched boundary contract is selectable — touched ones
+            // first. The ripple of an untouched contract still shows who
+            // would break if it changes, which is the pre-flight value.
+            const watched = boundaryContracts
+              .filter((c) => c.visibility === "public")
+              .sort((a, b) =>
+                touchedIds.has(a.id) === touchedIds.has(b.id)
+                  ? a.id.localeCompare(b.id)
+                  : touchedIds.has(a.id)
+                    ? -1
+                    : 1,
+              );
             if (!watched.length)
               return (
                 <p className="text-muted-foreground text-[11px] leading-relaxed">
-                  No open change touches a boundary contract right now.{" "}
-                  {boundaryContracts.filter((c) => c.visibility === "public").length} boundary
-                  contract
-                  {boundaryContracts.filter((c) => c.visibility === "public").length === 1
-                    ? " is"
-                    : "s are"}{" "}
-                  being watched across this workspace — the moment a change touches one, its full
-                  ripple (every affected pod, domain, and capability) shows here before merge.
+                  No boundary contracts detected yet. They appear automatically once repositories
+                  are analyzed and another repo consumes their exports, APIs, or schemas.
                 </p>
               );
-            const selectedContract = watched.find((c) => c.id === rippleId) ?? watched[0]!;
+            const selectedContract =
+              watched.find((c) => c.id === rippleId) ??
+              watched.find((c) => touchedIds.has(c.id)) ??
+              watched[0]!;
             const pfForContract = preflight.filter((pf) =>
               pf.contracts.some((c) => c.id === selectedContract.id),
             );
@@ -1327,7 +1341,7 @@ export function WorkspaceIssues({
             return (
               <>
                 <div className="flex flex-wrap gap-1.5">
-                  {watched.map((c) => (
+                  {watched.slice(0, 12).map((c) => (
                     <button
                       key={c.id}
                       type="button"
@@ -1342,6 +1356,11 @@ export function WorkspaceIssues({
                       {c.name}
                     </button>
                   ))}
+                  {watched.length > 12 && (
+                    <span className="text-muted-foreground self-center text-[10px]">
+                      +{watched.length - 12} more watched
+                    </span>
+                  )}
                 </div>
                 <div className="py-1">
                   <p className="text-[13px] leading-relaxed">

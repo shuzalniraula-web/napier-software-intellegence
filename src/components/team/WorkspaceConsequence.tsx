@@ -75,7 +75,13 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
         const raw = await readJsonSafe(response);
         if (!response.ok) throw new Error(apiErrorMessage(raw, response.status));
         if (raw === null) throw new Error(apiErrorMessage(raw, response.status));
-        const data = raw as { lessons: ConsequenceLesson[]; summary: Summary };
+        const data = raw as {
+          lessons: ConsequenceLesson[];
+          summary: Summary;
+          degraded?: boolean;
+          note?: string;
+        };
+        if (data.degraded && data.note) setLoadError(data.note);
         if (!active) return;
         setLessons(Array.isArray(data.lessons) ? data.lessons : []);
         setSummary(data.summary ?? null);

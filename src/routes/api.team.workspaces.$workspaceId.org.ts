@@ -65,6 +65,7 @@ async function loadSnapshot(
   repositoryFullName: string,
   token: string | null,
   liveAnalyzed: string[],
+  liveFailures: string[],
 ): Promise<RepositorySnapshot | null> {
   const { data } = await supabaseAdmin
     .from("repository_ingestions")
@@ -75,21 +76,26 @@ async function loadSnapshot(
     .limit(1)
     .maybeSingle();
   const payload = data?.payload as RepositorySnapshot | null;
-  if (payload?.analysis) {
+  // An analysis with zero files is as good as missing: fall through to live.
+  if (payload?.analysis && (payload.analysis.files?.length ?? 0) > 0) {
     return {
       ...payload,
       repository: { full_name: repositoryFullName, ...(payload.repository ?? {}) },
     };
   }
-  // No stored analysis: analyze live from GitHub with the caller's token
-  // (same tarball + engine ingestion uses) so connected workspaces light
-  // up immediately instead of staying empty until a manual re-ingest.
+  // No usable stored analysis: analyze live from GitHub with the caller's
+  // token (same tarball + engine ingestion uses) so connected workspaces
+  // light up immediately instead of staying empty until a manual re-ingest.
+  // Failures are reported in notes, never swallowed silently.
   if (token) {
     try {
       const live = await analyzeRepositoryLive(token, repositoryFullName);
       liveAnalyzed.push(repositoryFullName);
       return live as RepositorySnapshot;
-    } catch {
+    } catch (cause) {
+      liveFailures.push(
+        `${repositoryFullName}: ${cause instanceof Error ? cause.message.slice(0, 120) : "live analysis failed"}`,
+      );
       return null;
     }
   }
@@ -346,12 +352,14 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
           const tokenForGithub = github ? token : null;
           const notes: string[] = [];
           const liveAnalyzed: string[] = [];
+          const liveFailures: string[] = [];
           const snapshots: RepositorySnapshot[] = [];
           for (const repo of repositories.slice(0, MAX_SNAPSHOT_REPOS)) {
             const snapshot = await loadSnapshot(
               repo.repository_full_name,
               tokenForGithub,
               liveAnalyzed,
+              liveFailures,
             );
             if (snapshot) snapshots.push(snapshot);
             else
@@ -363,6 +371,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
             notes.push(
               `Analyzed live from GitHub (no stored analysis): ${liveAnalyzed.join(", ")}.`,
             );
+          if (liveFailures.length) notes.push(`Live analysis failed — ${liveFailures.join(" · ")}`);
           if (repositories.length > MAX_SNAPSHOT_REPOS)
             notes.push(
               `Boundary analysis covered the first ${MAX_SNAPSHOT_REPOS} of ${repositories.length} repositories.`,
