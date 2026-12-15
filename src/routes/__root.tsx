@@ -3,6 +3,7 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
+  redirect,
   useRouter,
   useLocation,
   HeadContent,
@@ -86,6 +87,19 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  beforeLoad: ({ location }) => {
+    // GitHub appends ?code=&state= to the Redirect URI verbatim. A trailing
+    // space in that app setting lands users on ".../callback  " — a path
+    // matching no route (404 right after a successful install). For our API
+    // namespace, trim trailing whitespace/encoding and redirect to the
+    // clean path with the raw query (code + state) preserved byte-exact.
+    const { pathname, searchStr } = location;
+    if (!pathname.startsWith("/api/")) return;
+    const cleaned = pathname.replace(/\s+$/, "").replace(/(%20)+$/i, "");
+    if (cleaned !== pathname) {
+      throw redirect({ href: `${cleaned}${searchStr}` });
+    }
+  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
