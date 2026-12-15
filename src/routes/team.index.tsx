@@ -522,7 +522,7 @@ function TeamWorkspacePage() {
               className="pointer-events-none absolute bottom-0 left-[28%] size-64 rounded-full bg-emerald-400/[0.05] blur-3xl"
             />
             <div className="relative">
-              <div className={user ? undefined : "relative z-10 mx-auto max-w-2xl text-center"}>
+              <div className={user ? undefined : "relative z-10 max-w-xl"}>
                 {user ? (
                   <>
                     <p className="text-primary text-xs font-semibold tracking-normal uppercase">
@@ -569,19 +569,19 @@ function TeamWorkspacePage() {
                       initial={{ opacity: 0, y: 14 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.65, delay: 0.42, ease: [0.16, 1, 0.3, 1] }}
-                      className="text-muted-foreground mx-auto mt-4 max-w-xl text-[15px] leading-relaxed"
+                      className="text-muted-foreground mt-4 text-[15px] leading-relaxed"
                     >
-                      Everyone connects their own work — repositories, services, decisions. Napier
-                      folds it into one system map that understands the whole company, then adapts
-                      to the lens of every role. This is the operating system for your team.
+                      Napier maps every repository, service, and dependency in your company into one
+                      living graph. Before a change ships, it shows what breaks, who should review
+                      it, and what happened last time that code was touched.
                     </motion.p>
                     <motion.div
                       initial={{ opacity: 0, y: 14 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.65, delay: 0.56, ease: [0.16, 1, 0.3, 1] }}
-                      className="mt-9 flex flex-col items-center gap-4"
+                      className="mt-9 flex flex-col items-start gap-4"
                     >
-                      <div className="flex flex-wrap items-center justify-center gap-3">
+                      <div className="flex flex-wrap items-center gap-3">
                         <button
                           onClick={connectGitHub}
                           disabled={!termsAgreed}
@@ -607,7 +607,7 @@ function TeamWorkspacePage() {
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.6, delay: 0.72, ease: [0.16, 1, 0.3, 1] }}
-                      className="text-muted-foreground mt-8 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-2 text-[11px] tracking-wide"
+                      className="text-muted-foreground mt-8 flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[11px] tracking-wide"
                     >
                       <span>Unlimited teammates</span>
                       <span aria-hidden="true" className="size-1 rotate-45 bg-cyan-300/50" />
@@ -623,7 +623,7 @@ function TeamWorkspacePage() {
                   initial={{ opacity: 0, y: 26 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.8, delay: 0.95, ease: [0.16, 1, 0.3, 1] }}
-                  className="relative z-10 mx-auto mt-16 w-full max-w-[680px] lg:mt-20"
+                  className="relative z-10 mt-16 w-full max-w-[680px] lg:mt-20"
                 >
                   <HeroConstellation />
                 </motion.div>
