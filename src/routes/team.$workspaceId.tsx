@@ -590,6 +590,7 @@ function TeamWorkspaceDashboardPage() {
                     signals={signalFeed?.signals ?? []}
                     members={members}
                     repositories={repositories}
+                    onOpenIssues={() => setTab("issues")}
                   />
                 )}
                 {tab === "graph" && (

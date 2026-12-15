@@ -142,6 +142,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/conseque
                   attribution: report.attribution,
                   outstanding: report.outstanding,
                   verdicts: report.verdicts,
+                  verdictLatency: report.verdictLatency,
                   industry: report.industry,
                   industryAvailable: report.industryAvailable,
                 }

@@ -55,8 +55,7 @@ function strictOptionsFrom(tsconfig: Record<string, unknown> | null) {
   if (!compilerOptions) return undefined;
   const out: Record<string, unknown> = {};
   for (const key of STRICT_OPTIONS)
-    if (typeof compilerOptions[key] === "boolean")
-      out[key] = compilerOptions[key] as boolean;
+    if (typeof compilerOptions[key] === "boolean") out[key] = compilerOptions[key] as boolean;
   // Path aliases (@/…) must resolve or every aliased import is a false error.
   if (compilerOptions["paths"] && typeof compilerOptions["paths"] === "object")
     out["paths"] = compilerOptions["paths"];
@@ -127,7 +126,8 @@ async function latestAnalysis(repositoryFullName: string) {
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (error) throw new Error(`Could not load the analysis of ${repositoryFullName}: ${error.message}`);
+  if (error)
+    throw new Error(`Could not load the analysis of ${repositoryFullName}: ${error.message}`);
   const row = (data ?? null) as AnalysisRow | null;
   if (!row?.payload?.analysis?.files)
     throw new Error(`Napier has no analysis of ${repositoryFullName} yet.`);
@@ -232,7 +232,13 @@ async function deepTypeCheck(input: {
     await Promise.all(
       paths.map(async (path) => {
         try {
-          const file = await githubContent(input.token, input.owner, input.repo, path, input.headSha);
+          const file = await githubContent(
+            input.token,
+            input.owner,
+            input.repo,
+            path,
+            input.headSha,
+          );
           const content =
             file.encoding === "base64" && file.content
               ? Buffer.from(file.content.replace(/\n/g, ""), "base64").toString("utf8")
@@ -363,7 +369,9 @@ async function importsOfChanges(changes: BlastChange[]) {
       const parsed = parseSource(change.path, content);
       for (const ref of parsed.imports) {
         if (!ref.specifier.startsWith(".") && !ref.specifier.startsWith("@/")) continue;
-        const dir = change.path.includes("/") ? change.path.slice(0, change.path.lastIndexOf("/")) : "";
+        const dir = change.path.includes("/")
+          ? change.path.slice(0, change.path.lastIndexOf("/"))
+          : "";
         const raw = ref.specifier.startsWith("@/")
           ? `src/${ref.specifier.slice(2)}`
           : join(dir, ref.specifier.replace(/^\.\.?\//, ""));
@@ -376,7 +384,6 @@ async function importsOfChanges(changes: BlastChange[]) {
   }
   return [...out];
 }
-
 
 /**
  * The value, delivered where the person already is: in the pull request itself.
@@ -431,10 +438,11 @@ async function postPullRequestComment(
 export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolean }> {
   if (!githubAppConfigured()) return { skipped: true };
   if (!["opened", "synchronize", "reopened"].includes(event.action)) return { skipped: true };
+  const startedAt = Date.now();
   const [owner, repo] = event.repositoryFullName.split("/");
   if (!owner || !repo) return { skipped: true };
   const token = await installationToken(event.installationId);
-  const files = (await (async () => {
+  const files = await (async () => {
     const response = await fetch(
       `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${event.pullNumber}/files?per_page=100`,
       {
@@ -449,7 +457,7 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
     if (!response.ok)
       throw new Error(`Could not read the pull request files (${response.status}).`);
     return (await response.json()) as Array<{ filename?: string; status?: string }>;
-  })());
+  })();
 
   const paths = prSourceFiles(files);
   const posting = async (check: GateCheck) =>
@@ -462,8 +470,20 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
         reasons: ["No gated source files changed in this pull request."],
         changes: [],
         breaks: [],
-        impact: { level: "Low", runtimeDependents: 0, typeOnlyDependents: 0, entrypoints: [], tests: [] },
-        crossRepo: { importers: [], contractsTouched: 0, crossRepoConsumers: [], services: [], resources: [] },
+        impact: {
+          level: "Low",
+          runtimeDependents: 0,
+          typeOnlyDependents: 0,
+          entrypoints: [],
+          tests: [],
+        },
+        crossRepo: {
+          importers: [],
+          contractsTouched: 0,
+          crossRepoConsumers: [],
+          services: [],
+          resources: [],
+        },
         consequence: null,
         verification: { tests: [], expectedFailures: [], entrypoints: [], notChecked: [] },
         needsReanalysis: false,
@@ -490,7 +510,9 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
   const workspaceIds = await workspacesForRepository(event.repositoryFullName).catch(() => []);
   const firstPath = changes[0]!.path;
   const consequence = workspaceIds[0]
-    ? await consequenceForecast(workspaceIds[0], event.repositoryFullName, firstPath).catch(() => null)
+    ? await consequenceForecast(workspaceIds[0], event.repositoryFullName, firstPath).catch(
+        () => null,
+      )
     : null;
 
   const report = await blastRadiusCheck({
@@ -558,6 +580,9 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
             ref: event.headSha,
             verdict: report.verdict,
             source: "pr-gate",
+            // Measured webhook-to-verdict latency: the speed proof the
+            // Scorecard publishes (median across gated PRs), never estimated.
+            latencyMs: Date.now() - startedAt,
             // The calibrated-predictor instrumentation: what the gate claimed,
             // in the shape the calibration reads back out.
             ...(() => {

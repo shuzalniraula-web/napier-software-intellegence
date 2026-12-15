@@ -108,6 +108,38 @@ const SCENARIOS: Scenario[] = [
       },
     ],
   },
+  {
+    id: "collision",
+    label: "Collision caught across repos",
+    steps: [
+      {
+        kicker: "Reviewed",
+        title: "Two PRs open within the hour",
+        detail:
+          "acme/billing changes chargeCard; acme/store changes checkout.ts — different repos.",
+        tone: "cyan",
+      },
+      {
+        kicker: "Impact found",
+        title: "Same contract, both sides moving",
+        detail:
+          "Rust pre-flight links them through acme/billing:export:chargeCard — no model call, pure graph.",
+        tone: "cyan",
+      },
+      {
+        kicker: "Verdict",
+        title: "Both PRs flagged before merge",
+        detail: "Shared-contract collision: each pod sees the other's change before either ships.",
+        tone: "rose",
+      },
+      {
+        kicker: "Lesson recorded",
+        title: "Contract changes ship with their consumers",
+        detail: "The living invariant: cross-repo contract changes get joint review, or they wait.",
+        tone: "cyan",
+      },
+    ],
+  },
 ];
 
 const DOT: Record<Tone, string> = {

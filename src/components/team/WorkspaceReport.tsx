@@ -78,6 +78,7 @@ type Report = {
   };
   attribution?: { exact: number; causal: number; repository: number };
   outstanding?: number;
+  verdictLatency?: { medianMs: number | null; samples: number } | null;
   verdicts?: VerdictRow[];
   industry?: IndustryPrior[];
   industryAvailable?: boolean;
@@ -307,6 +308,20 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
         {detail?.scope === "guard" && (
           <EvidencePanel detail={detail} onClose={() => setDetail(null)} />
         )}
+        {report.verdictLatency &&
+          report.verdictLatency.samples > 0 &&
+          report.verdictLatency.medianMs !== null && (
+            <p className="text-muted-foreground text-[11px] leading-relaxed">
+              Median verdict time{" "}
+              <span className="text-foreground font-mono">
+                {report.verdictLatency.medianMs < 1000
+                  ? `${Math.round(report.verdictLatency.medianMs)}ms`
+                  : `${(report.verdictLatency.medianMs / 1000).toFixed(1)}s`}
+              </span>{" "}
+              across {report.verdictLatency.samples} gated PR(s) — measured from webhook to verdict,
+              not estimated.
+            </p>
+          )}
       </section>
 
       <section className="space-y-3">

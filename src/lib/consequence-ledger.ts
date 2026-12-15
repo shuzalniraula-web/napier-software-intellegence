@@ -9,6 +9,8 @@ export type PredictionProps = {
   reasons?: string[] | undefined;
   /** Stable artifact/draft/PR reference used to resolve the right outcome. */
   ref?: string | undefined;
+  /** Measured webhook-to-verdict latency (ms) when the review recorded it. */
+  latencyMs?: number | undefined;
 };
 
 export type OutcomeProps = {
@@ -40,7 +42,10 @@ export function outcomeBreak(outcome: OutcomeProps | null): boolean | null {
   if (!outcome) return null;
   if (!outcome.repository) return null;
   if (BREAK_SEVERITIES.has(String(outcome.severity))) return true;
-  if (BREAK_EVENTS.has(String(outcome.eventType)) && /fail|error|rollback|incident/i.test(outcome.summary ?? ""))
+  if (
+    BREAK_EVENTS.has(String(outcome.eventType)) &&
+    /fail|error|rollback|incident/i.test(outcome.summary ?? "")
+  )
     return true;
   if (/success|passed|deployed/i.test(outcome.summary ?? "")) return false;
   return null;
@@ -54,7 +59,9 @@ export function outcomeTouchesPath(outcome: OutcomeProps | null, path?: string) 
     const candidate = file.replace(/^\/+/, "");
     if (candidate === target) return true;
     // A change to a parent folder or an import target counts as touching it.
-    return target.startsWith(`${candidate.replace(/\/+$/, "")}/`) || candidate.startsWith(`${target}/`);
+    return (
+      target.startsWith(`${candidate.replace(/\/+$/, "")}/`) || candidate.startsWith(`${target}/`)
+    );
   });
 }
 
@@ -84,14 +91,11 @@ export function joinOutcomes(
       return true;
     });
     const sameRef = candidates.filter(
-      (outcome) =>
-        Boolean(prediction.props.ref) &&
-        outcome.props.ref === prediction.props.ref,
+      (outcome) => Boolean(prediction.props.ref) && outcome.props.ref === prediction.props.ref,
     );
     if (sameRef.length) {
       const match = sameRef.reduce<(typeof sameRef)[number] | undefined>(
-        (best, outcome) =>
-          !best || Date.parse(outcome.at) < Date.parse(best.at) ? outcome : best,
+        (best, outcome) => (!best || Date.parse(outcome.at) < Date.parse(best.at) ? outcome : best),
         undefined,
       );
       return {
@@ -103,13 +107,11 @@ export function joinOutcomes(
     }
     const samePath = candidates.filter(
       (outcome) =>
-        outcome.props.paths?.length &&
-        outcomeTouchesPath(outcome.props, prediction.props.path),
+        outcome.props.paths?.length && outcomeTouchesPath(outcome.props, prediction.props.path),
     );
     if (samePath.length) {
       const match = samePath.reduce<(typeof samePath)[number] | undefined>(
-        (best, outcome) =>
-          !best || Date.parse(outcome.at) < Date.parse(best.at) ? outcome : best,
+        (best, outcome) => (!best || Date.parse(outcome.at) < Date.parse(best.at) ? outcome : best),
         undefined,
       );
       return {
@@ -124,8 +126,7 @@ export function joinOutcomes(
     // weaker "repository" attribution.
     const match = candidates.reduce<(typeof candidates)[number] | undefined>(
       (best, outcome) =>
-        !best ||
-        Math.abs(Date.parse(outcome.at) - start) < Math.abs(Date.parse(best.at) - start)
+        !best || Math.abs(Date.parse(outcome.at) - start) < Math.abs(Date.parse(best.at) - start)
           ? outcome
           : best,
       undefined,
@@ -147,7 +148,8 @@ export function ledgerAccuracy(entries: LedgerEntry[]) {
   const resolved = entries.filter((entry) => outcomeBreak(entry.outcome) !== null);
   let correct = 0;
   for (const entry of resolved) {
-    const predictedBreak = entry.prediction.verdict === "breaking" || entry.prediction.verdict === "risk";
+    const predictedBreak =
+      entry.prediction.verdict === "breaking" || entry.prediction.verdict === "risk";
     if (predictedBreak === outcomeBreak(entry.outcome)) correct += 1;
   }
   const exact = resolved.filter((entry) => entry.attribution === "exact").length;

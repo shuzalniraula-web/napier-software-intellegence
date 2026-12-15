@@ -484,6 +484,16 @@ async function consequenceReportInner(workspaceId: string) {
       outcome: outcomeBreak(entry.outcome),
       attribution: entry.attribution,
     }));
+  // Median measured verdict latency across gated PRs that recorded it —
+  // the speed claim, computed from timestamps Napier actually measured.
+  const latencies = ledger
+    .map((entry) => entry.prediction.latencyMs)
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0)
+    .sort((a, b) => a - b);
+  const verdictLatency = {
+    medianMs: latencies.length ? latencies[Math.floor(latencies.length / 2)]! : null,
+    samples: latencies.length,
+  };
   return {
     lessons: overview.lessons,
     summary: {
@@ -494,6 +504,7 @@ async function consequenceReportInner(workspaceId: string) {
     attribution,
     outstanding,
     verdicts,
+    verdictLatency,
     industry,
     industryAvailable: industryHealth.available && Boolean(industry.length),
     generatedAt: overview.generatedAt,

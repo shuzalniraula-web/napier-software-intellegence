@@ -107,6 +107,8 @@ type OrgDataView = {
   bundles: unknown[];
   threads: Array<{ state: string }>;
   notes: string[];
+  collisions?: unknown[];
+  preflight?: unknown[];
 };
 
 function areaOf(path: string | null) {
@@ -149,12 +151,14 @@ export function WorkspaceCompany({
   signals,
   members,
   repositories,
+  onOpenIssues,
 }: {
   workspaceId: string;
   workspaceName?: string;
   signals: Signal[];
   members: Member[];
   repositories: { repository_full_name: string; ingestion_id: string | null }[];
+  onOpenIssues?: () => void;
 }) {
   const [memory, setMemory] = useState<Memory>(null);
   const [org, setOrg] = useState<OrgDataView | null>(null);
@@ -402,6 +406,33 @@ export function WorkspaceCompany({
           </p>
         </section>
       )}
+
+      {(() => {
+        const collisionCount = org?.collisions?.length ?? 0;
+        const preflightCount = org?.preflight?.length ?? 0;
+        if (!collisionCount && !preflightCount) return null;
+        return (
+          <p className="text-[12px] leading-relaxed">
+            <span className="text-foreground font-medium">
+              {collisionCount} collision{collisionCount === 1 ? "" : "s"}
+            </span>
+            <span className="text-muted-foreground">
+              {" "}
+              across open PRs · {preflightCount} pre-flight warning
+              {preflightCount === 1 ? "" : "s"}
+            </span>
+            {onOpenIssues && (
+              <button
+                type="button"
+                onClick={onOpenIssues}
+                className="text-primary ml-2 hover:underline"
+              >
+                See in Issues
+              </button>
+            )}
+          </p>
+        );
+      })()}
 
       {org && org.units.length > 1 && (
         <motion.section
