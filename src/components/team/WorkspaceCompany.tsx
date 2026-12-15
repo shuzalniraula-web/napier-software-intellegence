@@ -30,6 +30,57 @@ type Member = { github_login: string; role?: string; team_name?: string | null }
 
 type Memory = { verifiedOutcomes: number; lessons: number } | null;
 
+/** A tap-to-evidence panel: the real rows behind a headline number. */
+type EvidenceDetail = {
+  scope: "stats" | "work";
+  title: string;
+  lines: Array<{ main: string; meta?: string | undefined; wrap?: boolean | undefined }>;
+  empty?: string;
+};
+
+function EvidencePanel({ detail, onClose }: { detail: EvidenceDetail; onClose: () => void }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={SPRING_TACTILE}
+      className="border-border/60 border-t pt-5"
+    >
+      <div className="flex items-baseline justify-between gap-4">
+        <p className="text-sm font-medium">{detail.title}</p>
+        <button
+          type="button"
+          onClick={onClose}
+          className="text-muted-foreground hover:text-foreground shrink-0 text-[11px]"
+        >
+          Close
+        </button>
+      </div>
+      {detail.lines.length ? (
+        <ul className="mt-3 space-y-1.5">
+          {detail.lines.map((line, i) => (
+            <li
+              key={i}
+              className="flex flex-wrap items-baseline justify-between gap-x-4 text-[12px]"
+            >
+              <span
+                className={line.wrap ? "min-w-0 whitespace-normal break-words" : "min-w-0 truncate"}
+              >
+                {line.main}
+              </span>
+              {line.meta && <span className="text-muted-foreground shrink-0">{line.meta}</span>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground mt-2 text-[12px] leading-relaxed">
+          {detail.empty ?? "Nothing recorded yet."}
+        </p>
+      )}
+    </motion.div>
+  );
+}
+
 type OrgUnitView = {
   id: string;
   kind: "org" | "domain" | "pod";
@@ -107,6 +158,7 @@ export function WorkspaceCompany({
   const [memory, setMemory] = useState<Memory>(null);
   const [org, setOrg] = useState<OrgDataView | null>(null);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<EvidenceDetail | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -192,6 +244,12 @@ export function WorkspaceCompany({
     [signals, org],
   );
 
+  const signalLines = (rows: Signal[], cap = 8) =>
+    rows.slice(0, cap).map((s) => ({
+      main: s.title,
+      meta: [s.repository_full_name, s.occurred_at?.slice(0, 10)].filter(Boolean).join(" · "),
+    }));
+
   const stats = [
     {
       value: people.length,
@@ -201,21 +259,75 @@ export function WorkspaceCompany({
           .slice(0, 3)
           .map((person) => `@${person.login}`)
           .join(", ") || "Nobody yet",
+      open: (): EvidenceDetail => ({
+        scope: "stats",
+        title: "People in one system",
+        lines: people.map((person) => ({
+          main: `@${person.login}`,
+          meta: person.role ? person.role.replace(/_/g, " ") : "touched the code",
+        })),
+        empty: "Nobody yet. Invite the team and this fills in.",
+      }),
     },
     {
       value: repositories.length,
       label: "Repositories, one memory",
       note: `One shared system, not ${repositories.length} separate ones.`,
+      open: (): EvidenceDetail => ({
+        scope: "stats",
+        title: "Repositories, one memory",
+        lines: repositories.map((repository) => ({
+          main: repository.repository_full_name,
+          meta: repository.ingestion_id ? "mapped" : "waiting to map",
+        })),
+        empty: "No repositories yet. Add one and it becomes part of the shared system.",
+      }),
     },
     {
       value: memory?.verifiedOutcomes ?? "—",
       label: "Verified outcomes",
       note: "Changes checked against what CI really did next.",
+      open: (): EvidenceDetail => ({
+        scope: "stats",
+        title: "Verified outcomes",
+        lines:
+          memory === null
+            ? []
+            : [
+                {
+                  main: `${memory.verifiedOutcomes} reviewed change${memory.verifiedOutcomes === 1 ? "" : "s"}`,
+                  meta: "joined to real CI results",
+                },
+                {
+                  main: "Every verdict with its real outcome is listed in The Scorecard tab.",
+                  wrap: true,
+                },
+              ],
+        empty: "Still counting — outcomes appear here once CI results join to reviewed changes.",
+      }),
     },
     {
       value: memory?.lessons ?? "—",
       label: "Lessons the team owns",
       note: "What broke, what held, and where in the code.",
+      open: (): EvidenceDetail => ({
+        scope: "stats",
+        title: "Lessons the team owns",
+        lines:
+          memory === null
+            ? []
+            : [
+                {
+                  main: `${memory.lessons} lesson${memory.lessons === 1 ? "" : "s"} from your own outcomes`,
+                  meta: "counted from the consequence ledger",
+                },
+                {
+                  main: "Each lesson with its evidence is listed in Consequence Memory.",
+                  wrap: true,
+                },
+              ],
+        empty: "No lessons yet. The first verified outcome creates the first one.",
+      }),
     },
   ];
 
@@ -234,25 +346,35 @@ export function WorkspaceCompany({
         </motion.div>
       )}
       <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map((stat, i) => (
-          <motion.div
-            key={stat.label}
-            className="py-1"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ ...SPRING_TACTILE, delay: i * 0.07 }}
-            whileHover={{ y: -3 }}
-          >
-            <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-              {stat.label}
-            </p>
-            <p className="mt-2 text-4xl font-semibold tracking-tight">
-              <AnimatedNumber value={stat.value} />
-            </p>
-            <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">{stat.note}</p>
-          </motion.div>
-        ))}
+        {stats.map((stat, i) => {
+          const active = detail?.scope === "stats" && detail.title === stat.label;
+          return (
+            <motion.button
+              key={stat.label}
+              type="button"
+              aria-expanded={active}
+              onClick={() => setDetail(active ? null : stat.open())}
+              className={`rounded-lg px-2 py-1 text-left transition-colors hover:bg-surface-2 ${active ? "bg-primary/5" : ""}`}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...SPRING_TACTILE, delay: i * 0.07 }}
+              whileHover={{ y: -3 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+                {stat.label}
+              </p>
+              <p className="mt-2 text-4xl font-semibold tracking-tight">
+                <AnimatedNumber value={stat.value} />
+              </p>
+              <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">{stat.note}</p>
+            </motion.button>
+          );
+        })}
       </div>
+      {detail?.scope === "stats" && (
+        <EvidencePanel detail={detail} onClose={() => setDetail(null)} />
+      )}
 
       {(liveStatus.lastActivityAt ||
         liveStatus.openThreads > 0 ||
@@ -338,7 +460,23 @@ export function WorkspaceCompany({
               const unitName = (id: string) => org.units.find((u) => u.id === id)?.name ?? id;
               return (
                 <div className="mt-4 border-t border-border/60 pt-4">
-                  <p className="text-[11px] font-medium">{unit?.name} — public contracts</p>
+                  {unit && (
+                    <div className="text-muted-foreground mt-3 space-y-1 text-[11px] leading-relaxed">
+                      <p>
+                        <span className="text-foreground font-medium">People: </span>
+                        {unit.memberLogins.length
+                          ? unit.memberLogins.map((l) => `@${l}`).join(", ")
+                          : "No members derived yet."}
+                      </p>
+                      <p>
+                        <span className="text-foreground font-medium">Repositories: </span>
+                        {unit.repositories.length
+                          ? unit.repositories.join(", ")
+                          : "None attached yet."}
+                      </p>
+                    </div>
+                  )}
+                  <p className="mt-3 text-[11px] font-medium">{unit?.name} — public contracts</p>
                   {contracts.length ? (
                     <ul className="mt-1.5 space-y-1">
                       {contracts.map((c) => (
@@ -383,6 +521,10 @@ export function WorkspaceCompany({
           </h2>
         </header>
 
+        {detail?.scope === "work" && (
+          <EvidencePanel detail={detail} onClose={() => setDetail(null)} />
+        )}
+
         <div className="grid gap-10 lg:grid-cols-2">
           <div className="py-1">
             <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
@@ -391,20 +533,30 @@ export function WorkspaceCompany({
             {people.length ? (
               <ul className="mt-2 space-y-1.5">
                 {people.slice(0, 8).map((person) => (
-                  <li
-                    key={person.login}
-                    className="flex items-baseline justify-between gap-3 text-[11px] leading-relaxed"
-                  >
-                    <span className="truncate font-mono">@{person.login}</span>
-                    {person.role ? (
-                      <span className="text-muted-foreground shrink-0 text-[9px] tracking-normal capitalize">
-                        {person.role.replace(/_/g, " ")}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground shrink-0 text-[9px] tracking-normal">
-                        touched the code
-                      </span>
-                    )}
+                  <li key={person.login}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDetail({
+                          scope: "work",
+                          title: `@${person.login}`,
+                          lines: signalLines(signals.filter((s) => s.actor === person.login)),
+                          empty: "No recorded activity for this person yet.",
+                        })
+                      }
+                      className="hover:text-foreground flex w-full items-baseline justify-between gap-3 py-0.5 text-left text-[11px] leading-relaxed transition-colors"
+                    >
+                      <span className="truncate font-mono">@{person.login}</span>
+                      {person.role ? (
+                        <span className="text-muted-foreground shrink-0 text-[9px] tracking-normal capitalize">
+                          {person.role.replace(/_/g, " ")}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground shrink-0 text-[9px] tracking-normal">
+                          touched the code
+                        </span>
+                      )}
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -422,14 +574,28 @@ export function WorkspaceCompany({
             {repositories.length ? (
               <ul className="mt-2 space-y-1.5">
                 {repositories.map((repository) => (
-                  <li
-                    key={repository.repository_full_name}
-                    className="flex items-baseline justify-between gap-3 text-[11px] leading-relaxed"
-                  >
-                    <span className="truncate font-mono">{repository.repository_full_name}</span>
-                    <span className="text-muted-foreground shrink-0 text-[9px] tracking-normal">
-                      {repository.ingestion_id ? "mapped" : "waiting to map"}
-                    </span>
+                  <li key={repository.repository_full_name}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDetail({
+                          scope: "work",
+                          title: repository.repository_full_name,
+                          lines: signalLines(
+                            signals.filter(
+                              (s) => s.repository_full_name === repository.repository_full_name,
+                            ),
+                          ),
+                          empty: "No recorded activity in this repository yet.",
+                        })
+                      }
+                      className="hover:text-foreground flex w-full items-baseline justify-between gap-3 py-0.5 text-left text-[11px] leading-relaxed transition-colors"
+                    >
+                      <span className="truncate font-mono">{repository.repository_full_name}</span>
+                      <span className="text-muted-foreground shrink-0 text-[9px] tracking-normal">
+                        {repository.ingestion_id ? "mapped" : "waiting to map"}
+                      </span>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -448,12 +614,21 @@ export function WorkspaceCompany({
           {areas.length ? (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {areas.map(([area, count]) => (
-                <span
+                <button
                   key={area}
-                  className="border-border bg-surface rounded-lg border px-2 py-1 font-mono text-[11px]"
+                  type="button"
+                  onClick={() =>
+                    setDetail({
+                      scope: "work",
+                      title: `${area} — ${count} recent change${count === 1 ? "" : "s"}`,
+                      lines: signalLines(signals.filter((s) => areaOf(s.path) === area)),
+                      empty: "No recorded activity in this area yet.",
+                    })
+                  }
+                  className="border-border bg-surface hover:border-primary/40 rounded-lg border px-2 py-1 font-mono text-[11px] transition-colors"
                 >
                   {area} <span className="text-muted-foreground">×{count}</span>
-                </span>
+                </button>
               ))}
             </div>
           ) : (
@@ -469,15 +644,37 @@ export function WorkspaceCompany({
               What moved recently
             </p>
             {recentWork.map((item) => (
-              <p
+              <button
                 key={item.id}
-                className="text-muted-foreground truncate text-[11px] leading-relaxed"
+                type="button"
+                onClick={() => {
+                  const full = signals.find((s) => s.id === item.id);
+                  setDetail({
+                    scope: "work",
+                    title: item.title,
+                    lines: [
+                      ...(full?.summary ? [{ main: full.summary, wrap: true }] : []),
+                      {
+                        main: [
+                          item.actor ? `@${item.actor}` : "",
+                          item.path ?? "",
+                          item.repository ?? "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · "),
+                        meta: full?.occurred_at?.slice(0, 10),
+                      },
+                    ],
+                    empty: "No further detail recorded for this item.",
+                  });
+                }}
+                className="text-muted-foreground hover:text-foreground block w-full truncate py-0.5 text-left text-[11px] leading-relaxed transition-colors"
               >
                 <span className="text-foreground">{item.title}</span>
                 {item.actor ? ` · @${item.actor}` : ""}
                 {item.path ? ` · ${item.path}` : ""}
                 {item.repository ? ` · ${item.repository}` : ""}
-              </p>
+              </button>
             ))}
           </div>
         )}

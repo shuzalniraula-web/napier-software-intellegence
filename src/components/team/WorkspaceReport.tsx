@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Building2, Gauge, LineChart, ShieldCheck, Target, HelpCircle, Link2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
+import { lessonDisplay } from "@/lib/consequence-explain";
+import type { ConsequenceLesson } from "@/lib/neural-consequence";
 
 /**
  * The Report tab: everything the company report used to answer, one click
@@ -81,13 +83,82 @@ type Report = {
   industryAvailable?: boolean;
 };
 
-function Stat({ value, label, hint }: { value: string; label: string; hint: string }) {
+/** Tap-to-evidence panel payload: the real rows behind a headline number. */
+type EvidenceDetail = {
+  scope: "guard" | "landmines" | "evidence";
+  title: string;
+  lines: Array<{ main: string; meta?: string | undefined; wrap?: boolean | undefined }>;
+  empty?: string;
+};
+
+function EvidencePanel({ detail, onClose }: { detail: EvidenceDetail; onClose: () => void }) {
   return (
-    <div className="border-border bg-surface rounded-xl border px-4 py-3">
+    <div className="animate-rise border-border/60 border-t pt-4">
+      <div className="flex items-baseline justify-between gap-4">
+        <p className="text-sm font-medium">{detail.title}</p>
+        <button
+          type="button"
+          onClick={onClose}
+          className="text-muted-foreground hover:text-foreground shrink-0 text-[11px]"
+        >
+          Close
+        </button>
+      </div>
+      {detail.lines.length ? (
+        <ul className="mt-3 space-y-1.5">
+          {detail.lines.map((line, i) => (
+            <li
+              key={i}
+              className="flex flex-wrap items-baseline justify-between gap-x-4 text-[12px]"
+            >
+              <span
+                className={line.wrap ? "min-w-0 whitespace-normal break-words" : "min-w-0 truncate"}
+              >
+                {line.main}
+              </span>
+              {line.meta && <span className="text-muted-foreground shrink-0">{line.meta}</span>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground mt-2 text-[12px] leading-relaxed">
+          {detail.empty ?? "Nothing recorded yet."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Stat({
+  value,
+  label,
+  hint,
+  onClick,
+}: {
+  value: string;
+  label: string;
+  hint: string;
+  onClick?: () => void;
+}) {
+  const cls = "border-border bg-surface rounded-xl border px-4 py-3";
+  const inner = (
+    <>
       <p className="text-2xl font-semibold tracking-tight">{value}</p>
       <p className="text-xs font-medium">{label}</p>
       <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">{hint}</p>
-    </div>
+      {onClick && <p className="text-primary mt-1.5 text-[10px]">Tap to see the evidence</p>}
+    </>
+  );
+  return onClick ? (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`${cls} text-left transition-colors hover:border-primary/40`}
+    >
+      {inner}
+    </button>
+  ) : (
+    <div className={cls}>{inner}</div>
   );
 }
 
@@ -95,6 +166,8 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [detail, setDetail] = useState<EvidenceDetail | null>(null);
+  const [expandedLessonId, setExpandedLessonId] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -143,6 +216,18 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
   const calibration = report.calibration;
   const lessons = report.consequence?.lessons ?? [];
   const learned = lessons.filter((lesson) => lesson.kind !== "unproven");
+  const verdicts = report.verdicts ?? [];
+  const verdictLines = (rows: VerdictRow[]) =>
+    rows.map((v) => ({
+      main: `${v.ref} — guard said ${v.verdict}`,
+      meta: `${v.outcome === null ? "awaiting outcome" : v.outcome ? "broke" : "held"} · ${v.attribution}`,
+    }));
+  const lessonLines = (rows: typeof lessons) =>
+    rows.map((l) => ({
+      main: `${l.path ?? l.repository} — ${l.title}`,
+      meta: `${l.breaks}/${l.resolved} broke`,
+    }));
+  const byKind = (kind: string) => lessons.filter((l) => l.kind === kind);
 
   return (
     <div className="space-y-8 p-6">
@@ -172,23 +257,62 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
             }
             label="Verdict accuracy"
             hint={`Right calls out of ${calibration.resolved || "no"} verified outcome(s). Measured, not claimed.`}
+            onClick={() =>
+              setDetail({
+                scope: "guard",
+                title: "Verdict accuracy — the evidence",
+                lines: verdictLines(verdicts.filter((v) => v.outcome !== null)),
+                empty:
+                  "No verdict has a joined CI outcome yet — accuracy is not claimed until then.",
+              })
+            }
           />
           <Stat
             value={calibration.gateRightPercent === null ? "—" : `${calibration.gateRightPercent}%`}
             label="Right when it flagged"
             hint={`Of the ${calibration.flagged || 0} change(s) the guard blocked, how many really broke something.`}
+            onClick={() =>
+              setDetail({
+                scope: "guard",
+                title: "Right when it flagged — the evidence",
+                lines: verdictLines(
+                  verdicts.filter((v) => v.verdict.toLowerCase().includes("block")),
+                ),
+                empty: "The guard has not blocked anything yet.",
+              })
+            }
           />
           <Stat
             value={report.scorecard.verifiedOutcomes ? `${report.scorecard.verifiedOutcomes}` : "0"}
             label="Verified outcomes"
             hint="Changes whose real CI result came back and was joined to the prediction."
+            onClick={() =>
+              setDetail({
+                scope: "guard",
+                title: "Verified outcomes — every joined verdict",
+                lines: verdictLines(verdicts),
+                empty:
+                  "No joined verdicts yet. The first CI result after a gated change lands here.",
+              })
+            }
           />
           <Stat
             value={`${report.scorecard.lessons}`}
             label="Lessons learned"
             hint="What the company now knows per path, from its own outcomes only."
+            onClick={() =>
+              setDetail({
+                scope: "guard",
+                title: "Lessons learned — from your own outcomes",
+                lines: lessonLines(lessons),
+                empty: "No lessons yet. The first verified outcome creates the first one.",
+              })
+            }
           />
         </div>
+        {detail?.scope === "guard" && (
+          <EvidencePanel detail={detail} onClose={() => setDetail(null)} />
+        )}
       </section>
 
       <section className="space-y-3">
@@ -200,23 +324,58 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
             value={`${report.scorecard.protectedPaths}`}
             label="Protected paths"
             hint="Changes here broke something more often than your baseline."
+            onClick={() =>
+              setDetail({
+                scope: "landmines",
+                title: "Protected paths — the evidence",
+                lines: lessonLines(byKind("protected-path")),
+                empty: "No path is currently protected — nothing has broken often enough here.",
+              })
+            }
           />
           <Stat
             value={`${report.scorecard.blindSpots}`}
             label="Blind spots"
             hint="The guard said clear and something still broke. The expensive kind."
+            onClick={() =>
+              setDetail({
+                scope: "landmines",
+                title: "Blind spots — the evidence",
+                lines: lessonLines(byKind("blind-spot")),
+                empty: "No blind spots recorded — the guard has not said “safe” into a break yet.",
+              })
+            }
           />
           <Stat
             value={`${report.scorecard.overGuards}`}
             label="Over-guarded"
             hint="The guard cried wolf here and nothing broke. Noise to fix."
+            onClick={() =>
+              setDetail({
+                scope: "landmines",
+                title: "Over-guarded — the evidence",
+                lines: lessonLines(byKind("over-guard")),
+                empty: "Nothing is over-guarded right now.",
+              })
+            }
           />
           <Stat
             value={`${report.scorecard.stablePaths}`}
             label="Stable paths"
             hint="Changed often, never broke. Safe to move fast in."
+            onClick={() =>
+              setDetail({
+                scope: "landmines",
+                title: "Stable paths — the evidence",
+                lines: lessonLines(byKind("stable-path")),
+                empty: "No stable paths recorded yet.",
+              })
+            }
           />
         </div>
+        {detail?.scope === "landmines" && (
+          <EvidencePanel detail={detail} onClose={() => setDetail(null)} />
+        )}
       </section>
 
       <section className="space-y-3">
@@ -229,35 +388,85 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
               const calibration = lesson.calibration;
               const rate = calibration?.breakRatePercent ?? lesson.breakRatePercent;
               const interval = calibration?.intervalPoints;
+              const expanded = expandedLessonId === lesson.id;
               return (
                 <li
                   key={lesson.id}
-                  className="border-border bg-surface rounded-xl border px-4 py-3"
+                  className="border-border bg-surface hover:border-primary/30 rounded-xl border px-4 py-3 transition-colors"
                 >
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <span className="text-xs font-medium">
-                      {lesson.path ?? "Whole repository"} · {lesson.repository}
-                    </span>
-                    <span className="text-muted-foreground font-mono text-[11px]">
-                      breaks {rate}%
-                      {interval === null || interval === undefined ? "" : ` ±${interval}`} ·{" "}
-                      {lesson.breaks}/{lesson.resolved}
-                    </span>
-                  </div>
-                  <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-                    {lesson.lesson}
-                  </p>
-                  {calibration?.gateRightPercent !== null &&
-                    calibration?.gateRightPercent !== undefined && (
-                      <p className="text-muted-foreground mt-1 text-[11px]">
-                        The guard was right {calibration.gateRightPercent}% of the changes it
-                        flagged here{" "}
-                        {calibration.falseAlarms
-                          ? `(${calibration.falseAlarms} false alarm(s))`
-                          : ""}
-                        .
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    onClick={() => setExpandedLessonId(expanded ? null : lesson.id)}
+                    className="block w-full text-left"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                      <span className="text-xs font-medium">
+                        {lesson.path ?? "Whole repository"} · {lesson.repository}
+                      </span>
+                      <span className="text-muted-foreground font-mono text-[11px]">
+                        breaks {rate}%
+                        {interval === null || interval === undefined ? "" : ` ±${interval}`} ·{" "}
+                        {lesson.breaks}/{lesson.resolved}
+                      </span>
+                    </div>
+                    <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
+                      {lessonDisplay(lesson as unknown as ConsequenceLesson).summary}
+                    </p>
+                    {calibration?.gateRightPercent !== null &&
+                      calibration?.gateRightPercent !== undefined && (
+                        <p className="text-muted-foreground mt-1 text-[11px]">
+                          The guard was right {calibration.gateRightPercent}% of the changes it
+                          flagged here{" "}
+                          {calibration.falseAlarms
+                            ? `(${calibration.falseAlarms} false alarm(s))`
+                            : ""}
+                          .
+                        </p>
+                      )}
+                    <p className="text-primary mt-1.5 text-[10px]">
+                      {expanded ? "Hide the numbers" : "Tap to see the numbers"}
+                    </p>
+                  </button>
+                  {expanded && (
+                    <div className="animate-rise border-border/60 mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 border-t pt-3 text-[11px] sm:grid-cols-4">
+                      <p>
+                        <span className="text-muted-foreground">Reviewed: </span>
+                        <span className="font-mono">{lesson.reviews}</span>
                       </p>
-                    )}
+                      <p>
+                        <span className="text-muted-foreground">Outcomes checked: </span>
+                        <span className="font-mono">{lesson.resolved}</span>
+                      </p>
+                      <p>
+                        <span className="text-muted-foreground">Broke: </span>
+                        <span className="font-mono">{lesson.breaks}</span>
+                      </p>
+                      <p>
+                        <span className="text-muted-foreground">Caught in time: </span>
+                        <span className="font-mono">{lesson.caught}</span>
+                      </p>
+                      <p>
+                        <span className="text-muted-foreground">Missed: </span>
+                        <span className="font-mono">{lesson.misses}</span>
+                      </p>
+                      <p>
+                        <span className="text-muted-foreground">Confidence: </span>
+                        <span className="font-mono">{Math.round(lesson.confidence * 100)}%</span>
+                      </p>
+                      <p>
+                        <span className="text-muted-foreground">Break rate: </span>
+                        <span className="font-mono">{lesson.breakRatePercent}%</span>
+                      </p>
+                      {calibration?.gateRightPercent !== null &&
+                        calibration?.gateRightPercent !== undefined && (
+                          <p>
+                            <span className="text-muted-foreground">Right when flagged: </span>
+                            <span className="font-mono">{calibration.gateRightPercent}%</span>
+                          </p>
+                        )}
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -279,18 +488,54 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
             value={`${report.attribution?.causal ?? 0}`}
             label="Causally linked"
             hint="Outcomes whose changed files actually touched the reviewed path — the strongest evidence."
+            onClick={() =>
+              setDetail({
+                scope: "evidence",
+                title: "Causally linked — the strongest evidence",
+                lines: verdictLines(
+                  verdicts.filter((v) => v.attribution.toLowerCase().includes("causal")),
+                ),
+                empty: "None recorded yet.",
+              })
+            }
           />
           <Stat
             value={`${report.attribution?.exact ?? 0}`}
             label="Same change, exactly"
             hint="Matched by the same commit reference: the cleanest possible proof."
+            onClick={() =>
+              setDetail({
+                scope: "evidence",
+                title: "Same change, exactly — matched by ref",
+                lines: verdictLines(
+                  verdicts.filter((v) => v.attribution.toLowerCase().includes("exact")),
+                ),
+                empty: "None recorded yet.",
+              })
+            }
           />
           <Stat
             value={`${report.attribution?.repository ?? 0}`}
             label="Time-matched only"
             hint="An outcome in the same repository inside the window — weaker, and counted as such."
+            onClick={() =>
+              setDetail({
+                scope: "evidence",
+                title: "Time-matched only — weaker evidence, counted as such",
+                lines: verdictLines(
+                  verdicts.filter((v) => {
+                    const a = v.attribution.toLowerCase();
+                    return !a.includes("causal") && !a.includes("exact");
+                  }),
+                ),
+                empty: "None recorded yet.",
+              })
+            }
           />
         </div>
+        {detail?.scope === "evidence" && (
+          <EvidencePanel detail={detail} onClose={() => setDetail(null)} />
+        )}
         {report.outstanding ? (
           <p className="text-muted-foreground flex items-center gap-2 text-xs">
             <HelpCircle className="size-3.5 shrink-0" />
