@@ -1,6 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { ingestGithubRepository, json, saveIngestion } from "@/lib/integrations/github";
+import {
+  ensureRepositoryWebhook,
+  ingestGithubRepository,
+  json,
+  saveIngestion,
+} from "@/lib/integrations/github";
 import {
   apiError,
   getTeamIdentity,
@@ -42,6 +47,16 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/reposito
           const fullName = body.repository?.trim() ?? "";
           if (!REPOSITORY_NAME.test(fullName)) throw new Error("Choose a valid GitHub repository.");
           const [owner, repo] = fullName.split("/");
+          // Live ingestion from this moment forward (Datadog/Sentry model):
+          // register Napier's webhook with the connector's own token where
+          // they administer the repo. No App install needed for memory to
+          // stream live; failure here never blocks connecting the repo.
+          const registerLiveHook = async () => {
+            const secret = process.env["GITHUB_WEBHOOK_SECRET"]?.trim() ?? "";
+            if (!secret) return "unavailable";
+            const webhookUrl = `${new URL(request.url).origin}/api/webhooks/github`;
+            return ensureRepositoryWebhook(token, fullName, webhookUrl, secret);
+          };
           const { data: linked, error: listError } = await supabaseAdmin
             .from("team_workspace_repositories")
             .select("repository_full_name")
@@ -74,10 +89,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/reposito
             const queue = env.NYKST_REPO_ANALYSIS;
             const jobTracker = env.JOB_TRACKER;
             if (!queue || !jobTracker) {
-              return json(
-                { error: "Background job system not configured." },
-                { status: 503 },
-              );
+              return json({ error: "Background job system not configured." }, { status: 503 });
             }
 
             const jobId = crypto.randomUUID();
@@ -105,8 +117,9 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/reposito
               token,
             });
 
+            const webhook = await registerLiveHook();
             return json(
-              { jobId, status: "queued", repository: fullName },
+              { jobId, status: "queued", repository: fullName, webhook },
               { status: 202 },
             );
           }
@@ -127,7 +140,11 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/reposito
             throw new Error("A workspace can contain up to 1000 repositories.");
           if (linkError)
             throw new Error("Repository was analyzed but could not be shared to the workspace.");
-          return json({ repository, contributor: identity.login, ingestionId }, { status: 201 });
+          const webhook = await registerLiveHook();
+          return json(
+            { repository, contributor: identity.login, ingestionId, webhook },
+            { status: 201 },
+          );
         } catch (error) {
           return apiError(error);
         }

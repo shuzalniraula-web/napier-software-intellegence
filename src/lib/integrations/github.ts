@@ -209,6 +209,68 @@ export async function githubFetch<T>(token: string, path: string, init?: Request
   return data;
 }
 
+export type WebhookRegistration = "registered" | "already-present" | "no-admin" | "unavailable";
+
+/**
+ * Registers Napier's webhook on a repository with the connecting user's own
+ * OAuth token — the live-ingestion path that needs no GitHub App install.
+ *
+ * Consequence memory is fed FORWARD from this moment (pull_request, push,
+ * check_run events), the way Datadog/Sentry ingest after a one-time
+ * connection — never by digging through months of history. Idempotent:
+ * an existing hook with our URL is left untouched. Repositories the user
+ * cannot administer (403/404) report "no-admin" honestly; the App install
+ * path remains the answer for those.
+ */
+export async function ensureRepositoryWebhook(
+  token: string,
+  repositoryFullName: string,
+  webhookUrl: string,
+  secret: string,
+): Promise<WebhookRegistration> {
+  const [owner, repo] = repositoryFullName.split("/");
+  if (!owner || !repo || !token || !secret) return "unavailable";
+  const headers = {
+    Accept: "application/vnd.github+json",
+    Authorization: `Bearer ${token}`,
+    "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": GITHUB_USER_AGENT,
+  };
+  const base = `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/hooks`;
+  try {
+    const listRes = await withGithubRateLimitRetry(() => fetch(base, { headers }));
+    if (listRes.status === 403 || listRes.status === 404) return "no-admin";
+    if (!listRes.ok) return "unavailable";
+    const hooks = (await listRes.json().catch(() => [])) as Array<{
+      config?: { url?: string };
+    }>;
+    if (Array.isArray(hooks) && hooks.some((h) => h.config?.url === webhookUrl))
+      return "already-present";
+  } catch {
+    return "unavailable";
+  }
+  try {
+    const createRes = await withGithubRateLimitRetry(() =>
+      fetch(base, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "web",
+          active: true,
+          events: ["pull_request", "push", "check_run"],
+          config: { url: webhookUrl, content_type: "json", secret },
+        }),
+      }),
+    );
+    if (createRes.status === 201) return "registered";
+    if (createRes.status === 403 || createRes.status === 404) return "no-admin";
+    if (createRes.status === 422) return "already-present";
+    return "unavailable";
+  } catch {
+    return "unavailable";
+  }
+}
+
 export type GithubContent = {
   type: string;
   encoding?: string;
