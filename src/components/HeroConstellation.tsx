@@ -59,10 +59,7 @@ const FLOW_EDGES: Array<[number, number]> = [
 
 export function HeroConstellation() {
   return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none relative mx-auto w-full max-w-[540px] select-none"
-    >
+    <div aria-hidden="true" className="pointer-events-none relative w-full select-none">
       <svg viewBox="0 0 560 420" className="h-auto w-full" fill="none">
         {/* edges under the nodes */}
         {EDGES.map(([a, b], i) => (

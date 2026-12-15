@@ -521,8 +521,8 @@ function TeamWorkspacePage() {
               aria-hidden="true"
               className="pointer-events-none absolute bottom-0 left-[28%] size-64 rounded-full bg-emerald-400/[0.05] blur-3xl"
             />
-            <div className="relative grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-              <div>
+            <div className="relative">
+              <div className={user ? undefined : "relative z-10 mx-auto max-w-2xl text-center"}>
                 {user ? (
                   <>
                     <p className="text-primary text-xs font-semibold tracking-normal uppercase">
@@ -569,7 +569,7 @@ function TeamWorkspacePage() {
                       initial={{ opacity: 0, y: 14 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.65, delay: 0.42, ease: [0.16, 1, 0.3, 1] }}
-                      className="text-muted-foreground mt-4 max-w-xl text-[15px] leading-relaxed"
+                      className="text-muted-foreground mx-auto mt-4 max-w-xl text-[15px] leading-relaxed"
                     >
                       Everyone connects their own work — repositories, services, decisions. Napier
                       folds it into one system map that understands the whole company, then adapts
@@ -579,48 +579,35 @@ function TeamWorkspacePage() {
                       initial={{ opacity: 0, y: 14 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.65, delay: 0.56, ease: [0.16, 1, 0.3, 1] }}
-                      className="mt-7 flex flex-wrap gap-3"
+                      className="mt-9 flex flex-col items-center gap-4"
                     >
-                      {user ? (
-                        workspaces[0] ? (
-                          <Link
-                            to="/team/$workspaceId"
-                            params={{ workspaceId: workspaces[0].id }}
-                            search={{ workspaceId: undefined }}
-                            className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-6 py-2.5 text-sm font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_28px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5"
-                          >
-                            <Layers3 className="size-4" /> Open your workspace
-                          </Link>
-                        ) : null
-                      ) : (
-                        <>
-                          <TermsCheckbox
-                            id="team-hero-terms"
-                            checked={termsAgreed}
-                            onChange={setTermsAgreed}
-                          />
-                          <button
-                            onClick={connectGitHub}
-                            disabled={!termsAgreed}
-                            className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-6 py-2.5 text-sm font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_28px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5 disabled:opacity-50"
-                          >
-                            <GitBranch className="size-4" /> Connect GitHub
-                          </button>
-                          <button
-                            onClick={connectGoogle}
-                            disabled={!termsAgreed}
-                            className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-white/40 hover:bg-white/5 disabled:opacity-50"
-                          >
-                            <Mail className="size-4" /> Continue with Gmail
-                          </button>
-                        </>
-                      )}
+                      <div className="flex flex-wrap items-center justify-center gap-3">
+                        <button
+                          onClick={connectGitHub}
+                          disabled={!termsAgreed}
+                          className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-7 py-3 text-sm font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_32px_-6px_rgba(34,211,238,0.9)] transition-transform hover:-translate-y-0.5 disabled:opacity-50"
+                        >
+                          <GitBranch className="size-4" /> Connect GitHub
+                        </button>
+                        <button
+                          onClick={connectGoogle}
+                          disabled={!termsAgreed}
+                          className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:border-white/40 hover:bg-white/5 disabled:opacity-50"
+                        >
+                          <Mail className="size-4" /> Continue with Gmail
+                        </button>
+                      </div>
+                      <TermsCheckbox
+                        id="team-hero-terms"
+                        checked={termsAgreed}
+                        onChange={setTermsAgreed}
+                      />
                     </motion.div>
                     <motion.div
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.6, delay: 0.72, ease: [0.16, 1, 0.3, 1] }}
-                      className="text-muted-foreground mt-7 flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[11px] tracking-wide"
+                      className="text-muted-foreground mt-8 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-2 text-[11px] tracking-wide"
                     >
                       <span>Unlimited teammates</span>
                       <span aria-hidden="true" className="size-1 rotate-45 bg-cyan-300/50" />
@@ -632,8 +619,13 @@ function TeamWorkspacePage() {
                 )}
               </div>
               {!user && (
-                <div className="animate-node-in">
-                  <HeroConstellation />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden"
+                >
+                  <div className="animate-node-in w-[min(780px,140vw)] opacity-70 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_70%)]">
+                    <HeroConstellation />
+                  </div>
                 </div>
               )}
             </div>
