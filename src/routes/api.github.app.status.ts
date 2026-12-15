@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { json } from "@/lib/integrations/github";
 import {
   githubAppInstallConfigured,
-  githubAppSlug,
   installationsForWorkspace,
+  resolveInstallSlug,
 } from "@/lib/github-app-installations.server";
 import {
   apiError,
@@ -31,7 +31,7 @@ export const Route = createFileRoute("/api/github/app/status")({
           const configured = githubAppInstallConfigured();
           return json({
             configured,
-            slug: configured ? githubAppSlug() : null,
+            slug: configured ? await resolveInstallSlug() : null,
             installations: configured ? await installationsForWorkspace(workspaceId) : [],
           });
         } catch (error) {

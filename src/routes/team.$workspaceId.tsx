@@ -113,6 +113,7 @@ export const Route = createFileRoute("/team/$workspaceId")({
 
 type AppInstallStatus = {
   configured?: boolean;
+  slug?: string | null;
   installations?: Array<{ accountLogin?: string; repositories?: string[] }>;
 };
 
@@ -123,6 +124,8 @@ function TeamWorkspaceDashboardPage() {
   const [repositories, setRepositories] = useState<SharedRepository[]>([]);
   const [appInstall, setAppInstall] = useState<{
     configured: boolean;
+    slug: string | null;
+    installations: number;
     accountLogin: string | null;
     repositoryCount: number;
   } | null>(null);
@@ -214,13 +217,21 @@ function TeamWorkspaceDashboardPage() {
           appStatusResult?.configured
             ? {
                 configured: true,
+                slug: appStatusResult.slug ?? null,
+                installations: appStatusResult.installations?.length ?? 0,
                 accountLogin: appStatusResult.installations?.[0]?.accountLogin ?? null,
                 repositoryCount: (appStatusResult.installations ?? []).reduce(
                   (total, item) => total + (item.repositories?.length ?? 0),
                   0,
                 ),
               }
-            : { configured: false, accountLogin: null, repositoryCount: 0 },
+            : {
+                configured: false,
+                slug: null,
+                installations: 0,
+                accountLogin: null,
+                repositoryCount: 0,
+              },
         );
       });
     } catch (cause) {
@@ -416,18 +427,30 @@ function TeamWorkspaceDashboardPage() {
           </nav>
 
           <div className="flex flex-wrap gap-1 border-t border-border/60 p-3 md:mt-auto md:flex-col md:p-4">
-            {workspace && (
-              <Link
-                to="/team"
-                search={{ workspaceId }}
-                className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors"
-              >
-                Manage repositories
-              </Link>
-            )}
+            {workspace &&
+              (appInstall?.configured && appInstall.installations === 0 && appInstall.slug ? (
+                <a
+                  href={`https://github.com/apps/${appInstall.slug}/installations/new?state=${encodeURIComponent(workspaceId)}`}
+                  className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors"
+                >
+                  Manage repositories
+                </a>
+              ) : (
+                <Link
+                  to="/team"
+                  search={{ workspaceId }}
+                  className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors"
+                >
+                  Manage repositories
+                </Link>
+              ))}
             {appInstall?.configured && (
               <a
-                href={`/api/github/app/install?workspace=${encodeURIComponent(workspaceId)}`}
+                href={
+                  appInstall.slug
+                    ? `https://github.com/apps/${appInstall.slug}/installations/new?state=${encodeURIComponent(workspaceId)}`
+                    : `/api/github/app/install?workspace=${encodeURIComponent(workspaceId)}`
+                }
                 className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors"
               >
                 {appInstall.repositoryCount > 0

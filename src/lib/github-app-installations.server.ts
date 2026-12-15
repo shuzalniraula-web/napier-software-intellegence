@@ -48,11 +48,9 @@ export async function resolveInstallSlug(): Promise<string> {
   const configured = githubAppSlug();
   const now = Date.now();
   if (slugCache && now - slugCache.at < 3_600_000) return slugCache.slug;
-  const candidates = [
-    ...new Set(
-      [configured, "napier-software-intelligence", "nykst-software-intelligence"].filter(Boolean),
-    ),
-  ];
+  // No pre-rename slug fallback: the live slug is the only candidate besides
+  // the configured one, so a stale config can never resurrect the dead URL.
+  const candidates = [...new Set([configured, "napier-software-intelligence"].filter(Boolean))];
   for (const slug of candidates) {
     try {
       const res = await fetch(`https://api.github.com/apps/${encodeURIComponent(slug)}`, {
@@ -82,6 +80,7 @@ export type InstallationEvent =
       kind: "installation";
       action: "created" | "deleted" | "suspend" | "unsuspend" | "new_permissions_accepted";
       installationId: string;
+      accountId: string;
       accountLogin: string;
       accountType: string | null;
       repositories: string[];
@@ -90,6 +89,7 @@ export type InstallationEvent =
       kind: "repositories_changed";
       action: "added" | "removed";
       installationId: string;
+      accountId: string;
       accountLogin: string;
       added: string[];
       removed: string[];
@@ -128,6 +128,7 @@ export function readInstallationEvent(
   const installationId = String(installation["id"] ?? "").trim();
   if (!installationId) return null;
   const account = asObject(installation["account"]);
+  const accountId = String(account["id"] ?? "").trim();
   const accountLogin = String(account["login"] ?? "").trim();
   const accountType = String(account["type"] ?? "").trim() || null;
   const action = String(payload["action"] ?? "").trim();
@@ -138,6 +139,7 @@ export function readInstallationEvent(
       kind: "installation",
       action: action as Extract<InstallationEvent, { kind: "installation" }>["action"],
       installationId,
+      accountId,
       accountLogin,
       accountType,
       repositories: repoNames(payload["repositories"]),
@@ -149,6 +151,7 @@ export function readInstallationEvent(
       kind: "repositories_changed",
       action,
       installationId,
+      accountId,
       accountLogin,
       added: repoNames(payload["repositories_added"]),
       removed: repoNames(payload["repositories_removed"]),
@@ -183,7 +186,17 @@ function db() {
         eq(column: string, value: unknown): Promise<{ error: { message: string } | null }>;
       };
       delete(): {
-        eq(column: string, value: unknown): Promise<{ error: { message: string } | null }>;
+        eq(
+          column: string,
+          value: unknown,
+        ): Promise<{ error: { message: string } | null }> & {
+          eq(
+            column: string,
+            value: unknown,
+          ): Promise<{ error: { message: string } | null }> & {
+            eq(column: string, value: unknown): Promise<{ error: { message: string } | null }>;
+          };
+        };
       };
       select(columns: string): {
         eq(column: string, value: unknown): Promise<{ data: unknown; error: unknown }>;
@@ -194,6 +207,51 @@ function db() {
 
 const TABLE = "github_app_installations";
 
+/**
+ * Shares granted repositories into the bound workspace — every workspace
+ * member then sees them in the Map, Issues, and Consequence Memory (the
+ * share table is workspace-scoped). Contributor attribution is the
+ * installation account, so app-added shares can be cleanly unshared when
+ * the installation later loses those repos, without touching repos a
+ * member shared via OAuth.
+ */
+async function shareInstallationRepos(
+  workspaceId: string,
+  accountId: string,
+  accountLogin: string,
+  repositories: string[],
+): Promise<void> {
+  if (!repositories.length) return;
+  const now = new Date().toISOString();
+  await db()
+    .from("team_workspace_repositories")
+    .upsert(
+      repositories.map((repository_full_name) => ({
+        workspace_id: workspaceId,
+        repository_full_name,
+        contributor_github_user_id: accountId,
+        contributor_github_login: accountLogin,
+        updated_at: now,
+      })),
+      { onConflict: "workspace_id,repository_full_name" },
+    );
+}
+
+async function unshareInstallationRepos(
+  workspaceId: string,
+  accountId: string,
+  repositories: string[],
+): Promise<void> {
+  for (const repository_full_name of repositories) {
+    await db()
+      .from("team_workspace_repositories")
+      .delete()
+      .eq("workspace_id", workspaceId)
+      .eq("repository_full_name", repository_full_name)
+      .eq("contributor_github_user_id", accountId);
+  }
+}
+
 /** Applies one parsed installation event. Returns false when not persisted. */
 export async function syncInstallationEvent(event: InstallationEvent): Promise<boolean> {
   try {
@@ -201,6 +259,17 @@ export async function syncInstallationEvent(event: InstallationEvent): Promise<b
     const now = new Date().toISOString();
     if (event.kind === "installation") {
       if (event.action === "deleted") {
+        const { data } = await client
+          .select("workspace_id, repositories")
+          .eq("installation_id", event.installationId);
+        const existing = (data as InstallationRow[] | null)?.[0];
+        if (existing?.workspace_id && event.accountId && existing.repositories?.length) {
+          await unshareInstallationRepos(
+            existing.workspace_id,
+            event.accountId,
+            existing.repositories,
+          );
+        }
         const { error } = await client.delete().eq("installation_id", event.installationId);
         return !error;
       }
@@ -218,6 +287,20 @@ export async function syncInstallationEvent(event: InstallationEvent): Promise<b
         await client
           .update({ repositories: event.repositories })
           .eq("installation_id", event.installationId);
+        // If this installation is already bound (reinstall/repair), share
+        // the granted repos into the workspace right away.
+        const { data } = await client
+          .select("workspace_id")
+          .eq("installation_id", event.installationId);
+        const bound = (data as InstallationRow[] | null)?.[0]?.workspace_id;
+        if (bound && event.accountId) {
+          await shareInstallationRepos(
+            bound,
+            event.accountId,
+            event.accountLogin,
+            event.repositories,
+          );
+        }
       }
       if (event.action === "suspend") {
         await client.update({ suspended_at: now }).eq("installation_id", event.installationId);
@@ -227,12 +310,14 @@ export async function syncInstallationEvent(event: InstallationEvent): Promise<b
       }
       return true;
     }
-    // repositories_changed: union/subtract against the stored list.
+    // repositories_changed: union/subtract against the stored list, and
+    // mirror the change into the bound workspace's shared repositories.
     const { data, error } = await client
-      .select("repositories")
+      .select("repositories, workspace_id")
       .eq("installation_id", event.installationId);
     if (error) return false;
-    const current = ((data as InstallationRow[] | null)?.[0]?.repositories ?? []) as string[];
+    const existingRow = (data as InstallationRow[] | null)?.[0];
+    const current = (existingRow?.repositories ?? []) as string[];
     const next =
       event.action === "added"
         ? [...new Set([...current, ...event.added])]
@@ -240,7 +325,21 @@ export async function syncInstallationEvent(event: InstallationEvent): Promise<b
     const { error: updateError } = await client
       .update({ repositories: next, updated_at: now })
       .eq("installation_id", event.installationId);
-    return !updateError;
+    if (updateError) return false;
+    const boundWorkspace = existingRow?.workspace_id;
+    if (boundWorkspace && event.accountId) {
+      if (event.action === "added") {
+        await shareInstallationRepos(
+          boundWorkspace,
+          event.accountId,
+          event.accountLogin,
+          event.added,
+        );
+      } else {
+        await unshareInstallationRepos(boundWorkspace, event.accountId, event.removed);
+      }
+    }
+    return true;
   } catch {
     return false;
   }
