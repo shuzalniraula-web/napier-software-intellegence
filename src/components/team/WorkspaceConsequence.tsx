@@ -3,6 +3,7 @@ import { LoaderCircle, Search } from "lucide-react";
 import type { ConsequenceLesson } from "@/lib/neural-consequence";
 import { ConsequencePanel } from "@/components/graph/ConsequencePanel";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
+import { fetchOrgCached } from "@/lib/org-cache";
 import { explainLesson } from "@/lib/consequence-explain";
 import { contractPathInScope } from "@/lib/contracts";
 import type { BoundaryContract } from "@/lib/org-boundary";
@@ -95,10 +96,10 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
       }
     })();
     // Org context for team impact (fail-soft: sections degrade to plain repo/path).
-    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`)
-      .then(async (response) =>
-        response.ok ? ((await readJsonSafe(response)) as OrgView | null) : null,
-      )
+    fetchOrgCached<OrgView>(workspaceId, async () => {
+      const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`);
+      return response.ok ? ((await readJsonSafe(response)) as OrgView | null) : null;
+    })
       .then((data) => {
         if (active && data) setOrg(data);
       })

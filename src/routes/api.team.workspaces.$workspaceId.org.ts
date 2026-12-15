@@ -41,6 +41,11 @@ function sandboxConfig() {
 }
 
 const MAX_SNAPSHOT_REPOS = 6;
+
+// Live analyses are expensive (tarball download + parse). Cache per isolate
+// for 10 minutes so tab switches don't re-download the same repos.
+const LIVE_ANALYSIS_TTL_MS = 10 * 60_000;
+const liveAnalysisCache = new Map<string, { at: number; snapshot: RepositorySnapshot }>();
 const MAX_PR_REPOS = 6;
 const MAX_PR_FILE_FETCHES = 14;
 const MAX_THREAD_ISSUES = 8;
@@ -88,8 +93,17 @@ async function loadSnapshot(
   // light up immediately instead of staying empty until a manual re-ingest.
   // Failures are reported in notes, never swallowed silently.
   if (token) {
+    const cached = liveAnalysisCache.get(repositoryFullName);
+    if (cached && Date.now() - cached.at < LIVE_ANALYSIS_TTL_MS) {
+      liveAnalyzed.push(repositoryFullName);
+      return cached.snapshot;
+    }
     try {
       const live = await analyzeRepositoryLive(token, repositoryFullName);
+      liveAnalysisCache.set(repositoryFullName, {
+        at: Date.now(),
+        snapshot: live as RepositorySnapshot,
+      });
       liveAnalyzed.push(repositoryFullName);
       return live as RepositorySnapshot;
     } catch (cause) {

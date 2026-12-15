@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
+import { motion } from "motion/react";
+import { SPRING_TACTILE } from "@/lib/motion";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ExternalLink, LoaderCircle } from "lucide-react";
 import { issuePriority } from "@/lib/issue-priority";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
+import { clearOrgCache, fetchOrgCached } from "@/lib/org-cache";
 import { signalContractImpact, type BoundaryContract } from "@/lib/org-boundary";
 
 type WorkspaceIssue = {
@@ -258,6 +261,7 @@ export function WorkspaceIssues({
   const [unitParents, setUnitParents] = useState<Record<string, string | null>>({});
   const [boundaryContracts, setBoundaryContracts] = useState<BoundaryContract[]>([]);
   const [orgNotes, setOrgNotes] = useState<string[]>([]);
+  const [orgNonce, setOrgNonce] = useState(0);
   const [segment, setSegment] = useState<
     "open-issues" | "preflight" | "ripple" | "radar" | "handoffs"
   >("open-issues");
@@ -392,8 +396,10 @@ export function WorkspaceIssues({
     setDetail(null);
     void load(true);
     setPodFilter("all");
-    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`)
-      .then((response) => (response.ok ? response.json() : null))
+    fetchOrgCached(workspaceId, async () => {
+      const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`);
+      return response.ok ? ((await readJsonSafe(response)) as never) : null;
+    })
       .then(
         (
           data: {
@@ -427,9 +433,9 @@ export function WorkspaceIssues({
         setBundles([]);
         setThreads([]);
       });
-    // Reload only when the workspace changes.
+    // Reload when the workspace changes or the user hits Refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId]);
+  }, [workspaceId, orgNonce]);
 
   // Pod filter: the org unit that owns the issue's repository (derived in
   // /org). "all" shows every pod's contained work; a pod shows only its own.
@@ -935,7 +941,11 @@ export function WorkspaceIssues({
           )}
         </div>
         <button
-          onClick={() => void load(true)}
+          onClick={() => {
+            clearOrgCache(workspaceId);
+            setOrgNonce((n) => n + 1);
+            void load(true);
+          }}
           disabled={loading}
           className="rounded-lg border border-border px-3 py-2 text-xs hover:bg-background disabled:opacity-50"
         >
@@ -968,15 +978,20 @@ export function WorkspaceIssues({
               role="tab"
               aria-selected={segment === t.id}
               onClick={() => setSegment(t.id)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors ${
-                segment === t.id
-                  ? "bg-primary/15 text-primary"
-                  : "text-muted-foreground hover:text-foreground"
+              className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors ${
+                segment === t.id ? "text-primary" : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              {t.label}
+              {segment === t.id && (
+                <motion.span
+                  layoutId="issues-segment-pill"
+                  className="bg-primary/15 absolute inset-0 rounded-full"
+                  transition={SPRING_TACTILE}
+                />
+              )}
+              <span className="relative">{t.label}</span>
               <span
-                className={`rounded-full px-1.5 py-0.5 font-mono text-[9px] ${
+                className={`relative rounded-full px-1.5 py-0.5 font-mono text-[9px] ${
                   segment === t.id
                     ? "bg-primary/20 text-primary"
                     : "bg-surface-2 text-muted-foreground"

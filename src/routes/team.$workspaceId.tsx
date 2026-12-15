@@ -357,6 +357,7 @@ function TeamWorkspaceDashboardPage() {
                 aria-current={tab === id ? "page" : undefined}
                 onClick={() => setTab(id)}
                 data-motion-tactile=""
+                whileHover={{ x: 2 }}
                 whileTap={{ scale: 0.97 }}
                 transition={SPRING_TACTILE}
                 className={`relative inline-flex shrink-0 items-center gap-2.5 py-2 pr-2.5 pl-4 text-left text-[13px] font-medium transition-colors md:w-full ${tab === id ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}

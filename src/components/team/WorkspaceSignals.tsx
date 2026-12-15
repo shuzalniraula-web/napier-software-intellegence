@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { signalContractImpact, type BoundaryContract } from "@/lib/org-boundary";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
+import { fetchOrgCached } from "@/lib/org-cache";
 
 type Signal = {
   id: string;
@@ -226,8 +227,10 @@ export function WorkspaceSignals({
     else void load();
     void loadBrief();
     void loadGaps();
-    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`)
-      .then((response) => (response.ok ? response.json() : null))
+    fetchOrgCached(workspaceId, async () => {
+      const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`);
+      return response.ok ? ((await readJsonSafe(response)) as never) : null;
+    })
       .then(
         (
           data: {

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { SPRING_TACTILE } from "@/lib/motion";
 import { deriveProjectStatus } from "@/lib/project-status";
+import { fetchOrgCached } from "@/lib/org-cache";
 
 /**
  * The Company tab — the first thing a team sees when they open a workspace.
@@ -126,8 +127,10 @@ export function WorkspaceCompany({
       .catch(() => {
         /* the company tab still works without the ledger */
       });
-    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`)
-      .then((response) => (response.ok ? readJson<OrgDataView>(response) : null))
+    fetchOrgCached<OrgDataView>(workspaceId, async () => {
+      const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`);
+      return response.ok ? readJson<OrgDataView>(response) : null;
+    })
       .then((data) => {
         if (active && data) setOrg(data);
       })
