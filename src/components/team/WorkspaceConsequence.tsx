@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LoaderCircle, Search } from "lucide-react";
 import type { ConsequenceLesson } from "@/lib/neural-consequence";
 import { ConsequencePanel } from "@/components/graph/ConsequencePanel";
+import { ConsequencePreview } from "@/components/team/ConsequencePreview";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 import { fetchOrgCached } from "@/lib/org-cache";
 import { clearConsequenceCache, fetchConsequenceCached } from "@/lib/consequence-cache";
@@ -167,6 +168,9 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
             {feedNote}
           </p>
         )}
+        <div className="mt-8 max-w-xl">
+          <ConsequencePreview />
+        </div>
       </div>
     );
 
@@ -204,6 +208,7 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
         What your company already paid for. Every lesson came from a reviewed change and a real CI
         or deploy outcome.
       </p>
+      {!lessons.some((lesson) => lesson.resolved > 0) && <ConsequencePreview />}
       <div className="relative max-w-md">
         <Search className="text-muted-foreground pointer-events-none absolute top-2 left-0.5 size-3.5" />
         <input
