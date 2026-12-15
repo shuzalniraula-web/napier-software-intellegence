@@ -512,7 +512,7 @@ function TeamWorkspacePage() {
             </p>
           </section>
         ) : (
-          <section className="animate-rise relative px-1 py-6">
+          <section className="animate-rise relative px-1 pt-10 pb-14">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -top-16 right-[6%] size-80 rounded-full bg-cyan-400/10 blur-3xl"
@@ -619,14 +619,14 @@ function TeamWorkspacePage() {
                 )}
               </div>
               {!user && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden"
+                <motion.div
+                  initial={{ opacity: 0, y: 26 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.8, delay: 0.95, ease: [0.16, 1, 0.3, 1] }}
+                  className="relative z-10 mx-auto mt-16 w-full max-w-[680px] lg:mt-20"
                 >
-                  <div className="animate-node-in w-[min(780px,140vw)] opacity-70 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_70%)]">
-                    <HeroConstellation />
-                  </div>
-                </div>
+                  <HeroConstellation />
+                </motion.div>
               )}
             </div>
           </section>
