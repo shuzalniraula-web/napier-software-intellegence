@@ -48,6 +48,8 @@ pub struct ContractInput {
     pub owner_unit_id: String,
     pub visibility: String,
     #[serde(default)]
+    pub consumers: Vec<String>,
+    #[serde(default)]
     pub external_consumers: Vec<ExternalConsumer>,
 }
 
@@ -363,17 +365,32 @@ pub fn compute_collisions(req: &CollisionsRequest) -> CollisionsResponse {
     }
     collisions.sort_by(|a, b| a.id.cmp(&b.id));
 
-    // Pre-flight per PR touching a public contract.
+    // Pre-flight per PR touching a contract with real consumers — same-repo
+    // consumers count too (mirrors the TS layer: visibility gates collisions
+    // between teams, consumer-presence gates pre-flight within any repo).
     let mut preflight = Vec::new();
     for (i, pr) in prs.iter().enumerate() {
-        let Some(contracts) = touched.get(&i) else { continue };
+        let contracts: Vec<&ContractInput> = req
+            .contracts
+            .iter()
+            .filter(|c| {
+                c.owner == pr.repository_full_name
+                    && !c.path.is_empty()
+                    && (!c.consumers.is_empty() || !c.external_consumers.is_empty())
+                    && pr.touched_paths.iter().any(|p| in_scope(&c.path, p))
+            })
+            .collect();
+        if contracts.is_empty() {
+            continue;
+        }
+        let contracts: Vec<&ContractInput> = contracts;
         let group = collisions.iter().find(|g| {
             g.prs
                 .iter()
                 .any(|p| p.repository == pr.repository_full_name && p.number == pr.number)
         });
         let mut invariants = Vec::new();
-        for c in contracts {
+        for c in &contracts {
             for l in &req.lessons {
                 let Some(path) = &l.path else { continue };
                 if l.repository == c.owner
@@ -428,6 +445,7 @@ mod tests {
             path: path.into(),
             owner_unit_id: unit.into(),
             visibility: "public".into(),
+            consumers: vec![],
             external_consumers: ext,
         }
     }
@@ -492,6 +510,31 @@ mod tests {
         let pf = out.preflight.iter().find(|e| e.pr.number == "88").unwrap();
         assert_eq!(pf.contracts[0].external_unit_ids, vec!["pod:checkout".to_string()]);
         assert_eq!(pf.active_edits.len(), 1);
+    }
+
+    #[test]
+    fn preflight_covers_same_repo_consumers() {
+        // Internal contract (same-repo consumers only): no collision, but
+        // pre-flight must still fire — downstream impact exists in-repo.
+        let mut c = contract(
+            "acme/billing:export:helper",
+            "helper",
+            "acme/billing",
+            "src/internal.ts",
+            "pod:payments",
+            vec![],
+        );
+        c.visibility = "internal".into();
+        c.consumers = vec!["src/charge.ts".into()];
+        let req = CollisionsRequest {
+            prs: vec![pr("acme/billing", "88", "pod:payments", vec!["src/internal.ts"])],
+            contracts: vec![c],
+            lessons: vec![],
+        };
+        let out = compute_collisions(&req);
+        assert!(out.collisions.is_empty());
+        assert_eq!(out.preflight.len(), 1);
+        assert_eq!(out.preflight[0].contracts[0].name, "helper");
     }
 
     #[test]

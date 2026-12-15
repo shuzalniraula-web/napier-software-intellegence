@@ -1309,7 +1309,7 @@ export function WorkspaceIssues({
             // first. The ripple of an untouched contract still shows who
             // would break if it changes, which is the pre-flight value.
             const watched = boundaryContracts
-              .filter((c) => c.visibility === "public")
+              .filter((c) => c.consumers.length > 0 || c.externalConsumers.length > 0)
               .sort((a, b) =>
                 touchedIds.has(a.id) === touchedIds.has(b.id)
                   ? a.id.localeCompare(b.id)
@@ -1320,8 +1320,9 @@ export function WorkspaceIssues({
             if (!watched.length)
               return (
                 <p className="text-muted-foreground text-[11px] leading-relaxed">
-                  No boundary contracts detected yet. They appear automatically once repositories
-                  are analyzed and another repo consumes their exports, APIs, or schemas.
+                  No contract with consumers detected yet. They appear automatically once
+                  repositories are analyzed and any file imports their exports, APIs, or schemas —
+                  in this repo or another.
                 </p>
               );
             const selectedContract =

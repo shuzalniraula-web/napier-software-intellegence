@@ -128,6 +128,15 @@ describe("pre-flight ground truth", () => {
     expect(entryA.invariants[0]!.breakRatePercent).toBe(44);
   });
 
+  test("same-repo consumers also trigger pre-flight (single-repo workspaces)", () => {
+    const internalOnly = classifyBoundaries([billing], () => "pod:payments");
+    const charge = internalOnly.find((c) => c.name === "chargeCard")!;
+    expect(charge.visibility).toBe("internal"); // no cross-repo consumer in fixture
+    const entries = buildPreflight([pr({ touchedPaths: ["src/charge.ts"] })], internalOnly, [], []);
+    expect(entries.length).toBe(1);
+    expect(entries[0]!.contracts[0]!.name).toBe("chargeCard");
+  });
+
   test("changes touching no public contract get no pre-flight entry", () => {
     expect(
       buildPreflight([pr({ touchedPaths: ["src/internal.ts"] })], boundary, [lesson], []),

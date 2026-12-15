@@ -69,6 +69,25 @@ function contractsTouchedBy(pr: OpenPr, boundary: BoundaryContract[]): BoundaryC
   );
 }
 
+/**
+ * Pre-flight scope: any contract with real consumers — same-repo consumers
+ * count too. A change to a widely-imported export inside one repo ripples
+ * exactly like a cross-repo one; restricting pre-flight to cross-repo
+ * contracts made it invisible in single-repo and fork workspaces.
+ */
+function contractsTouchedByForPreflight(
+  pr: OpenPr,
+  boundary: BoundaryContract[],
+): BoundaryContract[] {
+  return boundary.filter(
+    (c) =>
+      c.owner === pr.repositoryFullName &&
+      c.path &&
+      (c.consumers.length > 0 || c.externalConsumers.length > 0) &&
+      pr.touchedPaths.some((p) => contractPathInScope(c.path, [p])),
+  );
+}
+
 function externalUnitsOf(contracts: BoundaryContract[]): string[] {
   return [
     ...new Set(
@@ -220,7 +239,7 @@ export function buildPreflight(
 ): PreflightEntry[] {
   const entries: PreflightEntry[] = [];
   for (const pr of prs) {
-    const contracts = contractsTouchedBy(pr, boundary);
+    const contracts = contractsTouchedByForPreflight(pr, boundary);
     if (!contracts.length) continue;
     const group = collisions.find((g) =>
       g.prs.some((p) => p.repositoryFullName === pr.repositoryFullName && p.number === pr.number),
