@@ -129,7 +129,15 @@ describe("pre-flight ground truth", () => {
   });
 
   test("same-repo consumers also trigger pre-flight (single-repo workspaces)", () => {
-    const internalOnly = classifyBoundaries([billing], () => "pod:payments");
+    const internalOnly = classifyBoundaries(
+      [
+        snap("acme/billing", [
+          { path: "src/charge.ts", exports: ["chargeCard"], imports: [] },
+          { path: "src/internal.ts", exports: ["helper"], imports: [{ target: "src/charge.ts" }] },
+        ]),
+      ],
+      () => "pod:payments",
+    );
     const charge = internalOnly.find((c) => c.name === "chargeCard")!;
     expect(charge.visibility).toBe("internal"); // no cross-repo consumer in fixture
     const entries = buildPreflight([pr({ touchedPaths: ["src/charge.ts"] })], internalOnly, [], []);
