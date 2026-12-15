@@ -9,6 +9,7 @@
 
 pub mod closed;
 pub mod collisions;
+pub mod consequences;
 pub mod depth;
 pub mod graph;
 

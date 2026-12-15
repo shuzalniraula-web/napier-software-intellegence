@@ -174,6 +174,28 @@ pub fn collisions_value(req: napier_core::collisions::CollisionsRequest) -> serd
         .unwrap_or_else(|e| serde_json::json!({ "error": format!("serialization failed: {e}") }))
 }
 
+/// [`napier_core::consequences::record_consequence`] serialized for the wire.
+/// Validation failures come back as `{ "error": ... }` — a record the engine
+/// cannot trust is never silently stored.
+pub fn consequences_record_value(
+    req: napier_core::consequences::RecordRequest,
+) -> serde_json::Value {
+    match napier_core::consequences::record_consequence(&req) {
+        Ok(response) => serde_json::to_value(&response)
+            .unwrap_or_else(|e| serde_json::json!({ "error": format!("serialization failed: {e}") })),
+        Err(e) => serde_json::json!({ "error": e }),
+    }
+}
+
+/// [`napier_core::consequences::query_consequences`] serialized for the wire.
+pub fn consequences_query_value(
+    req: napier_core::consequences::QueryRequest,
+) -> serde_json::Value {
+    let response = napier_core::consequences::query_consequences(&req);
+    serde_json::to_value(&response)
+        .unwrap_or_else(|e| serde_json::json!({ "error": format!("serialization failed: {e}") }))
+}
+
 /// [`classify`] serialized for the wire.
 pub fn classify_value(req: ClassifyRequest, generated_at: &str) -> serde_json::Value {
     let response = classify(req, generated_at);
@@ -295,13 +317,59 @@ mod wasm_fetch {
                 let value = super::collisions_value(request);
                 json_response(&value)
             }
+            (Method::Post, "/consequences/record") => {
+                let body = match req.json::<serde_json::Value>().await {
+                    Ok(value) => value,
+                    Err(e) => {
+                        return with_cors(Response::from_json(&serde_json::json!({
+                            "error": format!("request body is not valid JSON: {e}")
+                        }))?)
+                        .map(|r| r.with_status(400));
+                    }
+                };
+                let request: napier_core::consequences::RecordRequest =
+                    match serde_json::from_value(body) {
+                        Ok(request) => request,
+                        Err(e) => {
+                            return with_cors(Response::from_json(&serde_json::json!({
+                                "error": format!("invalid consequence record request: {e}")
+                            }))?)
+                            .map(|r| r.with_status(400));
+                        }
+                    };
+                let value = super::consequences_record_value(request);
+                json_response(&value)
+            }
+            (Method::Post, "/consequences/query") => {
+                let body = match req.json::<serde_json::Value>().await {
+                    Ok(value) => value,
+                    Err(e) => {
+                        return with_cors(Response::from_json(&serde_json::json!({
+                            "error": format!("request body is not valid JSON: {e}")
+                        }))?)
+                        .map(|r| r.with_status(400));
+                    }
+                };
+                let request: napier_core::consequences::QueryRequest =
+                    match serde_json::from_value(body) {
+                        Ok(request) => request,
+                        Err(e) => {
+                            return with_cors(Response::from_json(&serde_json::json!({
+                                "error": format!("invalid consequence query request: {e}")
+                            }))?)
+                            .map(|r| r.with_status(400));
+                        }
+                    };
+                let value = super::consequences_query_value(request);
+                json_response(&value)
+            }
             (Method::Options, _) => {
                 let response = Response::empty()?.with_status(204);
                 with_cors(response)
             }
             _ => with_cors(Response::from_json(&serde_json::json!({
                 "error": "not found",
-                "routes": ["GET /health", "POST /classify", "POST /depth", "POST /closed", "POST /collisions"]
+                "routes": ["GET /health", "POST /classify", "POST /depth", "POST /closed", "POST /collisions", "POST /consequences/record", "POST /consequences/query"]
             }))?)
             .map(|r| r.with_status(404)),
         }

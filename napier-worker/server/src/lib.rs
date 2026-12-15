@@ -679,6 +679,34 @@ async fn collisions_handler(
     Ok(Json(napier_issues_worker::collisions_value(req)))
 }
 
+/// Consequence memory: validate + normalize one record into stored form.
+/// Sandbox-key protected like collisions — only the main worker calls it;
+/// persistence itself stays with the main worker's Supabase writes.
+async fn consequences_record_handler(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    Json(req): Json<napier_core::consequences::RecordRequest>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    require_sandbox(&state.cfg, &headers)?;
+    match napier_core::consequences::record_consequence(&req) {
+        Ok(response) => Ok(Json(serde_json::to_value(response).unwrap_or_else(|e| {
+            serde_json::json!({ "error": format!("serialization failed: {e}") })
+        }))),
+        Err(e) => Err((StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e })))),
+    }
+}
+
+/// Consequence memory: retrieve stored records related to a target node,
+/// dependency, contract, pod, or domain.
+async fn consequences_query_handler(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    Json(req): Json<napier_core::consequences::QueryRequest>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    require_sandbox(&state.cfg, &headers)?;
+    Ok(Json(napier_issues_worker::consequences_query_value(req)))
+}
+
 async fn gates_handler(
     State(state): State<ServerState>,
     headers: HeaderMap,
@@ -773,6 +801,8 @@ pub fn router(cfg: GatesConfig) -> Router {
         .route("/classify", post(classify_handler))
         .route("/depth", post(depth_handler))
         .route("/collisions", post(collisions_handler))
+        .route("/consequences/record", post(consequences_record_handler))
+        .route("/consequences/query", post(consequences_query_handler))
         .route("/closed", post(closed_handler))
         .route("/go/depth", post(go_depth_handler))
         .route("/go/closed", post(go_closed_handler))

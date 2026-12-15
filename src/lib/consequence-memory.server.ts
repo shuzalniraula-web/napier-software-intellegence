@@ -99,12 +99,16 @@ type LedgerClient = {
 
 async function loadEvents(since: string) {
   const client = supabaseAdmin as unknown as LedgerClient;
+  // Newest first within the cap: ascending + limit returned the OLDEST
+  // 5,000 events in the window, so once the global table grew past the cap
+  // recent outcomes never reached lesson derivation at all ("memory is
+  // broken" while the table was fine). Callers reverse back to asc.
   return client
     .from("nykst_activation_events")
     .select("event, props, created_at")
     .gte("created_at", since)
     .in("event", ["change_reviewed", "change_outcome"])
-    .order("created_at", { ascending: true })
+    .order("created_at", { ascending: false })
     .limit(5_000);
 }
 
@@ -132,7 +136,9 @@ export async function loadConsequenceLedger(workspaceId: string): Promise<Ledger
   const repositories = new Set(
     (links.data ?? []).map((row) => String(row.repository_full_name ?? "")).filter(Boolean),
   );
-  const scoped = (data ?? []).filter((row) => {
+  // Restore chronological order (loadEvents fetches newest-first, see there).
+  const chronological = (data ?? []).slice().reverse();
+  const scoped = chronological.filter((row) => {
     const repository = object(row.props)["repository"];
     return typeof repository !== "string" || !repository || repositories.has(repository);
   });
