@@ -1,0 +1,278 @@
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { githubAppConfigured } from "@/lib/github-app-auth";
+
+/**
+ * GitHub App installation lifecycle: install → bind to a team workspace →
+ * PR gate + signals fire on every pull request, no OAuth re-connect needed.
+ *
+ * Flow: the workspace page links to /api/github/app/install, which sends the
+ * signed-in user to GitHub's install picker with our workspace id as `state`.
+ * GitHub then redirects the browser to the App's Setup URL (our callback)
+ * with `?installation_id=&state=`. The callback binds the installation to
+ * the workspace and adds the granted repositories to it — the repos the user
+ * picked on GitHub's own screen are exactly the repos they consented to share.
+ *
+ * Everything here is fail-soft by design (same pattern as workspace signals):
+ * a missing migration or a hiccup must never break the webhook path or the
+ * page. Until GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY / GITHUB_APP_SLUG are
+ * configured, every entry point reports "not configured" and the UI hides
+ * the install link entirely (see GITHUB-APP-SETUP.md for the one-time setup).
+ */
+
+export function githubAppSlug() {
+  return process.env["GITHUB_APP_SLUG"]?.trim() || "";
+}
+
+/** The install link only exists when the App is fully configured. */
+export function githubAppInstallConfigured() {
+  return githubAppConfigured() && Boolean(githubAppSlug());
+}
+
+/** GitHub's install picker URL. `state` round-trips back to our callback. */
+export function buildInstallUrl(workspaceId?: string | null) {
+  const slug = githubAppSlug();
+  const base = `https://github.com/apps/${encodeURIComponent(slug)}/installations/new`;
+  return workspaceId ? `${base}?state=${encodeURIComponent(workspaceId)}` : base;
+}
+
+// ---------------------------------------------------------------------------
+// Pure payload parsing (unit-tested without GitHub or a database)
+// ---------------------------------------------------------------------------
+
+export type InstallationEvent =
+  | {
+      kind: "installation";
+      action: "created" | "deleted" | "suspend" | "unsuspend" | "new_permissions_accepted";
+      installationId: string;
+      accountLogin: string;
+      accountType: string | null;
+      repositories: string[];
+    }
+  | {
+      kind: "repositories_changed";
+      action: "added" | "removed";
+      installationId: string;
+      accountLogin: string;
+      added: string[];
+      removed: string[];
+    };
+
+function asObject(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function repoNames(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const names: string[] = [];
+  for (const item of value) {
+    const name = String(asObject(item)["full_name"] ?? "").trim();
+    if (name) names.push(name);
+  }
+  return names;
+}
+
+const INSTALLATION_ACTIONS = new Set([
+  "created",
+  "deleted",
+  "suspend",
+  "unsuspend",
+  "new_permissions_accepted",
+]);
+
+/** Parses an `installation` / `installation_repositories` webhook payload. */
+export function readInstallationEvent(
+  event: string,
+  payload: Record<string, unknown>,
+): InstallationEvent | null {
+  const installation = asObject(payload["installation"]);
+  const installationId = String(installation["id"] ?? "").trim();
+  if (!installationId) return null;
+  const account = asObject(installation["account"]);
+  const accountLogin = String(account["login"] ?? "").trim();
+  const accountType = String(account["type"] ?? "").trim() || null;
+  const action = String(payload["action"] ?? "").trim();
+
+  if (event === "installation") {
+    if (!INSTALLATION_ACTIONS.has(action)) return null;
+    return {
+      kind: "installation",
+      action: action as Extract<InstallationEvent, { kind: "installation" }>["action"],
+      installationId,
+      accountLogin,
+      accountType,
+      repositories: repoNames(payload["repositories"]),
+    };
+  }
+  if (event === "installation_repositories") {
+    if (action !== "added" && action !== "removed") return null;
+    return {
+      kind: "repositories_changed",
+      action,
+      installationId,
+      accountLogin,
+      added: repoNames(payload["repositories_added"]),
+      removed: repoNames(payload["repositories_removed"]),
+    };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Persistence (fail-soft: false on any failure, never throws into callers)
+// ---------------------------------------------------------------------------
+
+type InstallationRow = {
+  installation_id: string;
+  account_login: string;
+  account_type: string | null;
+  workspace_id: string | null;
+  repositories: string[];
+  suspended_at: string | null;
+};
+
+function db() {
+  // Untyped cast: github_app_installations is new (not in generated types
+  // yet); same pattern the terms-acceptance and signal writers use.
+  return supabaseAdmin as unknown as {
+    from(table: string): {
+      upsert(
+        row: Record<string, unknown> | Array<Record<string, unknown>>,
+        options?: { onConflict?: string },
+      ): Promise<{ error: { message: string } | null }>;
+      update(row: Record<string, unknown>): {
+        eq(column: string, value: unknown): Promise<{ error: { message: string } | null }>;
+      };
+      delete(): {
+        eq(column: string, value: unknown): Promise<{ error: { message: string } | null }>;
+      };
+      select(columns: string): {
+        eq(column: string, value: unknown): Promise<{ data: unknown; error: unknown }>;
+      };
+    };
+  };
+}
+
+const TABLE = "github_app_installations";
+
+/** Applies one parsed installation event. Returns false when not persisted. */
+export async function syncInstallationEvent(event: InstallationEvent): Promise<boolean> {
+  try {
+    const client = db().from(TABLE);
+    const now = new Date().toISOString();
+    if (event.kind === "installation") {
+      if (event.action === "deleted") {
+        const { error } = await client.delete().eq("installation_id", event.installationId);
+        return !error;
+      }
+      const row: Record<string, unknown> = {
+        installation_id: event.installationId,
+        account_login: event.accountLogin,
+        account_type: event.accountType,
+        updated_at: now,
+      };
+      const { error } = await client.upsert(row, { onConflict: "installation_id" });
+      if (error) return false;
+      // Repository list + suspension ride along once the row exists; kept as
+      // separate best-effort writes so a partial payload never loses the row.
+      if (event.action === "created" && event.repositories.length) {
+        await client
+          .update({ repositories: event.repositories })
+          .eq("installation_id", event.installationId);
+      }
+      if (event.action === "suspend") {
+        await client.update({ suspended_at: now }).eq("installation_id", event.installationId);
+      }
+      if (event.action === "unsuspend") {
+        await client.update({ suspended_at: null }).eq("installation_id", event.installationId);
+      }
+      return true;
+    }
+    // repositories_changed: union/subtract against the stored list.
+    const { data, error } = await client
+      .select("repositories")
+      .eq("installation_id", event.installationId);
+    if (error) return false;
+    const current = ((data as InstallationRow[] | null)?.[0]?.repositories ?? []) as string[];
+    const next =
+      event.action === "added"
+        ? [...new Set([...current, ...event.added])]
+        : current.filter((name) => !event.removed.includes(name));
+    const { error: updateError } = await client
+      .update({ repositories: next, updated_at: now })
+      .eq("installation_id", event.installationId);
+    return !updateError;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Binds an installation to a workspace (called from the browser callback,
+ * where the signed-in identity is known) and shares every granted repo with
+ * the workspace. Best-effort throughout: returns what actually landed.
+ */
+export async function bindInstallation(
+  installationId: string,
+  workspaceId: string,
+  contributor: { id: string; login: string },
+): Promise<{ bound: boolean; repositoriesShared: number }> {
+  try {
+    const client = db().from(TABLE);
+    const { data, error } = await client
+      .select("repositories")
+      .eq("installation_id", installationId);
+    if (error) return { bound: false, repositoriesShared: 0 };
+    const repositories = ((data as InstallationRow[] | null)?.[0]?.repositories ?? []) as string[];
+    const now = new Date().toISOString();
+    const { error: bindError } = await client.upsert(
+      { installation_id: installationId, workspace_id: workspaceId, updated_at: now },
+      { onConflict: "installation_id" },
+    );
+    if (bindError) return { bound: false, repositoriesShared: 0 };
+
+    let shared = 0;
+    if (repositories.length) {
+      const links = db().from("team_workspace_repositories");
+      const { error: linkError } = await links.upsert(
+        repositories.map((repository_full_name) => ({
+          workspace_id: workspaceId,
+          repository_full_name,
+          contributor_github_user_id: contributor.id,
+          contributor_github_login: contributor.login,
+          updated_at: now,
+        })),
+        { onConflict: "workspace_id,repository_full_name" },
+      );
+      if (!linkError) shared = repositories.length;
+    }
+    return { bound: true, repositoriesShared: shared };
+  } catch {
+    return { bound: false, repositoriesShared: 0 };
+  }
+}
+
+/** Installations bound to a workspace, for the status line in the UI. */
+export async function installationsForWorkspace(
+  workspaceId: string,
+): Promise<Array<{ accountLogin: string; repositories: string[]; suspended: boolean }>> {
+  try {
+    const { data, error } = await db()
+      .from(TABLE)
+      .select("account_login, repositories, suspended_at")
+      .eq("workspace_id", workspaceId);
+    if (error) return [];
+    return (
+      ((data as Array<Record<string, unknown>> | null) ?? []) as Array<Record<string, unknown>>
+    ).map((row) => ({
+      accountLogin: String(row["account_login"] ?? ""),
+      repositories: Array.isArray(row["repositories"])
+        ? (row["repositories"] as unknown[]).map(String)
+        : [],
+      suspended: Boolean(row["suspended_at"]),
+    }));
+  } catch {
+    return [];
+  }
+}

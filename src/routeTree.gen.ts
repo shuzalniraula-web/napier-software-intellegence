@@ -91,6 +91,9 @@ import { Route as ApiTermsAcceptRouteImport } from './routes/api.terms.accept'
 import { Route as ApiWebhooksGithubRouteImport } from './routes/api.webhooks.github'
 import { Route as IssuesWorkspaceIdNumberRouteImport } from './routes/issues.$workspaceId.$number'
 import { Route as IssuesDemoNumberRouteImport } from './routes/issues.demo.$number'
+import { Route as ApiGithubAppCallbackRouteImport } from './routes/api.github.app.callback'
+import { Route as ApiGithubAppInstallRouteImport } from './routes/api.github.app.install'
+import { Route as ApiGithubAppStatusRouteImport } from './routes/api.github.app.status'
 import { Route as ApiIntegrationsGithubAllRepositoriesRouteImport } from './routes/api.integrations.github.all-repositories'
 import { Route as ApiIntegrationsGithubArchiveRouteImport } from './routes/api.integrations.github.archive'
 import { Route as ApiIntegrationsGithubCallbackRouteImport } from './routes/api.integrations.github.callback'
@@ -568,6 +571,21 @@ const IssuesDemoNumberRoute = IssuesDemoNumberRouteImport.update({
   path: '/issues/demo/$number',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGithubAppCallbackRoute = ApiGithubAppCallbackRouteImport.update({
+  id: '/api/github/app/callback',
+  path: '/api/github/app/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGithubAppInstallRoute = ApiGithubAppInstallRouteImport.update({
+  id: '/api/github/app/install',
+  path: '/api/github/app/install',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGithubAppStatusRoute = ApiGithubAppStatusRouteImport.update({
+  id: '/api/github/app/status',
+  path: '/api/github/app/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiIntegrationsGithubAllRepositoriesRoute =
   ApiIntegrationsGithubAllRepositoriesRouteImport.update({
     id: '/api/integrations/github/all-repositories',
@@ -1026,6 +1044,9 @@ export interface FileRoutesByFullPath {
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/issues/$workspaceId/$number': typeof IssuesWorkspaceIdNumberRoute
   '/issues/demo/$number': typeof IssuesDemoNumberRoute
+  '/api/github/app/callback': typeof ApiGithubAppCallbackRoute
+  '/api/github/app/install': typeof ApiGithubAppInstallRoute
+  '/api/github/app/status': typeof ApiGithubAppStatusRoute
   '/api/integrations/github/all-repositories': typeof ApiIntegrationsGithubAllRepositoriesRoute
   '/api/integrations/github/archive': typeof ApiIntegrationsGithubArchiveRoute
   '/api/integrations/github/callback': typeof ApiIntegrationsGithubCallbackRoute
@@ -1172,6 +1193,9 @@ export interface FileRoutesByTo {
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/issues/$workspaceId/$number': typeof IssuesWorkspaceIdNumberRoute
   '/issues/demo/$number': typeof IssuesDemoNumberRoute
+  '/api/github/app/callback': typeof ApiGithubAppCallbackRoute
+  '/api/github/app/install': typeof ApiGithubAppInstallRoute
+  '/api/github/app/status': typeof ApiGithubAppStatusRoute
   '/api/integrations/github/all-repositories': typeof ApiIntegrationsGithubAllRepositoriesRoute
   '/api/integrations/github/archive': typeof ApiIntegrationsGithubArchiveRoute
   '/api/integrations/github/callback': typeof ApiIntegrationsGithubCallbackRoute
@@ -1320,6 +1344,9 @@ export interface FileRoutesById {
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/issues/$workspaceId/$number': typeof IssuesWorkspaceIdNumberRoute
   '/issues/demo/$number': typeof IssuesDemoNumberRoute
+  '/api/github/app/callback': typeof ApiGithubAppCallbackRoute
+  '/api/github/app/install': typeof ApiGithubAppInstallRoute
+  '/api/github/app/status': typeof ApiGithubAppStatusRoute
   '/api/integrations/github/all-repositories': typeof ApiIntegrationsGithubAllRepositoriesRoute
   '/api/integrations/github/archive': typeof ApiIntegrationsGithubArchiveRoute
   '/api/integrations/github/callback': typeof ApiIntegrationsGithubCallbackRoute
@@ -1469,6 +1496,9 @@ export interface FileRouteTypes {
     | '/api/webhooks/github'
     | '/issues/$workspaceId/$number'
     | '/issues/demo/$number'
+    | '/api/github/app/callback'
+    | '/api/github/app/install'
+    | '/api/github/app/status'
     | '/api/integrations/github/all-repositories'
     | '/api/integrations/github/archive'
     | '/api/integrations/github/callback'
@@ -1615,6 +1645,9 @@ export interface FileRouteTypes {
     | '/api/webhooks/github'
     | '/issues/$workspaceId/$number'
     | '/issues/demo/$number'
+    | '/api/github/app/callback'
+    | '/api/github/app/install'
+    | '/api/github/app/status'
     | '/api/integrations/github/all-repositories'
     | '/api/integrations/github/archive'
     | '/api/integrations/github/callback'
@@ -1762,6 +1795,9 @@ export interface FileRouteTypes {
     | '/api/webhooks/github'
     | '/issues/$workspaceId/$number'
     | '/issues/demo/$number'
+    | '/api/github/app/callback'
+    | '/api/github/app/install'
+    | '/api/github/app/status'
     | '/api/integrations/github/all-repositories'
     | '/api/integrations/github/archive'
     | '/api/integrations/github/callback'
@@ -1906,6 +1942,9 @@ export interface RootRouteChildren {
   ApiWebhooksGithubRoute: typeof ApiWebhooksGithubRoute
   IssuesWorkspaceIdNumberRoute: typeof IssuesWorkspaceIdNumberRoute
   IssuesDemoNumberRoute: typeof IssuesDemoNumberRoute
+  ApiGithubAppCallbackRoute: typeof ApiGithubAppCallbackRoute
+  ApiGithubAppInstallRoute: typeof ApiGithubAppInstallRoute
+  ApiGithubAppStatusRoute: typeof ApiGithubAppStatusRoute
   ApiIntegrationsGithubAllRepositoriesRoute: typeof ApiIntegrationsGithubAllRepositoriesRoute
   ApiIntegrationsGithubArchiveRoute: typeof ApiIntegrationsGithubArchiveRoute
   ApiIntegrationsGithubCallbackRoute: typeof ApiIntegrationsGithubCallbackRoute
@@ -2512,6 +2551,27 @@ declare module '@tanstack/react-router' {
       path: '/issues/demo/$number'
       fullPath: '/issues/demo/$number'
       preLoaderRoute: typeof IssuesDemoNumberRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/github/app/callback': {
+      id: '/api/github/app/callback'
+      path: '/api/github/app/callback'
+      fullPath: '/api/github/app/callback'
+      preLoaderRoute: typeof ApiGithubAppCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/github/app/install': {
+      id: '/api/github/app/install'
+      path: '/api/github/app/install'
+      fullPath: '/api/github/app/install'
+      preLoaderRoute: typeof ApiGithubAppInstallRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/github/app/status': {
+      id: '/api/github/app/status'
+      path: '/api/github/app/status'
+      fullPath: '/api/github/app/status'
+      preLoaderRoute: typeof ApiGithubAppStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/integrations/github/all-repositories': {
@@ -3225,6 +3285,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWebhooksGithubRoute: ApiWebhooksGithubRoute,
   IssuesWorkspaceIdNumberRoute: IssuesWorkspaceIdNumberRoute,
   IssuesDemoNumberRoute: IssuesDemoNumberRoute,
+  ApiGithubAppCallbackRoute: ApiGithubAppCallbackRoute,
+  ApiGithubAppInstallRoute: ApiGithubAppInstallRoute,
+  ApiGithubAppStatusRoute: ApiGithubAppStatusRoute,
   ApiIntegrationsGithubAllRepositoriesRoute:
     ApiIntegrationsGithubAllRepositoriesRoute,
   ApiIntegrationsGithubArchiveRoute: ApiIntegrationsGithubArchiveRoute,

@@ -109,11 +109,21 @@ export const Route = createFileRoute("/team/$workspaceId")({
   component: TeamWorkspaceDashboardPage,
 });
 
+type AppInstallStatus = {
+  configured?: boolean;
+  installations?: Array<{ accountLogin?: string; repositories?: string[] }>;
+};
+
 function TeamWorkspaceDashboardPage() {
   const { workspaceId } = Route.useParams();
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [repositories, setRepositories] = useState<SharedRepository[]>([]);
+  const [appInstall, setAppInstall] = useState<{
+    configured: boolean;
+    accountLogin: string | null;
+    repositoryCount: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<WorkspaceTab>("company");
@@ -147,8 +157,8 @@ function TeamWorkspaceDashboardPage() {
     setLoading(true);
     setError("");
     try {
-      const [memberships, detail, repositoryResult, signalResult, phase2Result] = await Promise.all(
-        [
+      const [memberships, detail, repositoryResult, signalResult, phase2Result, appStatusResult] =
+        await Promise.all([
           fetch("/api/team/workspaces").then((response) =>
             readResponse<{ workspaces: Workspace[] } & { user: { id: string; login: string } }>(
               response,
@@ -166,13 +176,29 @@ function TeamWorkspaceDashboardPage() {
           fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/phase2`)
             .then((response) => (response.ok ? (response.json() as Promise<Phase2Snapshot>) : null))
             .catch(() => null),
-        ],
-      );
+          fetch(`/api/github/app/status?workspaceId=${encodeURIComponent(workspaceId)}`)
+            .then((response) =>
+              response.ok ? (response.json() as Promise<AppInstallStatus>) : null,
+            )
+            .catch(() => null),
+        ]);
       const listed = memberships.workspaces.find((item) => item.id === workspaceId);
       if (!listed) throw new Error("This workspace is not available to your GitHub account.");
       setWorkspace(detail.workspace);
       setMembers(detail.members);
       setRepositories(repositoryResult.repositories);
+      setAppInstall(
+        appStatusResult?.configured
+          ? {
+              configured: true,
+              accountLogin: appStatusResult.installations?.[0]?.accountLogin ?? null,
+              repositoryCount: (appStatusResult.installations ?? []).reduce(
+                (total, item) => total + (item.repositories?.length ?? 0),
+                0,
+              ),
+            }
+          : { configured: false, accountLogin: null, repositoryCount: 0 },
+      );
       setSignalFeed(signalResult);
       setPhase2(phase2Result);
       trackOnce(`workspace-${workspaceId}`, "workspace_opened", {
@@ -388,6 +414,16 @@ function TeamWorkspaceDashboardPage() {
               >
                 Manage repositories
               </Link>
+            )}
+            {appInstall?.configured && (
+              <a
+                href={`/api/github/app/install?workspace=${encodeURIComponent(workspaceId)}`}
+                className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors"
+              >
+                {appInstall.repositoryCount > 0
+                  ? `GitHub App · ${appInstall.repositoryCount} repo${appInstall.repositoryCount === 1 ? "" : "s"}${appInstall.accountLogin ? ` · ${appInstall.accountLogin}` : ""}`
+                  : "Install GitHub App"}
+              </a>
             )}
             <Link
               to="/team"

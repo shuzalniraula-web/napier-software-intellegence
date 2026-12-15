@@ -1,10 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { retuneWorkspacesForRepository } from "@/lib/guard-learning.server";
-import { contributeIndustryMemory, refreshConsequenceMemory } from "@/lib/consequence-memory.server";
+import {
+  contributeIndustryMemory,
+  refreshConsequenceMemory,
+} from "@/lib/consequence-memory.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizeGithubWebhook, verifyGithubWebhookSignature } from "@/lib/production-signals";
 import { insertWorkspaceSignal, workspacesForRepository } from "@/lib/workspace-signals.server";
 import { githubAppConfigured } from "@/lib/github-app-auth";
+import {
+  readInstallationEvent,
+  syncInstallationEvent,
+} from "@/lib/github-app-installations.server";
 import { gatePullRequest, readPrEvent } from "@/lib/pr-gate";
 
 export const Route = createFileRoute("/api/webhooks/github")({
@@ -21,6 +28,18 @@ export const Route = createFileRoute("/api/webhooks/github")({
           return Response.json({ error: "Webhook payload must be valid JSON." }, { status: 400 });
         }
         const event = request.headers.get("x-github-event");
+        // Installation lifecycle: these carry no repository, so they must
+        // never enter the signal tables — they maintain the installation
+        // registry the install flow binds to workspaces. Fail-soft: the
+        // webhook still answers 200 even if persistence hiccups.
+        if (event === "installation" || event === "installation_repositories") {
+          const parsed = readInstallationEvent(event, payload);
+          if (parsed) await syncInstallationEvent(parsed);
+          return Response.json({
+            accepted: true,
+            deliveryId: request.headers.get("x-github-delivery") ?? "",
+          });
+        }
         // The write channel: a pull request is gated before it can merge.
         // Inert until GITHUB_APP_ID + GITHUB_APP_PRIVATE_KEY are configured.
         // GitHub drops any webhook that answers after 10s, so the gate runs in
@@ -102,7 +121,9 @@ export const Route = createFileRoute("/api/webhooks/github")({
           const events = (
             supabaseAdmin as unknown as {
               from(name: string): {
-                insert(row: Record<string, unknown>): Promise<{ error: { message: string } | null }>;
+                insert(
+                  row: Record<string, unknown>,
+                ): Promise<{ error: { message: string } | null }>;
               };
             }
           ).from("nykst_activation_events");
@@ -133,7 +154,9 @@ export const Route = createFileRoute("/api/webhooks/github")({
               const jobs = (
                 supabaseAdmin as unknown as {
                   from(name: string): {
-                    insert(row: Record<string, unknown>): Promise<{ error: { message: string } | null }>;
+                    insert(
+                      row: Record<string, unknown>,
+                    ): Promise<{ error: { message: string } | null }>;
                   };
                 }
               ).from("nykst_worker_jobs");
@@ -153,7 +176,8 @@ export const Route = createFileRoute("/api/webhooks/github")({
           // The durable queue is an additional reliability layer, not a replacement.
           void retuneWorkspacesForRepository(signal.repository_full_name)
             .then((applied) => {
-              if (applied.length) console.info("[guard-learning] retuned", applied.length, "path(s)");
+              if (applied.length)
+                console.info("[guard-learning] retuned", applied.length, "path(s)");
             })
             .catch((error) => console.error("[guard-learning] failed", error));
           // Neural consequence layer: re-derive lessons from the new outcome.
