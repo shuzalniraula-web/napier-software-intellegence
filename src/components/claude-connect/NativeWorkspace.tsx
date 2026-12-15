@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Bot, CheckCircle2, Loader2, RotateCcw, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConnectClaudeModal } from "./ConnectClaudeModal";
+import { TermsCheckbox } from "@/components/TermsCheckbox";
+import { recordTermsAcceptance } from "@/lib/terms-version";
 
 /**
  * Native Claude Code workspace: the user's own Claude subscription, running
@@ -54,6 +56,7 @@ export function NativeWorkspace({
   onClose: () => void;
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
+  const [termsAgreed, setTermsAgreed] = useState(false);
   const [authUrl, setAuthUrl] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [codeSubmitting, setCodeSubmitting] = useState(false);
@@ -362,10 +365,21 @@ export function NativeWorkspace({
             . You sign in once and stay logged in; every prompt starts from a git checkpoint, and
             Napier compresses context silently to stretch your subscription.
           </p>
+          <div className="flex justify-center text-left">
+            <TermsCheckbox
+              id="native-claude-terms"
+              checked={termsAgreed}
+              onChange={setTermsAgreed}
+            />
+          </div>
           <button
             type="button"
-            onClick={() => void startSession()}
-            className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-[13px] font-semibold"
+            disabled={!termsAgreed}
+            onClick={() => {
+              void recordTermsAcceptance("native-claude");
+              void startSession();
+            }}
+            className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-[13px] font-semibold disabled:opacity-50"
           >
             <Bot className="size-4" /> Connect Claude Code
           </button>

@@ -24,6 +24,8 @@ import {
   type TeamRole,
 } from "@/lib/team-roles";
 import { mapRepositoryInBrowser } from "@/lib/browser-ingest";
+import { TermsCheckbox } from "@/components/TermsCheckbox";
+import { recordTermsAcceptance, termsAcceptanceRecorded } from "@/lib/terms-version";
 import { track } from "@/lib/analytics";
 
 type Workspace = {
@@ -80,6 +82,7 @@ function TeamWorkspacePage() {
   const [githubManageUrl, setGithubManageUrl] = useState("");
   const [selectedRepos, setSelectedRepos] = useState<Set<string>>(new Set());
   const [workspaceName, setWorkspaceName] = useState("");
+  const [termsAgreed, setTermsAgreed] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [inviteToken, setInviteToken] = useState("");
   const [inviteWorkspace, setInviteWorkspace] = useState<{ id: string; name: string } | null>(null);
@@ -139,6 +142,8 @@ function TeamWorkspacePage() {
     if (token) setInviteToken(token);
     if (hashToken || githubStatus) window.history.replaceState({}, "", "/team");
     void loadWorkspaces().then((data) => {
+      // Returning connected users: complete the server-side acceptance record.
+      if (data?.user && !termsAcceptanceRecorded()) void recordTermsAcceptance("team-return");
       // Connecting is the moment of value, so land on the team home straight away
       // instead of leaving the person on the marketing hero. A brand-new account
       // gets its workspace provisioned on the spot.
@@ -551,15 +556,22 @@ function TeamWorkspacePage() {
                         ) : null
                       ) : (
                         <>
+                          <TermsCheckbox
+                            id="team-hero-terms"
+                            checked={termsAgreed}
+                            onChange={setTermsAgreed}
+                          />
                           <button
                             onClick={connectGitHub}
-                            className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-6 py-2.5 text-sm font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_28px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5"
+                            disabled={!termsAgreed}
+                            className="inline-flex items-center gap-2 rounded-full bg-cyan-300 px-6 py-2.5 text-sm font-semibold text-[#04222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_28px_-6px_rgba(34,211,238,0.85)] transition-transform hover:-translate-y-0.5 disabled:opacity-50"
                           >
                             <GitBranch className="size-4" /> Connect GitHub
                           </button>
                           <button
                             onClick={connectGoogle}
-                            className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-white/40 hover:bg-white/5"
+                            disabled={!termsAgreed}
+                            className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-white/40 hover:bg-white/5 disabled:opacity-50"
                           >
                             <Mail className="size-4" /> Continue with Gmail
                           </button>
@@ -611,16 +623,25 @@ function TeamWorkspacePage() {
               Join a workspace with your GitHub or Gmail account, then choose which repositories to
               share. Teammates cannot see anything until you add it.
             </p>
-            <div className="mt-5 flex flex-wrap gap-2">
+            <div className="mt-5">
+              <TermsCheckbox
+                id="team-connect-terms"
+                checked={termsAgreed}
+                onChange={setTermsAgreed}
+              />
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
               <button
                 onClick={connectGitHub}
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+                disabled={!termsAgreed}
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
               >
                 <GitBranch className="size-4" /> Connect GitHub
               </button>
               <button
                 onClick={connectGoogle}
-                className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold hover:border-primary/40"
+                disabled={!termsAgreed}
+                className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold hover:border-primary/40 disabled:opacity-50"
               >
                 <Mail className="size-4" /> Continue with Gmail
               </button>

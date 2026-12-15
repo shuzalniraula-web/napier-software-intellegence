@@ -87,6 +87,7 @@ import { Route as ApiSelfScanRouteImport } from './routes/api.self.scan'
 import { Route as ApiSelfUploadRouteImport } from './routes/api.self.upload'
 import { Route as ApiTeamContextForRepoRouteImport } from './routes/api.team.context-for-repo'
 import { Route as ApiTeamWorkspacesRouteImport } from './routes/api.team.workspaces'
+import { Route as ApiTermsAcceptRouteImport } from './routes/api.terms.accept'
 import { Route as ApiWebhooksGithubRouteImport } from './routes/api.webhooks.github'
 import { Route as IssuesWorkspaceIdNumberRouteImport } from './routes/issues.$workspaceId.$number'
 import { Route as IssuesDemoNumberRouteImport } from './routes/issues.demo.$number'
@@ -545,6 +546,11 @@ const ApiTeamContextForRepoRoute = ApiTeamContextForRepoRouteImport.update({
 const ApiTeamWorkspacesRoute = ApiTeamWorkspacesRouteImport.update({
   id: '/api/team/workspaces',
   path: '/api/team/workspaces',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTermsAcceptRoute = ApiTermsAcceptRouteImport.update({
+  id: '/api/terms/accept',
+  path: '/api/terms/accept',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiWebhooksGithubRoute = ApiWebhooksGithubRouteImport.update({
@@ -1016,6 +1022,7 @@ export interface FileRoutesByFullPath {
   '/api/self/upload': typeof ApiSelfUploadRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
+  '/api/terms/accept': typeof ApiTermsAcceptRoute
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/issues/$workspaceId/$number': typeof IssuesWorkspaceIdNumberRoute
   '/issues/demo/$number': typeof IssuesDemoNumberRoute
@@ -1161,6 +1168,7 @@ export interface FileRoutesByTo {
   '/api/self/upload': typeof ApiSelfUploadRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
+  '/api/terms/accept': typeof ApiTermsAcceptRoute
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/issues/$workspaceId/$number': typeof IssuesWorkspaceIdNumberRoute
   '/issues/demo/$number': typeof IssuesDemoNumberRoute
@@ -1308,6 +1316,7 @@ export interface FileRoutesById {
   '/api/self/upload': typeof ApiSelfUploadRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
+  '/api/terms/accept': typeof ApiTermsAcceptRoute
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/issues/$workspaceId/$number': typeof IssuesWorkspaceIdNumberRoute
   '/issues/demo/$number': typeof IssuesDemoNumberRoute
@@ -1456,6 +1465,7 @@ export interface FileRouteTypes {
     | '/api/self/upload'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
+    | '/api/terms/accept'
     | '/api/webhooks/github'
     | '/issues/$workspaceId/$number'
     | '/issues/demo/$number'
@@ -1601,6 +1611,7 @@ export interface FileRouteTypes {
     | '/api/self/upload'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
+    | '/api/terms/accept'
     | '/api/webhooks/github'
     | '/issues/$workspaceId/$number'
     | '/issues/demo/$number'
@@ -1747,6 +1758,7 @@ export interface FileRouteTypes {
     | '/api/self/upload'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
+    | '/api/terms/accept'
     | '/api/webhooks/github'
     | '/issues/$workspaceId/$number'
     | '/issues/demo/$number'
@@ -1890,6 +1902,7 @@ export interface RootRouteChildren {
   ApiSelfUploadRoute: typeof ApiSelfUploadRoute
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
   ApiTeamWorkspacesRoute: typeof ApiTeamWorkspacesRouteWithChildren
+  ApiTermsAcceptRoute: typeof ApiTermsAcceptRoute
   ApiWebhooksGithubRoute: typeof ApiWebhooksGithubRoute
   IssuesWorkspaceIdNumberRoute: typeof IssuesWorkspaceIdNumberRoute
   IssuesDemoNumberRoute: typeof IssuesDemoNumberRoute
@@ -2471,6 +2484,13 @@ declare module '@tanstack/react-router' {
       path: '/api/team/workspaces'
       fullPath: '/api/team/workspaces'
       preLoaderRoute: typeof ApiTeamWorkspacesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/terms/accept': {
+      id: '/api/terms/accept'
+      path: '/api/terms/accept'
+      fullPath: '/api/terms/accept'
+      preLoaderRoute: typeof ApiTermsAcceptRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/webhooks/github': {
@@ -3201,6 +3221,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSelfUploadRoute: ApiSelfUploadRoute,
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,
   ApiTeamWorkspacesRoute: ApiTeamWorkspacesRouteWithChildren,
+  ApiTermsAcceptRoute: ApiTermsAcceptRoute,
   ApiWebhooksGithubRoute: ApiWebhooksGithubRoute,
   IssuesWorkspaceIdNumberRoute: IssuesWorkspaceIdNumberRoute,
   IssuesDemoNumberRoute: IssuesDemoNumberRoute,

@@ -12,6 +12,8 @@ import { openApiSettings } from "@/lib/ai-client";
 import { cn } from "@/lib/utils";
 import { hasNavigatedThisPageLoad } from "@/lib/entrance";
 import { githubConnectedLocally, rememberGithubConnected } from "@/lib/github-connection";
+import { TermsCheckbox } from "@/components/TermsCheckbox";
+import { recordTermsAcceptance, termsAcceptanceRecorded } from "@/lib/terms-version";
 import { ArrowRight, Menu, X } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -83,6 +85,7 @@ const LandingContent = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [providerOpen, setProviderOpen] = useState(false);
   const [githubConnected, setGithubConnected] = useState(false);
+  const [termsAgreed, setTermsAgreed] = useState(false);
   const [githubNotice, setGithubNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -106,12 +109,19 @@ const LandingContent = () => {
       );
     // Drop the result from the address bar so a refresh does not replay it.
     if (githubResult) window.history.replaceState(null, "", window.location.pathname);
+    // Returning connected users: complete the acceptance record server-side
+    // (the checkbox gated the connect click; identity exists only now).
+    const maybeRecordAcceptance = () => {
+      if (!termsAcceptanceRecorded()) void recordTermsAcceptance("landing-return");
+    };
+    if (githubResult === "connected") maybeRecordAcceptance();
     void checkGithubOrgs()
       .then((response) => {
         if (!active) return;
         if (response.ok) {
           rememberGithubConnected();
           setGithubConnected(true);
+          maybeRecordAcceptance();
         } else if (githubConnectedLocally()) {
           setGithubNotice(
             "We couldn't verify GitHub right now. Your saved repositories are still here — retry in a moment.",
@@ -331,8 +341,9 @@ const LandingContent = () => {
                 ) : (
                   <button
                     type="button"
+                    disabled={!termsAgreed}
                     onClick={() => (githubConnected ? undefined : setProviderOpen(true))}
-                    className="premium-button inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-[#04222b]"
+                    className="premium-button inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-[#04222b] disabled:opacity-50"
                   >
                     Begin <ArrowRight className="size-3.5" />
                   </button>
@@ -344,6 +355,16 @@ const LandingContent = () => {
                   Team workspace <ArrowRight className="size-3.5 text-muted-foreground" />
                 </a>
               </motion.div>
+
+              {!githubConnected && (
+                <motion.div variants={cascade} className="mt-4">
+                  <TermsCheckbox
+                    id="landing-terms"
+                    checked={termsAgreed}
+                    onChange={setTermsAgreed}
+                  />
+                </motion.div>
+              )}
 
               {githubNotice && (
                 <motion.p
