@@ -616,38 +616,7 @@ function TeamWorkspacePage() {
           <div className="flex items-center gap-2 py-10 text-sm text-muted-foreground">
             <LoaderCircle className="size-4 animate-spin" /> Reading your workspace…
           </div>
-        ) : !user ? (
-          <section className="max-w-xl border-t border-border/60 pt-8">
-            <h2 className="text-lg font-semibold">Connect your account</h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Join a workspace with your GitHub or Gmail account, then choose which repositories to
-              share. Teammates cannot see anything until you add it.
-            </p>
-            <div className="mt-5">
-              <TermsCheckbox
-                id="team-connect-terms"
-                checked={termsAgreed}
-                onChange={setTermsAgreed}
-              />
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                onClick={connectGitHub}
-                disabled={!termsAgreed}
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-              >
-                <GitBranch className="size-4" /> Connect GitHub
-              </button>
-              <button
-                onClick={connectGoogle}
-                disabled={!termsAgreed}
-                className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold hover:border-primary/40 disabled:opacity-50"
-              >
-                <Mail className="size-4" /> Continue with Gmail
-              </button>
-            </div>
-          </section>
-        ) : (
+        ) : user ? (
           <>
             {inviteWorkspace && (
               <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:p-5">
@@ -1128,7 +1097,7 @@ function TeamWorkspacePage() {
               </div>
             </div>
           </>
-        )}
+        ) : null}
       </div>
     </main>
   );
