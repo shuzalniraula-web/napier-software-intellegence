@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useMemo } from "react";
+﻿import { useState, useEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/utils";
 import type { GraphNode, NodeKind } from "@/lib/graph-data";
 
@@ -97,12 +97,7 @@ function InfoBadge({
       />
       <rect x={-78} y={-14} width={2.5} height={28} fill={color} fillOpacity={0.85} />
       <circle cx={-62} cy={0} r={3} fill={color} fillOpacity={0.5} />
-      <text
-        x={-52}
-        y={3}
-        textAnchor="start"
-        className="fill-foreground text-[10px] font-mono"
-      >
+      <text x={-52} y={3} textAnchor="start" className="fill-foreground text-[10px] font-mono">
         {label}
       </text>
       <g
@@ -136,6 +131,8 @@ export function GraphCanvas({
   const children = nodes;
   const [mounted, setMounted] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const [aspect, setAspect] = useState(1.46);
 
   useEffect(() => {
     setMounted(false);
@@ -143,8 +140,25 @@ export function GraphCanvas({
     return () => clearTimeout(t);
   }, [center.id]);
 
-  const W = 1200;
+  // The viewBox follows the REAL container aspect: a fixed 1200x820 box in a
+  // wide-short frame letterboxes (meet) and shrinks the whole graph into a
+  // squeezed strip — the "graph feels tiny" bug. Height stays 820 units;
+  // width derives from measured aspect, clamped to sane bounds.
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.height > 0) setAspect(rect.width / rect.height);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const H = 820;
+  const W = Math.round(Math.min(1800, Math.max(900, H * aspect)));
   const cx = W / 2;
   const cy = H / 2;
 
@@ -156,7 +170,7 @@ export function GraphCanvas({
       const slots: { x: number; y: number }[] = [];
       for (let row = 0; row < 13; row += 1) {
         for (let col = 0; col < 5; col += 1) {
-          const x = 110 + col * 245;
+          const x = 110 + col * ((W - 220) / 4);
           const y = 40 + row * 62;
           if (Math.abs(x - cx) < 360 && y > cy - 150 && y < cy + 175) continue;
           slots.push({ x, y });
@@ -168,7 +182,7 @@ export function GraphCanvas({
       return children.slice(0, slots.length).map((child, i) => ({ node: child, ...slots[i]! }));
     }
     const n = Math.max(children.length, 1);
-    const radiusX = n > 8 ? 470 : 410;
+    const radiusX = Math.min(n > 8 ? 470 : 410, W * 0.36);
     const radiusY = n > 8 ? 330 : 285;
 
     return children.map((child, i) => {
@@ -183,7 +197,7 @@ export function GraphCanvas({
   const hiddenCount = children.length - points.length;
 
   return (
-    <div className="relative h-full w-full overflow-hidden select-none">
+    <div ref={frameRef} className="relative h-full w-full overflow-hidden select-none">
       <div className="pointer-events-none absolute inset-0 bg-grid" />
       <svg viewBox={`0 0 ${W} ${H}`} className="relative h-full w-full" role="img">
         <defs>
@@ -225,14 +239,7 @@ export function GraphCanvas({
           />
           {/* One hairline halo marks the root of the view. A dashed ring read
               as decoration; a faint solid ring reads as a boundary. */}
-          <circle
-            cx={cx}
-            cy={cy}
-            r={100}
-            fill="none"
-            stroke="var(--border)"
-            strokeWidth={1}
-          />
+          <circle cx={cx} cy={cy} r={100} fill="none" stroke="var(--border)" strokeWidth={1} />
           <text
             x={cx}
             y={cy - 6}
@@ -320,7 +327,8 @@ export function GraphCanvas({
                 >
                   <title>
                     {`Health ${nodeSignals[p.node.id]!.score} ┬╖ ${nodeSignals[p.node.id]!.label ?? ""}${
-                      nodeSignals[p.node.id]!.accuracy === undefined || nodeSignals[p.node.id]!.accuracy === null
+                      nodeSignals[p.node.id]!.accuracy === undefined ||
+                      nodeSignals[p.node.id]!.accuracy === null
                         ? ""
                         : ` ┬╖ ${nodeSignals[p.node.id]!.accuracy}% predicted accurately`
                     }`}

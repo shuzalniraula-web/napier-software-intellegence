@@ -341,9 +341,6 @@ function TeamWorkspaceDashboardPage() {
                 ))}
               </div>
             )}
-            <p className="mt-1.5 text-[9px] leading-relaxed text-muted-foreground">
-              Just a lens on the same evidence. Nothing here changes your permissions.
-            </p>
           </section>
 
           <nav
@@ -551,17 +548,9 @@ function TeamWorkspaceDashboardPage() {
                 {tab === "graph" && (
                   <>
                     {!loading && !error && workspace && repositories.length > 0 && (
-                      <section className="animate-rise mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <p className="text-primary text-[10px] font-mono tracking-normal">
-                              Company shared
-                            </p>
-                            <h2 className="mt-1 text-base font-semibold">
-                              One codebase. One graph. The whole team.
-                            </h2>
-                          </div>
-                          <div className="border-border bg-surface inline-flex rounded-lg border p-1 text-[11px]">
+                      <section className="animate-rise mb-4 flex shrink-0 flex-wrap items-center justify-end gap-3 pb-2">
+                        <div className="flex flex-wrap items-center justify-end gap-3">
+                          <div className="inline-flex gap-1 text-[11px]">
                             <button
                               type="button"
                               aria-pressed={sharedMode}
@@ -581,7 +570,7 @@ function TeamWorkspaceDashboardPage() {
                           </div>
                         </div>
                         {sharedMode && sharedDetail && (
-                          <div className="border-border text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-surface/60 px-3 py-2 text-[11px]">
+                          <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-[11px]">
                             <span className="text-foreground flex items-center gap-2 text-xs font-medium">
                               <MapIcon size={14} strokeWidth={1.75} className="text-primary" />{" "}
                               {sharedDetail.repository}

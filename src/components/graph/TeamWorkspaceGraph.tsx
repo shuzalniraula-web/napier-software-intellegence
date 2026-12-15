@@ -539,12 +539,12 @@ export function TeamWorkspaceGraph({
   }
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card/60">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+    <section className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <span className="text-primary shrink-0">
             {view === "repo" ? <GitBranch className="size-4" /> : <Layers3 className="size-4" />}
-          </div>
+          </span>
           <div className="min-w-0">
             <h2 className="truncate text-sm font-semibold text-foreground">
               {focusedRepo ?? (view === "system" ? "Workspace system" : "Repository graph")}
@@ -556,7 +556,7 @@ export function TeamWorkspaceGraph({
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-1 rounded-lg border border-border bg-background p-1">
+        <div className="flex items-center gap-1">
           <button
             onClick={() => changeView("repo")}
             className={`rounded-md px-3 py-1.5 text-xs ${view === "repo" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
