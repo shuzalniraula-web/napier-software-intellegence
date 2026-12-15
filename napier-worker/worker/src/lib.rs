@@ -301,7 +301,7 @@ mod wasm_fetch {
             }
             _ => with_cors(Response::from_json(&serde_json::json!({
                 "error": "not found",
-                "routes": ["GET /health", "POST /classify"]
+                "routes": ["GET /health", "POST /classify", "POST /depth", "POST /closed", "POST /collisions"]
             }))?)
             .map(|r| r.with_status(404)),
         }

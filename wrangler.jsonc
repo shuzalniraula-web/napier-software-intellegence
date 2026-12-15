@@ -12,7 +12,8 @@
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_7XzrpmR_BfT53-68YjDYEA_g2e0ulbR",
     "GITHUB_CLIENT_ID": "Iv23lijw4x7cs78Ekr5i",
     "GITHUB_APP_SLUG": "nykst-software-intelligence",
+    "NAPIER_RUST_URL": "https://napier-issues.shuzalniraula.workers.dev",
     "GITHUB_REDIRECT_URI": "https://napier-software-intelligence.shuzalniraula.workers.dev/api/integrations/github/callback",
-    "NYKST_ADMIN_GITHUB_ID": "297429012"
-  }
+    "NYKST_ADMIN_GITHUB_ID": "297429012",
+  },
 }

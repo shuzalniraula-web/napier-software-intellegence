@@ -496,14 +496,22 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
           let collisions = findCollisions(prInputs, boundary);
           let preflight = buildPreflight(prInputs, boundary, lessons, collisions);
           let verdictEngine: "rust" | "ts-fallback" = "ts-fallback";
+          const rustUrl = (process.env["NAPIER_RUST_URL"] ?? "").replace(/\/$/, "");
           const sandbox = sandboxConfig();
-          if (sandbox) {
+          // Rust verdicts first from the wasm worker (no Fly needed), then
+          // the Fly native server, then the labelled TS fallback.
+          const verdictEndpoints: Array<{ url: string; key?: string }> = [
+            ...(rustUrl ? [{ url: rustUrl }] : []),
+            ...(sandbox ? [{ url: sandbox.url, key: sandbox.key }] : []),
+          ];
+          for (const endpoint of verdictEndpoints) {
+            if (verdictEngine === "rust") break;
             try {
-              const res = await fetch(`${sandbox.url}/collisions`, {
+              const res = await fetch(`${endpoint.url}/collisions`, {
                 method: "POST",
                 headers: {
                   "content-type": "application/json",
-                  "x-napier-sandbox-key": sandbox.key,
+                  ...(endpoint.key ? { "x-napier-sandbox-key": endpoint.key } : {}),
                 },
                 body: JSON.stringify({
                   prs: prInputs,
@@ -597,7 +605,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
                 }
               }
             } catch {
-              // Fall through to the labelled TS fallback below.
+              // Try the next Rust endpoint, then the labelled TS fallback.
             }
           }
           const handoffs = deriveHandoffs({

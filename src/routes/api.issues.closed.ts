@@ -44,16 +44,20 @@ export const Route = createFileRoute("/api/issues/closed")({
           const sandboxKey = process.env["NAPIER_SANDBOX_KEY"] ?? "";
 
           if (sandboxUrl && sandboxKey) {
-            const upstream = await fetch(`${sandboxUrl}/go/closed`, {
-              method: "POST",
-              headers: { ...headers, "x-napier-sandbox-key": sandboxKey },
-              body,
-              signal: AbortSignal.timeout(30_000),
-            });
-            return json(await readUpstream(upstream), {
-              status: upstream.status,
-              headers: { "x-closed-backend": "go-rust", "cache-control": "no-store" },
-            });
+            try {
+              const upstream = await fetch(`${sandboxUrl}/go/closed`, {
+                method: "POST",
+                headers: { ...headers, "x-napier-sandbox-key": sandboxKey },
+                body,
+                signal: AbortSignal.timeout(30_000),
+              });
+              return json(await readUpstream(upstream), {
+                status: upstream.status,
+                headers: { "x-closed-backend": "go-rust", "cache-control": "no-store" },
+              });
+            } catch {
+              // Fly unreachable: fall through to the labelled wasm path.
+            }
           }
 
           const upstream = await fetch(`${ISSUES_WORKER_URL}/closed`, {

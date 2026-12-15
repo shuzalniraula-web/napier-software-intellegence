@@ -48,20 +48,25 @@ export const Route = createFileRoute("/api/issues/depth")({
           const headers: Record<string, string> = { "content-type": "application/json" };
 
           if (sandboxUrl && sandboxKey) {
-            const upstream = await fetch(`${sandboxUrl}/go/depth`, {
-              method: "POST",
-              headers: {
-                ...headers,
-                "x-napier-sandbox-key": sandboxKey,
-              },
-              body,
-              signal: AbortSignal.timeout(30_000),
-            });
-            const payload: unknown = await readUpstream(upstream);
-            return json(payload, {
-              status: upstream.status,
-              headers: { "x-depth-backend": "go-rust", "cache-control": "no-store" },
-            });
+            try {
+              const upstream = await fetch(`${sandboxUrl}/go/depth`, {
+                method: "POST",
+                headers: {
+                  ...headers,
+                  "x-napier-sandbox-key": sandboxKey,
+                },
+                body,
+                signal: AbortSignal.timeout(30_000),
+              });
+              const payload: unknown = await readUpstream(upstream);
+              return json(payload, {
+                status: upstream.status,
+                headers: { "x-depth-backend": "go-rust", "cache-control": "no-store" },
+              });
+            } catch {
+              // Fly unreachable (app down/deleted): fall through to the
+              // labelled wasm path below instead of failing the request.
+            }
           }
 
           // Honest fallback: the Cloudflare Rust worker computes the same
