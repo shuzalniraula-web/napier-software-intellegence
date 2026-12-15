@@ -27,7 +27,6 @@ import { mapRepositoryInBrowser } from "@/lib/browser-ingest";
 import { TermsCheckbox } from "@/components/TermsCheckbox";
 import { recordTermsAcceptance, termsAcceptanceRecorded } from "@/lib/terms-version";
 import { motion } from "motion/react";
-import { HeroConstellation } from "@/components/HeroConstellation";
 import { track } from "@/lib/analytics";
 
 type Workspace = {
@@ -512,7 +511,7 @@ function TeamWorkspacePage() {
             </p>
           </section>
         ) : (
-          <section className="animate-rise relative px-1 pt-10 pb-14">
+          <section className="animate-rise relative px-1 pt-10 pb-10">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -top-16 right-[6%] size-80 rounded-full bg-cyan-400/10 blur-3xl"
@@ -618,16 +617,6 @@ function TeamWorkspacePage() {
                   </>
                 )}
               </div>
-              {!user && (
-                <motion.div
-                  initial={{ opacity: 0, y: 26 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.8, delay: 0.95, ease: [0.16, 1, 0.3, 1] }}
-                  className="relative z-10 mt-16 w-full max-w-[680px] lg:mt-20"
-                >
-                  <HeroConstellation />
-                </motion.div>
-              )}
             </div>
           </section>
         )}
