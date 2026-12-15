@@ -40,6 +40,8 @@ import {
 import { TEAM_ROLE_LABELS, teamCapabilities, type TeamRole } from "@/lib/team-roles";
 import { track, trackOnce } from "@/lib/analytics";
 import { SPRING_SHEET, SPRING_TACTILE } from "@/lib/motion";
+import { fetchOrgPayload } from "@/lib/org-cache";
+import { fetchConsequenceCached } from "@/lib/consequence-cache";
 import type { Phase2Snapshot } from "@/lib/phase2";
 
 type Workspace = {
@@ -157,50 +159,27 @@ function TeamWorkspaceDashboardPage() {
     setLoading(true);
     setError("");
     try {
-      const [memberships, detail, repositoryResult, signalResult, phase2Result, appStatusResult] =
-        await Promise.all([
-          fetch("/api/team/workspaces").then((response) =>
-            readResponse<{ workspaces: Workspace[] } & { user: { id: string; login: string } }>(
-              response,
-            ),
+      // Essential first: the shell paints as soon as identity, workspace and
+      // repositories land. Signals/phase2/app-status stream in right after
+      // (each fail-soft) instead of holding the whole page hostage.
+      const [memberships, detail, repositoryResult] = await Promise.all([
+        fetch("/api/team/workspaces").then((response) =>
+          readResponse<{ workspaces: Workspace[] } & { user: { id: string; login: string } }>(
+            response,
           ),
-          fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}`).then((response) =>
-            readResponse<{ workspace: Workspace; members: Member[] }>(response),
-          ),
-          fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/repositories`).then(
-            (response) => readResponse<{ repositories: SharedRepository[] }>(response),
-          ),
-          fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/signals`)
-            .then((response) => (response.ok ? (response.json() as Promise<SignalFeed>) : null))
-            .catch(() => null),
-          fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/phase2`)
-            .then((response) => (response.ok ? (response.json() as Promise<Phase2Snapshot>) : null))
-            .catch(() => null),
-          fetch(`/api/github/app/status?workspaceId=${encodeURIComponent(workspaceId)}`)
-            .then((response) =>
-              response.ok ? (response.json() as Promise<AppInstallStatus>) : null,
-            )
-            .catch(() => null),
-        ]);
+        ),
+        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}`).then((response) =>
+          readResponse<{ workspace: Workspace; members: Member[] }>(response),
+        ),
+        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/repositories`).then(
+          (response) => readResponse<{ repositories: SharedRepository[] }>(response),
+        ),
+      ]);
       const listed = memberships.workspaces.find((item) => item.id === workspaceId);
       if (!listed) throw new Error("This workspace is not available to your GitHub account.");
       setWorkspace(detail.workspace);
       setMembers(detail.members);
       setRepositories(repositoryResult.repositories);
-      setAppInstall(
-        appStatusResult?.configured
-          ? {
-              configured: true,
-              accountLogin: appStatusResult.installations?.[0]?.accountLogin ?? null,
-              repositoryCount: (appStatusResult.installations ?? []).reduce(
-                (total, item) => total + (item.repositories?.length ?? 0),
-                0,
-              ),
-            }
-          : { configured: false, accountLogin: null, repositoryCount: 0 },
-      );
-      setSignalFeed(signalResult);
-      setPhase2(phase2Result);
       trackOnce(`workspace-${workspaceId}`, "workspace_opened", {
         workspaceId,
         repoCount: repositoryResult.repositories.length,
@@ -213,6 +192,37 @@ function TeamWorkspaceDashboardPage() {
         /* browser storage may be disabled */
       }
       if (!stored) setPerspectiveId(perspectiveForRole(detail.workspace.role));
+      // Warm the heavy per-tab caches now, while the user reads the shell:
+      // the first click on Company/Issues/Activity/Scorecard becomes a hit.
+      void fetchOrgPayload(workspaceId).catch(() => undefined);
+      void fetchConsequenceCached(workspaceId).catch(() => undefined);
+      // Deferred feeds (fail-soft to null, exactly as before).
+      void Promise.all([
+        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/signals`)
+          .then((response) => (response.ok ? (response.json() as Promise<SignalFeed>) : null))
+          .catch(() => null),
+        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/phase2`)
+          .then((response) => (response.ok ? (response.json() as Promise<Phase2Snapshot>) : null))
+          .catch(() => null),
+        fetch(`/api/github/app/status?workspaceId=${encodeURIComponent(workspaceId)}`)
+          .then((response) => (response.ok ? (response.json() as Promise<AppInstallStatus>) : null))
+          .catch(() => null),
+      ]).then(([signalResult, phase2Result, appStatusResult]) => {
+        setSignalFeed(signalResult);
+        setPhase2(phase2Result);
+        setAppInstall(
+          appStatusResult?.configured
+            ? {
+                configured: true,
+                accountLogin: appStatusResult.installations?.[0]?.accountLogin ?? null,
+                repositoryCount: (appStatusResult.installations ?? []).reduce(
+                  (total, item) => total + (item.repositories?.length ?? 0),
+                  0,
+                ),
+              }
+            : { configured: false, accountLogin: null, repositoryCount: 0 },
+        );
+      });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load this company workspace.");
     } finally {

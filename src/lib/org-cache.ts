@@ -38,3 +38,16 @@ export function clearOrgCache(workspaceId?: string): void {
   if (workspaceId) cache.delete(workspaceId);
   else cache.clear();
 }
+
+/**
+ * Warms the org cache right after the workspace shell loads, so the first
+ * tab click (Company/Issues/Activity) is a cache hit instead of a fresh
+ * heavy fetch. Fail-soft: returns null on any failure.
+ */
+export function fetchOrgPayload(workspaceId: string): Promise<unknown> {
+  return fetchOrgCached(workspaceId, async () => {
+    const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`);
+    if (!response.ok) return null;
+    return (await response.json().catch(() => null)) as unknown;
+  });
+}

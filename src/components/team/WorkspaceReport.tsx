@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Building2, Gauge, LineChart, ShieldCheck, Target, HelpCircle, Link2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
+import { fetchConsequenceCached } from "@/lib/consequence-cache";
 import { lessonDisplay } from "@/lib/consequence-explain";
 import type { ConsequenceLesson } from "@/lib/neural-consequence";
 
@@ -172,13 +172,7 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    fetch(`/api/team/workspaces/${workspaceId}/consequence`)
-      .then(async (response) => {
-        const raw = await readJsonSafe(response);
-        if (!response.ok) throw new Error(apiErrorMessage(raw, response.status));
-        if (raw === null) throw new Error(apiErrorMessage(raw, response.status));
-        return raw;
-      })
+    fetchConsequenceCached(workspaceId)
       .then((data) => {
         if (!alive) return;
         setReport(data as Report);

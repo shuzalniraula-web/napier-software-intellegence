@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { SPRING_TACTILE } from "@/lib/motion";
 import { deriveProjectStatus } from "@/lib/project-status";
 import { fetchOrgCached } from "@/lib/org-cache";
+import { fetchConsequenceCached } from "@/lib/consequence-cache";
 
 /**
  * The Company tab — the first thing a team sees when they open a workspace.
@@ -162,15 +163,13 @@ export function WorkspaceCompany({
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/consequence`)
-      .then((response) =>
-        readJson<{
+    fetchConsequenceCached(workspaceId)
+      .then((raw) => {
+        if (!active) return;
+        const data = raw as {
           scorecard?: { verifiedOutcomes?: number };
           summary?: { lessons?: number };
-        }>(response),
-      )
-      .then((data) => {
-        if (!active || !data) return;
+        };
         setMemory({
           verifiedOutcomes: data.scorecard?.verifiedOutcomes ?? 0,
           lessons: data.summary?.lessons ?? 0,

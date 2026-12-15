@@ -4,6 +4,7 @@ import type { ConsequenceLesson } from "@/lib/neural-consequence";
 import { ConsequencePanel } from "@/components/graph/ConsequencePanel";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 import { fetchOrgCached } from "@/lib/org-cache";
+import { clearConsequenceCache, fetchConsequenceCached } from "@/lib/consequence-cache";
 import { explainLesson, lessonDisplay } from "@/lib/consequence-explain";
 import { contractPathInScope } from "@/lib/contracts";
 import type { BoundaryContract } from "@/lib/org-boundary";
@@ -71,12 +72,7 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
     setLoadError(null);
     (async () => {
       try {
-        const response = await fetch(
-          `/api/team/workspaces/${encodeURIComponent(workspaceId)}/consequence`,
-        );
-        const raw = await readJsonSafe(response);
-        if (!response.ok) throw new Error(apiErrorMessage(raw, response.status));
-        if (raw === null) throw new Error(apiErrorMessage(raw, response.status));
+        const raw = await fetchConsequenceCached(workspaceId);
         const data = raw as {
           lessons: ConsequenceLesson[];
           summary: Summary;
@@ -144,7 +140,10 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
         </p>
         <button
           type="button"
-          onClick={() => setRetryNonce((n) => n + 1)}
+          onClick={() => {
+            clearConsequenceCache(workspaceId);
+            setRetryNonce((n) => n + 1);
+          }}
           className="border-border hover:border-primary/40 rounded-lg border px-3 py-2 text-xs font-medium"
         >
           Try again

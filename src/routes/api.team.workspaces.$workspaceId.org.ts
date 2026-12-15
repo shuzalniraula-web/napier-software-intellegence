@@ -121,55 +121,63 @@ async function openPrsWithFiles(
   repositories: string[],
   notes: string[],
 ): Promise<BundlePrInput[]> {
-  const out: BundlePrInput[] = [];
+  // Repositories and their PR-file fetches run concurrently (the file
+  // budget counter increments synchronously per launch, so the cap holds).
   let fileFetches = 0;
-  for (const repositoryFullName of repositories.slice(0, MAX_PR_REPOS)) {
-    const [owner, repo] = repositoryFullName.split("/");
-    if (!owner || !repo) continue;
-    let pulls: Array<Record<string, unknown>>;
-    try {
-      const rows = await githubFetch<Array<Record<string, unknown>>>(
-        token,
-        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls?state=open&per_page=30`,
-      );
-      pulls = Array.isArray(rows) ? rows : [];
-    } catch {
-      notes.push(`Open PRs could not be read for ${repositoryFullName}.`);
-      continue;
-    }
-    for (const pull of pulls) {
-      const number = String(pull["number"] ?? "");
-      if (!number) continue;
-      let touchedPaths: string[] = [];
-      if (fileFetches < MAX_PR_FILE_FETCHES) {
-        fileFetches += 1;
-        touchedPaths = await githubFetch<Array<Record<string, unknown>>>(
+  const perRepo = await Promise.all(
+    repositories.slice(0, MAX_PR_REPOS).map(async (repositoryFullName) => {
+      const [owner, repo] = repositoryFullName.split("/");
+      if (!owner || !repo) return [] as BundlePrInput[];
+      let pulls: Array<Record<string, unknown>>;
+      try {
+        const rows = await githubFetch<Array<Record<string, unknown>>>(
           token,
-          `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${encodeURIComponent(number)}/files?per_page=100`,
-        )
-          .then((rows) =>
-            (Array.isArray(rows) ? rows : [])
-              .map((r) =>
-                String(r["filename"] ?? "")
-                  .replace(/\\/g, "/")
-                  .replace(/^\.\//, ""),
-              )
-              .filter(Boolean),
-          )
-          .catch(() => [] as string[]);
+          `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls?state=open&per_page=30`,
+        );
+        pulls = Array.isArray(rows) ? rows : [];
+      } catch {
+        notes.push(`Open PRs could not be read for ${repositoryFullName}.`);
+        return [] as BundlePrInput[];
       }
-      out.push({
-        repositoryFullName,
-        number,
-        title: String(pull["title"] ?? "Untitled pull request").slice(0, 200),
-        url: String(pull["html_url"] ?? ""),
-        authorLogin: String((pull["user"] as Record<string, unknown> | undefined)?.["login"] ?? ""),
-        updatedAt: String(pull["updated_at"] ?? ""),
-        touchedPaths,
-      });
-    }
-  }
-  return out;
+      const mapped = await Promise.all(
+        pulls.map(async (pull): Promise<BundlePrInput | null> => {
+          const number = String(pull["number"] ?? "");
+          if (!number) return null;
+          let touchedPaths: string[] = [];
+          if (fileFetches < MAX_PR_FILE_FETCHES) {
+            fileFetches += 1;
+            touchedPaths = await githubFetch<Array<Record<string, unknown>>>(
+              token,
+              `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${encodeURIComponent(number)}/files?per_page=100`,
+            )
+              .then((rows) =>
+                (Array.isArray(rows) ? rows : [])
+                  .map((r) =>
+                    String(r["filename"] ?? "")
+                      .replace(/\\/g, "/")
+                      .replace(/^\.\//, ""),
+                  )
+                  .filter(Boolean),
+              )
+              .catch(() => [] as string[]);
+          }
+          return {
+            repositoryFullName,
+            number,
+            title: String(pull["title"] ?? "Untitled pull request").slice(0, 200),
+            url: String(pull["html_url"] ?? ""),
+            authorLogin: String(
+              (pull["user"] as Record<string, unknown> | undefined)?.["login"] ?? "",
+            ),
+            updatedAt: String(pull["updated_at"] ?? ""),
+            touchedPaths,
+          };
+        }),
+      );
+      return mapped.filter((r): r is BundlePrInput => r !== null);
+    }),
+  );
+  return perRepo.flat();
 }
 
 /**
@@ -245,27 +253,36 @@ async function computeThreads(
       title: string;
       url: string;
     }> = [];
-    for (const repositoryFullName of repositories.slice(0, MAX_PR_REPOS)) {
-      const [owner, repo] = repositoryFullName.split("/");
-      if (!owner || !repo) continue;
-      try {
-        const rows = await githubListIssues(token, owner, repo, 1);
-        for (const row of rows) {
-          if (String(row["state"] ?? "") !== "open") continue;
-          if (row["pull_request"] !== undefined) continue; // issues only; PRs are bundles
-          openIssues.push({
-            repositoryFullName,
-            number: String(row["number"] ?? ""),
-            title: String(row["title"] ?? "Untitled issue").slice(0, 200),
-            url: String(row["html_url"] ?? ""),
-          });
+    const perRepoIssues = await Promise.all(
+      repositories.slice(0, MAX_PR_REPOS).map(async (repositoryFullName) => {
+        const [owner, repo] = repositoryFullName.split("/");
+        if (!owner || !repo) return [];
+        try {
+          const rows = await githubListIssues(token, owner, repo, 1);
+          return rows
+            .filter(
+              (row) => String(row["state"] ?? "") === "open" && row["pull_request"] === undefined,
+            )
+            .map((row) => ({
+              repositoryFullName,
+              number: String(row["number"] ?? ""),
+              title: String(row["title"] ?? "Untitled issue").slice(0, 200),
+              url: String(row["html_url"] ?? ""),
+            }));
+        } catch {
+          notes.push(`Open issues could not be read for ${repositoryFullName}.`);
+          return [];
         }
-      } catch {
-        notes.push(`Open issues could not be read for ${repositoryFullName}.`);
-      }
-    }
-    for (const issue of openIssues.slice(0, MAX_THREAD_ISSUES)) {
-      const originRefs = await originRefsForIssue(token, issue.repositoryFullName, issue.number);
+      }),
+    );
+    openIssues.push(...perRepoIssues.flat());
+    const traced = await Promise.all(
+      openIssues.slice(0, MAX_THREAD_ISSUES).map(async (issue) => ({
+        issue,
+        originRefs: await originRefsForIssue(token, issue.repositoryFullName, issue.number),
+      })),
+    );
+    for (const { issue, originRefs } of traced) {
       if (!originRefs.length) continue;
       symptoms.push({
         kind: "issue",
@@ -367,19 +384,54 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
           const notes: string[] = [];
           const liveAnalyzed: string[] = [];
           const liveFailures: string[] = [];
-          const snapshots: RepositorySnapshot[] = [];
-          for (const repo of repositories.slice(0, MAX_SNAPSHOT_REPOS)) {
-            const snapshot = await loadSnapshot(
-              repo.repository_full_name,
+          // Independent heavy reads start NOW and overlap — the response
+          // waits for the slowest branch, not the sum of all of them.
+          const signalsPromise = loadWorkspaceSignals(params.workspaceId, null, 200)
+            .then((r) => r.signals)
+            .catch(() => {
+              notes.push("Activity signals could not be read for derived intelligence.");
+              return [] as Awaited<ReturnType<typeof loadWorkspaceSignals>>["signals"];
+            });
+          const lessonsPromise = consequenceOverview(params.workspaceId)
+            .then((r) => r.lessons)
+            .catch(() => {
+              notes.push("Consequence memory could not be read for lesson hits.");
+              return [] as Awaited<ReturnType<typeof consequenceOverview>>["lessons"];
+            });
+          const threadsPromise = signalsPromise.then((sigs) =>
+            computeThreads(
               tokenForGithub,
-              liveAnalyzed,
-              liveFailures,
-            );
+              params.workspaceId,
+              repositories.map((r) => r.repository_full_name),
+              (repo) => org.repoToUnitId[repo] ?? "org",
+              notes,
+              sigs,
+            ),
+          );
+          const prsPromise: Promise<BundlePrInput[]> = tokenForGithub
+            ? openPrsWithFiles(
+                tokenForGithub,
+                repositories.map((r) => r.repository_full_name),
+                notes,
+              )
+            : Promise.resolve([]);
+
+          const snapshots: RepositorySnapshot[] = [];
+          const loadedSnapshots = await Promise.all(
+            repositories
+              .slice(0, MAX_SNAPSHOT_REPOS)
+              .map((repo) =>
+                loadSnapshot(
+                  repo.repository_full_name,
+                  tokenForGithub,
+                  liveAnalyzed,
+                  liveFailures,
+                ).then((snapshot) => ({ name: repo.repository_full_name, snapshot })),
+              ),
+          );
+          for (const { name, snapshot } of loadedSnapshots) {
             if (snapshot) snapshots.push(snapshot);
-            else
-              notes.push(
-                `No stored analysis for ${repo.repository_full_name} — its contracts are unknown.`,
-              );
+            else notes.push(`No stored analysis for ${name} — its contracts are unknown.`);
           }
           if (liveAnalyzed.length)
             notes.push(
@@ -393,25 +445,14 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
 
           const boundary = classifyBoundaries(snapshots, (repo) => org.repoToUnitId[repo] ?? "org");
 
-          const prs = tokenForGithub
-            ? await openPrsWithFiles(
-                tokenForGithub,
-                repositories.map((r) => r.repository_full_name),
-                notes,
-              )
-            : [];
+          const prs = await prsPromise;
           if (!tokenForGithub && repositories.length)
             notes.push("Connect GitHub to see merge bundles from open pull requests.");
 
           const bundles = groupMergeBundles(prs, boundary);
 
-          // Signals load once, shared by threads + deep activity.
-          let sharedSignals: Awaited<ReturnType<typeof loadWorkspaceSignals>>["signals"] = [];
-          try {
-            sharedSignals = (await loadWorkspaceSignals(params.workspaceId, null, 200)).signals;
-          } catch {
-            notes.push("Activity signals could not be read for derived intelligence.");
-          }
+          // Signals loaded once (started above), shared by threads + deep activity.
+          const sharedSignals = await signalsPromise;
           const activitySignals = sharedSignals.map((s) => ({
             source: s.source,
             repositoryFullName: s.repository_full_name,
@@ -422,22 +463,10 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
             occurredAt: s.occurred_at,
           }));
 
-          const threads = await computeThreads(
-            tokenForGithub,
-            params.workspaceId,
-            repositories.map((r) => r.repository_full_name),
-            (repo) => org.repoToUnitId[repo] ?? "org",
-            notes,
-            sharedSignals,
-          );
+          const threads = await threadsPromise;
 
           // Deep activity: contract risks, recurrences, memory hits.
-          let lessons: Awaited<ReturnType<typeof consequenceOverview>>["lessons"] = [];
-          try {
-            lessons = (await consequenceOverview(params.workspaceId)).lessons;
-          } catch {
-            notes.push("Consequence memory could not be read for lesson hits.");
-          }
+          const lessons = await lessonsPromise;
           const deepActivity = {
             contractRisks: deriveContractRisks(activitySignals, boundary),
             recurrences: deriveRecurrences(activitySignals),
@@ -482,7 +511,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
                     lift: l.lift,
                   })),
                 }),
-                signal: AbortSignal.timeout(20_000),
+                signal: AbortSignal.timeout(4_000),
               });
               if (res.ok) {
                 const data = (await res.json().catch(() => null)) as {

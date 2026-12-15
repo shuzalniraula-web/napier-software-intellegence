@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, ExternalLink, LoaderCircle } from "lucide-react"
 import { issuePriority } from "@/lib/issue-priority";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 import { clearOrgCache, fetchOrgCached } from "@/lib/org-cache";
+import { clearIssuesCache, fetchIssuesPage0Cached } from "@/lib/issues-cache";
 import { signalContractImpact, type BoundaryContract } from "@/lib/org-boundary";
 
 type WorkspaceIssue = {
@@ -365,17 +366,24 @@ export function WorkspaceIssues({
     setError("");
     try {
       const pageOffset = reset ? 0 : offset;
-      const data = await readResponse<{
-        issues: WorkspaceIssue[];
-        nextOffset: number;
-        hasMore: boolean;
-        source?: string;
-        hint?: string;
-      }>(
-        await fetch(
-          `/api/team/workspaces/${encodeURIComponent(workspaceId)}/issues?offset=${pageOffset}`,
-        ),
-      );
+      const fetchPage = async () =>
+        readResponse<{
+          issues: WorkspaceIssue[];
+          nextOffset: number;
+          hasMore: boolean;
+          source?: string;
+          hint?: string;
+        }>(
+          await fetch(
+            `/api/team/workspaces/${encodeURIComponent(workspaceId)}/issues?offset=${pageOffset}`,
+          ),
+        );
+      // First page is cached for a minute (tab switches are instant);
+      // "load more" and Refresh always fetch live.
+      const data =
+        reset && pageOffset === 0
+          ? await fetchIssuesPage0Cached(workspaceId, fetchPage)
+          : await fetchPage();
       setIssues((current) => (reset ? data.issues : [...current, ...data.issues]));
       setOffset(data.nextOffset);
       setHasMore(data.hasMore);
@@ -943,6 +951,7 @@ export function WorkspaceIssues({
         <button
           onClick={() => {
             clearOrgCache(workspaceId);
+            clearIssuesCache(workspaceId);
             setOrgNonce((n) => n + 1);
             void load(true);
           }}
