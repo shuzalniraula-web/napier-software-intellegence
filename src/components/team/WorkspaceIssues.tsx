@@ -1,13 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
-import { motion } from "motion/react";
-import { SPRING_TACTILE } from "@/lib/motion";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, ExternalLink, LoaderCircle } from "lucide-react";
-import { issuePriority } from "@/lib/issue-priority";
+import { ArrowLeft, ArrowRight, ArrowUpRight, LoaderCircle, Search } from "lucide-react";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 import { clearOrgCache, fetchOrgCached } from "@/lib/org-cache";
 import { clearIssuesCache, fetchIssuesPage0Cached } from "@/lib/issues-cache";
 import { signalContractImpact, type BoundaryContract } from "@/lib/org-boundary";
+import { githubCodeUrl } from "@/lib/consequence-explain";
+
+/**
+ * Workspace issues, Company-Lens style: a big title, one plain sentence,
+ * then simple numbered cards. Pick a card and everything you need about
+ * that issue — its code, its dependents, its blast radius — fits on the
+ * next one page.
+ */
 
 type WorkspaceIssue = {
   repository_full_name: string;
@@ -141,21 +146,6 @@ function labelNames(value: unknown) {
     .filter(Boolean);
 }
 
-function safeGithubUrl(issue: WorkspaceIssue) {
-  try {
-    const url = new URL(issue.url);
-    const [owner, repo] = issue.repository_full_name.split("/");
-    const prefix = `/${owner}/${repo}/${issue.is_pull_request ? "pull" : "issues"}/${issue.issue_number}`;
-    return url.protocol === "https:" &&
-      url.hostname === "github.com" &&
-      url.pathname.startsWith(prefix)
-      ? url.href
-      : "";
-  } catch {
-    return "";
-  }
-}
-
 function shortDate(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value.slice(0, 10) : date.toLocaleDateString();
@@ -168,22 +158,37 @@ const LEVEL_TONE: Record<string, string> = {
   Low: "border-emerald-500/40 bg-emerald-500/10 text-emerald-400",
 };
 
-/** One dependency/impact block: who breaks, what it depends on, what it reaches. */
-function DepRow({ edge, repo }: { edge: DependencyEdge; repo: string }) {
-  const [owner, name] = repo.split("/");
-  const href = `https://github.com/${owner}/${name}/blob/HEAD/${edge.path}`;
+/** Small grey card label, Company-Lens style. */
+function Label({ children }: { children: ReactNode }) {
+  return <p className="text-muted-foreground text-xs">{children}</p>;
+}
+
+/** One big-number card: small label, huge number, one plain sub-line. */
+function BigCard({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <li className="flex items-center justify-between gap-2 py-1">
+    <section className="border-border bg-card rounded-2xl border p-5">
+      <Label>{label}</Label>
+      <p className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{value}</p>
+      <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">{sub}</p>
+    </section>
+  );
+}
+
+/** One dependency/impact row: who breaks, what it depends on — linking to the exact code. */
+function DepRow({ edge, repo }: { edge: DependencyEdge; repo: string }) {
+  const href = githubCodeUrl(repo, edge.path) ?? "#";
+  return (
+    <li className="flex items-center justify-between gap-2 py-1.5">
       <a
         href={href}
         target="_blank"
         rel="noreferrer"
-        className="truncate font-mono text-[11px] hover:text-primary"
+        className="hover:text-primary min-w-0 truncate font-mono text-[11px]"
       >
         {edge.path}
         {edge.line ? <span className="text-muted-foreground">:{edge.line}</span> : null}
       </a>
-      <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[9px] text-muted-foreground">
+      <span className="text-muted-foreground border-border shrink-0 rounded-full border px-2 py-0.5 text-[9px]">
         {edge.role}
       </span>
     </li>
@@ -202,6 +207,9 @@ function timeAgo(value: string): string {
   return `${Math.round(hours / 24)}d ago`;
 }
 
+const CARD_CLASS =
+  "border-border bg-card hover:border-primary/40 block w-full rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg";
+
 export function WorkspaceIssues({
   workspaceId,
   onOpenCowork,
@@ -218,8 +226,6 @@ export function WorkspaceIssues({
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  // No open/closed toggle by design: these places always show open work.
-  // One click (the tab) must be enough to get value — never two.
   const [podFilter, setPodFilter] = useState("all");
 
   // The open issue's full picture: code, dependencies, impact, PRs, commits.
@@ -230,36 +236,9 @@ export function WorkspaceIssues({
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
   const [fixPlans, setFixPlans] = useState<FixPlan[]>([]);
-  const [bundles, setBundles] = useState<
-    Array<{
-      id: string;
-      contracts: Array<{ id: string; name: string; owner: string }>;
-      prs: Array<{ repository: string; number: string; title: string; url: string }>;
-      verdict: string;
-    }>
-  >([]);
-  const [threads, setThreads] = useState<
-    Array<{
-      id: string;
-      originRef: string;
-      ownerUnitId: string;
-      unitIds: string[];
-      state: "open" | "contained";
-      symptoms: Array<{
-        kind: "issue" | "signal";
-        repository: string;
-        unitId: string;
-        title: string;
-        url: string;
-        number: string;
-        state: string;
-      }>;
-    }>
-  >([]);
   const [unitNames, setUnitNames] = useState<Record<string, string>>({});
   const [podOptions, setPodOptions] = useState<Array<{ id: string; name: string }>>([]);
   const [repoToUnitId, setRepoToUnitId] = useState<Record<string, string>>({});
-  const [unitParents, setUnitParents] = useState<Record<string, string | null>>({});
   const [boundaryContracts, setBoundaryContracts] = useState<BoundaryContract[]>([]);
   const [orgNotes, setOrgNotes] = useState<string[]>([]);
   const [orgNonce, setOrgNonce] = useState(0);
@@ -405,6 +384,7 @@ export function WorkspaceIssues({
     setDetail(null);
     void load(true);
     setPodFilter("all");
+    setSearch("");
     fetchOrgCached(workspaceId, async () => {
       const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`);
       return response.ok ? ((await readJsonSafe(response)) as never) : null;
@@ -412,8 +392,6 @@ export function WorkspaceIssues({
       .then(
         (
           data: {
-            bundles?: typeof bundles;
-            threads?: typeof threads;
             units?: Array<{ id: string; kind: string; name: string; parentId: string | null }>;
             repoToUnitId?: Record<string, string>;
             boundaryContracts?: BoundaryContract[];
@@ -424,8 +402,6 @@ export function WorkspaceIssues({
             preflight?: typeof preflight;
           } | null,
         ) => {
-          setBundles(data?.bundles ?? []);
-          setThreads(data?.threads ?? []);
           setBoundaryContracts(data?.boundaryContracts ?? []);
           setOrgNotes(data?.notes ?? []);
           if (data?.radar) setRadar(data.radar);
@@ -435,19 +411,15 @@ export function WorkspaceIssues({
           setRepoToUnitId(data?.repoToUnitId ?? {});
           setUnitNames(Object.fromEntries((data?.units ?? []).map((u) => [u.id, u.name])));
           setPodOptions((data?.units ?? []).filter((u) => u.kind === "pod" || u.kind === "domain"));
-          setUnitParents(Object.fromEntries((data?.units ?? []).map((u) => [u.id, u.parentId])));
         },
       )
       .catch(() => {
-        setBundles([]);
-        setThreads([]);
+        setBoundaryContracts([]);
       });
     // Reload when the workspace changes or the user hits Refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId, orgNonce]);
 
-  // Pod filter: the org unit that owns the issue's repository (derived in
-  // /org). "all" shows every pod's contained work; a pod shows only its own.
   async function openIssue(issue: WorkspaceIssue) {
     setSelected({
       repo: issue.repository_full_name,
@@ -488,289 +460,190 @@ export function WorkspaceIssues({
     setFixPlans(readFixPlans());
   }
 
-  // ---------- detail view ----------
+  /** The issues this person came to see: live rows, search + pod filter applied. */
+  const visibleIssues = issues.filter((issue) => {
+    if (podFilter !== "all" && (repoToUnitId[issue.repository_full_name] ?? "") !== podFilter)
+      return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      issue.title.toLowerCase().includes(q) ||
+      issue.repository_full_name.toLowerCase().includes(q) ||
+      issue.author_login.toLowerCase().includes(q) ||
+      issue.issue_number.includes(q) ||
+      labelNames(issue.labels).some((label) => label.toLowerCase().includes(q))
+    );
+  });
+
+  const findIssue = (repository: string, number: string) =>
+    issues.find((x) => x.repository_full_name === repository && x.issue_number === number);
+
+  // ---------- detail view: everything about this issue, on one page ----------
   if (selected)
     return (
-      <section className="">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
-          <button
-            type="button"
-            onClick={() => {
-              setSelected(null);
-              setDetail(null);
-            }}
-            className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs hover:bg-background"
-          >
-            <ArrowLeft className="size-3.5" /> All issues
-          </button>
-          {detail && (
-            <span
-              className={`rounded-full border px-3 py-1 text-[10px] font-semibold ${
-                LEVEL_TONE[detail.impact.level] ?? "border-border text-muted-foreground"
-              }`}
-            >
-              {detail.impact.level} impact · {detail.impact.runtimeDependents} runtime dependent(s)
-            </span>
-          )}
-        </header>
+      <div className="animate-rise mx-auto max-w-3xl space-y-4 py-2">
+        <button
+          type="button"
+          onClick={() => {
+            setSelected(null);
+            setDetail(null);
+          }}
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-xs transition-colors"
+        >
+          <ArrowLeft className="size-3.5" /> All issues
+        </button>
 
         {detailLoading ? (
-          <div className="flex items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
-            <LoaderCircle className="size-4 animate-spin" /> Reading the issue, its commits and the
-            import graph…
+          <div className="text-muted-foreground flex items-center gap-2 py-16 text-xs">
+            <LoaderCircle className="size-4 animate-spin" />
+            Reading the issue, its commits and the import graph…
           </div>
         ) : detailError ? (
-          <p role="alert" className="px-5 py-8 text-sm text-destructive">
+          <p role="alert" className="text-sm text-rose-300">
             {detailError}
           </p>
         ) : detail ? (
-          <div className="space-y-6 p-4 sm:p-5">
-            {/* The issue itself */}
-            <div className="space-y-2">
-              <p className="text-muted-foreground text-[11px]">
-                {detail.issue.repositoryFullName} · {detail.issue.isPullRequest ? "Merge" : "Issue"}{" "}
-                #{detail.issue.number} · opened by @{detail.issue.author} · {detail.issue.comments}{" "}
-                comment(s)
-              </p>
-              <h2 className="flex items-center gap-2 text-lg font-semibold leading-snug">
-                {detail.issue.title}
-                {detail.issue.url && (
-                  <a
-                    href={detail.issue.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-primary"
-                  >
-                    <ExternalLink className="size-4" />
-                  </a>
-                )}
-              </h2>
-              {/* The full issue workspace is the same team-scoped data in a
-                  two-column view: code on the left, dependencies, impact, root
-                  cause and the context-rich fix on the right. It matters that
-                  it is reachable from the team, where the cross-repository
-                  consequence memory actually lives. */}
-              <Link
-                to="/issues/$workspaceId/$number"
-                params={{ workspaceId, number: detail.issue.number }}
-                search={{ repo: detail.issue.repositoryFullName }}
-                className="text-primary inline-flex items-center gap-1 text-[11px] hover:underline"
-              >
-                Open full issue workspace <ArrowRight className="size-3" />
-              </Link>
+          <>
+            <div>
               <div className="flex flex-wrap items-center gap-2">
+                <span className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px] font-medium">
+                  <span
+                    aria-hidden="true"
+                    className={`size-1.5 rounded-full ${detail.issue.isPullRequest ? "bg-sky-400" : "bg-emerald-400"}`}
+                  />
+                  {detail.issue.isPullRequest ? "Pull request" : "Issue"} · {detail.issue.state}
+                </span>
                 <span
-                  className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${
-                    detail.issue.state === "open"
-                      ? "bg-emerald-500/10 text-emerald-400"
-                      : "bg-muted text-muted-foreground"
+                  className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                    LEVEL_TONE[detail.impact.level] ?? "border-border text-muted-foreground"
                   }`}
                 >
-                  {detail.issue.state}
+                  {detail.impact.level} impact
                 </span>
                 {detail.issue.labels.map((label) => (
                   <span
                     key={label}
-                    className="rounded-full border border-border px-2 py-0.5 text-[10px]"
+                    className="border-border text-muted-foreground rounded-full border px-2.5 py-0.5 text-[10px]"
                   >
                     {label}
                   </span>
                 ))}
               </div>
-              {detail.issue.body && (
-                <p className="text-muted-foreground mt-2 line-clamp-6 text-xs leading-relaxed whitespace-pre-wrap">
-                  {detail.issue.body}
-                </p>
-              )}
+              <h2 className="mt-3 text-3xl leading-tight font-semibold tracking-tight">
+                {detail.issue.title}
+              </h2>
+              <p className="text-muted-foreground mt-2 text-sm leading-relaxed sm:text-base">
+                {detail.impact.verdict}
+              </p>
+              <p className="text-muted-foreground mt-2 font-mono text-[11px] break-all">
+                {detail.issue.repositoryFullName}#{detail.issue.number} · by @{detail.issue.author}{" "}
+                · opened {shortDate(detail.issue.createdAt)} · {detail.issue.comments} comment
+                {detail.issue.comments === 1 ? "" : "s"}
+              </p>
             </div>
 
-            {/* WHERE the problem is — touched code grouped by area */}
-            {detail.areas.length > 0 && (
-              <section className="border-t border-border/60 pt-5">
-                <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-                  Where the problem is
-                </h3>
-                <div className="mt-3 space-y-2">
-                  {detail.areas.map((area) => (
-                    <div key={area.area} className="py-2">
-                      <p className="font-mono text-[11px] font-semibold">
-                        {area.area} · {area.files.length} file(s)
-                      </p>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {area.files.map((file) => (
-                          <a
-                            key={file}
-                            href={detail.codeLink.replace(/\/[^/]*$/, `/${file}`)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] hover:text-primary"
-                          >
-                            {file.split("/").pop()}
-                          </a>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+            {detail.issue.body && (
+              <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
+                <Label>What it says</Label>
+                <p className="text-muted-foreground mt-2 text-[13px] leading-relaxed whitespace-pre-wrap">
+                  {detail.issue.body}
+                </p>
               </section>
             )}
 
-            {/* The code behind this issue */}
-            <section className="border-t border-border/60 pt-5">
-              <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-                Commits & pull requests
-              </h3>
-              {detail.linkedCommits.length === 0 && detail.linkedPulls.length === 0 ? (
-                <p className="text-muted-foreground mt-3 text-[11px]">
-                  No commit or pull request is linked to this issue yet.
-                </p>
-              ) : (
-                <div className="mt-3 space-y-3">
-                  {detail.linkedCommits.map((commit) => (
-                    <div key={commit.sha} className="py-2">
-                      <a
-                        href={commit.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-mono text-[11px] hover:text-primary"
-                      >
-                        {commit.sha}
-                      </a>
-                      <span className="text-muted-foreground ml-2 text-[10px]">
-                        {shortDate(commit.date)}
+            {/* Go to the exact code — on GitHub, in this repo and beyond. */}
+            <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
+              <Label>Go to the code</Label>
+              <div className="mt-3 divide-border/60 divide-y">
+                {detail.issue.url && (
+                  <a
+                    href={detail.issue.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="group hover:bg-surface-2 -mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition-colors"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">
+                        Open {detail.issue.isPullRequest ? "the pull request" : "the issue"} on
+                        GitHub
                       </span>
-                      <p className="mt-1 text-xs">{commit.message}</p>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {commit.files.map((file) => (
-                          <a
-                            key={file}
-                            href={detail.codeLink.replace(/\/[^/]*$/, `/${file}`)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] hover:text-primary"
-                          >
-                            {file}
-                          </a>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                  {detail.linkedPulls.map((pull) => (
-                    <div key={pull.number} className="py-2">
-                      <a
-                        href={pull.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-[11px] font-medium hover:text-primary"
-                      >
-                        PR #{pull.number}: {pull.title}
-                      </a>
-                      <span className="text-muted-foreground ml-2 text-[10px]">{pull.state}</span>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {pull.files.map((file) => (
-                          <a
-                            key={file}
-                            href={detail.codeLink.replace(/\/[^/]*$/, `/${file}`)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] hover:text-primary"
-                          >
-                            {file}
-                          </a>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {/* Dependencies: who breaks, what it depends on */}
-            <section className="border-t border-border/60 pt-5">
-              <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-                Dependencies & impact
-              </h3>
-              <p className="text-muted-foreground mt-1 text-[11px]">{detail.impact.verdict}</p>
-              <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                <div>
-                  <p className="text-[10px] font-semibold tracking-wide uppercase">
-                    Direct dependents · {detail.dependencies.directCount}
-                  </p>
-                  {detail.dependencies.direct.length ? (
-                    <ul className="mt-1.5 divide-y divide-border/50">
-                      {detail.dependencies.direct.map((edge) => (
-                        <DepRow
-                          key={edge.path}
-                          edge={edge}
-                          repo={detail.issue.repositoryFullName}
-                        />
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-muted-foreground mt-2 text-[11px]">
-                      No stored importers — nothing in the analysis imports this file.
-                    </p>
-                  )}
-                </div>
-                <div>
-                  <p className="text-[10px] font-semibold tracking-wide uppercase">
-                    Micro-dependencies · {detail.dependencies.micro.length}
-                  </p>
-                  {detail.dependencies.micro.length ? (
-                    <ul className="mt-1.5 divide-y divide-border/50">
-                      {detail.dependencies.micro.map((edge) => (
-                        <DepRow
-                          key={edge.path}
-                          edge={edge}
-                          repo={detail.issue.repositoryFullName}
-                        />
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-muted-foreground mt-2 text-[11px]">
-                      No stored imports for this code.
-                    </p>
-                  )}
-                </div>
+                      <span className="text-muted-foreground block truncate font-mono text-[11px]">
+                        {detail.issue.repositoryFullName}#{detail.issue.number}
+                      </span>
+                    </span>
+                    <ArrowUpRight className="text-primary size-4 shrink-0" />
+                  </a>
+                )}
+                <Link
+                  to="/issues/$workspaceId/$number"
+                  params={{ workspaceId, number: detail.issue.number }}
+                  search={{ repo: detail.issue.repositoryFullName }}
+                  className="group hover:bg-surface-2 -mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition-colors"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">
+                      Open the full issue workspace
+                    </span>
+                    <span className="text-muted-foreground block truncate text-[11px]">
+                      Code on the left, dependencies and the fix on the right
+                    </span>
+                  </span>
+                  <ArrowRight className="text-primary size-4 shrink-0" />
+                </Link>
+                {detail.touchedPaths.slice(0, 12).map((file) => {
+                  const url = githubCodeUrl(detail.issue.repositoryFullName, file);
+                  return url ? (
+                    <a
+                      key={file}
+                      href={url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="group hover:bg-surface-2 -mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-2.5 transition-colors"
+                    >
+                      <span className="min-w-0 truncate font-mono text-[12px]">{file}</span>
+                      <ArrowUpRight className="text-primary size-3.5 shrink-0" />
+                    </a>
+                  ) : null;
+                })}
               </div>
-              {(detail.dependencies.tests.length > 0 ||
-                detail.dependencies.services.length > 0 ||
-                detail.dependencies.entrypoints.length > 0) && (
-                <div className="mt-4 grid gap-3 text-[11px] sm:grid-cols-3">
-                  {detail.dependencies.tests.length > 0 && (
-                    <div>
-                      <p className="font-semibold">Tests to run</p>
-                      <p className="text-muted-foreground font-mono text-[10px]">
-                        {detail.dependencies.tests.join(", ")}
-                      </p>
-                    </div>
-                  )}
-                  {detail.dependencies.services.length > 0 && (
-                    <div>
-                      <p className="font-semibold">Services reached</p>
-                      <p className="text-muted-foreground text-[10px]">
-                        {detail.dependencies.services.join(", ")}
-                      </p>
-                    </div>
-                  )}
-                  {detail.dependencies.entrypoints.length > 0 && (
-                    <div>
-                      <p className="font-semibold">Endpoints affected</p>
-                      <p className="text-muted-foreground font-mono text-[10px]">
-                        {detail.dependencies.entrypoints.join(", ")}
-                      </p>
-                    </div>
-                  )}
-                </div>
+              {detail.touchedPaths.length === 0 && (
+                <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
+                  No linked commit or pull request files found yet — the code behind this issue
+                  appears here as soon as GitHub links them.
+                </p>
               )}
             </section>
 
-            {/* The logic — how the impact travels from this code to the rest */}
-            <section className="border-t border-border/60 pt-5">
-              <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-                How the impact travels
-              </h3>
-              <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <BigCard
+                label="Files touched"
+                value={String(detail.touchedPaths.length)}
+                sub="Code this issue actually moved"
+              />
+              <BigCard
+                label="Areas"
+                value={String(detail.areas.length)}
+                sub={
+                  detail.areas.length
+                    ? detail.areas.map((a) => a.area).join(" · ")
+                    : "Nowhere recorded yet"
+                }
+              />
+              <BigCard
+                label="Direct dependents"
+                value={String(detail.dependencies.directCount)}
+                sub="Files that import the touched code"
+              />
+              <BigCard
+                label="Impact"
+                value={detail.impact.level}
+                sub={`${detail.impact.runtimeDependents} runtime dependent${detail.impact.runtimeDependents === 1 ? "" : "s"} reach it`}
+              />
+            </div>
+
+            <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
+              <Label>How the impact travels</Label>
+              <p className="text-muted-foreground mt-2 text-[13px] leading-relaxed">
                 Touches{" "}
                 <span className="text-foreground font-medium">
                   {detail.touchedPaths.length} file(s)
@@ -800,156 +673,279 @@ export function WorkspaceIssues({
               </p>
             </section>
 
-            {/* Organization-wide impact — what a single repository cannot see */}
-            <section className="border-t border-border/60 pt-5">
-              <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-                Impact on the organization
-              </h3>
+            <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
+              <Label>Dependencies — who breaks, what it depends on</Label>
+              <div className="mt-3 grid gap-5 sm:grid-cols-2">
+                <div>
+                  <p className="text-[11px] font-semibold">
+                    Direct dependents · {detail.dependencies.directCount}
+                  </p>
+                  {detail.dependencies.direct.length ? (
+                    <ul className="mt-1 divide-y divide-border/50">
+                      {detail.dependencies.direct.map((edge) => (
+                        <DepRow
+                          key={edge.path}
+                          edge={edge}
+                          repo={detail.issue.repositoryFullName}
+                        />
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
+                      No stored importers — nothing in the analysis imports this file. Tap a
+                      dependent anywhere to open that exact code.
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold">
+                    Micro-dependencies · {detail.dependencies.micro.length}
+                  </p>
+                  {detail.dependencies.micro.length ? (
+                    <ul className="mt-1 divide-y divide-border/50">
+                      {detail.dependencies.micro.map((edge) => (
+                        <DepRow
+                          key={edge.path}
+                          edge={edge}
+                          repo={detail.issue.repositoryFullName}
+                        />
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
+                      No stored imports for this code.
+                    </p>
+                  )}
+                </div>
+              </div>
+              {(detail.dependencies.tests.length > 0 ||
+                detail.dependencies.services.length > 0 ||
+                detail.dependencies.entrypoints.length > 0) && (
+                <div className="mt-4 grid gap-3 text-[11px] sm:grid-cols-3">
+                  {detail.dependencies.tests.length > 0 && (
+                    <div>
+                      <p className="font-semibold">Tests to run</p>
+                      <p className="text-muted-foreground mt-0.5 font-mono text-[10px] break-all">
+                        {detail.dependencies.tests.join(", ")}
+                      </p>
+                    </div>
+                  )}
+                  {detail.dependencies.services.length > 0 && (
+                    <div>
+                      <p className="font-semibold">Services reached</p>
+                      <p className="text-muted-foreground mt-0.5 text-[10px]">
+                        {detail.dependencies.services.join(", ")}
+                      </p>
+                    </div>
+                  )}
+                  {detail.dependencies.entrypoints.length > 0 && (
+                    <div>
+                      <p className="font-semibold">Endpoints affected</p>
+                      <p className="text-muted-foreground mt-0.5 font-mono text-[10px] break-all">
+                        {detail.dependencies.entrypoints.join(", ")}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+
+            <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
+              <Label>Commits &amp; pull requests behind it</Label>
+              {detail.linkedCommits.length === 0 && detail.linkedPulls.length === 0 ? (
+                <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
+                  No commit or pull request is linked to this issue yet.
+                </p>
+              ) : (
+                <div className="mt-3 space-y-4">
+                  {detail.linkedCommits.map((commit) => (
+                    <div key={commit.sha}>
+                      <a
+                        href={commit.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="hover:text-primary font-mono text-[11px]"
+                      >
+                        {commit.sha}
+                      </a>
+                      <span className="text-muted-foreground ml-2 text-[10px]">
+                        {shortDate(commit.date)}
+                      </span>
+                      <p className="mt-0.5 text-xs">{commit.message}</p>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {commit.files.map((file) => {
+                          const url = githubCodeUrl(detail.issue.repositoryFullName, file);
+                          return url ? (
+                            <a
+                              key={file}
+                              href={url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="border-border hover:border-primary/40 rounded-full border px-2 py-0.5 font-mono text-[10px] transition-colors"
+                            >
+                              {file}
+                            </a>
+                          ) : null;
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                  {detail.linkedPulls.map((pull) => (
+                    <div key={pull.number}>
+                      <a
+                        href={pull.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="hover:text-primary text-[12px] font-medium"
+                      >
+                        PR #{pull.number}: {pull.title}
+                      </a>
+                      <span className="text-muted-foreground ml-2 text-[10px]">{pull.state}</span>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {pull.files.map((file) => {
+                          const url = githubCodeUrl(detail.issue.repositoryFullName, file);
+                          return url ? (
+                            <a
+                              key={file}
+                              href={url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="border-border hover:border-primary/40 rounded-full border px-2 py-0.5 font-mono text-[10px] transition-colors"
+                            >
+                              {file}
+                            </a>
+                          ) : null;
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
+              <Label>Impact on the organization</Label>
               {detail.organizationImpact.repositories.length ? (
-                <div className="mt-3 space-y-3">
+                <div className="mt-3 space-y-4">
                   {detail.organizationImpact.repositories.map((entry) => (
-                    <div key={entry.repository} className="py-2">
-                      <p className="text-[11px] font-semibold">{entry.repository}</p>
-                      <p className="text-muted-foreground text-[10px]">
+                    <div key={entry.repository}>
+                      <p className="text-[12px] font-semibold">{entry.repository}</p>
+                      <p className="text-muted-foreground text-[11px]">
                         {entry.importers.length} file(s) import this code
                         {entry.sharedServices.length
                           ? ` · shared services: ${entry.sharedServices.join(", ")}`
                           : ""}
                       </p>
-                      <ul className="mt-1.5 divide-y divide-border/50">
+                      <ul className="mt-1 divide-y divide-border/50">
                         {entry.importers.map((edge) => (
-                          <li
-                            key={edge.path}
-                            className="flex items-center justify-between gap-2 py-1"
-                          >
-                            <span className="truncate font-mono text-[11px]">{edge.path}</span>
-                            <span className="text-muted-foreground shrink-0 rounded-full border border-border px-2 py-0.5 text-[9px]">
-                              {edge.role}
-                            </span>
-                          </li>
+                          <DepRow key={edge.path} edge={edge} repo={entry.repository} />
                         ))}
                       </ul>
                     </div>
                   ))}
-                  <p className="text-[11px]">
-                    <span className="text-foreground font-semibold">
+                  <p className="text-[12px] leading-relaxed">
+                    <span className="font-semibold">
                       {detail.organizationImpact.totalImporters}
                     </span>{" "}
-                    file(s) across{" "}
-                    <span className="text-foreground font-semibold">
-                      {detail.organizationImpact.repositories.length}
-                    </span>{" "}
-                    other repository(ies) depend on this code — a fix must consider all of them.
+                    file(s) across {detail.organizationImpact.repositories.length} other
+                    repository(ies) depend on this code — a fix must consider all of them.
                   </p>
                 </div>
               ) : (
-                <p className="text-muted-foreground mt-3 text-[11px]">
+                <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
                   No other team repository imports this code in the stored analyses.
                 </p>
               )}
             </section>
 
-            {/* Fix it — the deterministic plan */}
-            <section className="border-t border-border/60 pt-5">
-              <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-                Fix it
-              </h3>
+            <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
+              <Label>Fix it</Label>
               <button
                 type="button"
                 onClick={() => createFixPlan(detail)}
-                className="mt-3 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90"
+                className="mt-3 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
               >
                 Create fix plan for #{detail.issue.number}
               </button>
-
-              {fixPlans.some(
-                (plan) =>
-                  plan.repositoryFullName === detail.issue.repositoryFullName &&
-                  plan.issueNumber === detail.issue.number,
-              ) && (
-                <div className="mt-4 space-y-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
-                  <p className="text-[11px] font-semibold text-emerald-400">
-                    Fix plan saved — shown in “Check before changing” whenever these files come up.
-                  </p>
-                  <ol className="space-y-2 text-[11px]">
-                    <li>
-                      <span className="font-semibold">1. Change:</span>{" "}
-                      <span className="font-mono">
-                        {(
-                          fixPlans.find(
-                            (plan) =>
-                              plan.repositoryFullName === detail.issue.repositoryFullName &&
-                              plan.issueNumber === detail.issue.number,
-                          )?.files ?? []
-                        ).join(", ") || "the files behind this issue"}
-                      </span>
-                    </li>
-                    <li>
-                      <span className="font-semibold">2. Update dependents:</span>{" "}
-                      <span className="font-mono">
-                        {(
-                          fixPlans.find(
-                            (plan) =>
-                              plan.repositoryFullName === detail.issue.repositoryFullName &&
-                              plan.issueNumber === detail.issue.number,
-                          )?.dependents ?? []
-                        ).join(", ") || "none recorded"}
-                      </span>
-                    </li>
-                    <li>
-                      <span className="font-semibold">3. Run:</span>{" "}
-                      <span className="font-mono">
-                        {(
-                          fixPlans.find(
-                            (plan) =>
-                              plan.repositoryFullName === detail.issue.repositoryFullName &&
-                              plan.issueNumber === detail.issue.number,
-                          )?.tests ?? []
-                        ).join(", ") || "your test suite"}
-                      </span>
-                    </li>
-                    <li>
-                      <span className="font-semibold">4. Verify with the guard:</span> run
-                      blast_radius with the exact before/after of every changed file. Blast level
-                      here is <span className="font-semibold">{detail.impact.level}</span> —{" "}
-                      {detail.impact.runtimeDependents} runtime dependent(s). Only a clear verdict
-                      means the issue is truly fixed.
-                    </li>
-                  </ol>
-                </div>
-              )}
+              {(() => {
+                const savedPlan = fixPlans.find(
+                  (plan) =>
+                    plan.repositoryFullName === detail.issue.repositoryFullName &&
+                    plan.issueNumber === detail.issue.number,
+                );
+                return savedPlan ? (
+                  <div className="mt-4 space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+                    <p className="text-[12px] font-semibold text-emerald-400">
+                      Fix plan saved — shown in “Check before changing” whenever these files come
+                      up.
+                    </p>
+                    <ol className="space-y-2 text-[12px] leading-relaxed">
+                      <li>
+                        <span className="font-semibold">1. Change:</span>{" "}
+                        <span className="font-mono break-all">
+                          {savedPlan.files.join(", ") || "the files behind this issue"}
+                        </span>
+                      </li>
+                      <li>
+                        <span className="font-semibold">2. Update dependents:</span>{" "}
+                        <span className="font-mono break-all">
+                          {savedPlan.dependents.join(", ") || "none recorded"}
+                        </span>
+                      </li>
+                      <li>
+                        <span className="font-semibold">3. Run:</span>{" "}
+                        <span className="font-mono break-all">
+                          {savedPlan.tests.join(", ") || "your test suite"}
+                        </span>
+                      </li>
+                      <li>
+                        <span className="font-semibold">4. Verify with the guard:</span> run
+                        blast_radius with the exact before/after of every changed file. Blast level
+                        here is <span className="font-semibold">{detail.impact.level}</span> —{" "}
+                        {detail.impact.runtimeDependents} runtime dependent(s). Only a clear verdict
+                        means the issue is truly fixed.
+                      </li>
+                    </ol>
+                  </div>
+                ) : null;
+              })()}
             </section>
-          </div>
+          </>
         ) : null}
-      </section>
+      </div>
     );
 
-  // ---------- list view ----------
+  // ---------- list view: pick a card, everything fits on the next page ----------
+  const rippleCount = new Set(preflight.flatMap((pf) => pf.contracts.map((c) => c.id))).size;
+  const segments = [
+    { id: "open-issues", label: "Open issues", count: issues.length },
+    { id: "preflight", label: "Pre-flight", count: preflight.length },
+    { id: "ripple", label: "Ripple", count: rippleCount },
+    { id: "radar", label: "Radar", count: radar.presence.length },
+    { id: "handoffs", label: "Handoffs", count: handoffs.lanes.length },
+  ] as const;
+
   return (
-    <section className="">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
+    <div className="animate-rise mx-auto max-w-3xl py-2">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold">
-            Issues
-            {source === "github-live" && (
-              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
-                Live from GitHub
-              </span>
-            )}
-          </h2>
-          <p className="text-muted-foreground mt-1 text-[11px]">
-            {collisions.length} cross-team collision{collisions.length === 1 ? "" : "s"} ·{" "}
-            {preflight.length} in pre-flight ·{" "}
-            {new Set(preflight.flatMap((pf) => pf.contracts.map((c) => c.id))).size} boundary
-            contracts in ripple
+          <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Issues</h2>
+          <p className="text-muted-foreground mt-2 text-sm sm:text-base">
+            Pick an issue. Everything you need fits on one page.
+          </p>
+          <p className="text-muted-foreground mt-1 text-xs">
+            {issues.length} open · {collisions.length} cross-team collision
+            {collisions.length === 1 ? "" : "s"} · {preflight.length} in pre-flight
+            {source.includes("live") ? " · live from GitHub" : ""}
           </p>
           {orgNotes.length > 0 && (
-            <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
+            <p className="text-muted-foreground mt-1 line-clamp-2 max-w-xl text-[11px] leading-relaxed">
               {orgNotes.slice(0, 2).join(" ")}
             </p>
           )}
         </div>
         <button
+          type="button"
           onClick={() => {
             clearOrgCache(workspaceId);
             clearIssuesCache(workspaceId);
@@ -957,377 +953,497 @@ export function WorkspaceIssues({
             void load(true);
           }}
           disabled={loading}
-          className="rounded-lg border border-border px-3 py-2 text-xs hover:bg-background disabled:opacity-50"
+          className="border-border hover:border-primary/40 shrink-0 rounded-full border px-4 py-2 text-xs font-medium transition-colors disabled:opacity-50"
         >
           {loading ? "Refreshing…" : "Refresh"}
         </button>
-      </header>
+      </div>
 
-      <div className="sticky top-0 z-10 border-b border-border bg-background/95 px-4 py-3 backdrop-blur sm:px-5">
-        <div
-          className="border-border bg-surface inline-flex max-w-full flex-wrap gap-1 rounded-full border p-1"
-          role="tablist"
-          aria-label="Issues views"
-        >
-          {(
-            [
-              { id: "open-issues", label: "Open issues", count: collisions.length },
-              { id: "preflight", label: "Pre-flight", count: preflight.length },
-              {
-                id: "ripple",
-                label: "Ripple",
-                count: new Set(preflight.flatMap((pf) => pf.contracts.map((c) => c.id))).size,
-              },
-              { id: "radar", label: "Radar", count: radar.presence.length },
-              { id: "handoffs", label: "Handoffs", count: handoffs.lanes.length },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={segment === t.id}
-              onClick={() => setSegment(t.id)}
-              className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors ${
-                segment === t.id ? "text-primary" : "text-muted-foreground hover:text-foreground"
+      <div className="mt-6 flex flex-wrap gap-1.5" role="tablist" aria-label="Issues views">
+        {segments.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={segment === t.id}
+            onClick={() => setSegment(t.id)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12px] transition-colors ${
+              segment === t.id
+                ? "border-foreground bg-foreground text-background font-medium"
+                : "border-border text-muted-foreground hover:text-foreground hover:border-primary/40"
+            }`}
+          >
+            {t.label}
+            <span
+              className={`rounded-full px-1.5 py-0.5 font-mono text-[9px] ${
+                segment === t.id ? "bg-background/20" : "bg-surface-2"
               }`}
             >
-              {segment === t.id && (
-                <motion.span
-                  layoutId="issues-segment-pill"
-                  className="bg-primary/15 absolute inset-0 rounded-full"
-                  transition={SPRING_TACTILE}
-                />
-              )}
-              <span className="relative">{t.label}</span>
-              <span
-                className={`relative rounded-full px-1.5 py-0.5 font-mono text-[9px] ${
-                  segment === t.id
-                    ? "bg-primary/20 text-primary"
-                    : "bg-surface-2 text-muted-foreground"
-                }`}
-              >
-                {t.count}
-              </span>
-            </button>
-          ))}
-        </div>
+              {t.count}
+            </span>
+          </button>
+        ))}
       </div>
 
       {segment === "open-issues" && (
-        <div className="space-y-2 border-b border-border p-4 sm:px-5">
-          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-            Open issues · cross-team collisions
-            {collisions.length > 0 ? ` (${collisions.length})` : ""}
-          </p>
-          {collisions.length === 0 && (
-            <p className="text-muted-foreground text-[11px] leading-relaxed">
-              No cross-team collisions right now. When two teams&rsquo; changes interact — same
-              contract, or a contract and its consumer changing together — Napier names it here
-              before merge, while the fix still costs one edit.
-            </p>
-          )}
-          {collisions.map((group) => (
-            <div
-              key={group.id}
-              className="border-rose-400/30 bg-rose-400/5 rounded-xl border px-4 py-3"
-            >
-              <p className="text-[12px] leading-relaxed">{group.verdict}</p>
-              <ul className="mt-2 space-y-1">
-                {group.prs.map((pr) => {
-                  const match = issues.find(
-                    (x) => x.repository_full_name === pr.repository && x.issue_number === pr.number,
-                  );
-                  return (
-                    <li
-                      key={`${pr.repository}#${pr.number}`}
-                      className="text-[11px] leading-relaxed"
-                    >
-                      {match ? (
-                        <button
-                          type="button"
-                          onClick={() => void openIssue(match)}
-                          className="text-primary font-mono hover:underline"
-                        >
-                          {pr.repository}#{pr.number}
-                        </button>
-                      ) : pr.url ? (
-                        <a
-                          href={pr.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-primary font-mono hover:underline"
-                        >
-                          {pr.repository}#{pr.number}
-                        </a>
-                      ) : (
-                        <span className="font-mono">
-                          {pr.repository}#{pr.number}
-                        </span>
-                      )}{" "}
-                      <span className="text-muted-foreground">
-                        {pr.title} · @{unitNames[pr.unitId] ?? pr.unitId}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="text-muted-foreground mt-2 font-mono text-[10px]">
-                {group.contracts.map((c) => `${c.name} (${c.owner})`).join(" · ")} — affects{" "}
-                {group.affectedUnitIds.map((id) => unitNames[id] ?? id).join(", ")}
-              </p>
+        <div className="mt-5 space-y-5">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative min-w-48 flex-1 sm:max-w-xs">
+              <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2" />
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search issues, repos, people…"
+                className="border-border bg-card focus-visible:border-primary/60 w-full rounded-full border py-2 pr-3 pl-9 text-xs outline-none transition-colors"
+              />
             </div>
-          ))}
+            {podOptions.length > 1 && (
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={podFilter === "all"}
+                  onClick={() => setPodFilter("all")}
+                  className={`rounded-full border px-3 py-1.5 text-[11px] transition-colors ${
+                    podFilter === "all"
+                      ? "border-foreground bg-foreground text-background font-medium"
+                      : "border-border text-muted-foreground hover:text-foreground hover:border-primary/40"
+                  }`}
+                >
+                  All pods
+                </button>
+                {podOptions.map((pod) => (
+                  <button
+                    key={pod.id}
+                    type="button"
+                    aria-pressed={podFilter === pod.id}
+                    onClick={() => setPodFilter(pod.id)}
+                    className={`rounded-full border px-3 py-1.5 text-[11px] transition-colors ${
+                      podFilter === pod.id
+                        ? "border-foreground bg-foreground text-background font-medium"
+                        : "border-border text-muted-foreground hover:text-foreground hover:border-primary/40"
+                    }`}
+                  >
+                    {pod.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {loading ? (
+            <div className="text-muted-foreground flex items-center gap-2 py-10 text-xs">
+              <LoaderCircle className="size-4 animate-spin" />
+              Reading issues from GitHub…
+            </div>
+          ) : error ? (
+            <div className="space-y-3 py-6">
+              <p role="alert" className="text-sm text-rose-300">
+                {error}
+              </p>
+              <button
+                type="button"
+                onClick={() => void load(true)}
+                className="rounded-full border border-border px-4 py-2 text-xs font-medium transition-colors hover:border-primary/40"
+              >
+                Try again
+              </button>
+            </div>
+          ) : (
+            <>
+              {collisions.length > 0 && (
+                <div className="space-y-3">
+                  <p className="text-xs font-semibold">Cross-team collisions</p>
+                  {collisions.map((group) => (
+                    <div
+                      key={group.id}
+                      className="rounded-2xl border border-rose-400/30 bg-rose-400/5 p-5"
+                    >
+                      <p className="text-[13px] leading-relaxed">{group.verdict}</p>
+                      <ul className="mt-3 space-y-1.5">
+                        {group.prs.map((pr) => {
+                          const match = findIssue(pr.repository, pr.number);
+                          return (
+                            <li key={`${pr.repository}#${pr.number}`} className="text-[12px]">
+                              {match ? (
+                                <button
+                                  type="button"
+                                  onClick={() => void openIssue(match)}
+                                  className="text-primary font-mono hover:underline"
+                                >
+                                  {pr.repository}#{pr.number}
+                                </button>
+                              ) : pr.url ? (
+                                <a
+                                  href={pr.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-primary font-mono hover:underline"
+                                >
+                                  {pr.repository}#{pr.number}
+                                </a>
+                              ) : (
+                                <span className="font-mono">
+                                  {pr.repository}#{pr.number}
+                                </span>
+                              )}{" "}
+                              <span className="text-muted-foreground">
+                                {pr.title} · @{unitNames[pr.unitId] ?? pr.unitId}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      <p className="text-muted-foreground mt-3 font-mono text-[10px]">
+                        {group.contracts.map((c) => `${c.name} (${c.owner})`).join(" · ")} — affects{" "}
+                        {group.affectedUnitIds.map((id) => unitNames[id] ?? id).join(", ")}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {visibleIssues.length > 0 ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {visibleIssues.map((issue, i) => {
+                    const labels = labelNames(issue.labels).slice(0, 3);
+                    const body = issue.body.replace(/\s+/g, " ").trim();
+                    return (
+                      <button
+                        key={`${issue.repository_full_name}#${issue.issue_number}`}
+                        type="button"
+                        onClick={() => void openIssue(issue)}
+                        className={`${CARD_CLASS} group`}
+                      >
+                        <span className="flex items-start justify-between gap-3">
+                          <span className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px] font-medium">
+                            <span
+                              aria-hidden="true"
+                              className={`size-1.5 rounded-full ${issue.is_pull_request ? "bg-sky-400" : "bg-emerald-400"}`}
+                            />
+                            {issue.is_pull_request ? "Pull request" : "Issue"}
+                          </span>
+                          <span className="text-muted-foreground/70 font-mono text-xs">
+                            {String(i + 1).padStart(2, "0")}
+                          </span>
+                        </span>
+                        <span className="mt-4 line-clamp-2 block text-base leading-snug font-semibold">
+                          {issue.title}
+                        </span>
+                        <span className="text-muted-foreground mt-1 block truncate font-mono text-[11px]">
+                          {issue.repository_full_name}#{issue.issue_number}
+                        </span>
+                        <span className="text-muted-foreground mt-3 line-clamp-2 block text-[13px] leading-relaxed">
+                          {body ||
+                            (issue.touchedPaths.length
+                              ? `Touches ${issue.touchedPaths.length} file${issue.touchedPaths.length === 1 ? "" : "s"} — open to see the code and its dependents.`
+                              : "Open to see the code, its dependents, and the impact.")}
+                        </span>
+                        {labels.length > 0 && (
+                          <span className="mt-3 flex flex-wrap gap-1.5">
+                            {labels.map((label) => (
+                              <span
+                                key={label}
+                                className="border-border text-muted-foreground rounded-full border px-2 py-0.5 text-[10px]"
+                              >
+                                {label}
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                        <span className="text-muted-foreground mt-4 flex items-center gap-2 text-[11px]">
+                          @{issue.author_login}
+                          {issue.issue_updated_at ? ` · ${timeAgo(issue.issue_updated_at)}` : ""}
+                          {issue.touchedPaths.length > 0
+                            ? ` · ${issue.touchedPaths.length} file${issue.touchedPaths.length === 1 ? "" : "s"} touched`
+                            : ""}
+                          <span
+                            aria-hidden="true"
+                            className="text-primary ml-auto inline-flex shrink-0 items-center gap-1 font-medium opacity-0 transition-opacity group-hover:opacity-100"
+                          >
+                            Open
+                            <ArrowUpRight className="size-3.5" />
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="border-border bg-card rounded-2xl border border-dashed p-6 text-center">
+                  <p className="text-sm font-medium">
+                    {issues.length > 0
+                      ? "Nothing matches that search."
+                      : "No open issues or pull requests right now."}
+                  </p>
+                  <p className="text-muted-foreground mx-auto mt-2 max-w-md text-xs leading-relaxed">
+                    {issues.length > 0
+                      ? "Try a different word, or clear the pod filter."
+                      : hint ||
+                        "Open a pull request on GitHub and it appears here as a card — tap it to see its code, dependents, and blast radius before you change anything."}
+                  </p>
+                </div>
+              )}
+
+              {hasMore && (
+                <div className="flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => void load(false)}
+                    disabled={loadingMore}
+                    className="rounded-full border border-border px-4 py-2 text-xs font-medium transition-colors hover:border-primary/40 disabled:opacity-50"
+                  >
+                    {loadingMore ? "Loading…" : "Show more issues"}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
 
       {segment === "preflight" && (
-        <div className="space-y-2 border-b border-border p-4 sm:px-5">
-          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-            Pre-flight{preflight.length > 0 ? ` (${preflight.length})` : ""}
-          </p>
-          {preflight.length === 0 && (
-            <p className="text-muted-foreground text-[11px] leading-relaxed">
-              No open change touches a public contract right now. The moment one does, its
-              downstream pods, other active edits, and history show here — before you write code.
-            </p>
-          )}
-          {preflight.map((pf) => {
-            const match = issues.find(
-              (x) => x.repository_full_name === pf.pr.repository && x.issue_number === pf.pr.number,
-            );
-            return (
-              <div key={`${pf.pr.repository}#${pf.pr.number}`} className="py-2">
-                <p className="text-[12px] leading-relaxed">
-                  {match ? (
-                    <button
-                      type="button"
-                      onClick={() => void openIssue(match)}
-                      className="text-primary font-mono hover:underline"
-                    >
-                      {pf.pr.repository}#{pf.pr.number}
-                    </button>
-                  ) : pf.pr.url ? (
-                    <a
-                      href={pf.pr.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-primary font-mono hover:underline"
-                    >
-                      {pf.pr.repository}#{pf.pr.number}
-                    </a>
-                  ) : (
-                    <span className="font-mono">
+        <div className="mt-5 space-y-3">
+          {preflight.length === 0 ? (
+            <div className="border-border bg-card rounded-2xl border border-dashed p-6">
+              <p className="text-sm font-medium">Nothing in pre-flight right now.</p>
+              <p className="text-muted-foreground mt-2 max-w-md text-xs leading-relaxed">
+                No open change touches a public contract right now. The moment one does, its
+                downstream pods, other active edits, and history show here — before you write code.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {preflight.map((pf, i) => {
+                const match = findIssue(pf.pr.repository, pf.pr.number);
+                const consumers = [...new Set(pf.contracts.flatMap((c) => c.externalUnitIds))].map(
+                  (id) => unitNames[id] ?? id,
+                );
+                const card = (
+                  <>
+                    <span className="flex items-start justify-between gap-3">
+                      <span className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px] font-medium">
+                        <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-400" />
+                        Pre-flight
+                      </span>
+                      <span className="text-muted-foreground/70 font-mono text-xs">
+                        {String(i + 1).padStart(2, "0")}
+                      </span>
+                    </span>
+                    <span className="mt-4 line-clamp-2 block text-base leading-snug font-semibold">
+                      {pf.pr.title}
+                    </span>
+                    <span className="text-primary mt-1 block truncate font-mono text-[11px]">
                       {pf.pr.repository}#{pf.pr.number}
                     </span>
-                  )}{" "}
-                  <span className="font-medium">{pf.pr.title}</span>{" "}
-                  <span className="text-muted-foreground">
-                    · @{unitNames[pf.pr.unitId] ?? pf.pr.unitId}
-                  </span>
-                </p>
-                <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
-                  Touches {pf.contracts.map((c) => c.name).join(", ")} — consumed by{" "}
-                  {[...new Set(pf.contracts.flatMap((c) => c.externalUnitIds))]
-                    .map((id) => unitNames[id] ?? id)
-                    .join(", ") || "its own pod"}
-                  {pf.activeEdits.length > 0
-                    ? ` · also being edited now: ${pf.activeEdits.map((p) => `${p.repository}#${p.number}`).join(", ")}`
-                    : " · no other active edits on this boundary"}
-                </p>
-                {pf.invariants.length > 0 && (
-                  <p className="text-amber-300/90 mt-1 text-[11px] leading-relaxed">
-                    History here: {pf.invariants[0]!.title} — broke{" "}
-                    {pf.invariants[0]!.breakRatePercent}% of checked changes (confidence{" "}
-                    {Math.round(pf.invariants[0]!.confidence * 100)}%).
-                  </p>
-                )}
-              </div>
-            );
-          })}
+                    <span className="text-muted-foreground mt-3 block text-[12px] leading-relaxed">
+                      Touches {pf.contracts.map((c) => c.name).join(", ")} — consumed by{" "}
+                      {consumers.join(", ") || "its own pod"}
+                      {pf.activeEdits.length > 0
+                        ? ` · also being edited now: ${pf.activeEdits.map((p) => `${p.repository}#${p.number}`).join(", ")}`
+                        : " · no other active edits on this boundary"}
+                    </span>
+                    {pf.invariants.length > 0 && (
+                      <span className="mt-2 block text-[11px] leading-relaxed text-amber-300/90">
+                        History here: {pf.invariants[0]!.title} — broke{" "}
+                        {pf.invariants[0]!.breakRatePercent}% of checked changes (confidence{" "}
+                        {Math.round(pf.invariants[0]!.confidence * 100)}%).
+                      </span>
+                    )}
+                  </>
+                );
+                return match ? (
+                  <button
+                    key={`${pf.pr.repository}#${pf.pr.number}`}
+                    type="button"
+                    onClick={() => void openIssue(match)}
+                    className={CARD_CLASS}
+                  >
+                    {card}
+                  </button>
+                ) : (
+                  <div
+                    key={`${pf.pr.repository}#${pf.pr.number}`}
+                    className="border-border bg-card rounded-2xl border p-5"
+                  >
+                    {card}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
       {segment === "radar" && (
-        <div className="space-y-4 border-b border-border p-4 sm:px-5">
-          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-            Live presence · who is editing what now
-          </p>
+        <div className="mt-5 space-y-4">
           {radar.presence.length === 0 ? (
-            <p className="text-muted-foreground text-[11px] leading-relaxed">
-              No live edits on a boundary contract right now. The moment a pod or agent starts
-              changing one, their presence shows here — and if two pods overlap, Radar alerts before
-              anything merges.
-            </p>
+            <div className="border-border bg-card rounded-2xl border border-dashed p-6">
+              <p className="text-sm font-medium">No live edits on a boundary right now.</p>
+              <p className="text-muted-foreground mt-2 max-w-md text-xs leading-relaxed">
+                The moment a pod or agent starts changing a public contract, their presence shows
+                here — and if two pods overlap, Radar alerts before anything merges.
+              </p>
+            </div>
           ) : (
-            radar.presence.map((entry) => (
-              <div
-                key={entry.contractId}
-                className={
-                  entry.collision
-                    ? "border-l-2 border-rose-400 py-1 pl-3"
-                    : "border-l-2 border-transparent py-1 pl-3"
-                }
-              >
-                <p className="text-[12px]">
-                  <span className="font-mono font-medium">{entry.contractName}</span>{" "}
-                  <span className="text-muted-foreground">
-                    · owned by {unitNames[entry.ownerUnitId] ?? entry.ownerUnitId}
-                    {entry.ownerLeadLogin ? ` (@${entry.ownerLeadLogin})` : ""}
-                  </span>
-                  {entry.collision && (
-                    <span className="ml-2 rounded-full bg-rose-500/10 px-2 py-0.5 text-[9px] font-semibold text-rose-300">
-                      Collision
-                    </span>
-                  )}
-                </p>
-                {entry.edits.map((e, i) => (
-                  <p
-                    key={`${e.repository}#${e.number}-${i}`}
-                    className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed"
-                  >
-                    {e.authorLogin ? `@${e.authorLogin}` : "unknown author"} ·{" "}
-                    {unitNames[e.unitId] ?? e.unitId} · {e.repository}#{e.number}
-                    {e.updatedAt ? ` · edited ${timeAgo(e.updatedAt)}` : ""}
-                    <span className="text-foreground/80"> — {e.title}</span>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {radar.presence.map((entry) => (
+                <section
+                  key={entry.contractId}
+                  className={`border-border bg-card rounded-2xl border p-5 ${entry.collision ? "border-l-2 border-l-rose-400" : ""}`}
+                >
+                  <p className="flex flex-wrap items-center gap-2 text-[13px]">
+                    <span className="font-mono font-semibold">{entry.contractName}</span>
+                    {entry.collision && (
+                      <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[9px] font-semibold text-rose-300">
+                        Collision
+                      </span>
+                    )}
                   </p>
-                ))}
-              </div>
-            ))
+                  <p className="text-muted-foreground mt-1 text-[11px]">
+                    Owned by {unitNames[entry.ownerUnitId] ?? entry.ownerUnitId}
+                    {entry.ownerLeadLogin ? ` (@${entry.ownerLeadLogin})` : ""}
+                  </p>
+                  {entry.edits.map((e, i) => (
+                    <p
+                      key={`${e.repository}#${e.number}-${i}`}
+                      className="text-muted-foreground mt-2 text-[11px] leading-relaxed"
+                    >
+                      {e.authorLogin ? `@${e.authorLogin}` : "unknown author"} ·{" "}
+                      {unitNames[e.unitId] ?? e.unitId} · {e.repository}#{e.number}
+                      {e.updatedAt ? ` · edited ${timeAgo(e.updatedAt)}` : ""}
+                      <span className="text-foreground/80"> — {e.title}</span>
+                    </p>
+                  ))}
+                </section>
+              ))}
+            </div>
           )}
 
-          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-            Boundary reviews
-          </p>
+          <p className="text-xs font-semibold">Boundary reviews</p>
           {radar.reviews.length === 0 ? (
-            <p className="text-muted-foreground text-[11px] leading-relaxed">
+            <p className="text-muted-foreground text-xs leading-relaxed">
               No boundary-crossing change is waiting for review. When one appears, it routes here to
               the owning pod&apos;s lead — with every downstream pod named.
             </p>
           ) : (
-            radar.reviews.map((r, i) => (
-              <div
-                key={`${r.pr.repository}#${r.pr.number}-${r.contractId}-${i}`}
-                className="flex flex-wrap items-baseline justify-between gap-2 py-1"
-              >
-                <p className="min-w-0 text-[11px] leading-relaxed">
-                  <span className="font-mono">
-                    {r.pr.repository}#{r.pr.number}
-                  </span>{" "}
-                  <span className="text-muted-foreground">
-                    touches {r.contractName} → review by{" "}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {radar.reviews.map((r, i) => (
+                <section
+                  key={`${r.pr.repository}#${r.pr.number}-${r.contractId}-${i}`}
+                  className="border-border bg-card rounded-2xl border p-5"
+                >
+                  <p className="text-[13px] leading-relaxed font-medium">
+                    {r.pr.repository}#{r.pr.number} — {r.pr.title}
+                  </p>
+                  <p className="text-muted-foreground mt-1.5 text-[11px] leading-relaxed">
+                    Touches {r.contractName} → review by{" "}
                     {r.reviewByLeadLogin ? `@${r.reviewByLeadLogin}` : "the owning lead"} (
                     {unitNames[r.ownerUnitId] ?? r.ownerUnitId})
                     {r.notifyUnitIds.length > 0
                       ? ` · also notify ${r.notifyUnitIds.map((id) => unitNames[id] ?? id).join(", ")}`
                       : ""}
-                  </span>
-                </p>
-                {onOpenCowork && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onOpenCowork(
-                        `Boundary review: ${r.pr.repository}#${r.pr.number} (${r.pr.title}) touches ${r.contractName}. Check its downstream consumers and propose the review checks.`,
-                      )
-                    }
-                    className="text-primary shrink-0 text-[10px] font-medium hover:underline"
-                  >
-                    Hand to Co Work →
-                  </button>
-                )}
-              </div>
-            ))
+                  </p>
+                  {onOpenCowork && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenCowork(
+                          `Boundary review: ${r.pr.repository}#${r.pr.number} (${r.pr.title}) touches ${r.contractName}. Check its downstream consumers and propose the review checks.`,
+                        )
+                      }
+                      className="text-primary mt-2 inline-flex items-center gap-1 text-[11px] font-medium hover:underline"
+                    >
+                      Hand to Co Work <ArrowRight className="size-3" />
+                    </button>
+                  )}
+                </section>
+              ))}
+            </div>
           )}
         </div>
       )}
 
       {segment === "handoffs" && (
-        <div className="space-y-4 border-b border-border p-4 sm:px-5">
-          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-            Capability handoffs
-          </p>
+        <div className="mt-5 space-y-5">
           {handoffs.lanes.length === 0 ? (
-            <p className="text-muted-foreground text-[11px] leading-relaxed">
-              No pod is waiting on another right now. When an upstream change is in flight, the pods
-              it unblocks light up here — signalled by Napier, not discovered by chatter.
-            </p>
+            <div className="border-border bg-card rounded-2xl border border-dashed p-6">
+              <p className="text-sm font-medium">No pod is waiting on another right now.</p>
+              <p className="text-muted-foreground mt-2 max-w-md text-xs leading-relaxed">
+                When an upstream change is in flight, the pods it unblocks light up here — signalled
+                by Napier, not discovered by chatter.
+              </p>
+            </div>
           ) : (
-            handoffs.lanes.map((lane, i) => (
-              <div
-                key={`${lane.contractId}-${lane.upstreamUnitId}-${i}`}
-                className="flex flex-wrap items-baseline gap-x-2 gap-y-1 py-1"
-              >
-                <span className="text-[12px] font-medium">
-                  {unitNames[lane.upstreamUnitId] ?? lane.upstreamUnitId}
-                </span>
-                <span className="text-primary" aria-hidden="true">
-                  →
-                </span>
-                <span className="font-mono text-[11px]">{lane.contractName}</span>
-                <span className="text-primary" aria-hidden="true">
-                  →
-                </span>
-                <span className="text-[12px]">
-                  {lane.downstreamUnitIds.map((id) => unitNames[id] ?? id).join(", ")}
-                </span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[9px] font-semibold ${
-                    lane.status === "unblocked"
-                      ? "bg-emerald-500/10 text-emerald-300"
-                      : "bg-primary/10 text-primary"
-                  }`}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {handoffs.lanes.map((lane, i) => (
+                <section
+                  key={`${lane.contractId}-${lane.upstreamUnitId}-${i}`}
+                  className="border-border bg-card rounded-2xl border p-5"
                 >
-                  {lane.status === "unblocked" ? "Unblocked" : "In flight"}
-                </span>
-                <span className="text-muted-foreground w-full text-[11px] leading-relaxed">
-                  {lane.signal}
-                  {lane.pr ? ` ${lane.pr.repository}#${lane.pr.number} — ${lane.pr.title}` : ""}
-                </span>
-              </div>
-            ))
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+                    <span className="font-semibold">
+                      {unitNames[lane.upstreamUnitId] ?? lane.upstreamUnitId}
+                    </span>
+                    <ArrowRight className="text-primary size-3.5" aria-hidden="true" />
+                    <span className="font-mono text-[12px]">{lane.contractName}</span>
+                    <ArrowRight className="text-primary size-3.5" aria-hidden="true" />
+                    <span>
+                      {lane.downstreamUnitIds.map((id) => unitNames[id] ?? id).join(", ")}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[9px] font-semibold ${
+                        lane.status === "unblocked"
+                          ? "bg-emerald-500/10 text-emerald-300"
+                          : "bg-primary/10 text-primary"
+                      }`}
+                    >
+                      {lane.status === "unblocked" ? "Unblocked" : "In flight"}
+                    </span>
+                  </p>
+                  <p className="text-muted-foreground mt-2 text-[12px] leading-relaxed">
+                    {lane.signal}
+                    {lane.pr ? ` ${lane.pr.repository}#${lane.pr.number} — ${lane.pr.title}` : ""}
+                  </p>
+                </section>
+              ))}
+            </div>
           )}
 
-          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-            Living invariants
-          </p>
+          <p className="text-xs font-semibold">Living invariants</p>
           {handoffs.invariants.length === 0 ? (
-            <p className="text-muted-foreground text-[11px] leading-relaxed">
+            <p className="text-muted-foreground text-xs leading-relaxed">
               No measured rule is attached to a contract yet. When a break is resolved, its lesson
               becomes a living invariant here — on the exact edge it governs.
             </p>
           ) : (
-            handoffs.invariants.map((inv, i) => (
-              <div
-                key={`${inv.repository}-${inv.path ?? inv.title}-${i}`}
-                className="border-l-2 border-amber-400/60 py-1 pl-3"
-              >
-                <p className="text-[12px] leading-relaxed">
-                  <span className="font-medium">{inv.title}</span>{" "}
-                  <span className="text-muted-foreground">
-                    · {inv.repository}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {handoffs.invariants.map((inv, i) => (
+                <section
+                  key={`${inv.repository}-${inv.path ?? inv.title}-${i}`}
+                  className="border-border bg-card border-l-2 border-l-amber-400/70 rounded-2xl border p-5"
+                >
+                  <p className="text-[13px] leading-relaxed font-semibold">{inv.title}</p>
+                  <p className="text-muted-foreground mt-1 font-mono text-[11px] break-all">
+                    {inv.repository}
                     {inv.path ? ` · ${inv.path}` : ""}
                     {inv.contractName ? ` · contract ${inv.contractName}` : ""}
-                  </span>
-                </p>
-                <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">
-                  {inv.rule}
-                </p>
-                <p className="text-muted-foreground mt-0.5 text-[10px]">
-                  Broke {inv.breakRatePercent}% of checked changes · confidence{" "}
-                  {Math.round(inv.confidence * 100)}%
-                </p>
-              </div>
-            ))
+                  </p>
+                  <p className="text-muted-foreground mt-2 text-[12px] leading-relaxed">
+                    {inv.rule}
+                  </p>
+                  <p className="text-muted-foreground mt-2 text-[11px]">
+                    Broke {inv.breakRatePercent}% of checked changes · confidence{" "}
+                    {Math.round(inv.confidence * 100)}%
+                  </p>
+                </section>
+              ))}
+            </div>
           )}
         </div>
       )}
 
       {segment === "ripple" && (
-        <div className="space-y-3 border-b border-border p-4 sm:px-5">
-          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-            Pre-merge ripple check
-          </p>
+        <div className="mt-5 space-y-3">
           {(() => {
             const touchedIds = new Set(preflight.flatMap((pf) => pf.contracts.map((c) => c.id)));
             // Every watched boundary contract is selectable — touched ones
@@ -1344,11 +1460,13 @@ export function WorkspaceIssues({
               );
             if (!watched.length)
               return (
-                <p className="text-muted-foreground text-[11px] leading-relaxed">
-                  No contract with consumers detected yet. They appear automatically once
-                  repositories are analyzed and any file imports their exports, APIs, or schemas —
-                  in this repo or another.
-                </p>
+                <div className="border-border bg-card rounded-2xl border border-dashed p-6">
+                  <p className="text-sm font-medium">No watched contract yet.</p>
+                  <p className="text-muted-foreground mt-2 max-w-md text-xs leading-relaxed">
+                    Contracts appear automatically once repositories are analyzed and any file
+                    imports their exports, APIs, or schemas — in this repo or another.
+                  </p>
+                </div>
               );
             const selectedContract =
               watched.find((c) => c.id === rippleId) ??
@@ -1375,8 +1493,8 @@ export function WorkspaceIssues({
                       aria-pressed={selectedContract.id === c.id}
                       className={`rounded-full border px-3 py-1.5 font-mono text-[11px] transition-colors ${
                         selectedContract.id === c.id
-                          ? "border-primary/50 bg-primary/15 text-primary"
-                          : "border-border text-muted-foreground hover:text-foreground"
+                          ? "border-foreground bg-foreground text-background font-medium"
+                          : "border-border text-muted-foreground hover:text-foreground hover:border-primary/40"
                       }`}
                     >
                       {c.name}
@@ -1388,20 +1506,22 @@ export function WorkspaceIssues({
                     </span>
                   )}
                 </div>
-                <div className="py-1">
-                  <p className="text-[13px] leading-relaxed">
-                    <span className="font-mono font-medium">{selectedContract.name}</span>{" "}
-                    <span className="text-muted-foreground">
-                      · owned by{" "}
-                      {unitNames[selectedContract.ownerUnitId] ?? selectedContract.ownerUnitId} (
-                      {selectedContract.owner})
-                    </span>
+                <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
+                  <p className="text-base font-semibold break-all">{selectedContract.name}</p>
+                  <p className="text-muted-foreground mt-1 text-[12px]">
+                    Owned by{" "}
+                    {unitNames[selectedContract.ownerUnitId] ?? selectedContract.ownerUnitId} (
+                    {selectedContract.owner})
                   </p>
                   {byUnit.size > 0 ? (
-                    <ul className="mt-2 space-y-1">
+                    <ul className="mt-3 space-y-1.5">
                       {[...byUnit.entries()].map(([unitId, row]) => (
-                        <li key={unitId} className="text-[11px] leading-relaxed">
-                          <span className="text-primary">→ @{unitNames[unitId] ?? unitId}</span>{" "}
+                        <li key={unitId} className="flex items-center gap-2 text-[12px]">
+                          <ArrowRight
+                            className="text-primary size-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="font-medium">@{unitNames[unitId] ?? unitId}</span>
                           <span className="text-muted-foreground">
                             {row.files} consuming file{row.files === 1 ? "" : "s"} in{" "}
                             {[...row.repos].join(", ")}
@@ -1410,13 +1530,13 @@ export function WorkspaceIssues({
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-muted-foreground mt-1 text-[11px]">
+                    <p className="text-muted-foreground mt-3 text-[12px] leading-relaxed">
                       No consumers outside its owning repository in stored analysis.
                     </p>
                   )}
                   {pfForContract.map((pf) => (
-                    <div key={`${pf.pr.repository}#${pf.pr.number}`} className="mt-2">
-                      <p className="text-[11px] leading-relaxed">
+                    <div key={`${pf.pr.repository}#${pf.pr.number}`} className="mt-3">
+                      <p className="text-[12px] leading-relaxed">
                         <span className="text-muted-foreground">Active edit: </span>
                         {pf.pr.url ? (
                           <a
@@ -1437,19 +1557,19 @@ export function WorkspaceIssues({
                         </span>
                       </p>
                       {pf.invariants.length > 0 && (
-                        <p className="text-amber-300/90 mt-0.5 text-[11px] leading-relaxed">
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-amber-300/90">
                           History: {pf.invariants[0]!.title} — broke{" "}
                           {pf.invariants[0]!.breakRatePercent}% of checked changes.
                         </p>
                       )}
                     </div>
                   ))}
-                </div>
+                </section>
               </>
             );
           })()}
         </div>
       )}
-    </section>
+    </div>
   );
 }

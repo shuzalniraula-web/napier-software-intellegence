@@ -37,6 +37,30 @@ export type LedgerEntry = {
 const BREAK_EVENTS = new Set(["deployment_status", "workflow_run", "issues"]);
 const BREAK_SEVERITIES = new Set(["error", "critical"]);
 
+/** Maps a gate verdict (clear/warn/block) onto the ledger prediction vocabulary. */
+export function backfillVerdict(verdict: "clear" | "warn" | "block"): "safe" | "risk" | "breaking" {
+  if (verdict === "block") return "breaking";
+  if (verdict === "warn") return "risk";
+  return "safe";
+}
+
+/**
+ * What a merged PR's real CI said, from its check runs alone: any failed
+ * run → it broke; at least one success and no failures → it held; no
+ * completed runs → unknown (no outcome should be recorded).
+ */
+export function checkRunOutcome(
+  runs: Array<{ status?: string | null; conclusion?: string | null }>,
+): "break" | "clean" | null {
+  let successes = 0;
+  for (const run of runs) {
+    if (run.status !== "completed") continue;
+    if (run.conclusion === "failure") return "break";
+    if (run.conclusion === "success" || run.conclusion === "neutral") successes += 1;
+  }
+  return successes > 0 ? "clean" : null;
+}
+
 /** Maps an observed GitHub signal to whether the change actually broke. */
 export function outcomeBreak(outcome: OutcomeProps | null): boolean | null {
   if (!outcome) return null;

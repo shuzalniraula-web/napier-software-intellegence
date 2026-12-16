@@ -11,6 +11,7 @@ import {
   consequenceReport,
 } from "@/lib/consequence-memory.server";
 import { consequenceForecast } from "@/lib/consequence-memory.server";
+import { maybeBackfillWorkspaceConsequence } from "@/lib/consequence-backfill.server";
 import { consequenceSummary, forecastConsequence } from "@/lib/neural-consequence";
 
 /** Per-isolate throttle for live-feed heal attempts (repo -> last attempt at). */
@@ -118,6 +119,22 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/conseque
               }
             } catch {
               // Healing is best-effort; the read itself already succeeded.
+            }
+          }
+
+          // History backfill: an App (or fresh OAuth) install has repos but
+          // no prediction/outcome pairs yet — memory would stay empty until
+          // the first post-install PR merges. Replay recent real PRs
+          // through the deterministic gate + their real CI outcomes
+          // (throttled, deadline-bounded), then re-read the overview so
+          // this very response already carries the lessons.
+          if (needsFeed) {
+            const backfilled = await maybeBackfillWorkspaceConsequence(params.workspaceId, {
+              oauthToken: github ? token : null,
+              deadlineMs: 12_000,
+            }).catch(() => null);
+            if (backfilled && backfilled.reviewsRecorded > 0) {
+              overview = await consequenceOverview(params.workspaceId).catch(() => overview);
             }
           }
 

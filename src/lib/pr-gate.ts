@@ -16,7 +16,7 @@ import {
 import { typeImpactOf, type TypeImpactReport } from "@/lib/type-impact";
 import { shapeFromVerdict } from "@/lib/consequence-calibration";
 import { loadParser, parseSource } from "@/lib/analysis/parse";
-import { githubContent } from "@/lib/integrations/github";
+import { analyzeRepositoryLive, githubContent } from "@/lib/integrations/github";
 import { consequenceForecast } from "@/lib/consequence-memory.server";
 import { workspacesForRepository } from "@/lib/workspace-signals.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -117,8 +117,25 @@ type AnalysisRow = {
   payload: { analysis?: RepoAnalysis; history?: RepoHistory } | null;
 };
 
-/** The latest stored analysis of exactly this repository. */
-async function latestAnalysis(repositoryFullName: string) {
+type GateAnalysis = { analysis: RepoAnalysis; history?: RepoHistory | undefined };
+
+// Live analyses are tarball downloads (expensive); cache per isolate for
+// ten minutes, same pattern the org route uses.
+const liveGateAnalysisCache = new Map<string, { at: number; value: GateAnalysis }>();
+const LIVE_GATE_ANALYSIS_TTL_MS = 10 * 60_000;
+
+/**
+ * The analysis the gate resolves dependents against: the latest stored
+ * ingestion when one exists, otherwise a live analysis of the repository
+ * with the installation token. App-installed repositories never pass
+ * through the OAuth ingestion flow, so before this fallback the gate
+ * threw "no analysis yet" on every PR — no verdict, no recorded
+ * prediction, and consequence memory stayed empty forever.
+ */
+export async function loadGateAnalysis(
+  repositoryFullName: string,
+  token: string,
+): Promise<GateAnalysis> {
   const { data, error } = await supabaseAdmin
     .from("repository_ingestions")
     .select("repository_full_name, created_at, payload")
@@ -129,9 +146,20 @@ async function latestAnalysis(repositoryFullName: string) {
   if (error)
     throw new Error(`Could not load the analysis of ${repositoryFullName}: ${error.message}`);
   const row = (data ?? null) as AnalysisRow | null;
-  if (!row?.payload?.analysis?.files)
+  if (row?.payload?.analysis?.files?.length) {
+    return {
+      analysis: row.payload.analysis,
+      ...(row.payload.history ? { history: row.payload.history } : {}),
+    };
+  }
+  const cached = liveGateAnalysisCache.get(repositoryFullName);
+  if (cached && Date.now() - cached.at < LIVE_GATE_ANALYSIS_TTL_MS) return cached.value;
+  const live = await analyzeRepositoryLive(token, repositoryFullName);
+  if (!live.analysis?.files?.length)
     throw new Error(`Napier has no analysis of ${repositoryFullName} yet.`);
-  return row;
+  const value: GateAnalysis = { analysis: live.analysis as RepoAnalysis };
+  liveGateAnalysisCache.set(repositoryFullName, { at: Date.now(), value });
+  return value;
 }
 
 async function fetchContents(
@@ -506,7 +534,7 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
   }
   if (!changes.length) throw new Error("The changed files could not be read from either ref.");
 
-  const row = await latestAnalysis(event.repositoryFullName);
+  const gateAnalysis = await loadGateAnalysis(event.repositoryFullName, token.token);
   const workspaceIds = await workspacesForRepository(event.repositoryFullName).catch(() => []);
   const firstPath = changes[0]!.path;
   const consequence = workspaceIds[0]
@@ -516,8 +544,8 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
     : null;
 
   const report = await blastRadiusCheck({
-    analysis: row.payload!.analysis!,
-    history: row.payload?.history,
+    analysis: gateAnalysis.analysis,
+    history: gateAnalysis.history,
     repository: event.repositoryFullName,
     changes,
     consequence: consequence?.lesson
@@ -633,7 +661,7 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
       owner,
       repo,
       headSha: event.headSha,
-      analysis: row.payload!.analysis!,
+      analysis: gateAnalysis.analysis,
       changes,
     });
     if (!deep) {

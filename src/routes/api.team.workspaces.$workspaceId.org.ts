@@ -19,6 +19,7 @@ import { loadWorkspaceSignals } from "@/lib/workspace-signals.server";
 import { deriveContractRisks, deriveMemoryHits, deriveRecurrences } from "@/lib/deep-activity";
 import { buildPreflight, deriveHandoffs, deriveRadar, findCollisions } from "@/lib/cross-changes";
 import { consequenceOverview } from "@/lib/consequence-memory.server";
+import { resolveWorkspaceReadToken } from "@/lib/github-app-installations.server";
 import { mapConcurrent } from "@/lib/map-concurrent";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 
@@ -387,7 +388,14 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
             })),
           });
 
-          const tokenForGithub = github ? token : null;
+          // OAuth when the caller connected GitHub; otherwise the bound
+          // App installation's token — App-only workspaces must still get
+          // live analyses, contracts, and open PRs (previously everything
+          // silently degraded to stored-only here, i.e. empty).
+          const tokenForGithub = await resolveWorkspaceReadToken(
+            params.workspaceId,
+            github ? token : null,
+          );
           const notes: string[] = [];
           const liveAnalyzed: string[] = [];
           const liveFailures: string[] = [];

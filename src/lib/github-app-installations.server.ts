@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { githubAppConfigured } from "@/lib/github-app-auth";
+import { githubAppConfigured, installationToken } from "@/lib/github-app-auth";
 
 /**
  * GitHub App installation lifecycle: install → bind to a team workspace →
@@ -388,6 +388,55 @@ export async function bindInstallation(
   } catch {
     return { bound: false, repositoriesShared: 0 };
   }
+}
+
+/**
+ * A read token for a workspace whose members installed the GitHub App but
+ * never OAuth-connected GitHub. Minted from the App's own credentials for
+ * the installation bound to this workspace — the same capability the PR
+ * gate writes with. Without this fallback, App-only workspaces could see
+ * their repos linked in the sidebar yet get no live issues, no org
+ * analysis, and no consequence backfill anywhere in the product.
+ * Returns null when the App is unconfigured or nothing is bound/live.
+ */
+export async function workspaceInstallationToken(workspaceId: string): Promise<string | null> {
+  if (!githubAppConfigured()) return null;
+  try {
+    const { data, error } = await db()
+      .from(TABLE)
+      .select("installation_id, suspended_at")
+      .eq("workspace_id", workspaceId);
+    if (error) return null;
+    const rows = (data as Array<Record<string, unknown>> | null) ?? [];
+    for (const row of rows) {
+      if (row["suspended_at"]) continue;
+      const installationId = String(row["installation_id"] ?? "").trim();
+      if (!installationId) continue;
+      try {
+        return (await installationToken(installationId)).token;
+      } catch {
+        // Try the next bound installation before giving up.
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The GitHub read token for a workspace request: the caller's OAuth token
+ * when they connected GitHub themselves (broadest access), otherwise the
+ * bound App installation's token. Permissions of the returned token are
+ * unchanged — callers still only read repos linked to the workspace.
+ */
+export async function resolveWorkspaceReadToken(
+  workspaceId: string,
+  oauthToken?: string | null,
+): Promise<string | null> {
+  const trimmed = oauthToken?.trim();
+  if (trimmed) return trimmed;
+  return workspaceInstallationToken(workspaceId);
 }
 
 /** Installations bound to a workspace, for the status line in the UI. */

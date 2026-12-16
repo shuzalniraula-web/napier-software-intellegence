@@ -4,6 +4,7 @@ import { githubFetch, githubListIssues, githubToken, json } from "@/lib/integrat
 import { mapConcurrent } from "@/lib/map-concurrent";
 import { indexAnalysis } from "@/lib/analysis/impact";
 import { apiError, getTeamIdentity, requireWorkspaceMember } from "@/lib/team-workspaces.server";
+import { resolveWorkspaceReadToken } from "@/lib/github-app-installations.server";
 import type { RepoAnalysis } from "@/lib/analysis/types";
 
 /**
@@ -590,8 +591,14 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/issues")
           const detailRepo = url.searchParams.get("repo") ?? "";
           const detailNumber = url.searchParams.get("number") ?? "";
           if (detailRepo && detailNumber) {
-            const token = githubToken(request);
-            if (!token) return json({ error: "Connect GitHub first." }, { status: 401 });
+            // OAuth cookie first; App-installed workspaces read through
+            // the bound installation token instead of failing with 401.
+            const token = await resolveWorkspaceReadToken(params.workspaceId, githubToken(request));
+            if (!token)
+              return json(
+                { error: "Connect GitHub or install the GitHub App first." },
+                { status: 401 },
+              );
             return json(await issueDetail(token, detailRepo, detailNumber, params.workspaceId));
           }
 
@@ -621,7 +628,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/issues")
           // that single row forever, no matter how many issues existed now.
           // With a connected session, always read live on the first page and
           // merge it with the stored rows, newest first, one row per issue.
-          const token = githubToken(request);
+          const token = await resolveWorkspaceReadToken(params.workspaceId, githubToken(request));
           if (offset === 0 && token) {
             const live = await liveIssueFeed(token, params.workspaceId);
             const merged = new Map<string, IssueRow>();

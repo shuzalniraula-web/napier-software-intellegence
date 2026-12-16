@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { bindInstallation } from "@/lib/github-app-installations.server";
+import { maybeBackfillWorkspaceConsequence } from "@/lib/consequence-backfill.server";
 import {
   getTeamIdentity,
   isWorkspaceId,
@@ -67,6 +68,24 @@ export const Route = createFileRoute("/api/github/app/callback")({
           id: identity.id,
           login: identity.login,
         });
+        // Seed consequence memory from the repos' real PR history in the
+        // background (bounded + throttled inside), so the workspace the
+        // user lands in already has lessons instead of an empty tab.
+        try {
+          const task = maybeBackfillWorkspaceConsequence(workspaceId, {
+            deadlineMs: 120_000,
+          }).catch((error) =>
+            console.error(
+              "[consequence-backfill] failed",
+              error instanceof Error ? error.message : error,
+            ),
+          );
+          const keepAlive = (request as { waitUntil?: (task: Promise<unknown>) => void }).waitUntil;
+          if (keepAlive) keepAlive(task);
+          else void task;
+        } catch {
+          // Backfill is additive; the consequence tab retries it on load.
+        }
         return redirectTo(`/team/${encodeURIComponent(workspaceId)}`);
       },
     },
