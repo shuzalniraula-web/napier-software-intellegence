@@ -141,9 +141,10 @@ export function lessonDisplay(lesson: ConsequenceLesson): LessonDisplay {
  */
 export function githubCodeUrl(repository: string, path: string | null | undefined): string | null {
   if (!path) return null;
-  const clean = path.replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "");
-  if (!clean) return null;
-  return `https://github.com/${repository}/blob/HEAD/${clean.split("/").map(encodeURIComponent).join("/")}`;
+  // Trim and reject whitespace-only paths
+  const trimmed = path.replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "").trim();
+  if (!trimmed) return null;
+  return `https://github.com/${repository}/blob/HEAD/${trimmed.split("/").map(encodeURIComponent).join("/")}`;
 }
 
 /**
