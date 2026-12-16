@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import {
   ArrowLeft,
   Check,
@@ -23,6 +23,7 @@ import {
 } from "@/components/graph/WorkspaceIcons";
 import { TeamWorkspaceGraph } from "@/components/graph/TeamWorkspaceGraph";
 import { WorkspaceCompany } from "@/components/team/WorkspaceCompany";
+import { LessonDetailPage } from "@/components/team/LessonDetailPage";
 import { WorkspaceSignals, type Feed as SignalFeed } from "@/components/team/WorkspaceSignals";
 import { WorkspaceCowork } from "@/components/team/WorkspaceCowork";
 import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
@@ -119,6 +120,10 @@ type AppInstallStatus = {
 
 function TeamWorkspaceDashboardPage() {
   const { workspaceId } = Route.useParams();
+  // Dedicated lesson view: ?lesson=<id> swaps the tab content for the full
+  // insight page (same shell). Back (history) returns to the exact list.
+  const location = useLocation();
+  const lessonParam = new URLSearchParams(location.searchStr).get("lesson");
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [repositories, setRepositories] = useState<SharedRepository[]>([]);
@@ -606,100 +611,106 @@ function TeamWorkspaceDashboardPage() {
                 key={tab}
                 className={`animate-page-in ${tab === "graph" ? "flex h-full min-h-0 flex-col" : ""}`}
               >
-                {tab === "company" && (
-                  <WorkspaceCompany
-                    workspaceId={workspaceId}
-                    workspaceName={workspace.name}
-                    signals={signalFeed?.signals ?? []}
-                    members={members}
-                    repositories={repositories}
-                    onOpenIssues={() => setTab("issues")}
-                  />
-                )}
-                {tab === "graph" && (
+                {lessonParam ? (
+                  <LessonDetailPage workspaceId={workspaceId} lessonId={lessonParam} />
+                ) : (
                   <>
-                    {!loading && !error && workspace && repositories.length > 0 && (
-                      <section className="animate-rise mb-4 flex shrink-0 flex-wrap items-center justify-end gap-3 pb-2">
-                        <div className="flex flex-wrap items-center justify-end gap-3">
-                          <div className="inline-flex gap-1 text-[11px]">
-                            <button
-                              type="button"
-                              aria-pressed={sharedMode}
-                              onClick={() => setSharedMode(true)}
-                              className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${sharedMode ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                            >
-                              Shared repo
-                            </button>
-                            <button
-                              type="button"
-                              aria-pressed={!sharedMode}
-                              onClick={() => setSharedMode(false)}
-                              className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${!sharedMode ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                            >
-                              Company graph · {repositories.length}
-                            </button>
-                          </div>
-                        </div>
-                        {sharedMode && sharedDetail && (
-                          <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-[11px]">
-                            <span className="text-foreground flex items-center gap-2 text-xs font-medium">
-                              <MapIcon size={14} strokeWidth={1.75} className="text-primary" />{" "}
-                              {sharedDetail.repository}
-                            </span>
-                            <span>
-                              shared by @{sharedDetail.owner} · {sharedDetail.collaborators.length}{" "}
-                              collaborator(s)
-                            </span>
-                          </div>
-                        )}
-                      </section>
+                    {tab === "company" && (
+                      <WorkspaceCompany
+                        workspaceId={workspaceId}
+                        workspaceName={workspace.name}
+                        signals={signalFeed?.signals ?? []}
+                        members={members}
+                        repositories={repositories}
+                        onOpenIssues={() => setTab("issues")}
+                      />
                     )}
-                    <TeamWorkspaceGraph
-                      workspaceId={workspaceId}
-                      workspaceName={workspace.name}
-                      repositories={repositories}
-                      members={members}
-                      perspective={perspective}
-                      signals={signalFeed?.signals ?? []}
-                      phase2={phase2}
-                    />
+                    {tab === "graph" && (
+                      <>
+                        {!loading && !error && workspace && repositories.length > 0 && (
+                          <section className="animate-rise mb-4 flex shrink-0 flex-wrap items-center justify-end gap-3 pb-2">
+                            <div className="flex flex-wrap items-center justify-end gap-3">
+                              <div className="inline-flex gap-1 text-[11px]">
+                                <button
+                                  type="button"
+                                  aria-pressed={sharedMode}
+                                  onClick={() => setSharedMode(true)}
+                                  className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${sharedMode ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                                >
+                                  Shared repo
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-pressed={!sharedMode}
+                                  onClick={() => setSharedMode(false)}
+                                  className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${!sharedMode ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                                >
+                                  Company graph · {repositories.length}
+                                </button>
+                              </div>
+                            </div>
+                            {sharedMode && sharedDetail && (
+                              <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-[11px]">
+                                <span className="text-foreground flex items-center gap-2 text-xs font-medium">
+                                  <MapIcon size={14} strokeWidth={1.75} className="text-primary" />{" "}
+                                  {sharedDetail.repository}
+                                </span>
+                                <span>
+                                  shared by @{sharedDetail.owner} ·{" "}
+                                  {sharedDetail.collaborators.length} collaborator(s)
+                                </span>
+                              </div>
+                            )}
+                          </section>
+                        )}
+                        <TeamWorkspaceGraph
+                          workspaceId={workspaceId}
+                          workspaceName={workspace.name}
+                          repositories={repositories}
+                          members={members}
+                          perspective={perspective}
+                          signals={signalFeed?.signals ?? []}
+                          phase2={phase2}
+                        />
+                      </>
+                    )}
+                    {tab === "signals" && (
+                      <WorkspaceSignals
+                        workspaceId={workspaceId}
+                        initialFeed={signalFeed}
+                        onOpenIssues={() => setTab("issues")}
+                        onOpenCowork={(question) => {
+                          setCoworkTask(question);
+                          setCoworkKey((k) => k + 1);
+                          setTab("cowork");
+                        }}
+                      />
+                    )}
+                    {tab === "issues" && (
+                      <WorkspaceIssues
+                        workspaceId={workspaceId}
+                        onOpenCowork={(question) => {
+                          setCoworkTask(question);
+                          setCoworkKey((k) => k + 1);
+                          setTab("cowork");
+                        }}
+                      />
+                    )}
+                    {tab === "cowork" && (
+                      <WorkspaceCowork
+                        key={coworkKey}
+                        workspaceId={workspaceId}
+                        repositories={repositories}
+                        perspective={perspective}
+                        initialTask={coworkTask}
+                      />
+                    )}
+                    {tab === "consequence" && <WorkspaceConsequence workspaceId={workspaceId} />}
+                    {tab === "report" && <WorkspaceReport workspaceId={workspaceId} />}
+                    {tab === "policy" && <WorkspacePolicy workspaceId={workspaceId} />}
+                    {tab === "files" && <WorkspaceUpload workspaceId={workspaceId} />}
                   </>
                 )}
-                {tab === "signals" && (
-                  <WorkspaceSignals
-                    workspaceId={workspaceId}
-                    initialFeed={signalFeed}
-                    onOpenIssues={() => setTab("issues")}
-                    onOpenCowork={(question) => {
-                      setCoworkTask(question);
-                      setCoworkKey((k) => k + 1);
-                      setTab("cowork");
-                    }}
-                  />
-                )}
-                {tab === "issues" && (
-                  <WorkspaceIssues
-                    workspaceId={workspaceId}
-                    onOpenCowork={(question) => {
-                      setCoworkTask(question);
-                      setCoworkKey((k) => k + 1);
-                      setTab("cowork");
-                    }}
-                  />
-                )}
-                {tab === "cowork" && (
-                  <WorkspaceCowork
-                    key={coworkKey}
-                    workspaceId={workspaceId}
-                    repositories={repositories}
-                    perspective={perspective}
-                    initialTask={coworkTask}
-                  />
-                )}
-                {tab === "consequence" && <WorkspaceConsequence workspaceId={workspaceId} />}
-                {tab === "report" && <WorkspaceReport workspaceId={workspaceId} />}
-                {tab === "policy" && <WorkspacePolicy workspaceId={workspaceId} />}
-                {tab === "files" && <WorkspaceUpload workspaceId={workspaceId} />}
               </div>
             )}
           </div>

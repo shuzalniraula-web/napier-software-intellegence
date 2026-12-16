@@ -1,33 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { LoaderCircle, Search } from "lucide-react";
 import type { ConsequenceLesson } from "@/lib/neural-consequence";
-import { ConsequencePanel } from "@/components/graph/ConsequencePanel";
 import { ConsequencePreview } from "@/components/team/ConsequencePreview";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
-import { fetchOrgCached } from "@/lib/org-cache";
-import { clearConsequenceCache, fetchConsequenceCached } from "@/lib/consequence-cache";
-import { explainLesson, lessonDisplay } from "@/lib/consequence-explain";
-import { contractPathInScope } from "@/lib/contracts";
-import type { BoundaryContract } from "@/lib/org-boundary";
-
-type OrgView = {
-  units: Array<{ id: string; name: string; leadLogin: string | null }>;
-  repoToUnitId: Record<string, string>;
-  boundaryContracts: BoundaryContract[];
-};
-
-function shortDate(value: string): string {
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value.slice(0, 10) : d.toLocaleDateString();
-}
-
-function Eyebrow({ children }: { children: string }) {
-  return (
-    <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-      {children}
-    </p>
-  );
-}
+import { clearConsequenceCache } from "@/lib/consequence-cache";
+import { lessonDisplay } from "@/lib/consequence-explain";
 
 /** Titles are deterministic per kind, so the client renders them itself. */
 const KIND_TITLE: Record<ConsequenceLesson["kind"], string> = {
@@ -62,11 +39,9 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
-  const [org, setOrg] = useState<OrgView | null>(null);
   const [feedNote, setFeedNote] = useState<string | null>(null);
   const [liveFeed, setLiveFeed] = useState<Record<string, string> | null>(null);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<ConsequenceLesson | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [total, setTotal] = useState<number | null>(null);
   const [hasMore, setHasMore] = useState(false);
@@ -111,7 +86,6 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
         setSummary(data.summary ?? null);
         setTotal(typeof data.total === "number" ? data.total : firstPage.length);
         setHasMore(data.hasMore ?? false);
-        setSelected(null);
       } catch (cause) {
         if (!active) return;
         setLessons([]);
@@ -120,15 +94,6 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
         if (active) setLoading(false);
       }
     })();
-    // Org context for team impact (fail-soft: sections degrade to plain repo/path).
-    fetchOrgCached<OrgView>(workspaceId, async () => {
-      const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`);
-      return response.ok ? ((await readJsonSafe(response)) as OrgView | null) : null;
-    })
-      .then((data) => {
-        if (active && data) setOrg(data);
-      })
-      .catch(() => {});
     return () => {
       active = false;
     };
@@ -212,10 +177,9 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
   /** One quiet row for a lesson with no checked outcomes — path + one sentence. */
   const watchingRow = (lesson: ConsequenceLesson) => (
     <li key={lesson.id}>
-      <button
-        type="button"
-        onClick={() => setSelected(lesson)}
-        className="hover:bg-surface-2 w-full px-1 py-3.5 text-left transition-colors"
+      <a
+        href={`/team/${workspaceId}?lesson=${encodeURIComponent(lesson.id)}`}
+        className="hover:bg-surface-2 block w-full px-1 py-3.5 text-left transition-colors"
       >
         <p className="text-foreground text-[13px] font-medium">
           {lesson.path ?? lesson.repository}
@@ -228,17 +192,16 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
         <p className="text-muted-foreground mt-1 max-w-xl text-xs leading-relaxed">
           {lessonDisplay(lesson).summary}
         </p>
-      </button>
+      </a>
     </li>
   );
 
   /** Full row for a lesson with checked outcomes. */
   const provenRow = (lesson: ConsequenceLesson) => (
     <li key={lesson.id} className="animate-rise">
-      <button
-        type="button"
-        onClick={() => setSelected(lesson)}
-        className="hover:bg-surface-2 w-full px-1 py-5 text-left transition-colors"
+      <a
+        href={`/team/${workspaceId}?lesson=${encodeURIComponent(lesson.id)}`}
+        className="hover:bg-surface-2 block w-full px-1 py-5 text-left transition-colors"
       >
         <div className="flex flex-wrap items-baseline gap-x-2.5">
           <span className="text-foreground text-[13px] font-medium">
@@ -252,7 +215,7 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
         <p className="text-muted-foreground mt-1.5 max-w-xl text-xs leading-relaxed">
           {lessonDisplay(lesson).summary}
         </p>
-      </button>
+      </a>
     </li>
   );
 
@@ -335,199 +298,49 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
         />
       </div>
 
-      {selected ? (
-        <div className="space-y-5">
+      <div>
+        <ul className="animate-rise divide-border divide-y">
+          {visibleLessons.map((lesson) =>
+            lesson.resolved > 0 ? provenRow(lesson) : watchingRow(lesson),
+          )}
+        </ul>
+        {collapseWatching && watchingLoaded > 0 && (
           <button
             type="button"
-            onClick={() => setSelected(null)}
-            className="text-muted-foreground hover:text-foreground text-xs"
+            onClick={() => setWatchingOpen(true)}
+            className="border-border/60 flex w-full items-center justify-between gap-4 border-t px-1 py-4 text-left"
           >
-            ← All lessons
+            <span className="text-muted-foreground text-xs">
+              {watchingLoaded} being watched — outcomes pending
+            </span>
+            <span className="text-muted-foreground shrink-0 text-xs">Show</span>
           </button>
-          <div className="space-y-1">
-            <p className="font-mono text-[11px] text-muted-foreground">
-              {selected.repository}
-              {selected.path ? ` · ${selected.path}` : ""}
+        )}
+        {lessons.length === 0 && (
+          <p className="text-muted-foreground py-6 text-center text-xs">
+            {debouncedQuery || kindFilter !== "all"
+              ? "Nothing matches that filter."
+              : "No lessons match yet."}
+          </p>
+        )}
+        {total !== null && lessons.length > 0 && (
+          <div className="border-border/60 flex items-center justify-between gap-4 border-t pt-4">
+            <p className="text-muted-foreground text-[11px]">
+              Showing {lessons.length} of {total}
             </p>
-            <ConsequencePanel lesson={selected} />
-          </div>
-
-          {(() => {
-            const explain = explainLesson(selected);
-            const unitName = (id: string) => org?.units.find((u) => u.id === id)?.name ?? id;
-            const ownerUnitId = org?.repoToUnitId[selected.repository];
-            const ownerUnit = org?.units.find((u) => u.id === ownerUnitId);
-            const publicForPath = (org?.boundaryContracts ?? []).filter(
-              (c) =>
-                c.visibility === "public" &&
-                c.owner === selected.repository &&
-                c.path &&
-                selected.path &&
-                contractPathInScope(c.path, [selected.path]),
-            );
-            const externalUnits = [
-              ...new Set(publicForPath.flatMap((c) => c.externalConsumers.map((x) => x.unitId))),
-            ].filter((u) => u !== ownerUnitId);
-            const history: Array<[string, string]> = [
-              ["Changes reviewed", String(selected.reviews)],
-              ["Outcomes checked in CI", String(selected.resolved)],
-              ["Broke", String(selected.breaks)],
-              ["Caught before merge", String(selected.caught)],
-              ["Missed (broke in CI)", String(selected.misses)],
-              ["False alarms", String(selected.falseAlarms)],
-            ];
-            return (
-              <>
-                <section className="space-y-1.5">
-                  <Eyebrow>What happened</Eyebrow>
-                  <p className="max-w-2xl text-[13px] leading-relaxed">{explain.what}</p>
-                </section>
-
-                <section className="space-y-1.5">
-                  <Eyebrow>Impact on the team</Eyebrow>
-                  {publicForPath.length > 0 ? (
-                    <p className="text-muted-foreground max-w-2xl text-[12px] leading-relaxed">
-                      This path is a public contract ({publicForPath.map((c) => c.name).join(", ")}
-                      ). Other pods consume it:{" "}
-                      {externalUnits.map(unitName).join(", ") || "its own pod"}. A break here does
-                      not stay local — it reaches those pods.
-                    </p>
-                  ) : (
-                    <p className="text-muted-foreground max-w-2xl text-[12px] leading-relaxed">
-                      No public contract is recorded for this exact path in stored analysis, so the
-                      impact stays inside {ownerUnit?.name ?? selected.repository} unless a consumer
-                      outside it imports this code.
-                    </p>
-                  )}
-                  {ownerUnit && (
-                    <p className="text-muted-foreground text-[11px]">
-                      Owning pod: {ownerUnit.name}
-                      {ownerUnit.leadLogin ? ` · lead @${ownerUnit.leadLogin}` : ""}
-                    </p>
-                  )}
-                </section>
-
-                <section className="space-y-1.5">
-                  <Eyebrow>The history, in numbers</Eyebrow>
-                  <div className="grid max-w-2xl grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
-                    {history.map(([label, value]) => (
-                      <p key={label} className="text-[11px]">
-                        <span className="text-muted-foreground">{label}: </span>
-                        <span className="font-mono font-medium">{value}</span>
-                      </p>
-                    ))}
-                  </div>
-                  <p className="text-muted-foreground text-[10px]">
-                    First seen {shortDate(selected.firstAt)} · most recent{" "}
-                    {shortDate(selected.lastAt)} · break rate {selected.breakRatePercent}% vs{" "}
-                    {Math.round(selected.baseRate * 100)}% company baseline ({selected.lift}×)
-                  </p>
-                  {selected.evidenceRefs.length > 0 && (
-                    <p className="text-muted-foreground font-mono text-[10px] leading-relaxed">
-                      Evidence: {selected.evidenceRefs.join(" · ")}
-                    </p>
-                  )}
-                </section>
-
-                <section className="space-y-1.5">
-                  <Eyebrow>How it was handled</Eyebrow>
-                  <p className="text-muted-foreground max-w-2xl text-[12px] leading-relaxed">
-                    {explain.handled}
-                  </p>
-                </section>
-
-                {(() => {
-                  const fix = lessonDisplay(selected).fix;
-                  if (!fix || (!fix.before && !fix.after)) return null;
-                  return (
-                    <section className="space-y-2.5">
-                      <Eyebrow>The prepared fix</Eyebrow>
-                      {fix.patternName && (
-                        <p className="text-muted-foreground text-[12px]">
-                          Pattern “{fix.patternName}”
-                          {fix.filePath ? (
-                            <>
-                              {" "}
-                              in <span className="font-mono">{fix.filePath}</span>
-                            </>
-                          ) : (
-                            ""
-                          )}
-                          .
-                        </p>
-                      )}
-                      {fix.before && (
-                        <div className="space-y-1">
-                          <p className="text-muted-foreground font-mono text-[10px] tracking-wide uppercase">
-                            Before
-                          </p>
-                          <pre className="text-muted-foreground max-w-2xl overflow-x-auto font-mono text-[11px] leading-relaxed">
-                            {clipCode(fix.before)}
-                          </pre>
-                        </div>
-                      )}
-                      {fix.after && (
-                        <div className="space-y-1">
-                          <p className="text-muted-foreground font-mono text-[10px] tracking-wide uppercase">
-                            After
-                          </p>
-                          <pre className="text-foreground max-w-2xl overflow-x-auto font-mono text-[11px] leading-relaxed">
-                            {clipCode(fix.after)}
-                          </pre>
-                        </div>
-                      )}
-                    </section>
-                  );
-                })()}
-              </>
-            );
-          })()}
-        </div>
-      ) : (
-        <div>
-          <ul className="animate-rise divide-border divide-y">
-            {visibleLessons.map((lesson) =>
-              lesson.resolved > 0 ? provenRow(lesson) : watchingRow(lesson),
+            {hasMore && (
+              <button
+                type="button"
+                onClick={() => void loadMore()}
+                disabled={loadingMore}
+                className="border-border hover:border-primary/40 rounded-lg border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+              >
+                {loadingMore ? "Loading…" : "Show more"}
+              </button>
             )}
-          </ul>
-          {collapseWatching && watchingLoaded > 0 && (
-            <button
-              type="button"
-              onClick={() => setWatchingOpen(true)}
-              className="border-border/60 flex w-full items-center justify-between gap-4 border-t px-1 py-4 text-left"
-            >
-              <span className="text-muted-foreground text-xs">
-                {watchingLoaded} being watched — outcomes pending
-              </span>
-              <span className="text-muted-foreground shrink-0 text-xs">Show</span>
-            </button>
-          )}
-          {lessons.length === 0 && (
-            <p className="text-muted-foreground py-6 text-center text-xs">
-              {debouncedQuery || kindFilter !== "all"
-                ? "Nothing matches that filter."
-                : "No lessons match yet."}
-            </p>
-          )}
-          {total !== null && lessons.length > 0 && (
-            <div className="border-border/60 flex items-center justify-between gap-4 border-t pt-4">
-              <p className="text-muted-foreground text-[11px]">
-                Showing {lessons.length} of {total}
-              </p>
-              {hasMore && (
-                <button
-                  type="button"
-                  onClick={() => void loadMore()}
-                  disabled={loadingMore}
-                  className="border-border hover:border-primary/40 rounded-lg border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
-                >
-                  {loadingMore ? "Loading…" : "Show more"}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

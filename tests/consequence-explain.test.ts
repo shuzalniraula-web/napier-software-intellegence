@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { explainLesson, lessonDisplay } from "../src/lib/consequence-explain";
+import {
+  evidenceRefUrl,
+  explainLesson,
+  githubCodeUrl,
+  lessonDisplay,
+} from "../src/lib/consequence-explain";
 import type { ConsequenceLesson } from "../src/lib/neural-consequence";
 
 const lesson = (over: Partial<ConsequenceLesson>): ConsequenceLesson =>
@@ -129,6 +134,28 @@ describe("lessonDisplay (list rows never dump raw payloads)", () => {
       "Napier is still watching this path — no reviewed changes recorded yet.",
     );
     expect(display.unproven).toBe(true);
+  });
+
+  test("githubCodeUrl builds a HEAD blob link, segments encoded", () => {
+    expect(githubCodeUrl("acme/billing", "src/lib/my file.ts")).toBe(
+      "https://github.com/acme/billing/blob/HEAD/src/lib/my%20file.ts",
+    );
+    expect(githubCodeUrl("acme/billing", "./src\\lib\\x.ts")).toBe(
+      "https://github.com/acme/billing/blob/HEAD/src/lib/x.ts",
+    );
+    expect(githubCodeUrl("acme/billing", null)).toBeNull();
+    expect(githubCodeUrl("acme/billing", "  ")).toBeNull();
+  });
+
+  test("evidenceRefUrl links commit shas and PR refs, leaves labels plain", () => {
+    expect(evidenceRefUrl("acme/billing", "b0f3dfa9c1e2")).toBe(
+      "https://github.com/acme/billing/commit/b0f3dfa9c1e2",
+    );
+    expect(evidenceRefUrl("acme/billing", "#123")).toBe("https://github.com/acme/billing/pull/123");
+    expect(evidenceRefUrl("acme/billing", "pr:45")).toBe("https://github.com/acme/billing/pull/45");
+    expect(evidenceRefUrl("acme/billing", "42")).toBe("https://github.com/acme/billing/pull/42");
+    expect(evidenceRefUrl("acme/billing", "ci:123")).toBeNull();
+    expect(evidenceRefUrl("acme/billing", "deploy-2026-12-01")).toBeNull();
   });
 
   test("flat fix shape (no wrapper key) is also understood", () => {

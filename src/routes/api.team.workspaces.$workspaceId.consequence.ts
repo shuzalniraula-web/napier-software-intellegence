@@ -5,6 +5,7 @@ import { mapConcurrent } from "@/lib/map-concurrent";
 import { apiError, getTeamIdentity, requireWorkspaceMember } from "@/lib/team-workspaces.server";
 import {
   loadStoredLessons,
+  loadStoredLessonById,
   loadStoredLessonsPage,
   consequenceOverview,
   consequenceReport,
@@ -27,6 +28,23 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/conseque
           const url = new URL(request.url);
           const repository = url.searchParams.get("repository") ?? "";
           const path = url.searchParams.get("path") ?? "";
+
+          // Single-lesson mode (dedicated lesson page): one exact lookup
+          // plus same-repository context. No full-memory payload.
+          const lessonId = url.searchParams.get("lessonId") ?? "";
+          if (lessonId) {
+            const lesson = await loadStoredLessonById(params.workspaceId, lessonId).catch(
+              () => null,
+            );
+            if (!lesson) return json({ error: "Lesson not found.", lesson: null }, { status: 404 });
+            const relatedPage = await loadStoredLessonsPage(params.workspaceId, {
+              q: lesson.repository,
+              limit: 9,
+              offset: 0,
+            }).catch(() => null);
+            const related = (relatedPage?.page ?? []).filter((l) => l.id !== lesson.id).slice(0, 8);
+            return json({ lesson, related });
+          }
 
           // Degrade, never explode: a ledger read failure returns an honest
           // empty memory with a note, so the tab explains itself instead of

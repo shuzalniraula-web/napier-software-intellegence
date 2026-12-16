@@ -133,3 +133,29 @@ export function lessonDisplay(lesson: ConsequenceLesson): LessonDisplay {
   }
   return { unproven, summary: raw.replace(/\s+/g, " ") };
 }
+
+/**
+ * Direct GitHub code link for a repo path — the "go to that exact place"
+ * action from a lesson. Segments are encoded individually; HEAD follows
+ * the default branch so the link never rots on renames of branches.
+ */
+export function githubCodeUrl(repository: string, path: string | null | undefined): string | null {
+  if (!path) return null;
+  const clean = path.replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "");
+  if (!clean) return null;
+  return `https://github.com/${repository}/blob/HEAD/${clean.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+/**
+ * Link for an evidence ref when it identifies one: a commit sha or a PR
+ * number («#123», «pr:123», bare «123»). Anything else renders as plain
+ * text — refs are evidence labels, not guesses.
+ */
+export function evidenceRefUrl(repository: string, ref: string): string | null {
+  const t = ref.trim();
+  if (/^[0-9a-f]{7,40}$/i.test(t)) return `https://github.com/${repository}/commit/${t}`;
+  const match = t.match(/#(\d+)$/) ?? t.match(/^(?:pr|pull)[:#]?(\d+)$/i);
+  if (match) return `https://github.com/${repository}/pull/${match[1]}`;
+  if (/^\d+$/.test(t)) return `https://github.com/${repository}/pull/${t}`;
+  return null;
+}

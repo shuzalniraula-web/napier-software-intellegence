@@ -402,6 +402,53 @@ export async function loadStoredLessonsPage(
   }
 }
 
+/**
+ * One lesson by id — stored row first (exact id), then the stored list,
+ * then ledger derivation. The dedicated lesson page's single lookup;
+ * returns null when the lesson genuinely does not exist.
+ */
+export async function loadStoredLessonById(
+  workspaceId: string,
+  lessonId: string,
+): Promise<ConsequenceLesson | null> {
+  if (memoryTableAvailable) {
+    try {
+      const client = supabaseAdmin as unknown as {
+        from(name: string): {
+          select(columns: string): {
+            eq(
+              column: string,
+              value: unknown,
+            ): {
+              eq(
+                column: string,
+                value: unknown,
+              ): Promise<{
+                data: Record<string, unknown> | null;
+                error: { message: string; code?: string } | null;
+              }>;
+            };
+          };
+        };
+      };
+      const { data, error } = await client
+        .from("nykst_consequence_memory")
+        .select(STORED_COLUMNS)
+        .eq("workspace_id", workspaceId)
+        .eq("id", `${workspaceId}:${lessonId}`);
+      if (!error && data) return storedRowToLesson(data);
+      if (error && tableMissing(error)) memoryTableAvailable = false;
+    } catch {
+      // Fall through to the scans below.
+    }
+  }
+  const stored = await loadStoredLessons(workspaceId).catch(() => [] as ConsequenceLesson[]);
+  const hit = stored.find((l) => l.id === lessonId);
+  if (hit) return hit;
+  const derived = await loadConsequenceLessons(workspaceId).catch(() => [] as ConsequenceLesson[]);
+  return derived.find((l) => l.id === lessonId) ?? null;
+}
+
 /** The single question every caller asks: what does history say about this path? */
 export async function consequenceForecast(
   workspaceId: string,
