@@ -160,7 +160,9 @@ fn normalize(path: &str) -> String {
 fn in_scope(candidate: &str, target: &str) -> bool {
     let value = normalize(candidate);
     let target = normalize(target);
-    value == target || value.ends_with(&format!("/{target}")) || target.ends_with(&format!("/{value}"))
+    value == target
+        || value.ends_with(&format!("/{target}"))
+        || target.ends_with(&format!("/{value}"))
 }
 
 fn external_units(contracts: &[&ContractInput]) -> Vec<String> {
@@ -181,7 +183,9 @@ struct UnionFind {
 
 impl UnionFind {
     fn new(n: usize) -> Self {
-        Self { parent: (0..n).collect() }
+        Self {
+            parent: (0..n).collect(),
+        }
     }
     fn find(&mut self, x: usize) -> usize {
         if self.parent[x] != x {
@@ -244,7 +248,9 @@ pub fn compute_collisions(req: &CollisionsRequest) -> CollisionsResponse {
 
     // (b) downstream break
     for (i, pr_i) in prs.iter().enumerate() {
-        let Some(contracts_i) = touched.get(&i) else { continue };
+        let Some(contracts_i) = touched.get(&i) else {
+            continue;
+        };
         for c in contracts_i {
             for (j, pr_j) in prs.iter().enumerate() {
                 if i == j {
@@ -293,7 +299,8 @@ pub fn compute_collisions(req: &CollisionsRequest) -> CollisionsResponse {
         let mut kinds: BTreeSet<String> = BTreeSet::new();
         for (k, kind) in &pair_kinds {
             let parts: Vec<usize> = k.split(':').filter_map(|p| p.parse().ok()).collect();
-            if parts.len() == 2 && member_set.contains(&parts[0]) && member_set.contains(&parts[1]) {
+            if parts.len() == 2 && member_set.contains(&parts[0]) && member_set.contains(&parts[1])
+            {
                 kinds.insert(kind.clone());
             }
         }
@@ -346,7 +353,11 @@ pub fn compute_collisions(req: &CollisionsRequest) -> CollisionsResponse {
         collisions.push(CollisionGroup {
             id: format!(
                 "collision:{}:{}",
-                contracts.iter().map(|c| c.id.clone()).collect::<Vec<_>>().join("+"),
+                contracts
+                    .iter()
+                    .map(|c| c.id.clone())
+                    .collect::<Vec<_>>()
+                    .join("+"),
                 group_prs
                     .iter()
                     .map(|p| format!("{}#{}", p.repository_full_name, p.number))
@@ -356,7 +367,11 @@ pub fn compute_collisions(req: &CollisionsRequest) -> CollisionsResponse {
             kind: kind.to_string(),
             contracts: contracts
                 .iter()
-                .map(|c| ContractRef { id: c.id.clone(), name: c.name.clone(), owner: c.owner.clone() })
+                .map(|c| ContractRef {
+                    id: c.id.clone(),
+                    name: c.name.clone(),
+                    owner: c.owner.clone(),
+                })
                 .collect(),
             prs: group_prs.iter().map(|p| PrRef::from(*p)).collect(),
             affected_unit_ids: affected.into_iter().collect(),
@@ -369,7 +384,7 @@ pub fn compute_collisions(req: &CollisionsRequest) -> CollisionsResponse {
     // consumers count too (mirrors the TS layer: visibility gates collisions
     // between teams, consumer-presence gates pre-flight within any repo).
     let mut preflight = Vec::new();
-    for (i, pr) in prs.iter().enumerate() {
+    for pr in prs.iter() {
         let contracts: Vec<&ContractInput> = req
             .contracts
             .iter()
@@ -420,7 +435,9 @@ pub fn compute_collisions(req: &CollisionsRequest) -> CollisionsResponse {
                 .map(|g| {
                     g.prs
                         .iter()
-                        .filter(|p| !(p.repository == pr.repository_full_name && p.number == pr.number))
+                        .filter(|p| {
+                            !(p.repository == pr.repository_full_name && p.number == pr.number)
+                        })
                         .cloned()
                         .collect()
                 })
@@ -429,14 +446,24 @@ pub fn compute_collisions(req: &CollisionsRequest) -> CollisionsResponse {
         });
     }
 
-    CollisionsResponse { collisions, preflight }
+    CollisionsResponse {
+        collisions,
+        preflight,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn contract(id: &str, name: &str, owner: &str, path: &str, unit: &str, ext: Vec<ExternalConsumer>) -> ContractInput {
+    fn contract(
+        id: &str,
+        name: &str,
+        owner: &str,
+        path: &str,
+        unit: &str,
+        ext: Vec<ExternalConsumer>,
+    ) -> ContractInput {
         ContractInput {
             id: id.into(),
             name: name.into(),
@@ -505,10 +532,15 @@ mod tests {
         let out = compute_collisions(&req);
         assert_eq!(out.collisions.len(), 1);
         assert_eq!(out.collisions[0].kind, "downstream-break");
-        assert!(out.collisions[0].affected_unit_ids.contains(&"pod:checkout".to_string()));
+        assert!(out.collisions[0]
+            .affected_unit_ids
+            .contains(&"pod:checkout".to_string()));
         // Pre-flight for the contract changer names the downstream pod + active edit.
         let pf = out.preflight.iter().find(|e| e.pr.number == "88").unwrap();
-        assert_eq!(pf.contracts[0].external_unit_ids, vec!["pod:checkout".to_string()]);
+        assert_eq!(
+            pf.contracts[0].external_unit_ids,
+            vec!["pod:checkout".to_string()]
+        );
         assert_eq!(pf.active_edits.len(), 1);
     }
 
@@ -527,7 +559,12 @@ mod tests {
         c.visibility = "internal".into();
         c.consumers = vec!["src/charge.ts".into()];
         let req = CollisionsRequest {
-            prs: vec![pr("acme/billing", "88", "pod:payments", vec!["src/internal.ts"])],
+            prs: vec![pr(
+                "acme/billing",
+                "88",
+                "pod:payments",
+                vec!["src/internal.ts"],
+            )],
             contracts: vec![c],
             lessons: vec![],
         };
@@ -540,7 +577,12 @@ mod tests {
     #[test]
     fn solo_and_internal_changes_do_not_collide() {
         let req = CollisionsRequest {
-            prs: vec![pr("acme/billing", "88", "pod:payments", vec!["src/charge.ts"])],
+            prs: vec![pr(
+                "acme/billing",
+                "88",
+                "pod:payments",
+                vec!["src/charge.ts"],
+            )],
             contracts: fixture(),
             lessons: vec![],
         };
@@ -550,7 +592,12 @@ mod tests {
     #[test]
     fn preflight_carries_invariants() {
         let req = CollisionsRequest {
-            prs: vec![pr("acme/billing", "88", "pod:payments", vec!["src/charge.ts"])],
+            prs: vec![pr(
+                "acme/billing",
+                "88",
+                "pod:payments",
+                vec!["src/charge.ts"],
+            )],
             contracts: fixture(),
             lessons: vec![LessonInput {
                 repository: "acme/billing".into(),

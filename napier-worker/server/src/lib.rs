@@ -689,10 +689,13 @@ async fn consequences_record_handler(
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     require_sandbox(&state.cfg, &headers)?;
     match napier_core::consequences::record_consequence(&req) {
-        Ok(response) => Ok(Json(serde_json::to_value(response).unwrap_or_else(|e| {
-            serde_json::json!({ "error": format!("serialization failed: {e}") })
-        }))),
-        Err(e) => Err((StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e })))),
+        Ok(response) => Ok(Json(serde_json::to_value(response).unwrap_or_else(
+            |e| serde_json::json!({ "error": format!("serialization failed: {e}") }),
+        ))),
+        Err(e) => Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e })),
+        )),
     }
 }
 

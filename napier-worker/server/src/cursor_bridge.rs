@@ -55,9 +55,7 @@ pub fn detect_cursor_login_url(text: &str) -> Option<String> {
     let start = text.find(PREFIX)?;
     let tail = &text[start..];
     let end = tail
-        .find(|c: char| {
-            c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | ')' | ']')
-        })
+        .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | ')' | ']'))
         .unwrap_or(tail.len());
     let url = &tail[..end];
     if url.len() > PREFIX.len() {
@@ -129,14 +127,16 @@ pub fn cursor_hooks_settings(existing: Value) -> Value {
     };
     let obj = root.as_object_mut().expect("object");
     obj.insert("version".to_string(), json!(1));
-    let hooks = obj
-        .entry("hooks".to_string())
-        .or_insert_with(|| json!({}));
+    let hooks = obj.entry("hooks".to_string()).or_insert_with(|| json!({}));
     if !hooks.is_object() {
         *hooks = json!({});
     }
     let hooks_obj = hooks.as_object_mut().expect("object");
-    for (event, value) in napier_hook_entries().as_object().cloned().unwrap_or_default() {
+    for (event, value) in napier_hook_entries()
+        .as_object()
+        .cloned()
+        .unwrap_or_default()
+    {
         let ours = value[0]["command"].as_str().unwrap_or_default().to_string();
         let list = hooks_obj.entry(event).or_insert_with(|| json!([]));
         if !list.is_array() {
@@ -185,9 +185,12 @@ async fn ensure_cursor_workspace(
     let repo = user_dir.join("repo");
     let data_dir = user_dir.join("data");
     for dir in [&home, &repo, &data_dir] {
-        tokio::fs::create_dir_all(dir)
-            .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("workspace dir: {e}")))?;
+        tokio::fs::create_dir_all(dir).await.map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("workspace dir: {e}"),
+            )
+        })?;
     }
 
     let has_git = repo.join(".git").exists();
@@ -201,14 +204,30 @@ async fn ensure_cursor_workspace(
                 300,
             )
             .await
-            .map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, format!("clone failed: {e}")))?;
+            .map_err(|e| {
+                (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    format!("clone failed: {e}"),
+                )
+            })?;
         } else {
             run_git(&["init"], Some(&repo), 60)
                 .await
                 .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("git init: {e}")))?;
-            let _ = tokio::fs::write(repo.join(".napier-workspace.txt"), "Napier Cursor workspace\n").await;
+            let _ = tokio::fs::write(
+                repo.join(".napier-workspace.txt"),
+                "Napier Cursor workspace\n",
+            )
+            .await;
             let _ = run_git(
-                &["-c", "user.email=napier@localhost", "-c", "user.name=napier", "add", "-A"],
+                &[
+                    "-c",
+                    "user.email=napier@localhost",
+                    "-c",
+                    "user.name=napier",
+                    "add",
+                    "-A",
+                ],
                 Some(&repo),
                 60,
             )
@@ -279,7 +298,13 @@ impl CursorSession {
 
 pub type CursorSessions = Arc<Mutex<HashMap<String, Arc<CursorSession>>>>;
 
-fn apply_cursor_env(cmd: &mut CommandBuilder, home: &Path, data_dir: &Path, index_path: &Path, events_path: &Path) {
+fn apply_cursor_env(
+    cmd: &mut CommandBuilder,
+    home: &Path,
+    data_dir: &Path,
+    index_path: &Path,
+    events_path: &Path,
+) {
     cmd.env_clear();
     cmd.env("HOME", home);
     cmd.env("TERM", "xterm-256color");
@@ -289,7 +314,14 @@ fn apply_cursor_env(cmd: &mut CommandBuilder, home: &Path, data_dir: &Path, inde
     if let Ok(path) = std::env::var("PATH") {
         cmd.env("PATH", path);
     }
-    for key in ["SystemRoot", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA"] {
+    for key in [
+        "SystemRoot",
+        "TEMP",
+        "TMP",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+    ] {
         if let Ok(value) = std::env::var(key) {
             cmd.env(key, value);
         }
@@ -307,7 +339,14 @@ async fn cursor_authenticated(home: &Path, data_dir: &Path) -> bool {
     if let Ok(path) = std::env::var("PATH") {
         cmd.env("PATH", path);
     }
-    for key in ["SystemRoot", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA"] {
+    for key in [
+        "SystemRoot",
+        "TEMP",
+        "TMP",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+    ] {
         if let Ok(value) = std::env::var(key) {
             cmd.env(key, value);
         }
@@ -373,12 +412,23 @@ fn spawn_pty_process(
             pixel_width: 0,
             pixel_height: 0,
         })
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("openpty failed: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("openpty failed: {e}"),
+            )
+        })?;
 
     let mut cmd = CommandBuilder::new("cursor-agent");
     cmd.args(args);
     cmd.cwd(&session.repo);
-    apply_cursor_env(&mut cmd, &session.home, &session.data_dir, &session.index_path, &session.events_path);
+    apply_cursor_env(
+        &mut cmd,
+        &session.home,
+        &session.data_dir,
+        &session.index_path,
+        &session.events_path,
+    );
     if no_open_browser {
         cmd.env("NO_OPEN_BROWSER", "1");
     }
@@ -392,10 +442,16 @@ fn spawn_pty_process(
         )
     })?;
     let writer = pair.master.take_writer().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("pty writer: {e}"))
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("pty writer: {e}"),
+        )
     })?;
     let reader = pair.master.try_clone_reader().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("pty reader: {e}"))
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("pty reader: {e}"),
+        )
     })?;
     // Keep the slave handle open for the process lifetime (ConPTY stdinEOF
     // guard — same as the Claude bridge); the slave type is not Send.
@@ -468,7 +524,9 @@ fn create_session(
         data_dir,
         index_path: user_dir.join(".napier-index.json"),
         writer: Arc::new(Mutex::new(Box::new(SinkWriter) as Box<dyn Write + Send>)),
-        child: Arc::new(Mutex::new(Box::new(NoopChild) as Box<dyn portable_pty::Child + Send>)),
+        child: Arc::new(Mutex::new(
+            Box::new(NoopChild) as Box<dyn portable_pty::Child + Send>
+        )),
         tx,
         log: Arc::new(Mutex::new(std::collections::VecDeque::new())),
         auth_url: Arc::new(Mutex::new(None)),
@@ -713,14 +771,23 @@ pub async fn rollback_handler(
     };
 
     let out = tokio::process::Command::new("git")
-        .args(["-C", &session.repo.to_string_lossy(), "reset", "--hard", &sha])
+        .args([
+            "-C",
+            &session.repo.to_string_lossy(),
+            "reset",
+            "--hard",
+            &sha,
+        ])
         .output()
         .await
         .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("git reset: {e}")))?;
     if !out.status.success() {
         return Err(api_err(
             StatusCode::UNPROCESSABLE_ENTITY,
-            format!("rollback failed: {}", String::from_utf8_lossy(&out.stderr).trim()),
+            format!(
+                "rollback failed: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ),
         ));
     }
     session.broadcast(json!({ "type": "hook", "event": { "type": "rollback", "sha": sha } }));
@@ -781,7 +848,11 @@ async fn handle_socket(mut socket: WebSocket, session: Arc<CursorSession>) {
     };
     if let Some(joined) = replay {
         let _ = socket
-            .send(Message::Text(json!({ "type": "output", "text": joined }).to_string().into()))
+            .send(Message::Text(
+                json!({ "type": "output", "text": joined })
+                    .to_string()
+                    .into(),
+            ))
             .await;
     }
     let status = json!({
@@ -789,7 +860,11 @@ async fn handle_socket(mut socket: WebSocket, session: Arc<CursorSession>) {
         "authenticated": session.authenticated.load(Ordering::Relaxed),
         "authUrl": session.auth_url.lock().expect("auth url lock").clone(),
     });
-    if socket.send(Message::Text(status.to_string().into())).await.is_err() {
+    if socket
+        .send(Message::Text(status.to_string().into()))
+        .await
+        .is_err()
+    {
         return;
     }
 
@@ -851,8 +926,12 @@ mod tests {
 
     #[test]
     fn status_json_parsing() {
-        assert!(parse_status_json(r#"{"isAuthenticated":true,"status":"authenticated"}"#));
-        assert!(!parse_status_json(r#"{"isAuthenticated":false,"message":"Not logged in"}"#));
+        assert!(parse_status_json(
+            r#"{"isAuthenticated":true,"status":"authenticated"}"#
+        ));
+        assert!(!parse_status_json(
+            r#"{"isAuthenticated":false,"message":"Not logged in"}"#
+        ));
         assert!(!parse_status_json("not json"));
         assert!(!parse_status_json("{}"));
     }

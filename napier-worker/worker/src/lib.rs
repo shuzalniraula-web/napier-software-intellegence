@@ -181,16 +181,15 @@ pub fn consequences_record_value(
     req: napier_core::consequences::RecordRequest,
 ) -> serde_json::Value {
     match napier_core::consequences::record_consequence(&req) {
-        Ok(response) => serde_json::to_value(&response)
-            .unwrap_or_else(|e| serde_json::json!({ "error": format!("serialization failed: {e}") })),
+        Ok(response) => serde_json::to_value(&response).unwrap_or_else(
+            |e| serde_json::json!({ "error": format!("serialization failed: {e}") }),
+        ),
         Err(e) => serde_json::json!({ "error": e }),
     }
 }
 
 /// [`napier_core::consequences::query_consequences`] serialized for the wire.
-pub fn consequences_query_value(
-    req: napier_core::consequences::QueryRequest,
-) -> serde_json::Value {
+pub fn consequences_query_value(req: napier_core::consequences::QueryRequest) -> serde_json::Value {
     let response = napier_core::consequences::query_consequences(&req);
     serde_json::to_value(&response)
         .unwrap_or_else(|e| serde_json::json!({ "error": format!("serialization failed: {e}") }))

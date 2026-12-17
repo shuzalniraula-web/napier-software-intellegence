@@ -322,9 +322,7 @@ fn related_path(a: &str, b: &str) -> bool {
     if a.is_empty() || b.is_empty() {
         return a == b;
     }
-    a == b
-        || a.starts_with(&format!("{b}/"))
-        || b.starts_with(&format!("{a}/"))
+    a == b || a.starts_with(&format!("{b}/")) || b.starts_with(&format!("{a}/"))
 }
 
 fn record_matches(record: &ConsequenceRecord, query: &ConsequenceQuery) -> bool {
@@ -373,8 +371,7 @@ fn record_matches(record: &ConsequenceRecord, query: &ConsequenceQuery) -> bool 
                 .split_once(':')
                 .map(|(_, rest)| rest.to_string())
                 .unwrap_or_else(|| dep.clone());
-            related_path(&normalize_path(&dep_path), &wanted)
-                || dep.trim() == dependency.trim()
+            related_path(&normalize_path(&dep_path), &wanted) || dep.trim() == dependency.trim()
         });
         if !hit {
             return false;
@@ -529,7 +526,8 @@ mod tests {
             severity: Severity::High,
             outcome: Outcome::Broke,
             occurred_at: "2026-12-01T10:00:00Z".into(),
-            lesson: "chargeCard broke checkout twice — signature changes need a consumer review".into(),
+            lesson: "chargeCard broke checkout twice — signature changes need a consumer review"
+                .into(),
             evidence_refs: vec!["ci:123".into()],
         }
     }
@@ -688,8 +686,8 @@ mod tests {
     #[test]
     fn record_then_query_roundtrip() {
         // The full store -> retrieve loop the API boundary performs.
-        let response = record_consequence(&RecordRequest { record: raw() })
-            .expect("record must be accepted");
+        let response =
+            record_consequence(&RecordRequest { record: raw() }).expect("record must be accepted");
         let out = query_consequences(&QueryRequest {
             records: vec![response.stored],
             query: ConsequenceQuery {
