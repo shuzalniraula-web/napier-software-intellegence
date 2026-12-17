@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LoaderCircle, Sparkles } from "lucide-react";
+import { LoaderCircle, Sparkles, Shield, Globe, Users, BarChart3 } from "lucide-react";
 import {
   CoworkRequestError,
   fetchKeyStatus,
@@ -16,8 +16,8 @@ import { readJsonSafe } from "@/lib/safe-json";
 import { NativeAgentRoom, type AgentId } from "@/components/team/WorkspaceNativeAgent";
 
 /**
- * Co Work: one composer, no boxes stacked in boxes, no history panel.
- * Agent pills live inside the composer like OpenCode's model pills.
+ * Magic Co Work: Clean, minimal, magical AI collaboration.
+ * One prompt, multiple agents, shared context - all in one view.
  */
 
 type WorkspaceRepo = {
@@ -34,13 +34,13 @@ type AgentRun = {
   error?: string;
 };
 
-const AGENT_PILLS: Array<{ id: AgentId; label: string }> = [
-  { id: "claude", label: "Claude" },
-  { id: "codex", label: "Codex" },
-  { id: "cursor", label: "Cursor" },
-  { id: "gemini", label: "Gemini" },
-  { id: "qwen", label: "Qwen" },
-  { id: "opencode", label: "OpenCode" },
+const AGENT_PILLS: Array<{ id: AgentId; label: string; icon: string; color: string }> = [
+  { id: "claude", label: "Claude", icon: "🧠", color: "from-pink-500 to-rose-500" },
+  { id: "codex", label: "Codex", icon: "⚡", color: "from-cyan-500 to-blue-500" },
+  { id: "cursor", label: "Cursor", icon: "🎯", color: "from-violet-500 to-fuchsia-500" },
+  { id: "gemini", label: "Gemini", icon: "✨", color: "from-teal-500 to-emerald-500" },
+  { id: "qwen", label: "Qwen", icon: "🔮", color: "from-orange-500 to-amber-500" },
+  { id: "opencode", label: "OpenCode", icon: "🛠️", color: "from-indigo-500 to-purple-500" },
 ];
 
 function shortRepo(name: string) {
@@ -256,7 +256,6 @@ export function WorkspaceCowork({
         </p>
       </div>
 
-      {/* One composer. Agent pills live inside it, like model pills. */}
       <div className="border-border focus-within:border-primary/40 rounded-2xl border p-4 transition-colors sm:p-5">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-muted-foreground mr-1 text-[11px] font-medium tracking-wide uppercase">
@@ -297,7 +296,7 @@ export function WorkspaceCowork({
               <span className="text-[9px]">▾</span>
             </button>
             {repoOpen && (
-              <div className="border-border bg-card animate-rise absolute top-full left-0 z-20 mt-2 max-h-56 w-64 overflow-y-auto rounded-xl border p-1.5 shadow-2xl">
+              <div className="absolute top-full left-0 z-20 mt-2 max-h-56 w-64 overflow-y-auto rounded-xl border bg-card p-1.5 shadow-2xl">
                 {repoNames.map((name) => (
                   <button
                     key={name}
