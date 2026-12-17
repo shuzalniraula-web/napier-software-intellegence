@@ -37,3 +37,4 @@ __pycache__/
 .env
 local-backend/.env
 local-backend/tools/
+local-backend/tunnel.pid

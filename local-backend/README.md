@@ -11,6 +11,22 @@ logins persist on your disk in a Docker volume instead of dying on the next
 redeploy. The trade-off is physical: your PC and internet must stay on while
 users run agents.
 
+**Fastest path (Windows, one command):**
+
+```powershell
+cd local-backend
+.\start.ps1
+```
+
+It checks/installs Docker Desktop + cloudflared (winget / portable
+download), generates `SANDBOX_SHARED_SECRET` into `.env`, builds and starts
+the backend, opens a Cloudflare quick tunnel, sets
+`NAPIER_SANDBOX_URL`/`NAPIER_SANDBOX_KEY` on the production worker, and
+verifies `/health` through the tunnel. Quick-tunnel URLs change on restart —
+re-running `.\start.ps1` refreshes the secrets automatically. Stop with
+`.\start.ps1 -Stop`. The numbered steps below are the manual equivalent
+(use them for a named tunnel with a stable hostname).
+
 ## 1. Install prerequisites (once)
 
 - **Docker Desktop** — <https://www.docker.com/products/docker-desktop/>
@@ -69,6 +85,8 @@ cloudflared tunnel run napier-backend
 ```
 
 ## 5. Point the website at your machine
+
+(`.\start.ps1` already did this step automatically — the manual version:)
 
 From the repo root, set the main worker’s sandbox URL to your tunnel address
 (keep the **same** `NAPIER_SANDBOX_KEY` value as `SANDBOX_SHARED_SECRET` —
