@@ -235,8 +235,8 @@ const WIRING = [
   },
   {
     file: "src/routes/api.issues.depth.ts",
-    marker: "go/depth",
-    label: "Panel reaches Go→Rust through the worker",
+    marker: "ISSUES_WORKER_URL}/depth",
+    label: "Panel reaches Rust depth through the Cloudflare wasm worker",
   },
   {
     file: "napier-worker/crates/napier-core/src/closed.rs",
@@ -250,8 +250,8 @@ const WIRING = [
   },
   {
     file: "src/routes/api.issues.closed.ts",
-    marker: "go/closed",
-    label: "Panel reaches closed-issue Go→Rust path",
+    marker: "ISSUES_WORKER_URL}/closed",
+    label: "Panel reaches closed-issue Rust path through the Cloudflare wasm worker",
   },
   {
     file: "src/lib/agent-connections.server.ts",

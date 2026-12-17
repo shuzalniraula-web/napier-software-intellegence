@@ -36,12 +36,6 @@ import type { RepositorySnapshot } from "@/lib/repository-graph";
  * `notes` in the payload — never invented structure.
  */
 
-function sandboxConfig() {
-  const url = (process.env["NAPIER_SANDBOX_URL"] ?? "").replace(/\/$/, "");
-  const key = process.env["NAPIER_SANDBOX_KEY"] ?? "";
-  return url && key ? { url, key } : null;
-}
-
 const MAX_SNAPSHOT_REPOS = 6;
 
 // Live analyses are expensive (tarball download + parse). Cache per isolate
@@ -497,21 +491,16 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
             unitId: org.repoToUnitId[p.repositoryFullName] ?? "org",
             touchedPaths: p.touchedPaths,
           }));
-          // Rust verdict engine first (napier-core collisions); the pure TS
-          // grouping above stays only as a labelled fallback if Fly is
-          // unreachable — never a silent substitution.
+          // Rust verdict engine first (napier-core collisions on the
+          // Cloudflare wasm worker); the pure TS grouping above stays
+          // only as a labelled fallback if the worker is unreachable —
+          // never a silent substitution. No Fly anywhere in this path.
           const radar = deriveRadar(prInputs, boundary, org.units);
           let collisions = findCollisions(prInputs, boundary);
           let preflight = buildPreflight(prInputs, boundary, lessons, collisions);
           let verdictEngine: "rust" | "ts-fallback" = "ts-fallback";
           const rustUrl = (process.env["NAPIER_RUST_URL"] ?? "").replace(/\/$/, "");
-          const sandbox = sandboxConfig();
-          // Rust verdicts first from the wasm worker (no Fly needed), then
-          // the Fly native server, then the labelled TS fallback.
-          const verdictEndpoints: Array<{ url: string; key?: string }> = [
-            ...(rustUrl ? [{ url: rustUrl }] : []),
-            ...(sandbox ? [{ url: sandbox.url, key: sandbox.key }] : []),
-          ];
+          const verdictEndpoints: Array<{ url: string }> = rustUrl ? [{ url: rustUrl }] : [];
           for (const endpoint of verdictEndpoints) {
             if (verdictEngine === "rust") break;
             try {
@@ -519,7 +508,6 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
                 method: "POST",
                 headers: {
                   "content-type": "application/json",
-                  ...(endpoint.key ? { "x-napier-sandbox-key": endpoint.key } : {}),
                 },
                 body: JSON.stringify({
                   prs: prInputs,

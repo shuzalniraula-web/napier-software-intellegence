@@ -23,7 +23,7 @@ export const Route = createFileRoute("/privacy")({
         },
         {
           title: "Who processes your data",
-          body: "Infrastructure providers that host Napier: Cloudflare (web workers), Fly.io (sandbox and analysis machine), and Supabase (account and encrypted credential storage). Model/agent providers you choose to run: Anthropic, OpenAI, Cursor, Google, Qwen/Alibaba, OpenCode and other OpenCode providers, and GitHub for repository access. Free-model runs use the provider's free tier under its terms. Napier does not sell personal data.",
+          body: "Infrastructure providers that host Napier: Cloudflare (web workers and the Rust analysis workers) and Supabase (account and encrypted credential storage). Optional agent workspaces, when an operator enables them, run on a self-hosted sandbox server. Model/agent providers you choose to run: Anthropic, OpenAI, Cursor, Google, Qwen/Alibaba, OpenCode and other OpenCode providers, and GitHub for repository access. Free-model runs use the provider's free tier under its terms. Napier does not sell personal data.",
         },
         {
           title: "Retention and deletion",

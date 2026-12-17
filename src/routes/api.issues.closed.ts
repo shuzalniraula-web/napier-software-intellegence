@@ -4,11 +4,12 @@ import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import { ISSUES_WORKER_URL } from "@/lib/issue-intelligence";
 
 /**
- * Closed-issue dossier proxy.
+ * Closed-issue dossier proxy — Cloudflare-native, no Fly.
  *
- * With Fly configured: worker → `/go/closed` → Go orchestrator → Rust
- * `/closed`. Without Fly: explicit fallback to the Rust/WASM worker and a
- * labelled response. No LLM, and no claim that a GitHub close is verified.
+ * The Rust/WASM worker (`napier-issues` on Cloudflare Workers) computes
+ * the dossier from the same deterministic engine the native server
+ * runs; the response is labelled `rust-wasm`. No LLM, and no claim that
+ * a GitHub close is verified.
  */
 
 async function readUpstream(response: Response): Promise<unknown> {
@@ -40,25 +41,6 @@ export const Route = createFileRoute("/api/issues/closed")({
             return json({ error: "Empty or oversized closed-issue request." }, { status: 400 });
           }
           const headers: Record<string, string> = { "content-type": "application/json" };
-          const sandboxUrl = (process.env["NAPIER_SANDBOX_URL"] ?? "").replace(/\/$/, "");
-          const sandboxKey = process.env["NAPIER_SANDBOX_KEY"] ?? "";
-
-          if (sandboxUrl && sandboxKey) {
-            try {
-              const upstream = await fetch(`${sandboxUrl}/go/closed`, {
-                method: "POST",
-                headers: { ...headers, "x-napier-sandbox-key": sandboxKey },
-                body,
-                signal: AbortSignal.timeout(30_000),
-              });
-              return json(await readUpstream(upstream), {
-                status: upstream.status,
-                headers: { "x-closed-backend": "go-rust", "cache-control": "no-store" },
-              });
-            } catch {
-              // Fly unreachable: fall through to the labelled wasm path.
-            }
-          }
 
           const upstream = await fetch(`${ISSUES_WORKER_URL}/closed`, {
             method: "POST",

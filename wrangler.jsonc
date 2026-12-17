@@ -1,5 +1,12 @@
 // Cloudflare Workers deployment. `npm run build` writes the worker to .output/server
 // and a redirect in .wrangler/deploy, so `npx wrangler deploy` picks this up.
+// Rust verdicts (collisions/depth/closed/classify) run on the napier-issues
+// WASM worker above — fully Cloudflare-native, no Fly dependency. The
+// sandbox agent runner (napier-worker/server) is optional: only features
+// that execute coding agents in git worktrees need it, via
+// NAPIER_SANDBOX_URL/NAPIER_SANDBOX_KEY secrets pointing at any host
+// (e.g. a Cloudflare Container). Those secrets are intentionally unset
+// in production today; the routes answer "not configured" instead.
 {
   "name": "napier-software-intelligence",
   "compatibility_date": "2026-09-28",

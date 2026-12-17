@@ -12,7 +12,7 @@ import { callerKey, rateLimited } from "@/lib/public-api-limit";
 /**
  * Keyless fallback shared by chat + Virtual Code Lab generation: when the
  * user has no BYOK key and no operator platform key is configured, ask the
- * Fly sidecar to run OpenCode's free models (big-pickle) through the CLI.
+ * sandbox sidecar to run OpenCode's free models (big-pickle) through the CLI.
  * The direct Zen API refuses anonymous server-IP calls, but the CLI's
  * keyless free tier answers (verified locally). Free quota is OpenCode's
  * and shared by this server's egress — exhaustion surfaces as an honest
@@ -153,7 +153,7 @@ export const Route = createFileRoute("/api/ai/chat")({
           const fullPrompt = context ? `Graph context:\n${context}\n\nQuestion: ${prompt}` : prompt;
           if (!key) {
             // No BYOK and no operator platform key: OpenCode free models via
-            // the Fly CLI (same free tier OpenCode users get in Buildspace).
+            // the sandbox CLI (same free tier OpenCode users get in Buildspace).
             const free = await chatWithFreeModels(systemForMode(mode), fullPrompt);
             if (!free)
               return Response.json(

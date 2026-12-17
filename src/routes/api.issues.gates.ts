@@ -3,7 +3,7 @@ import { githubError, json, requireGithubToken } from "@/lib/integrations/github
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
 /**
- * Proxy to the native Rust sandbox server (napier-worker/server on Fly.io).
+ * Proxy to the native Rust sandbox server (napier-worker/server on a sandbox host).
  *
  * The browser never talks to the sandbox directly and never holds its key:
  * this route requires the connected GitHub session, then forwards with
@@ -12,8 +12,9 @@ import { callerKey, rateLimited } from "@/lib/public-api-limit";
  * missing variables named) — verification is never faked.
  *
  * Environment (main worker secrets):
- *   NAPIER_SANDBOX_URL   e.g. https://napier-issues-native.fly.dev
- *   NAPIER_SANDBOX_KEY   shared secret matching the Fly app's
+ *   NAPIER_SANDBOX_URL   sandbox server base URL (e.g. a Cloudflare
+ *                        Container running napier-worker/server)
+ *   NAPIER_SANDBOX_KEY   shared secret matching the sandbox server's
  *                        SANDBOX_SHARED_SECRET
  */
 
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/api/issues/gates")({
             return json(
               {
                 error:
-                  "Native sandbox is not configured on this deployment. Set NAPIER_SANDBOX_URL and NAPIER_SANDBOX_KEY (wrangler secrets) matching the Fly.io napier-issues-native app.",
+                  "Native sandbox is not configured on this deployment. Set NAPIER_SANDBOX_URL and NAPIER_SANDBOX_KEY (wrangler secrets) matching the sandbox server (a Cloudflare Container running napier-worker/server).",
                 configured: false,
               },
               { status: 503 },
@@ -48,7 +49,10 @@ export const Route = createFileRoute("/api/issues/gates")({
           } | null;
           const cloneUrl = typeof body?.cloneUrl === "string" ? body.cloneUrl : "";
           const patchDiff = typeof body?.patchDiff === "string" ? body.patchDiff : "";
-          if (!/^https:\/\/github\.com\/[^/\s]+\/[^/\s]+$/.test(cloneUrl) || cloneUrl.includes("@")) {
+          if (
+            !/^https:\/\/github\.com\/[^/\s]+\/[^/\s]+$/.test(cloneUrl) ||
+            cloneUrl.includes("@")
+          ) {
             return json(
               { error: "cloneUrl must be a plain https://github.com/owner/repo URL." },
               { status: 400 },

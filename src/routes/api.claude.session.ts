@@ -8,10 +8,10 @@ import { CLAUDE_TICKET_TTL_SECONDS, mintClaudeTicket } from "@/lib/claude-ticket
  * Native Claude Code workspace sessions (control plane entry).
  *
  *   POST /api/claude/session  { cloneUrl? } -> { sessionId, authenticated, authUrl?, wsUrl }
- *   GET  /api/claude/session?sessionId=     -> Fly session status
+ *   GET  /api/claude/session?sessionId=     -> sandbox session status
  *
  * The signed-in GitHub user is the isolation key: their id becomes the
- * per-user workspace identity on Fly (`gh-<id>`), so one user's persistent
+ * per-user workspace identity on the sandbox host (`gh-<id>`), so one user's persistent
  * ~/.claude login can never bleed into another's. The browser receives a
  * short-lived HMAC ticket for the WebSocket — never the sandbox secret.
  */

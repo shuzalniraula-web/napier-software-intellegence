@@ -13,9 +13,9 @@ import {
 import { loadUserKey } from "@/lib/byok.server";
 
 /**
- * Proxy to the native Rust agent runner (napier-worker/server on Fly.io).
+ * Proxy to the native Rust agent runner (napier-worker/server on a sandbox host).
  *
- * Claude Code / Codex / OpenCode CLIs run on the Fly sandbox server against
+ * Claude Code / Codex / OpenCode CLIs run on the sandbox server against
  * disposable clones — never in the browser, never in this worker. This
  * route requires the connected GitHub session and forwards with
  * NAPIER_SANDBOX_KEY from the main worker's environment; the browser never
@@ -27,7 +27,7 @@ import { loadUserKey } from "@/lib/byok.server";
  *
  * If the signed-in user connected their own Claude/Codex/Cursor credential
  * (see /api/issues/agent-connection), it is decrypted here and forwarded to
- * Fly ONLY for this run (`userCredential`). The browser never sends a
+ * sandbox ONLY for this run (`userCredential`). The browser never sends a
  * credential, and the forwarded body is rebuilt from validated fields —
  * a client-supplied `userCredential` is discarded, never trusted.
  */
@@ -42,7 +42,7 @@ function notConfigured() {
   return json(
     {
       error:
-        "Native agent sandbox is not configured on this deployment. Deploy napier-issues-native on Fly.io and set NAPIER_SANDBOX_URL + NAPIER_SANDBOX_KEY (wrangler secrets) — see napier-worker/README.md.",
+        "Native agent sandbox is not configured on this deployment. Run napier-worker/server on a sandbox host (e.g. a Cloudflare Container) and set NAPIER_SANDBOX_URL + NAPIER_SANDBOX_KEY (wrangler secrets) — see napier-worker/README.md.",
       configured: false,
     },
     { status: 503 },

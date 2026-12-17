@@ -8,12 +8,12 @@ import { CURSOR_TICKET_TTL_SECONDS, mintCursorTicket } from "@/lib/cursor-ticket
  * Native Cursor workspace sessions (control plane entry).
  *
  *   POST /api/cursor/session  { cloneUrl? } -> { sessionId, authenticated, authUrl?, wsUrl }
- *   GET  /api/cursor/session?sessionId=     -> Fly session status
+ *   GET  /api/cursor/session?sessionId=     -> sandbox session status
  *
  * The signed-in GitHub user is the isolation key: their id becomes the
- * per-user workspace identity on Fly (`gh-<id>`), so one user's persistent
+ * per-user workspace identity on the sandbox host (`gh-<id>`), so one user's persistent
  * Cursor login (in their isolated HOME) can never bleed into another's. The
- * official `cursor-agent` CLI runs unmodified on Fly — Napier never sees a
+ * official `cursor-agent` CLI runs unmodified on the sandbox host — Napier never sees a
  * Cursor API key or session token on this path; the user approves the
  * loginDeepControl link in their browser. The browser receives a short-lived
  * HMAC ticket for the WebSocket — never the sandbox secret.

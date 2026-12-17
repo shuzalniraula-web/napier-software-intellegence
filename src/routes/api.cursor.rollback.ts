@@ -5,7 +5,7 @@ import { currentUserId } from "@/lib/agent-connections.server";
 
 /**
  * Rollback for native Cursor workspaces: POST /api/cursor/rollback
- * { sessionId, sha? } -> Fly git reset to the latest Napier checkpoint
+ * { sessionId, sha? } -> sandbox git reset to the latest Napier checkpoint
  * (created by the beforeSubmitPrompt hook before every prompt).
  */
 
@@ -45,7 +45,7 @@ export const Route = createFileRoute("/api/cursor/rollback")({
           const sessionId = typeof body?.sessionId === "string" ? body.sessionId : "";
           if (!/^cursor-[A-Za-z0-9._-]+$/.test(sessionId))
             return json({ error: "Pass a valid sessionId." }, { status: 400 });
-          // Sessions are per-user on Fly; only the owner's id may roll back.
+          // Sessions are per-user on the sandbox host; only the owner's id may roll back.
           if (sessionId !== `cursor-gh-${userId}`)
             return json({ error: "That session belongs to a different user." }, { status: 403 });
 
