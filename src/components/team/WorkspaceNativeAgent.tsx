@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { ArrowLeft, Loader2, Sparkles } from "lucide-react";
 import { NativeWorkspace } from "@/components/claude-connect/NativeWorkspace";
 import { NativeCursorWorkspace } from "@/components/cursor-connect/NativeCursorWorkspace";
 import { CodexNativeWorkspace } from "@/components/codex-connect/CodexNativeWorkspace";
 import { readJsonSafe } from "@/lib/safe-json";
+import { loadAgentCredential } from "@/lib/agent-connections.server";
 
 /**
  * The room itself - no cards, no chooser, no chrome. The agent pills in
@@ -12,6 +13,12 @@ import { readJsonSafe } from "@/lib/safe-json";
  */
 
 export type AgentId = "claude" | "codex" | "cursor" | "gemini" | "qwen" | "opencode";
+
+type ModelInfo = {
+  provider: string;
+  model: string;
+  context: number;
+};
 
 type RunResult = {
   appliedPatch?: boolean;
@@ -31,7 +38,43 @@ function AgentRunPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RunResult | null>(null);
+  const [modelInfo, setModelInfo] = useState<ModelInfo | null>(null);
+  const [credentialKind, setCredentialKind] = useState<string | null>(null);
   const pollRef = useRef<number | null>(null);
+
+  // Fetch credential info to display model/provider
+  useEffect(() => {
+    const fetchCredential = async () => {
+      try {
+        const cred = await loadAgentCredential("current-user", kind);
+        if (!cred) return;
+        setCredentialKind(cred.credentialKind);
+        const value = typeof cred.value === "string" ? cred.value : null;
+        if (kind === "opencode" && value) {
+          try {
+            const parsed = JSON.parse(value);
+            setModelInfo({
+              provider: parsed.provider || "opencode",
+              model: parsed.model || "big-pickle",
+              context: 200000, // default context
+            });
+          } catch {
+            setModelInfo({ provider: "opencode", model: "big-pickle", context: 200000 });
+          }
+        } else if (kind === "gemini") {
+          setModelInfo({ provider: "google", model: "gemini-pro", context: 1000000 });
+        } else if (kind === "qwen") {
+          setModelInfo({ provider: "alibaba", model: "qwen-turbo", context: 1000000 });
+        }
+      } catch {
+        // Ignore credential load errors
+      }
+    };
+    fetchCredential();
+  }, [kind]);
+
+  const modelLabel = modelInfo ? `${modelInfo.provider}/${modelInfo.model}` : kind;
+  const contextLabel = modelInfo ? `${Math.round(modelInfo.context / 1000)}k context` : "";
 
   const run = async () => {
     const text = prompt.trim();
@@ -85,6 +128,14 @@ function AgentRunPanel({
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">{modelLabel}</span>
+          {contextLabel && (
+            <span className="mx-1 text-xs">· {contextLabel}</span>
+          )}
+        </div>
+      </div>
       <textarea
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
