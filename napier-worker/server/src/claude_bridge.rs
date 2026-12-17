@@ -427,7 +427,7 @@ fn spawn_claude(
     events_path: PathBuf,
     sessions: ClaudeSessions,
 ) -> Result<Arc<ClaudeSession>, (StatusCode, String)> {
-    use portable_pty::{CommandBuilder, PtySize};
+    use portable_pty::PtySize;
 
     let pty_system = portable_pty::native_pty_system();
     let pair = pty_system
@@ -444,7 +444,7 @@ fn spawn_claude(
             )
         })?;
 
-    let mut cmd = CommandBuilder::new("claude");
+    let mut cmd = crate::pty_command("claude");
     cmd.cwd(repo);
     cmd.env_clear();
     cmd.env("HOME", home);

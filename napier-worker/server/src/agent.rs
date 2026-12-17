@@ -607,7 +607,7 @@ async fn stage_codex_login(
             format!("codex home: {e}"),
         )
     })?;
-    let mut command = tokio::process::Command::new("codex");
+    let mut command = sandbox::tokio_command("codex");
     command
         .args(["login", flag])
         .env("CODEX_HOME", codex_home)
@@ -739,9 +739,7 @@ pub(crate) async fn check_agent_binary(
 ) -> Result<(), (StatusCode, String)> {
     let version_out = tokio::time::timeout(
         Duration::from_secs(20),
-        tokio::process::Command::new(program)
-            .args(version_args)
-            .output(),
+        sandbox::tokio_command(program).args(version_args).output(),
     )
     .await;
     match version_out {
@@ -835,7 +833,7 @@ pub async fn run_free_generation(req: FreeGenRequest) -> Result<String, (StatusC
         } else {
             format!("{system}\n\n{prompt}")
         };
-        let mut command = tokio::process::Command::new("opencode");
+        let mut command = sandbox::tokio_command("opencode");
         command
             .current_dir(&work)
             .args(["run", "--auto", "--model", "opencode/big-pickle"])
@@ -995,7 +993,7 @@ async fn run_agent_inner(
             prompt.clone(),
         ];
     }
-    let mut command = tokio::process::Command::new(kind.program());
+    let mut command = sandbox::tokio_command(kind.program());
     command.current_dir(repo).args(&agent_args);
     // No ambient credential survives into the agent process; the plan below
     // is the only credential source. (Claude `-p` prefers ANTHROPIC_API_KEY

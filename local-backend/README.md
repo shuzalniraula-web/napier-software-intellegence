@@ -15,17 +15,24 @@ users run agents.
 
 ```powershell
 cd local-backend
-.\start.ps1
+.\start.ps1 -Native
 ```
 
-It checks/installs Docker Desktop + cloudflared (winget / portable
-download), generates `SANDBOX_SHARED_SECRET` into `.env`, builds and starts
-the backend, opens a Cloudflare quick tunnel, sets
-`NAPIER_SANDBOX_URL`/`NAPIER_SANDBOX_KEY` on the production worker, and
-verifies `/health` through the tunnel. Quick-tunnel URLs change on restart —
-re-running `.\start.ps1` refreshes the secrets automatically. Stop with
-`.\start.ps1 -Stop`. The numbered steps below are the manual equivalent
-(use them for a named tunnel with a stable hostname).
+Native mode needs no Docker at all: it checks/installs cargo + git + node
+(winget), installs the agent CLIs via npm (Claude Code, Codex, OpenCode,
+Gemini, Qwen), builds the Rust server with cargo, and runs it directly.
+It then generates `SANDBOX_SHARED_SECRET` into `.env` if needed, opens a
+Cloudflare quick tunnel, sets `NAPIER_SANDBOX_URL`/`NAPIER_SANDBOX_KEY` on
+the production worker, and verifies `/health` through the tunnel.
+Add `-InstallAutostart` once and a logon task re-runs the whole thing
+after every reboot/login (quick-tunnel URL rotation included — secrets
+refresh automatically). Stop with `.\start.ps1 -Stop`.
+
+Without `-Native`, the script uses Docker mode (steps below): the same
+production image Fly ran, including the official `cursor-agent` binary
+(Cursor sessions are Docker-only — there is no official Windows npm
+package for it). The numbered steps are the manual equivalent (use them
+for a named tunnel with a stable hostname).
 
 ## 1. Install prerequisites (once)
 

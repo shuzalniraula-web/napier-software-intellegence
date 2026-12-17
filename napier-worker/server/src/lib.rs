@@ -82,6 +82,21 @@ pub fn check_sandbox_key(
     }
 }
 
+/// PTY command for an agent CLI binary. On Windows, npm-installed CLIs
+/// (claude, cursor-agent, ...) are `.cmd` shims CreateProcess/ConPTY
+/// cannot launch directly, so they run through `cmd /C` — the same
+/// resolution the sandbox gate spawner uses. Identity on Linux.
+pub(crate) fn pty_command(program: &str) -> portable_pty::CommandBuilder {
+    if sandbox::program_needs_cmd_shim(program, &sandbox::path_dirs_from_env()) {
+        let mut cmd = portable_pty::CommandBuilder::new("cmd");
+        cmd.arg("/C");
+        cmd.arg(program);
+        cmd
+    } else {
+        portable_pty::CommandBuilder::new(program)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GateCommandInput {

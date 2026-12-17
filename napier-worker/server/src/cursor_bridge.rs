@@ -330,7 +330,7 @@ fn apply_cursor_env(
 
 /// Runs `cursor-agent status --format json` in the workspace HOME.
 async fn cursor_authenticated(home: &Path, data_dir: &Path) -> bool {
-    let mut cmd = tokio::process::Command::new("cursor-agent");
+    let mut cmd = napier_orchestrator::sandbox::tokio_command("cursor-agent");
     cmd.args(["status", "--format", "json"])
         .env_clear()
         .env("HOME", home)
@@ -419,7 +419,7 @@ fn spawn_pty_process(
             )
         })?;
 
-    let mut cmd = CommandBuilder::new("cursor-agent");
+    let mut cmd = crate::pty_command("cursor-agent");
     cmd.args(args);
     cmd.cwd(&session.repo);
     apply_cursor_env(

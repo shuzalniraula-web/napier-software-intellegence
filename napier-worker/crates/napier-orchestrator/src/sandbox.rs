@@ -77,6 +77,46 @@ pub fn proof_from_results(results: &[GateResult]) -> VerificationProof {
     }
 }
 
+/// Directories on PATH, for shim resolution.
+pub fn path_dirs_from_env() -> Vec<PathBuf> {
+    std::env::var_os("PATH")
+        .map(|value| std::env::split_paths(&value).collect())
+        .unwrap_or_default()
+}
+
+/// Windows only: does bare `program` resolve to a `.cmd`/`.bat` shim on
+/// PATH? CreateProcess cannot launch batch shims directly ("program not
+/// found"), yet npm-installed tools (npm, npx, and the agent CLIs) are
+/// exactly those shims on Windows. Always false on other platforms.
+pub fn program_needs_cmd_shim(program: &str, path_dirs: &[PathBuf]) -> bool {
+    if !cfg!(windows) {
+        return false;
+    }
+    if program.is_empty()
+        || program.contains('/')
+        || program.contains('\\')
+        || program.contains('.')
+    {
+        return false;
+    }
+    path_dirs.iter().any(|dir| {
+        dir.join(format!("{program}.cmd")).exists() || dir.join(format!("{program}.bat")).exists()
+    })
+}
+
+/// Spawn command for `program`, transparently wrapping Windows batch
+/// shims through `cmd /C` so npm/agent-CLI gates work natively on
+/// Windows (local-PC hosting), not only in the Linux container.
+pub fn tokio_command(program: &str) -> tokio::process::Command {
+    if program_needs_cmd_shim(program, &path_dirs_from_env()) {
+        let mut command = tokio::process::Command::new("cmd");
+        command.arg("/C").arg(program);
+        command
+    } else {
+        tokio::process::Command::new(program)
+    }
+}
+
 /// Run every gate command inside a fresh detached git worktree of `repo`.
 /// The worktree is removed on every exit path.
 pub async fn run_gates_in_worktree(
@@ -112,7 +152,7 @@ pub async fn run_gates_in_worktree(
         // A hung gate must fail closed, never hang the caller forever.
         let output = tokio::time::timeout(
             std::time::Duration::from_secs(600),
-            tokio::process::Command::new(&command.program)
+            tokio_command(&command.program)
                 .current_dir(&worktree)
                 .args(&command.args)
                 .output(),
@@ -261,5 +301,53 @@ mod tests {
         assert_eq!(leftovers, 0, "worktree must be removed after the run");
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn windows_cmd_shim_detection() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir =
+            std::env::temp_dir().join(format!("napier-shim-test-{}-{nanos}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("create shim dir");
+        std::fs::write(dir.join("npm.cmd"), "@echo off\r\n").expect("write npm.cmd");
+        std::fs::write(dir.join("otherthing.bat"), "@echo off\r\n").expect("write otherthing.bat");
+        let dirs = vec![dir.clone()];
+
+        #[cfg(windows)]
+        {
+            assert!(
+                program_needs_cmd_shim("npm", &dirs),
+                "npm.cmd shim must wrap"
+            );
+            assert!(
+                program_needs_cmd_shim("otherthing", &dirs),
+                ".bat shim must wrap"
+            );
+            assert!(!program_needs_cmd_shim("cargo", &dirs), "no shim, no wrap");
+            assert!(
+                !program_needs_cmd_shim("npm.cmd", &dirs),
+                "explicit .cmd runs directly"
+            );
+            assert!(
+                !program_needs_cmd_shim("npm.exe", &dirs),
+                ".exe runs directly"
+            );
+            assert!(
+                !program_needs_cmd_shim("a/npm", &dirs),
+                "paths are never shim-wrapped"
+            );
+            assert!(!program_needs_cmd_shim("", &dirs));
+        }
+        #[cfg(not(windows))]
+        {
+            assert!(
+                !program_needs_cmd_shim("npm", &dirs),
+                "never wraps off Windows"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
