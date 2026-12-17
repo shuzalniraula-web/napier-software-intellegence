@@ -26,6 +26,7 @@ import { WorkspaceCompany } from "@/components/team/WorkspaceCompany";
 import { LessonDetailPage } from "@/components/team/LessonDetailPage";
 import { WorkspaceSignals, type Feed as SignalFeed } from "@/components/team/WorkspaceSignals";
 import { WorkspaceCowork } from "@/components/team/WorkspaceCowork";
+import { WorkspaceNativeAgent } from "@/components/team/WorkspaceNativeAgent";
 import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
 import { WorkspacePolicy } from "@/components/team/WorkspacePolicy";
 import { WorkspaceConsequence } from "@/components/team/WorkspaceConsequence";
@@ -697,13 +698,18 @@ function TeamWorkspaceDashboardPage() {
                       />
                     )}
                     {tab === "cowork" && (
-                      <WorkspaceCowork
-                        key={coworkKey}
-                        workspaceId={workspaceId}
-                        repositories={repositories}
-                        perspective={perspective}
-                        initialTask={coworkTask}
-                      />
+                      <>
+                        <WorkspaceNativeAgent
+                          repositories={repositories.map((r) => r.repository_full_name)}
+                        />
+                        <WorkspaceCowork
+                          key={coworkKey}
+                          workspaceId={workspaceId}
+                          repositories={repositories}
+                          perspective={perspective}
+                          initialTask={coworkTask}
+                        />
+                      </>
                     )}
                     {tab === "consequence" && <WorkspaceConsequence workspaceId={workspaceId} />}
                     {tab === "report" && <WorkspaceReport workspaceId={workspaceId} />}

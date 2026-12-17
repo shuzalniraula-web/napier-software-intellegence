@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { githubError, json, requireGithubToken } from "@/lib/integrations/github";
+import { githubError, githubToken, json, requireGithubToken } from "@/lib/integrations/github";
+import { cloneTokenForRepository } from "@/lib/github-app-installations.server";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
 /**
@@ -65,13 +66,25 @@ export const Route = createFileRoute("/api/issues/gates")({
             );
           }
 
+          // Private-repo clones: drop any client-supplied clone token, then
+          // mint a workspace-scoped one server-side (OAuth or App install).
+          const forwarded: Record<string, unknown> = {
+            ...((body ?? {}) as Record<string, unknown>),
+          };
+          delete forwarded["cloneToken"];
+          const cloneToken = await cloneTokenForRepository(
+            cloneUrl.replace("https://github.com/", ""),
+            githubToken(request),
+          );
+          if (cloneToken) forwarded["cloneToken"] = cloneToken;
+
           const upstream = await fetch(`${sandboxUrl}/gates/run`, {
             method: "POST",
             headers: {
               "content-type": "application/json",
               "x-napier-sandbox-key": sandboxKey,
             },
-            body: JSON.stringify(body),
+            body: JSON.stringify(forwarded),
             signal: AbortSignal.timeout(660_000),
           });
           const payload: unknown = await upstream.json().catch(() => ({

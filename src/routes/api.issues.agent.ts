@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { githubError, json, requireGithubToken } from "@/lib/integrations/github";
+import { githubError, githubToken, json, requireGithubToken } from "@/lib/integrations/github";
+import { cloneTokenForRepository } from "@/lib/github-app-installations.server";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import {
   AgentConnectionError,
@@ -170,6 +171,14 @@ export const Route = createFileRoute("/api/issues/agent")({
               throw error;
             }
           }
+
+          // Private-repo clones: mint a workspace-scoped clone token
+          // server-side (like userCredential above, never browser-held).
+          const cloneToken = await cloneTokenForRepository(
+            cloneUrl.replace("https://github.com/", ""),
+            githubToken(request),
+          );
+          if (cloneToken) forwarded["cloneToken"] = cloneToken;
 
           const upstream = await fetch(`${sandbox.url}/agent/run`, {
             method: "POST",

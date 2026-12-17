@@ -165,7 +165,8 @@ fn now_unix() -> i64 {
 /* ---------------- workspace provisioning ---------------- */
 
 fn hooks_settings() -> Value {
-    let cmd = |script: &str| json!([{ "hooks": [{ "type": "command", "command": format!("node {HOOKS_DIR}/{script}") }] }]);
+    let hooks_dir = crate::hooks_dir_for("claude");
+    let cmd = |script: &str| json!([{ "hooks": [{ "type": "command", "command": format!("node \"{hooks_dir}/{script}\"") }] }]);
     json!({
         "UserPromptSubmit": [{ "matcher": "", "hooks": cmd("on-prompt-submit.cjs")["hooks"].clone() }],
         "PreToolUse": [{ "matcher": "Read|Grep", "hooks": cmd("on-pre-tool-use.cjs")["hooks"].clone() }],
@@ -305,6 +306,7 @@ async fn ensure_workspace(
     cfg: &GatesConfig,
     user_key: &str,
     clone_url: Option<&str>,
+    clone_token: Option<&str>,
 ) -> Result<(PathBuf, PathBuf, PathBuf), (StatusCode, String)> {
     let user_dir = workspaces_base().join(user_key);
     let home = user_dir.join("home");
@@ -320,7 +322,7 @@ async fn ensure_workspace(
     if !has_git {
         if let Some(url) = clone_url {
             validate_clone_url(url)?;
-            let url = url_with_token(url, cfg.github_token.as_deref());
+            let url = url_with_token(url, crate::preferred_clone_token(clone_token, cfg));
             run_git(
                 &["clone", "--depth", "50", &url, &repo.to_string_lossy()],
                 None,
@@ -458,18 +460,18 @@ fn spawn_claude(
     // (ANTHROPIC_API_KEY etc. must never shadow the user's own login), but
     // a few host vars are load-bearing for process startup on some
     // platforms (SystemRoot on Windows; harmless no-ops on Linux).
-    for key in [
-        "SystemRoot",
-        "TEMP",
-        "TMP",
-        "USERPROFILE",
-        "APPDATA",
-        "LOCALAPPDATA",
-    ] {
+    for key in ["SystemRoot", "TEMP", "TMP", "APPDATA", "LOCALAPPDATA"] {
         if let Ok(value) = std::env::var(key) {
             cmd.env(key, value);
         }
     }
+    // Windows: Node's os.homedir() reads USERPROFILE, not HOME - forwarding
+    // the host USERPROFILE would leak the login into the operator profile
+    // (and hide it from is_authenticated, which checks the per-user home).
+    // Point USERPROFILE at the isolated home; CLAUDE_CONFIG_DIR pins the
+    // config dir explicitly on every platform.
+    cmd.env("USERPROFILE", home);
+    cmd.env("CLAUDE_CONFIG_DIR", home.join(".claude"));
 
     let child = pair.slave.spawn_command(cmd).map_err(|e| {
         (
@@ -636,6 +638,10 @@ pub struct ClaudeSessionRequest {
     pub user_key: String,
     #[serde(default)]
     pub clone_url: Option<String>,
+    /// Per-request clone credential minted by the main worker for the
+    /// repo's workspace. Falls back to the server's GITHUB_TOKEN.
+    #[serde(default)]
+    pub clone_token: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -690,9 +696,10 @@ pub async fn session_start_handler(
     }
 
     let clone_url = req.clone_url.as_deref().filter(|s| !s.trim().is_empty());
-    let (user_dir, home, repo) = ensure_workspace(&state.cfg, &user_key, clone_url)
-        .await
-        .map_err(|(c, m)| api_err(c, m))?;
+    let (user_dir, home, repo) =
+        ensure_workspace(&state.cfg, &user_key, clone_url, req.clone_token.as_deref())
+            .await
+            .map_err(|(c, m)| api_err(c, m))?;
     let index_path = user_dir.join(".napier-index.json");
     let events_path = home.join(".napier-hook-events.jsonl");
 

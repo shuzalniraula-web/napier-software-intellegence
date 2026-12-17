@@ -252,6 +252,10 @@ pub struct AgentRunRequest {
     // must never gain a serialization path into jobs/responses/logs.
     #[serde(default, skip_serializing)]
     pub user_credential: Option<UserCredential>,
+    /// Per-request clone credential minted by the main worker for the
+    /// repo's workspace. Never serialized into jobs/responses/logs.
+    #[serde(default, skip_serializing)]
+    pub clone_token: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issue_id: Option<String>,
     pub prompt: String,
@@ -950,7 +954,10 @@ async fn run_agent_inner(
     tokio::fs::create_dir_all(root)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("temp dir: {e}")))?;
-    let clone_url = url_with_token(&req.clone_url, cfg.github_token.as_deref());
+    let clone_url = url_with_token(
+        &req.clone_url,
+        crate::preferred_clone_token(req.clone_token.as_deref(), cfg),
+    );
     run_git(
         &["clone", "--depth", "1", &clone_url, &repo.to_string_lossy()],
         None,
@@ -1317,6 +1324,7 @@ mod tests {
             clone_url: "https://github.com/example/repo".to_string(),
             agent: "claude".to_string(),
             user_credential: None,
+            clone_token: None,
             issue_id: Some("42".to_string()),
             prompt: "Fix the crash".to_string(),
             context: AgentContext {

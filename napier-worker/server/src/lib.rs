@@ -97,6 +97,54 @@ pub(crate) fn pty_command(program: &str) -> portable_pty::CommandBuilder {
     }
 }
 
+/// Per-request clone token (minted by the main worker for the workspace
+/// that owns the repo — OAuth or GitHub App installation) wins over the
+/// server-wide operator GITHUB_TOKEN. Secrets never serialize back out.
+pub(crate) fn preferred_clone_token<'a>(
+    request_token: Option<&'a str>,
+    cfg: &'a GatesConfig,
+) -> Option<&'a str> {
+    request_token
+        .filter(|s| !s.trim().is_empty())
+        .or(cfg.github_token.as_deref())
+}
+
+/// Where a bridge's hook scripts live. Resolution order: explicit
+/// NAPIER_CLAUDE_HOOKS_DIR / NAPIER_CURSOR_HOOKS_DIR, the production
+/// image path (/usr/local/lib/...), then the repo layout relative to
+/// this binary (native Windows/macOS runs from a checkout). Returned
+/// with forward slashes so hook commands work in JSON on all platforms.
+pub(crate) fn hooks_dir_for(kind: &str) -> String {
+    let env_name = format!("NAPIER_{}_HOOKS_DIR", kind.to_uppercase());
+    if let Ok(value) = std::env::var(&env_name) {
+        let trimmed = value.trim();
+        if !trimmed.is_empty() {
+            return trimmed.replace('\\', "/");
+        }
+    }
+    let default = format!("/usr/local/lib/napier-{kind}-hooks");
+    if Path::new(&default).exists() {
+        return default;
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors() {
+            let candidate = ancestor.join("server").join(format!("{kind}-hooks"));
+            if candidate.exists() {
+                return candidate.to_string_lossy().replace('\\', "/");
+            }
+        }
+    }
+    for candidate in [
+        format!("napier-worker/server/{kind}-hooks"),
+        format!("server/{kind}-hooks"),
+    ] {
+        if Path::new(&candidate).exists() {
+            return candidate;
+        }
+    }
+    default
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GateCommandInput {
@@ -112,6 +160,11 @@ pub struct GatesRunRequest {
     pub repository: String,
     /// Public https://github.com/owner/repo URL (no embedded credentials).
     pub clone_url: String,
+    /// Per-request clone credential minted by the main worker for the
+    /// repo's workspace (OAuth or App installation token). Never
+    /// serialized into responses or logs.
+    #[serde(default, skip_serializing)]
+    pub clone_token: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issue_id: Option<String>,
     pub patch_diff: String,
@@ -345,7 +398,10 @@ async fn run_gates_inner(
     tokio::fs::create_dir_all(root)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("temp dir: {e}")))?;
-    let clone_url = url_with_token(&req.clone_url, cfg.github_token.as_deref());
+    let clone_url = url_with_token(
+        &req.clone_url,
+        preferred_clone_token(req.clone_token.as_deref(), cfg),
+    );
     run_git(
         &["clone", "--depth", "1", &clone_url, &repo.to_string_lossy()],
         None,

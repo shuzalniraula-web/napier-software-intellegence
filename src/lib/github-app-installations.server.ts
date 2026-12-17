@@ -439,6 +439,39 @@ export async function resolveWorkspaceReadToken(
   return workspaceInstallationToken(workspaceId);
 }
 
+/**
+ * A clone token for one repository: the caller's OAuth token when present,
+ * else the App installation token of any workspace the repo is shared
+ * into. The main worker mints this server-side and forwards it to the
+ * sandbox server per run (gates/agent/native sessions) so private repos
+ * clone without the operator PAT in the sandbox .env. The browser never
+ * sees it. Returns null when no path can read the repo.
+ */
+export async function cloneTokenForRepository(
+  repositoryFullName: string,
+  oauthToken?: string | null,
+): Promise<string | null> {
+  const trimmed = oauthToken?.trim();
+  if (trimmed) return trimmed;
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("team_workspace_repositories")
+      .select("workspace_id")
+      .eq("repository_full_name", repositoryFullName)
+      .limit(5);
+    if (error || !data) return null;
+    for (const row of data as Array<{ workspace_id?: unknown }>) {
+      const workspaceId = String(row.workspace_id ?? "").trim();
+      if (!workspaceId) continue;
+      const token = await resolveWorkspaceReadToken(workspaceId, null);
+      if (token) return token;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /** Installations bound to a workspace, for the status line in the UI. */
 export async function installationsForWorkspace(
   workspaceId: string,

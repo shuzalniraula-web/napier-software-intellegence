@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { githubError, json, requireGithubToken } from "@/lib/integrations/github";
+import { githubError, githubToken, json, requireGithubToken } from "@/lib/integrations/github";
+import { cloneTokenForRepository } from "@/lib/github-app-installations.server";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import { currentUserId } from "@/lib/agent-connections.server";
 import { CLAUDE_TICKET_TTL_SECONDS, mintClaudeTicket } from "@/lib/claude-ticket";
@@ -82,6 +83,14 @@ export const Route = createFileRoute("/api/claude/session")({
               { status: 400 },
             );
 
+          // Private-repo clones: mint a workspace-scoped token server-side
+          // (OAuth cookie or App installation) — the browser never holds it.
+          const cloneToken = cloneUrl
+            ? await cloneTokenForRepository(
+                cloneUrl.replace("https://github.com/", ""),
+                githubToken(request),
+              )
+            : null;
           const upstream = await fetch(`${sandbox.url}/claude/session`, {
             method: "POST",
             headers: {
@@ -91,6 +100,7 @@ export const Route = createFileRoute("/api/claude/session")({
             body: JSON.stringify({
               userKey: `gh-${userId}`,
               ...(cloneUrl ? { cloneUrl } : {}),
+              ...(cloneToken ? { cloneToken } : {}),
             }),
             signal: AbortSignal.timeout(120_000),
           });

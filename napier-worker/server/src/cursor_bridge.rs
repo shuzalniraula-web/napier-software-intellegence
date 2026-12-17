@@ -103,8 +103,9 @@ const CURSOR_HOOK_SCRIPTS: [(&str, &str); 4] = [
 fn napier_hook_entries() -> Value {
     let mut hooks = serde_json::Map::new();
     for (event, script) in CURSOR_HOOK_SCRIPTS {
+        let hooks_dir = crate::hooks_dir_for("cursor");
         let mut entry = json!({
-            "command": format!("node {CURSOR_HOOKS_DIR}/{script}"),
+            "command": format!("node \"{hooks_dir}/{script}\""),
         });
         if event == "preToolUse" {
             entry
@@ -179,6 +180,7 @@ async fn ensure_cursor_workspace(
     cfg: &GatesConfig,
     user_key: &str,
     clone_url: Option<&str>,
+    clone_token: Option<&str>,
 ) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), (StatusCode, String)> {
     let user_dir = workspaces_base().join("cursor").join(user_key);
     let home = user_dir.join("home");
@@ -197,7 +199,7 @@ async fn ensure_cursor_workspace(
     if !has_git {
         if let Some(url) = clone_url {
             validate_clone_url(url)?;
-            let url = url_with_token(url, cfg.github_token.as_deref());
+            let url = url_with_token(url, crate::preferred_clone_token(clone_token, cfg));
             run_git(
                 &["clone", "--depth", "50", &url, &repo.to_string_lossy()],
                 None,
@@ -314,18 +316,15 @@ fn apply_cursor_env(
     if let Ok(path) = std::env::var("PATH") {
         cmd.env("PATH", path);
     }
-    for key in [
-        "SystemRoot",
-        "TEMP",
-        "TMP",
-        "USERPROFILE",
-        "APPDATA",
-        "LOCALAPPDATA",
-    ] {
+    for key in ["SystemRoot", "TEMP", "TMP", "APPDATA", "LOCALAPPDATA"] {
         if let Ok(value) = std::env::var(key) {
             cmd.env(key, value);
         }
     }
+    // Windows homedir resolution reads USERPROFILE, not HOME: point it at
+    // the isolated per-user home so the login can never leak into (or be
+    // hidden by) the operator profile. See claude_bridge for details.
+    cmd.env("USERPROFILE", home);
 }
 
 /// Runs `cursor-agent status --format json` in the workspace HOME.
@@ -339,18 +338,14 @@ async fn cursor_authenticated(home: &Path, data_dir: &Path) -> bool {
     if let Ok(path) = std::env::var("PATH") {
         cmd.env("PATH", path);
     }
-    for key in [
-        "SystemRoot",
-        "TEMP",
-        "TMP",
-        "USERPROFILE",
-        "APPDATA",
-        "LOCALAPPDATA",
-    ] {
+    for key in ["SystemRoot", "TEMP", "TMP", "APPDATA", "LOCALAPPDATA"] {
         if let Ok(value) = std::env::var(key) {
             cmd.env(key, value);
         }
     }
+    // Same Windows isolation as apply_cursor_env: the status check must
+    // read the per-user home, not the operator profile.
+    cmd.env("USERPROFILE", home);
     let output = tokio::time::timeout(Duration::from_secs(15), cmd.output()).await;
     match output {
         Ok(Ok(out)) if out.status.success() => {
@@ -629,6 +624,10 @@ pub struct CursorSessionRequest {
     pub user_key: String,
     #[serde(default)]
     pub clone_url: Option<String>,
+    /// Per-request clone credential minted by the main worker for the
+    /// repo's workspace. Falls back to the server's GITHUB_TOKEN.
+    #[serde(default)]
+    pub clone_token: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -683,7 +682,7 @@ pub async fn session_start_handler(
 
     let clone_url = req.clone_url.as_deref().filter(|s| !s.trim().is_empty());
     let (user_dir, home, repo, data_dir) =
-        ensure_cursor_workspace(&state.cfg, &user_key, clone_url)
+        ensure_cursor_workspace(&state.cfg, &user_key, clone_url, req.clone_token.as_deref())
             .await
             .map_err(|(c, m)| api_err(c, m))?;
 
