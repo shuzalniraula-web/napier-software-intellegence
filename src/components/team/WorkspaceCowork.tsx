@@ -88,7 +88,6 @@ export function WorkspaceCowork({
   const [sourceCount, setSourceCount] = useState(0);
   const [history, setHistory] = useState<RunSummary[]>([]);
   const [savedRun, setSavedRun] = useState<SavedRun | null>(null);
-  const [showNative, setShowNative] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [profiles, setProfiles] = useState<CoworkAgentProfile[]>(DEFAULT_COWORK_AGENTS);
   const [runMode, setRunMode] = useState<"economy" | "deep">("economy");
@@ -302,18 +301,9 @@ export function WorkspaceCowork({
             One repository. One question. Everything you need on one page.
           </p>
         </div>
-        {repositories.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setShowNative((v) => !v)}
-            className="border-border hover:border-primary/40 mt-1 shrink-0 rounded-full border px-4 py-2 text-xs font-medium transition-colors"
-          >
-            {showNative ? "Hide coding agents" : "Open coding agents"}
-          </button>
-        )}
       </div>
 
-      {showNative && repositories.length > 0 && <WorkspaceNativeAgent repositories={repoNames} />}
+      {repo && <WorkspaceNativeAgent repositoryFullName={repo} />}
 
       {/* The one repository */}
       {repositories.length > 0 ? (
