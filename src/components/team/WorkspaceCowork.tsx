@@ -1,15 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  ChevronDown,
-  CircleStop,
-  ExternalLink,
-  LoaderCircle,
-  Plus,
-  Settings2,
-  UsersRound,
-} from "lucide-react";
+import { ArrowRight, ChevronDown, CircleStop, LoaderCircle, Sparkles } from "lucide-react";
 import {
   CoworkRequestError,
   fetchKeyStatus,
@@ -18,17 +8,20 @@ import {
   type CoworkStreamEvent,
   type KeyStatus,
 } from "@/lib/ai-client";
-import {
-  COWORK_PILLARS,
-  DEFAULT_COWORK_AGENTS,
-  normalizeCoworkProfiles,
-  type CoworkAgentProfile,
-  type CoworkPillarId,
-} from "@/lib/cowork";
+import { DEFAULT_COWORK_AGENTS, type CoworkAgentProfile } from "@/lib/cowork";
 import type { TeamPerspective } from "@/lib/team-perspectives";
 import { ArtifactStage } from "@/components/graph/ArtifactStage";
 import { buildAgentWorkArtifact, plainEnglish, type AgentWorkArtifact } from "@/lib/agent-work";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
+import { WorkspaceNativeAgent } from "@/components/team/WorkspaceNativeAgent";
+
+/**
+ * Co Work, quietly: one repository, one question, one answer.
+ *
+ * The team-wide multi-repo reading, agent configuration and run
+ * history still work — they are simply not on the first screen. One
+ * click (the tab) is enough to get value; depth is one click away.
+ */
 
 type WorkspaceRepo = {
   repository_full_name: string;
@@ -64,6 +57,10 @@ async function readResponse<T>(response: Response): Promise<T> {
   return data as T;
 }
 
+function shortRepo(name: string) {
+  return name.includes("/") ? (name.split("/").slice(1).join("/") ?? name) : name;
+}
+
 export function WorkspaceCowork({
   workspaceId,
   repositories,
@@ -76,58 +73,38 @@ export function WorkspaceCowork({
   /** Prefilled from a handoff (e.g. a root-cause thread in Activity). */
   initialTask?: string;
 }) {
-  const [selectedRepos, setSelectedRepos] = useState<Set<string>>(new Set());
-  const [profiles, setProfiles] = useState<CoworkAgentProfile[]>(DEFAULT_COWORK_AGENTS);
-  const [profilesLoaded, setProfilesLoaded] = useState(false);
+  const repoNames = useMemo(
+    () => repositories.map((repo) => repo.repository_full_name).sort(),
+    [repositories],
+  );
+  const [repo, setRepo] = useState<string>(repoNames[0] ?? "");
+  const [repoPickerOpen, setRepoPickerOpen] = useState(false);
   const [task, setTask] = useState(initialTask ?? "");
   const [keyStatus, setKeyStatus] = useState<KeyStatus | null>(null);
-  const [keyLoading, setKeyLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [agentRuns, setAgentRuns] = useState<Record<string, AgentRun>>({});
   const [synthesis, setSynthesis] = useState("");
   const [streamError, setStreamError] = useState("");
   const [sourceCount, setSourceCount] = useState(0);
   const [history, setHistory] = useState<RunSummary[]>([]);
-  const [historyError, setHistoryError] = useState("");
-  const [runMode, setRunMode] = useState<"economy" | "deep">("economy");
   const [savedRun, setSavedRun] = useState<SavedRun | null>(null);
+  const [showNative, setShowNative] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const [profiles, setProfiles] = useState<CoworkAgentProfile[]>(DEFAULT_COWORK_AGENTS);
+  const [runMode, setRunMode] = useState<"economy" | "deep">("economy");
   const abortRef = useRef<AbortController | null>(null);
-  const repositorySignature = repositories
-    .map((repo) => repo.repository_full_name)
-    .sort()
-    .join("\n");
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("nykst.cowork.agents.v1");
-      setProfiles(normalizeCoworkProfiles(saved ? JSON.parse(saved) : null));
-    } catch {
-      setProfiles(normalizeCoworkProfiles(null));
-    }
-    setProfilesLoaded(true);
-  }, []);
-  useEffect(() => {
-    if (!profilesLoaded) return;
-    try {
-      localStorage.setItem("nykst.cowork.agents.v1", JSON.stringify(profiles));
-    } catch {
-      /* browser storage may be disabled */
-    }
-  }, [profiles, profilesLoaded]);
-  useEffect(() => {
-    const repositoryNames = repositorySignature ? repositorySignature.split("\n") : [];
-    setSelectedRepos(new Set(repositoryNames));
-  }, [workspaceId, repositorySignature]);
+    if (!repo || !repoNames.includes(repo)) setRepo(repoNames[0] ?? "");
+  }, [repoNames, repo]);
+
   useEffect(() => {
     let live = true;
-    setKeyLoading(true);
     void fetchKeyStatus()
       .then((status) => {
         if (live) setKeyStatus(status);
       })
-      .finally(() => {
-        if (live) setKeyLoading(false);
-      });
+      .catch(() => undefined);
     return () => {
       live = false;
     };
@@ -139,9 +116,8 @@ export function WorkspaceCowork({
         await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/cowork-runs`),
       );
       setHistory(data.runs);
-      setHistoryError("");
-    } catch (cause) {
-      setHistoryError(cause instanceof Error ? cause.message : "Could not load shared history.");
+    } catch {
+      // History is additive; a failure never blocks a new run.
     }
   }, [workspaceId]);
   useEffect(() => {
@@ -149,40 +125,8 @@ export function WorkspaceCowork({
     void loadHistory();
   }, [loadHistory]);
 
-  const selectedList = useMemo(
-    () =>
-      repositories
-        .filter((repo) => selectedRepos.has(repo.repository_full_name))
-        .map((repo) => repo.repository_full_name),
-    [repositories, selectedRepos],
-  );
-  function updateProfile(id: string, update: Partial<CoworkAgentProfile>) {
-    setProfiles((current) =>
-      current.map((agent) => (agent.id === id ? { ...agent, ...update } : agent)),
-    );
-  }
-  function togglePillar(id: string, pillar: CoworkPillarId) {
-    const profile = profiles.find((agent) => agent.id === id);
-    if (!profile) return;
-    const pillars = profile.pillars.includes(pillar)
-      ? profile.pillars.filter((item) => item !== pillar)
-      : [...profile.pillars, pillar];
-    if (pillars.length) updateProfile(id, { pillars });
-  }
-  function addAgent() {
-    setProfiles((current) => [
-      ...current,
-      {
-        id: crypto.randomUUID(),
-        name: `Agent ${current.length + 1}`,
-        task: "Review the selected repositories for concrete findings relevant to the user's task.",
-        pillars: ["code_analysis", "architecture"],
-      },
-    ]);
-  }
-
   async function run() {
-    if (!selectedList.length || !task.trim() || running) return;
+    if (!repo || !task.trim() || running) return;
     setRunning(true);
     setStreamError("");
     setSynthesis("");
@@ -192,8 +136,8 @@ export function WorkspaceCowork({
     const controller = new AbortController();
     abortRef.current = controller;
 
-    // No provider key: every agent still runs on the workspace's real evidence.
     if (!keyStatus?.configured) {
+      // No provider key: the workspace's real evidence still speaks.
       try {
         const response = await fetch(
           `/api/team/workspaces/${encodeURIComponent(workspaceId)}/cowork-offline`,
@@ -203,7 +147,7 @@ export function WorkspaceCowork({
             signal: controller.signal,
             body: JSON.stringify({
               workspaceId,
-              repositoryNames: selectedList,
+              repositoryNames: [repo],
               question: task,
               agents: profiles,
             }),
@@ -211,7 +155,7 @@ export function WorkspaceCowork({
         );
         const data = (await response.json()) as {
           error?: string;
-          pillarContexts?: Partial<Record<CoworkPillarId, string>>;
+          pillarContexts?: Record<string, string>;
           sourcePaths?: string[];
           repositories?: string[];
         };
@@ -219,12 +163,12 @@ export function WorkspaceCowork({
         const pillarContexts = data.pillarContexts ?? {};
         const reports = profiles.map((profile) => {
           const answer = [
-            `${profile.name} reviewed the selected repositories. No AI provider is connected, so this report contains only what the connected evidence proves.`,
+            `${profile.name} reviewed ${repo}. No AI provider is connected, so this report contains only what the connected evidence proves.`,
             `Task: ${profile.task}`,
             "",
             ...profile.pillars.map((pillar) => {
-              const label = COWORK_PILLARS.find((item) => item.id === pillar)?.label ?? pillar;
-              return `${label}: ${pillarContexts[pillar] ?? "No evidence is available for this pillar."}`;
+              const label = pillar.replaceAll("_", " ");
+              return `${label}: ${pillarContexts[pillar] ?? "No evidence is available for this area."}`;
             }),
           ].join("\n");
           return {
@@ -238,7 +182,7 @@ export function WorkspaceCowork({
               answer,
               pillarContexts,
               sourcePaths: data.sourcePaths ?? [],
-              repository: data.repositories?.[0] ?? selectedList[0] ?? null,
+              repository: data.repositories?.[0] ?? repo,
             }),
           };
         });
@@ -257,7 +201,7 @@ export function WorkspaceCowork({
           ),
         );
         setSynthesis(
-          `Offline coordination complete: ${reports.length} agent report(s) from connected evidence. No model was used.`,
+          `Offline coordination complete: ${reports.length} report(s) from connected evidence. No model was used.`,
         );
         setSourceCount((data.sourcePaths ?? []).length);
         abortRef.current = null;
@@ -278,7 +222,7 @@ export function WorkspaceCowork({
       await runCoworkRequest(
         {
           workspaceId,
-          repositoryNames: selectedList,
+          repositoryNames: [repo],
           question: task,
           agents: profiles,
           mode: runMode,
@@ -339,369 +283,294 @@ export function WorkspaceCowork({
       );
       setSavedRun(data.run);
     } catch (cause) {
-      setHistoryError(cause instanceof Error ? cause.message : "Could not open the shared run.");
+      setStreamError(cause instanceof Error ? cause.message : "Could not open the saved run.");
     }
   }
 
+  const hasResults =
+    Object.keys(agentRuns).length > 0 || Boolean(synthesis) || Boolean(streamError);
+
   return (
-    <section className="space-y-4">
-      <div className="rounded-2xl border border-border bg-card/60 p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold">Co Work</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {perspective.name} focus: {perspective.coWorkFocus}
-            </p>
-          </div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground">
-            <UsersRound className="size-3.5" /> {profiles.length}{" "}
-            {profiles.length === 1 ? "agent" : "agents"}
-          </div>
+    <div className="animate-rise mx-auto max-w-3xl space-y-5 py-2">
+      {/* The quiet header */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
+            Co Work
+          </h2>
+          <p className="text-muted-foreground mt-2 text-sm sm:text-base">
+            One repository. One question. Everything you need on one page.
+          </p>
         </div>
-        <div className="mt-4 rounded-xl border border-border bg-background/60 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-sm font-medium">Repositories for this run</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                Select every workspace repository (up to 100) for a company-wide reading.
-              </p>
+        {repositories.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowNative((v) => !v)}
+            className="border-border hover:border-primary/40 mt-1 shrink-0 rounded-full border px-4 py-2 text-xs font-medium transition-colors"
+          >
+            {showNative ? "Hide coding agents" : "Open coding agents"}
+          </button>
+        )}
+      </div>
+
+      {showNative && repositories.length > 0 && <WorkspaceNativeAgent repositories={repoNames} />}
+
+      {/* The one repository */}
+      {repositories.length > 0 ? (
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setRepoPickerOpen((v) => !v)}
+            aria-expanded={repoPickerOpen}
+            className="border-border bg-card hover:border-primary/40 flex w-full items-center justify-between gap-3 rounded-2xl border px-4 py-4 text-left transition-colors"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
+                Repository
+              </span>
+              <span className="truncate font-mono text-[13px] font-medium">{shortRepo(repo)}</span>
+            </span>
+            <ChevronDown
+              className={`text-muted-foreground size-4 shrink-0 transition-transform ${repoPickerOpen ? "rotate-180" : ""}`}
+            />
+          </button>
+          {repoPickerOpen && (
+            <div className="border-border bg-card animate-rise absolute inset-x-0 top-full z-20 mt-2 max-h-64 overflow-y-auto rounded-2xl border p-2 shadow-2xl">
+              {repoNames.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => {
+                    setRepo(name);
+                    setRepoPickerOpen(false);
+                  }}
+                  className={`block w-full truncate rounded-xl px-3 py-2.5 text-left font-mono text-[12px] transition-colors ${
+                    name === repo ? "bg-primary/10 text-primary" : "hover:bg-surface-2"
+                  }`}
+                >
+                  {name}
+                </button>
+              ))}
             </div>
-            <span className="text-xs text-muted-foreground">{selectedRepos.size} / 1000</span>
-          </div>
-          {repositories.length ? (
-            <div className="mt-3 grid max-h-52 gap-1 overflow-y-auto sm:grid-cols-2">
-              {repositories.map((repo) => {
-                const checked = selectedRepos.has(repo.repository_full_name);
-                return (
-                  <label
-                    key={repo.repository_full_name}
-                    className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 hover:bg-card"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={!checked && selectedRepos.size >= 100}
-                      onChange={() =>
-                        setSelectedRepos((current) => {
-                          const next = new Set(current);
-                          if (next.has(repo.repository_full_name))
-                            next.delete(repo.repository_full_name);
-                          else if (next.size < 100) next.add(repo.repository_full_name);
-                          return next;
-                        })
-                      }
-                      className="accent-primary"
-                    />
-                    <span className="truncate text-xs">{repo.repository_full_name}</span>
-                    <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
-                      @{repo.contributor_github_login}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="mt-3 text-xs text-muted-foreground">
-              Share repositories with the workspace first.
-            </p>
           )}
         </div>
-        <div className="border-border bg-surface/60 mt-4 rounded-lg border p-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-medium">Token mode</span>
-            <span className="text-muted-foreground text-[11px]">
-              {runMode === "economy"
-                ? "1 batched call · shared brain context"
-                : `${profiles.length} provider call(s)`}
-            </span>
-          </div>
-          <div className="mt-2 inline-flex rounded-lg border border-border bg-background p-0.5 text-[11px]">
-            <button
-              type="button"
-              onClick={() => setRunMode("economy")}
-              aria-pressed={runMode === "economy"}
-              className={`rounded-md px-2.5 py-1 font-semibold ${runMode === "economy" ? "bg-primary/15 text-primary" : "text-muted-foreground"}`}
-            >
-              Economy
-            </button>
-            <button
-              type="button"
-              onClick={() => setRunMode("deep")}
-              aria-pressed={runMode === "deep"}
-              className={`rounded-md px-2.5 py-1 font-semibold ${runMode === "deep" ? "bg-primary/15 text-primary" : "text-muted-foreground"}`}
-            >
-              Deep
-            </button>
-          </div>
+      ) : (
+        <div className="border-border bg-card rounded-2xl border border-dashed p-5">
+          <p className="text-sm font-medium">No repository yet.</p>
+          <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
+            Connect a GitHub repository or install the GitHub App — Co Work reads only what you have
+            connected.
+          </p>
         </div>
-        <div className="mt-4">
-          <label htmlFor="workspace-cowork-task" className="text-sm font-medium">
-            What should the team look into?
-          </label>
-          <textarea
-            id="workspace-cowork-task"
-            value={task}
-            onChange={(event) => setTask(event.target.value)}
-            maxLength={4000}
-            rows={4}
-            placeholder={`Describe the question. Napier will apply the ${perspective.name} focus across selected repositories.`}
-            className="mt-2 w-full resize-y rounded-xl border border-border bg-background px-3.5 py-3 text-sm leading-relaxed outline-none focus:border-primary"
-          />
-          <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
-            <span>{task.length}/4,000</span>
-            <span>Each report includes its repository evidence.</span>
-          </div>
-        </div>
-        <details className="group mt-4 rounded-xl border border-border bg-background/40">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-3">
-            <span className="text-sm font-medium">Agents and focus</span>
-            <span className="flex items-center gap-2 text-xs text-muted-foreground">
-              <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
-              {profiles.length} configured
-            </span>
-          </summary>
-          <div className="space-y-2 border-t border-border p-3">
-            {profiles.map((profile, index) => (
-              <details key={profile.id} className="rounded-lg border border-border bg-card/50">
-                <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-2.5">
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">
-                    {index + 1}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-xs font-medium">
-                    {profile.name}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">
-                    {profile.pillars.length} focus areas
-                  </span>
-                </summary>
-                <div className="space-y-3 border-t border-border p-3">
-                  <label className="block text-[11px] text-muted-foreground">
-                    Name
-                    <input
-                      value={profile.name}
-                      maxLength={48}
-                      onChange={(event) => updateProfile(profile.id, { name: event.target.value })}
-                      className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
-                    />
-                  </label>
-                  <label className="block text-[11px] text-muted-foreground">
-                    Give this agent a task
-                    <textarea
-                      value={profile.task}
-                      maxLength={1400}
-                      rows={2}
-                      onChange={(event) => updateProfile(profile.id, { task: event.target.value })}
-                      className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
-                    />
-                  </label>
-                  <div>
-                    <p className="mb-1.5 text-[11px] text-muted-foreground">Ground it in</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {COWORK_PILLARS.map((pillar) => (
-                        <button
-                          key={pillar.id}
-                          type="button"
-                          onClick={() => togglePillar(profile.id, pillar.id)}
-                          className={`rounded-full border px-2.5 py-1 text-[10px] ${profile.pillars.includes(pillar.id) ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
-                        >
-                          {pillar.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  {profiles.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setProfiles((current) => current.filter((agent) => agent.id !== profile.id))
-                      }
-                      className="text-xs text-muted-foreground hover:text-destructive"
-                    >
-                      Remove agent
-                    </button>
-                  )}
-                </div>
-              </details>
-            ))}
-            <button
-              type="button"
-              onClick={addAgent}
-              className="inline-flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground hover:border-primary/50 hover:text-foreground"
-            >
-              <Plus className="size-3.5" />
-              Add agent
-            </button>
-          </div>
-        </details>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <div className="text-xs text-muted-foreground">
-            {keyLoading ? (
-              "Checking your provider key…"
-            ) : keyStatus?.configured ? (
-              `Your ${keyStatus.provider ?? "AI provider"} key will be used for this run.`
+      )}
+
+      {/* The one question */}
+      <div className="border-border bg-card rounded-2xl border p-5 sm:p-6">
+        <label htmlFor="cowork-task" className="text-sm font-semibold">
+          What should we look into?
+        </label>
+        <textarea
+          id="cowork-task"
+          value={task}
+          onChange={(event) => setTask(event.target.value)}
+          maxLength={4000}
+          rows={3}
+          placeholder={`Ask anything about ${repo ? shortRepo(repo) : "your code"} — Napier reads ${perspective.name.toLowerCase()} signals and code to answer.`}
+          className="border-border bg-background focus-visible:border-primary/60 mt-3 w-full resize-y rounded-xl border px-4 py-3 text-sm leading-relaxed outline-none transition-colors"
+        />
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-muted-foreground text-[11px] leading-relaxed">
+            {keyStatus?.configured ? (
+              `Runs with your ${keyStatus.provider ?? "AI"} key.`
             ) : (
-              <button
-                onClick={openApiSettings}
-                className="inline-flex items-center gap-1.5 hover:underline"
-              >
-                <Settings2 className="size-3.5" />
-                Runs offline on connected evidence · add a key for model reasoning
+              <button onClick={openApiSettings} className="hover:underline">
+                Runs on connected evidence — add a key for model reasoning.
               </button>
             )}
-          </div>
+          </p>
           <div className="flex items-center gap-2">
             {running && (
               <button
+                type="button"
                 onClick={() => abortRef.current?.abort("Stopped by the user.")}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground hover:text-foreground"
+                className="border-border hover:border-primary/40 inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs transition-colors"
               >
-                <CircleStop className="size-3.5" />
-                Stop
+                <CircleStop className="size-3.5" /> Stop
               </button>
             )}
             <button
+              type="button"
               onClick={() => void run()}
-              disabled={
-                running ||
-                !task.trim() ||
-                !selectedList.length ||
-                profiles.some(
-                  (agent) => !agent.name.trim() || !agent.task.trim() || !agent.pillars.length,
-                ) ||
-                keyLoading
-              }
-              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+              disabled={running || !task.trim() || !repo}
+              className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-semibold transition-opacity disabled:opacity-50"
             >
               {running ? (
                 <>
-                  <LoaderCircle className="size-4 animate-spin" />
-                  Working…
+                  <LoaderCircle className="size-4 animate-spin" /> Working…
                 </>
               ) : (
-                "Run Co Work"
+                <>
+                  <Sparkles className="size-4" /> Run Co Work
+                </>
               )}
             </button>
           </div>
         </div>
-        <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground">
-          Only the member starting this run is billed by their provider. Agents can read shared
-          snapshots; source files are fetched only where that member’s GitHub access allows.
-        </p>
       </div>
 
-      {(Object.keys(agentRuns).length > 0 || synthesis || streamError) && (
-        <section className="rounded-2xl border border-border bg-card/60 p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold">Latest work</h3>
-            <span className="text-[10px] text-muted-foreground">
-              {sourceCount} live source files checked
+      {/* Results, only when they exist */}
+      {hasResults && (
+        <section className="border-border bg-card animate-rise rounded-2xl border p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-lg font-semibold tracking-tight">The answer</h3>
+            <span className="text-muted-foreground text-[11px]">
+              {sourceCount} source file{sourceCount === 1 ? "" : "s"} checked
             </span>
           </div>
           {streamError && (
-            <p
-              role="status"
-              className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-700"
-            >
+            <p role="status" className="mt-3 text-[12px] leading-relaxed text-amber-300">
               {streamError}
             </p>
           )}
-          <ArtifactStage
-            agents={profiles.map((profile) => {
-              const result = agentRuns[profile.id];
-              return {
-                id: profile.id,
-                name: result?.name ?? profile.name,
-                task: profile.task,
-                status: result?.status ?? "queued",
-                answer: result?.answer,
-                plainAnswer: result?.plainAnswer,
-                work: result?.work,
-                error: result?.error,
-              };
-            })}
-            question={task}
-            onFollowUp={(next) => setTask(next)}
-            teamWorkspaceId={workspaceId}
-          />
+          <div className="mt-4">
+            <ArtifactStage
+              agents={profiles.map((profile) => {
+                const result = agentRuns[profile.id];
+                return {
+                  id: profile.id,
+                  name: result?.name ?? profile.name,
+                  task: profile.task,
+                  status: result?.status ?? "queued",
+                  answer: result?.answer,
+                  plainAnswer: result?.plainAnswer,
+                  work: result?.work,
+                  error: result?.error,
+                };
+              })}
+              question={task}
+              onFollowUp={(next) => setTask(next)}
+              teamWorkspaceId={workspaceId}
+            />
+          </div>
           {synthesis && (
-            <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
+            <div className="border-primary/20 bg-primary/5 mt-4 rounded-xl border p-4">
               <p className="text-xs font-semibold">Team summary</p>
-              <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed">{synthesis}</p>
+              <p className="text-muted-foreground mt-2 text-xs leading-relaxed whitespace-pre-wrap">
+                {synthesis}
+              </p>
             </div>
           )}
         </section>
       )}
 
-      <section className="rounded-2xl border border-border bg-card/60">
-        <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
-          <div>
-            <h3 className="text-sm font-semibold">Shared Co Work history</h3>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Saved findings are available to workspace members and future Memory reviews.
+      {/* Depth, one click away */}
+      <div className="border-border bg-card rounded-2xl border">
+        <button
+          type="button"
+          onClick={() => setShowMore((v) => !v)}
+          className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
+        >
+          <span className="text-[13px] font-medium">History &amp; settings</span>
+          <ChevronDown
+            className={`text-muted-foreground size-4 transition-transform ${showMore ? "rotate-180" : ""}`}
+          />
+        </button>
+        {showMore && (
+          <div className="border-border animate-rise space-y-4 border-t p-5">
+            <div>
+              <p className="text-xs font-semibold">Token mode</p>
+              <div className="mt-2 inline-flex rounded-xl border border-border bg-background p-1 text-[11px]">
+                {(
+                  [
+                    ["economy", "Economy · 1 batched call"],
+                    ["deep", "Deep · one call per agent"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setRunMode(id)}
+                    aria-pressed={runMode === id}
+                    className={`rounded-lg px-3 py-1.5 font-medium transition-colors ${
+                      runMode === id ? "bg-primary/15 text-primary" : "text-muted-foreground"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
+                {profiles.length} agent{profiles.length === 1 ? "" : "s"} configured. Focus: code
+                analysis and architecture.
+              </p>
+            </div>
+            <div>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs font-semibold">Shared history</p>
+                <button
+                  type="button"
+                  onClick={() => void loadHistory()}
+                  className="text-primary text-[11px] hover:underline"
+                >
+                  Refresh
+                </button>
+              </div>
+              {history.length ? (
+                <div className="mt-2 space-y-1">
+                  {history.slice(0, 8).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => void openRun(item.id)}
+                      className="hover:bg-surface-2 block w-full rounded-xl px-3 py-2.5 text-left transition-colors"
+                    >
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="text-[12px] font-medium">{item.question}</span>
+                        <span className="border-border text-muted-foreground rounded-full border px-2 py-0.5 text-[9px]">
+                          {item.status}
+                        </span>
+                        <span className="text-muted-foreground ml-auto text-[10px]">
+                          @{item.created_by_github_login}
+                        </span>
+                      </span>
+                      <span className="text-muted-foreground mt-1 block truncate text-[11px]">
+                        {item.repository_names.join(", ")}
+                        {item.summary ? ` · ${item.summary}` : ""}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-muted-foreground mt-2 text-xs">No shared runs yet.</p>
+              )}
+              {savedRun && (
+                <div className="mt-3 rounded-xl border border-border bg-background p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-xs font-semibold">
+                      Saved run · @{savedRun.created_by_github_login}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setSavedRun(null)}
+                      className="text-muted-foreground text-xs hover:underline"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <pre className="text-muted-foreground mt-3 max-h-80 overflow-auto whitespace-pre-wrap text-[11px] leading-relaxed">
+                    {savedRun.report || savedRun.summary || "No report was saved for this run."}
+                  </pre>
+                </div>
+              )}
+            </div>
+            <p className="text-muted-foreground text-[10px] leading-relaxed">
+              Only the member starting a run is billed by their provider. Agents read shared
+              snapshots; source files are fetched only where that member&apos;s GitHub access
+              allows. <ArrowRight className="inline size-3" />
             </p>
           </div>
-          <button
-            onClick={() => void loadHistory()}
-            className="text-xs text-primary hover:underline"
-          >
-            Refresh
-          </button>
-        </header>
-        {historyError && (
-          <p role="alert" className="px-4 py-3 text-xs text-destructive">
-            {historyError}
-          </p>
         )}
-        {history.length ? (
-          <div className="divide-y divide-border/70">
-            {history.slice(0, 8).map((run) => (
-              <button
-                key={run.id}
-                onClick={() => void openRun(run.id)}
-                className="block w-full px-4 py-3 text-left hover:bg-background/50 sm:px-5"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-medium">{run.question}</span>
-                  <span className="rounded-full border border-border px-2 py-0.5 text-[10px] text-muted-foreground">
-                    {run.status}
-                  </span>
-                  <span className="ml-auto text-[10px] text-muted-foreground">
-                    @{run.created_by_github_login} · {new Date(run.created_at).toLocaleDateString()}
-                  </span>
-                </div>
-                <p className="mt-1 truncate text-[11px] text-muted-foreground">
-                  {run.repository_names.join(", ")}
-                </p>
-                {run.summary && (
-                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{run.summary}</p>
-                )}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="px-4 py-8 text-center text-xs text-muted-foreground">No shared runs yet.</p>
-        )}
-        {savedRun && (
-          <div className="border-t border-border p-4 sm:px-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold">
-                  Saved run · @{savedRun.created_by_github_login}
-                </p>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  {savedRun.repository_names.join(", ")}
-                </p>
-              </div>
-              <button onClick={() => setSavedRun(null)} className="text-xs text-muted-foreground">
-                Close
-              </button>
-            </div>
-            <pre className="mt-3 max-h-[28rem] overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-3 text-xs leading-relaxed">
-              {savedRun.report || savedRun.summary || "No report was saved for this run."}
-            </pre>
-          </div>
-        )}
-      </section>
-    </section>
+      </div>
+    </div>
   );
 }
