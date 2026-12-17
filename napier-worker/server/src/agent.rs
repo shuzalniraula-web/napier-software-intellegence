@@ -566,7 +566,7 @@ fn plan_user_credential(
             // is ~85k tokens, so the model needs a large context window
             // (see the Ollama preflight guidance).
             let model = if value.is_empty() {
-                "llama3.1:8b".to_string()
+                "llama3.1:8b-128k".to_string()
             } else {
                 value.to_string()
             };

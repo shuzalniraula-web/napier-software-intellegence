@@ -1449,7 +1449,7 @@ const AGENT_CONNECT_HELP: Record<
     },
     free_local: {
       steps:
-        "Runs Codex on a local Ollama model on the sandbox machine — no OpenAI key, no payment. The sandbox needs Ollama running with a large-context model pulled (Codex requests are ~85k tokens; e.g. llama3.1:8b). Slower than cloud, fully private.",
+        "Runs Codex on a local Ollama model on the sandbox machine — no OpenAI key, no payment. The sandbox needs Ollama running with a 128k-context model (Codex requests are ~85k tokens; e.g. create llama3.1:8b-128k with PARAMETER num_ctx 131072). Slower than cloud, fully private.",
       placeholder: "llama3.1:8b",
       link: "https://ollama.com",
       linkLabel: "Get Ollama",
@@ -1593,7 +1593,7 @@ function AgentRunnerCard({
     "subscription" | "api_key" | "free_local" | "custom_endpoint"
   >("subscription");
   const [endpointUrl, setEndpointUrl] = useState("");
-  const [localModel, setLocalModel] = useState("llama3.1:8b");
+  const [localModel, setLocalModel] = useState("llama3.1:8b-128k");
   // Free first: clicking the OpenCode pill must just work with no
   // configuration at all. Paid providers are one dropdown away.
   const [opencodeProvider, setOpencodeProvider] = useState("opencode-free");
@@ -1736,7 +1736,7 @@ function AgentRunnerCard({
                     token: credentialInput.trim(),
                   })
                 : isFreeLocal
-                  ? localModel.trim() || "llama3.1:8b"
+                  ? localModel.trim() || "llama3.1:8b-128k"
                   : credentialInput.trim(),
         }),
       });
@@ -2203,7 +2203,7 @@ function AgentRunnerCard({
                           onChange={(e) => setLocalModel(e.target.value)}
                           spellCheck={false}
                           autoComplete="off"
-                          placeholder="llama3.1:8b"
+                          placeholder="llama3.1:8b-128k"
                           aria-label="Local Ollama model"
                           className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
                         />

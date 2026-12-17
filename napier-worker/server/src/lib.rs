@@ -14,6 +14,7 @@
 
 pub mod agent;
 pub mod claude_bridge;
+pub mod codex_bridge;
 pub mod cursor_bridge;
 
 use axum::extract::{DefaultBodyLimit, Path as AxumPath, State};
@@ -62,6 +63,7 @@ pub struct ServerState {
     pub cfg: GatesConfig,
     pub jobs: agent::AgentJobs,
     pub claude_sessions: claude_bridge::ClaudeSessions,
+    pub codex_sessions: codex_bridge::CodexSessions,
     pub cursor_sessions: cursor_bridge::CursorSessions,
 }
 
@@ -605,7 +607,7 @@ async fn root_handler(
         "service": "napier-issues-native",
         "description": "Napier issue-intelligence native server (classify, sandbox gates, coding-agent runner)",
         "website": "https://napier-software-intelligence.shuzalniraula.workers.dev",
-        "routes": ["GET /", "GET /health", "POST /classify", "POST /depth", "POST /closed", "POST /go/depth", "POST /go/closed", "POST /gates/run", "POST /agent/run", "GET /agent/status/:runId", "POST /claude/session", "POST /cursor/session", "GET /cursor/session/:id/status", "POST /cursor/session/:id/rollback", "GET /cursor/ws/:id"],
+        "routes": ["GET /", "GET /health", "POST /classify", "POST /depth", "POST /closed", "POST /go/depth", "POST /go/closed", "POST /gates/run", "POST /agent/run", "GET /agent/status/:runId", "POST /claude/session", "POST /codex/session", "GET /codex/session/:id/status", "GET /codex/ws/:id", "POST /cursor/session", "GET /cursor/session/:id/status", "POST /cursor/session/:id/rollback", "GET /cursor/ws/:id"],
         "treeSitterSourceScan": cfg!(feature = "tree-sitter"),
         "sandboxConfigured": cfg.shared_secret.is_some(),
         "agents": ["claude", "codex", "cursor", "gemini", "qwen", "opencode"],
@@ -910,10 +912,17 @@ pub fn router(cfg: GatesConfig) -> Router {
             post(cursor_bridge::rollback_handler),
         )
         .route("/cursor/ws/{session_id}", get(cursor_bridge::ws_handler))
+        .route("/codex/session", post(codex_bridge::session_start_handler))
+        .route(
+            "/codex/session/{session_id}/status",
+            get(codex_bridge::session_status_handler),
+        )
+        .route("/codex/ws/{session_id}", get(codex_bridge::ws_handler))
         .with_state(ServerState {
             cfg,
             jobs: Arc::new(Mutex::new(HashMap::new())),
             claude_sessions: Arc::new(Mutex::new(HashMap::new())),
+            codex_sessions: Arc::new(Mutex::new(HashMap::new())),
             cursor_sessions: Arc::new(Mutex::new(HashMap::new())),
         })
         .layer(CorsLayer::permissive())

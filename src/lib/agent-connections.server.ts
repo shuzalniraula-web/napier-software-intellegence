@@ -224,7 +224,7 @@ export function validateAgentCredential(
   if (agent === "codex" && kind === "free_local") {
     // No key exists to paste: the value is just the local Ollama model
     // name (empty = default). Rust re-validates before any run.
-    const model = value || "llama3.1:8b";
+    const model = value || "llama3.1:8b-128k";
     if (model.length > 80 || !/^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(model) || model.includes("..")) {
       throw new AgentConnectionError(
         "Free local runs on a local Ollama model name like llama3.1:8b — no key, no spaces.",

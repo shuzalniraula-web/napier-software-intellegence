@@ -50,7 +50,7 @@ pub fn workspaces_base() -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from("/tmp/napier-claude-workspaces"))
 }
 
-fn sanitize_user_key(raw: &str) -> Result<String, (StatusCode, String)> {
+pub(crate) fn sanitize_user_key(raw: &str) -> Result<String, (StatusCode, String)> {
     let key = raw.trim();
     if key.is_empty()
         || key.len() > 128

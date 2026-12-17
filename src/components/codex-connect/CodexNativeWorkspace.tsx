@@ -1,0 +1,330 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowUpRight, CheckCircle2, Loader2, Send } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+/**
+ * Native Codex workspace: the user's own ChatGPT/Codex sign-in, running
+ * the official `codex` CLI in an isolated per-user workspace on the
+ * sandbox host, driven from this UI — the Codex room of the Napier
+ * workspace, alongside the Claude and Cursor rooms.
+ *
+ * Flow: Connect → session starts (your clone, your persistent
+ * CODEX_HOME) → Codex prints its sign-in URL → approve it in the
+ * browser → Connected. Prompts and raw keystrokes (trust prompts,
+ * menus) go over the WebSocket into the PTY; output streams back.
+ * Napier never sees the user's Codex credential on this path.
+ */
+
+type Phase = "idle" | "starting" | "waiting-auth" | "connected" | "error";
+
+type FeedItem =
+  | { kind: "you"; text: string; at: string }
+  | { kind: "output"; text: string }
+  | { kind: "system"; text: string; tone: "muted" | "ok" | "error" };
+
+type BridgeEvent =
+  | { type: "status"; authenticated?: boolean; authUrl?: string | null }
+  | { type: "auth_url"; url?: string }
+  | { type: "output"; text?: string }
+  | { type: "error"; message?: string };
+
+export function CodexNativeWorkspace({
+  repositoryFullName,
+  onClose,
+}: {
+  repositoryFullName: string;
+  onClose: () => void;
+}) {
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [starting, setStarting] = useState(false);
+  const [authUrl, setAuthUrl] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [feed, setFeed] = useState<FeedItem[]>([]);
+  const [prompt, setPrompt] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const phaseRef = useRef<Phase>("idle");
+  const feedEndRef = useRef<HTMLDivElement | null>(null);
+
+  const setPhaseBoth = useCallback((next: Phase) => {
+    phaseRef.current = next;
+    setPhase(next);
+  }, []);
+
+  useEffect(() => {
+    feedEndRef.current?.scrollIntoView({ block: "nearest" });
+  }, [feed]);
+
+  useEffect(
+    () => () => {
+      wsRef.current?.close();
+      wsRef.current = null;
+    },
+    [],
+  );
+
+  const pushSystem = useCallback((text: string, tone: "muted" | "ok" | "error" = "muted") => {
+    setFeed((prev) => [...prev.slice(-199), { kind: "system", text, tone }]);
+  }, []);
+
+  const appendOutput = useCallback((text: string) => {
+    if (!text) return;
+    setFeed((prev) => {
+      const last = prev[prev.length - 1];
+      if (last?.kind === "output") {
+        return [
+          ...prev.slice(0, -1),
+          { kind: "output", text: (last.text + text).slice(-12000) } as FeedItem,
+        ];
+      }
+      return [...prev.slice(-199), { kind: "output", text } as FeedItem];
+    });
+  }, []);
+
+  const connectSocket = useCallback(
+    (wsUrl: string, alreadyAuthed: boolean, initialAuthUrl: string | null) => {
+      setStarting(false);
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
+      if (alreadyAuthed) {
+        setPhaseBoth("connected");
+      } else {
+        setPhaseBoth("waiting-auth");
+        if (initialAuthUrl) setAuthUrl(initialAuthUrl);
+      }
+      ws.onmessage = (message) => {
+        let parsed: BridgeEvent;
+        try {
+          parsed = JSON.parse(String(message.data)) as BridgeEvent;
+        } catch {
+          return;
+        }
+        if (parsed.type === "status") {
+          if (parsed.authenticated) {
+            setPhaseBoth("connected");
+            pushSystem("Codex connected — your account, your workspace.", "ok");
+          } else if (phaseRef.current !== "connected") {
+            setPhaseBoth("waiting-auth");
+            if (parsed.authUrl) setAuthUrl(parsed.authUrl);
+          }
+        } else if (parsed.type === "auth_url" && parsed.url) {
+          setAuthUrl(parsed.url);
+          setPhaseBoth("waiting-auth");
+        } else if (parsed.type === "output") {
+          appendOutput(parsed.text ?? "");
+        } else if (parsed.type === "error" && parsed.message) {
+          pushSystem(parsed.message, "error");
+        }
+      };
+      ws.onclose = () => {
+        if (wsRef.current === ws) wsRef.current = null;
+        if (phaseRef.current === "connected" || phaseRef.current === "waiting-auth") {
+          setPhaseBoth("error");
+          setError(
+            "Connection to your Codex session dropped. Reconnect — your login persists in the workspace.",
+          );
+        }
+      };
+    },
+    [appendOutput, pushSystem, setPhaseBoth],
+  );
+
+  const startSession = useCallback(async () => {
+    setError(null);
+    setStarting(true);
+    setPhaseBoth("starting");
+    try {
+      wsRef.current?.close();
+      const res = await fetch("/api/codex/session", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          ...(repositoryFullName ? { cloneUrl: `https://github.com/${repositoryFullName}` } : {}),
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        sessionId?: string;
+        wsUrl?: string;
+        authenticated?: boolean;
+        authUrl?: string | null;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.wsUrl || !data?.sessionId) {
+        throw new Error(
+          data?.error ?? `Could not start your Codex workspace (HTTP ${res.status}).`,
+        );
+      }
+      setSessionId(data.sessionId);
+      connectSocket(data.wsUrl, Boolean(data.authenticated), data.authUrl ?? null);
+    } catch (cause) {
+      setStarting(false);
+      setPhaseBoth("error");
+      setError(cause instanceof Error ? cause.message : "Could not start your Codex workspace.");
+    }
+  }, [connectSocket, repositoryFullName, setPhaseBoth]);
+
+  const sendPrompt = () => {
+    const text = prompt.trim();
+    const ws = wsRef.current;
+    if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({ type: "prompt", text }));
+    setFeed((prev) => [...prev.slice(-199), { kind: "you", text, at: new Date().toISOString() }]);
+    setPrompt("");
+  };
+
+  const sendEnter = () => {
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({ type: "input", text: "\r" }));
+  };
+
+  return (
+    <section className="border-border bg-card rounded-2xl border">
+      <header className="border-border/60 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-xs"
+          >
+            <ArrowLeft className="size-3.5" /> All agents
+          </button>
+          <p className="text-sm font-semibold">
+            Codex ·{" "}
+            <span className="text-muted-foreground font-mono text-[11px]">
+              {repositoryFullName}
+            </span>
+          </p>
+        </div>
+        {phase === "connected" ? (
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
+            <CheckCircle2 className="size-3.5" /> Connected
+          </span>
+        ) : phase === "waiting-auth" ? (
+          <span className="text-amber-300 text-[11px] font-medium">Waiting for sign-in…</span>
+        ) : null}
+      </header>
+
+      {phase === "waiting-auth" && (
+        <div className="border-b border-border/60 px-4 py-3">
+          <p className="text-[12px] leading-relaxed">
+            Sign in with your ChatGPT/Codex account to continue.{" "}
+            {authUrl ? (
+              <a
+                href={authUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-primary inline-flex items-center gap-1 hover:underline"
+              >
+                Open the Codex sign-in page <ArrowUpRight className="size-3" />
+              </a>
+            ) : (
+              <span className="text-muted-foreground">
+                If no link appears, choose “Sign in with ChatGPT” in the terminal below and open the
+                URL it prints.
+              </span>
+            )}
+          </p>
+        </div>
+      )}
+
+      <div className="max-h-96 min-h-40 space-y-2 overflow-y-auto px-4 py-3">
+        {feed.length === 0 && phase === "idle" && (
+          <p className="text-muted-foreground text-[12px] leading-relaxed">
+            Connect to start Codex in your isolated Napier workspace for this repository. Your
+            sign-in persists here across visits — Napier never sees your Codex credential.
+          </p>
+        )}
+        {feed.map((item, i) =>
+          item.kind === "you" ? (
+            <p key={i} className="text-[12px]">
+              <span className="text-primary font-semibold">You: </span>
+              {item.text}
+            </p>
+          ) : item.kind === "system" ? (
+            <p
+              key={i}
+              className={cn(
+                "text-[11px]",
+                item.tone === "error"
+                  ? "text-rose-300"
+                  : item.tone === "ok"
+                    ? "text-emerald-300"
+                    : "text-muted-foreground",
+              )}
+            >
+              {item.text}
+            </p>
+          ) : (
+            <pre
+              key={i}
+              className="text-muted-foreground font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap"
+            >
+              {item.text}
+            </pre>
+          ),
+        )}
+        <div ref={feedEndRef} />
+      </div>
+
+      {error && (
+        <p role="alert" className="border-t border-border/60 px-4 py-2 text-[12px] text-rose-300">
+          {error}
+        </p>
+      )}
+
+      <footer className="border-border/60 flex items-center gap-2 border-t px-4 py-3">
+        {phase === "idle" || phase === "error" ? (
+          <button
+            type="button"
+            onClick={() => void startSession()}
+            disabled={starting}
+            className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[12px] font-semibold disabled:opacity-60"
+          >
+            {starting && <Loader2 className="size-3.5 animate-spin" />}
+            {starting ? "Starting…" : "Connect Codex"}
+          </button>
+        ) : (
+          <>
+            <input
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") sendPrompt();
+              }}
+              placeholder={
+                phase === "connected"
+                  ? "Ask Codex to do something in this repo…"
+                  : "Terminal input (menus, trust prompts)…"
+              }
+              aria-label="Codex prompt"
+              className="border-border bg-surface-2 focus-visible:border-primary/60 min-w-0 flex-1 rounded-lg border px-3 py-2 text-[12px] outline-none"
+            />
+            <button
+              type="button"
+              onClick={sendPrompt}
+              disabled={!prompt.trim()}
+              aria-label="Send prompt"
+              className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[12px] font-semibold disabled:opacity-60"
+            >
+              <Send className="size-3.5" /> Send
+            </button>
+            <button
+              type="button"
+              onClick={sendEnter}
+              className="border-border hover:border-primary/40 rounded-lg border px-3 py-2 text-[12px] font-medium"
+            >
+              Enter
+            </button>
+          </>
+        )}
+        {sessionId && (
+          <span className="text-muted-foreground hidden font-mono text-[10px] sm:inline">
+            {sessionId}
+          </span>
+        )}
+      </footer>
+    </section>
+  );
+}
