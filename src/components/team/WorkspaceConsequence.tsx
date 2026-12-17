@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, LoaderCircle, Search } from "lucide-react";
 import type { ConsequenceLesson } from "@/lib/neural-consequence";
-import { ConsequencePreview } from "@/components/team/ConsequencePreview";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 import { clearConsequenceCache } from "@/lib/consequence-cache";
 import { lessonDisplay } from "@/lib/consequence-explain";
@@ -171,9 +170,6 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
             {feedNote}
           </p>
         )}
-        <div className="mt-8">
-          <ConsequencePreview />
-        </div>
       </div>
     );
 
@@ -368,12 +364,8 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
           </div>
         )}
       </div>
-
-      {provenCount < 3 && (
-        <div className="mt-10">
-          <ConsequencePreview />
-        </div>
-      )}
     </div>
   );
 }
+
+

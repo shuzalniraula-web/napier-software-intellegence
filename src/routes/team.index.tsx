@@ -25,7 +25,6 @@ import {
 } from "@/lib/team-roles";
 import { mapRepositoryInBrowser } from "@/lib/browser-ingest";
 import { TermsCheckbox } from "@/components/TermsCheckbox";
-import { OldWayDemo } from "@/components/team/OldWayDemo";
 import { recordTermsAcceptance, termsAcceptanceRecorded } from "@/lib/terms-version";
 import { motion } from "motion/react";
 import { track } from "@/lib/analytics";
@@ -607,12 +606,6 @@ function TeamWorkspacePage() {
                 )}
               </div>
             </div>
-          </section>
-        )}
-
-        {!user && !managementRoute && (
-          <section className="animate-rise max-w-2xl px-1 pt-2 pb-6">
-            <OldWayDemo />
           </section>
         )}
         {error && (
