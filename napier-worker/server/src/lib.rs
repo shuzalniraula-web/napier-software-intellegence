@@ -99,18 +99,6 @@ pub(crate) fn pty_command(program: &str) -> portable_pty::CommandBuilder {
     }
 }
 
-/// Per-request clone token (minted by the main worker for the workspace
-/// that owns the repo — OAuth or GitHub App installation) wins over the
-/// server-wide operator GITHUB_TOKEN. Secrets never serialize back out.
-pub(crate) fn preferred_clone_token<'a>(
-    request_token: Option<&'a str>,
-    cfg: &'a GatesConfig,
-) -> Option<&'a str> {
-    request_token
-        .filter(|s| !s.trim().is_empty())
-        .or(cfg.github_token.as_deref())
-}
-
 /// Where a bridge's hook scripts live. Resolution order: explicit
 /// NAPIER_CLAUDE_HOOKS_DIR / NAPIER_CURSOR_HOOKS_DIR, the production
 /// image path (/usr/local/lib/...), then the repo layout relative to
@@ -303,6 +291,93 @@ pub(crate) fn url_with_token(url: &str, token: Option<&str>) -> String {
     }
 }
 
+/// Clone strategies in order: anonymous first (public repos need no
+/// token — forcing a stale or unprivileged token is what produced
+/// "403 Write access to repository not granted"), then each supplied
+/// token in order for private repos. Secrets are redacted from errors.
+pub(crate) async fn clone_repository(
+    clone_url: &str,
+    tokens: &[&str],
+    repo: &Path,
+    depth: u32,
+) -> Result<String, String> {
+    let base = clone_url.trim_end_matches('/');
+    let plain = if base.ends_with(".git") {
+        base.to_string()
+    } else {
+        format!("{base}.git")
+    };
+    let mut candidates: Vec<(String, Vec<String>)> = vec![(plain.clone(), Vec::new())];
+    for token in tokens {
+        let token = token.trim();
+        if token.is_empty() {
+            continue;
+        }
+        candidates.push((url_with_token(&plain, Some(token)), vec![token.to_string()]));
+    }
+
+    let mut last = String::from("no clone strategy succeeded");
+    for (url, secrets) in candidates {
+        // A failed attempt can leave a partial target; clear it first.
+        let _ = tokio::fs::remove_dir_all(repo).await;
+        if let Some(parent) = repo.parent() {
+            let _ = tokio::fs::create_dir_all(parent).await;
+        }
+        let depth_arg = depth.to_string();
+        match run_git(
+            &[
+                "clone",
+                "--depth",
+                &depth_arg,
+                &url,
+                &repo.to_string_lossy(),
+            ],
+            None,
+            300,
+        )
+        .await
+        {
+            Ok(out) => return Ok(redact_secrets(&out, &secrets)),
+            Err(e) => last = redact_secrets(&e, &secrets),
+        }
+    }
+    Err(format!("clone failed: {last}"))
+}
+
+fn redact_secrets(text: &str, secrets: &[String]) -> String {
+    let mut out = text.to_string();
+    for secret in secrets {
+        if secret.len() >= 4 {
+            out = out.replace(secret, "***");
+        }
+    }
+    out.chars().take(2000).collect()
+}
+
+/// Candidate clone tokens for one run: the per-request token minted
+/// by the worker first, then the server-wide operator token. Kept as
+/// a list so a token that lacks access to a repo cannot break a
+/// clone that would otherwise succeed.
+pub(crate) fn clone_token_candidates<'a>(
+    request: Option<&'a str>,
+    cfg: &'a GatesConfig,
+) -> Vec<&'a str> {
+    let mut out = Vec::new();
+    if let Some(t) = request {
+        let t = t.trim();
+        if !t.is_empty() {
+            out.push(t);
+        }
+    }
+    if let Some(t) = cfg.github_token.as_deref() {
+        let t = t.trim();
+        if !t.is_empty() && !out.iter().any(|prior| *prior == t) {
+            out.push(t);
+        }
+    }
+    out
+}
+
 pub(crate) fn unique_temp_dir(prefix: &str) -> PathBuf {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -400,22 +475,10 @@ async fn run_gates_inner(
     tokio::fs::create_dir_all(root)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("temp dir: {e}")))?;
-    let clone_url = url_with_token(
-        &req.clone_url,
-        preferred_clone_token(req.clone_token.as_deref(), cfg),
-    );
-    run_git(
-        &["clone", "--depth", "1", &clone_url, &repo.to_string_lossy()],
-        None,
-        300,
-    )
-    .await
-    .map_err(|e| {
-        (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            format!("clone failed: {e}"),
-        )
-    })?;
+    let tokens = clone_token_candidates(req.clone_token.as_deref(), cfg);
+    clone_repository(&req.clone_url, &tokens, repo, 1)
+        .await
+        .map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e))?;
 
     let patch_path = root.join("candidate.patch");
     tokio::fs::write(&patch_path, &req.patch_diff)
@@ -969,6 +1032,28 @@ mod tests {
         assert!(validate_clone_url("https://gitlab.com/owner/repo").is_err());
         assert!(validate_clone_url("https://user:pass@github.com/owner/repo").is_err());
         assert!(validate_clone_url("https://github.com/owner/repo; rm -rf").is_err());
+    }
+
+    #[test]
+    fn clone_token_candidates_dedupe_and_secrets_are_redacted() {
+        let mut cfg = GatesConfig::from_env();
+        cfg.github_token = Some("server-token-123456".to_string());
+        let candidates = clone_token_candidates(Some("  request-token-654321  "), &cfg);
+        assert_eq!(
+            candidates,
+            vec!["request-token-654321", "server-token-123456"]
+        );
+        // Same token from both sources must not be tried twice.
+        let same = clone_token_candidates(Some("server-token-123456"), &cfg);
+        assert_eq!(same, vec!["server-token-123456"]);
+        let empty_cfg = GatesConfig::from_env();
+        let no_key = clone_token_candidates(None, &empty_cfg);
+        assert!(no_key.is_empty());
+
+        let noisy = "fatal: unable to access 'https://x-access-token:request-token-654321@github.com/o/r.git/'";
+        let redacted = redact_secrets(noisy, &["request-token-654321".to_string()]);
+        assert!(!redacted.contains("request-token-654321"));
+        assert!(redacted.contains("***"));
     }
 
     #[test]

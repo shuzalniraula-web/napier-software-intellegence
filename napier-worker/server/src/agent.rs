@@ -27,8 +27,8 @@
 //! because agent sessions legitimately take minutes.
 
 use crate::{
-    autodetect_commands, proof_with_classify, run_git, unique_temp_dir, url_with_token,
-    validate_clone_url, GateResultOut, GatesConfig,
+    autodetect_commands, proof_with_classify, run_git, unique_temp_dir, validate_clone_url,
+    GateResultOut, GatesConfig,
 };
 use axum::http::StatusCode;
 use napier_core::{ClassifyRequest, VerificationProof};
@@ -1084,22 +1084,10 @@ async fn run_agent_inner(
     tokio::fs::create_dir_all(root)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("temp dir: {e}")))?;
-    let clone_url = url_with_token(
-        &req.clone_url,
-        crate::preferred_clone_token(req.clone_token.as_deref(), cfg),
-    );
-    run_git(
-        &["clone", "--depth", "1", &clone_url, &repo.to_string_lossy()],
-        None,
-        300,
-    )
-    .await
-    .map_err(|e| {
-        (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            format!("clone failed: {e}"),
-        )
-    })?;
+    let tokens = crate::clone_token_candidates(req.clone_token.as_deref(), cfg);
+    crate::clone_repository(&req.clone_url, &tokens, &repo, 1)
+        .await
+        .map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e))?;
 
     // Stage Codex credentials into a throwaway CODEX_HOME inside this run's
     // temp root (deleted with the run). A rejected credential fails here.

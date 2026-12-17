@@ -20,7 +20,7 @@
 //!   prompts are answered by the user in the terminal input.
 
 use crate::claude_bridge::{sanitize_user_key, strip_ansi, verify_ticket};
-use crate::{run_git, url_with_token, validate_clone_url, GatesConfig};
+use crate::{run_git, validate_clone_url, GatesConfig};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path as AxumPath, Query, State};
 use axum::http::StatusCode;
@@ -107,19 +107,10 @@ async fn ensure_codex_workspace(
     if !has_git {
         if let Some(url) = clone_url {
             validate_clone_url(url)?;
-            let url = url_with_token(url, crate::preferred_clone_token(clone_token, cfg));
-            run_git(
-                &["clone", "--depth", "50", &url, &repo.to_string_lossy()],
-                None,
-                300,
-            )
-            .await
-            .map_err(|e| {
-                (
-                    StatusCode::UNPROCESSABLE_ENTITY,
-                    format!("clone failed: {e}"),
-                )
-            })?;
+            let tokens = crate::clone_token_candidates(clone_token, cfg);
+            crate::clone_repository(url, &tokens, &repo, 50)
+                .await
+                .map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e))?;
         } else {
             run_git(&["init"], Some(&repo), 60)
                 .await
