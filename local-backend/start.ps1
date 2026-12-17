@@ -233,10 +233,17 @@ if ($Native) {
   if (-not (Test-Path $serverExe)) { throw "Server binary not found at $serverExe after build." }
 
   # Workspace directory: use %LOCALAPPDATA% to avoid OneDrive sync locking .git files.
+  # Falls back to local-backend directory if LOCALAPPDATA is not set or not writable.
   $napierLocalAppData = Join-Path $env:LOCALAPPDATA "napier"
   $workspacesDir = Join-Path $napierLocalAppData "workspaces"
-  New-Item -ItemType Directory -Force -Path $workspacesDir | Out-Null
-  Write-Host "Workspaces: $workspacesDir (outside OneDrive to avoid .git file locks)"
+  try {
+    New-Item -ItemType Directory -Force -Path $workspacesDir -ErrorAction Stop | Out-Null
+    Write-Host "Workspaces: $workspacesDir (outside OneDrive to avoid .git file locks)"
+  } catch {
+    $workspacesDir = Join-Path $PSScriptRoot "workspaces"
+    New-Item -ItemType Directory -Force -Path $workspacesDir -ErrorAction Stop | Out-Null
+    Write-Host "Workspaces: $workspacesDir (fallback, OneDrive may lock .git files)"
+  }
   $env:PORT = "8080"
   $env:SANDBOX_SHARED_SECRET = $secret
   $env:CLAUDE_WORKSPACES_DIR = $workspacesDir
