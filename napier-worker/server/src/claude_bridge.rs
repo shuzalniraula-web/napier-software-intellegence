@@ -307,29 +307,31 @@ async fn ensure_workspace(
     user_key: &str,
     clone_url: Option<&str>,
     clone_token: Option<&str>,
-) -> Result<(PathBuf, PathBuf, PathBuf), (StatusCode, String)> {
+) -> Result<(PathBuf, PathBuf, PathBuf), (StatusCode, Json<serde_json::Value>)> {
     let user_dir = workspaces_base().join(user_key);
     let home = user_dir.join("home");
     let repo = user_dir.join("repo");
     tokio::fs::create_dir_all(&home)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("home dir: {e}")))?;
+        .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("home dir: {e}")))?;
     tokio::fs::create_dir_all(&repo)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("repo dir: {e}")))?;
+        .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("repo dir: {e}")))?;
 
     let has_git = repo.join(".git").exists();
     if !has_git {
         if let Some(url) = clone_url {
-            validate_clone_url(url)?;
+            validate_clone_url(url).map_err(|(code, msg)| api_err(code, msg))?;
             let tokens = crate::clone_token_candidates(clone_token, cfg);
-            crate::clone_repository(url, &tokens, &repo, 50)
+            // Same verified clone path as Cursor/Codex: API check first,
+            // token passed during clone, then stripped from .git/config.
+            crate::prepare_clone(url, &tokens, &repo, 50)
                 .await
-                .map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e))?;
+                .map_err(|failure| crate::clone_failure_http(&failure))?;
         } else {
             run_git(&["init"], Some(&repo), 60)
                 .await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("git init: {e}")))?;
+                .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("git init: {e}")))?;
             let _ = tokio::fs::write(
                 repo.join(".napier-workspace.txt"),
                 "Napier Claude workspace\n",
@@ -656,7 +658,7 @@ fn session_view(session: &ClaudeSession) -> ClaudeSessionResponse {
 
 type ApiResult<T> = Result<Json<T>, (StatusCode, Json<Value>)>;
 
-fn api_err(code: StatusCode, message: impl Into<String>) -> (StatusCode, Json<Value>) {
+pub(crate) fn api_err(code: StatusCode, message: impl Into<String>) -> (StatusCode, Json<Value>) {
     (code, Json(json!({ "error": message.into() })))
 }
 
@@ -689,8 +691,7 @@ pub async fn session_start_handler(
     let clone_url = req.clone_url.as_deref().filter(|s| !s.trim().is_empty());
     let (user_dir, home, repo) =
         ensure_workspace(&state.cfg, &user_key, clone_url, req.clone_token.as_deref())
-            .await
-            .map_err(|(c, m)| api_err(c, m))?;
+            .await?;
     let index_path = user_dir.join(".napier-index.json");
     let events_path = home.join(".napier-hook-events.jsonl");
 

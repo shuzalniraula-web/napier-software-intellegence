@@ -291,57 +291,271 @@ pub(crate) fn url_with_token(url: &str, token: Option<&str>) -> String {
     }
 }
 
-/// Clone strategies in order: anonymous first (public repos need no
-/// token — forcing a stale or unprivileged token is what produced
-/// "403 Write access to repository not granted"), then each supplied
-/// token in order for private repos. Secrets are redacted from errors.
-pub(crate) async fn clone_repository(
+/// Why a clone could not be prepared. Carries a product-facing code so the
+/// UI can show "Repository not found or access removed — reconnect repo"
+/// instead of a raw git error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CloneFailureKind {
+    NotFound,
+    AccessDenied,
+    Other,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct CloneFailure {
+    pub kind: CloneFailureKind,
+    pub message: String,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct CloneSuccess {
+    pub output: String,
+    /// True when a verified token was used for the clone.
+    pub authenticated: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RepoStatus {
+    Exists,
+    NotFound,
+    Unauthorized,
+    Other(u16),
+    NetworkError,
+}
+
+fn repo_full_name_from_clone_url(clone_url: &str) -> Option<String> {
+    let trimmed = clone_url.trim().trim_end_matches('/');
+    let rest = trimmed
+        .strip_prefix("https://github.com/")
+        .or_else(|| trimmed.strip_prefix("http://github.com/"))?;
+    let rest = rest.strip_suffix(".git").unwrap_or(rest);
+    let parts: Vec<&str> = rest.split('/').filter(|p| !p.is_empty()).collect();
+    if parts.len() != 2 || parts.iter().any(|p| p.is_empty() || p.len() > 100) {
+        return None;
+    }
+    Some(format!("{}/{}", parts[0], parts[1]))
+}
+
+/// Check `owner/repo` with the GitHub API using the supplied short-lived
+/// token (or anonymously). A 404 is authoritative: GitHub hides repos the
+/// caller cannot see, so we show a clear "reconnect" state instead of a
+/// confusing git error.
+async fn github_repo_status(repo: &str, token: Option<&str>) -> RepoStatus {
+    let client = match reqwest::Client::builder().no_proxy().build() {
+        Ok(client) => client,
+        Err(_) => return RepoStatus::NetworkError,
+    };
+    let mut request = client
+        .get(format!("https://api.github.com/repos/{repo}"))
+        .header("Accept", "application/vnd.github+json")
+        .header("User-Agent", "napier-software-intelligence")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+        .timeout(std::time::Duration::from_secs(12));
+    if let Some(token) = token.filter(|t| !t.trim().is_empty()) {
+        request = request.bearer_auth(token.trim());
+    }
+    match request.send().await {
+        Ok(response) => match response.status().as_u16() {
+            200 => RepoStatus::Exists,
+            404 => RepoStatus::NotFound,
+            401 | 403 => RepoStatus::Unauthorized,
+            other => RepoStatus::Other(other),
+        },
+        Err(_) => RepoStatus::NetworkError,
+    }
+}
+
+/// Map a clone failure onto an HTTP response with a stable `code` the UI
+/// can branch on (`repository_not_found` / `repository_access_denied`).
+pub(crate) fn clone_failure_http(failure: &CloneFailure) -> (StatusCode, Json<serde_json::Value>) {
+    let (status, code) = match failure.kind {
+        CloneFailureKind::NotFound => (StatusCode::NOT_FOUND, "repository_not_found"),
+        CloneFailureKind::AccessDenied => (StatusCode::FORBIDDEN, "repository_access_denied"),
+        CloneFailureKind::Other => (StatusCode::UNPROCESSABLE_ENTITY, "clone_failed"),
+    };
+    (
+        status,
+        Json(serde_json::json!({
+            "error": failure.message,
+            "code": code,
+            "reconnect": true,
+        })),
+    )
+}
+
+/// `git clone` records the credential-bearing URL in `.git/config`. Always
+/// reset origin to the plain https URL so no token is persisted on disk.
+async fn strip_token_from_config(repo: &Path, plain_url: &str) {
+    let _ = run_git(&["remote", "set-url", "origin", plain_url], Some(repo), 30).await;
+    let config = repo.join(".git").join("config");
+    if let Ok(text) = tokio::fs::read_to_string(&config).await {
+        if text.contains("x-access-token") {
+            let scrubbed: String = text
+                .lines()
+                .filter(|line| !line.contains("x-access-token"))
+                .collect::<Vec<_>>()
+                .join("\n");
+            let _ = tokio::fs::write(&config, format!("{scrubbed}\n")).await;
+        }
+    }
+}
+
+/// Verify `owner/repo` via the GitHub API BEFORE cloning, then clone with
+/// a short-lived token embedded in the URL and strip it from `.git/config`.
+/// Public repos fall back to an anonymous clone. A 404 becomes
+/// CloneFailure::NotFound instead of a raw "Repository not found" from git.
+pub(crate) async fn prepare_clone(
     clone_url: &str,
     tokens: &[&str],
-    repo: &Path,
+    target: &Path,
     depth: u32,
-) -> Result<String, String> {
+) -> Result<CloneSuccess, CloneFailure> {
+    let repo_name = repo_full_name_from_clone_url(clone_url);
     let base = clone_url.trim_end_matches('/');
     let plain = if base.ends_with(".git") {
         base.to_string()
     } else {
         format!("{base}.git")
     };
-    let mut candidates: Vec<(String, Vec<String>)> = vec![(plain.clone(), Vec::new())];
-    for token in tokens {
-        let token = token.trim();
-        if token.is_empty() {
-            continue;
+    let tokens: Vec<&str> = tokens
+        .iter()
+        .copied()
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .collect();
+
+    // Verify access with each candidate token, then anonymously (public
+    // repos need no credential at all).
+    let mut chosen_token: Option<&str> = None;
+    let mut any_network_error = false;
+    let mut saw_not_found = false;
+    let mut saw_unauthorized = false;
+    if let Some(name) = repo_name.as_deref() {
+        for token in tokens.iter().copied() {
+            match github_repo_status(name, Some(token)).await {
+                RepoStatus::Exists => {
+                    chosen_token = Some(token);
+                    break;
+                }
+                RepoStatus::NotFound => saw_not_found = true,
+                RepoStatus::Unauthorized | RepoStatus::Other(_) => saw_unauthorized = true,
+                RepoStatus::NetworkError => any_network_error = true,
+            }
         }
+        if chosen_token.is_none() {
+            match github_repo_status(name, None).await {
+                RepoStatus::Exists => {}
+                RepoStatus::NotFound => saw_not_found = true,
+                RepoStatus::Unauthorized | RepoStatus::Other(_) => saw_unauthorized = true,
+                RepoStatus::NetworkError => any_network_error = true,
+            }
+        }
+        if chosen_token.is_none() && !any_network_error {
+            if saw_not_found && !saw_unauthorized {
+                return Err(CloneFailure {
+                    kind: CloneFailureKind::NotFound,
+                    message: format!(
+                        "Repository not found or access removed — reconnect repo: {name}"
+                    ),
+                });
+            }
+            if saw_unauthorized && !saw_not_found {
+                return Err(CloneFailure {
+                    kind: CloneFailureKind::AccessDenied,
+                    message: format!(
+                        "Access to {name} was denied. Reconnect the GitHub App or your GitHub account, then retry."
+                    ),
+                });
+            }
+        }
+    }
+
+    // Build clone candidates. If the API was unreachable, still try every
+    // strategy so a flaky proxy cannot break an otherwise valid clone.
+    let mut candidates: Vec<(String, Vec<String>)> = Vec::new();
+    if let Some(token) = chosen_token {
         candidates.push((url_with_token(&plain, Some(token)), vec![token.to_string()]));
+    } else if repo_name.is_none() || any_network_error {
+        for token in tokens.iter().copied() {
+            candidates.push((url_with_token(&plain, Some(token)), vec![token.to_string()]));
+        }
+        candidates.push((plain.clone(), Vec::new()));
+    } else {
+        candidates.push((plain.clone(), Vec::new()));
     }
 
     let mut last = String::from("no clone strategy succeeded");
     for (url, secrets) in candidates {
-        // A failed attempt can leave a partial target; clear it first.
-        let _ = tokio::fs::remove_dir_all(repo).await;
-        if let Some(parent) = repo.parent() {
+        let _ = tokio::fs::remove_dir_all(target).await;
+        if let Some(parent) = target.parent() {
             let _ = tokio::fs::create_dir_all(parent).await;
         }
         let depth_arg = depth.to_string();
         match run_git(
             &[
-                "clone",
-                "--depth",
-                &depth_arg,
-                &url,
-                &repo.to_string_lossy(),
+                "clone", "--depth", &depth_arg, &url, &target.to_string_lossy(),
             ],
             None,
             300,
         )
         .await
         {
-            Ok(out) => return Ok(redact_secrets(&out, &secrets)),
-            Err(e) => last = redact_secrets(&e, &secrets),
+            Ok(out) => {
+                if !secrets.is_empty() {
+                    strip_token_from_config(target, &plain).await;
+                }
+                return Ok(CloneSuccess {
+                    output: redact_secrets(&out, &secrets),
+                    authenticated: !secrets.is_empty(),
+                });
+            }
+            Err(e) => {
+                last = redact_secrets(&e, &secrets);
+                if e.contains("not found") || e.contains("Repository not found") {
+                    return Err(CloneFailure {
+                        kind: CloneFailureKind::NotFound,
+                        message: format!(
+                            "Repository not found or access removed — reconnect repo{}",
+                            repo_name
+                                .as_deref()
+                                .map(|name| format!(": {name}"))
+                                .unwrap_or_default()
+                        ),
+                    });
+                }
+            }
         }
     }
-    Err(format!("clone failed: {last}"))
+    Err(CloneFailure {
+        kind: if saw_not_found && !saw_unauthorized {
+            CloneFailureKind::NotFound
+        } else {
+            CloneFailureKind::Other
+        },
+        message: format!("clone failed: {last}"),
+    })
+}
+
+/// Backward-compatible clone function. Tries anonymous first (public repos
+/// need no token), then each supplied token for private repos. Errors are
+/// redacted and returned as strings for simplicity in non-API contexts.
+/// This wraps `prepare_clone` and flattens the error to a string.
+pub(crate) async fn clone_repository(
+    clone_url: &str,
+    tokens: &[&str],
+    repo: &Path,
+    depth: u32,
+) -> Result<String, String> {
+    match prepare_clone(clone_url, tokens, repo, depth).await {
+        Ok(CloneSuccess { output, .. }) => Ok(output),
+        Err(CloneFailure { kind, message }) => {
+            Err(match kind {
+                CloneFailureKind::NotFound => format!("Repository not found or access removed — reconnect repo: {}", message),
+                CloneFailureKind::AccessDenied => message,
+                CloneFailureKind::Other => message,
+            })
+        }
+    }
 }
 
 fn redact_secrets(text: &str, secrets: &[String]) -> String {

@@ -19,7 +19,7 @@
 //! - Data dir is pinned per user via CURSOR_DATA_DIR — otherwise the CLI
 //!   would share `/opt/cursor` across every user on the machine.
 
-use crate::claude_bridge::{build_index, strip_ansi, verify_ticket, workspaces_base};
+use crate::claude_bridge::{api_err, build_index, strip_ansi, verify_ticket, workspaces_base};
 use crate::{run_git, validate_clone_url, GatesConfig};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path as AxumPath, Query, State};
@@ -181,32 +181,29 @@ async fn ensure_cursor_workspace(
     user_key: &str,
     clone_url: Option<&str>,
     clone_token: Option<&str>,
-) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), (StatusCode, String)> {
+) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), (axum::http::StatusCode, axum::Json<serde_json::Value>)> {
     let user_dir = workspaces_base().join("cursor").join(user_key);
     let home = user_dir.join("home");
     let repo = user_dir.join("repo");
     let data_dir = user_dir.join("data");
     for dir in [&home, &repo, &data_dir] {
         tokio::fs::create_dir_all(dir).await.map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("workspace dir: {e}"),
-            )
+            api_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, format!("workspace dir: {e}"))
         })?;
     }
 
     let has_git = repo.join(".git").exists();
     if !has_git {
         if let Some(url) = clone_url {
-            validate_clone_url(url)?;
+            validate_clone_url(url).map_err(|(c, m)| api_err(c, m))?;
             let tokens = crate::clone_token_candidates(clone_token, cfg);
-            crate::clone_repository(url, &tokens, &repo, 50)
+            crate::prepare_clone(url, &tokens, &repo, 50)
                 .await
-                .map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e))?;
+                .map_err(|failure| crate::clone_failure_http(&failure))?;
         } else {
             run_git(&["init"], Some(&repo), 60)
                 .await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("git init: {e}")))?;
+                .map_err(|e| api_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, format!("git init: {e}")))?;
             let _ = tokio::fs::write(
                 repo.join(".napier-workspace.txt"),
                 "Napier Cursor workspace\n",
@@ -642,10 +639,6 @@ fn session_view(session: &CursorSession) -> CursorSessionResponse {
 
 type ApiResult<T> = Result<Json<T>, (StatusCode, Json<Value>)>;
 
-fn api_err(code: StatusCode, message: impl Into<String>) -> (StatusCode, Json<Value>) {
-    (code, Json(json!({ "error": message.into() })))
-}
-
 pub async fn session_start_handler(
     State(state): State<crate::ServerState>,
     headers: axum::http::HeaderMap,
@@ -674,8 +667,7 @@ pub async fn session_start_handler(
     let clone_url = req.clone_url.as_deref().filter(|s| !s.trim().is_empty());
     let (user_dir, home, repo, data_dir) =
         ensure_cursor_workspace(&state.cfg, &user_key, clone_url, req.clone_token.as_deref())
-            .await
-            .map_err(|(c, m)| api_err(c, m))?;
+            .await?;
 
     let authenticated = cursor_authenticated(&home, &data_dir).await;
     let session = create_session(

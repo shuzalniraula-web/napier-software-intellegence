@@ -232,8 +232,11 @@ if ($Native) {
   }
   if (-not (Test-Path $serverExe)) { throw "Server binary not found at $serverExe after build." }
 
-  $workspacesDir = Join-Path $PSScriptRoot "workspaces"
+  # Workspace directory: use %LOCALAPPDATA% to avoid OneDrive sync locking .git files.
+  $napierLocalAppData = Join-Path $env:LOCALAPPDATA "napier"
+  $workspacesDir = Join-Path $napierLocalAppData "workspaces"
   New-Item -ItemType Directory -Force -Path $workspacesDir | Out-Null
+  Write-Host "Workspaces: $workspacesDir (outside OneDrive to avoid .git file locks)"
   $env:PORT = "8080"
   $env:SANDBOX_SHARED_SECRET = $secret
   $env:CLAUDE_WORKSPACES_DIR = $workspacesDir
@@ -300,6 +303,10 @@ if ($Native) {
   }
   Write-Host "Docker OK."
 
+  # Set CLAUDE_WORKSPACES_DIR for Docker mode too (volume is /data/workspaces per docker-compose.yml)
+  # Note: Docker volume is persistent; native mode uses %LOCALAPPDATA%\napier\workspaces
+  $env:CLAUDE_WORKSPACES_DIR = ""
+  
   Write-Host "Starting backend (Rust + Go + agent CLIs)..."
   if ($NoBuild) {
     docker compose up -d

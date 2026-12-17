@@ -19,7 +19,7 @@
 //!   and the same gates/verdicts around the session. Checkout trust
 //!   prompts are answered by the user in the terminal input.
 
-use crate::claude_bridge::{sanitize_user_key, strip_ansi, verify_ticket};
+use crate::claude_bridge::{api_err, sanitize_user_key, strip_ansi, verify_ticket};
 use crate::{run_git, validate_clone_url, GatesConfig};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path as AxumPath, Query, State};
@@ -82,7 +82,7 @@ async fn ensure_codex_workspace(
     user_key: &str,
     clone_url: Option<&str>,
     clone_token: Option<&str>,
-) -> Result<(PathBuf, PathBuf), (StatusCode, String)> {
+) -> Result<(PathBuf, PathBuf), (StatusCode, Json<serde_json::Value>)> {
     let user_dir = crate::claude_bridge::workspaces_base()
         .join("codex")
         .join(user_key);
@@ -90,31 +90,28 @@ async fn ensure_codex_workspace(
     let repo = user_dir.join("repo");
     tokio::fs::create_dir_all(&home)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("home dir: {e}")))?;
+        .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("home dir: {e}")))?;
     tokio::fs::create_dir_all(codex_home(&home))
         .await
         .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("codex home: {e}"),
-            )
+            api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("codex home: {e}"))
         })?;
     tokio::fs::create_dir_all(&repo)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("repo dir: {e}")))?;
+        .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("repo dir: {e}")))?;
 
     let has_git = repo.join(".git").exists();
     if !has_git {
         if let Some(url) = clone_url {
-            validate_clone_url(url)?;
+            validate_clone_url(url).map_err(|(c, m)| api_err(c, m))?;
             let tokens = crate::clone_token_candidates(clone_token, cfg);
-            crate::clone_repository(url, &tokens, &repo, 50)
+            crate::prepare_clone(url, &tokens, &repo, 50)
                 .await
-                .map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e))?;
+                .map_err(|failure| crate::clone_failure_http(&failure))?;
         } else {
             run_git(&["init"], Some(&repo), 60)
                 .await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("git init: {e}")))?;
+                .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("git init: {e}")))?;
             let _ = tokio::fs::write(
                 repo.join(".napier-workspace.txt"),
                 "Napier Codex workspace\n",
@@ -383,10 +380,6 @@ fn session_view(session: &CodexSession) -> CodexSessionResponse {
 
 type ApiResult<T> = Result<Json<T>, (StatusCode, Json<Value>)>;
 
-fn api_err(code: StatusCode, message: impl Into<String>) -> (StatusCode, Json<Value>) {
-    (code, Json(json!({ "error": message.into() })))
-}
-
 pub async fn session_start_handler(
     State(state): State<crate::ServerState>,
     headers: axum::http::HeaderMap,
@@ -414,8 +407,7 @@ pub async fn session_start_handler(
     let clone_url = req.clone_url.as_deref().filter(|s| !s.trim().is_empty());
     let (home, repo) =
         ensure_codex_workspace(&state.cfg, &user_key, clone_url, req.clone_token.as_deref())
-            .await
-            .map_err(|(c, m)| api_err(c, m))?;
+            .await?;
 
     let session = spawn_codex(
         &session_id,

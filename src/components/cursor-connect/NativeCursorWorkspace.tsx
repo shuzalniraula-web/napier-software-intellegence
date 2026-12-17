@@ -225,8 +225,17 @@ export function NativeCursorWorkspace({
         authenticated?: boolean;
         authUrl?: string | null;
         error?: string;
+        code?: string;
+        reconnect?: boolean;
       } | null;
       if (!res.ok || !data?.wsUrl || !data?.sessionId) {
+        // Handle "repository not found" case specially for better UX
+        if (data?.code === "repository_not_found") {
+          throw new Error("Repository not found or access removed — reconnect repo.");
+        }
+        if (data?.code === "repository_access_denied") {
+          throw new Error("Access denied. Reconnect the GitHub App or your GitHub account, then retry.");
+        }
         throw new Error(
           data?.error ?? `Could not start your Cursor workspace (HTTP ${res.status}).`,
         );
