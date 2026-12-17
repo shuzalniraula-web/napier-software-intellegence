@@ -432,7 +432,7 @@ fn spawn_pty_process(
         (
             StatusCode::SERVICE_UNAVAILABLE,
             format!(
-                "could not start cursor-agent CLI ({e}) — install it in the Docker image (curl https://cursor.com/install)"
+                "could not start cursor-agent CLI ({e}) — install it on this host (Docker mode, or curl https://cursor.com/install | bash on Linux)"
             ),
         )
     })?;

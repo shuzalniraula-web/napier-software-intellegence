@@ -758,7 +758,7 @@ pub(crate) async fn check_agent_binary(
         Ok(Err(e)) => Err((
             StatusCode::SERVICE_UNAVAILABLE,
             format!(
-                "{program} binary not found on this server ({e}) — install it in the Docker image (npm install -g @anthropic-ai/claude-code / @openai/codex / opencode-ai; Cursor: curl https://cursor.com/install | bash)"
+                "{program} binary not found on this server ({e}) — install it on this host (npm install -g @anthropic-ai/claude-code / @openai/codex / @google/gemini-cli / @qwen-code/qwen-code / opencode-ai; Cursor: Docker mode, or curl https://cursor.com/install | bash on Linux)"
             ),
         )),
         Err(_) => Err((
@@ -920,12 +920,12 @@ pub async fn run_agent(
     if let Some(env_name) = kind.required_env(cfg, has_user_credential) {
         let guidance = if kind.accepts_user_credential() {
             format!(
-                "No credential for {agent_name}: connect your own in Buildspace (your Claude/Codex/Cursor plan), or set the operator secret with: fly secrets set {env_name}=<key>",
+                "No credential for {agent_name}: connect your own in Buildspace (your Claude/Codex/Cursor plan), or set {env_name} in the sandbox server environment (local .env / Docker env)",
                 agent_name = req.agent
             )
         } else {
             format!(
-                "{env_name} is not configured on this server — set it with: fly secrets set {env_name}=<key>"
+                "{env_name} is not configured on this server — set it in the sandbox server environment (local .env / Docker env)"
             )
         };
         return Err((StatusCode::SERVICE_UNAVAILABLE, guidance));
