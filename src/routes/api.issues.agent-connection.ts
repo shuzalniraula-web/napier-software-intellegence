@@ -84,7 +84,10 @@ export const Route = createFileRoute("/api/issues/agent-connection")({
           }
           const credentialKind = body?.["credentialKind"];
           if (!isCredentialKind(credentialKind))
-            return Response.json({ error: "Choose subscription or API key." }, { status: 400 });
+            return Response.json(
+              { error: "Choose subscription, API key, free local, or custom endpoint." },
+              { status: 400 },
+            );
           const credential = validateAgentCredential(agent, credentialKind, body?.["credential"]);
           const { last4 } = await saveAgentConnection(userId, agent, credentialKind, credential);
           return Response.json({ ok: true, agent, credentialKind, last4 });

@@ -43,7 +43,7 @@ import { OPENCODE_FREE_MODELS } from "@/lib/model-catalog";
  */
 
 export type AgentConnectionKind = "claude" | "codex" | "cursor" | "opencode" | "gemini" | "qwen";
-export type AgentCredentialKind = "subscription" | "api_key";
+export type AgentCredentialKind = "subscription" | "api_key" | "free_local" | "custom_endpoint";
 
 export const CONNECTABLE_AGENTS: AgentConnectionKind[] = [
   "claude",
@@ -91,7 +91,12 @@ export function isOpenCodeProvider(value: unknown): value is OpenCodeProvider {
 }
 
 export function isCredentialKind(value: unknown): value is AgentCredentialKind {
-  return value === "subscription" || value === "api_key";
+  return (
+    value === "subscription" ||
+    value === "api_key" ||
+    value === "free_local" ||
+    value === "custom_endpoint"
+  );
 }
 
 export class AgentConnectionError extends Error {
@@ -118,17 +123,36 @@ export const AGENT_CREDENTIAL_SPEC: Record<
 > = {
   claude: {
     label: "Claude Code",
-    envVar: { subscription: "CLAUDE_CODE_OAUTH_TOKEN", api_key: "ANTHROPIC_API_KEY" },
+    envVar: {
+      subscription: "CLAUDE_CODE_OAUTH_TOKEN",
+      api_key: "ANTHROPIC_API_KEY",
+      free_local: null,
+      // User's own Anthropic-compatible endpoint (e.g. a free-tier
+      // gateway): base URL + token ride inside the credential JSON.
+      custom_endpoint: "ANTHROPIC_BASE_URL + ANTHROPIC_AUTH_TOKEN",
+    },
   },
   codex: {
     label: "Codex",
-    envVar: { subscription: "CODEX_ACCESS_TOKEN", api_key: "OPENAI_API_KEY" },
+    envVar: {
+      subscription: "CODEX_ACCESS_TOKEN",
+      api_key: "OPENAI_API_KEY",
+      // Local Ollama model on the sandbox host: no key/env at all.
+      free_local: "local Ollama (no key)",
+      custom_endpoint: null,
+    },
     subscriptionAcceptsAuthJson: true,
   },
   cursor: {
     label: "Cursor",
     // No subscription kind: null means "kind not offered for this agent".
-    envVar: { subscription: null, api_key: "CURSOR_API_KEY" },
+    // Cursor has no free/self-hosted path: the user's own plan/key only.
+    envVar: {
+      subscription: null,
+      api_key: "CURSOR_API_KEY",
+      free_local: null,
+      custom_endpoint: null,
+    },
   },
   opencode: {
     label: "OpenCode",
@@ -137,16 +161,28 @@ export const AGENT_CREDENTIAL_SPEC: Record<
     envVar: {
       subscription: null,
       api_key: "ANTHROPIC_API_KEY or OPENAI_API_KEY or DEEPSEEK_API_KEY or …",
+      free_local: null,
+      custom_endpoint: null,
     },
   },
   gemini: {
     label: "Gemini CLI",
-    envVar: { subscription: null, api_key: "GEMINI_API_KEY" },
+    envVar: {
+      subscription: null,
+      api_key: "GEMINI_API_KEY",
+      free_local: null,
+      custom_endpoint: null,
+    },
   },
   qwen: {
     label: "Qwen Code",
     // Qwen Code reads the DashScope key via OPENAI_API_KEY (--auth-type openai).
-    envVar: { subscription: null, api_key: "OPENAI_API_KEY" },
+    envVar: {
+      subscription: null,
+      api_key: "OPENAI_API_KEY",
+      free_local: null,
+      custom_endpoint: null,
+    },
   },
 };
 
@@ -174,7 +210,7 @@ export function validateAgentCredential(
         : agent === "opencode"
           ? "OpenCode connects with a provider API key (Anthropic, OpenAI, Google, DeepSeek, …). Subscription tokens cannot be used through OpenCode (Anthropic disallows Claude subscription use via third-party tools)."
           : agent === "gemini"
-            ? "Gemini CLI connects with an AI Studio API key for headless runs. Google-account OAuth login is interactive and cannot be pasted here."
+            ? "Gemini CLI connects with a Google AI Studio API key (free tier, no card needed) for headless runs. Google-account OAuth login is interactive and cannot be pasted here."
             : agent === "qwen"
               ? "Qwen Code connects with a DashScope API key for headless runs. Qwen OAuth/subscription login is interactive and cannot be pasted here."
               : `${spec.label} does not accept a ${kind} credential here.`,
@@ -184,7 +220,19 @@ export function validateAgentCredential(
   if (typeof raw !== "string") {
     throw new AgentConnectionError("Paste your credential first.", 400);
   }
-  const value = raw.trim();
+  const value = typeof raw === "string" ? raw.trim() : "";
+  if (agent === "codex" && kind === "free_local") {
+    // No key exists to paste: the value is just the local Ollama model
+    // name (empty = default). Rust re-validates before any run.
+    const model = value || "llama3.1:8b";
+    if (model.length > 80 || !/^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(model) || model.includes("..")) {
+      throw new AgentConnectionError(
+        "Free local runs on a local Ollama model name like llama3.1:8b — no key, no spaces.",
+        400,
+      );
+    }
+    return model;
+  }
   if (!value) throw new AgentConnectionError("Paste your credential first.", 400);
 
   if (agent === "codex" && kind === "subscription" && value.startsWith("{")) {
@@ -212,6 +260,48 @@ export function validateAgentCredential(
       );
     }
     return value;
+  }
+
+  if (agent === "claude" && kind === "custom_endpoint") {
+    // Stored shape: {"baseUrl":"https://…","token":"…"}. The runner sets
+    // ANTHROPIC_BASE_URL + ANTHROPIC_AUTH_TOKEN from it. Napier provides
+    // no access itself — this is the user's own endpoint/gateway (free
+    // tiers exist) with the user's own token.
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      throw new AgentConnectionError(
+        'Custom endpoint must be JSON like {"baseUrl":"https://…","token":"…"}.',
+        400,
+      );
+    }
+    const record = parsed as Record<string, unknown>;
+    const baseUrl = (typeof record["baseUrl"] === "string" ? record["baseUrl"] : "")
+      .trim()
+      .replace(/\/+$/, "");
+    const token = typeof record["token"] === "string" ? record["token"].trim() : "";
+    const isHttps = baseUrl.startsWith("https://");
+    const isLoopback =
+      baseUrl.startsWith("http://127.0.0.1") || baseUrl.startsWith("http://localhost");
+    if (
+      !(isHttps || isLoopback) ||
+      baseUrl.includes("@") ||
+      baseUrl.length > 300 ||
+      /\s/.test(baseUrl)
+    ) {
+      throw new AgentConnectionError(
+        "Endpoint URL must be https:// (http://127.0.0.1 allowed for local gateways), without embedded credentials.",
+        400,
+      );
+    }
+    if (token.length < 8 || token.length > 8192 || hasControlOrWhitespace(token)) {
+      throw new AgentConnectionError(
+        "Paste the endpoint token exactly as issued — one line, no spaces.",
+        400,
+      );
+    }
+    return JSON.stringify({ baseUrl, token });
   }
 
   if (agent === "opencode" && kind === "api_key") {

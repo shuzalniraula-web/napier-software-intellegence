@@ -1425,6 +1425,13 @@ const AGENT_CONNECT_HELP: Record<
       link: "https://console.anthropic.com/settings/keys",
       linkLabel: "Claude Console API keys",
     },
+    custom_endpoint: {
+      steps:
+        "Point Claude Code at your own Anthropic-compatible endpoint with your token — for example a free-tier gateway key (OpenRouter free models and similar). Napier sends only the URL + token to your sandbox; the gateway must speak the Anthropic Messages API.",
+      placeholder: "Endpoint token",
+      link: "https://openrouter.ai",
+      linkLabel: "OpenRouter (free models)",
+    },
   },
   codex: {
     subscription: {
@@ -1439,6 +1446,13 @@ const AGENT_CONNECT_HELP: Record<
       placeholder: "sk-…",
       link: "https://platform.openai.com/api-keys",
       linkLabel: "OpenAI API keys",
+    },
+    free_local: {
+      steps:
+        "Runs Codex on a local Ollama model on the sandbox machine — no OpenAI key, no payment. The sandbox needs Ollama running with a large-context model pulled (Codex requests are ~85k tokens; e.g. llama3.1:8b). Slower than cloud, fully private.",
+      placeholder: "llama3.1:8b",
+      link: "https://ollama.com",
+      linkLabel: "Get Ollama",
     },
   },
   cursor: {
@@ -1575,7 +1589,11 @@ function AgentRunnerCard({
   // sends a stored credential back to the browser).
   const [connections, setConnections] = useState<AgentConnectionWire[] | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
-  const [credentialKind, setCredentialKind] = useState<"subscription" | "api_key">("subscription");
+  const [credentialKind, setCredentialKind] = useState<
+    "subscription" | "api_key" | "free_local" | "custom_endpoint"
+  >("subscription");
+  const [endpointUrl, setEndpointUrl] = useState("");
+  const [localModel, setLocalModel] = useState("llama3.1:8b");
   // Free first: clicking the OpenCode pill must just work with no
   // configuration at all. Paid providers are one dropdown away.
   const [opencodeProvider, setOpencodeProvider] = useState("opencode-free");
@@ -1623,7 +1641,9 @@ function AgentRunnerCard({
   }, []);
 
   useEffect(() => {
-    if (agent === "cursor" || agent === "opencode" || agent === "gemini" || agent === "qwen")
+    if (agent === "codex") setCredentialKind("free_local");
+    else if (agent === "claude") setCredentialKind("subscription");
+    else if (agent === "cursor" || agent === "opencode" || agent === "gemini" || agent === "qwen")
       setCredentialKind("api_key");
     setCredentialInput("");
     setConnectionMessage(null);
@@ -1656,6 +1676,32 @@ function AgentRunnerCard({
   }, []);
 
   const isFreeOpenCode = agent === "opencode" && opencodeProvider === "opencode-free";
+  const isFreeLocal = agent === "codex" && credentialKind === "free_local";
+  const isCustomEndpoint = agent === "claude" && credentialKind === "custom_endpoint";
+  const canConnect =
+    isFreeOpenCode ||
+    isFreeLocal ||
+    (isCustomEndpoint ? endpointUrl.trim() && credentialInput.trim() : credentialInput.trim());
+  const kindLabel = (kind: string) =>
+    kind === "subscription"
+      ? "subscription"
+      : kind === "free_local"
+        ? "free local model"
+        : kind === "custom_endpoint"
+          ? "custom endpoint"
+          : "API key";
+  const kindOptions =
+    agent === "codex"
+      ? ([
+          { id: "free_local", label: "Free local (Ollama)" },
+          { id: "subscription", label: "My subscription" },
+          { id: "api_key", label: "API key" },
+        ] as const)
+      : ([
+          { id: "subscription", label: "My subscription" },
+          { id: "api_key", label: "API key" },
+          { id: "custom_endpoint", label: "Custom endpoint" },
+        ] as const);
   const selectedConnection = connections?.find((c) => c.agent === agent) ?? null;
   const connectHelp =
     AGENT_CONNECT_HELP[agent]?.[
@@ -1665,7 +1711,7 @@ function AgentRunnerCard({
     ] ?? null;
 
   const connectAgent = async () => {
-    if (connectionBusy || (!isFreeOpenCode && !credentialInput.trim())) return;
+    if (connectionBusy || !canConnect) return;
     setConnectionBusy(true);
     setConnectionMessage(null);
     try {
@@ -1684,7 +1730,14 @@ function AgentRunnerCard({
                   key: isFreeOpenCode ? "" : credentialInput.trim(),
                   ...(isFreeOpenCode ? { model: freeModel } : {}),
                 })
-              : credentialInput.trim(),
+              : isCustomEndpoint
+                ? JSON.stringify({
+                    baseUrl: endpointUrl.trim(),
+                    token: credentialInput.trim(),
+                  })
+                : isFreeLocal
+                  ? localModel.trim() || "llama3.1:8b"
+                  : credentialInput.trim(),
         }),
       });
       const data = (await res.json().catch(() => null)) as {
@@ -1695,7 +1748,7 @@ function AgentRunnerCard({
       setCredentialInput("");
       setConnectionMessage({
         tone: "ok",
-        text: `${AGENT_LABELS[agent]} connected (${credentialKind === "subscription" ? "subscription" : "API key"} · ends ••${data?.last4 ?? "····"}). It is stored encrypted and sent only to run your Buildspace jobs.`,
+        text: `${AGENT_LABELS[agent]} connected (${kindLabel(credentialKind)} · ends ••${data?.last4 ?? "····"}). It is stored encrypted and sent only to run your Buildspace jobs.`,
       });
       await refreshConnections();
     } catch (cause) {
@@ -1956,11 +2009,8 @@ function AgentRunnerCard({
               {selectedConnection ? (
                 <>
                   <p className="text-primary">
-                    Connected ·{" "}
-                    {selectedConnection.credentialKind === "subscription"
-                      ? "subscription"
-                      : "API key"}{" "}
-                    · ends ••{selectedConnection.last4}
+                    Connected · {kindLabel(selectedConnection.credentialKind)} · ends ••
+                    {selectedConnection.last4}
                   </p>
                   <button
                     type="button"
@@ -2024,11 +2074,8 @@ function AgentRunnerCard({
             {selectedConnection ? (
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-primary flex-1 text-[11px]">
-                  Connected ·{" "}
-                  {selectedConnection.credentialKind === "subscription"
-                    ? "subscription"
-                    : "API key"}{" "}
-                  · ends ••{selectedConnection.last4}
+                  Connected · {kindLabel(selectedConnection.credentialKind)} · ends ••
+                  {selectedConnection.last4}
                 </p>
                 <button
                   type="button"
@@ -2077,22 +2124,26 @@ function AgentRunnerCard({
                       agent !== "opencode" &&
                       agent !== "gemini" &&
                       agent !== "qwen" && (
-                        <div className="flex gap-2" role="radiogroup" aria-label="Credential type">
-                          {(["subscription", "api_key"] as const).map((kind) => (
+                        <div
+                          className="flex flex-wrap gap-2"
+                          role="radiogroup"
+                          aria-label="Credential type"
+                        >
+                          {kindOptions.map((kind) => (
                             <button
-                              key={kind}
+                              key={kind.id}
                               type="button"
                               role="radio"
-                              aria-checked={credentialKind === kind}
-                              onClick={() => setCredentialKind(kind)}
+                              aria-checked={credentialKind === kind.id}
+                              onClick={() => setCredentialKind(kind.id)}
                               className={cn(
                                 "rounded-lg border px-2.5 py-1 text-[10px] font-semibold",
-                                credentialKind === kind
+                                credentialKind === kind.id
                                   ? "border-primary/60 bg-primary/10 text-foreground"
                                   : "border-border text-muted-foreground hover:text-foreground",
                               )}
                             >
-                              {kind === "subscription" ? "My subscription" : "API key"}
+                              {kind.label}
                             </button>
                           ))}
                         </div>
@@ -2145,6 +2196,44 @@ function AgentRunnerCard({
                           No key needed — this free model runs as-is, rate-limited by OpenCode.
                         </p>
                       </div>
+                    ) : isFreeLocal ? (
+                      <div className="space-y-2">
+                        <input
+                          value={localModel}
+                          onChange={(e) => setLocalModel(e.target.value)}
+                          spellCheck={false}
+                          autoComplete="off"
+                          placeholder="llama3.1:8b"
+                          aria-label="Local Ollama model"
+                          className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
+                        />
+                        <p className="text-muted-foreground text-[11px] leading-relaxed">
+                          No key, no payment — runs on this machine&apos;s Ollama. Needs a
+                          large-context model pulled there (Codex requests are ~85k tokens).
+                        </p>
+                      </div>
+                    ) : isCustomEndpoint ? (
+                      <div className="space-y-2">
+                        <input
+                          value={endpointUrl}
+                          onChange={(e) => setEndpointUrl(e.target.value)}
+                          spellCheck={false}
+                          autoComplete="off"
+                          placeholder="https://your-gateway.example.com"
+                          aria-label="Custom endpoint URL"
+                          className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
+                        />
+                        <input
+                          value={credentialInput}
+                          onChange={(e) => setCredentialInput(e.target.value)}
+                          type="password"
+                          spellCheck={false}
+                          autoComplete="off"
+                          placeholder={connectHelp.placeholder}
+                          aria-label="Custom endpoint token"
+                          className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
+                        />
+                      </div>
                     ) : agent === "codex" && credentialKind === "subscription" ? (
                       <textarea
                         value={credentialInput}
@@ -2171,7 +2260,7 @@ function AgentRunnerCard({
                     <button
                       type="button"
                       onClick={() => void connectAgent()}
-                      disabled={connectionBusy || (!isFreeOpenCode && !credentialInput.trim())}
+                      disabled={connectionBusy || !canConnect}
                       className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60"
                     >
                       {connectionBusy && <Loader2 className="size-3.5 animate-spin" />}
@@ -2189,7 +2278,7 @@ function AgentRunnerCard({
             {selectedConnection && (
               <p className="text-muted-foreground text-[9px]">
                 Runs below will use your connected {AGENT_LABELS[agent]}{" "}
-                {selectedConnection.credentialKind === "subscription" ? "subscription" : "API key"}.
+                {kindLabel(selectedConnection.credentialKind)}.
               </p>
             )}
             {connectionMessage && (

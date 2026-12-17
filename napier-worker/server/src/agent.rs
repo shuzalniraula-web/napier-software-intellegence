@@ -348,6 +348,14 @@ enum CredentialPlan {
     /// iceman-free, …): no key at all, rate-limited by OpenCode. Verified
     /// against the installed CLI with zero env keys configured.
     OpenCodeFree { model: String },
+    /// User-chosen Anthropic-compatible endpoint (e.g. a free-tier
+    /// gateway): ANTHROPIC_BASE_URL + ANTHROPIC_AUTH_TOKEN. The token is
+    /// the user's own for their own endpoint — Napier provides no access.
+    ClaudeCustomEndpoint { base_url: String, token: String },
+    /// Codex on a local Ollama model (--oss): no key at all, runs on the
+    /// sandbox host. Needs a large-context local model (Codex's request
+    /// is ~85k tokens); reachability is preflighted before the run.
+    CodexLocalOss { model: String },
     /// Operator keys from this server's env (existing behaviour).
     Operator,
 }
@@ -365,6 +373,8 @@ impl CredentialPlan {
             | CredentialPlan::QwenApiKey(_)
             | CredentialPlan::OpenCodeApiKey { .. } => "user-api-key",
             CredentialPlan::OpenCodeFree { .. } => "free",
+            CredentialPlan::ClaudeCustomEndpoint { .. } => "custom-endpoint",
+            CredentialPlan::CodexLocalOss { .. } => "free-local",
             CredentialPlan::Operator => "operator",
         }
     }
@@ -388,6 +398,9 @@ impl CredentialPlan {
             CredentialPlan::OpenCodeApiKey { key, .. } => {
                 push_secret(&mut secrets, key);
             }
+            CredentialPlan::ClaudeCustomEndpoint { token, .. } => {
+                push_secret(&mut secrets, token);
+            }
             CredentialPlan::CodexAuthJson(s) => {
                 push_secret(&mut secrets, s);
                 // Also redact the individual tokens inside the document.
@@ -400,7 +413,9 @@ impl CredentialPlan {
                     }
                 }
             }
-            CredentialPlan::OpenCodeFree { .. } | CredentialPlan::Operator => {}
+            CredentialPlan::OpenCodeFree { .. }
+            | CredentialPlan::CodexLocalOss { .. }
+            | CredentialPlan::Operator => {}
         }
         for key in [
             &cfg.anthropic_api_key,
@@ -503,6 +518,38 @@ fn plan_user_credential(
         (AgentKind::Claude, "api_key") => {
             Ok(CredentialPlan::ClaudeApiKey(single_token(value, "Claude API key")?))
         }
+        (AgentKind::Claude, "custom_endpoint") => {
+            // Stored shape: {"baseUrl":"https://…","token":"…"}. The user's
+            // own token for their own endpoint/gateway (free tiers exist).
+            let parsed: serde_json::Value = serde_json::from_str(value).map_err(|_| {
+                bad_credential(
+                    "Custom endpoint credential must be JSON like {\"baseUrl\":\"https://…\",\"token\":\"…\"}",
+                )
+            })?;
+            let base_url = parsed["baseUrl"]
+                .as_str()
+                .unwrap_or_default()
+                .trim()
+                .trim_end_matches('/')
+                .to_string();
+            let token = single_token(
+                parsed["token"].as_str().unwrap_or_default().trim(),
+                "Endpoint token",
+            )?;
+            let is_https = base_url.starts_with("https://");
+            let is_loopback =
+                base_url.starts_with("http://127.0.0.1") || base_url.starts_with("http://localhost");
+            if !(is_https || is_loopback)
+                || base_url.contains('@')
+                || base_url.len() > 300
+                || base_url.chars().any(|c| c.is_whitespace())
+            {
+                return Err(bad_credential(
+                    "Custom endpoint baseUrl must be an https:// URL (http://127.0.0.1 or http://localhost allowed for local gateways) with no embedded credentials",
+                ));
+            }
+            Ok(CredentialPlan::ClaudeCustomEndpoint { base_url, token })
+        }
         (AgentKind::Codex, "subscription") => {
             if value.starts_with('{') {
                 Ok(CredentialPlan::CodexAuthJson(validate_codex_auth_json(value)?))
@@ -512,6 +559,31 @@ fn plan_user_credential(
         }
         (AgentKind::Codex, "api_key") => {
             Ok(CredentialPlan::CodexApiKey(single_token(value, "OpenAI API key")?))
+        }
+        (AgentKind::Codex, "free_local") => {
+            // Local Ollama model on this host: no key, no payment. The
+            // value is the model name (empty = default). Codex's request
+            // is ~85k tokens, so the model needs a large context window
+            // (see the Ollama preflight guidance).
+            let model = if value.is_empty() {
+                "llama3.1:8b".to_string()
+            } else {
+                value.to_string()
+            };
+            let valid = model.len() <= 80
+                && model
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_ascii_alphanumeric())
+                && model
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | ':'));
+            if !valid {
+                return Err(bad_credential(
+                    "Free local model must be an Ollama model name like llama3.1:8b",
+                ));
+            }
+            Ok(CredentialPlan::CodexLocalOss { model })
         }
         (AgentKind::Cursor, "api_key") => {
             Ok(CredentialPlan::CursorApiKey(single_token(value, "Cursor API key")?))
@@ -590,7 +662,7 @@ fn plan_user_credential(
             "OpenCode connects with an Anthropic or OpenAI API key; subscription tokens cannot be used through OpenCode (Anthropic disallows Claude subscription use via third-party tools)",
         )),
         (_, other) => Err(bad_credential(format!(
-            "credential kind must be subscription or api_key, got: {other}"
+            "credential kind must be subscription, api_key, free_local or custom_endpoint, got: {other}"
         ))),
     }
 }
@@ -768,6 +840,61 @@ pub(crate) async fn check_agent_binary(
     }
 }
 
+/// Preflight for the free-local Codex plan: Ollama must be reachable on
+/// this host and carry the requested model. Guidance is exact — a
+/// missing local model is a setup step, never a vague failure.
+async fn ensure_local_ollama(model: &str) -> Result<(), (StatusCode, String)> {
+    let host = std::env::var("OLLAMA_HOST")
+        .ok()
+        .map(|v| {
+            v.trim()
+                .trim_start_matches("https://")
+                .trim_start_matches("http://")
+                .trim_end_matches('/')
+                .to_string()
+        })
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "127.0.0.1:11434".to_string());
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(3))
+        .build()
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("ollama client: {e}"),
+            )
+        })?;
+    let resp = client.get(format!("http://{host}/api/tags")).send().await.map_err(|_| {
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!(
+                "Local Ollama is not reachable at {host} — install/run it on the sandbox host (winget install Ollama.Ollama), pull a large-context model (ollama pull {model}), then retry"
+            ),
+        )
+    })?;
+    if !resp.status().is_success() {
+        return Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!("Ollama at {host} answered HTTP {}", resp.status()),
+        ));
+    }
+    let value: serde_json::Value = resp.json().await.unwrap_or_default();
+    let present = value["models"].as_array().is_some_and(|models| {
+        models
+            .iter()
+            .any(|m| m["name"].as_str() == Some(model) || m["model"].as_str() == Some(model))
+    });
+    if !present {
+        return Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!(
+                "Ollama model '{model}' is not pulled on this host — run: ollama pull {model}. Codex sends ~85k-token requests, so the model needs a large context (create a variant with PARAMETER num_ctx 131072 in its Modelfile)"
+            ),
+        ));
+    }
+    Ok(())
+}
+
 /// Request for a one-shot free-model completion (no user credential, no
 /// operator key): used by the web worker as the keyless fallback for chat /
 /// Virtual Code Lab generation via OpenCode's $0 models.
@@ -932,6 +1059,9 @@ pub async fn run_agent(
     }
     let (_, version_args) = kind.command("probe");
     check_agent_binary(kind.program(), &version_args).await?;
+    if let CredentialPlan::CodexLocalOss { model } = &plan {
+        ensure_local_ollama(model).await?;
+    }
 
     let root = unique_temp_dir("napier-agent");
     let repo = root.join("repo");
@@ -984,6 +1114,15 @@ async fn run_agent_inner(
         CredentialPlan::CodexApiKey(key) => {
             stage_codex_login("--with-api-key", key, &codex_home, &secrets).await?;
         }
+        CredentialPlan::CodexLocalOss { .. } => {
+            // No login to stage: --oss talks to the host's Ollama directly.
+            tokio::fs::create_dir_all(&codex_home).await.map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("codex home: {e}"),
+                )
+            })?;
+        }
         _ => {}
     }
 
@@ -996,6 +1135,20 @@ async fn run_agent_inner(
             "run".to_string(),
             "--auto".to_string(),
             "--model".to_string(),
+            model.clone(),
+            prompt.clone(),
+        ];
+    }
+    if let CredentialPlan::CodexLocalOss { model } = plan {
+        // Free local tier: Codex OSS mode against the host's Ollama. No
+        // key exists anywhere in this path (verified flags on codex
+        // 0.178: exec --oss --local-provider ollama -m <model>).
+        agent_args = vec![
+            "exec".to_string(),
+            "--oss".to_string(),
+            "--local-provider".to_string(),
+            "ollama".to_string(),
+            "-m".to_string(),
             model.clone(),
             prompt.clone(),
         ];
@@ -1037,6 +1190,13 @@ async fn run_agent_inner(
         }
         CredentialPlan::ClaudeApiKey(key) => {
             command.env("ANTHROPIC_API_KEY", key);
+        }
+        CredentialPlan::ClaudeCustomEndpoint { base_url, token } => {
+            command.env("ANTHROPIC_BASE_URL", base_url);
+            command.env("ANTHROPIC_AUTH_TOKEN", token);
+        }
+        CredentialPlan::CodexLocalOss { .. } => {
+            command.env("CODEX_HOME", &codex_home);
         }
         CredentialPlan::CodexAuthJson(_)
         | CredentialPlan::CodexAccessToken(_)
@@ -1375,6 +1535,59 @@ mod tests {
         assert_eq!(AgentKind::Qwen.program(), "qwen");
         assert_eq!(AgentKind::parse("gemini-cli"), Some(AgentKind::Gemini));
         assert_eq!(AgentKind::parse("qwen-code"), Some(AgentKind::Qwen));
+    }
+
+    #[test]
+    fn claude_custom_endpoint_plan_validates_url_and_token() {
+        let good = r#"{"baseUrl":"https://gateway.example.com/api","token":"free-token-123"}"#;
+        let plan = plan_user_credential(AgentKind::Claude, &cred("custom_endpoint", good))
+            .expect("valid custom endpoint");
+        assert!(matches!(plan, CredentialPlan::ClaudeCustomEndpoint { .. }));
+        assert_eq!(plan.source(), "custom-endpoint");
+        // http only for loopback gateways; credentials-in-URL rejected.
+        for bad in [
+            r#"{"baseUrl":"http://gateway.example.com","token":"tok-123456"}"#,
+            r#"{"baseUrl":"https://user:pw@gateway.example.com","token":"tok-123456"}"#,
+            r#"{"baseUrl":"https://gateway.example.com","token":"has spaces"}"#,
+            r#"{"baseUrl":"https://gateway.example.com"}"#,
+            "not-json",
+        ] {
+            assert!(
+                plan_user_credential(AgentKind::Claude, &cred("custom_endpoint", bad)).is_err(),
+                "must reject: {bad}"
+            );
+        }
+        let local = r#"{"baseUrl":"http://127.0.0.1:8080/v1","token":"local-token-1"}"#;
+        assert!(
+            plan_user_credential(AgentKind::Claude, &cred("custom_endpoint", local)).is_ok(),
+            "loopback http gateway allowed"
+        );
+        // Wrong agent for the kind is a clean 400, never coercion.
+        assert!(plan_user_credential(AgentKind::Codex, &cred("custom_endpoint", good)).is_err());
+    }
+
+    #[test]
+    fn codex_free_local_plan_defaults_and_validates_model() {
+        let plan = plan_user_credential(AgentKind::Codex, &cred("free_local", ""))
+            .expect("empty defaults to the local model");
+        assert!(matches!(plan, CredentialPlan::CodexLocalOss { .. }));
+        assert_eq!(plan.source(), "free-local");
+        let named = plan_user_credential(AgentKind::Codex, &cred("free_local", "qwen3:8b-32k"))
+            .expect("named local model");
+        assert!(matches!(
+            named,
+            CredentialPlan::CodexLocalOss { model } if model == "qwen3:8b-32k"
+        ));
+        for bad in ["../evil", "model with spaces", "-leading-dash"] {
+            assert!(
+                plan_user_credential(AgentKind::Codex, &cred("free_local", bad)).is_err(),
+                "must reject model: {bad}"
+            );
+        }
+        assert!(
+            plan_user_credential(AgentKind::Claude, &cred("free_local", "llama3.1:8b")).is_err(),
+            "free_local is Codex-only"
+        );
     }
 
     #[test]
