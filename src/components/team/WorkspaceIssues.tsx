@@ -208,7 +208,7 @@ function timeAgo(value: string): string {
 }
 
 const CARD_CLASS =
-  "border-border bg-card hover:border-primary/40 block w-full rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg";
+  "border-border bg-card hover:border-primary/40 block w-full rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg";
 
 export function WorkspaceIssues({
   workspaceId,
@@ -1104,69 +1104,47 @@ export function WorkspaceIssues({
 
               {visibleIssues.length > 0 ? (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {visibleIssues.map((issue, i) => {
-                    const labels = labelNames(issue.labels).slice(0, 3);
-                    const body = issue.body.replace(/\s+/g, " ").trim();
-                    return (
-                      <button
-                        key={`${issue.repository_full_name}#${issue.issue_number}`}
-                        type="button"
-                        onClick={() => void openIssue(issue)}
-                        className={`${CARD_CLASS} group`}
-                      >
-                        <span className="flex items-start justify-between gap-3">
-                          <span className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px] font-medium">
-                            <span
-                              aria-hidden="true"
-                              className={`size-1.5 rounded-full ${issue.is_pull_request ? "bg-sky-400" : "bg-emerald-400"}`}
-                            />
-                            {issue.is_pull_request ? "Pull request" : "Issue"}
-                          </span>
-                          <span className="text-muted-foreground/70 font-mono text-xs">
-                            {String(i + 1).padStart(2, "0")}
-                          </span>
-                        </span>
-                        <span className="mt-4 line-clamp-2 block text-base leading-snug font-semibold">
-                          {issue.title}
-                        </span>
-                        <span className="text-muted-foreground mt-1 block truncate font-mono text-[11px]">
-                          {issue.repository_full_name}#{issue.issue_number}
-                        </span>
-                        <span className="text-muted-foreground mt-3 line-clamp-2 block text-[13px] leading-relaxed">
-                          {body ||
-                            (issue.touchedPaths.length
-                              ? `Touches ${issue.touchedPaths.length} file${issue.touchedPaths.length === 1 ? "" : "s"} — open to see the code and its dependents.`
-                              : "Open to see the code, its dependents, and the impact.")}
-                        </span>
-                        {labels.length > 0 && (
-                          <span className="mt-3 flex flex-wrap gap-1.5">
-                            {labels.map((label) => (
-                              <span
-                                key={label}
-                                className="border-border text-muted-foreground rounded-full border px-2 py-0.5 text-[10px]"
-                              >
-                                {label}
-                              </span>
-                            ))}
-                          </span>
-                        )}
-                        <span className="text-muted-foreground mt-4 flex items-center gap-2 text-[11px]">
-                          @{issue.author_login}
-                          {issue.issue_updated_at ? ` · ${timeAgo(issue.issue_updated_at)}` : ""}
-                          {issue.touchedPaths.length > 0
-                            ? ` · ${issue.touchedPaths.length} file${issue.touchedPaths.length === 1 ? "" : "s"} touched`
-                            : ""}
+                  {visibleIssues.map((issue, i) => (
+                    <button
+                      key={`${issue.repository_full_name}#${issue.issue_number}`}
+                      type="button"
+                      onClick={() => void openIssue(issue)}
+                      className={`${CARD_CLASS} group`}
+                    >
+                      <span className="flex items-start justify-between gap-3">
+                        <span className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px] font-medium">
                           <span
                             aria-hidden="true"
-                            className="text-primary ml-auto inline-flex shrink-0 items-center gap-1 font-medium opacity-0 transition-opacity group-hover:opacity-100"
-                          >
-                            Open
-                            <ArrowUpRight className="size-3.5" />
-                          </span>
+                            className={`size-1.5 rounded-full ${issue.is_pull_request ? "bg-sky-400" : "bg-emerald-400"}`}
+                          />
+                          {issue.is_pull_request ? "Pull request" : "Issue"}
                         </span>
-                      </button>
-                    );
-                  })}
+                        <span className="text-muted-foreground/70 font-mono text-xs">
+                          {String(i + 1).padStart(2, "0")}
+                        </span>
+                      </span>
+                      <span className="mt-2.5 line-clamp-2 block text-[15px] leading-snug font-semibold">
+                        {issue.title}
+                      </span>
+                      <span className="text-muted-foreground mt-1 block truncate font-mono text-[11px]">
+                        {issue.repository_full_name}#{issue.issue_number}
+                      </span>
+                      <span className="text-muted-foreground mt-2.5 flex items-center gap-2 text-[11px]">
+                        @{issue.author_login}
+                        {issue.issue_updated_at ? ` · ${timeAgo(issue.issue_updated_at)}` : ""}
+                        {issue.touchedPaths.length > 0
+                          ? ` · ${issue.touchedPaths.length} file${issue.touchedPaths.length === 1 ? "" : "s"} touched`
+                          : ""}
+                        <span
+                          aria-hidden="true"
+                          className="text-primary ml-auto inline-flex shrink-0 items-center gap-1 font-medium opacity-0 transition-opacity group-hover:opacity-100"
+                        >
+                          Open
+                          <ArrowUpRight className="size-3.5" />
+                        </span>
+                      </span>
+                    </button>
+                  ))}
                 </div>
               ) : (
                 <div className="border-border bg-card rounded-2xl border border-dashed p-6 text-center">
