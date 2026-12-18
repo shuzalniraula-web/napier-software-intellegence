@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { SPRING_TACTILE } from "@/lib/motion";
-import { deriveProjectStatus } from "@/lib/project-status";
 import { fetchOrgCached } from "@/lib/org-cache";
 import { fetchConsequenceCached } from "@/lib/consequence-cache";
 
@@ -27,9 +26,16 @@ type Signal = {
   occurred_at: string;
 };
 
-type Member = { github_login: string; role?: string; team_name?: string | null };
+type Member = {
+  github_login: string;
+  role?: string;
+  team_name?: string | null;
+  technical_lead?: boolean | null;
+  reports_to_github_user_id?: string | null;
+  joined_at?: string | null;
+};
 
-type Memory = { verifiedOutcomes: number; lessons: number } | null;
+type Memory = { verifiedOutcomes: number; lessonsLearned: number; lessonsTotal: number } | null;
 
 /** A tap-to-evidence panel: the real rows behind a headline number. */
 type EvidenceDetail = {
@@ -111,13 +117,6 @@ type OrgDataView = {
   preflight?: unknown[];
 };
 
-function areaOf(path: string | null) {
-  if (!path) return null;
-  const parts = path.replace(/\\/g, "/").split("/");
-  const meaningful = parts.filter((part) => part && part !== "src" && part !== "app");
-  return meaningful[0]?.replace(/\.[^.]+$/, "") ?? null;
-}
-
 async function readJson<T>(response: Response): Promise<T | null> {
   if (!response.ok) return null;
   try {
@@ -127,22 +126,8 @@ async function readJson<T>(response: Response): Promise<T | null> {
   }
 }
 
-/** Counts up from 0 with an ease-out when the value lands. */
-function AnimatedNumber({ value }: { value: number | string }) {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (typeof value !== "number") return;
-    let raf = 0;
-    const start = performance.now();
-    const tick = (t: number) => {
-      const p = Math.min(1, (t - start) / 900);
-      setN(Math.round(value * (1 - Math.pow(1 - p, 3))));
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value]);
-  return <>{typeof value === "number" ? n.toLocaleString() : value}</>;
+function humanRole(role: string | undefined | null): string {
+  return role ? role.replace(/_/g, " ") : "";
 }
 
 export function WorkspaceCompany({
@@ -157,7 +142,12 @@ export function WorkspaceCompany({
   workspaceName?: string;
   signals: Signal[];
   members: Member[];
-  repositories: { repository_full_name: string; ingestion_id: string | null }[];
+  repositories: Array<{
+    repository_full_name: string;
+    ingestion_id: string | null;
+    contributor_github_login?: string | null;
+    added_at?: string | null;
+  }>;
   onOpenIssues?: () => void;
 }) {
   const [memory, setMemory] = useState<Memory>(null);
@@ -172,11 +162,16 @@ export function WorkspaceCompany({
         if (!active) return;
         const data = raw as {
           scorecard?: { verifiedOutcomes?: number };
-          summary?: { lessons?: number };
+          summary?: { lessons?: number; learned?: number };
         };
         setMemory({
           verifiedOutcomes: data.scorecard?.verifiedOutcomes ?? 0,
-          lessons: data.summary?.lessons ?? 0,
+          // `learned` counts only proven lessons (kind != unproven);
+          // `lessons` counts every watched group. The headline number
+          // must be the proven one — the total invites exactly the
+          // "random number" distrust this tab has to avoid.
+          lessonsLearned: data.summary?.learned ?? 0,
+          lessonsTotal: data.summary?.lessons ?? 0,
         });
       })
       .catch(() => {
@@ -197,55 +192,63 @@ export function WorkspaceCompany({
     };
   }, [workspaceId]);
 
-  const people = useMemo(() => {
-    const actors = new Map<string, string | null>();
-    for (const member of members)
-      if (member.github_login) actors.set(member.github_login, member.role ?? null);
-    for (const signal of signals)
-      if (signal.actor && !actors.has(signal.actor)) actors.set(signal.actor, null);
-    return [...actors.entries()].map(([login, role]) => ({ login, role }));
-  }, [signals, members]);
+  // Team = actual workspace members (the membership table). Signal
+  // actors who are not members are activity, not team — mixing them
+  // into the people count made the headline number unverifiable.
+  const people = useMemo(
+    () =>
+      members
+        .filter((m) => m.github_login)
+        .map((m) => ({
+          login: m.github_login,
+          role: m.role ?? null,
+          teamName: m.team_name ?? null,
+          technicalLead: Boolean(m.technical_lead),
+          joinedAt: m.joined_at ?? null,
+        })),
+    [members],
+  );
 
-  const areas = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const signal of signals) {
-      const area = areaOf(signal.path);
-      if (area) counts.set(area, (counts.get(area) ?? 0) + 1);
+  const lastActivityByActor = useMemo(() => {
+    const last = new Map<string, string>();
+    for (const s of signals) {
+      if (!s.actor || !s.occurred_at) continue;
+      const current = last.get(s.actor);
+      if (!current || s.occurred_at > current) last.set(s.actor, s.occurred_at);
     }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+    return last;
   }, [signals]);
 
-  const recentWork = useMemo(
+  const signalCountByRepo = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const s of signals) {
+      if (s.repository_full_name)
+        counts.set(s.repository_full_name, (counts.get(s.repository_full_name) ?? 0) + 1);
+    }
+    return counts;
+  }, [signals]);
+
+  const reposByMember = useMemo(() => {
+    const byMember = new Map<string, string[]>();
+    for (const repo of repositories) {
+      const contributor = repo.contributor_github_login;
+      if (!contributor) continue;
+      byMember.set(contributor, [...(byMember.get(contributor) ?? []), repo.repository_full_name]);
+    }
+    return byMember;
+  }, [repositories]);
+
+  const mappedRepoCount = repositories.filter((r) => r.ingestion_id).length;
+  const lastActivityAt = useMemo(
     () =>
-      signals
-        .filter((signal) => signal.source === "github")
-        .slice(0, 5)
-        .map((signal) => ({
-          id: signal.id,
-          title: signal.title,
-          actor: signal.actor,
-          path: signal.path,
-          repository: signal.repository_full_name,
-        })),
+      signals.reduce<string | null>(
+        (latest, s) => (s.occurred_at && (!latest || s.occurred_at > latest) ? s.occurred_at : latest),
+        null,
+      ),
     [signals],
   );
-
-  const liveStatus = useMemo(
-    () =>
-      deriveProjectStatus({
-        signals: signals.map((s) => ({
-          source: s.source,
-          sourceId: (s as { source_id?: string | null }).source_id ?? null,
-          repositoryFullName: s.repository_full_name,
-          path: s.path,
-          severity: s.severity,
-          occurredAt: s.occurred_at,
-        })),
-        openThreads: (org?.threads ?? []).filter((t) => t.state === "open").length,
-        pendingBundles: org?.bundles.length ?? 0,
-      }),
-    [signals, org],
-  );
+  const openThreads = (org?.threads ?? []).filter((t) => t.state === "open").length;
+  const pendingBundles = org?.bundles.length ?? 0;
 
   const signalLines = (rows: Signal[], cap = 8) =>
     rows.slice(0, cap).map((s) => ({
@@ -261,27 +264,43 @@ export function WorkspaceCompany({
         people
           .slice(0, 3)
           .map((person) => `@${person.login}`)
-          .join(", ") || "Nobody yet",
+          .join(", ") || "No members yet",
       open: (): EvidenceDetail => ({
         scope: "stats",
         title: "People in one system",
         lines: people.map((person) => ({
           main: `@${person.login}`,
-          meta: person.role ? person.role.replace(/_/g, " ") : "touched the code",
+          meta:
+            [
+              humanRole(person.role),
+              person.teamName,
+              person.technicalLead ? "tech lead" : null,
+              person.joinedAt ? `joined ${person.joinedAt.slice(0, 10)}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || "member",
         })),
-        empty: "Nobody yet. Invite the team and this fills in.",
+        empty: "No members yet. Invite the team and this fills in.",
       }),
     },
     {
       value: repositories.length,
       label: "Repositories, one memory",
-      note: `One shared system, not ${repositories.length} separate ones.`,
+      note: `${mappedRepoCount} mapped · ${repositories.length - mappedRepoCount} waiting to map.`,
       open: (): EvidenceDetail => ({
         scope: "stats",
         title: "Repositories, one memory",
         lines: repositories.map((repository) => ({
           main: repository.repository_full_name,
-          meta: repository.ingestion_id ? "mapped" : "waiting to map",
+          meta: [
+            repository.ingestion_id ? "mapped" : "waiting to map",
+            repository.contributor_github_login
+              ? `@${repository.contributor_github_login}`
+              : null,
+            repository.added_at ? `added ${repository.added_at.slice(0, 10)}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · "),
         })),
         empty: "No repositories yet. Add one and it becomes part of the shared system.",
       }),
@@ -310,26 +329,34 @@ export function WorkspaceCompany({
       }),
     },
     {
-      value: memory?.lessons ?? "—",
-      label: "Lessons the team owns",
+      value: memory?.lessonsLearned ?? "—",
+      label: "Lessons proven by outcomes",
       note: "What broke, what held, and where in the code.",
       open: (): EvidenceDetail => ({
         scope: "stats",
-        title: "Lessons the team owns",
+        title: "Lessons proven by outcomes",
         lines:
           memory === null
             ? []
             : [
                 {
-                  main: `${memory.lessons} lesson${memory.lessons === 1 ? "" : "s"} from your own outcomes`,
+                  main: `${memory.lessonsLearned} proven lesson${memory.lessonsLearned === 1 ? "" : "s"} from your own outcomes`,
                   meta: "counted from the consequence ledger",
                 },
+                ...(memory.lessonsTotal > memory.lessonsLearned
+                  ? [
+                      {
+                        main: `${memory.lessonsTotal - memory.lessonsLearned} more group(s) still being watched — not counted above`,
+                        wrap: true,
+                      } as EvidenceDetail["lines"][number],
+                    ]
+                  : []),
                 {
                   main: "Each lesson with its evidence is listed in Consequence Memory.",
                   wrap: true,
                 },
               ],
-        empty: "No lessons yet. The first verified outcome creates the first one.",
+        empty: "No proven lessons yet. The first verified outcomes create the first ones.",
       }),
     },
   ];
@@ -337,41 +364,30 @@ export function WorkspaceCompany({
   return (
     <section className="space-y-10">
       {workspaceName && (
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={SPRING_TACTILE}
-        >
-          <p className="text-primary font-mono text-[10px] tracking-[0.22em] uppercase">Company</p>
-          <h2 className="from-foreground to-foreground/45 mt-2 bg-gradient-to-br bg-clip-text text-4xl font-semibold tracking-tight text-transparent sm:text-5xl">
-            {workspaceName}
-          </h2>
-        </motion.div>
+        <div>
+          <p className="text-muted-foreground font-mono text-[10px] tracking-[0.22em] uppercase">Company</p>
+          <h2 className="mt-2 text-4xl font-semibold tracking-tight sm:text-5xl">{workspaceName}</h2>
+        </div>
       )}
       <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map((stat, i) => {
+        {stats.map((stat) => {
           const active = detail?.scope === "stats" && detail.title === stat.label;
           return (
-            <motion.button
+            <button
               key={stat.label}
               type="button"
               aria-expanded={active}
               onClick={() => setDetail(active ? null : stat.open())}
               className={`rounded-lg px-2 py-1 text-left transition-colors hover:bg-surface-2 ${active ? "bg-primary/5" : ""}`}
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ ...SPRING_TACTILE, delay: i * 0.07 }}
-              whileHover={{ y: -3 }}
-              whileTap={{ scale: 0.98 }}
             >
               <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
                 {stat.label}
               </p>
               <p className="mt-2 text-4xl font-semibold tracking-tight">
-                <AnimatedNumber value={stat.value} />
+                {typeof stat.value === "number" ? stat.value.toLocaleString() : stat.value}
               </p>
               <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">{stat.note}</p>
-            </motion.button>
+            </button>
           );
         })}
       </div>
@@ -379,32 +395,19 @@ export function WorkspaceCompany({
         <EvidencePanel detail={detail} onClose={() => setDetail(null)} />
       )}
 
-      {(liveStatus.lastActivityAt ||
-        liveStatus.openThreads > 0 ||
-        liveStatus.pendingBundles > 0) && (
-        <section className="py-1">
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-              Live status
-            </p>
-            <p className="text-[11px]">
-              {liveStatus.shippedLast7Days} shipped this week · {liveStatus.openThreads} open thread
-              {liveStatus.openThreads === 1 ? "" : "s"} · {liveStatus.pendingBundles} merge bundle
-              {liveStatus.pendingBundles === 1 ? "" : "s"} waiting
-              {liveStatus.feedbackSignals > 0
-                ? ` · ${liveStatus.feedbackSignals} feedback signal${liveStatus.feedbackSignals === 1 ? "" : "s"}`
-                : ""}
-              {liveStatus.attentionSignals > 0
-                ? ` · ${liveStatus.attentionSignals} needing attention`
-                : ""}
-            </p>
-          </div>
-          <p className="text-muted-foreground mt-1 text-[10px]">
-            Automatic from commits, PRs and feedback — nothing to update by hand.
-            {liveStatus.topAreas.length > 0 &&
-              ` Most active: ${liveStatus.topAreas.map((a) => `${a.area} ×${a.count}`).join(", ")}.`}
-          </p>
-        </section>
+      {(lastActivityAt || openThreads > 0 || pendingBundles > 0) && (
+        <p className="text-muted-foreground text-[11px] leading-relaxed">
+          {lastActivityAt && (
+            <>
+              Last activity {lastActivityAt.slice(0, 10)} · {signals.length} recorded signal
+              {signals.length === 1 ? "" : "s"} in this view
+            </>
+          )}
+          {openThreads > 0 &&
+            ` · ${openThreads} open root-cause thread${openThreads === 1 ? "" : "s"}`}
+          {pendingBundles > 0 &&
+            ` · ${pendingBundles} merge bundle${pendingBundles === 1 ? "" : "s"} waiting`}
+        </p>
       )}
 
       {(() => {
@@ -538,16 +541,10 @@ export function WorkspaceCompany({
         </motion.section>
       )}
 
-      <motion.section
-        className="space-y-5 border-t border-border/60 pt-8"
-        initial={{ opacity: 0, y: 18 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-40px" }}
-        transition={SPRING_TACTILE}
-      >
+      <section className="space-y-5 border-t border-border/60 pt-8">
         <header>
           <h2 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-            Your team&apos;s work
+            Team and repositories
           </h2>
         </header>
 
@@ -558,41 +555,57 @@ export function WorkspaceCompany({
         <div className="grid gap-10 lg:grid-cols-2">
           <div className="py-1">
             <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-              Contributors
+              Team
             </p>
             {people.length ? (
               <ul className="mt-2 space-y-1.5">
-                {people.slice(0, 8).map((person) => (
-                  <li key={person.login}>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDetail({
-                          scope: "work",
-                          title: `@${person.login}`,
-                          lines: signalLines(signals.filter((s) => s.actor === person.login)),
-                          empty: "No recorded activity for this person yet.",
-                        })
-                      }
-                      className="hover:text-foreground flex w-full items-baseline justify-between gap-3 py-0.5 text-left text-[11px] leading-relaxed transition-colors"
-                    >
-                      <span className="truncate font-mono">@{person.login}</span>
-                      {person.role ? (
-                        <span className="text-muted-foreground shrink-0 text-[9px] tracking-normal capitalize">
-                          {person.role.replace(/_/g, " ")}
-                        </span>
-                      ) : (
+                {people.map((person) => {
+                  const personRepos = reposByMember.get(person.login) ?? [];
+                  const lastActive = lastActivityByActor.get(person.login);
+                  const meta = [
+                    humanRole(person.role),
+                    person.teamName,
+                    person.technicalLead ? "tech lead" : null,
+                    personRepos.length
+                      ? `${personRepos.length} repo${personRepos.length === 1 ? "" : "s"} contributed`
+                      : null,
+                    person.joinedAt ? `joined ${person.joinedAt.slice(0, 10)}` : null,
+                    lastActive ? `active ${lastActive.slice(0, 10)}` : "no recorded activity",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <li key={person.login}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDetail({
+                            scope: "work",
+                            title: `@${person.login}`,
+                            lines: [
+                              ...personRepos.map((r) => ({
+                                main: r,
+                                meta: "contributed repository",
+                              })),
+                              ...signalLines(signals.filter((s) => s.actor === person.login)),
+                            ],
+                            empty: "No recorded activity for this person yet.",
+                          })
+                        }
+                        className="hover:text-foreground flex w-full items-baseline justify-between gap-3 py-0.5 text-left text-[11px] leading-relaxed transition-colors"
+                      >
+                        <span className="truncate font-mono">@{person.login}</span>
                         <span className="text-muted-foreground shrink-0 text-[9px] tracking-normal">
-                          touched the code
+                          {meta}
                         </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
-                Nobody yet. Invite the team and this fills in.
+                No members yet. Invite the team and this fills in.
               </p>
             )}
           </div>
@@ -623,7 +636,18 @@ export function WorkspaceCompany({
                     >
                       <span className="truncate font-mono">{repository.repository_full_name}</span>
                       <span className="text-muted-foreground shrink-0 text-[9px] tracking-normal">
-                        {repository.ingestion_id ? "mapped" : "waiting to map"}
+                        {[
+                          repository.ingestion_id ? "mapped" : "waiting to map",
+                          repository.contributor_github_login
+                            ? `@${repository.contributor_github_login}`
+                            : null,
+                          repository.added_at
+                            ? `added ${repository.added_at.slice(0, 10)}`
+                            : null,
+                          `${signalCountByRepo.get(repository.repository_full_name) ?? 0} signals`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
                     </button>
                   </li>
@@ -637,78 +661,7 @@ export function WorkspaceCompany({
           </div>
         </div>
 
-        <div className="py-1 lg:col-span-2">
-          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-            Parts of the system being worked on
-          </p>
-          {areas.length ? (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {areas.map(([area, count]) => (
-                <button
-                  key={area}
-                  type="button"
-                  onClick={() =>
-                    setDetail({
-                      scope: "work",
-                      title: `${area} — ${count} recent change${count === 1 ? "" : "s"}`,
-                      lines: signalLines(signals.filter((s) => areaOf(s.path) === area)),
-                      empty: "No recorded activity in this area yet.",
-                    })
-                  }
-                  className="border-border bg-surface hover:border-primary/40 rounded-lg border px-2 py-1 font-mono text-[11px] transition-colors"
-                >
-                  {area} <span className="text-muted-foreground">×{count}</span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="text-muted-foreground mt-2 text-[11px]">
-              No code activity yet. Connect a repository and the map fills in.
-            </p>
-          )}
-        </div>
-
-        {recentWork.length > 0 && (
-          <div className="space-y-1.5 py-1">
-            <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-              What moved recently
-            </p>
-            {recentWork.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  const full = signals.find((s) => s.id === item.id);
-                  setDetail({
-                    scope: "work",
-                    title: item.title,
-                    lines: [
-                      ...(full?.summary ? [{ main: full.summary, wrap: true }] : []),
-                      {
-                        main: [
-                          item.actor ? `@${item.actor}` : "",
-                          item.path ?? "",
-                          item.repository ?? "",
-                        ]
-                          .filter(Boolean)
-                          .join(" · "),
-                        meta: full?.occurred_at?.slice(0, 10),
-                      },
-                    ],
-                    empty: "No further detail recorded for this item.",
-                  });
-                }}
-                className="text-muted-foreground hover:text-foreground block w-full truncate py-0.5 text-left text-[11px] leading-relaxed transition-colors"
-              >
-                <span className="text-foreground">{item.title}</span>
-                {item.actor ? ` · @${item.actor}` : ""}
-                {item.path ? ` · ${item.path}` : ""}
-                {item.repository ? ` · ${item.repository}` : ""}
-              </button>
-            ))}
-          </div>
-        )}
-      </motion.section>
+      </section>
     </section>
   );
 }
