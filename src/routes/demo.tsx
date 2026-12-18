@@ -9,7 +9,6 @@ import {
   Play,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Users,
   Wrench,
 } from "lucide-react";

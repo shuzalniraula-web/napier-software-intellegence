@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, X } from "lucide-react";
 import { completedSteps } from "@/lib/analytics";
 
 const STEPS = [
@@ -60,7 +60,6 @@ export function FirstRunGuide({ hasSnapshot }: { hasSnapshot: boolean }) {
     <div className="border-border bg-card/95 fixed bottom-4 left-4 z-30 w-[min(320px,calc(100vw-2rem))] rounded-2xl border p-3 shadow-2xl backdrop-blur-xl">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Sparkles className="text-primary size-3.5" />
           <div>
             <p className="text-[11px] font-semibold">Your first run</p>
             <p className="text-muted-foreground text-[10px]">

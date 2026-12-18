@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from "react";
-import { ArrowLeft, Loader2, Sparkles } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { NativeWorkspace } from "@/components/claude-connect/NativeWorkspace";
 import { NativeCursorWorkspace } from "@/components/cursor-connect/NativeCursorWorkspace";
 import { CodexNativeWorkspace } from "@/components/codex-connect/CodexNativeWorkspace";
@@ -152,7 +152,7 @@ function AgentRunPanel({
           disabled={busy || !prompt.trim()}
           className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-semibold disabled:opacity-50"
         >
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+          {busy && <Loader2 className="size-4 animate-spin" />}
           {busy ? "Running…" : "Run"}
         </button>
       </div>

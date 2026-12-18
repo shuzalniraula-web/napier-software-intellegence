@@ -16,7 +16,6 @@ import {
   LoaderCircle,
   Network,
   ShieldAlert,
-  Sparkles,
   Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -547,7 +546,7 @@ export function IssueWorkspace({
 
           <section className="border-border bg-card/50 rounded-xl border p-5">
             <h2 className="flex items-center gap-2 text-sm font-semibold">
-              <Sparkles className="text-primary size-4" /> Fix it
+              Fix it
             </h2>
             <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
               Napier sends the issue, the real source on the left, its {detail.dependencies.directCount}{" "}

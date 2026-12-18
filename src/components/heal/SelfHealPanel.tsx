@@ -12,7 +12,6 @@ import {
   LoaderCircle,
   Play,
   ShieldCheck,
-  Sparkles,
   Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -240,7 +239,7 @@ export function SelfHealPanel() {
             [Cpu, "Rust engine is traversing dependency impact"],
             [CircleDot, "Rules are naming bugs with file and line"],
             [Brain, "Remembered fixes are checked before any model call"],
-            [Sparkles, "Generating fixes only for what needs judgement"],
+            [Wrench, "Generating fixes only for what needs judgement"],
           ] as const).map(([Icon, label], i) => (
             <p key={i} className="text-muted-foreground flex items-center gap-2">
               <Icon className="size-3.5" /> {label}

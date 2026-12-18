@@ -7,7 +7,6 @@ import {
   Copy,
   Download,
   Loader2,
-  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { plainEnglish, workFileText, type AgentWorkArtifact } from "@/lib/agent-work";
@@ -293,7 +292,6 @@ function ArtifactDetail({
                 disabled={saving || !code || !targetPath}
                 className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[10px] font-semibold disabled:opacity-50"
               >
-                <Sparkles className="size-3" />
                 {saving ? "Saving…" : saved ? "Saved as draft" : "Save as draft"}
               </button>
             )}

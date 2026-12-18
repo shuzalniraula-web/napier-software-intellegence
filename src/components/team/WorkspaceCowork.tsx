@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LoaderCircle, Sparkles } from "lucide-react";
+import { ChevronDown, LoaderCircle } from "lucide-react";
 import {
   CoworkRequestError,
   fetchKeyStatus,
@@ -294,7 +294,7 @@ export function WorkspaceCowork({
             >
               <span className="text-muted-foreground/70">in</span>
               <span className="font-mono">{shortRepo(repo)}</span>
-              <span className="text-[9px]">▾</span>
+              <ChevronDown className="size-3.5" />
             </button>
             {repoOpen && (
               <div className="border-border bg-card animate-rise absolute top-full left-0 z-20 mt-2 max-h-56 w-64 overflow-y-auto rounded-xl border p-1.5 shadow-2xl">
@@ -346,9 +346,7 @@ export function WorkspaceCowork({
                   <LoaderCircle className="size-4 animate-spin" /> Working…
                 </>
               ) : (
-                <>
-                  <Sparkles className="size-4" /> Run
-                </>
+                "Run"
               )}
             </button>
           </div>

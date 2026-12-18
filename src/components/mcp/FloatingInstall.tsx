@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ExternalLink, Monitor, MousePointer2, Sparkles } from "lucide-react";
+import { ExternalLink, Monitor, MousePointer2 } from "lucide-react";
 import { CopyLine } from "@/components/mcp/CopyLine";
 import { cn } from "@/lib/utils";
 
@@ -50,9 +50,6 @@ export function FloatingInstall() {
       className="border-primary/25 bg-primary/5 rounded-2xl border px-5 py-5 sm:px-6"
     >
       <div className="flex items-start gap-3">
-        <span className="border-primary/30 bg-primary/15 text-primary grid size-8 shrink-0 place-items-center rounded-lg border">
-          <Sparkles className="size-4" />
-        </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold tracking-tight">
             Floating Napier — one click, any website
