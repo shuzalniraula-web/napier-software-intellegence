@@ -19,19 +19,30 @@ export type RustWorkerBinding = {
 };
 
 /**
- * The bound `napier-issues` worker, if any. Resolution order: explicit
- * handler `context.env` first, then the bindings object stashed by the
- * server entrypoint — in production the TanStack handler context does
- * NOT carry bindings (verified: deployed binding absent there, present
- * in the entrypoint `env`), so the stash is the path that actually runs.
+ * The bound `napier-issues` worker, if any. Resolution order:
+ *  1. `globalThis.__env__` — Nitro's Cloudflare module handler sets this
+ *     to the real bindings object on every fetch before dispatching
+ *     (verified in the built runtime: `globalThis.__env__ = env`). This
+ *     is the production path.
+ *  2. Handler `context.env` — not reliably populated by TanStack Start
+ *     in this runtime (verified live: a deployed binding was absent
+ *     there), kept for runtimes that do provide it.
+ *  3. The server-entrypoint stash (`cloudflare-env.server`) — note
+ *     Nitro's lazy SSR service invokes the entrypoint with only the
+ *     request, so the stash is usually empty in production; it remains
+ *     a fallback for direct-entrypoint runtimes and tests.
  */
 export function rustWorkerBinding(context: unknown): RustWorkerBinding | null {
-  const fromContext = (context as { env?: Record<string, unknown> } | undefined)?.env?.[
-    "NAPIER_RUST"
-  ] as RustWorkerBinding | undefined;
-  if (fromContext && typeof fromContext.fetch === "function") return fromContext;
-  const fromStash = getCloudflareEnv()?.["NAPIER_RUST"] as RustWorkerBinding | undefined;
-  return fromStash && typeof fromStash.fetch === "function" ? fromStash : null;
+  const candidates: unknown[] = [
+    (globalThis as { __env__?: Record<string, unknown> }).__env__?.["NAPIER_RUST"],
+    (context as { env?: Record<string, unknown> } | undefined)?.env?.["NAPIER_RUST"],
+    getCloudflareEnv()?.["NAPIER_RUST"],
+  ];
+  for (const candidate of candidates) {
+    const binding = candidate as RustWorkerBinding | undefined;
+    if (binding && typeof binding.fetch === "function") return binding;
+  }
+  return null;
 }
 
 /**

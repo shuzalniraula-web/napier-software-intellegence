@@ -7,6 +7,7 @@ const originalEnvUrl = process.env["NAPIER_RUST_URL"];
 
 afterEach(() => {
   setCloudflareEnv(undefined);
+  delete (globalThis as { __env__?: unknown }).__env__;
   globalThis.fetch = originalFetch;
   if (originalEnvUrl === undefined) delete process.env["NAPIER_RUST_URL"];
   else process.env["NAPIER_RUST_URL"] = originalEnvUrl;
@@ -50,6 +51,29 @@ describe("rust worker service binding", () => {
     expect(seenUrl).toBe("https://rust.example.test/closed");
     await fetchRustWorker(undefined, "collisions", { method: "POST", body: "{}" });
     expect(seenUrl).toBe("https://rust.example.test/collisions");
+  });
+
+  test("uses globalThis.__env__ (Nitro's published bindings) when nothing else carries it", async () => {
+    // Production mechanism, verified in the built runtime: Nitro's
+    // Cloudflare module handler sets globalThis.__env__ = env before
+    // dispatch, while its lazy SSR service calls our entrypoint with
+    // only the request — so neither handler context nor the entrypoint
+    // stash carries bindings in production. __env__ is the source that
+    // actually runs.
+    let called = false;
+    (globalThis as { __env__?: unknown }).__env__ = {
+      NAPIER_RUST: {
+        fetch: async () => {
+          called = true;
+          return new Response(JSON.stringify({ depths: [] }), {
+            headers: { "content-type": "application/json" },
+          });
+        },
+      },
+    };
+    const response = await fetchRustWorker({}, "/depth", { method: "POST", body: "{}" });
+    expect(called).toBe(true);
+    expect(response.status).toBe(200);
   });
 
   test("uses the entrypoint-stashed env when handler context carries no bindings", async () => {

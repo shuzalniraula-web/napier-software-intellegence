@@ -9,6 +9,12 @@
  * always receives the real bindings — this module is the bridge between
  * that signature and route handlers deep in the call tree. One worker
  * version per isolate, so a module-level stash is safe.
+ *
+ * Note: in the Nitro production runtime the lazy SSR service invokes the
+ * entrypoint with only the request (env is undefined there), so this
+ * stash is normally empty in production — Nitro itself publishes the
+ * bindings as `globalThis.__env__`, which is the primary source.
+ * Consumers should check `__env__` first (see rust-worker.server).
  */
 
 let currentEnv: Record<string, unknown> | undefined;
