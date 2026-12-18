@@ -212,12 +212,10 @@ export function GraphCanvas({
             {truncate(techLine(center), 68)}
           </text>
 
-          {/* Inspect control identical to the outer cards' `i` badge:
-              same circle, same glyph, same colour — sitting on the
-              center circle's edge (5 o'clock) instead of a wide pill
-              crossing it. */}
+          {/* Inspect control: small circular i badge, placed inside the center circle
+              in the top-right quadrant, same style as outer cards' badges. */}
           <g
-            transform={`translate(${cx + 71}, ${cy + 71})`}
+            transform={`translate(${cx + 42}, ${cy - 38})`}
             className="group/inspector cursor-pointer"
             onClick={() => onInspect(center)}
           >

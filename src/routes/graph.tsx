@@ -793,7 +793,7 @@ function GraphPage() {
 
                 <section
                   key={`${workspaceMode}-${center.id}`}
-                  className="animate-page-in flex min-h-[calc(100vh-150px)] min-w-0 flex-1 flex-col overflow-y-auto p-2 sm:p-3 md:min-h-0"
+                  className="animate-page-in flex min-h-[calc(100vh-150px)] min-w-0 flex-1 flex-col overflow-y-auto p-0 sm:p-0 md:min-h-0"
                 >
                   <div className="flex items-center justify-between gap-4">
                     <div>
@@ -943,7 +943,7 @@ function GraphPage() {
                     </div>
                   )}
 
-                  <div className="relative mt-2 min-h-[340px] w-full flex-1 sm:min-h-[440px]">
+                  <div className="w-full flex-1">
                     <GraphCanvas
                       key={`${center.id}-${role.id}`}
                       center={center}
