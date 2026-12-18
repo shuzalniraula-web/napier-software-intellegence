@@ -800,7 +800,41 @@ function SeverityBadge({ severity }: { severity: string }) {
   );
 }
 
-function BlastRiskList({ data }: { data: ClassifyResponse }) {
+/** A file path that opens that code in the graph when a jump callback exists. */
+function IssuePathButton({
+  path,
+  onJumpToPath,
+  title,
+}: {
+  path: string;
+  onJumpToPath?: ((path: string) => void) | undefined;
+  title?: string;
+}) {
+  if (!onJumpToPath)
+    return (
+      <span className="min-w-0 flex-1 truncate font-mono text-[10px]" title={title ?? path}>
+        {path}
+      </span>
+    );
+  return (
+    <button
+      type="button"
+      onClick={() => onJumpToPath(path)}
+      className="text-primary min-w-0 flex-1 cursor-pointer truncate text-left font-mono text-[10px] hover:underline"
+      title={title ?? `Open ${path} in the graph`}
+    >
+      {path}
+    </button>
+  );
+}
+
+function BlastRiskList({
+  data,
+  onJumpToPath,
+}: {
+  data: ClassifyResponse;
+  onJumpToPath?: ((path: string) => void) | undefined;
+}) {
   if (!data.blastRisk.length)
     return (
       <TabEmpty>
@@ -817,6 +851,8 @@ function BlastRiskList({ data }: { data: ClassifyResponse }) {
       {data.blastRisk.map((issue) => {
         const report = issue.blast;
         if (!report) return null;
+        const maxHop = report.affectedNodes.reduce((m, n) => Math.max(m, n.hopDistance), 0);
+        const directCount = report.affectedNodes.filter((n) => n.hopDistance === 1).length;
         return (
           <motion.div
             key={issue.id}
@@ -831,12 +867,29 @@ function BlastRiskList({ data }: { data: ClassifyResponse }) {
               </span>
               <SeverityBadge severity={issue.severity} />
             </div>
-            <p className="text-muted-foreground mt-0.5 truncate font-mono text-[10px]">
-              {report.originFile} · {report.changeType.replace(/_/g, " ")}
-              {report.originCommit ? ` · ${report.originCommit.slice(0, 7)}` : ""}
+            <div className="mt-0.5 flex min-w-0 items-center gap-1">
+              <IssuePathButton
+                path={report.originFile}
+                onJumpToPath={onJumpToPath}
+                title={`Open the code that changed (${report.originSymbol}) in the graph`}
+              />
+              <span className="text-muted-foreground shrink-0 font-mono text-[10px]">
+                · {report.changeType.replace(/_/g, " ")}
+                {report.originCommit ? ` · ${report.originCommit.slice(0, 7)}` : ""}
+              </span>
+            </div>
+            <p className="mt-1.5 text-[11px] leading-relaxed">{issue.title}</p>
+            <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
+              <span className="font-semibold text-foreground">Why Napier flagged this: </span>
+              {issue.evidence}
             </p>
             <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
-              {report.totalImpactedFiles} file(s) exposed:
+              <span className="font-semibold text-foreground">Impact: </span>
+              {directCount > 0
+                ? `${directCount} file(s) import this directly (hop 1, highest risk); `
+                : ""}
+              {report.totalImpactedFiles} file(s) depend on it within {maxHop} hop(s) and can break
+              without being edited. Click any file below to open it in the graph:
             </p>
             <ul className="mt-1 space-y-1">
               {report.affectedNodes.map((node, nodeIndex) => (
@@ -860,12 +913,11 @@ function BlastRiskList({ data }: { data: ClassifyResponse }) {
                   >
                     hop {node.hopDistance}
                   </motion.span>
-                  <span
-                    className="min-w-0 flex-1 truncate font-mono text-[10px]"
-                    title={node.breakageReason}
-                  >
-                    {node.filePath}
-                  </span>
+                  <IssuePathButton
+                    path={node.filePath}
+                    onJumpToPath={onJumpToPath}
+                    title={`Open in the graph — ${node.breakageReason}`}
+                  />
                   <span className="flex shrink-0 flex-col items-end gap-0.5">
                     <span className="text-muted-foreground font-mono text-[9px]">
                       {Math.round(node.confidence * 100)}%
@@ -899,7 +951,13 @@ function humanDriftType(driftType: string) {
     .join(" ");
 }
 
-function SilentDriftList({ data }: { data: ClassifyResponse }) {
+function SilentDriftList({
+  data,
+  onJumpToPath,
+}: {
+  data: ClassifyResponse;
+  onJumpToPath?: ((path: string) => void) | undefined;
+}) {
   if (!data.silentDrift.length)
     return (
       <TabEmpty>
@@ -929,13 +987,22 @@ function SilentDriftList({ data }: { data: ClassifyResponse }) {
               </span>
               <SeverityBadge severity={issue.severity} />
             </div>
-            <p className="text-muted-foreground mt-0.5 truncate font-mono text-[10px]">
-              {drift.file} · rule {drift.violatedRuleId}
-              {drift.baselineValue !== undefined
-                ? ` · baseline ${drift.baselineValue} → current ${drift.currentValue}`
-                : ""}
-            </p>
+            <div className="mt-0.5 flex min-w-0 items-center gap-1">
+              <IssuePathButton path={drift.file} onJumpToPath={onJumpToPath} />
+              <span className="text-muted-foreground shrink-0 font-mono text-[10px]">
+                · rule {drift.violatedRuleId}
+                {drift.baselineValue !== undefined
+                  ? ` · baseline ${drift.baselineValue} → current ${drift.currentValue}`
+                  : ""}
+              </span>
+            </div>
             <p className="mt-1 text-[11px] leading-relaxed">{drift.detail}</p>
+            <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
+              <span className="font-semibold text-foreground">Impact: </span>
+              {drift.baselineValue !== undefined
+                ? `Measured ${drift.baselineValue} before, ${drift.currentValue} now — this regression is measured against the stored baseline, not guessed. Nothing may have crashed yet, but this is where future failures grow. Click the file above to inspect it.`
+                : `Nothing may have crashed yet, but this pattern is degrading underneath working code. Click the file above to inspect it.`}
+            </p>
           </motion.div>
         );
       })}
@@ -943,7 +1010,13 @@ function SilentDriftList({ data }: { data: ClassifyResponse }) {
   );
 }
 
-function ReadyBlockedList({ data }: { data: ClassifyResponse }) {
+function ReadyBlockedList({
+  data,
+  onJumpToPath,
+}: {
+  data: ClassifyResponse;
+  onJumpToPath?: ((path: string) => void) | undefined;
+}) {
   const gateRows = (proof: VerificationProof | undefined) => {
     if (!proof) return [];
     return [
@@ -969,6 +1042,17 @@ function ReadyBlockedList({ data }: { data: ClassifyResponse }) {
               className="border-emerald-500/30 bg-surface hover:border-emerald-500/50 rounded-lg border px-3 py-2.5 transition-colors"
             >
               <p className="text-[12px] font-medium">{issue.title}</p>
+              <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
+                <span className="font-semibold text-foreground">Why ready: </span>
+                a candidate fix passed all four verification gates below, so it can be merged
+                after review.
+              </p>
+              {issue.file && (
+                <div className="mt-1 flex min-w-0 items-center gap-1">
+                  <span className="text-muted-foreground shrink-0 text-[10px]">Code:</span>
+                  <IssuePathButton path={issue.file} onJumpToPath={onJumpToPath} />
+                </div>
+              )}
               <ul className="mt-1.5 space-y-0.5">
                 {gateRows(issue.resolution?.verificationProof).map(([label, passed], gateIndex) => (
                   <motion.li
@@ -1044,6 +1128,18 @@ function ReadyBlockedList({ data }: { data: ClassifyResponse }) {
                     <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
                       {blocker.summary}
                     </p>
+                    <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
+                      <span className="font-semibold text-foreground">Why blocked: </span>
+                      {blocker.blockerType.replace(/_/g, " ")} — Napier cannot verify a fix for
+                      this yet, so a human decision is needed. The options below are the possible
+                      directions and what each one impacts.
+                    </p>
+                    {issue.file && (
+                      <div className="mt-1 flex min-w-0 items-center gap-1">
+                        <span className="text-muted-foreground shrink-0 text-[10px]">Code:</span>
+                        <IssuePathButton path={issue.file} onJumpToPath={onJumpToPath} />
+                      </div>
+                    )}
                     <ul className="mt-1.5 space-y-1">
                       {blocker.options.map((option, optionIndex) => (
                         <motion.li
@@ -1064,6 +1160,12 @@ function ReadyBlockedList({ data }: { data: ClassifyResponse }) {
                       </p>
                     )}
                   </>
+                )}
+                {!blocker && issue.file && (
+                  <div className="mt-1 flex min-w-0 items-center gap-1">
+                    <span className="text-muted-foreground shrink-0 text-[10px]">Code:</span>
+                    <IssuePathButton path={issue.file} onJumpToPath={onJumpToPath} />
+                  </div>
                 )}
               </motion.div>
             );
@@ -3297,7 +3399,10 @@ function MentorPanelInner({
 
                 {issueTab === "blast" &&
                   (classifyState.status === "done" ? (
-                    <BlastRiskList data={classifyState.data} />
+                    <BlastRiskList
+                      data={classifyState.data}
+                      {...(onJumpToPath ? { onJumpToPath } : {})}
+                    />
                   ) : classifyState.status === "idle" ? (
                     <TabEmpty>
                       Blast Risk is computed by the Rust engine from the stored import graph. This
@@ -3307,7 +3412,10 @@ function MentorPanelInner({
 
                 {issueTab === "drift" &&
                   (classifyState.status === "done" ? (
-                    <SilentDriftList data={classifyState.data} />
+                    <SilentDriftList
+                      data={classifyState.data}
+                      {...(onJumpToPath ? { onJumpToPath } : {})}
+                    />
                   ) : classifyState.status === "idle" ? (
                     <TabEmpty>
                       Silent Drift is computed by the Rust engine from the stored import graph. This
@@ -3317,7 +3425,10 @@ function MentorPanelInner({
 
                 {issueTab === "ready" &&
                   (classifyState.status === "done" ? (
-                    <ReadyBlockedList data={classifyState.data} />
+                    <ReadyBlockedList
+                      data={classifyState.data}
+                      {...(onJumpToPath ? { onJumpToPath } : {})}
+                    />
                   ) : classifyState.status === "idle" ? (
                     <TabEmpty>
                       Ready &amp; Blocked routing needs the Rust engine verdicts above. This area
