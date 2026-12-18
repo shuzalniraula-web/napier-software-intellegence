@@ -741,7 +741,11 @@ function IssueDepthBlock({
    for people who ask their OS for less motion. */
 const listStagger: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.055, delayChildren: 0.03 } },
+  // No stagger: these lists run to ~190 findings, and an unbounded
+  // per-child delay made the last cards appear ~10s after switching
+  // tabs ("taking too long to go from one type to another"). Cards now
+  // arrive together; per-row animations below cap their own delays.
+  show: { transition: { staggerChildren: 0, delayChildren: 0 } },
 };
 
 const cardIn: Variants = {
@@ -892,18 +896,12 @@ function BlastRiskList({
               without being edited. Click any file below to open it in the graph:
             </p>
             <ul className="mt-1 space-y-1">
-              {report.affectedNodes.map((node, nodeIndex) => (
-                <motion.li
+              {report.affectedNodes.map((node) => (
+                <li
                   key={`${node.filePath}-${node.hopDistance}`}
-                  initial={{ opacity: 0, x: -8 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ ...SPRING_BOUNCY, delay: 0.04 * nodeIndex }}
                   className="flex items-center gap-1.5"
                 >
-                  <motion.span
-                    initial={{ scale: 0.6, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ ...SPRING_BOUNCY, delay: 0.04 * nodeIndex }}
+                  <span
                     className={cn(
                       "shrink-0 rounded px-1 py-px font-mono text-[9px] font-semibold",
                       node.hopDistance === 1
@@ -912,7 +910,7 @@ function BlastRiskList({
                     )}
                   >
                     hop {node.hopDistance}
-                  </motion.span>
+                  </span>
                   <IssuePathButton
                     path={node.filePath}
                     onJumpToPath={onJumpToPath}
@@ -923,10 +921,8 @@ function BlastRiskList({
                       {Math.round(node.confidence * 100)}%
                     </span>
                     <span className="bg-surface-2 block h-1 w-10 overflow-hidden rounded-full">
-                      <motion.span
-                        initial={{ width: 0 }}
-                        animate={{ width: `${Math.round(node.confidence * 100)}%` }}
-                        transition={{ ...SPRING_SHEET, delay: 0.08 + 0.04 * nodeIndex }}
+                      <span
+                        style={{ width: `${Math.round(node.confidence * 100)}%` }}
                         className={cn(
                           "block h-full rounded-full",
                           node.hopDistance === 1 ? "bg-primary" : "bg-primary/50",
@@ -934,7 +930,7 @@ function BlastRiskList({
                       />
                     </span>
                   </span>
-                </motion.li>
+                </li>
               ))}
             </ul>
           </motion.div>
@@ -3244,7 +3240,7 @@ function MentorPanelInner({
               </motion.div>
             )}
 
-            <AnimatePresence mode="wait" initial={false} custom={tabDir}>
+            <AnimatePresence mode="popLayout" initial={false} custom={tabDir}>
               <motion.div
                 key={issueTab}
                 custom={tabDir}
