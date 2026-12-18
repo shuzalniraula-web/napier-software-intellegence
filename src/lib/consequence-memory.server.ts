@@ -69,77 +69,130 @@ function asPaths(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === "string" && Boolean(item.trim()));
 }
 
+type EventsPage = {
+  data: ActivationRow[] | null;
+  error: { message: string; code?: string } | null;
+};
+
+type EventsBuilder = {
+  gte(column: string, value: string): EventsBuilder;
+  in(column: string, values: string[]): EventsBuilder;
+  eq(column: string, value: string): EventsBuilder;
+  or(filters: string): EventsBuilder;
+  order(column: string, options: { ascending: boolean }): EventsBuilder;
+  limit(count: number): Promise<EventsPage>;
+};
+
 type LedgerClient = {
   from(name: string): {
-    select(columns: string): {
-      gte(
-        column: string,
-        value: string,
-      ): {
-        in(
-          column: string,
-          values: string[],
-        ): {
-          order(
-            column: string,
-            options: { ascending: boolean },
-          ): {
-            limit(count: number): Promise<{
-              data: ActivationRow[] | null;
-              error: { message: string } | null;
-            }>;
-          };
-        };
-      };
-    };
-    upsert(
-      values: Record<string, unknown>[],
-      options: { onConflict: string },
-    ): Promise<{ error: { message: string } | null }>;
+    select(columns: string): EventsBuilder;
   };
 };
 
-async function loadEvents(since: string) {
+function eventsQuery() {
   const client = supabaseAdmin as unknown as LedgerClient;
-  // Newest first within the cap: ascending + limit returned the OLDEST
-  // 5,000 events in the window, so once the global table grew past the cap
-  // recent outcomes never reached lesson derivation at all ("memory is
-  // broken" while the table was fine). Callers reverse back to asc.
-  return client
-    .from("nykst_activation_events")
-    .select("event, props, created_at")
+  return client.from("nykst_activation_events").select("event, props, created_at");
+}
+
+/**
+ * Global newest-first read. Retained only as the fallback when the
+ * workspace-scoped read errors — as a primary read its 5,000-row cap is
+ * shared by every workspace on the deployment, so a busy table starves
+ * any one workspace's events out of the window entirely.
+ */
+async function loadEvents(since: string): Promise<EventsPage> {
+  return eventsQuery()
     .gte("created_at", since)
     .in("event", ["change_reviewed", "change_outcome"])
     .order("created_at", { ascending: false })
     .limit(5_000);
 }
 
-/** Reads the workspace's real review/outcome stream. */
-export async function loadConsequenceLedger(workspaceId: string): Promise<LedgerEntry[]> {
-  const since = new Date(Date.now() - WINDOW_MS).toISOString();
-  const [{ data, error }, links] = await Promise.all([
-    loadEvents(since),
-    supabaseAdmin
-      .from("team_workspace_repositories")
-      .select("repository_full_name")
-      .eq("workspace_id", workspaceId)
-      .limit(200),
-  ]);
-  if (error) {
-    console.error("[consequence] ledger events read failed", error.message);
-    return [];
-  }
+const REPOSITORY_NAME = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
+
+/**
+ * One workspace's ledger events (chronological) plus its linked
+ * repositories, read with the 5,000-row cap applied *inside* the
+ * workspace instead of globally. Gate/webhook rows carry no
+ * `workspace_id` (their workspace is implied by the repository), so the
+ * scope is: rows stamped for this workspace, OR rows whose repository is
+ * linked to it. Any scoped-read failure falls back to the global read
+ * above (still repo-filtered by callers) rather than failing the tab.
+ */
+export async function loadWorkspaceActivationEvents(
+  workspaceId: string,
+  since: string,
+): Promise<{ rows: ActivationRow[]; repositories: Set<string>; error: EventsPage["error"] }> {
+  const links = await supabaseAdmin
+    .from("team_workspace_repositories")
+    .select("repository_full_name")
+    .eq("workspace_id", workspaceId)
+    .limit(200);
   if (links.error) {
     // Visible in worker logs: a failed links read scopes the ledger to
     // nothing, which reads to users as "memory lost everything".
     console.error("[consequence] repository links read failed", links.error.message);
   }
-
   const repositories = new Set(
     (links.data ?? []).map((row) => String(row.repository_full_name ?? "")).filter(Boolean),
   );
-  // Restore chronological order (loadEvents fetches newest-first, see there).
-  const chronological = (data ?? []).slice().reverse();
+  const safeRepos = [...repositories].filter((name) => REPOSITORY_NAME.test(name));
+
+  const fallback = async (): Promise<EventsPage> => {
+    const page = await loadEvents(since).catch(() => ({
+      data: null,
+      error: { message: "global ledger read failed" },
+    }));
+    return page;
+  };
+
+  let page: EventsPage;
+  try {
+    const base = eventsQuery().gte("created_at", since);
+    const scoped = safeRepos.length
+      ? base.or(
+          `workspace_id.eq.${workspaceId},props->>repository.in.(${safeRepos.join(",")})`,
+        )
+      : base.eq("workspace_id", workspaceId);
+    page = await scoped
+      .in("event", ["change_reviewed", "change_outcome"])
+      .order("created_at", { ascending: false })
+      .limit(5_000);
+  } catch (cause) {
+    console.error(
+      "[consequence] scoped ledger read failed, falling back to global read",
+      cause instanceof Error ? cause.message : "unknown error",
+    );
+    page = await fallback();
+    return { rows: (page.data ?? []).slice().reverse(), repositories, error: page.error };
+  }
+  if (page.error) {
+    console.error(
+      "[consequence] scoped ledger read failed, falling back to global read",
+      page.error.message,
+    );
+    const globalPage = await fallback();
+    return {
+      rows: (globalPage.data ?? []).slice().reverse(),
+      repositories,
+      error: globalPage.error,
+    };
+  }
+  // Restore chronological order (the scoped read is newest-first).
+  return { rows: (page.data ?? []).slice().reverse(), repositories, error: null };
+}
+
+/** Reads the workspace's real review/outcome stream. */
+export async function loadConsequenceLedger(workspaceId: string): Promise<LedgerEntry[]> {
+  const since = new Date(Date.now() - WINDOW_MS).toISOString();
+  const { rows: chronological, repositories, error } = await loadWorkspaceActivationEvents(
+    workspaceId,
+    since,
+  );
+  if (error) {
+    console.error("[consequence] ledger events read failed", error.message);
+    return [];
+  }
   const scoped = chronological.filter((row) => {
     const repository = object(row.props)["repository"];
     return typeof repository !== "string" || !repository || repositories.has(repository);

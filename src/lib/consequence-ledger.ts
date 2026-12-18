@@ -3,6 +3,8 @@
 export type PredictionProps = {
   repository?: string | undefined;
   path?: string | undefined;
+  /** Every file the change touched, when the recorder captured them all. */
+  paths?: string[] | undefined;
   verdict?: string | undefined;
   score?: number | undefined;
   teamRepos?: number | undefined;

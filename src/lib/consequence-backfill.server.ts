@@ -178,6 +178,13 @@ async function backfillRepository(
   const todo = eligible.filter((pr) => !poured.has(pr.headSha)).slice(0, MAX_PRS_PER_REPO);
   if (!todo.length) return empty;
 
+  // The tarball analysis below is the one unbounded step (a full repo
+  // download + parse): never start it once the caller's deadline has
+  // passed, or a page-load-triggered replay overruns its budget by
+  // tens of seconds on its first repository alone.
+  if (deadlineAt !== null && Date.now() > deadlineAt)
+    return { prs: todo.length, reviews: 0, outcomes: 0, skipped: todo.length };
+
   let analysis: RepoAnalysis;
   try {
     // Stored ingestion when present, live tarball analysis otherwise —
@@ -228,6 +235,7 @@ async function backfillRepository(
       reviews.push({
         ref: pr.headSha,
         path: changes[0]!.path,
+        paths: changes.map((change) => change.path),
         verdict: backfillVerdict(report.verdict),
         reasons: report.reasons.slice(0, 4).map((r) => r.slice(0, 300)),
         ...(occurredAt ? { occurredAt } : {}),

@@ -29,6 +29,8 @@ export type PouredReview = {
   /** Stable reference shared with the outcome that resolves it. Same sha. */
   ref?: string;
   path?: string;
+  /** Every file the change touched; recorded so derivation credits each path. */
+  paths?: string[];
   verdict?: "safe" | "risk" | "breaking";
   score?: number;
   reasons?: string[];
@@ -135,6 +137,7 @@ async function writeReviews(
     const reasons = Array.isArray(review.reasons)
       ? review.reasons.filter((r): r is string => typeof r === "string" && r.trim().length > 0).slice(0, 8)
       : [];
+    const allPaths = cleanPaths(review.paths);
     const at = review.occurredAt;
     const occurredAt =
       typeof at === "string" && !Number.isNaN(Date.parse(at))
@@ -156,6 +159,7 @@ async function writeReviews(
           repository,
           ...(ref ? { ref } : {}),
           ...(clampString(review.path, 400) ? { path: clampString(review.path, 400)! } : {}),
+          ...(allPaths.length ? { paths: allPaths } : {}),
           verdict,
           ...(score === null ? {} : { score }),
           ...(reasons.length ? { reasons } : {}),

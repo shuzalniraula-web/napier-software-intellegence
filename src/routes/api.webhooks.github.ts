@@ -174,25 +174,36 @@ export const Route = createFileRoute("/api/webhooks/github")({
           }
           // Always retune locally so a missing/absent worker cannot stall learning.
           // The durable queue is an additional reliability layer, not a replacement.
-          void retuneWorkspacesForRepository(signal.repository_full_name)
-            .then((applied) => {
-              if (applied.length)
-                console.info("[guard-learning] retuned", applied.length, "path(s)");
-            })
-            .catch((error) => console.error("[guard-learning] failed", error));
-          // Neural consequence layer: re-derive lessons from the new outcome.
-          void refreshConsequenceMemory(signal.repository_full_name)
-            .then((stored) => {
-              if (stored) console.info("[consequence-memory] stored", stored, "lesson(s)");
-            })
-            .catch((error) => console.error("[consequence-memory] failed", error));
-          // The industry flywheel: this outcome also improves the anonymised
-          // benchmark every other company reads.
-          void contributeIndustryMemory(signal.repository_full_name)
-            .then((buckets) => {
-              if (buckets) console.info("[industry-memory] contributed", buckets, "bucket(s)");
-            })
-            .catch(() => undefined);
+          // These re-derivations MUST outlive the response: as floating `void`
+          // promises the runtime is free to freeze the isolate on return and
+          // the lesson refresh simply never persisted — stored memory then
+          // shadowed fresher ledger outcomes indefinitely. Register them with
+          // waitUntil (the PR-gate pattern above) so they run to completion.
+          const background = Promise.allSettled([
+            retuneWorkspacesForRepository(signal.repository_full_name)
+              .then((applied) => {
+                if (applied.length)
+                  console.info("[guard-learning] retuned", applied.length, "path(s)");
+              })
+              .catch((error) => console.error("[guard-learning] failed", error)),
+            // Neural consequence layer: re-derive lessons from the new outcome.
+            refreshConsequenceMemory(signal.repository_full_name)
+              .then((stored) => {
+                if (stored) console.info("[consequence-memory] stored", stored, "lesson(s)");
+              })
+              .catch((error) => console.error("[consequence-memory] failed", error)),
+            // The industry flywheel: this outcome also improves the anonymised
+            // benchmark every other company reads.
+            contributeIndustryMemory(signal.repository_full_name)
+              .then((buckets) => {
+                if (buckets) console.info("[industry-memory] contributed", buckets, "bucket(s)");
+              })
+              .catch(() => undefined),
+          ]);
+          const keepAlive = (request as { waitUntil?: (task: Promise<unknown>) => void })
+            .waitUntil;
+          if (keepAlive) keepAlive(background);
+          else void background;
         }
         return Response.json({ accepted: true, deliveryId: signal.delivery_id });
       },

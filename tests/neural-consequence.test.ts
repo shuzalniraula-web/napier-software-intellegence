@@ -106,6 +106,27 @@ describe("consequence lessons", () => {
     expect(lessons[0]!.confidence).toBe(0);
   });
 
+  test("a multi-file change credits every path it touched, not just the first", () => {
+    const multi = (paths: string[], ref: string) => {
+      const base = entry("safe", false, paths[0], "2026-11-30T10:00:00Z", ref);
+      return { ...base, prediction: { ...base.prediction, paths } };
+    };
+    const lessons = buildConsequenceLessons(
+      [multi(["src/a.ts", "src/b.ts"], "pr-1"), multi(["src/b.ts", "src/c.ts"], "pr-2"), multi(["src/a.ts"], "pr-3")],
+      NOW,
+    );
+    const byPath = new Map(lessons.map((lesson) => [lesson.path, lesson]));
+    // src/a.ts and src/b.ts each appear in two resolved changes, so both
+    // graduate out of "unproven"; src/c.ts appears once and stays watching.
+    // Grouping by the singular first path alone left all three unproven.
+    expect(byPath.get("src/a.ts")?.resolved).toBe(2);
+    expect(byPath.get("src/a.ts")?.kind).toBe("stable-path");
+    expect(byPath.get("src/b.ts")?.resolved).toBe(2);
+    expect(byPath.get("src/b.ts")?.kind).toBe("stable-path");
+    expect(byPath.get("src/c.ts")?.resolved).toBe(1);
+    expect(byPath.get("src/c.ts")?.kind).toBe("unproven");
+  });
+
   test("lesson ids are stable for the same facts", () => {
     const input = {
       repository: "octo/shop",

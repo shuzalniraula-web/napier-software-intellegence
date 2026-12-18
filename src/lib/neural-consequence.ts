@@ -226,9 +226,23 @@ export function buildConsequenceLessons(
   const groups = new Map<string, LedgerEntry[]>();
   for (const entry of entries) {
     const repository = entry.prediction.repository ?? "unknown repository";
-    const path = entry.prediction.path ?? null;
-    const key = `${repository}|${path ?? "*"}`;
-    groups.set(key, [...(groups.get(key) ?? []), entry]);
+    // A multi-file change is evidence for every path it touched, not just
+    // the first — grouping by the singular recorded path alone fragments
+    // each PR's outcome onto one arbitrary file, leaving every group at a
+    // single resolved outcome ("unproven") no matter how much history the
+    // repository actually has.
+    const paths =
+      entry.prediction.paths?.length
+        ? [...new Set(entry.prediction.paths)]
+        : [entry.prediction.path ?? null];
+    for (const path of paths) {
+      const key = `${repository}|${path ?? "*"}`;
+      const grouped =
+        path === entry.prediction.path
+          ? entry
+          : { ...entry, prediction: { ...entry.prediction, path: path ?? undefined } };
+      groups.set(key, [...(groups.get(key) ?? []), grouped]);
+    }
   }
 
   const lessons = [...groups.entries()].map(([key, group]) => {

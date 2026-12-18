@@ -85,7 +85,20 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/conseque
           // repos the caller cannot administer.
           const needsFeed =
             overview.lessons.length === 0 || overview.lessons.every((l) => l.resolved === 0);
+          // Heal + backfill run AFTER this response is sent (below): awaiting
+          // them here pushed exactly the first loads that need them (no
+          // outcomes yet) past the tab's abort timeout, so the memory tab
+          // reliably errored instead of answering. Both steps stay
+          // throttled/deduped internally, and a completed backfill persists
+          // lessons + clears the overview memo, so the next load reads them.
+          const scheduleBackground = (task: Promise<unknown>) => {
+            const keepAlive = (request as { waitUntil?: (task: Promise<unknown>) => void })
+              .waitUntil;
+            if (keepAlive) keepAlive(task);
+            else void task;
+          };
           let liveFeed: Record<string, string> | null = null;
+          const healAndBackfill = async () => {
           if (github && needsFeed) {
             try {
               const { data: repoRows } = await supabaseAdmin
@@ -126,17 +139,16 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/conseque
           // no prediction/outcome pairs yet — memory would stay empty until
           // the first post-install PR merges. Replay recent real PRs
           // through the deterministic gate + their real CI outcomes
-          // (throttled, deadline-bounded), then re-read the overview so
-          // this very response already carries the lessons.
+          // (throttled, deadline-bounded) in the background; the pour
+          // refreshes stored lessons and clears the overview memo.
           if (needsFeed) {
-            const backfilled = await maybeBackfillWorkspaceConsequence(params.workspaceId, {
+            await maybeBackfillWorkspaceConsequence(params.workspaceId, {
               oauthToken: github ? token : null,
-              deadlineMs: 12_000,
+              deadlineMs: 25_000,
             }).catch(() => null);
-            if (backfilled && backfilled.reviewsRecorded > 0) {
-              overview = await consequenceOverview(params.workspaceId).catch(() => overview);
-            }
           }
+          };
+          if (needsFeed) scheduleBackground(healAndBackfill().catch(() => undefined));
 
           // Scalable paging: when the tab asks for a page (search / kind /
           // limit / offset), serve exactly that page from storage instead

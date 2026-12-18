@@ -84,7 +84,7 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
         if (kindFilter !== "all") params.set("kind", kindFilter);
         const response = await fetch(
           `/api/team/workspaces/${encodeURIComponent(workspaceId)}/consequence?${params}`,
-          { signal: AbortSignal.timeout(15_000) },
+          { signal: AbortSignal.timeout(30_000) },
         );
         const raw = await readJsonSafe(response);
         if (!response.ok) throw new Error(apiErrorMessage(raw, response.status));
@@ -243,7 +243,7 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
       if (kindFilter !== "all") params.set("kind", kindFilter);
       const response = await fetch(
         `/api/team/workspaces/${encodeURIComponent(workspaceId)}/consequence?${params}`,
-        { signal: AbortSignal.timeout(15_000) },
+        { signal: AbortSignal.timeout(30_000) },
       );
       const raw = await readJsonSafe(response);
       if (!response.ok || raw === null) return;

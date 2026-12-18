@@ -1,4 +1,3 @@
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { calibrateRisk, type CalibratedRisk } from "@/lib/calibrated-risk";
 import {
   joinOutcomes,
@@ -8,10 +7,9 @@ import {
 } from "@/lib/consequence-ledger";
 import type { HealthSignal } from "@/lib/part-health";
 import { loadWorkspaceSignals } from "@/lib/workspace-signals.server";
+import { loadWorkspaceActivationEvents } from "@/lib/consequence-memory.server";
 
 const WINDOW_MS = 30 * 24 * 3_600_000;
-
-type ActivationRow = { event: string; props: Record<string, unknown>; created_at: string };
 
 function object(value: unknown) {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -19,48 +17,16 @@ function object(value: unknown) {
     : {};
 }
 
-function loadEvents(since: string) {
-  const client = supabaseAdmin as unknown as {
-    from(name: string): {
-      select(columns: string): {
-        gte(column: string, value: string): {
-          in(column: string, values: string[]): {
-            order(column: string, options: { ascending: boolean }): {
-              limit(count: number): Promise<{
-                data: ActivationRow[] | null;
-                error: { message: string } | null;
-              }>;
-            };
-          };
-        };
-      };
-    };
-  };
-  return client
-    .from("nykst_activation_events")
-    .select("event, props, created_at")
-    .gte("created_at", since)
-    .in("event", ["change_reviewed", "change_outcome"])
-    .order("created_at", { ascending: true })
-    .limit(5_000);
-}
-
 /** All Phase 2/3 learning inputs from one bounded read. */
 export async function loadWorkspaceLedger(workspaceId: string) {
   const since = new Date(Date.now() - WINDOW_MS).toISOString();
-  const [{ signals }, links, events] = await Promise.all([
+  // Workspace-scoped read (cap inside the workspace, chronological): the
+  // old global ascending read returned the OLDEST 5,000 events across all
+  // workspaces, so recent outcomes never reached calibration at all.
+  const [{ signals }, { rows: events, repositories }] = await Promise.all([
     loadWorkspaceSignals(workspaceId, since, 500),
-    supabaseAdmin
-      .from("team_workspace_repositories")
-      .select("repository_full_name")
-      .eq("workspace_id", workspaceId)
-      .limit(100),
-    loadEvents(since),
+    loadWorkspaceActivationEvents(workspaceId, since),
   ]);
-
-  const repositories = new Set(
-    (links.data ?? []).map((row) => String(row.repository_full_name ?? "")).filter(Boolean),
-  );
   const healthSignals: HealthSignal[] = signals.map((signal) => ({
     path: signal.path,
     repository: signal.repository_full_name,
@@ -69,7 +35,7 @@ export async function loadWorkspaceLedger(workspaceId: string) {
     source: signal.source,
   }));
 
-  const scoped = (events.data ?? []).filter((row) => {
+  const scoped = events.filter((row) => {
     const repository = object(row.props)["repository"];
     return typeof repository !== "string" || !repository || repositories.has(repository);
   });
