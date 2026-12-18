@@ -701,7 +701,96 @@ export async function fetchClosed(
   };
 }
 
-export async function fetchDepth(
+/**
+ * The sub-request for ONE issue: the same exact-preserving filters as
+ * buildDepthRequest, applied per issue. One issue per Rust invocation is
+ * what keeps each call inside the Free-plan 10ms CPU budget — measured
+ * live: a 785KB payload carrying 43 issues (even split to 1 issue with
+ * the union payload) exceeds it (Cloudflare error 1102), while the
+ * per-issue filtered payload (~28KB) returns 200 consistently.
+ */
+export function depthRequestForIssue(
+  request: Record<string, unknown>,
+  issue: Record<string, unknown>,
+): Record<string, unknown> {
+  const likely = [
+    ...new Set(
+      (Array.isArray(issue["likelyFiles"]) ? issue["likelyFiles"] : []).filter(
+        (f): f is string => typeof f === "string",
+      ),
+    ),
+  ];
+  const likelySet = new Set(likely);
+  const edges = (Array.isArray(request["dependencyEdges"]) ? request["dependencyEdges"] : []) as Array<
+    Record<string, unknown>
+  >;
+  const directImporters = new Set(
+    edges.filter((e) => typeof e["to"] === "string" && likelySet.has(e["to"])).map((e) => e["from"]),
+  );
+  const relevantPaths = new Set<string | unknown>([...likelySet, ...directImporters]);
+  const touchesLikely = (files: unknown) =>
+    Array.isArray(files) && files.some((f) => typeof f === "string" && likelySet.has(f));
+
+  const analyzedFiles = (
+    Array.isArray(request["analyzedFiles"]) ? request["analyzedFiles"] : []
+  ).filter(
+    (f) =>
+      f &&
+      typeof f === "object" &&
+      relevantPaths.has((f as Record<string, unknown>)["path"]),
+  );
+  const servicesCatalog = (
+    Array.isArray(request["servicesCatalog"]) ? request["servicesCatalog"] : []
+  ).filter((s) => {
+    const files = (s as Record<string, unknown>)?.["files"];
+    return Array.isArray(files) && files.some((f) => typeof f === "string" && likelySet.has(f));
+  });
+  const relevantEdges = edges.filter(
+    (e) =>
+      typeof e["to"] === "string" && (likelySet.has(e["to"]) || directImporters.has(e["to"])),
+  );
+  const historyCommits = (
+    Array.isArray(request["historyCommits"]) ? request["historyCommits"] : []
+  ).filter((c) => touchesLikely((c as Record<string, unknown>)?.["files"]));
+  const historyPrs = (
+    Array.isArray(request["historyPrs"]) ? request["historyPrs"] : []
+  ).filter((p) => touchesLikely((p as Record<string, unknown>)?.["files"]));
+  const snapshotIssues = (
+    Array.isArray(request["snapshotIssues"]) ? request["snapshotIssues"] : []
+  ).filter((r) => {
+    const rec = r as Record<string, unknown>;
+    if (String(rec["state"] ?? "").toLowerCase() !== "closed") return false;
+    const haystack = `${String(rec["title"] ?? "")} ${String(rec["body"] ?? "")}`.toLowerCase();
+    return likely.some((p) => haystack.includes(p.toLowerCase()));
+  });
+  const teamRepositories = (
+    Array.isArray(request["teamRepositories"]) ? request["teamRepositories"] : []
+  ).map((t) => {
+    const repo = t as Record<string, unknown>;
+    const repoEdges = Array.isArray(repo["edges"]) ? repo["edges"] : [];
+    return {
+      ...repo,
+      edges: repoEdges.filter((e) => {
+        const to = String((e as Record<string, unknown>)?.["to"] ?? "");
+        return likely.some((p) => to.endsWith(p) || p.endsWith(to));
+      }),
+    };
+  });
+
+  return {
+    ...request,
+    analyzedFiles,
+    servicesCatalog,
+    dependencyEdges: relevantEdges,
+    historyCommits,
+    historyPrs,
+    snapshotIssues,
+    teamRepositories,
+    openIssues: [issue],
+  };
+}
+
+async function postDepthOnce(
   request: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<DepthResponseWire> {
@@ -729,6 +818,60 @@ export async function fetchDepth(
   return {
     ...payload,
     backend: response.headers.get("x-depth-backend") ?? payload.backend ?? "rust",
+  };
+}
+
+/**
+ * Depth for every open issue, one Rust invocation per issue (see
+ * depthRequestForIssue for why). Issues are fetched 4 at a time; a
+ * single issue failing no longer blanks depth for all of them — it is
+ * simply absent from the result. Only when every issue fails does this
+ * throw (preserving the panel's unreachable banner).
+ */
+export async function fetchDepth(
+  request: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<DepthResponseWire> {
+  const issues = (Array.isArray(request["openIssues"]) ? request["openIssues"] : []) as Array<
+    Record<string, unknown>
+  >;
+  if (!issues.length) return postDepthOnce(request, signal);
+
+  const depths: DepthResponseWire["depths"] = [];
+  const limitations: string[] = [];
+  let firstError: Error | null = null;
+  let successes = 0;
+  const CONCURRENCY = 4;
+  for (let start = 0; start < issues.length; start += CONCURRENCY) {
+    const batch = issues.slice(start, start + CONCURRENCY);
+    const results = await Promise.all(
+      batch.map(async (issue) => {
+        try {
+          return { payload: await postDepthOnce(depthRequestForIssue(request, issue), signal) };
+        } catch (error) {
+          return { error: error instanceof Error ? error : new Error(String(error)) };
+        }
+      }),
+    );
+    for (const result of results) {
+      if ("error" in result) {
+        firstError ??= result.error;
+        continue;
+      }
+      successes += 1;
+      depths.push(...(result.payload.depths ?? []));
+      for (const note of result.payload.limitations ?? []) {
+        if (!limitations.includes(note)) limitations.push(note);
+      }
+    }
+  }
+  if (!successes) throw firstError ?? new Error("Depth engine returned no depths");
+  return {
+    repository: String(request["repository"] ?? ""),
+    generatedAt: new Date().toISOString(),
+    depths,
+    limitations,
+    backend: "rust",
   };
 }
 

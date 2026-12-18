@@ -3,6 +3,8 @@ import {
   buildClassifyRequest,
   buildDepthRequest,
   classifySeedPaths,
+  depthRequestForIssue,
+  fetchDepth,
   ISSUE_TABS,
   layerForRole,
 } from "../src/lib/issue-intelligence";
@@ -317,6 +319,91 @@ describe("buildDepthRequest JSON safety", () => {
     expect(request.historyCommits.map((c) => c.sha)).toEqual(["1"]);
     expect(request.historyPrs.map((p) => p.number)).toEqual([1]);
     expect(request.snapshotIssues.map((i) => i.title)).toEqual(["Crash in a"]);
+  });
+});
+
+describe("per-issue depth requests", () => {
+  const request = {
+    repository: "example/repo",
+    analyzedFiles: [
+      { path: "src/lib/a.ts" },
+      { path: "src/lib/b.ts" },
+      { path: "src/lib/c.ts" },
+      { path: "src/lib/unrelated.ts" },
+    ],
+    servicesCatalog: [],
+    dependencyEdges: [
+      { from: "src/lib/b.ts", to: "src/lib/a.ts", kind: "internal" },
+      { from: "src/lib/c.ts", to: "src/lib/b.ts", kind: "internal" },
+      { from: "src/lib/unrelated.ts", to: "src/lib/c.ts", kind: "internal" },
+    ],
+    historyCommits: [
+      { sha: "1", files: ["src/lib/a.ts"] },
+      { sha: "2", files: ["src/lib/unrelated.ts"] },
+    ],
+    historyPrs: [{ number: 1, files: ["src/lib/a.ts"] }],
+    snapshotIssues: [
+      { title: "Crash", body: "src/lib/a.ts exploded", state: "closed" },
+      { title: "Other", body: "nothing", state: "closed" },
+    ],
+    teamRepositories: [],
+    openIssues: [
+      { id: "1", likelyFiles: ["src/lib/a.ts"] },
+      { id: "2", likelyFiles: ["src/lib/b.ts"] },
+    ],
+  } as unknown as Record<string, unknown>;
+
+  test("depthRequestForIssue keeps only that issue's subgraph", () => {
+    const sub = depthRequestForIssue(request, { id: "1", likelyFiles: ["src/lib/a.ts"] }) as {
+      analyzedFiles: Array<{ path: string }>;
+      dependencyEdges: Array<{ from: string }>;
+      historyCommits: Array<{ sha: string }>;
+      snapshotIssues: Array<{ title: string }>;
+      openIssues: Array<{ id: string }>;
+    };
+    expect(sub.openIssues.map((i) => i.id)).toEqual(["1"]);
+    expect(sub.analyzedFiles.map((f) => f.path)).toEqual(["src/lib/a.ts", "src/lib/b.ts"]);
+    expect(sub.dependencyEdges.map((e) => e.from)).toEqual(["src/lib/b.ts", "src/lib/c.ts"]);
+    expect(sub.historyCommits.map((c) => c.sha)).toEqual(["1"]);
+    expect(sub.snapshotIssues.map((i) => i.title)).toEqual(["Crash"]);
+  });
+
+  test("fetchDepth splits per issue and isolates a failing issue", async () => {
+    const original = globalThis.fetch;
+    const bodies: Array<Record<string, unknown>> = [];
+    globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      bodies.push(body);
+      const id = String((body["openIssues"] as Array<{ id: string }>)[0]?.id ?? "");
+      if (id === "2")
+        return new Response(JSON.stringify({ error: "down" }), { status: 503 });
+      return new Response(
+        JSON.stringify({
+          repository: "example/repo",
+          generatedAt: "2026-12-18T00:00:00Z",
+          depths: [{ issueId: id, depth: {} }],
+          limitations: [`note-${id}`],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as typeof fetch;
+    try {
+      const multi = {
+        ...request,
+        openIssues: [
+          { id: "1", likelyFiles: ["src/lib/a.ts"] },
+          { id: "2", likelyFiles: ["src/lib/b.ts"] },
+          { id: "3", likelyFiles: ["src/lib/a.ts"] },
+        ],
+      };
+      const result = await fetchDepth(multi);
+      expect(bodies).toHaveLength(3);
+      expect(bodies.every((b) => (b["openIssues"] as unknown[]).length === 1)).toBe(true);
+      expect(result.depths.map((d) => d.issueId)).toEqual(["1", "3"]);
+      expect(result.limitations).toEqual(["note-1", "note-3"]);
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 });
 
