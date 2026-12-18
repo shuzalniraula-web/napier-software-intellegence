@@ -35,14 +35,44 @@ type AgentRun = {
   error?: string;
 };
 
-const AGENT_CONFIG: Record<AgentId, { label: string; icon: string; gradient: string; description: string; color: string }> = {
+type AgentConfig = {
+  label: string;
+  icon: string;
+  gradient: string;
+  description: string;
+  color: string;
+};
+
+/**
+ * Card presentation for BOTH agent families this view mixes:
+ *  - native CLI agents (claude/codex/…): open an interactive NativeAgentRoom
+ *  - CoWork pillar specialists (system-archaeologist/…): the DEFAULT_COWORK_AGENTS
+ *    a team run actually executes
+ * The redesign keyed this map by native ids only while iterating the
+ * specialist roster, so every lookup was undefined and the tab crashed
+ * on mount. Keyed by string now, with a fallback for any future roster.
+ */
+const AGENT_CONFIG: Record<string, AgentConfig> = {
   claude: { label: "Claude", icon: "🧠", gradient: "from-pink-500 to-rose-500", description: "Deep reasoning & analysis", color: "bg-pink-500/10 border-pink-500/20" },
   codex: { label: "Codex", icon: "⚡", gradient: "from-cyan-500 to-blue-500", description: "Code generation & tasks", color: "bg-cyan-500/10 border-cyan-500/20" },
   cursor: { label: "Cursor", icon: "🎯", gradient: "from-violet-500 to-fuchsia-500", description: "Precise edits & navigation", color: "bg-violet-500/10 border-violet-500/20" },
   gemini: { label: "Gemini", icon: "✨", gradient: "from-teal-500 to-emerald-500", description: "Massive context & multimodal", color: "bg-teal-500/10 border-teal-500/20" },
   qwen: { label: "Qwen", icon: "🔮", gradient: "from-orange-500 to-amber-500", description: "Fast & efficient reasoning", color: "bg-orange-500/10 border-orange-500/20" },
   opencode: { label: "OpenCode", icon: "🛠️", gradient: "from-indigo-500 to-purple-500", description: "Open source agent power", color: "bg-indigo-500/10 border-indigo-500/20" },
+  "system-archaeologist": { label: "System Archaeologist", icon: "🔍", gradient: "from-amber-500 to-orange-600", description: "Design intent & history", color: "bg-amber-500/10 border-amber-500/20" },
+  "defect-hunter": { label: "Defect Hunter", icon: "🎯", gradient: "from-rose-500 to-red-600", description: "Logic defects & risky paths", color: "bg-rose-500/10 border-rose-500/20" },
+  "solution-architect": { label: "Solution Architect", icon: "🏗️", gradient: "from-emerald-500 to-teal-600", description: "Smallest safe solution", color: "bg-emerald-500/10 border-emerald-500/20" },
 };
+
+const FALLBACK_AGENT_CONFIG: AgentConfig = {
+  label: "Agent",
+  icon: "🤖",
+  gradient: "from-primary to-accent",
+  description: "Co Work agent",
+  color: "bg-primary/10 border-primary/20",
+};
+
+const NATIVE_AGENT_IDS: AgentId[] = ["claude", "codex", "cursor", "gemini", "qwen", "opencode"];
 
 function shortRepo(name: string) {
   return name.includes("/") ? (name.split("/").slice(1).join("/") ?? name) : name;
@@ -74,6 +104,10 @@ export function WorkspaceCowork({
   const [error, setError] = useState("");
   const [sourceCount, setSourceCount] = useState(0);
   const [activeAgent, setActiveAgent] = useState<AgentId | null>(null);
+  const [selectedAgents, setSelectedAgents] = useState<string[]>(
+    DEFAULT_COWORK_AGENTS.map((p) => p.id),
+  );
+  const [runAgents, setRunAgents] = useState(DEFAULT_COWORK_AGENTS);
   const [showResults, setShowResults] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -92,8 +126,10 @@ export function WorkspaceCowork({
     return () => { live = false; };
   }, []);
 
-  const handleAgentSelect = (agentId: AgentId) => {
-    setActiveAgent(agentId);
+  const toggleAgent = (id: string) => {
+    setSelectedAgents((current) =>
+      current.includes(id) ? current.filter((s) => s !== id) : [...current, id],
+    );
   };
 
   const resetForNewRun = () => {
@@ -106,6 +142,13 @@ export function WorkspaceCowork({
 
   async function run() {
     if (!repo || !task.trim() || running) return;
+    const runAgentsList = DEFAULT_COWORK_AGENTS.filter((p) => selectedAgents.includes(p.id));
+    if (!runAgentsList.length) {
+      setError("Choose at least one agent to run.");
+      setShowResults(true);
+      return;
+    }
+    setRunAgents(runAgentsList);
     
     resetForNewRun();
     setRunning(true);
@@ -126,7 +169,7 @@ export function WorkspaceCowork({
               workspaceId,
               repositoryNames: [repo],
               question: task,
-              agents: DEFAULT_COWORK_AGENTS,
+              agents: runAgentsList,
             }),
           },
         );
@@ -139,7 +182,7 @@ export function WorkspaceCowork({
         if (!response.ok) throw new Error(data.error ?? "Could not load evidence.");
         
         const pillarContexts = data.pillarContexts ?? {};
-        const reports = DEFAULT_COWORK_AGENTS.map((profile) => {
+        const reports = runAgentsList.map((profile) => {
           const answer = [
             `${profile.name} reviewed ${repo}. No AI provider is connected, so this report contains only what the connected evidence proves.`,
             `Task: ${profile.task}`,
@@ -200,7 +243,7 @@ export function WorkspaceCowork({
           workspaceId,
           repositoryNames: [repo],
           question: task,
-          agents: DEFAULT_COWORK_AGENTS,
+          agents: runAgentsList,
           mode: "economy",
           perspectiveId: perspective.id,
         },
@@ -298,13 +341,13 @@ export function WorkspaceCowork({
                 Choose your collaborators
               </h2>
               <span className="text-xs text-muted-foreground/50">
-                {DEFAULT_COWORK_AGENTS.length} agents ready
+                {selectedAgents.length} of {DEFAULT_COWORK_AGENTS.length} agents ready
               </span>
             </div>
             
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3" role="group" aria-label="AI Agents">
               {DEFAULT_COWORK_AGENTS.map((profile, index) => {
-                const config = AGENT_CONFIG[profile.id];
+                const config = AGENT_CONFIG[profile.id] ?? FALLBACK_AGENT_CONFIG;
                 const run = agentRuns[profile.id];
                 const isRunning = run?.status === "running";
                 const isComplete = run?.status === "complete";
@@ -314,7 +357,9 @@ export function WorkspaceCowork({
                   <motion.button
                     key={profile.id}
                     type="button"
-                    onClick={() => handleAgentSelect(profile.id)}
+                    onClick={() => toggleAgent(profile.id)}
+                    aria-pressed={selectedAgents.includes(profile.id)}
+                    title={selectedAgents.includes(profile.id) ? "Click to exclude this agent from the run" : "Click to include this agent in the run"}
                     disabled={!repo}
                     className={`relative group overflow-hidden rounded-2xl border p-4 transition-all duration-300 
                       ${config.color} 
@@ -323,6 +368,7 @@ export function WorkspaceCowork({
                       ${isRunning ? "ring-2 ring-primary/50 animate-pulse" : ""}
                       ${isComplete ? "border-green-500/30 bg-green-500/5" : ""}
                       ${isError ? "border-rose-500/30 bg-rose-500/5" : ""}
+                      ${selectedAgents.includes(profile.id) ? "ring-2 ring-primary/40" : "opacity-60"}
                     `}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -379,6 +425,22 @@ export function WorkspaceCowork({
                 );
               })}
             </div>
+          </div>
+
+          {/* Native agent rooms: interactive CLIs on the sandbox host, per repo */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground/70">Open a native agent room:</span>
+            {NATIVE_AGENT_IDS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveAgent(id)}
+                disabled={!repo}
+                className="flex items-center gap-1.5 rounded-full border border-border/30 bg-background/50 px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 disabled:opacity-50"
+              >
+                {AGENT_CONFIG[id]?.icon} {AGENT_CONFIG[id]?.label}
+              </button>
+            ))}
           </div>
 
           {/* Divider */}
@@ -556,7 +618,7 @@ export function WorkspaceCowork({
                 <div>
                   <h2 className="text-2xl font-bold tracking-tight">Answers</h2>
                   <p className="text-sm text-muted-foreground/70">
-                    {sourceCount} source file{sourceCount === 1 ? "" : "s"} analyzed · {DEFAULT_COWORK_AGENTS.length} agents collaborated
+                    {sourceCount} source file{sourceCount === 1 ? "" : "s"} analyzed · {runAgents.length} agents collaborated
                   </p>
                 </div>
               </div>
@@ -575,9 +637,9 @@ export function WorkspaceCowork({
 
             {/* Agent Results Grid */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {DEFAULT_COWORK_AGENTS.map((profile, index) => {
+              {runAgents.map((profile, index) => {
                 const result = agentRuns[profile.id];
-                const config = AGENT_CONFIG[profile.id];
+                const config = AGENT_CONFIG[profile.id] ?? FALLBACK_AGENT_CONFIG;
                 const status = result?.status ?? "queued";
                 
                 return (
