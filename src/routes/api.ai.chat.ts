@@ -44,16 +44,22 @@ async function chatWithFreeModels(
       status: 502,
     };
   }
-  const payload = (await response.json().catch(() => null)) as {
-    answer?: unknown;
-    error?: unknown;
-  } | null;
+  const text = await response.text();
+  let payload: { answer?: unknown; error?: unknown } | null = null;
+  try {
+    payload = JSON.parse(text) as { answer?: unknown; error?: unknown };
+  } catch {
+    payload = null;
+  }
   if (!response.ok) {
+    const snippet = text.trim().replace(/\s+/g, " ").slice(0, 300);
     return {
       error:
         typeof payload?.error === "string"
           ? payload.error
-          : "OpenCode free models are busy or rate-limited right now — try again shortly, or connect a provider in API Settings.",
+          : snippet
+            ? `OpenCode free models upstream returned HTTP ${response.status}: ${snippet}`
+            : "OpenCode free models are busy or rate-limited right now — try again shortly, or connect a provider in API Settings.",
       status: response.status === 429 ? 429 : 502,
     };
   }

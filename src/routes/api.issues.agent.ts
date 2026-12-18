@@ -50,6 +50,28 @@ function notConfigured() {
   );
 }
 
+/**
+ * Upstream body as JSON when it is JSON; otherwise an honest error that
+ * carries the actual response snippet (Cloudflare edge errors like 530
+ * "error code: 530" arrive as text/plain — naming the status alone left
+ * users with no way to tell a dead tunnel from an agent failure).
+ */
+async function readUpstream(response: Response): Promise<unknown> {
+  const contentType = response.headers.get("content-type") ?? "(none)";
+  const text = await response.text();
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    const snippet = text.trim().replace(/\s+/g, " ").slice(0, 300);
+    return {
+      error: `Sandbox returned HTTP ${response.status} without a JSON body.${snippet ? ` Upstream said: ${snippet}` : ""}`,
+      upstreamStatus: response.status,
+      contentType,
+      bodyTail: text.slice(-2000),
+    };
+  }
+}
+
 const AGENTS = new Set(["claude", "codex", "cursor", "gemini", "qwen", "opencode"]);
 
 export const Route = createFileRoute("/api/issues/agent")({
@@ -189,9 +211,7 @@ export const Route = createFileRoute("/api/issues/agent")({
             body: JSON.stringify(forwarded),
             signal: AbortSignal.timeout(30_000),
           });
-          const payload: unknown = await upstream.json().catch(() => ({
-            error: `Sandbox returned HTTP ${upstream.status} without a JSON body.`,
-          }));
+          const payload: unknown = await readUpstream(upstream);
           return json(payload, { status: upstream.status });
         } catch (error) {
           return githubError(error);
@@ -212,9 +232,7 @@ export const Route = createFileRoute("/api/issues/agent")({
             headers: { "x-napier-sandbox-key": sandbox.key },
             signal: AbortSignal.timeout(30_000),
           });
-          const payload: unknown = await upstream.json().catch(() => ({
-            error: `Sandbox returned HTTP ${upstream.status} without a JSON body.`,
-          }));
+          const payload: unknown = await readUpstream(upstream);
           return json(payload, { status: upstream.status });
         } catch (error) {
           return githubError(error);

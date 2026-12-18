@@ -21,6 +21,28 @@ import { callerKey, rateLimited } from "@/lib/public-api-limit";
 
 const MAX_PATCH_BYTES = 256 * 1024;
 
+/**
+ * Upstream body as JSON when it is JSON; otherwise an honest error
+ * carrying the actual response snippet (a dead tunnel/origin surfaces
+ * as a Cloudflare text/plain 530 — the snippet is what tells the user
+ * the sandbox host is unreachable rather than the gate failing).
+ */
+async function readUpstream(response: Response): Promise<unknown> {
+  const contentType = response.headers.get("content-type") ?? "(none)";
+  const text = await response.text();
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    const snippet = text.trim().replace(/\s+/g, " ").slice(0, 300);
+    return {
+      error: `Sandbox returned HTTP ${response.status} without a JSON body.${snippet ? ` Upstream said: ${snippet}` : ""}`,
+      upstreamStatus: response.status,
+      contentType,
+      bodyTail: text.slice(-2000),
+    };
+  }
+}
+
 export const Route = createFileRoute("/api/issues/gates")({
   server: {
     handlers: {
@@ -87,9 +109,7 @@ export const Route = createFileRoute("/api/issues/gates")({
             body: JSON.stringify(forwarded),
             signal: AbortSignal.timeout(660_000),
           });
-          const payload: unknown = await upstream.json().catch(() => ({
-            error: `Sandbox returned HTTP ${upstream.status} without a JSON body.`,
-          }));
+          const payload: unknown = await readUpstream(upstream);
           return json(payload, { status: upstream.status });
         } catch (error) {
           if (error instanceof Error && /timeout/i.test(error.message)) {

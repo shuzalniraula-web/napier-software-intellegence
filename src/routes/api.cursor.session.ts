@@ -44,9 +44,10 @@ async function readUpstream(response: Response): Promise<{ payload: unknown; sta
   try {
     return { payload: JSON.parse(text) as unknown, status: response.status };
   } catch {
+    const snippet = text.trim().replace(/\s+/g, " ").slice(0, 300);
     return {
       payload: {
-        error: "Cursor bridge returned a non-JSON response",
+        error: `Cursor bridge returned a non-JSON response (HTTP ${response.status})${snippet ? `: ${snippet}` : ""}`,
         upstreamStatus: response.status,
         bodyTail: text.slice(-2000),
       },

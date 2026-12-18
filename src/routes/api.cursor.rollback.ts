@@ -15,6 +15,22 @@ function sandboxConfig() {
   return url && key ? { url, key } : null;
 }
 
+async function readUpstream(response: Response): Promise<unknown> {
+  const contentType = response.headers.get("content-type") ?? "(none)";
+  const text = await response.text();
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    const snippet = text.trim().replace(/\s+/g, " ").slice(0, 300);
+    return {
+      error: `Cursor bridge returned HTTP ${response.status} without a JSON body.${snippet ? ` Upstream said: ${snippet}` : ""}`,
+      upstreamStatus: response.status,
+      contentType,
+      bodyTail: text.slice(-2000),
+    };
+  }
+}
+
 export const Route = createFileRoute("/api/cursor/rollback")({
   server: {
     handlers: {
@@ -63,9 +79,7 @@ export const Route = createFileRoute("/api/cursor/rollback")({
               signal: AbortSignal.timeout(60_000),
             },
           );
-          const payload: unknown = await upstream.json().catch(() => ({
-            error: `Cursor bridge returned HTTP ${upstream.status} without a JSON body.`,
-          }));
+          const payload: unknown = await readUpstream(upstream);
           return json(payload, { status: upstream.status });
         } catch (error) {
           if (error instanceof Response) return error;
