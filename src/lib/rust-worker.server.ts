@@ -12,16 +12,26 @@
  */
 
 import { ISSUES_WORKER_URL } from "@/lib/issue-intelligence";
+import { getCloudflareEnv } from "@/lib/cloudflare-env.server";
 
 export type RustWorkerBinding = {
   fetch: (input: string | Request, init?: RequestInit) => Promise<Response>;
 };
 
-/** The bound `napier-issues` worker from a route handler's context, if any. */
+/**
+ * The bound `napier-issues` worker, if any. Resolution order: explicit
+ * handler `context.env` first, then the bindings object stashed by the
+ * server entrypoint — in production the TanStack handler context does
+ * NOT carry bindings (verified: deployed binding absent there, present
+ * in the entrypoint `env`), so the stash is the path that actually runs.
+ */
 export function rustWorkerBinding(context: unknown): RustWorkerBinding | null {
-  const env = (context as { env?: Record<string, unknown> } | undefined)?.env;
-  const binding = env?.["NAPIER_RUST"] as RustWorkerBinding | undefined;
-  return binding && typeof binding.fetch === "function" ? binding : null;
+  const fromContext = (context as { env?: Record<string, unknown> } | undefined)?.env?.[
+    "NAPIER_RUST"
+  ] as RustWorkerBinding | undefined;
+  if (fromContext && typeof fromContext.fetch === "function") return fromContext;
+  const fromStash = getCloudflareEnv()?.["NAPIER_RUST"] as RustWorkerBinding | undefined;
+  return fromStash && typeof fromStash.fetch === "function" ? fromStash : null;
 }
 
 /**
