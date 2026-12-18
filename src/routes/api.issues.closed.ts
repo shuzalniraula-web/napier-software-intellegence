@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { githubError, json, requireGithubToken } from "@/lib/integrations/github";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
-import { ISSUES_WORKER_URL } from "@/lib/issue-intelligence";
+import { fetchRustWorker } from "@/lib/rust-worker.server";
 
 /**
  * Closed-issue dossier proxy — Cloudflare-native, no Fly.
@@ -31,7 +31,7 @@ async function readUpstream(response: Response): Promise<unknown> {
 export const Route = createFileRoute("/api/issues/closed")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: async ({ request, context }) => {
         if (rateLimited(callerKey(request)))
           return json({ error: "Too many requests. Try again shortly." }, { status: 429 });
         try {
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/api/issues/closed")({
           }
           const headers: Record<string, string> = { "content-type": "application/json" };
 
-          const upstream = await fetch(`${ISSUES_WORKER_URL}/closed`, {
+          const upstream = await fetchRustWorker(context, "/closed", {
             method: "POST",
             headers,
             body,

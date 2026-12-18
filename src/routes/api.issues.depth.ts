@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { githubError, json, requireGithubToken } from "@/lib/integrations/github";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
-import { ISSUES_WORKER_URL } from "@/lib/issue-intelligence";
+import { fetchRustWorker } from "@/lib/rust-worker.server";
 
 /**
  * Issue depth proxy — Cloudflare-native, no Fly.
@@ -30,7 +30,7 @@ async function readUpstream(response: Response): Promise<unknown> {
 export const Route = createFileRoute("/api/issues/depth")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: async ({ request, context }) => {
         if (rateLimited(callerKey(request)))
           return json({ error: "Too many requests. Try again shortly." }, { status: 429 });
         try {
@@ -45,7 +45,10 @@ export const Route = createFileRoute("/api/issues/depth")({
           // The Cloudflare Rust worker computes the deterministic depth
           // via WASM. The response is labelled so the UI can show which
           // path actually ran.
-          const upstream = await fetch(`${ISSUES_WORKER_URL}/depth`, {
+          // Via the NAPIER_RUST service binding when deployed — a
+          // Worker-to-`*.workers.dev` fetch fails with Cloudflare error
+          // 1042 (non-JSON 404), which is exactly the banner this replaces.
+          const upstream = await fetchRustWorker(context, "/depth", {
             method: "POST",
             headers,
             body,

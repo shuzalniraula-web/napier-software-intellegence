@@ -1,7 +1,11 @@
 // Cloudflare Workers deployment. `npm run build` writes the worker to .output/server
 // and a redirect in .wrangler/deploy, so `npx wrangler deploy` picks this up.
 // Rust verdicts (collisions/depth/closed/classify) run on the napier-issues
-// WASM worker above — fully Cloudflare-native, no Fly dependency. The
+// WASM worker above — fully Cloudflare-native, no Fly dependency. Server-side
+// calls go through the NAPIER_RUST service binding below: fetching a
+// *.workers.dev URL from inside a Worker fails with Cloudflare error 1042
+// (non-JSON 404), while the binding invokes the worker directly. The
+// NAPIER_RUST_URL var remains only as a local-dev/non-Worker fallback. The
 // sandbox agent runner (napier-worker/server) is optional: only features
 // that execute coding agents in git worktrees need it, via
 // NAPIER_SANDBOX_URL/NAPIER_SANDBOX_KEY secrets pointing at any host
@@ -12,6 +16,7 @@
   "compatibility_date": "2026-09-28",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  "services": [{ "binding": "NAPIER_RUST", "service": "napier-issues" }],
   // Public configuration only. Secrets (SUPABASE_SERVICE_ROLE_KEY, GITHUB_CLIENT_SECRET,
   // NYKST_BYOK_SECRET, ...) live in the dashboard under Settings → Variables and secrets.
   "vars": {

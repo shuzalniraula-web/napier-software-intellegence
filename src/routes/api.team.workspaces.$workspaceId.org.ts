@@ -19,6 +19,7 @@ import { loadWorkspaceSignals } from "@/lib/workspace-signals.server";
 import { deriveContractRisks, deriveMemoryHits, deriveRecurrences } from "@/lib/deep-activity";
 import { buildPreflight, deriveHandoffs, deriveRadar, findCollisions } from "@/lib/cross-changes";
 import { consequenceOverview } from "@/lib/consequence-memory.server";
+import { fetchRustWorker, rustWorkerBinding } from "@/lib/rust-worker.server";
 import { resolveWorkspaceReadToken } from "@/lib/github-app-installations.server";
 import { mapConcurrent } from "@/lib/map-concurrent";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
@@ -333,7 +334,7 @@ async function computeThreads(
 export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
   server: {
     handlers: {
-      GET: async ({ request, params }) => {
+      GET: async ({ request, params, context }) => {
         try {
           const { identity, token, github } = await getTeamIdentity(request);
           await requireWorkspaceMember(params.workspaceId, identity);
@@ -500,11 +501,20 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
           let preflight = buildPreflight(prInputs, boundary, lessons, collisions);
           let verdictEngine: "rust" | "ts-fallback" = "ts-fallback";
           const rustUrl = (process.env["NAPIER_RUST_URL"] ?? "").replace(/\/$/, "");
-          const verdictEndpoints: Array<{ url: string }> = rustUrl ? [{ url: rustUrl }] : [];
+          // Prefer the service binding: fetching the rust worker's
+          // *.workers.dev URL from inside this Worker fails with
+          // Cloudflare error 1042, which silently demoted this radar to
+          // the TS fallback on every request.
+          const binding = rustWorkerBinding(context);
+          const verdictEndpoints: Array<{ url: string }> = binding
+            ? [{ url: "" }]
+            : rustUrl
+              ? [{ url: rustUrl }]
+              : [];
           for (const endpoint of verdictEndpoints) {
             if (verdictEngine === "rust") break;
             try {
-              const res = await fetch(`${endpoint.url}/collisions`, {
+              const init: RequestInit = {
                 method: "POST",
                 headers: {
                   "content-type": "application/json",
@@ -523,7 +533,10 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/org")({
                   })),
                 }),
                 signal: AbortSignal.timeout(4_000),
-              });
+              };
+              const res = binding
+                ? await fetchRustWorker(context, "/collisions", init)
+                : await fetch(`${endpoint.url}/collisions`, init);
               if (res.ok) {
                 const data = (await res.json().catch(() => null)) as {
                   collisions?: Array<{
