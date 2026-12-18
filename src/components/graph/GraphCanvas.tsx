@@ -65,59 +65,6 @@ function techLine(node: GraphNode) {
   return `${repoOf(node)} ┬╖ ${node.language ?? "TypeScript"} ┬╖ ${node.blast.services} svc ┬╖ ${node.dependencies.length}Γåæ ${node.dependents.length}Γåô`;
 }
 
-function InfoBadge({
-  x,
-  y,
-  color,
-  label,
-  onClick,
-}: {
-  x: number;
-  y: number;
-  color: string;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <g transform={`translate(${x}, ${y})`} onClick={onClick} className="cursor-pointer group">
-      {/* A node is a card, not a pill: one hairline, a flat fill, and a colour
-          bar on the left edge that carries its kind. Hierarchy comes from the
-          bar and the type, not from a glowing outline. */}
-      <rect
-        x={-78}
-        y={-14}
-        width={156}
-        height={28}
-        rx={5}
-        fill="var(--card)"
-        fillOpacity={0.94}
-        stroke="var(--border)"
-        strokeWidth={1}
-        className="transition-colors group-hover:[stroke:var(--input)]"
-      />
-      <rect x={-78} y={-14} width={2.5} height={28} fill={color} fillOpacity={0.85} />
-      <circle cx={-62} cy={0} r={3} fill={color} fillOpacity={0.5} />
-      <text x={-52} y={3} textAnchor="start" className="fill-foreground text-[10px] font-mono">
-        {label}
-      </text>
-      <g
-        className="pointer-events-none opacity-0 transition-opacity group-hover:opacity-100"
-        transform="translate(66, 0)"
-      >
-        <rect x={-9} y={-9} width={18} height={18} rx={4} fill="var(--surface-2)" />
-        <text
-          x={0}
-          y={3}
-          textAnchor="middle"
-          className="fill-muted-foreground text-[9px] font-mono"
-        >
-          i
-        </text>
-      </g>
-    </g>
-  );
-}
-
 export function GraphCanvas({
   center,
   nodes,
@@ -265,13 +212,34 @@ export function GraphCanvas({
             {truncate(techLine(center), 68)}
           </text>
 
-          <InfoBadge
-            x={cx}
-            y={cy + 48}
-            color={kindColor[center.kind]}
-            label="Inspect Details"
+          {/* Inspect control identical to the outer cards' `i` badge:
+              same circle, same glyph, same colour — sitting on the
+              center circle's edge (5 o'clock) instead of a wide pill
+              crossing it. */}
+          <g
+            transform={`translate(${cx + 71}, ${cy + 71})`}
+            className="group/inspector cursor-pointer"
             onClick={() => onInspect(center)}
-          />
+          >
+            <title>Inspect details</title>
+            <circle
+              cx={0}
+              cy={0}
+              r={9}
+              fill="var(--card)"
+              stroke={kindColor[center.kind]}
+              strokeWidth={1}
+              className="transition-transform group-hover/inspector:scale-110"
+            />
+            <text
+              x={0}
+              y={3.5}
+              textAnchor="middle"
+              className="fill-primary text-[10px] font-serif font-bold italic"
+            >
+              i
+            </text>
+          </g>
         </g>
 
         {/* Surrounding circular nodes */}
