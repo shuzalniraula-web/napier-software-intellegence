@@ -368,6 +368,34 @@ export function buildDepthRequest(input: {
     const rec = s as { name?: unknown; id?: unknown };
     return clean(typeof rec.name === "string" ? rec.name : String(rec.id ?? ""));
   };
+  // Prefilter to the exact subgraph the Rust engine reads for these
+  // issues. The unfiltered request (every file, edge, commit, PR and
+  // closed-issue body in the snapshot) made the WASM worker exceed the
+  // Free-plan 10ms CPU limit on real repositories: serde parsing alone
+  // ate the budget before any depth math ran. Each filter below mirrors
+  // a filter inside compute_depths, so results are identical:
+  //  - commits/PRs: only those touching a likely file are ever read
+  //  - closed snapshot issues: only closed records mentioning a likely
+  //    path can become incident recurrences (their bodies are the
+  //    largest single payload chunk)
+  //  - edges: direct importers are edges INTO likely files; the
+  //    transitive hop reads edges INTO those direct importers
+  //  - analyzed files: role lookups happen only for likely files and
+  //    their direct importers
+  //  - team edges: only edges suffix-matching a likely path can hit
+  const likelyFiles = [...new Set(input.openIssues.flatMap((i) => cleanList(i.likelyFiles)))];
+  const likelySet = new Set(likelyFiles);
+  const allEdges = depthEdges(
+    input.snapshot.dependency_graph?.edges as Array<DepthEdgeLike> | undefined,
+  );
+  const directImporters = new Set(
+    allEdges.filter((e) => e.to && likelySet.has(e.to)).map((e) => e.from),
+  );
+  const relevantEdges = allEdges.filter(
+    (e) => e.to && (likelySet.has(e.to) || directImporters.has(e.to)),
+  );
+  const relevantPaths = new Set([...likelySet, ...directImporters]);
+  const touchesLikely = (files: string[]) => files.some((f) => likelySet.has(f));
   return {
     // Every string crossing into a Rust schema is sanitized: serde_json
     // rejects lone UTF-16 surrogates that JSON.stringify would emit for
@@ -378,47 +406,64 @@ export function buildDepthRequest(input: {
     nodeBlastLevel: clean(input.node.blast.level),
     nodeBlastTeams: input.node.blast.teams,
     nodeBlastServices: input.node.blast.services,
-    analyzedFiles: analysis.files.map((f) => ({
-      path: clean(f.path),
-      role: clean(f.role),
-      imports: f.imports.map((r) => ({
-        target: r.target ? clean(r.target) : null,
-        kind: clean(r.kind),
-        names: cleanList(r.names),
+    analyzedFiles: analysis.files
+      .filter((f) => relevantPaths.has(clean(f.path)))
+      .map((f) => ({
+        path: clean(f.path),
+        role: clean(f.role),
+        imports: f.imports.map((r) => ({
+          target: r.target ? clean(r.target) : null,
+          kind: clean(r.kind),
+          names: cleanList(r.names),
+        })),
+        services: cleanList(f.services),
       })),
-      services: cleanList(f.services),
-    })),
-    servicesCatalog: analysis.services.map((s) => ({
-      name: serviceName(s),
-      files: cleanList(s.files),
-    })),
+    servicesCatalog: analysis.services
+      .filter((s) => cleanList(s.files).some((f) => likelySet.has(f)))
+      .map((s) => ({
+        name: serviceName(s),
+        files: cleanList(s.files),
+      })),
     cycles: analysis.cycles.map((cycle) => cleanList(cycle)),
-    dependencyEdges: depthEdges(
-      input.snapshot.dependency_graph?.edges as Array<DepthEdgeLike> | undefined,
-    ),
-    historyCommits: (input.snapshot.history?.commits ?? []).map((c) => ({
-      sha: clean(c.sha),
-      message: clean(c.message),
-      date: clean(c.date),
-      files: cleanList(c.files),
-      ...(c.url ? { url: clean(c.url) } : {}),
-    })),
-    historyPrs: (input.snapshot.history?.pullRequests ?? []).map((pr) => ({
-      number: pr.number,
-      title: clean(pr.title),
-      state: clean(pr.state),
-      mergedAt: pr.mergedAt ? clean(pr.mergedAt) : null,
-      files: cleanList(pr.files),
-      closes: pr.closes,
-    })),
-    snapshotIssues: (input.snapshot.issues ?? []).map((r) => ({
-      title: clean(String(r["title"] ?? "")),
-      body: clean(String(r["body"] ?? "")),
-      state: clean(String(r["state"] ?? "")),
-    })),
+    dependencyEdges: relevantEdges,
+    historyCommits: (input.snapshot.history?.commits ?? [])
+      .map((c) => ({
+        sha: clean(c.sha),
+        message: clean(c.message),
+        date: clean(c.date),
+        files: cleanList(c.files),
+        ...(c.url ? { url: clean(c.url) } : {}),
+      }))
+      .filter((c) => touchesLikely(c.files)),
+    historyPrs: (input.snapshot.history?.pullRequests ?? [])
+      .map((pr) => ({
+        number: pr.number,
+        title: clean(pr.title),
+        state: clean(pr.state),
+        mergedAt: pr.mergedAt ? clean(pr.mergedAt) : null,
+        files: cleanList(pr.files),
+        closes: pr.closes,
+      }))
+      .filter((pr) => touchesLikely(pr.files)),
+    snapshotIssues: (input.snapshot.issues ?? [])
+      .map((r) => ({
+        title: clean(String(r["title"] ?? "")),
+        body: clean(String(r["body"] ?? "")),
+        state: clean(String(r["state"] ?? "")),
+      }))
+      .filter(
+        (r) =>
+          r.state.toLowerCase() === "closed" &&
+          likelyFiles.some((p) => `${r.title} ${r.body}`.toLowerCase().includes(p.toLowerCase())),
+      ),
     teamRepositories: (input.teamSnapshots ?? []).map((s) => ({
       fullName: clean(s.repository?.full_name ?? ""),
-      edges: depthEdges(s.dependency_graph?.edges as Array<DepthEdgeLike> | undefined),
+      edges: depthEdges(s.dependency_graph?.edges as Array<DepthEdgeLike> | undefined).filter(
+        (e) => {
+          const to = e.to ?? "";
+          return likelyFiles.some((p) => to.endsWith(p) || p.endsWith(to));
+        },
+      ),
       serviceNames: (s.analysis?.services ?? []).map(serviceName).filter(Boolean),
     })),
     openIssues: input.openIssues.map((i) => ({

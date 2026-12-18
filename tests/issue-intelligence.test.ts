@@ -251,6 +251,73 @@ describe("buildDepthRequest JSON safety", () => {
     expect(wire).toContain("\uFFFD");
     expect(() => JSON.parse(wire)).not.toThrow();
   });
+
+  test("prefilters the request to the subgraph the Rust engine reads", () => {
+    const snap = snapshot([
+      { ...baseFile, path: "src/lib/a.ts", role: "lib", imports: [] },
+      { ...baseFile, path: "src/lib/b.ts", role: "lib", imports: [] },
+      { ...baseFile, path: "src/lib/c.ts", role: "lib", imports: [] },
+      { ...baseFile, path: "src/lib/unrelated.ts", role: "lib", imports: [] },
+    ]);
+    const mutable = snap as unknown as {
+      dependency_graph?: unknown;
+      issues?: unknown[];
+      history: { commits: unknown[]; pullRequests: unknown[] };
+    };
+    mutable.dependency_graph = {
+      edges: [
+        { from: "src/lib/b.ts", to: "src/lib/a.ts", kind: "internal" },
+        { from: "src/lib/c.ts", to: "src/lib/b.ts", kind: "internal" },
+        { from: "src/lib/unrelated.ts", to: "src/lib/c.ts", kind: "internal" },
+        { from: "src/other.ts", to: "src/lib/unrelated.ts", kind: "internal" },
+      ],
+    };
+    mutable.issues = [
+      { title: "Crash in a", body: "src/lib/a.ts exploded", state: "closed" },
+      { title: "Unrelated", body: "nothing here", state: "closed" },
+      { title: "Open mention", body: "src/lib/a.ts still open", state: "open" },
+    ];
+    mutable.history.commits = [
+      { sha: "1", message: "m", author: "d", date: "2026-01-01T00:00:00Z", files: ["src/lib/a.ts"] },
+      { sha: "2", message: "m", author: "d", date: "2026-01-02T00:00:00Z", files: ["src/lib/unrelated.ts"] },
+    ];
+    mutable.history.pullRequests = [
+      { number: 1, title: "p1", state: "closed", mergedAt: "2026-01-03T00:00:00Z", files: ["src/lib/a.ts"], closes: [] },
+      { number: 2, title: "p2", state: "closed", mergedAt: "2026-01-04T00:00:00Z", files: ["src/lib/unrelated.ts"], closes: [] },
+    ];
+
+    const request = buildDepthRequest({
+      repository: "example/repo",
+      snapshot: snap,
+      node: {
+        label: "src/lib",
+        blast: { level: "High", teams: 1, services: 2 },
+        detail: { path: "src/lib/a.ts" },
+      } as unknown as GraphNode,
+      openIssues: [{ id: "37", title: "bug", evidence: "ev", likelyFiles: ["src/lib/a.ts"] }],
+    }) as unknown as {
+      analyzedFiles: Array<{ path: string }>;
+      dependencyEdges: Array<{ from: string; to: string }>;
+      historyCommits: Array<{ sha: string }>;
+      historyPrs: Array<{ number: number }>;
+      snapshotIssues: Array<{ title: string }>;
+    };
+
+    // Likely file + direct importer survive in analyzedFiles (the
+    // transitive importer's analyzed entry is never read — only its
+    // edge below is); the unrelated file and everything that cannot
+    // affect the Rust result for this issue is dropped. This is what
+    // keeps the request inside the WASM worker's CPU budget on real
+    // repositories.
+    expect(request.analyzedFiles.map((f) => f.path)).toEqual(["src/lib/a.ts", "src/lib/b.ts"]);
+    expect(request.dependencyEdges).toEqual([
+      { from: "src/lib/b.ts", to: "src/lib/a.ts", kind: "internal" },
+      { from: "src/lib/c.ts", to: "src/lib/b.ts", kind: "internal" },
+    ]);
+    expect(request.historyCommits.map((c) => c.sha)).toEqual(["1"]);
+    expect(request.historyPrs.map((p) => p.number)).toEqual([1]);
+    expect(request.snapshotIssues.map((i) => i.title)).toEqual(["Crash in a"]);
+  });
 });
 
 describe("ISSUE_TABS", () => {
