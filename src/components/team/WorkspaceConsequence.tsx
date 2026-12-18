@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight, LoaderCircle, Search } from "lucide-react";
+import { ArrowUpRight, LoaderCircle, Search, Copy } from "lucide-react";
+import { explainLesson } from "@/lib/consequence-explain";
 import type { ConsequenceLesson } from "@/lib/neural-consequence";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 import { clearConsequenceCache } from "@/lib/consequence-cache";
-import { lessonDisplay } from "@/lib/consequence-explain";
 
 /** Short kind labels — the pill on every card. */
 const KIND_LABEL: Record<ConsequenceLesson["kind"], string> = {
@@ -190,45 +190,78 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
   const watchingLoaded = lessons.filter((l) => l.resolved === 0).length;
   const visibleLessons = collapseWatching ? lessons.filter((l) => l.resolved > 0) : lessons;
 
-  /** One Company-Lens card: kind pill, number, the place, one sentence, the score. */
+  /** One clean lesson row: what broke, why, impact, solved status — no heavy boxes. */
   const lessonCard = (lesson: ConsequenceLesson, index: number) => {
     const place = placeParts(lesson);
     const watching = lesson.resolved === 0;
+    const explain = explainLesson(lesson);
+    const held = lesson.resolved - lesson.breaks;
+    const solved = lesson.caught > 0 || lesson.breaks === 0;
+    const breakPercent = lesson.resolved > 0 ? Math.round((lesson.breaks / lesson.resolved) * 100) : 0;
+
     return (
       <a
         key={lesson.id}
         href={`/team/${workspaceId}?lesson=${encodeURIComponent(lesson.id)}`}
-        className="group border-border bg-card hover:border-primary/40 focus-visible:border-primary/60 block rounded-2xl border p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none"
+        className="group border-b border-border/60 bg-background p-3 sm:p-4 transition-colors hover:bg-primary/5 focus-visible:border-primary/60 block"
       >
         <div className="flex items-start justify-between gap-3">
-          <span className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px] font-medium">
+          <span className="text-muted-foreground inline-flex items-center gap-1.5 text-[10px] font-medium">
             <span aria-hidden="true" className={`size-1.5 rounded-full ${KIND_DOT[lesson.kind]}`} />
             {KIND_LABEL[lesson.kind]}
           </span>
-          <span className="text-muted-foreground/70 font-mono text-xs">
+          <span className="text-muted-foreground/50 font-mono text-xs">
             {String(index + 1).padStart(2, "0")}
           </span>
         </div>
-        <p className="mt-4 line-clamp-2 text-lg leading-snug font-semibold break-all">
+
+        <h3 className="mt-1.5 text-sm font-semibold text-foreground break-all">
           {place.name}
+        </h3>
+        <p className="text-muted-foreground mt-0.5 truncate font-mono text-[10px]">
+          {place.where}
         </p>
-        <p className="text-muted-foreground mt-1 truncate font-mono text-[11px]">{place.where}</p>
-        <p className="text-muted-foreground mt-3 line-clamp-3 text-[13px] leading-relaxed">
-          {lessonDisplay(lesson).summary}
-        </p>
-        <div className="text-muted-foreground mt-4 flex items-center gap-2 text-[11px]">
-          <span>
-            {watching
-              ? "No outcome checked yet"
-              : `${lesson.breaks} of ${lesson.resolved} checked changes broke`}
-          </span>
-          <span
-            aria-hidden="true"
-            className="text-primary ml-auto inline-flex shrink-0 items-center gap-1 font-medium opacity-0 transition-opacity group-hover:opacity-100"
-          >
-            Open
-            <ArrowUpRight className="size-3.5" />
-          </span>
+
+        {/* What happened + why it came */}
+        <div className="mt-2.5 space-y-1.5 text-sm leading-relaxed">
+          <p className="text-foreground">
+            {explain.what}
+          </p>
+          {explain.handled && (
+            <p className="text-muted-foreground">
+              {explain.handled}
+            </p>
+          )}
+        </div>
+
+        {/* Impact row: solved / affected / confidence */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm sm:justify-start">
+          <div className="flex items-center gap-1.5 text-xs sm:text-sm">
+            <span className={`size-1.5 rounded-full ${solved ? "bg-emerald-500" : "bg-rose-500"}`} />
+            <span className={`${solved ? "text-emerald-600" : "text-rose-600"} font-medium`}>
+              {solved ? "Resolved" : "Open"}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 text-muted-foreground">
+            <span>Affected:</span>
+            <span className="text-foreground font-medium">{lesson.resolved}</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-muted-foreground">
+            <span>Confidence:</span>
+            <span className="text-foreground font-medium">{Math.round(lesson.confidence * 100)}%</span>
+          </div>
+          {lesson.evidenceRefs.length > 0 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                navigator.clipboard.writeText(lesson.evidenceRefs.join(", "));
+              }}
+              className="text-primary font-medium hover:underline flex items-center gap-1"
+            >
+              <Copy className="size-3" /> Copy refs
+            </button>
+          )}
         </div>
       </a>
     );
