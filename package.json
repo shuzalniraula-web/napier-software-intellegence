@@ -21,7 +21,8 @@
     "verify:all": "npm run verify:stack && npm run verify:rust && npm run verify:go && npm test && npx tsc --noEmit",
     "gate": "node gate/nykst-gate.mjs",
     "nykst:hook": "node gate/install-hook.mjs",
-    "ship": "npm run build && npx wrangler deploy && npm run verify:live"
+    "ship": "npm run build && npx wrangler deploy && npm run verify:live",
+    "deploy": "npm run build && npx wrangler deploy"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
