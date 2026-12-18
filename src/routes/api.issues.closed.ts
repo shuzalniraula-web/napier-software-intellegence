@@ -36,11 +36,8 @@ export const Route = createFileRoute("/api/issues/closed")({
           return json({ error: "Too many requests. Try again shortly." }, { status: 429 });
         try {
           requireGithubToken(request);
-          // Bytes in, bytes out (see depth route): no JSON parse/re-serialize
-          // in this proxy — that CPU cost pushed large responses over the
-          // Free-plan limit.
-          const body = await request.arrayBuffer();
-          if (body.byteLength === 0 || body.byteLength > 8 * 1024 * 1024) {
+          const body = await request.text();
+          if (!body.trim() || new TextEncoder().encode(body).length > 8 * 1024 * 1024) {
             return json({ error: "Empty or oversized closed-issue request." }, { status: 400 });
           }
           const headers: Record<string, string> = { "content-type": "application/json" };
@@ -51,16 +48,6 @@ export const Route = createFileRoute("/api/issues/closed")({
             body,
             signal: AbortSignal.timeout(30_000),
           });
-          if (upstream.ok) {
-            return new Response(upstream.body, {
-              status: upstream.status,
-              headers: {
-                "content-type": "application/json",
-                "x-closed-backend": "rust-wasm",
-                "cache-control": "no-store",
-              },
-            });
-          }
           return json(await readUpstream(upstream), {
             status: upstream.status,
             headers: { "x-closed-backend": "rust-wasm", "cache-control": "no-store" },

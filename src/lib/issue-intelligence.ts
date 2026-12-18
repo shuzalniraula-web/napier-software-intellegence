@@ -662,11 +662,19 @@ export interface ClosedResponseWire {
   backend?: string;
 }
 
+// Depth/closed call the Rust worker DIRECTLY from the browser (like
+// classify below), not via the main-worker's /api/issues/* proxies: on
+// the Free plan the 10ms CPU budget is shared across the whole
+// invocation chain, and the proxy's body copies + JSON parse/serialize
+// on multi-MB payloads pushed real requests over "Worker exceeded CPU
+// time limit" even when the Rust worker itself succeeded. Direct calls
+// spend the budget only on parse + compute in the Rust worker. The
+// proxy routes remain for non-browser callers.
 export async function fetchClosed(
   request: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<ClosedResponseWire> {
-  const response = await fetch("/api/issues/closed", {
+  const response = await fetch(`${ISSUES_WORKER_URL}/closed`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(request),
@@ -697,7 +705,7 @@ export async function fetchDepth(
   request: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<DepthResponseWire> {
-  const response = await fetch("/api/issues/depth", {
+  const response = await fetch(`${ISSUES_WORKER_URL}/depth`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(request),

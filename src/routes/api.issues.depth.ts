@@ -35,13 +35,8 @@ export const Route = createFileRoute("/api/issues/depth")({
           return json({ error: "Too many requests. Try again shortly." }, { status: 429 });
         try {
           requireGithubToken(request);
-          // Bytes in, bytes out: this proxy must not spend its 10ms Free-plan
-          // CPU budget decoding/re-encoding multi-MB JSON. The previous
-          // text() + TextEncoder + JSON.parse + re-serialize path pushed
-          // real depth requests over the CPU limit ("Worker exceeded CPU
-          // time limit") even when the Rust worker itself succeeded.
-          const body = await request.arrayBuffer();
-          if (body.byteLength === 0 || body.byteLength > 8 * 1024 * 1024) {
+          const body = await request.text();
+          if (!body.trim() || new TextEncoder().encode(body).length > 8 * 1024 * 1024) {
             return json({ error: "Empty or oversized depth request." }, { status: 400 });
           }
 
@@ -53,22 +48,15 @@ export const Route = createFileRoute("/api/issues/depth")({
           // Via the NAPIER_RUST service binding when deployed — a
           // Worker-to-`*.workers.dev` fetch fails with Cloudflare error
           // 1042 (non-JSON 404), which is exactly the banner this replaces.
+          // NOTE: browsers now call the Rust worker directly (see
+          // fetchDepth) because the Free-plan CPU budget is shared across
+          // this invocation chain; this proxy remains for other callers.
           const upstream = await fetchRustWorker(context, "/depth", {
             method: "POST",
             headers,
             body,
             signal: AbortSignal.timeout(30_000),
           });
-          if (upstream.ok) {
-            return new Response(upstream.body, {
-              status: upstream.status,
-              headers: {
-                "content-type": "application/json",
-                "x-depth-backend": "rust-wasm",
-                "cache-control": "no-store",
-              },
-            });
-          }
           const payload: unknown = await readUpstream(upstream);
           return json(payload, {
             status: upstream.status,
