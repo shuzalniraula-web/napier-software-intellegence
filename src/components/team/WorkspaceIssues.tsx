@@ -6,6 +6,7 @@ import { clearOrgCache, fetchOrgCached } from "@/lib/org-cache";
 import { clearIssuesCache, fetchIssuesPage0Cached } from "@/lib/issues-cache";
 import { signalContractImpact, type BoundaryContract } from "@/lib/org-boundary";
 import { githubCodeUrl } from "@/lib/consequence-explain";
+import { WorkspaceSignals, type Feed } from "@/components/team/WorkspaceSignals";
 
 /**
  * Workspace issues, Company-Lens style: a big title, one plain sentence,
@@ -213,9 +214,11 @@ const CARD_CLASS =
 export function WorkspaceIssues({
   workspaceId,
   onOpenCowork,
+  initialFeed,
 }: {
   workspaceId: string;
   onOpenCowork?: ((question: string) => void) | undefined;
+  initialFeed?: Feed | null;
 }) {
   const [issues, setIssues] = useState<WorkspaceIssue[]>([]);
   const [offset, setOffset] = useState(0);
@@ -243,7 +246,7 @@ export function WorkspaceIssues({
   const [orgNotes, setOrgNotes] = useState<string[]>([]);
   const [orgNonce, setOrgNonce] = useState(0);
   const [segment, setSegment] = useState<
-    "open-issues" | "preflight" | "ripple" | "radar" | "handoffs"
+    "open-issues" | "activity" | "ripple" | "radar" | "handoffs"
   >("open-issues");
   const [handoffs, setHandoffs] = useState<{
     lanes: Array<{
@@ -919,7 +922,7 @@ export function WorkspaceIssues({
   const rippleCount = new Set(preflight.flatMap((pf) => pf.contracts.map((c) => c.id))).size;
   const segments = [
     { id: "open-issues", label: "Open issues", count: issues.length },
-    { id: "preflight", label: "Pre-flight", count: preflight.length },
+    { id: "activity", label: "Activity", count: initialFeed?.signals.length ?? 0 },
     { id: "ripple", label: "Ripple", count: rippleCount },
     { id: "radar", label: "Radar", count: radar.presence.length },
     { id: "handoffs", label: "Handoffs", count: handoffs.lanes.length },
@@ -935,7 +938,7 @@ export function WorkspaceIssues({
           </p>
           <p className="text-muted-foreground mt-1 text-xs">
             {issues.length} open · {collisions.length} cross-team collision
-            {collisions.length === 1 ? "" : "s"} · {preflight.length} in pre-flight
+            {collisions.length === 1 ? "" : "s"}
             {source.includes("live") ? " · live from GitHub" : ""}
           </p>
           {orgNotes.length > 0 && (
@@ -1179,76 +1182,13 @@ export function WorkspaceIssues({
         </div>
       )}
 
-      {segment === "preflight" && (
-        <div className="mt-5 space-y-3">
-          {preflight.length === 0 ? (
-            <div className="border-border bg-card rounded-2xl border border-dashed p-6">
-              <p className="text-sm font-medium">Nothing in pre-flight right now.</p>
-              <p className="text-muted-foreground mt-2 max-w-md text-xs leading-relaxed">
-                No open change touches a public contract right now. The moment one does, its
-                downstream pods, other active edits, and history show here — before you write code.
-              </p>
-            </div>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {preflight.map((pf, i) => {
-                const match = findIssue(pf.pr.repository, pf.pr.number);
-                const consumers = [...new Set(pf.contracts.flatMap((c) => c.externalUnitIds))].map(
-                  (id) => unitNames[id] ?? id,
-                );
-                const card = (
-                  <>
-                    <span className="flex items-start justify-between gap-3">
-                      <span className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px] font-medium">
-                        <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-400" />
-                        Pre-flight
-                      </span>
-                      <span className="text-muted-foreground/70 font-mono text-xs">
-                        {String(i + 1).padStart(2, "0")}
-                      </span>
-                    </span>
-                    <span className="mt-4 line-clamp-2 block text-base leading-snug font-semibold">
-                      {pf.pr.title}
-                    </span>
-                    <span className="text-primary mt-1 block truncate font-mono text-[11px]">
-                      {pf.pr.repository}#{pf.pr.number}
-                    </span>
-                    <span className="text-muted-foreground mt-3 block text-[12px] leading-relaxed">
-                      Touches {pf.contracts.map((c) => c.name).join(", ")} — consumed by{" "}
-                      {consumers.join(", ") || "its own pod"}
-                      {pf.activeEdits.length > 0
-                        ? ` · also being edited now: ${pf.activeEdits.map((p) => `${p.repository}#${p.number}`).join(", ")}`
-                        : " · no other active edits on this boundary"}
-                    </span>
-                    {pf.invariants.length > 0 && (
-                      <span className="mt-2 block text-[11px] leading-relaxed text-amber-300/90">
-                        History here: {pf.invariants[0]!.title} — broke{" "}
-                        {pf.invariants[0]!.breakRatePercent}% of checked changes (confidence{" "}
-                        {Math.round(pf.invariants[0]!.confidence * 100)}%).
-                      </span>
-                    )}
-                  </>
-                );
-                return match ? (
-                  <button
-                    key={`${pf.pr.repository}#${pf.pr.number}`}
-                    type="button"
-                    onClick={() => void openIssue(match)}
-                    className={CARD_CLASS}
-                  >
-                    {card}
-                  </button>
-                ) : (
-                  <div
-                    key={`${pf.pr.repository}#${pf.pr.number}`}
-                    className="border-border bg-card rounded-2xl border p-5"
-                  >
-                    {card}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+      {segment === "activity" && (
+        <div className="mt-5">
+          <WorkspaceSignals
+            workspaceId={workspaceId}
+            initialFeed={initialFeed ?? null}
+            {...(onOpenCowork ? { onOpenCowork } : {})}
+          />
         </div>
       )}
 

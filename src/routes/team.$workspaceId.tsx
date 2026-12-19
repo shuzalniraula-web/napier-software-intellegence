@@ -22,7 +22,7 @@ import { SafeBoundary } from "@/components/SafeBoundary";
 import { WorkspaceCompany } from "@/components/team/WorkspaceCompany";
 import { LessonDetailPage } from "@/components/team/LessonDetailPage";
 import { ConsequenceRecordDetailPage } from "@/components/team/ConsequenceRecordDetailPage";
-import { WorkspaceSignals, type Feed as SignalFeed } from "@/components/team/WorkspaceSignals";
+import type { Feed as SignalFeed } from "@/components/team/WorkspaceSignals";
 import { WorkspaceCowork } from "@/components/team/WorkspaceCowork";
 import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
 import { WorkspaceConsequence } from "@/components/team/WorkspaceConsequence";
@@ -665,30 +665,15 @@ function TeamWorkspaceDashboardPage() {
                       </>
                     )}
                     {tab === "issues" && (
-                      <div className="space-y-10">
-                        <WorkspaceIssues
-                          workspaceId={workspaceId}
-                          onOpenCowork={(question) => {
-                            setCoworkTask(question);
-                            setCoworkKey((k) => k + 1);
-                            setTab("cowork");
-                          }}
-                        />
-                        <section className="border-t border-border/60 pt-8">
-                          <h2 className="text-muted-foreground mb-5 font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-                            Activity
-                          </h2>
-                          <WorkspaceSignals
-                            workspaceId={workspaceId}
-                            initialFeed={signalFeed}
-                            onOpenCowork={(question) => {
-                              setCoworkTask(question);
-                              setCoworkKey((k) => k + 1);
-                              setTab("cowork");
-                            }}
-                          />
-                        </section>
-                      </div>
+                      <WorkspaceIssues
+                        workspaceId={workspaceId}
+                        initialFeed={signalFeed}
+                        onOpenCowork={(question) => {
+                          setCoworkTask(question);
+                          setCoworkKey((k) => k + 1);
+                          setTab("cowork");
+                        }}
+                      />
                     )}
                     {tab === "cowork" && (
                       <>
