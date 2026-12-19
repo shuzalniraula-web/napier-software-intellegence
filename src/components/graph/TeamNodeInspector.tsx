@@ -579,6 +579,136 @@ export function TeamNodeInspector({
       .sort((x, y) => y.total - x.total);
   }, [repoFacts, scope.repos]);
 
+  /* Real cross-repo links from SHARED EXTERNAL SURFACES. The analysis
+     exports nothing (exports: 0), so internal-import contracts find no
+     cross-repo edges — but both repos use the same Supabase tables /
+     services. Those are real, file-level evidence of a cross-repo link:
+     a change to a table's usage in repo A reaches the files in repo B
+     that use the same table. */
+  type SharedSurface = {
+    kind: "service" | "resource";
+    id: string;
+    name: string;
+    usage: Array<{ repository: string; files: string[] }>;
+  };
+  type SurfaceLink = {
+    owner: string;
+    consumer: string;
+    surfaces: SharedSurface[];
+    files: string[];
+  };
+
+  const sharedSurfaces = useMemo<SharedSurface[]>(() => {
+    const byKey = new Map<
+      string,
+      { kind: "service" | "resource"; id: string; name: string; byRepo: Map<string, Set<string>> }
+    >();
+    const add = (kind: "service" | "resource", id: string, name: string, repo: string, file: string) => {
+      const key = `${kind}:${id}`;
+      const entry =
+        byKey.get(key) ??
+        { kind, id, name, byRepo: new Map<string, Set<string>>() };
+      const files = entry.byRepo.get(repo) ?? new Set<string>();
+      files.add(file);
+      entry.byRepo.set(repo, files);
+      byKey.set(key, entry);
+    };
+    for (const snapshot of snapshots) {
+      const repository = snapshot.repository?.full_name ?? "";
+      if (!repository || !scope.repos.has(repository) || !snapshot.analysis) continue;
+      const services = new Map(
+        (snapshot.analysis.services ?? []).map((s) => [s.id, s.name]),
+      );
+      const resources = new Map(
+        (snapshot.analysis.resources ?? []).map((r) => [r.id, r.name]),
+      );
+      for (const file of snapshot.analysis.files ?? []) {
+        for (const serviceId of file.services ?? []) {
+          if (serviceId) add("service", serviceId, services.get(serviceId) ?? serviceId, repository, file.path);
+        }
+        for (const use of file.resources ?? []) {
+          if (use.id) add("resource", use.id, resources.get(use.id) ?? use.id, repository, file.path);
+        }
+      }
+    }
+    return [...byKey.values()]
+      .map((entry) => ({
+        kind: entry.kind,
+        id: entry.id,
+        name: entry.name,
+        usage: [...entry.byRepo.entries()]
+          .filter(([, files]) => files.size > 0)
+          .map(([repository, files]) => ({ repository, files: [...files].sort() })),
+      }))
+      .filter((surface) => surface.usage.length >= 2)
+      .sort((a, b) => b.usage.length - a.usage.length);
+  }, [snapshots, scope.repos]);
+
+  const surfaceLinks = useMemo<SurfaceLink[]>(() => {
+    const links = new Map<string, SurfaceLink>();
+    for (const surface of sharedSurfaces) {
+      for (let i = 0; i < surface.usage.length; i++) {
+        for (let j = 0; j < surface.usage.length; j++) {
+          if (i === j) continue;
+          const owner = surface.usage[i]!;
+          const consumer = surface.usage[j]!;
+          const key = `${owner.repository}→${consumer.repository}`;
+          const link =
+            links.get(key) ??
+            { owner: owner.repository, consumer: consumer.repository, surfaces: [], files: [] };
+          link.surfaces.push(surface);
+          for (const file of consumer.files) if (!link.files.includes(file)) link.files.push(file);
+          links.set(key, link);
+        }
+      }
+    }
+    return [...links.values()].sort((a, b) => b.surfaces.length - a.surfaces.length);
+  }, [sharedSurfaces]);
+
+  /* Exact shared-surface blast radius: the node's real files (or all
+     files in scope when it has none) use surfaces that other repos also
+     use — those other files are the affected ones, counted exactly. */
+  const surfaceImpact = useMemo(() => {
+    const seedFiles = new Set(
+      nodePathsList.length
+        ? nodePathsList
+        : sharedSurfaces.flatMap((s) => s.usage.flatMap((u) => u.files)),
+    );
+    const seedsByRepo = new Map<string, Set<string>>();
+    for (const surface of sharedSurfaces) {
+      for (const usage of surface.usage) {
+        for (const file of usage.files) {
+          if (!seedFiles.has(file)) continue;
+          const set = seedsByRepo.get(usage.repository) ?? new Set<string>();
+          set.add(file);
+          seedsByRepo.set(usage.repository, set);
+        }
+      }
+    }
+    const byRepo = new Map<string, { files: string[]; surfaces: string[] }>();
+    for (const [seedRepo, seeds] of seedsByRepo) {
+      const usedSurfaceIds = new Set(
+        sharedSurfaces
+          .filter((s) => s.usage.some((u) => u.repository === seedRepo && u.files.some((f) => seeds.has(f))))
+          .map((s) => s.id),
+      );
+      for (const surface of sharedSurfaces) {
+        if (!usedSurfaceIds.has(surface.id)) continue;
+        for (const usage of surface.usage) {
+          if (usage.repository === seedRepo) continue;
+          const entry = byRepo.get(usage.repository) ?? { files: [], surfaces: [] };
+          for (const file of usage.files) if (!entry.files.includes(file)) entry.files.push(file);
+          if (!entry.surfaces.includes(surface.name)) entry.surfaces.push(surface.name);
+          byRepo.set(usage.repository, entry);
+        }
+      }
+    }
+    return {
+      seedRepos: [...seedsByRepo.keys()],
+      impacted: [...byRepo.entries()].map(([repository, value]) => ({ repository, ...value })),
+    };
+  }, [sharedSurfaces, nodePathsList]);
+
   /* ---------------- Rust cross-repo impact ---------------- */
 
   const rustGraph = useMemo(() => {
@@ -1342,6 +1472,33 @@ export function TeamNodeInspector({
           </Group>
         )}
 
+        {surfaceLinks.length > 0 && (
+          <Group label="Shared contracts — exact files on each side">
+            {surfaceLinks.slice(0, 8).map((link) => {
+              const kinds = [...new Set(link.surfaces.map((s) => s.kind))];
+              return (
+                <div key={`${link.owner}→${link.consumer}`}>
+                  <Row
+                    title={`${repoShort(link.owner)} → ${repoShort(link.consumer)}`}
+                    subtitle={`${link.surfaces.length} shared surface${link.surfaces.length === 1 ? "" : "s"} (${kinds.join(" · ")}) · ${link.files.length} affected file${link.files.length === 1 ? "" : "s"} in the consuming repo`}
+                    bar={Math.min(100, link.surfaces.length * 12)}
+                  />
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {link.surfaces.slice(0, 5).map((s) => (
+                      <Chip key={s.id} label={`${s.kind}: ${s.name}`} />
+                    ))}
+                  </div>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {link.files.slice(0, 6).map((file) => (
+                      <Chip key={file} label={file} href={githubUrl(link.consumer, file)} />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </Group>
+        )}
+
         <Group label="Mismatch / broken before">
           {brokenContractEvidence.brokenLessons.length || brokenContractEvidence.kindMismatches.length ? (
             <>
@@ -1405,21 +1562,18 @@ export function TeamNodeInspector({
           )}
         </Group>
 
-        <Group label="Boundaries and contracts">
-          {relevantContracts.length ? (
-            <div className="flex flex-wrap gap-1.5">
-              {relevantContracts.slice(0, 16).map((c) => (
-                <Chip
-                  key={c.id}
-                  label={`${c.kind}: ${c.name}`}
-                  href={c.path ? githubUrl(c.owner, c.path) : undefined}
-                />
-              ))}
-            </div>
-          ) : (
-            <Empty>No public boundary contract recorded in the current analyses.</Empty>
-          )}
-        </Group>
+        {sharedSurfaces.length > 0 && (
+          <Group label="Boundaries and contracts">
+            {sharedSurfaces.slice(0, 12).map((surface) => (
+              <Row
+                key={surface.id}
+                title={surface.name}
+                subtitle={`${surface.kind} · shared by ${surface.usage.map((u) => `${repoShort(u.repository)} (${u.files.length} file${u.files.length === 1 ? "" : "s"})`).join(", ")}`}
+                bar={Math.min(100, surface.usage.length * 25)}
+              />
+            ))}
+          </Group>
+        )}
 
         {pairSurfaces.length > 0 && (
           <Group label="Coupling to watch">
@@ -1449,7 +1603,7 @@ export function TeamNodeInspector({
         <Callout label={duplicatedInternalPaths.length ? "Rule broken." : "Rule."}>
           {duplicatedInternalPaths.length
             ? `${duplicatedInternalPaths.length} internal module path${duplicatedInternalPaths.length === 1 ? "" : "s"} appear in more than one analyzed repo — review each before assuming they move together.`
-            : `Owners: ${[...new Set(analyzedFacts.map((f) => unitOfRepo(f.fullName)))].join(" · ") || "none derived yet"} — derived from each repo's contributor and team membership.`}
+            : `${sharedSurfaces.length} real shared surface${sharedSurfaces.length === 1 ? "" : "s"} connect the analyzed repos — owners: ${[...new Set(analyzedFacts.map((f) => unitOfRepo(f.fullName)))].join(" · ") || "none derived yet"}.`}
         </Callout>
       </div>
     );
@@ -1493,6 +1647,31 @@ export function TeamNodeInspector({
           )}
         </Group>
 
+        <Group label="Shared-surface blast radius — exact files">
+          {surfaceImpact.impacted.length ? (
+            surfaceImpact.impacted.map((entry) => (
+              <div key={entry.repository}>
+                <Row
+                  title={entry.repository}
+                  subtitle={`${entry.files.length} file${entry.files.length === 1 ? "" : "s"} in this repo use the same surfaces as the seeded files · ${entry.surfaces.slice(0, 5).join(", ")}`}
+                  bar={Math.min(100, entry.files.length * 10)}
+                />
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {entry.files.slice(0, 10).map((file) => (
+                    <Chip key={file} label={file} href={githubUrl(entry.repository, file)} />
+                  ))}
+                </div>
+              </div>
+            ))
+          ) : (
+            <Empty>
+              {sharedSurfaces.length === 0
+                ? "No shared service or data resource found across the analyzed repos in this scope."
+                : "The seeded files do not use any surface that another repo also uses."}
+            </Empty>
+          )}
+        </Group>
+
         <Group label="Knock-on effects">
           {rustLoading ? (
             <Empty>Tracing dependents with the Rust engine…</Empty>
@@ -1520,11 +1699,13 @@ export function TeamNodeInspector({
         </Group>
 
         <Callout label="Why this score.">
-          {rustImpact
-            ? rustImpact.ok
-              ? `Rust engine over ${rustGraph.paths.length} files and ${rustGraph.edges.length} proven import/contract edges at depth 8; ${relevantContracts.length} public contract(s) on the path.`
-              : `Rust engine unavailable (${rustImpact.limitations[0] ?? "unknown"}) — the ${rustImpact.total} impacted files came from a labelled TypeScript fallback and are not authoritative.`
-            : `No analyzed internal imports in scope yet — impact cannot be computed; ${relevantContracts.length} public contract(s) recorded.`}
+          {surfaceImpact.impacted.length
+            ? `${surfaceImpact.impacted.length} other repo(s), ${surfaceImpact.impacted.reduce((n, e) => n + e.files.length, 0)} exact file(s): the seeded files use the same shared tables/services those files use. This is derived from real analysis usage, not an estimate.`
+            : rustImpact
+              ? rustImpact.ok
+                ? `Rust engine over ${rustGraph.paths.length} files and ${rustGraph.edges.length} proven import/contract edges at depth 8; ${relevantContracts.length} public contract(s) on the path.`
+                : `Rust engine unavailable (${rustImpact.limitations[0] ?? "unknown"}) — the ${rustImpact.total} impacted files came from a labelled TypeScript fallback and are not authoritative.`
+              : `No analyzed internal imports in scope yet — impact cannot be computed; ${relevantContracts.length} public contract(s) recorded.`}
         </Callout>
       </div>
     );
