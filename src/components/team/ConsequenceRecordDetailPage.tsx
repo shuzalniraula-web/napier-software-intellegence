@@ -121,11 +121,15 @@ export function ConsequenceRecordDetailPage({
       </p>
       <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">{title}</h1>
       <p className="text-muted-foreground mt-2 text-xs">
-        {record.repository} · {record.severity} severity · impact {record.impact_count}
-        {record.impact_engine ? ` (via ${record.impact_engine})` : ""} · first seen{" "}
-        {record.first_seen_at.slice(0, 10)} · last seen {record.last_seen_at.slice(0, 10)}
+        {record.repository} · {record.severity} · impact {record.impact_count}
+        {record.resolution_status === "solved" && record.resolved_at
+          ? ` · solved ${record.resolved_at.slice(0, 10)}`
+          : ""}
         {record.recurrence_count > 1 ? ` · fired ×${record.recurrence_count}` : ""}
-        {record.resolved_at ? ` · resolved ${record.resolved_at.slice(0, 10)}` : ""}
+      </p>
+      <p className="text-muted-foreground text-[11px]">
+        First seen {record.first_seen_at.slice(0, 10)} · last {record.last_seen_at.slice(0, 10)}
+        {record.impact_engine ? ` · impact by ${record.impact_engine}` : ""}
       </p>
 
       <div className="divide-border/60 mt-2 divide-y">
