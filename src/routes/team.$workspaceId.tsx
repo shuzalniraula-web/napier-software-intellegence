@@ -11,7 +11,6 @@ import {
   X,
 } from "lucide-react";
 import {
-  ActivityIcon,
   CompanyIcon,
   CoworkIcon,
   IssuesPrIcon,
@@ -74,7 +73,6 @@ type SharedRepositoryDetail = {
 type WorkspaceTab =
   | "company"
   | "graph"
-  | "signals"
   | "issues"
   | "cowork"
   | "consequence";
@@ -86,7 +84,6 @@ type WorkspaceTab =
 const TOOL_ITEMS = [
   { id: "company", label: "Company", icon: CompanyIcon },
   { id: "graph", label: "The Map", icon: MapIcon },
-  { id: "signals", label: "Activity", icon: ActivityIcon },
   { id: "issues", label: "Issues", icon: IssuesPrIcon },
   { id: "cowork", label: "Co Work", icon: CoworkIcon },
   { id: "consequence", label: "Consequence Memory", icon: MemoryIcon },
@@ -667,27 +664,31 @@ function TeamWorkspaceDashboardPage() {
                         </SafeBoundary>
                       </>
                     )}
-                    {tab === "signals" && (
-                      <WorkspaceSignals
-                        workspaceId={workspaceId}
-                        initialFeed={signalFeed}
-                        onOpenIssues={() => setTab("issues")}
-                        onOpenCowork={(question) => {
-                          setCoworkTask(question);
-                          setCoworkKey((k) => k + 1);
-                          setTab("cowork");
-                        }}
-                      />
-                    )}
                     {tab === "issues" && (
-                      <WorkspaceIssues
-                        workspaceId={workspaceId}
-                        onOpenCowork={(question) => {
-                          setCoworkTask(question);
-                          setCoworkKey((k) => k + 1);
-                          setTab("cowork");
-                        }}
-                      />
+                      <div className="space-y-10">
+                        <WorkspaceIssues
+                          workspaceId={workspaceId}
+                          onOpenCowork={(question) => {
+                            setCoworkTask(question);
+                            setCoworkKey((k) => k + 1);
+                            setTab("cowork");
+                          }}
+                        />
+                        <section className="border-t border-border/60 pt-8">
+                          <h2 className="text-muted-foreground mb-5 font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+                            Activity
+                          </h2>
+                          <WorkspaceSignals
+                            workspaceId={workspaceId}
+                            initialFeed={signalFeed}
+                            onOpenCowork={(question) => {
+                              setCoworkTask(question);
+                              setCoworkKey((k) => k + 1);
+                              setTab("cowork");
+                            }}
+                          />
+                        </section>
+                      </div>
                     )}
                     {tab === "cowork" && (
                       <>
