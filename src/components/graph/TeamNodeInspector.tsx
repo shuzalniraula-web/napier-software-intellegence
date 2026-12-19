@@ -524,6 +524,39 @@ export function TeamNodeInspector({
     });
   }, [contextRows, repositories]);
 
+  /* Signals are real evidence too: a "Live signals" node has no file paths,
+     but its signals name exact repository+path+severity. Use them as impact
+     seeds so the Impact pillar never shows a false zero. */
+  type SignalRef = {
+    id: string;
+    repository: string;
+    path: string | null;
+    severity: string;
+    title: string;
+    at: string;
+  };
+  const nodeSignalRefs = useMemo<SignalRef[]>(() => {
+    const childIds = new Set((node?.children ?? []).map((child) => child.id));
+    const wholeWorkspace = node?.kind === "org" || node?.label === "Live signals";
+    const refs: SignalRef[] = [];
+    for (const signal of signals) {
+      if (!signal.repository_full_name) continue;
+      const childId = `workspace:${workspaceId}:signal:${encodeURIComponent(signal.id)}`;
+      const inChild = childIds.has(childId);
+      const inScope = scope.repos.has(signal.repository_full_name);
+      if (!inChild && !(wholeWorkspace && inScope)) continue;
+      refs.push({
+        id: signal.id,
+        repository: signal.repository_full_name,
+        path: signal.path,
+        severity: signal.severity,
+        title: signal.title,
+        at: signal.occurred_at,
+      });
+    }
+    return refs.sort((a, b) => b.at.localeCompare(a.at));
+  }, [node, signals, workspaceId, scope.repos]);
+
   const analyzedFacts = repoFacts.filter((f) => f.hasAnalysis);
   const unanalyzedFacts = repoFacts.filter((f) => !f.hasAnalysis);
 
@@ -702,11 +735,14 @@ export function TeamNodeInspector({
      files in scope when it has none) use surfaces that other repos also
      use — those other files are the affected ones, counted exactly. */
   const surfaceImpact = useMemo(() => {
-    const seedFiles = new Set(
-      nodePathsList.length
-        ? nodePathsList
-        : sharedSurfaces.flatMap((s) => s.usage.flatMap((u) => u.files)),
-    );
+    const seedFiles = new Set<string>([
+      ...nodePathsList,
+      ...nodeSignalRefs.map((ref) => ref.path ?? "").filter(Boolean),
+    ]);
+    if (!seedFiles.size) {
+      for (const surface of sharedSurfaces)
+        for (const usage of surface.usage) for (const file of usage.files) seedFiles.add(file);
+    }
     const seedsByRepo = new Map<string, Set<string>>();
     for (const surface of sharedSurfaces) {
       for (const usage of surface.usage) {
@@ -742,7 +778,7 @@ export function TeamNodeInspector({
         .map(([repository, value]) => ({ repository, ...value }))
         .sort((a, b) => b.files.length - a.files.length || a.repository.localeCompare(b.repository)),
     };
-  }, [sharedSurfaces, nodePathsList]);
+  }, [sharedSurfaces, nodePathsList, nodeSignalRefs]);
 
   /* ---------------- Rust cross-repo impact ---------------- */
 
@@ -782,14 +818,19 @@ export function TeamNodeInspector({
         if (index.has(from) && from !== to) edges.push({ from, to });
       }
     }
-    // Seeds: this node's files in scoped repos; whole-workspace scope seeds
-    // the public-contract owner files (the cross-repo surface).
+    // Seeds: signal-named files (repo+path), this node's files in scoped
+    // repos, then public-contract owner files. All are real, never guessed.
     const seeds: string[] = [];
+    for (const ref of nodeSignalRefs) {
+      if (!ref.path) continue;
+      const key = `${ref.repository}::${normalizePath(ref.path)}`;
+      if (index.has(key) && !seeds.includes(key)) seeds.push(key);
+    }
     if (nodePathsList.length > 0) {
       for (const repo of scope.repos) {
         for (const p of nodePathsList) {
           const key = `${repo}::${normalizePath(p)}`;
-          if (index.has(key)) seeds.push(key);
+          if (index.has(key) && !seeds.includes(key)) seeds.push(key);
         }
       }
     }
@@ -801,7 +842,7 @@ export function TeamNodeInspector({
       }
     }
     return { paths, edges: edges.slice(0, 20_000), seeds: seeds.slice(0, 200) };
-  }, [snapshots, boundaryContracts, relevantContracts, nodePathsList, scope.repos]);
+  }, [snapshots, boundaryContracts, relevantContracts, nodePathsList, scope.repos, nodeSignalRefs]);
 
   useEffect(() => {
     if (!open || !rustGraph.seeds.length || !rustGraph.paths.length) {
@@ -1647,14 +1688,50 @@ export function TeamNodeInspector({
   const ImpactPillar = () => {
     const crossRepo = rustImpact?.byRepo.filter((r) => r.crossRepo) ?? [];
     const withinScope = rustImpact?.byRepo.filter((r) => !r.crossRepo) ?? [];
-    const direct = rustGraph.seeds.length;
+    // Direct files = real paths named by this node's signals (repo+path)
+    // plus any analyzed paths the node itself represents.
+    const directFiles = [...new Map(
+      [
+        ...nodeSignalRefs.filter((ref) => ref.path).map((ref) => ({ repository: ref.repository, path: ref.path!, source: `${ref.severity} signal` })),
+        ...nodePathsList.map((path) => ({ repository: scope.repos.values().next().value ?? "", path, source: "analyzed path" })),
+      ].map((item) => [`${item.repository}::${item.path}`, item]),
+    ).values()];
+    const direct = directFiles.length;
     const indirect = Math.max(0, (rustImpact?.total ?? 0) - direct);
-    const risk = nodeSignal?.score ?? (rustImpact?.ok ? Math.min(100, (rustImpact.total ?? 0) * 5) : 0);
+    // Risk never invents a value: it comes from real signal severities when
+    // available, then live health, then verified impact size.
+    const severityRisk = () => {
+      if (!nodeSignalRefs.length) return null;
+      const weight: Record<string, number> = {
+        critical: 100,
+        error: 85,
+        warning: 55,
+        info: 20,
+      };
+      const top = Math.max(...nodeSignalRefs.map((ref) => weight[ref.severity] ?? 0));
+      const errors = nodeSignalRefs.filter((ref) => ["critical", "error"].includes(ref.severity)).length;
+      return Math.min(100, Math.max(top, Math.round(errors * 4)));
+    };
+    const risk = severityRisk() ?? nodeSignal?.score ?? (rustImpact?.ok ? Math.min(100, (rustImpact.total ?? 0) * 5) : 0);
+    const riskSource =
+      severityRisk() !== null
+        ? `${nodeSignalRefs.filter((ref) => ["critical", "error"].includes(ref.severity)).length} error/critical signal(s) among ${nodeSignalRefs.length} real signals`
+        : nodeSignal?.label ?? (rustImpact?.ok ? "verified impact size" : "no real signal evidence yet");
+    const boundaryCount = new Set([
+      ...surfaceImpact.impacted.map((entry) => entry.repository),
+      ...sharedSurfaces
+        .filter((surface) =>
+          surface.usage.some((usage) =>
+            usage.files.some((file) => directFiles.some((item) => item.path === file && item.repository === usage.repository)),
+          ),
+        )
+        .map((surface) => `${surface.kind}:${surface.name}`),
+    ]).size;
     const metrics: Array<[string, string, string]> = [
-      [String(rustLoading ? "…" : risk), "Risk of 100", nodeSignal?.label ?? "from live health / impact size"],
-      [String(direct), "Direct files", "seeded from this node's real paths"],
+      [String(rustLoading && !nodeSignalRefs.length ? "…" : risk), "Risk of 100", riskSource],
+      [String(direct), "Direct files", "real signal paths + analyzed paths"],
       [String(indirect), "Indirect", "dependents found by the engine"],
-      [String(crossRepo.length), "Boundary crossed", "other repos reached"],
+      [String(boundaryCount), "Boundary crossed", "external services and repos reached"],
     ];
     return (
       <div className="rounded-2xl border border-border/60 bg-surface/50 p-5 sm:p-6">
@@ -1671,14 +1748,28 @@ export function TeamNodeInspector({
         </div>
 
         <Group label="Directly changed">
-          {nodePathsList.length ? (
-            <div className="flex flex-wrap gap-1.5">
-              {nodePathsList.slice(0, 16).map((path) => (
-                <Chip key={path} label={path} />
-              ))}
-            </div>
+          {directFiles.length ? (
+            <>
+              <div className="flex flex-wrap gap-1.5">
+                {directFiles.slice(0, 20).map((item) => (
+                  <Chip
+                    key={`${item.repository}::${item.path}`}
+                    label={item.path}
+                    href={githubUrl(item.repository, item.path)}
+                  />
+                ))}
+              </div>
+              <p className="text-muted-foreground mt-2 text-[11px]">
+                {directFiles.slice(0, 6).map((item) => `${repoShort(item.repository)} · ${item.source}`).join(" · ")}
+                {directFiles.length > 20 ? ` · +${directFiles.length - 20} more` : ""}
+              </p>
+            </>
           ) : (
-            <Empty>This node has no specific analyzed path — impact is seeded from the public contracts in scope.</Empty>
+            <Empty>
+              {rustLoading
+                ? "Tracing dependents with the Rust engine…"
+                : "No file path is named by this node's signals or analysis — impact is seeded from public contracts in scope."}
+            </Empty>
           )}
         </Group>
 
@@ -1734,13 +1825,15 @@ export function TeamNodeInspector({
         </Group>
 
         <Callout label="Why this score.">
-          {surfaceImpact.impacted.length
-            ? `${surfaceImpact.impacted.length} other repo(s), ${surfaceImpact.impacted.reduce((n, e) => n + e.files.length, 0)} exact file(s): the seeded files use the same shared tables/services those files use. This is derived from real analysis usage, not an estimate.`
-            : rustImpact
-              ? rustImpact.ok
-                ? `Rust engine over ${rustGraph.paths.length} files and ${rustGraph.edges.length} proven import/contract edges at depth 8; ${relevantContracts.length} public contract(s) on the path.`
-                : `Rust engine unavailable (${rustImpact.limitations[0] ?? "unknown"}) — the ${rustImpact.total} impacted files came from a labelled TypeScript fallback and are not authoritative.`
-              : `No analyzed internal imports in scope yet — impact cannot be computed; ${relevantContracts.length} public contract(s) recorded.`}
+          {nodeSignalRefs.length
+            ? `${nodeSignalRefs.length} real signal(s) in this node: ${nodeSignalRefs.filter((r) => ["critical", "error"].includes(r.severity)).length} error/critical, ${nodeSignalRefs.filter((r) => r.severity === "warning").length} warning. ${directFiles.length} exact file path(s) named; ${indirect} dependent file(s) found by the engine.`
+            : surfaceImpact.impacted.length
+              ? `${surfaceImpact.impacted.length} other repo(s), ${surfaceImpact.impacted.reduce((n, e) => n + e.files.length, 0)} exact file(s): the seeded files use the same shared tables/services those files use.`
+              : rustImpact
+                ? rustImpact.ok
+                  ? `Rust engine over ${rustGraph.paths.length} files and ${rustGraph.edges.length} proven import/contract edges at depth 8.`
+                  : `Rust engine unavailable (${rustImpact.limitations[0] ?? "unknown"}) — ${rustImpact.total} impacted files from a labelled fallback, not authoritative.`
+                : "No real signal, shared surface or analyzed import in this scope — nothing is invented to fill the number."}
         </Callout>
       </div>
     );
