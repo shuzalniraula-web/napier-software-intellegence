@@ -41,6 +41,54 @@ type Member = {
 
 type Memory = { verifiedOutcomes: number; lessonsLearned: number; lessonsTotal: number } | null;
 
+/** EEV report payload from /api/company/report (same source as /company/report). */
+type EevReport = {
+  generatedAt: string;
+  headline: string;
+  repositories: number;
+  workspaces: Array<{ id: string; name: string; repositories: number; guard: number; inherited: boolean }>;
+  policy: { maxRiskScore: number; protectedPaths: string[] };
+  metrics: { source: string; reviews: number; outcomes: number; breaks: number; events: number } | null;
+  evaluation: {
+    coverage: "measured" | "insufficient";
+    score: number | null;
+    changesReviewed: number;
+    accuracy: number | null;
+    risksCaught: number;
+    creditsSaved: number;
+    medianTimeToRiskMs: number | null;
+    resolved: number;
+    breaks: number;
+    operations: {
+      consulted: { pushes: number; consulted: number; value: number | null; coverage: "measured" | "insufficient" };
+      guard: { resolved: number; correct: number; value: number | null; coverage: "measured" | "insufficient" };
+      memory: {
+        withMemory: { resolved: number; breaks: number; breakRate: number | null };
+        withoutMemory: { resolved: number; breaks: number; breakRate: number | null };
+        value: number | null;
+        coverage: "measured" | "insufficient";
+      };
+      loop: { outcomes: number; retuned: number; inherited: number; lastOutcomeAt: string | null; lastRetunedAt: string | null; lastInheritedAt: string | null };
+    } | null;
+  } | null;
+  operationHeadline: string | null;
+  consequence?: {
+    summary: { lessons: number; learned: number; protectedPaths: number; blindSpots: number; overGuards: number; stablePaths: number; averageConfidence: number; reviewsExplained: number; outcomesExplained: number };
+    topLessons: Array<{ repository: string; path: string | null; kind: string; title: string; lesson: string; confidence: number; breaks: number; resolved: number; caught: number; misses: number; lastAt: string }>;
+  };
+};
+type EevSlo = { samples: number; p95Ms: number | null; availability: number | null; errorRate: number | null; budget: string };
+type EevMetering = { metric: string; quantity: number; unit: string }[];
+type EevBilling = {
+  lines: Array<{ metric: string; quantity: number; amount: number }>;
+  subtotal: number;
+  evidence: { coverage: string; valueRatio: number | null };
+};
+type EevInfrastructure = {
+  services: Record<string, { status: string; backend: string }>;
+  tables: Record<string, boolean>;
+};
+
 /** A tap-to-evidence panel: the real rows behind a headline number. */
 type EvidenceDetail = {
   scope: "stats" | "work";
@@ -241,11 +289,18 @@ export function WorkspaceCompany({
   const [org, setOrg] = useState<OrgDataView | null>(null);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [detail, setDetail] = useState<EvidenceDetail | null>(null);
-  const [companyTab, setCompanyTab] = useState<"overview" | "people" | "repos" | "incidents">(
-    "overview",
-  );
+  const [companyTab, setCompanyTab] = useState<
+    "overview" | "people" | "repos" | "incidents" | "eev"
+  >("overview");
   const [incidents, setIncidents] = useState<ConsequenceMemoryRecord[] | null>(null);
   const [incidentsUnavailable, setIncidentsUnavailable] = useState(false);
+  const [eevReport, setEevReport] = useState<EevReport | null>(null);
+  const [eevUnavailable, setEevUnavailable] = useState(false);
+  const [eevCopied, setEevCopied] = useState(false);
+  const [eevSlo, setEevSlo] = useState<EevSlo | null>(null);
+  const [eevMetering, setEevMetering] = useState<EevMetering>([]);
+  const [eevBilling, setEevBilling] = useState<EevBilling | null>(null);
+  const [eevInfrastructure, setEevInfrastructure] = useState<EevInfrastructure | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -312,6 +367,73 @@ export function WorkspaceCompany({
       active = false;
     };
   }, [workspaceId]);
+
+  // EEV report: same company endpoint as /company/report, fetched lazily the
+  // first time the tab opens. Secondary sections fail soft like the report page.
+  useEffect(() => {
+    if (companyTab !== "eev" || eevReport || eevUnavailable) return;
+    let active = true;
+    const base = `/api/team/workspaces/${encodeURIComponent(workspaceId)}`;
+    fetch("/api/company/report", { signal: AbortSignal.timeout(30_000) })
+      .then((response) => {
+        if (!response.ok) throw new Error("EEV report unavailable");
+        return response.json() as Promise<EevReport>;
+      })
+      .then((data) => {
+        if (active) setEevReport(data);
+      })
+      .catch(() => {
+        if (active) setEevUnavailable(true);
+      });
+    fetch(`${base}/slo`, { signal: AbortSignal.timeout(30_000) })
+      .then((r) => (r.ok ? (r.json() as Promise<EevSlo>) : null))
+      .then((d) => active && setEevSlo(d))
+      .catch(() => undefined);
+    fetch(`${base}/metering`, { signal: AbortSignal.timeout(30_000) })
+      .then((r) =>
+        r.ok
+          ? (r.json() as Promise<{ totals: EevMetering }>).then((d) => d.totals)
+          : null,
+      )
+      .then((d) => active && setEevMetering(d ?? []))
+      .catch(() => undefined);
+    fetch(`${base}/billing`, { signal: AbortSignal.timeout(30_000) })
+      .then((r) => (r.ok ? (r.json() as Promise<EevBilling>) : null))
+      .then((d) => active && setEevBilling(d))
+      .catch(() => undefined);
+    fetch("/api/company/infrastructure", { signal: AbortSignal.timeout(30_000) })
+      .then((r) => (r.ok ? (r.json() as Promise<EevInfrastructure>) : null))
+      .then((d) => active && setEevInfrastructure(d))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [companyTab, eevReport, eevUnavailable, workspaceId]);
+
+  const copyEevReport = async () => {
+    if (!eevReport) return;
+    const text = [
+      "Napier — how it is doing for your company",
+      eevReport.headline,
+      `Generated ${new Date(eevReport.generatedAt).toLocaleString()}`,
+      `Workspaces: ${eevReport.workspaces.length} · repositories: ${eevReport.repositories}`,
+      `Company guard: ${eevReport.policy.maxRiskScore} · protected paths: ${eevReport.policy.protectedPaths.length}`,
+      eevReport.evaluation
+        ? `Checked changes: ${eevReport.evaluation.changesReviewed}. Right ${eevReport.evaluation.accuracy ?? "—"}% of the time. Risks caught: ${eevReport.evaluation.risksCaught}.`
+        : "No evaluation data.",
+      eevReport.metrics
+        ? `Signals via ${eevReport.metrics.source} · ${eevReport.metrics.events} events · ${eevReport.metrics.outcomes} outcomes · ${eevReport.metrics.breaks} breaks`
+        : "No signal metrics.",
+      eevReport.operationHeadline ?? "Nothing measured yet.",
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setEevCopied(true);
+      setTimeout(() => setEevCopied(false), 2000);
+    } catch {
+      setEevCopied(false);
+    }
+  };
 
   // Team = actual workspace members (the membership table). Signal
   // actors who are not members are activity, not team — mixing them
@@ -573,6 +695,7 @@ export function WorkspaceCompany({
             ["people", "People"],
             ["repos", "Repos"],
             ["incidents", incidents !== null ? `Incidents (${openIncidents.length} open)` : "Incidents"],
+            ["eev", "EEV report"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -1097,6 +1220,293 @@ export function WorkspaceCompany({
         </section>
       )}
 
+      {companyTab === "eev" && (
+        <section className="space-y-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-xl font-semibold tracking-tight">EEV report</h3>
+              <p className="text-muted-foreground mt-1 text-sm">
+                Is Napier working for your company?
+              </p>
+            </div>
+            {eevReport && (
+              <button
+                type="button"
+                onClick={() => void copyEevReport()}
+                className="text-primary shrink-0 text-xs hover:underline"
+              >
+                {eevCopied ? "Copied" : "Copy report"}
+              </button>
+            )}
+          </div>
+
+          {eevUnavailable ? (
+            <p className="text-muted-foreground text-[11px] leading-relaxed">
+              EEV report unavailable right now — it builds from your company evaluation ledger,
+              which is not reachable from this workspace at the moment.
+            </p>
+          ) : !eevReport ? (
+            <p className="text-muted-foreground text-[11px] leading-relaxed">Building report…</p>
+          ) : (
+            <>
+              <div>
+                <p className="text-sm font-medium">{eevReport.headline}</p>
+                <p className="text-muted-foreground mt-1 text-[10px]">
+                  Generated {new Date(eevReport.generatedAt).toLocaleString()}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-x-10 gap-y-4 sm:grid-cols-4">
+                {(
+                  [
+                    ["Workspaces", eevReport.workspaces.length],
+                    ["Repositories", eevReport.repositories],
+                    ["Guard", eevReport.policy.maxRiskScore],
+                    ["Protected paths", eevReport.policy.protectedPaths.length],
+                  ] as Array<[string, number]>
+                ).map(([label, value]) => (
+                  <div key={label}>
+                    <p className="text-2xl font-semibold tracking-tight">{value}</p>
+                    <p className="text-muted-foreground mt-0.5 text-[10px]">{label}</p>
+                  </div>
+                ))}
+              </div>
+
+              {eevReport.evaluation && (
+                <div>
+                  <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+                    What it caught
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-xs">
+                    <span>
+                      <strong className="font-mono">{eevReport.evaluation.changesReviewed}</strong>{" "}
+                      checked
+                    </span>
+                    <span>
+                      <strong className="font-mono">
+                        {eevReport.evaluation.accuracy === null
+                          ? "—"
+                          : `${eevReport.evaluation.accuracy}%`}
+                      </strong>{" "}
+                      right
+                    </span>
+                    <span>
+                      <strong className="font-mono">{eevReport.evaluation.risksCaught}</strong>{" "}
+                      caught
+                    </span>
+                    <span>
+                      <strong className="font-mono">{eevReport.evaluation.creditsSaved}</strong>{" "}
+                      calls saved
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {eevReport.evaluation?.operations && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+                      Is Napier working?
+                    </p>
+                    <p className="text-muted-foreground text-[10px]">Last 30 days</p>
+                  </div>
+                  <p className="text-foreground/90 text-[13px] leading-relaxed">
+                    {eevReport.operationHeadline}
+                  </p>
+
+                  <div className="flex items-baseline gap-4">
+                    <p className="text-muted-foreground w-24 shrink-0 text-[11px]">Do agents check?</p>
+                    <p className="w-20 shrink-0 font-mono text-2xl font-semibold">
+                      {eevReport.evaluation.operations.consulted.value === null
+                        ? "—"
+                        : `${eevReport.evaluation.operations.consulted.value}%`}
+                    </p>
+                    <p className="text-foreground/80 min-w-0 flex-1 text-[12px] leading-relaxed">
+                      {eevReport.evaluation.operations.consulted.coverage === "measured"
+                        ? `${eevReport.evaluation.operations.consulted.consulted} of ${eevReport.evaluation.operations.consulted.pushes} real changes were checked with Napier first.`
+                        : "No changes have landed yet. Connect GitHub and this number appears."}
+                    </p>
+                  </div>
+
+                  <div className="flex items-baseline gap-4">
+                    <p className="text-muted-foreground w-24 shrink-0 text-[11px]">Is the guard right?</p>
+                    <p className="w-20 shrink-0 font-mono text-2xl font-semibold">
+                      {eevReport.evaluation.operations.guard.value === null
+                        ? "—"
+                        : `${eevReport.evaluation.operations.guard.value}%`}
+                    </p>
+                    <p className="text-foreground/80 min-w-0 flex-1 text-[12px] leading-relaxed">
+                      {eevReport.evaluation.operations.guard.coverage === "measured"
+                        ? `Right ${eevReport.evaluation.operations.guard.correct} times out of ${eevReport.evaluation.operations.guard.resolved}, judged against what CI actually did.`
+                        : "CI has not reported on enough changes yet."}
+                    </p>
+                  </div>
+
+                  <div className="flex items-baseline gap-4">
+                    <p className="text-muted-foreground w-24 shrink-0 text-[11px]">Does memory help?</p>
+                    <p className="w-20 shrink-0 font-mono text-2xl font-semibold">
+                      {eevReport.evaluation.operations.memory.value === null
+                        ? "—"
+                        : `${eevReport.evaluation.operations.memory.value > 0 ? "−" : "+"}${Math.abs(eevReport.evaluation.operations.memory.value)} pts`}
+                    </p>
+                    <p className="text-foreground/80 min-w-0 flex-1 text-[12px] leading-relaxed">
+                      {eevReport.evaluation.operations.memory.coverage === "measured"
+                        ? `Paths Napier learned from broke ${eevReport.evaluation.operations.memory.withMemory.breakRate}% of the time. Ones it never learned broke ${eevReport.evaluation.operations.memory.withoutMemory.breakRate}%.`
+                        : "Not enough history on both sides to compare yet."}
+                    </p>
+                  </div>
+
+                  <p className="text-muted-foreground text-[11px]">
+                    {eevReport.evaluation.operations.loop.outcomes === 0
+                      ? "The loop has not run yet: no CI outcome has arrived."
+                      : `The loop ran ${eevReport.evaluation.operations.loop.outcomes} outcome(s) · guard retuned ${eevReport.evaluation.operations.loop.retuned} time(s) · ${eevReport.evaluation.operations.loop.inherited} lesson(s) inherited by agents.`}
+                  </p>
+                </div>
+              )}
+
+              {eevReport.consequence && eevReport.consequence.summary.learned > 0 && (
+                <div>
+                  <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+                    Consequence memory
+                  </p>
+                  <p className="text-muted-foreground mt-1 text-xs">
+                    What the company already paid for. Every lesson below came from a reviewed
+                    change and an observed CI or deploy outcome.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-xs">
+                    <span>
+                      <strong className="font-mono">{eevReport.consequence.summary.learned}</strong>{" "}
+                      learned lessons
+                    </span>
+                    <span>
+                      <strong className="font-mono">
+                        {eevReport.consequence.summary.protectedPaths}
+                      </strong>{" "}
+                      protected paths
+                    </span>
+                    <span>
+                      <strong className="font-mono">{eevReport.consequence.summary.blindSpots}</strong>{" "}
+                      blind spots
+                    </span>
+                    <span>
+                      <strong className="font-mono">
+                        {Math.round(eevReport.consequence.summary.averageConfidence * 100)}%
+                      </strong>{" "}
+                      avg confidence
+                    </span>
+                  </div>
+                  {eevReport.consequence.topLessons.length > 0 && (
+                    <ul className="mt-4 space-y-2">
+                      {eevReport.consequence.topLessons.map((lesson) => (
+                        <li key={`${lesson.repository}-${lesson.path ?? "-"}`} className="text-xs">
+                          <span className="text-foreground font-medium">{lesson.title}</span>
+                          <span className="text-muted-foreground"> · {lesson.lesson}</span>
+                          <span className="text-muted-foreground font-mono">
+                            {" "}
+                            · {Math.round(lesson.confidence * 100)}% confidence
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              {(eevSlo || eevMetering.length > 0) && (
+                <div>
+                  <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+                    Service level
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-xs">
+                    <span>
+                      <strong className="font-mono">
+                        {eevSlo?.p95Ms === null || eevSlo?.p95Ms === undefined
+                          ? "—"
+                          : `${eevSlo.p95Ms}ms`}
+                      </strong>{" "}
+                      p95
+                    </span>
+                    <span>
+                      <strong className="font-mono">
+                        {eevSlo?.availability === null || eevSlo?.availability === undefined
+                          ? "—"
+                          : `${Math.round(eevSlo.availability * 100)}%`}
+                      </strong>{" "}
+                      availability
+                    </span>
+                    <span>
+                      <strong className="font-mono">{eevSlo?.budget ?? "no data"}</strong> budget
+                    </span>
+                    {eevMetering.slice(0, 4).map((item) => (
+                      <span key={item.metric}>
+                        <strong className="font-mono">{item.quantity}</strong> {item.metric}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(eevBilling || eevInfrastructure) && (
+                <div>
+                  <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+                    Infrastructure &amp; allocation
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-xs">
+                    {eevInfrastructure &&
+                      Object.entries(eevInfrastructure.services).map(([name, service]) => (
+                        <span key={name}>
+                          <strong className="font-mono">{service.status}</strong> {name} ·{" "}
+                          {service.backend}
+                        </span>
+                      ))}
+                    {eevBilling && (
+                      <>
+                        <span>
+                          <strong className="font-mono">${eevBilling.subtotal.toFixed(4)}</strong>{" "}
+                          allocated
+                        </span>
+                        <span>
+                          <strong className="font-mono">
+                            {eevBilling.evidence.valueRatio === null
+                              ? "—"
+                              : `${eevBilling.evidence.valueRatio}x`}
+                          </strong>{" "}
+                          value ratio
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <p className="text-muted-foreground mt-2 text-[10px]">
+                    Allocation only — Napier does not charge or collect payments.
+                  </p>
+                </div>
+              )}
+
+              <div>
+                <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+                  Workspaces
+                </p>
+                <div className="mt-2">
+                  {eevReport.workspaces.map((workspace) => (
+                    <div
+                      key={workspace.id}
+                      className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-border/40 py-2 text-[11px] last:border-b-0"
+                    >
+                      <span className="font-medium">{workspace.name}</span>
+                      <span className="text-muted-foreground">
+                        {workspace.repositories} repos · guard {workspace.guard}
+                      </span>
+                      <span className="text-muted-foreground ml-auto">
+                        {workspace.inherited ? "inherited" : "overridden"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </section>
+      )}
     </section>
   );
 }
