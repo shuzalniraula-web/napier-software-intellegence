@@ -21,6 +21,13 @@ import type { ConsequenceLesson } from "@/lib/neural-consequence";
 import { classifyBoundaries, type BoundaryContract } from "@/lib/org-boundary";
 import { impactPathsWithRust } from "@/lib/rust-engine";
 import { explainLesson } from "@/lib/consequence-explain";
+import {
+  chainFor,
+  impactOf,
+  indexAnalysis,
+  levelFor,
+  type ImpactReport,
+} from "@/lib/analysis/impact";
 import type { CoreAiFileEvidence } from "@/lib/core-ai";
 import { readJsonSafe } from "@/lib/safe-json";
 
@@ -779,6 +786,60 @@ export function TeamNodeInspector({
         .sort((a, b) => b.files.length - a.files.length || a.repository.localeCompare(b.repository)),
     };
   }, [sharedSurfaces, nodePathsList, nodeSignalRefs]);
+
+  /* The SAME impact engine the single-repo dossier uses (indexAnalysis +
+     impactOf), applied to every analyzed repo in scope. Seeds come from
+     signal paths for that repo, the node's own analyzed paths, and — for
+     whole-workspace nodes — shared-surface files. No estimates. */
+  type RepoImpact = {
+    repository: string;
+    report: ImpactReport;
+    services: string[];
+    packages: string[];
+    cycles: string[][];
+  };
+  const crossRepoImpact = useMemo<RepoImpact[]>(() => {
+    const out: RepoImpact[] = [];
+    for (const snapshot of snapshots) {
+      const repository = snapshot.repository?.full_name ?? "";
+      const analysis = snapshot.analysis;
+      if (!repository || !scope.repos.has(repository) || !analysis?.files?.length) continue;
+      const seeds = new Set<string>();
+      for (const ref of nodeSignalRefs) {
+        if (ref.repository === repository && ref.path) seeds.add(ref.path);
+      }
+      const nodePathsForRepo = node?.repo && node.repo !== repository ? [] : nodePathsList;
+      for (const path of nodePathsForRepo) seeds.add(path);
+      if (!nodePathsForRepo.length && !nodeSignalRefs.length) {
+        for (const surface of sharedSurfaces) {
+          for (const usage of surface.usage) {
+            if (usage.repository === repository)
+              for (const file of usage.files) seeds.add(file);
+          }
+        }
+      }
+      if (!seeds.size) continue;
+      const index = indexAnalysis(analysis);
+      const report = impactOf(index, [...seeds], 8);
+      const seedList = [...seeds];
+      const services = [...new Set(seedList.flatMap((path) => index.files.get(path)?.services ?? []))];
+      const packages = [
+        ...new Set(
+          seedList.flatMap(
+            (path) =>
+              index.files
+                .get(path)
+                ?.imports.filter((imp) => imp.kind === "external" && imp.target)
+                .map((imp) => imp.target!) ?? [],
+          ),
+        ),
+      ].sort();
+      const seedSet = new Set(seedList);
+      const cycles = (analysis.cycles ?? []).filter((cycle) => cycle.some((path) => seedSet.has(path)));
+      out.push({ repository, report, services, packages, cycles });
+    }
+    return out.sort((a, b) => b.report.impacted.length - a.report.impacted.length || a.repository.localeCompare(b.repository));
+  }, [snapshots, scope.repos, node, nodePathsList, nodeSignalRefs, sharedSurfaces]);
 
   /* ---------------- Rust cross-repo impact ---------------- */
 
@@ -1686,100 +1747,181 @@ export function TeamNodeInspector({
   };
 
   const ImpactPillar = () => {
-    const crossRepo = rustImpact?.byRepo.filter((r) => r.crossRepo) ?? [];
-    const withinScope = rustImpact?.byRepo.filter((r) => !r.crossRepo) ?? [];
-    // Direct files = real paths named by this node's signals (repo+path)
-    // plus any analyzed paths the node itself represents.
-    const directFiles = [...new Map(
-      [
-        ...nodeSignalRefs.filter((ref) => ref.path).map((ref) => ({ repository: ref.repository, path: ref.path!, source: `${ref.severity} signal` })),
-        ...nodePathsList.map((path) => ({ repository: scope.repos.values().next().value ?? "", path, source: "analyzed path" })),
-      ].map((item) => [`${item.repository}::${item.path}`, item]),
-    ).values()];
-    const direct = directFiles.length;
-    const indirect = Math.max(0, (rustImpact?.total ?? 0) - direct);
-    // Risk never invents a value: it comes from real signal severities when
-    // available, then live health, then verified impact size.
-    const severityRisk = () => {
-      if (!nodeSignalRefs.length) return null;
-      const weight: Record<string, number> = {
-        critical: 100,
-        error: 85,
-        warning: 55,
-        info: 20,
-      };
-      const top = Math.max(...nodeSignalRefs.map((ref) => weight[ref.severity] ?? 0));
-      const errors = nodeSignalRefs.filter((ref) => ["critical", "error"].includes(ref.severity)).length;
-      return Math.min(100, Math.max(top, Math.round(errors * 4)));
-    };
-    const risk = severityRisk() ?? nodeSignal?.score ?? (rustImpact?.ok ? Math.min(100, (rustImpact.total ?? 0) * 5) : 0);
-    const riskSource =
-      severityRisk() !== null
-        ? `${nodeSignalRefs.filter((ref) => ["critical", "error"].includes(ref.severity)).length} error/critical signal(s) among ${nodeSignalRefs.length} real signals`
-        : nodeSignal?.label ?? (rustImpact?.ok ? "verified impact size" : "no real signal evidence yet");
-    const boundaryCount = new Set([
-      ...surfaceImpact.impacted.map((entry) => entry.repository),
-      ...sharedSurfaces
-        .filter((surface) =>
-          surface.usage.some((usage) =>
-            usage.files.some((file) => directFiles.some((item) => item.path === file && item.repository === usage.repository)),
+    const totalImpacted = crossRepoImpact.reduce((sum, r) => sum + r.report.impacted.length, 0);
+    const totalRuntime = crossRepoImpact.reduce((sum, r) => sum + r.report.runtimeCount, 0);
+    const entrypoints = crossRepoImpact.flatMap((r) =>
+      r.report.entrypoints.map((item) => ({ ...item, repository: r.repository, report: r.report })),
+    );
+    const tests = crossRepoImpact.flatMap((r) =>
+      r.report.tests.map((item) => ({ ...item, repository: r.repository })),
+    );
+    const directImports = crossRepoImpact.flatMap((r) =>
+      r.report.direct.map((item) => ({ ...item, repository: r.repository })),
+    );
+    const allServices = [...new Set(crossRepoImpact.flatMap((r) => r.services))];
+    const allPackages = [...new Set(crossRepoImpact.flatMap((r) => r.packages))];
+    const areas = new Map<string, number>();
+    for (const entry of crossRepoImpact)
+      for (const area of entry.report.areas)
+        areas.set(area.area, (areas.get(area.area) ?? 0) + area.files);
+    const cycles = crossRepoImpact.flatMap((r) => r.cycles.map((c) => ({ repository: r.repository, cycle: c })));
+    const overallLevel = levelFor(
+      totalRuntime,
+      entrypoints.length,
+      crossRepoImpact.reduce((sum, r) => sum + r.report.seeds.length, 0) || 1,
+    );
+    const signalRisk = nodeSignalRefs.length
+      ? Math.min(
+          100,
+          Math.max(
+            ...nodeSignalRefs.map((ref) =>
+              ref.severity === "critical" ? 100 : ref.severity === "error" ? 85 : ref.severity === "warning" ? 55 : 20,
+            ),
           ),
+          nodeSignalRefs.filter((ref) => ["critical", "error"].includes(ref.severity)).length * 4,
         )
-        .map((surface) => `${surface.kind}:${surface.name}`),
-    ]).size;
-    const metrics: Array<[string, string, string]> = [
-      [String(rustLoading && !nodeSignalRefs.length ? "…" : risk), "Risk of 100", riskSource],
-      [String(direct), "Direct files", "real signal paths + analyzed paths"],
-      [String(indirect), "Indirect", "dependents found by the engine"],
-      [String(boundaryCount), "Boundary crossed", "external services and repos reached"],
-    ];
+      : null;
+
+    const FileLine = ({
+      repository,
+      path,
+      line,
+      tag,
+    }: {
+      repository: string;
+      path: string;
+      line: number;
+      tag?: string | undefined;
+    }) => (
+      <a
+        href={
+          line > 0
+            ? `https://github.com/${repository}/blob/HEAD/${path.split("/").map(encodeURIComponent).join("/")}#L${line}`
+            : githubUrl(repository, path)
+        }
+        target="_blank"
+        rel="noreferrer"
+        className="flex flex-wrap items-baseline gap-x-2 hover:text-primary"
+      >
+        <span className="font-mono text-xs">{path}</span>
+        {line > 0 && <span className="text-muted-foreground font-mono text-[10px]">:{line}</span>}
+        {tag && <span className="text-muted-foreground ml-auto text-[10px]">{tag}</span>}
+      </a>
+    );
+
     return (
-      <div className="rounded-2xl border border-border/60 bg-surface/50 p-5 sm:p-6">
-        <div className="grid grid-cols-2 gap-3">
-          {metrics.map(([value, label, sub]) => (
-            <div key={label} className="bg-background/60 rounded-xl p-4">
-              <p className={cn("text-2xl font-semibold", label === "Risk of 100" && Number(value) >= 70 && "text-rose-400")}>
-                {value}
-              </p>
-              <p className="mt-1 text-sm font-medium">{label}</p>
-              <p className="text-muted-foreground mt-0.5 text-[11px]">{sub}</p>
-            </div>
-          ))}
+      <div className="space-y-5">
+        <div
+          className={cn(
+            "rounded-xl border p-4 text-left",
+            overallLevel === "Critical"
+              ? "border-rose-500/40 bg-rose-500/10"
+              : overallLevel === "High"
+                ? "border-amber-500/40 bg-amber-500/10"
+                : "border-border bg-surface/60",
+          )}
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold">{overallLevel} impact</span>
+            <span className="text-muted-foreground font-mono text-[10px]">
+              {crossRepoImpact.length} repo(s) · {signalRisk !== null ? `${signalRisk}/100 signal risk` : "from real import graph"}
+            </span>
+          </div>
+          <p className="mt-2 text-sm leading-relaxed">
+            Changing this node reaches <strong>{totalRuntime}</strong> runtime file
+            {totalRuntime === 1 ? "" : "s"} across {crossRepoImpact.length} analyzed repo
+            {crossRepoImpact.length === 1 ? "" : "s"}, including <strong>{entrypoints.length}</strong>{" "}
+            page/API entry point{entrypoints.length === 1 ? "" : "s"}.{" "}
+            {tests.length ? `${tests.length} test file${tests.length === 1 ? "" : "s"} import it.` : "No test file imports it."}{" "}
+            {totalImpacted > totalRuntime
+              ? `Plus ${totalImpacted - totalRuntime} type-only dependents.`
+              : ""}
+          </p>
+          {signalRisk !== null && (
+            <p className="text-muted-foreground mt-1 text-[11px]">
+              Risk from {nodeSignalRefs.length} real signal(s):{" "}
+              {nodeSignalRefs.filter((r) => ["critical", "error"].includes(r.severity)).length} error/critical ·{" "}
+              {nodeSignalRefs.filter((r) => r.severity === "warning").length} warning ·{" "}
+              {nodeSignalRefs.filter((r) => r.severity === "info").length} info.
+            </p>
+          )}
         </div>
 
-        <Group label="Directly changed">
-          {directFiles.length ? (
-            <>
-              <div className="flex flex-wrap gap-1.5">
-                {directFiles.slice(0, 20).map((item) => (
-                  <Chip
-                    key={`${item.repository}::${item.path}`}
-                    label={item.path}
-                    href={githubUrl(item.repository, item.path)}
-                  />
-                ))}
+        <Group label="Directly imported by — file:line">
+          {directImports.length ? (
+            directImports.slice(0, 14).map((item) => (
+              <div key={`${item.repository}::${item.path}`}>
+                <FileLine
+                  repository={item.repository}
+                  path={item.path}
+                  line={item.line}
+                  tag={`${repoShort(item.repository)} · ${item.typeOnly ? "type only" : item.role}`}
+                />
               </div>
-              <p className="text-muted-foreground mt-2 text-[11px]">
-                {directFiles.slice(0, 6).map((item) => `${repoShort(item.repository)} · ${item.source}`).join(" · ")}
-                {directFiles.length > 20 ? ` · +${directFiles.length - 20} more` : ""}
-              </p>
-            </>
+            ))
           ) : (
-            <Empty>
-              {rustLoading
-                ? "Tracing dependents with the Rust engine…"
-                : "No file path is named by this node's signals or analysis — impact is seeded from public contracts in scope."}
-            </Empty>
+            <Empty>Nothing imports these files in the analyzed graph — entry point, convention-loaded, or unused.</Empty>
+          )}
+          {directImports.length > 14 && (
+            <Empty>+{directImports.length - 14} more directly importing files</Empty>
           )}
         </Group>
 
-        <Group label="Shared-surface blast radius — exact files">
+        <Group label="Entry points affected — shortest import chain">
+          {entrypoints.length ? (
+            entrypoints.slice(0, 10).map((item) => (
+              <div key={`${item.repository}::${item.path}`}>
+                <FileLine repository={item.repository} path={item.path} line={0} tag={repoShort(item.repository)} />
+                <p className="text-muted-foreground mt-0.5 truncate font-mono text-[10px]">
+                  {chainFor(item.report, item.path)
+                    .map((p) => p.split("/").pop())
+                    .join(" → ")}
+                </p>
+              </div>
+            ))
+          ) : (
+            <Empty>No page or API route depends on this through runtime imports.</Empty>
+          )}
+        </Group>
+
+        <Group label="Tests to run">
+          {tests.length ? (
+            <div className="flex flex-wrap gap-1.5">
+              {tests.slice(0, 16).map((item) => (
+                <Chip
+                  key={`${item.repository}::${item.path}`}
+                  label={`${repoShort(item.repository)} · ${item.path}`}
+                  href={githubUrl(item.repository, item.path)}
+                />
+              ))}
+            </div>
+          ) : (
+            <Empty>No tests reach this code — verify manually.</Empty>
+          )}
+        </Group>
+
+        <Group label="Areas affected">
+          {areas.size ? (
+            <div className="flex flex-wrap gap-1.5">
+              {[...areas.entries()]
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 16)
+                .map(([area, files]) => (
+                  <Chip key={area} label={`${area} · ${files}`} />
+                ))}
+            </div>
+          ) : (
+            <Empty>Contained to this node.</Empty>
+          )}
+        </Group>
+
+        <Group label="Cross-repo reach — exact files affected">
           {surfaceImpact.impacted.length ? (
             surfaceImpact.impacted.map((entry) => (
               <div key={entry.repository}>
                 <Row
                   title={entry.repository}
-                  subtitle={`${entry.files.length} file${entry.files.length === 1 ? "" : "s"} in this repo use the same surfaces as the seeded files · ${entry.surfaces.slice(0, 5).join(", ")}`}
+                  subtitle={`${entry.files.length} file${entry.files.length === 1 ? "" : "s"} use the same shared tables/services · ${entry.surfaces.slice(0, 5).join(", ")}`}
                   bar={Math.min(100, entry.files.length * 10)}
                 />
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1793,47 +1935,59 @@ export function TeamNodeInspector({
             <Empty>
               {sharedSurfaces.length === 0
                 ? "No shared service or data resource found across the analyzed repos in this scope."
-                : "The seeded files do not use any surface that another repo also uses."}
+                : "No seeded file uses a surface that another repo also uses."}
             </Empty>
           )}
         </Group>
 
-        <Group label="Knock-on effects">
-          {rustLoading ? (
-            <Empty>Tracing dependents with the Rust engine…</Empty>
-          ) : crossRepo.length ? (
-            crossRepo.slice(0, 10).map((entry) => (
-              <Row
-                key={entry.repository}
-                title={entry.repository}
-                subtitle={`${entry.count} impacted file${entry.count === 1 ? "" : "s"} · ${unitOfRepo(entry.repository)} · e.g. ${entry.examples.join(" · ")}`}
-                bar={Math.min(100, entry.count * 10)}
-              />
-            ))
+        <Group label="Depends on — internal imports and packages">
+          {allPackages.length ? (
+            <div className="flex flex-wrap gap-1.5">
+              {allPackages.slice(0, 30).map((pkg) => (
+                <Chip key={pkg} label={pkg} />
+              ))}
+            </div>
           ) : (
-            <Empty>
-              No dependent outside the seeded repos. {unanalyzedFacts.length > 0
-                ? `${unanalyzedFacts.length} repo(s) are unanalyzed — unknown is not the same as safe.`
-                : "The scope is self-contained in the current analyses."}
-            </Empty>
+            <Empty>No external packages imported by the seeded files.</Empty>
           )}
-          {withinScope.length > 0 && (
+          {crossRepoImpact.length > 0 && (
             <Empty>
-              Inside seeded repos: {withinScope.map((e) => `${repoShort(e.repository)} ${e.count}`).join(" · ")}
+              Internal imports traced per repo:{" "}
+              {crossRepoImpact
+                .map((entry) => `${repoShort(entry.repository)} ${entry.report.impacted.length} reached`)
+                .join(" · ")}
             </Empty>
           )}
         </Group>
+
+        <Group label="External systems touched">
+          {allServices.length ? (
+            <div className="flex flex-wrap gap-1.5">
+              {allServices.map((id) => (
+                <Chip key={id} label={id} />
+              ))}
+            </div>
+          ) : (
+            <Empty>No external service used by the seeded files in the analyzed repos.</Empty>
+          )}
+        </Group>
+
+        {cycles.length > 0 && (
+          <Group label="Structural warnings">
+            {cycles.slice(0, 5).map((entry) => (
+              <Row
+                key={`${entry.repository}:${entry.cycle.join(",")}`}
+                title={`Circular import across ${entry.cycle.length} files`}
+                subtitle={`${repoShort(entry.repository)} · ${entry.cycle.join(" ↔ ")}`}
+              />
+            ))}
+          </Group>
+        )}
 
         <Callout label="Why this score.">
           {nodeSignalRefs.length
-            ? `${nodeSignalRefs.length} real signal(s) in this node: ${nodeSignalRefs.filter((r) => ["critical", "error"].includes(r.severity)).length} error/critical, ${nodeSignalRefs.filter((r) => r.severity === "warning").length} warning. ${directFiles.length} exact file path(s) named; ${indirect} dependent file(s) found by the engine.`
-            : surfaceImpact.impacted.length
-              ? `${surfaceImpact.impacted.length} other repo(s), ${surfaceImpact.impacted.reduce((n, e) => n + e.files.length, 0)} exact file(s): the seeded files use the same shared tables/services those files use.`
-              : rustImpact
-                ? rustImpact.ok
-                  ? `Rust engine over ${rustGraph.paths.length} files and ${rustGraph.edges.length} proven import/contract edges at depth 8.`
-                  : `Rust engine unavailable (${rustImpact.limitations[0] ?? "unknown"}) — ${rustImpact.total} impacted files from a labelled fallback, not authoritative.`
-                : "No real signal, shared surface or analyzed import in this scope — nothing is invented to fill the number."}
+            ? `${nodeSignalRefs.length} real signal(s), ${directImports.length} direct importing file(s), ${entrypoints.length} entry point(s), ${tests.length} test(s) — computed from the same compiler-backed import graph the single-repo dossier uses.`
+            : `${crossRepoImpact.length} analyzed repo(s), ${totalImpacted} impacted file(s), ${entrypoints.length} entry point(s) — from the same compiler-backed import graph the single-repo dossier uses.`}
         </Callout>
       </div>
     );
