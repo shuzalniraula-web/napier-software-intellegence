@@ -4,7 +4,6 @@ import { NativeWorkspace } from "@/components/claude-connect/NativeWorkspace";
 import { NativeCursorWorkspace } from "@/components/cursor-connect/NativeCursorWorkspace";
 import { CodexNativeWorkspace } from "@/components/codex-connect/CodexNativeWorkspace";
 import { readJsonSafe } from "@/lib/safe-json";
-import { loadAgentCredential } from "@/lib/agent-connections.server";
 
 /**
  * The room itself - no cards, no chooser, no chrome. The agent pills in
@@ -39,38 +38,44 @@ function AgentRunPanel({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RunResult | null>(null);
   const [modelInfo, setModelInfo] = useState<ModelInfo | null>(null);
-  const [credentialKind, setCredentialKind] = useState<string | null>(null);
   const pollRef = useRef<number | null>(null);
 
-  // Fetch credential info to display model/provider
+  // Display-only model/provider info from the signed-in user's own agent
+  // connections. Credentials stay server-side; the API returns safe status
+  // fields (plus provider/model parsed server-side for OpenCode).
   useEffect(() => {
+    let active = true;
     const fetchCredential = async () => {
       try {
-        const cred = await loadAgentCredential("current-user", kind);
-        if (!cred) return;
-        setCredentialKind(cred.credentialKind);
-        const value = typeof cred.value === "string" ? cred.value : null;
-        if (kind === "opencode" && value) {
-          try {
-            const parsed = JSON.parse(value);
-            setModelInfo({
-              provider: parsed.provider || "opencode",
-              model: parsed.model || "big-pickle",
-              context: 200000, // default context
-            });
-          } catch {
-            setModelInfo({ provider: "opencode", model: "big-pickle", context: 200000 });
-          }
+        const res = await fetch("/api/issues/agent-connection", {
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (!res.ok) return;
+        const data = (await readJsonSafe(res)) as {
+          connections?: Array<{
+            agent?: string;
+            provider?: string;
+            model?: string;
+          }>;
+        } | null;
+        const entry = data?.connections?.find((c) => c.agent === kind);
+        if (!active || !entry) return;
+        if (kind === "opencode") {
+          if (entry.provider && entry.model)
+            setModelInfo({ provider: entry.provider, model: entry.model, context: 200000 });
         } else if (kind === "gemini") {
           setModelInfo({ provider: "google", model: "gemini-pro", context: 1000000 });
         } else if (kind === "qwen") {
           setModelInfo({ provider: "alibaba", model: "qwen-turbo", context: 1000000 });
         }
       } catch {
-        // Ignore credential load errors
+        // Display-only: a failed lookup leaves the plain agent label.
       }
     };
-    fetchCredential();
+    void fetchCredential();
+    return () => {
+      active = false;
+    };
   }, [kind]);
 
   const modelLabel = modelInfo ? `${modelInfo.provider}/${modelInfo.model}` : kind;

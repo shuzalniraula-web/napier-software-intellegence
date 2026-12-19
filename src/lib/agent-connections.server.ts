@@ -443,6 +443,10 @@ export type AgentConnectionStatus = {
   credentialKind: AgentCredentialKind;
   last4: string;
   updatedAt: string | null;
+  /** OpenCode only: provider/model parsed server-side from the stored
+   *  credential JSON for display. The key itself is never included. */
+  provider?: string | undefined;
+  model?: string | undefined;
 };
 
 export async function listAgentConnections(userId: string): Promise<AgentConnectionStatus[]> {
@@ -454,12 +458,28 @@ export async function listAgentConnections(userId: string): Promise<AgentConnect
   if (error) throw storageError(error, "read");
   return (data ?? [])
     .filter((row) => isConnectableAgent(row["agent"]) && isCredentialKind(row["credential_kind"]))
-    .map((row) => ({
-      agent: row["agent"] as AgentConnectionKind,
-      credentialKind: row["credential_kind"] as AgentCredentialKind,
-      last4: String(row["key_last4"] ?? ""),
-      updatedAt: (row["updated_at"] as string | null) ?? null,
-    }));
+    .map((row) => {
+      const status: AgentConnectionStatus = {
+        agent: row["agent"] as AgentConnectionKind,
+        credentialKind: row["credential_kind"] as AgentCredentialKind,
+        last4: String(row["key_last4"] ?? ""),
+        updatedAt: (row["updated_at"] as string | null) ?? null,
+      };
+      if (status.agent === "opencode") {
+        try {
+          const parsed = JSON.parse(
+            decryptKey(String(row["key_ciphertext"] ?? "")),
+          ) as Record<string, unknown>;
+          if (typeof parsed["provider"] === "string" && parsed["provider"])
+            status.provider = parsed["provider"];
+          if (typeof parsed["model"] === "string" && parsed["model"])
+            status.model = parsed["model"];
+        } catch {
+          // Display-only metadata: an undecryptable row keeps no provider/model.
+        }
+      }
+      return status;
+    });
 }
 
 export async function saveAgentConnection(

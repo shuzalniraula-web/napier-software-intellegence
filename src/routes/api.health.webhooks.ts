@@ -24,7 +24,11 @@ export const Route = createFileRoute("/api/health/webhooks")({
           const rows = (data ?? []) as Array<{ event_type?: unknown }>;
           const checkRuns = rows.filter((r) => r.event_type === "check_run").length;
           const workflowRuns = rows.filter((r) => r.event_type === "workflow_run").length;
-          const memoryProbe = await supabaseAdmin
+          // consequence_memories is not in the generated Supabase types yet;
+          // use a narrow untyped client for this count-only probe.
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const db = supabaseAdmin as unknown as { from(table: string): any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+          const memoryProbe = await db
             .from("consequence_memories")
             .select("id", { count: "exact", head: true });
           return json({
