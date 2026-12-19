@@ -21,6 +21,7 @@ import type { ConsequenceLesson } from "@/lib/neural-consequence";
 import { classifyBoundaries, type BoundaryContract } from "@/lib/org-boundary";
 import { impactPathsWithRust } from "@/lib/rust-engine";
 import { explainLesson } from "@/lib/consequence-explain";
+import type { CoreAiFileEvidence } from "@/lib/core-ai";
 import { readJsonSafe } from "@/lib/safe-json";
 
 /**
@@ -150,7 +151,7 @@ const TABS: Array<{ id: TabId; label: string; icon: typeof Code; question: strin
   { id: "code", label: "1. Code Analysis", icon: Code, question: "Which contracts actually link these repos?" },
   { id: "architecture", label: "2. Architecture", icon: Layers, question: "How do the analyzed repos connect, and who owns each link?" },
   { id: "impact", label: "3. Impact", icon: GitBranch, question: "Rust-engine blast radius across repos — before anything merges." },
-  { id: "history", label: "4. History", icon: History, question: "One combined timeline: commits, PRs and telemetry across repos." },
+  { id: "history", label: "4. History", icon: History, question: "Legacy history — oldest code files, their snapshots, fixes and reverts across repos." },
   { id: "memory", label: "5. Memory", icon: Brain, question: "What has actually been done in this repo/domain/module — real events, where and which." },
 ];
 
@@ -188,6 +189,11 @@ export function TeamNodeInspector({
   const [copied, setCopied] = useState(false);
   const [historyFilter, setHistoryFilter] = useState<"all" | "commits" | "telemetry">("all");
   const [expandedPairs, setExpandedPairs] = useState<Set<string>>(new Set());
+  const [selectedLegacyKey, setSelectedLegacyKey] = useState<string | null>(null);
+  const [legacySha, setLegacySha] = useState<string | null>(null);
+  const [legacyEvidence, setLegacyEvidence] = useState<CoreAiFileEvidence | null>(null);
+  const [legacyLoading, setLegacyLoading] = useState(false);
+  const [legacyError, setLegacyError] = useState("");
 
   useEffect(() => {
     if (open) {
@@ -195,6 +201,10 @@ export function TeamNodeInspector({
       setCopied(false);
       setHistoryFilter("all");
       setExpandedPairs(new Set());
+      setSelectedLegacyKey(null);
+      setLegacySha(null);
+      setLegacyEvidence(null);
+      setLegacyError("");
     }
   }, [open, node?.id]);
 
@@ -215,6 +225,48 @@ export function TeamNodeInspector({
       active = false;
     };
   }, [open, workspaceId]);
+
+  /* Legacy snapshot fetch for the selected vault file — one bounded
+     GitHub file-evidence read, only when a file is opened. */
+  useEffect(() => {
+    if (!open || !selectedLegacyKey) return;
+    const separator = selectedLegacyKey.indexOf("::");
+    if (separator < 0) return;
+    const repository = selectedLegacyKey.slice(0, separator);
+    const path = selectedLegacyKey.slice(separator + 2);
+    const [owner, repo] = repository.split("/");
+    if (!owner || !repo || !path) return;
+    const controller = new AbortController();
+    let active = true;
+    setLegacyLoading(true);
+    setLegacyError("");
+    setLegacyEvidence(null);
+    fetch(
+      `/api/integrations/github/file-evidence?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}&path=${encodeURIComponent(path)}`,
+      { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]) },
+    )
+      .then(async (response) => {
+        const data = (await readJsonSafe(response)) as { evidence?: CoreAiFileEvidence; error?: string } | null;
+        if (!response.ok || !data?.evidence) throw new Error(data?.error ?? "Legacy snapshot unavailable.");
+        return data.evidence;
+      })
+      .then((evidence) => {
+        if (!active) return;
+        setLegacyEvidence(evidence);
+        setLegacySha(evidence.legacyVersions?.[0]?.sha ?? null);
+      })
+      .catch((cause) => {
+        if (active)
+          setLegacyError(
+            cause instanceof Error ? cause.message : "Could not load the legacy snapshot for this file.",
+          );
+      })
+      .finally(() => active && setLegacyLoading(false));
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [open, selectedLegacyKey]);
 
   /* ---------------- scope ---------------- */
 
@@ -669,6 +721,84 @@ export function TeamNodeInspector({
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
   }, [signals]);
+
+  /* ---------------- legacy files across scoped repos ---------------- */
+
+  type LegacyFile = {
+    key: string;
+    repository: string;
+    path: string;
+    firstAt: string;
+    lastAt: string;
+    changes: number;
+    fixes: number;
+    reverts: number;
+    authors: string[];
+    lastMessage: string;
+  };
+
+  const legacyFiles = useMemo(() => {
+    const map = new Map<string, LegacyFile & { authorSet: Set<string> }>();
+    const consider = (repository: string, history: RepositorySnapshot["history"]) => {
+      if (!history || !scope.repos.has(repository)) return;
+      for (const commit of history.commits ?? []) {
+        const isFix = /fix|bug|patch/i.test(commit.message);
+        const isRevert = /revert/i.test(commit.message);
+        for (const file of commit.files ?? []) {
+          if (nodePathsList.length > 0 && !pathInScope(file, nodePathsList)) continue;
+          const key = `${repository}::${file}`;
+          const entry =
+            map.get(key) ??
+            ({
+              key,
+              repository,
+              path: file,
+              firstAt: commit.date,
+              lastAt: commit.date,
+              changes: 0,
+              fixes: 0,
+              reverts: 0,
+              authors: [],
+              authorSet: new Set<string>(),
+              lastMessage: commit.message,
+            } as LegacyFile & { authorSet: Set<string> });
+          entry.changes += 1;
+          if (isFix) entry.fixes += 1;
+          if (isRevert) entry.reverts += 1;
+          if (commit.date && (!entry.firstAt || commit.date < entry.firstAt)) entry.firstAt = commit.date;
+          if (commit.date && commit.date > entry.lastAt) {
+            entry.lastAt = commit.date;
+            entry.lastMessage = commit.message;
+          }
+          if (commit.author) entry.authorSet.add(commit.author);
+          map.set(key, entry);
+        }
+      }
+    };
+    for (const snapshot of snapshots) {
+      const repoName = snapshot.repository?.full_name ?? "";
+      if (repoName) consider(repoName, snapshot.history);
+    }
+    if (focusedSnapshot?.history) {
+      const repoName = focusedSnapshot.repository?.full_name ?? [...scope.repos][0] ?? "";
+      if (repoName) consider(repoName, focusedSnapshot.history);
+    }
+    const files = [...map.values()]
+      .map(({ authorSet, ...rest }) => ({ ...rest, authors: [...authorSet].slice(0, 6) }))
+      .sort(
+        (a, b) =>
+          b.fixes + b.reverts * 2 + b.changes - (a.fixes + a.reverts * 2 + a.changes) ||
+          a.firstAt.localeCompare(b.firstAt),
+      );
+    return {
+      files,
+      totals: {
+        snapshots: files.reduce((sum, f) => sum + f.changes, 0),
+        fixes: files.reduce((sum, f) => sum + f.fixes, 0),
+        reverts: files.reduce((sum, f) => sum + f.reverts, 0),
+      },
+    };
+  }, [snapshots, focusedSnapshot, scope.repos, nodePathsList]);
 
   /* ---------------- memory: cross-repo rules only ---------------- */
 
@@ -1185,128 +1315,283 @@ export function TeamNodeInspector({
     );
   };
 
-  const renderHistory = () => (
-    <div className="space-y-6">
-      {summaryStrip([
-        ["commits", String(historyStats.commits)],
-        ["PRs", String(historyStats.pulls)],
-        ["telemetry events", String(historyStats.telemetry)],
-        ["error/warning telemetry", String(historyStats.telemetryErrors)],
-      ])}
-      <section>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[11px] font-mono font-semibold text-primary">COMBINED TIMELINE</p>
-          <div className="flex gap-1">
-            {(
-              [
-                ["all", "All"],
-                ["commits", "Commits · PRs"],
-                ["telemetry", "Telemetry"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setHistoryFilter(value)}
-                aria-pressed={historyFilter === value}
-                className={cn(
-                  "rounded-full border px-2.5 py-1 text-[11px] transition-colors",
-                  historyFilter === value
-                    ? "border-foreground bg-foreground text-background font-medium"
-                    : "border-border text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <p className="mt-2 text-[11px] text-muted-foreground">
-          Identical telemetry on the same day is collapsed into one counted row.
-        </p>
-        {filteredTimeline.length ? (
-          <div className="mt-3 divide-y divide-border/60">
-            {filteredTimeline.slice(0, 40).map((item) => {
-              const body = (
-                <>
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-mono text-[10px] text-primary uppercase">
-                      {item.kind === "signal" ? "telemetry" : item.kind}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground">{repoShort(item.repository)}</span>
-                    {item.severity && (
-                      <span className={cn("text-[11px]", item.severity === "info" ? "text-muted-foreground" : "text-rose-400")}>
-                        {item.severity}
-                      </span>
-                    )}
-                    {(item.count ?? 1) > 1 && (
-                      <span className="rounded border border-border px-1 font-mono text-[10px] text-muted-foreground">
-                        ×{item.count}
-                      </span>
-                    )}
-                    <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
-                      {shortDate(item.at)}
-                      {item.actor ? ` · ${item.actor.startsWith("@") ? item.actor : `@${item.actor.replace(/^@/, "")}`}` : ""}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 line-clamp-2 text-sm leading-snug">{item.title}</p>
-                </>
-              );
-              return (
-                <div key={item.key} className="py-2.5 first:pt-0 last:pb-0">
-                  {item.url ? (
-                    <a href={item.url} target="_blank" rel="noreferrer" className="block hover:text-primary">
-                      {body}
-                    </a>
-                  ) : (
-                    body
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ) : (
+  const renderHistory = () => {
+    const selectedLegacy = legacyFiles.files.find((f) => f.key === selectedLegacyKey) ?? null;
+    const legacyVersions = legacyEvidence?.legacyVersions ?? [];
+    const selectedVersion = legacyVersions.find((v) => v.sha === legacySha) ?? legacyVersions[0];
+    const legacyContent = selectedVersion?.content ?? legacyEvidence?.content ?? "";
+    const legacyLineCount = legacyContent ? legacyContent.split("\n").length : 0;
+    const shownContentLines = legacyContent ? legacyContent.split("\n").slice(0, 80) : [];
+    return (
+      <div className="space-y-6">
+        {summaryStrip([
+          ["legacy files", String(legacyFiles.files.length)],
+          ["snapshots (changes)", String(legacyFiles.totals.snapshots)],
+          ["fix signals", String(legacyFiles.totals.fixes)],
+          ["revert signals", String(legacyFiles.totals.reverts)],
+        ])}
+
+        <section>
+          <p className="text-[11px] font-mono font-semibold text-primary">LEGACY CODE VAULT — OLDEST & MOST-TOUCHED FILES</p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            Nothing recorded for this filter in scope. Commits/PRs come from each repo’s GitHub
-            history snapshot; telemetry streams in live.
+            Ranked from real GitHub history across {scope.label}
+            {nodePathsList.length > 0 ? `, filtered to this node's ${nodePathsList.length} path(s)` : ""}.
+            Open a file to load its actual legacy snapshots from GitHub.
           </p>
+          {legacyFiles.files.length ? (
+            <div className="mt-3 divide-y divide-border/60">
+              {legacyFiles.files.slice(0, 24).map((file) => {
+                const critical = file.fixes + file.reverts >= 2 || file.changes >= 5;
+                const selected = selectedLegacyKey === file.key;
+                return (
+                  <button
+                    key={file.key}
+                    type="button"
+                    onClick={() => {
+                      setSelectedLegacyKey(selected ? null : file.key);
+                      setLegacySha(null);
+                    }}
+                    className={cn(
+                      "block w-full py-2.5 text-left first:pt-0 last:pb-0",
+                      selected ? "text-primary" : "hover:text-primary",
+                    )}
+                  >
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="break-all font-mono text-xs font-medium">{file.path}</span>
+                      <span
+                        className={cn(
+                          "shrink-0 rounded border px-1.5 py-0.5 text-[10px]",
+                          critical
+                            ? "border-rose-400/40 text-rose-300"
+                            : "border-border text-muted-foreground",
+                        )}
+                      >
+                        {critical ? "Critical" : "Archived"}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {file.repository} · origin {file.firstAt ? file.firstAt.slice(0, 4) : "—"} · {file.changes} change
+                      {file.changes === 1 ? "" : "s"}
+                      {file.fixes > 0 ? ` · ${file.fixes} fix` : ""}
+                      {file.reverts > 0 ? ` · ${file.reverts} revert` : ""} · last {shortDate(file.lastAt)}
+                    </p>
+                    <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{file.lastMessage}</p>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              No legacy file history recorded for this scope yet. Legacy files appear once
+              repositories in scope carry GitHub commit history touching their files.
+            </p>
+          )}
+          {legacyFiles.files.length > 24 && (
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              …and {legacyFiles.files.length - 24} more legacy files below the top 24.
+            </p>
+          )}
+        </section>
+
+        {selectedLegacy && (
+          <section className="border-t border-border pt-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-mono font-semibold text-primary">LEGACY SNAPSHOT</p>
+                <a
+                  href={githubUrl(selectedLegacy.repository, selectedLegacy.path)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 flex items-center gap-1 font-mono text-xs font-medium hover:text-primary"
+                >
+                  <span className="break-all">
+                    {selectedLegacy.repository} · {selectedLegacy.path}
+                  </span>
+                  <ArrowUpRight className="size-3.5 shrink-0" />
+                </a>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Origin {selectedLegacy.firstAt ? selectedLegacy.firstAt.slice(0, 10) : "—"} ·{" "}
+                  {selectedLegacy.changes} recorded change{selectedLegacy.changes === 1 ? "" : "s"} ·{" "}
+                  {selectedLegacy.authors.length ? `by ${selectedLegacy.authors.join(", ")}` : "author unknown"} · last{" "}
+                  {shortDate(selectedLegacy.lastAt)}
+                  {legacyEvidence ? ` · snapshot ${legacyVersions.length} version(s)` : ""}
+                  {legacyLineCount > 0 ? ` · ${legacyLineCount} lines` : ""}
+                </p>
+              </div>
+            </div>
+
+            {legacyLoading ? (
+              <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+                <LoaderCircle className="size-3.5 animate-spin" /> Loading legacy snapshots from GitHub…
+              </p>
+            ) : legacyError ? (
+              <p className="mt-3 text-xs leading-relaxed text-rose-400">
+                Legacy snapshot unavailable: {legacyError} The vault ranking above still comes from
+                loaded GitHub history.
+              </p>
+            ) : legacyEvidence ? (
+              <div className="mt-3 space-y-3">
+                {legacyContent ? (
+                  <pre className="bg-surface-2 max-h-[26rem] overflow-auto rounded-xl p-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
+                    {shownContentLines.join("\n")}
+                    {legacyLineCount > shownContentLines.length
+                      ? `\n… (+${legacyLineCount - shownContentLines.length} more lines — open on GitHub for the full file)`
+                      : ""}
+                  </pre>
+                ) : (
+                  <p className="text-xs text-muted-foreground">No file content was returned for this path.</p>
+                )}
+                {legacyVersions.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {legacyVersions.slice(0, 8).map((version) => (
+                      <button
+                        key={version.sha}
+                        type="button"
+                        onClick={() => setLegacySha(version.sha)}
+                        className={cn(
+                          "rounded-lg border px-2.5 py-1.5 text-left font-mono text-[10px]",
+                          selectedVersion?.sha === version.sha
+                            ? "border-primary bg-primary/15 text-primary"
+                            : "border-border text-muted-foreground hover:border-primary/50",
+                        )}
+                        title={version.message}
+                      >
+                        {version.sha.slice(0, 8)} · {shortDate(version.date)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {(legacyEvidence.coChange?.length ?? 0) > 0 && (
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Changed together with:{" "}
+                    {legacyEvidence.coChange.slice(0, 5).map((c) => `${c.path} ×${c.count}`).join(" · ")}
+                  </p>
+                )}
+                {(legacyEvidence.blindSpots?.length ?? 0) > 0 && (
+                  <p className="text-xs leading-relaxed text-amber-400">
+                    Parser blind spots for this file: {legacyEvidence.blindSpots.slice(0, 3).join(" · ")}
+                  </p>
+                )}
+              </div>
+            ) : null}
+          </section>
         )}
-        {filteredTimeline.length > 40 && (
+
+        <section>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[11px] font-mono font-semibold text-primary">COMBINED TIMELINE — ALL REPOS</p>
+            <div className="flex gap-1">
+              {(
+                [
+                  ["all", "All"],
+                  ["commits", "Commits · PRs"],
+                  ["telemetry", "Telemetry"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setHistoryFilter(value)}
+                  aria-pressed={historyFilter === value}
+                  className={cn(
+                    "rounded-full border px-2.5 py-1 text-[11px] transition-colors",
+                    historyFilter === value
+                      ? "border-foreground bg-foreground text-background font-medium"
+                      : "border-border text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <p className="mt-2 text-[11px] text-muted-foreground">
-            …and {filteredTimeline.length - 40} more events — narrowed by the filters above.
+            Identical telemetry on the same day is collapsed into one counted row.
           </p>
+          {filteredTimeline.length ? (
+            <div className="mt-3 divide-y divide-border/60">
+              {filteredTimeline.slice(0, 40).map((item) => {
+                const body = (
+                  <>
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="font-mono text-[10px] text-primary uppercase">
+                        {item.kind === "signal" ? "telemetry" : item.kind}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">{repoShort(item.repository)}</span>
+                      {item.severity && (
+                        <span className={cn("text-[11px]", item.severity === "info" ? "text-muted-foreground" : "text-rose-400")}>
+                          {item.severity}
+                        </span>
+                      )}
+                      {(item.count ?? 1) > 1 && (
+                        <span className="rounded border border-border px-1 font-mono text-[10px] text-muted-foreground">
+                          ×{item.count}
+                        </span>
+                      )}
+                      <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
+                        {shortDate(item.at)}
+                        {item.actor ? ` · ${item.actor.startsWith("@") ? item.actor : `@${item.actor.replace(/^@/, "")}`}` : ""}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 line-clamp-2 text-sm leading-snug">{item.title}</p>
+                  </>
+                );
+                return (
+                  <div key={item.key} className="py-2.5 first:pt-0 last:pb-0">
+                    {item.url ? (
+                      <a href={item.url} target="_blank" rel="noreferrer" className="block hover:text-primary">
+                        {body}
+                      </a>
+                    ) : (
+                      body
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              Nothing recorded for this filter in scope. Commits/PRs come from each repo's GitHub
+              history snapshot; telemetry streams in live.
+            </p>
+          )}
+          {filteredTimeline.length > 40 && (
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              …and {filteredTimeline.length - 40} more events — narrowed by the filters above.
+            </p>
+          )}
+        </section>
+
+        {sameDayChanges.length > 0 && (
+          <section>
+            <p className="text-[11px] font-mono font-semibold text-primary">REPOS CHANGING TOGETHER</p>
+            <div className="mt-2 space-y-1.5">
+              {sameDayChanges.map((entry) => (
+                <p key={entry.day} className="text-xs leading-relaxed text-muted-foreground">
+                  <span className="font-mono text-foreground">{entry.day}</span> —{" "}
+                  {entry.repos.map(repoShort).join(", ")} changed on the same day.
+                </p>
+              ))}
+            </div>
+          </section>
         )}
-      </section>
 
-      {sameDayChanges.length > 0 && (
-        <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">REPOS CHANGING TOGETHER</p>
-          <div className="mt-2 space-y-1.5">
-            {sameDayChanges.map((entry) => (
-              <p key={entry.day} className="text-xs leading-relaxed text-muted-foreground">
-                <span className="font-mono text-foreground">{entry.day}</span> —{" "}
-                {entry.repos.map(repoShort).join(", ")} changed on the same day.
-              </p>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {crossRepoTelemetry.length > 0 && (
-        <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">SAME TELEMETRY FIRING IN MULTIPLE REPOS</p>
-          <div className="mt-2 space-y-1.5">
-            {crossRepoTelemetry.map((entry) => (
-              <p key={entry.title} className="text-xs leading-relaxed text-muted-foreground">
-                <span className="text-foreground font-medium">{entry.title}</span> · {entry.count}× across{" "}
-                {[...entry.repos].map(repoShort).join(", ")} · last {shortDate(entry.lastAt)}
-              </p>
-            ))}
-          </div>
-        </section>
-      )}
-    </div>
-  );
+        {crossRepoTelemetry.length > 0 && (
+          <section>
+            <p className="text-[11px] font-mono font-semibold text-primary">SAME TELEMETRY FIRING IN MULTIPLE REPOS</p>
+            <div className="mt-2 space-y-1.5">
+              {crossRepoTelemetry.map((entry) => (
+                <p key={entry.title} className="text-xs leading-relaxed text-muted-foreground">
+                  <span className="text-foreground font-medium">{entry.title}</span> · {entry.count}× across{" "}
+                  {[...entry.repos].map(repoShort).join(", ")} · last {shortDate(entry.lastAt)}
+                </p>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    );
+  };
 
   const renderMemory = () => (
     <div className="space-y-6">
