@@ -13,6 +13,7 @@ import {
   syncInstallationEvent,
 } from "@/lib/github-app-installations.server";
 import { gatePullRequest, readPrEvent } from "@/lib/pr-gate";
+import { recordGithubRunConsequence } from "@/lib/consequence-records.server";
 
 export const Route = createFileRoute("/api/webhooks/github")({
   server: {
@@ -199,6 +200,23 @@ export const Route = createFileRoute("/api/webhooks/github")({
                 if (buckets) console.info("[industry-memory] contributed", buckets, "bucket(s)");
               })
               .catch(() => undefined),
+            // Causal consequence records: failing/passing CI runs upsert the
+            // evidence chain (fail -> open -> fix -> solved -> regressed).
+            // Fail-soft: never blocks or fails the webhook response.
+            (async () => {
+              const ids = await workspacesForRepository(signal.repository_full_name!);
+              await recordGithubRunConsequence({
+                context: undefined,
+                event: event ?? "",
+                payload,
+                workspaceIds: ids,
+              });
+            })().catch((error) =>
+              console.error(
+                "[consequence-records] pipeline failed",
+                error instanceof Error ? error.message : String(error),
+              ),
+            ),
           ]);
           const keepAlive = (request as { waitUntil?: (task: Promise<unknown>) => void })
             .waitUntil;

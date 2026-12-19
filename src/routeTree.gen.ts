@@ -126,10 +126,12 @@ import { Route as ApiSelfFixGenerateRouteImport } from './routes/api.self.fix.ge
 import { Route as ApiSelfJobsHealRouteImport } from './routes/api.self.jobs.heal'
 import { Route as ApiTeamInvitesTokenRouteImport } from './routes/api.team.invites.$token'
 import { Route as ApiTeamWorkspacesWorkspaceIdRouteImport } from './routes/api.team.workspaces.$workspaceId'
+import { Route as ApiReposRepoIdMemoryConsequencesRouteImport } from './routes/api.repos.$repoId.memory.consequences'
 import { Route as ApiTeamWorkspacesWorkspaceIdAnswerRouteImport } from './routes/api.team.workspaces.$workspaceId.answer'
 import { Route as ApiTeamWorkspacesWorkspaceIdBillingRouteImport } from './routes/api.team.workspaces.$workspaceId.billing'
 import { Route as ApiTeamWorkspacesWorkspaceIdBriefRouteImport } from './routes/api.team.workspaces.$workspaceId.brief'
 import { Route as ApiTeamWorkspacesWorkspaceIdConsequenceRouteImport } from './routes/api.team.workspaces.$workspaceId.consequence'
+import { Route as ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRouteImport } from './routes/api.team.workspaces.$workspaceId.consequence-records'
 import { Route as ApiTeamWorkspacesWorkspaceIdContextRouteImport } from './routes/api.team.workspaces.$workspaceId.context'
 import { Route as ApiTeamWorkspacesWorkspaceIdCoworkOfflineRouteImport } from './routes/api.team.workspaces.$workspaceId.cowork-offline'
 import { Route as ApiTeamWorkspacesWorkspaceIdCoworkRunsRouteImport } from './routes/api.team.workspaces.$workspaceId.cowork-runs'
@@ -152,6 +154,7 @@ import { Route as ApiTeamWorkspacesWorkspaceIdSignalsRouteImport } from './route
 import { Route as ApiTeamWorkspacesWorkspaceIdSloRouteImport } from './routes/api.team.workspaces.$workspaceId.slo'
 import { Route as ApiTeamWorkspacesWorkspaceIdSnapshotRouteImport } from './routes/api.team.workspaces.$workspaceId.snapshot'
 import { Route as ApiTeamWorkspacesWorkspaceIdUploadRouteImport } from './routes/api.team.workspaces.$workspaceId.upload'
+import { Route as ApiTeamsTeamIdMemoryConsequencesRouteImport } from './routes/api.teams.$teamId.memory.consequences'
 import { Route as ApiTeamWorkspacesWorkspaceIdDecisionsExportRouteImport } from './routes/api.team.workspaces.$workspaceId.decisions.export'
 import { Route as ApiTeamWorkspacesWorkspaceIdDecisionsSettingsRouteImport } from './routes/api.team.workspaces.$workspaceId.decisions.settings'
 import { Route as ApiTeamWorkspacesWorkspaceIdDraftsActRouteImport } from './routes/api.team.workspaces.$workspaceId.drafts.act'
@@ -774,6 +777,12 @@ const ApiTeamWorkspacesWorkspaceIdRoute =
     path: '/$workspaceId',
     getParentRoute: () => ApiTeamWorkspacesRoute,
   } as any)
+const ApiReposRepoIdMemoryConsequencesRoute =
+  ApiReposRepoIdMemoryConsequencesRouteImport.update({
+    id: '/api/repos/$repoId/memory/consequences',
+    path: '/api/repos/$repoId/memory/consequences',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiTeamWorkspacesWorkspaceIdAnswerRoute =
   ApiTeamWorkspacesWorkspaceIdAnswerRouteImport.update({
     id: '/answer',
@@ -796,6 +805,12 @@ const ApiTeamWorkspacesWorkspaceIdConsequenceRoute =
   ApiTeamWorkspacesWorkspaceIdConsequenceRouteImport.update({
     id: '/consequence',
     path: '/consequence',
+    getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
+  } as any)
+const ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRoute =
+  ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRouteImport.update({
+    id: '/consequence-records',
+    path: '/consequence-records',
     getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
   } as any)
 const ApiTeamWorkspacesWorkspaceIdContextRoute =
@@ -929,6 +944,12 @@ const ApiTeamWorkspacesWorkspaceIdUploadRoute =
     id: '/upload',
     path: '/upload',
     getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
+  } as any)
+const ApiTeamsTeamIdMemoryConsequencesRoute =
+  ApiTeamsTeamIdMemoryConsequencesRouteImport.update({
+    id: '/api/teams/$teamId/memory/consequences',
+    path: '/api/teams/$teamId/memory/consequences',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const ApiTeamWorkspacesWorkspaceIdDecisionsExportRoute =
   ApiTeamWorkspacesWorkspaceIdDecisionsExportRouteImport.update({
@@ -1085,10 +1106,12 @@ export interface FileRoutesByFullPath {
   '/api/self/jobs/heal': typeof ApiSelfJobsHealRoute
   '/api/team/invites/$token': typeof ApiTeamInvitesTokenRoute
   '/api/team/workspaces/$workspaceId': typeof ApiTeamWorkspacesWorkspaceIdRouteWithChildren
+  '/api/repos/$repoId/memory/consequences': typeof ApiReposRepoIdMemoryConsequencesRoute
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   '/api/team/workspaces/$workspaceId/billing': typeof ApiTeamWorkspacesWorkspaceIdBillingRoute
   '/api/team/workspaces/$workspaceId/brief': typeof ApiTeamWorkspacesWorkspaceIdBriefRoute
   '/api/team/workspaces/$workspaceId/consequence': typeof ApiTeamWorkspacesWorkspaceIdConsequenceRoute
+  '/api/team/workspaces/$workspaceId/consequence-records': typeof ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRoute
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   '/api/team/workspaces/$workspaceId/cowork-offline': typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
@@ -1111,6 +1134,7 @@ export interface FileRoutesByFullPath {
   '/api/team/workspaces/$workspaceId/slo': typeof ApiTeamWorkspacesWorkspaceIdSloRoute
   '/api/team/workspaces/$workspaceId/snapshot': typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
   '/api/team/workspaces/$workspaceId/upload': typeof ApiTeamWorkspacesWorkspaceIdUploadRoute
+  '/api/teams/$teamId/memory/consequences': typeof ApiTeamsTeamIdMemoryConsequencesRoute
   '/api/team/workspaces/$workspaceId/decisions/export': typeof ApiTeamWorkspacesWorkspaceIdDecisionsExportRoute
   '/api/team/workspaces/$workspaceId/decisions/settings': typeof ApiTeamWorkspacesWorkspaceIdDecisionsSettingsRoute
   '/api/team/workspaces/$workspaceId/drafts/act': typeof ApiTeamWorkspacesWorkspaceIdDraftsActRoute
@@ -1235,10 +1259,12 @@ export interface FileRoutesByTo {
   '/api/self/jobs/heal': typeof ApiSelfJobsHealRoute
   '/api/team/invites/$token': typeof ApiTeamInvitesTokenRoute
   '/api/team/workspaces/$workspaceId': typeof ApiTeamWorkspacesWorkspaceIdRouteWithChildren
+  '/api/repos/$repoId/memory/consequences': typeof ApiReposRepoIdMemoryConsequencesRoute
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   '/api/team/workspaces/$workspaceId/billing': typeof ApiTeamWorkspacesWorkspaceIdBillingRoute
   '/api/team/workspaces/$workspaceId/brief': typeof ApiTeamWorkspacesWorkspaceIdBriefRoute
   '/api/team/workspaces/$workspaceId/consequence': typeof ApiTeamWorkspacesWorkspaceIdConsequenceRoute
+  '/api/team/workspaces/$workspaceId/consequence-records': typeof ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRoute
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   '/api/team/workspaces/$workspaceId/cowork-offline': typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
@@ -1261,6 +1287,7 @@ export interface FileRoutesByTo {
   '/api/team/workspaces/$workspaceId/slo': typeof ApiTeamWorkspacesWorkspaceIdSloRoute
   '/api/team/workspaces/$workspaceId/snapshot': typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
   '/api/team/workspaces/$workspaceId/upload': typeof ApiTeamWorkspacesWorkspaceIdUploadRoute
+  '/api/teams/$teamId/memory/consequences': typeof ApiTeamsTeamIdMemoryConsequencesRoute
   '/api/team/workspaces/$workspaceId/decisions/export': typeof ApiTeamWorkspacesWorkspaceIdDecisionsExportRoute
   '/api/team/workspaces/$workspaceId/decisions/settings': typeof ApiTeamWorkspacesWorkspaceIdDecisionsSettingsRoute
   '/api/team/workspaces/$workspaceId/drafts/act': typeof ApiTeamWorkspacesWorkspaceIdDraftsActRoute
@@ -1387,10 +1414,12 @@ export interface FileRoutesById {
   '/api/self/jobs/heal': typeof ApiSelfJobsHealRoute
   '/api/team/invites/$token': typeof ApiTeamInvitesTokenRoute
   '/api/team/workspaces/$workspaceId': typeof ApiTeamWorkspacesWorkspaceIdRouteWithChildren
+  '/api/repos/$repoId/memory/consequences': typeof ApiReposRepoIdMemoryConsequencesRoute
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   '/api/team/workspaces/$workspaceId/billing': typeof ApiTeamWorkspacesWorkspaceIdBillingRoute
   '/api/team/workspaces/$workspaceId/brief': typeof ApiTeamWorkspacesWorkspaceIdBriefRoute
   '/api/team/workspaces/$workspaceId/consequence': typeof ApiTeamWorkspacesWorkspaceIdConsequenceRoute
+  '/api/team/workspaces/$workspaceId/consequence-records': typeof ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRoute
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   '/api/team/workspaces/$workspaceId/cowork-offline': typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute
   '/api/team/workspaces/$workspaceId/cowork-runs': typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
@@ -1413,6 +1442,7 @@ export interface FileRoutesById {
   '/api/team/workspaces/$workspaceId/slo': typeof ApiTeamWorkspacesWorkspaceIdSloRoute
   '/api/team/workspaces/$workspaceId/snapshot': typeof ApiTeamWorkspacesWorkspaceIdSnapshotRoute
   '/api/team/workspaces/$workspaceId/upload': typeof ApiTeamWorkspacesWorkspaceIdUploadRoute
+  '/api/teams/$teamId/memory/consequences': typeof ApiTeamsTeamIdMemoryConsequencesRoute
   '/api/team/workspaces/$workspaceId/decisions/export': typeof ApiTeamWorkspacesWorkspaceIdDecisionsExportRoute
   '/api/team/workspaces/$workspaceId/decisions/settings': typeof ApiTeamWorkspacesWorkspaceIdDecisionsSettingsRoute
   '/api/team/workspaces/$workspaceId/drafts/act': typeof ApiTeamWorkspacesWorkspaceIdDraftsActRoute
@@ -1540,10 +1570,12 @@ export interface FileRouteTypes {
     | '/api/self/jobs/heal'
     | '/api/team/invites/$token'
     | '/api/team/workspaces/$workspaceId'
+    | '/api/repos/$repoId/memory/consequences'
     | '/api/team/workspaces/$workspaceId/answer'
     | '/api/team/workspaces/$workspaceId/billing'
     | '/api/team/workspaces/$workspaceId/brief'
     | '/api/team/workspaces/$workspaceId/consequence'
+    | '/api/team/workspaces/$workspaceId/consequence-records'
     | '/api/team/workspaces/$workspaceId/context'
     | '/api/team/workspaces/$workspaceId/cowork-offline'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
@@ -1566,6 +1598,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/slo'
     | '/api/team/workspaces/$workspaceId/snapshot'
     | '/api/team/workspaces/$workspaceId/upload'
+    | '/api/teams/$teamId/memory/consequences'
     | '/api/team/workspaces/$workspaceId/decisions/export'
     | '/api/team/workspaces/$workspaceId/decisions/settings'
     | '/api/team/workspaces/$workspaceId/drafts/act'
@@ -1690,10 +1723,12 @@ export interface FileRouteTypes {
     | '/api/self/jobs/heal'
     | '/api/team/invites/$token'
     | '/api/team/workspaces/$workspaceId'
+    | '/api/repos/$repoId/memory/consequences'
     | '/api/team/workspaces/$workspaceId/answer'
     | '/api/team/workspaces/$workspaceId/billing'
     | '/api/team/workspaces/$workspaceId/brief'
     | '/api/team/workspaces/$workspaceId/consequence'
+    | '/api/team/workspaces/$workspaceId/consequence-records'
     | '/api/team/workspaces/$workspaceId/context'
     | '/api/team/workspaces/$workspaceId/cowork-offline'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
@@ -1716,6 +1751,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/slo'
     | '/api/team/workspaces/$workspaceId/snapshot'
     | '/api/team/workspaces/$workspaceId/upload'
+    | '/api/teams/$teamId/memory/consequences'
     | '/api/team/workspaces/$workspaceId/decisions/export'
     | '/api/team/workspaces/$workspaceId/decisions/settings'
     | '/api/team/workspaces/$workspaceId/drafts/act'
@@ -1841,10 +1877,12 @@ export interface FileRouteTypes {
     | '/api/self/jobs/heal'
     | '/api/team/invites/$token'
     | '/api/team/workspaces/$workspaceId'
+    | '/api/repos/$repoId/memory/consequences'
     | '/api/team/workspaces/$workspaceId/answer'
     | '/api/team/workspaces/$workspaceId/billing'
     | '/api/team/workspaces/$workspaceId/brief'
     | '/api/team/workspaces/$workspaceId/consequence'
+    | '/api/team/workspaces/$workspaceId/consequence-records'
     | '/api/team/workspaces/$workspaceId/context'
     | '/api/team/workspaces/$workspaceId/cowork-offline'
     | '/api/team/workspaces/$workspaceId/cowork-runs'
@@ -1867,6 +1905,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/slo'
     | '/api/team/workspaces/$workspaceId/snapshot'
     | '/api/team/workspaces/$workspaceId/upload'
+    | '/api/teams/$teamId/memory/consequences'
     | '/api/team/workspaces/$workspaceId/decisions/export'
     | '/api/team/workspaces/$workspaceId/decisions/settings'
     | '/api/team/workspaces/$workspaceId/drafts/act'
@@ -1988,6 +2027,8 @@ export interface RootRouteChildren {
   ApiSelfFixGenerateRoute: typeof ApiSelfFixGenerateRoute
   ApiSelfJobsHealRoute: typeof ApiSelfJobsHealRoute
   ApiTeamInvitesTokenRoute: typeof ApiTeamInvitesTokenRoute
+  ApiReposRepoIdMemoryConsequencesRoute: typeof ApiReposRepoIdMemoryConsequencesRoute
+  ApiTeamsTeamIdMemoryConsequencesRoute: typeof ApiTeamsTeamIdMemoryConsequencesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -2811,6 +2852,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdRouteImport
       parentRoute: typeof ApiTeamWorkspacesRoute
     }
+    '/api/repos/$repoId/memory/consequences': {
+      id: '/api/repos/$repoId/memory/consequences'
+      path: '/api/repos/$repoId/memory/consequences'
+      fullPath: '/api/repos/$repoId/memory/consequences'
+      preLoaderRoute: typeof ApiReposRepoIdMemoryConsequencesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/team/workspaces/$workspaceId/answer': {
       id: '/api/team/workspaces/$workspaceId/answer'
       path: '/answer'
@@ -2837,6 +2885,13 @@ declare module '@tanstack/react-router' {
       path: '/consequence'
       fullPath: '/api/team/workspaces/$workspaceId/consequence'
       preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdConsequenceRouteImport
+      parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
+    }
+    '/api/team/workspaces/$workspaceId/consequence-records': {
+      id: '/api/team/workspaces/$workspaceId/consequence-records'
+      path: '/consequence-records'
+      fullPath: '/api/team/workspaces/$workspaceId/consequence-records'
+      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRouteImport
       parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
     }
     '/api/team/workspaces/$workspaceId/context': {
@@ -2993,6 +3048,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdUploadRouteImport
       parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
     }
+    '/api/teams/$teamId/memory/consequences': {
+      id: '/api/teams/$teamId/memory/consequences'
+      path: '/api/teams/$teamId/memory/consequences'
+      fullPath: '/api/teams/$teamId/memory/consequences'
+      preLoaderRoute: typeof ApiTeamsTeamIdMemoryConsequencesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/team/workspaces/$workspaceId/decisions/export': {
       id: '/api/team/workspaces/$workspaceId/decisions/export'
       path: '/export'
@@ -3128,6 +3190,7 @@ interface ApiTeamWorkspacesWorkspaceIdRouteChildren {
   ApiTeamWorkspacesWorkspaceIdBillingRoute: typeof ApiTeamWorkspacesWorkspaceIdBillingRoute
   ApiTeamWorkspacesWorkspaceIdBriefRoute: typeof ApiTeamWorkspacesWorkspaceIdBriefRoute
   ApiTeamWorkspacesWorkspaceIdConsequenceRoute: typeof ApiTeamWorkspacesWorkspaceIdConsequenceRoute
+  ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRoute: typeof ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRoute
   ApiTeamWorkspacesWorkspaceIdContextRoute: typeof ApiTeamWorkspacesWorkspaceIdContextRoute
   ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute: typeof ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute
   ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute: typeof ApiTeamWorkspacesWorkspaceIdCoworkRunsRoute
@@ -3163,6 +3226,8 @@ const ApiTeamWorkspacesWorkspaceIdRouteChildren: ApiTeamWorkspacesWorkspaceIdRou
       ApiTeamWorkspacesWorkspaceIdBriefRoute,
     ApiTeamWorkspacesWorkspaceIdConsequenceRoute:
       ApiTeamWorkspacesWorkspaceIdConsequenceRoute,
+    ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRoute:
+      ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRoute,
     ApiTeamWorkspacesWorkspaceIdContextRoute:
       ApiTeamWorkspacesWorkspaceIdContextRoute,
     ApiTeamWorkspacesWorkspaceIdCoworkOfflineRoute:
@@ -3345,6 +3410,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSelfFixGenerateRoute: ApiSelfFixGenerateRoute,
   ApiSelfJobsHealRoute: ApiSelfJobsHealRoute,
   ApiTeamInvitesTokenRoute: ApiTeamInvitesTokenRoute,
+  ApiReposRepoIdMemoryConsequencesRoute: ApiReposRepoIdMemoryConsequencesRoute,
+  ApiTeamsTeamIdMemoryConsequencesRoute: ApiTeamsTeamIdMemoryConsequencesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight, LoaderCircle, Search, Copy } from "lucide-react";
+import { ArrowUpRight, ChevronDown, LoaderCircle, Search, Copy } from "lucide-react";
 import { explainLesson } from "@/lib/consequence-explain";
+import {
+  derivedStatusLabel,
+  type ConsequenceMemoryRecord,
+} from "@/lib/consequence-records";
 import type { ConsequenceLesson } from "@/lib/neural-consequence";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 import { clearConsequenceCache } from "@/lib/consequence-cache";
@@ -70,6 +74,9 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
   const [kindFilter, setKindFilter] = useState("all");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [watchingOpen, setWatchingOpen] = useState(false);
+  const [records, setRecords] = useState<ConsequenceMemoryRecord[]>([]);
+  const [recordsNote, setRecordsNote] = useState<string | null>(null);
+  const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -121,6 +128,30 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
   }, [workspaceId, retryNonce, debouncedQuery, kindFilter]);
 
   useEffect(() => {
+    let active = true;
+    fetch(
+      `/api/team/workspaces/${encodeURIComponent(workspaceId)}/consequence-records?limit=25&offset=0`,
+      { signal: AbortSignal.timeout(30_000) },
+    )
+      .then(async (response) => {
+        const data = (await readJsonSafe(response)) as {
+          records?: ConsequenceMemoryRecord[];
+          note?: string;
+        } | null;
+        return data;
+      })
+      .then((data) => {
+        if (!active) return;
+        setRecords(Array.isArray(data?.records) ? data.records : []);
+        setRecordsNote(data?.note ?? null);
+      })
+      .catch(() => active && setRecords([]));
+    return () => {
+      active = false;
+    };
+  }, [workspaceId, retryNonce]);
+
+  useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query.trim()), 300);
     return () => clearTimeout(t);
   }, [query]);
@@ -153,7 +184,7 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
       </div>
     );
 
-  if (!lessons.length && total === 0 && !debouncedQuery && kindFilter === "all")
+  if (!lessons.length && total === 0 && records.length === 0 && !debouncedQuery && kindFilter === "all")
     return (
       <div className="mx-auto max-w-3xl py-8">
         <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Consequence Memory</h2>
@@ -295,6 +326,201 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
     }
   };
 
+  const STATUS_BADGE: Record<string, string> = {
+    solved: "border-emerald-400/40 text-emerald-400",
+    open: "border-rose-400/40 text-rose-400",
+    regressed: "border-amber-400/40 text-amber-400",
+    mitigated: "border-sky-400/40 text-sky-400",
+  };
+
+  const recordSection = (label: string, body: React.ReactNode) => (
+    <div>
+      <p className="text-[11px] font-mono font-semibold text-primary">{label}</p>
+      <div className="mt-1 text-xs leading-relaxed text-muted-foreground">{body}</div>
+    </div>
+  );
+
+  const recordCard = (record: ConsequenceMemoryRecord) => {
+    const expanded = expandedRecordId === record.id;
+    const badge = STATUS_BADGE[record.resolution_status] ?? STATUS_BADGE.open;
+    const depLabels = (items: ConsequenceMemoryRecord["dependencies"]["upstream"]) =>
+      items.length
+        ? items.map((i) => (
+            <span key={i.id} className="mr-1.5 inline-block rounded border border-border px-1.5 py-0.5 font-mono text-[10px]">
+              {i.type}: {i.label}
+            </span>
+          ))
+        : "none proven";
+    return (
+      <div key={record.id} className="border-b border-border/60 py-3 first:pt-0 last:border-b-0">
+        <button
+          type="button"
+          onClick={() => setExpandedRecordId(expanded ? null : record.id)}
+          className="flex w-full flex-wrap items-center gap-2 text-left"
+          aria-expanded={expanded}
+        >
+          <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${badge}`}>
+            {record.resolution_status}
+          </span>
+          <span className="text-sm font-medium">
+            {record.previous_error?.summary ?? `${record.repository} error`}
+          </span>
+          <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium">
+            Impact {record.impact_count}
+          </span>
+          <ChevronDown
+            className={`text-muted-foreground ml-auto size-4 shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`}
+          />
+        </button>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          {record.repository} · <span className="font-mono">sig {record.error_signature.slice(0, 10)}</span> ·{" "}
+          {record.severity} · first seen {record.first_seen_at.slice(0, 10)} · last{" "}
+          {record.last_seen_at.slice(0, 10)}
+          {record.recurrence_count > 1 ? ` · fired ×${record.recurrence_count}` : ""}
+          {record.impact_engine ? ` · impact via ${record.impact_engine}` : ""}
+        </p>
+
+        {expanded && (
+          <div className="mt-3 space-y-3.5">
+            {recordSection(
+              "PREVIOUS ERROR",
+              record.previous_error ? (
+                <>
+                  <p className="text-foreground">{record.previous_error.summary}</p>
+                  <p className="mt-0.5 font-mono text-[11px]">
+                    {record.previous_error.event_type}
+                    {record.previous_error.conclusion ? ` · ${record.previous_error.conclusion}` : ""}
+                    {record.previous_error.commit_sha ? ` · ${record.previous_error.commit_sha}` : ""}
+                    {record.previous_error.branch ? ` · ${record.previous_error.branch}` : ""} ·{" "}
+                    {record.previous_error.at.slice(0, 19).replace("T", " ")}
+                  </p>
+                  {record.previous_error.run_url && (
+                    <a href={record.previous_error.run_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                      View run <ArrowUpRight className="inline size-3" />
+                    </a>
+                  )}
+                </>
+              ) : (
+                derivedStatusLabel("unavailable")
+              ),
+            )}
+            {recordSection(
+              "WHY IT CAME",
+              record.why_it_came ?? derivedStatusLabel(record.why_it_came_status),
+            )}
+            {recordSection(
+              "ROOT CAUSE",
+              record.root_cause ? (
+                <>
+                  <p className="text-foreground">{record.root_cause.summary}</p>
+                  <p className="mt-0.5 font-mono text-[11px]">
+                    {record.root_cause.path ?? "path unavailable"}
+                    {record.root_cause.line ? `:${record.root_cause.line}` : ""}
+                    {record.root_cause.condition ? ` · ${record.root_cause.condition}` : ""}
+                  </p>
+                </>
+              ) : (
+                derivedStatusLabel(record.root_cause_status)
+              ),
+            )}
+            {recordSection(
+              "DEPENDENCIES",
+              <>
+                <p>
+                  <span className="text-foreground font-medium">Upstream:</span>{" "}
+                  {depLabels(record.dependencies.upstream)}
+                </p>
+                <p className="mt-1">
+                  <span className="text-foreground font-medium">Downstream:</span>{" "}
+                  {depLabels(record.dependencies.downstream)}
+                </p>
+              </>,
+            )}
+            {recordSection(
+              `AFFECTED ITEMS (${record.affected_items.length})`,
+              record.affected_items.length ? (
+                <ul className="space-y-1">
+                  {record.affected_items.slice(0, 20).map((item) => (
+                    <li key={item.id}>
+                      <span className="font-mono text-[10px] text-primary uppercase">{item.type}</span>{" "}
+                      <span className="text-foreground">{item.label}</span>
+                      {item.repo_id ? <span> · {item.repo_id}</span> : null}
+                    </li>
+                  ))}
+                  {record.affected_items.length > 20 && (
+                    <li>…and {record.affected_items.length - 20} more</li>
+                  )}
+                </ul>
+              ) : (
+                derivedStatusLabel("unavailable")
+              ),
+            )}
+            {recordSection(
+              "HOW IT WAS SOLVED",
+              record.how_it_was_solved ? (
+                <>
+                  <p className="text-foreground">{record.how_it_was_solved.summary}</p>
+                  {record.how_it_was_solved.changed_files.length > 0 && (
+                    <p className="mt-0.5 font-mono text-[11px]">
+                      {record.how_it_was_solved.changed_files.slice(0, 10).join(", ")}
+                    </p>
+                  )}
+                  <p className="mt-0.5 text-[11px]">
+                    {record.fix_commit_sha && (
+                      <a
+                        href={`https://github.com/${record.repository}/commit/${record.fix_commit_sha}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-primary hover:underline"
+                      >
+                        Fix commit {record.fix_commit_sha.slice(0, 7)}
+                      </a>
+                    )}
+                    {record.how_it_was_solved.fix_pr_url && (
+                      <>
+                        {" · "}
+                        <a href={record.how_it_was_solved.fix_pr_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                          PR #{record.how_it_was_solved.fix_pr_number}
+                        </a>
+                      </>
+                    )}
+                    {record.resolved_at ? ` · resolved ${record.resolved_at.slice(0, 10)}` : ""}
+                  </p>
+                </>
+              ) : record.is_solved ? (
+                derivedStatusLabel(record.how_it_was_solved_status)
+              ) : (
+                "Not solved yet — this fills in from the real fixing commit when a later run passes."
+              ),
+            )}
+            {recordSection(
+              "LOGIC BEHIND FIX",
+              record.logic_behind_fix ?? derivedStatusLabel(record.logic_behind_fix_status),
+            )}
+            {record.evidence_refs.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {record.evidence_refs
+                  .filter((url) => url.startsWith("http"))
+                  .slice(0, 8)
+                  .map((url) => (
+                    <a
+                      key={url}
+                      href={url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="border-border bg-surface-2 hover:border-primary/40 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors"
+                    >
+                      Evidence <ArrowUpRight className="size-3" />
+                    </a>
+                  ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="animate-rise mx-auto max-w-3xl py-2">
       <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Consequence Memory</h2>
@@ -305,6 +531,19 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
         What your company already paid for. Every lesson came from a reviewed change and a real CI
         or deploy outcome.
       </p>
+      {(records.length > 0 || recordsNote) && (
+        <section className="mt-5">
+          <h3 className="text-sm font-semibold">Incidents — causal chains from real CI runs</h3>
+          {recordsNote && <p className="text-muted-foreground mt-1 text-xs">{recordsNote}</p>}
+          {!recordsNote && records.length === 0 && (
+            <p className="text-muted-foreground mt-1 text-xs">
+              No recorded incidents yet. Failing check/workflow runs create a record here
+              automatically; a later passing run marks it solved with the real fixing commit.
+            </p>
+          )}
+          <div className="mt-2">{records.map((record) => recordCard(record))}</div>
+        </section>
+      )}
       {lessons.length > 0 && (
         <p className="text-muted-foreground mt-3 text-xs">
           {totalReviews} changes reviewed · {totalOutcomes} outcomes checked · {provenCount} proven
