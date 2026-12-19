@@ -22,6 +22,7 @@ import {
   UploadIcon,
 } from "@/components/graph/WorkspaceIcons";
 import { TeamWorkspaceGraph } from "@/components/graph/TeamWorkspaceGraph";
+import { SafeBoundary } from "@/components/SafeBoundary";
 import { WorkspaceCompany } from "@/components/team/WorkspaceCompany";
 import { LessonDetailPage } from "@/components/team/LessonDetailPage";
 import { ConsequenceRecordDetailPage } from "@/components/team/ConsequenceRecordDetailPage";
@@ -675,15 +676,17 @@ function TeamWorkspaceDashboardPage() {
                             )}
                           </section>
                         )}
-                        <TeamWorkspaceGraph
-                          workspaceId={workspaceId}
-                          workspaceName={workspace.name}
-                          repositories={repositories}
-                          members={members}
-                          perspective={perspective}
-                          signals={signalFeed?.signals ?? []}
-                          phase2={phase2}
-                        />
+                        <SafeBoundary label="The Map">
+                          <TeamWorkspaceGraph
+                            workspaceId={workspaceId}
+                            workspaceName={workspace.name}
+                            repositories={repositories}
+                            members={members}
+                            perspective={perspective}
+                            signals={signalFeed?.signals ?? []}
+                            phase2={phase2}
+                          />
+                        </SafeBoundary>
                       </>
                     )}
                     {tab === "signals" && (

@@ -9,6 +9,7 @@ const kindColor: Record<NodeKind, string> = {
   service: "var(--node-service)",
   module: "var(--node-module)",
   file: "var(--node-file)",
+  resource: "var(--node-resource, var(--node-service))",
 };
 
 interface Props {

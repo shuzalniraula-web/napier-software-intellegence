@@ -1,4 +1,4 @@
-export type NodeKind = "org" | "domain" | "capability" | "service" | "module" | "file";
+export type NodeKind = "org" | "domain" | "capability" | "service" | "module" | "file" | "resource";
 
 export interface BlastRadius {
   services: number;
@@ -974,6 +974,7 @@ const CHILD_KIND: Record<NodeKind, NodeKind> = {
   service: "module",
   module: "file",
   file: "file",
+  resource: "service",
 };
 
 const CHILD_LABEL: Record<NodeKind, string> = {
@@ -983,6 +984,7 @@ const CHILD_LABEL: Record<NodeKind, string> = {
   service: "Modules",
   module: "Files",
   file: "Symbols",
+  resource: "Resources",
 };
 
 function blastFor(r: () => number, kind: NodeKind): BlastRadius {
@@ -993,6 +995,7 @@ function blastFor(r: () => number, kind: NodeKind): BlastRadius {
     service: 3,
     module: 1,
     file: 1,
+    resource: 2,
   };
   const services = Math.max(1, Math.round(scale[kind] * (0.7 + r() * 0.6)));
   const modules = kind === "file" ? 1 : services * between(r, 4, 8);
@@ -1292,6 +1295,7 @@ export const kindLabel: Record<NodeKind, string> = {
   service: "Service",
   module: "Module",
   file: "File",
+  resource: "Data Resource",
 };
 
 export const childKindLabel: Record<NodeKind, string> = {
@@ -1301,4 +1305,5 @@ export const childKindLabel: Record<NodeKind, string> = {
   service: "Modules",
   module: "Files",
   file: "Structure",
+  resource: "Data Resources",
 };

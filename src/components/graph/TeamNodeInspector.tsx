@@ -21,6 +21,8 @@ import type { ConsequenceLesson } from "@/lib/neural-consequence";
 import { classifyBoundaries, type BoundaryContract } from "@/lib/org-boundary";
 import { impactPathsWithRust } from "@/lib/rust-engine";
 import { explainLesson } from "@/lib/consequence-explain";
+import { ArchitectureGraph } from "@/components/graph/ArchitectureGraph";
+import { SafeBoundary } from "@/components/SafeBoundary";
 import {
   chainFor,
   impactOf,
@@ -275,38 +277,46 @@ export function TeamNodeInspector({
     let active = true;
     setPillarLoading(true);
     setPillarError(null);
-    Promise.all([
-      fetch(`/api/teams/${encodeURIComponent(workspaceId)}/pillars/code-analysis`, { signal: AbortSignal.timeout(30_000) })
-        .then(async (r) => { if (!r.ok) throw new Error("code-analysis failed"); return r.json(); })
-        .then((d) => d.data),
-      fetch(`/api/teams/${encodeURIComponent(workspaceId)}/pillars/architecture`, { signal: AbortSignal.timeout(30_000) })
-        .then(async (r) => { if (!r.ok) throw new Error("architecture failed"); return r.json(); })
-        .then((d) => d.data),
-      fetch(`/api/teams/${encodeURIComponent(workspaceId)}/pillars/history`, { signal: AbortSignal.timeout(30_000) })
-        .then(async (r) => { if (!r.ok) throw new Error("history failed"); return r.json(); })
-        .then((d) => d.data),
-      fetch(`/api/teams/${encodeURIComponent(workspaceId)}/pillars/memory`, { signal: AbortSignal.timeout(30_000) })
-        .then(async (r) => { if (!r.ok) throw new Error("memory failed"); return r.json(); })
-        .then((d) => d.data),
-      fetch(`/api/teams/${encodeURIComponent(workspaceId)}/pillars/impact`, { signal: AbortSignal.timeout(30_000) })
-        .then(async (r) => { if (!r.ok) throw new Error("impact failed"); return r.json(); })
-        .then((d) => d.data),
-    ])
-      .then(([ca, arch, hist, mem, imp]) => {
-        if (!active) return;
-        setPillarCodeAnalysis(ca);
-        setPillarArchitecture(arch);
-        setPillarHistory(hist);
-        setPillarMemory(mem);
-        setPillarImpact(imp);
-        setPillarLoading(false);
-      })
-      .catch((e) => {
-        if (active) {
-          setPillarError(e instanceof Error ? e.message : "Failed to load pillar data");
-          setPillarLoading(false);
-        }
-      });
+    // Each pillar settles independently: one endpoint failing (e.g. Memory
+    // returning its 503 envelope when the ledger table is unavailable) must
+    // never blank the other four. Pillars render from already-loaded local
+    // evidence immediately; endpoint data only enriches Code Analysis.
+    const loadPillar = async (name: string) => {
+      const r = await fetch(
+        `/api/teams/${encodeURIComponent(workspaceId)}/pillars/${name}`,
+        { signal: AbortSignal.timeout(30_000) },
+      );
+      const d = await r.json().catch(() => null);
+      if (!r.ok || d?.status === "error")
+        throw new Error(d?.error?.message || `${name} failed`);
+      return d?.data ?? null;
+    };
+    Promise.allSettled([
+      loadPillar("code-analysis"),
+      loadPillar("architecture"),
+      loadPillar("history"),
+      loadPillar("memory"),
+      loadPillar("impact"),
+    ]).then((results) => {
+      if (!active) return;
+      const [ca, arch, hist, mem, imp] = results.map((r) =>
+        r.status === "fulfilled" ? r.value : null,
+      );
+      setPillarCodeAnalysis(ca);
+      setPillarArchitecture(arch);
+      setPillarHistory(hist);
+      setPillarMemory(mem);
+      setPillarImpact(imp);
+      const firstFailure = results.find((r) => r.status === "rejected");
+      if (firstFailure?.status === "rejected") {
+        setPillarError(
+          firstFailure.reason instanceof Error
+            ? firstFailure.reason.message
+            : "A pillar endpoint failed to load",
+        );
+      }
+      setPillarLoading(false);
+    });
     return () => { active = false; };
   }, [open, workspaceId]);
 
@@ -1610,15 +1620,28 @@ export function TeamNodeInspector({
       envVars: f.envVars,
     }));
     
-    // Build contract pairs from shared surfaces
-    const contractPairsData = sharedSurfacesData.map((s: any) => {
-      return {
-        owner: s.usage[0]?.repository || "",
-        consumer: s.usage[1]?.repository || "",
-        contracts: s.usage.map((u: any) => ({ kind: s.kind, name: s.name, path: u.files[0] })),
-        files: s.usage.flatMap((u: any) => u.files)
-      };
-    });
+    // Build contract pairs from shared surfaces. Every entry needs a real
+    // key / contract ids: undefined keys broke expand state and React keys.
+    const contractPairsData = (Array.isArray(sharedSurfacesData) ? sharedSurfacesData : [])
+      .map((s: any) => {
+        const usage = Array.isArray(s?.usage) ? s.usage : [];
+        const owner = usage[0]?.repository || "";
+        const consumer = usage[1]?.repository || "";
+        return {
+          key: `${s?.kind}:${s?.id}:${owner}→${consumer}`,
+          owner,
+          consumer,
+          contracts: usage.map((u: any) => ({
+            id: `${s.kind}:${s.id}:${u.repository}`,
+            kind: s.kind,
+            name: s.name,
+            owner: u.repository,
+            path: Array.isArray(u.files) ? u.files[0] : undefined,
+          })),
+          files: usage.flatMap((u: any) => (Array.isArray(u.files) ? u.files : [])),
+        };
+      })
+      .filter((p: any) => p.owner && p.consumer);
     
     const maxContracts = Math.max(1, ...contractPairsData.map((p: any) => p.contracts?.length || 0));
     const maxSurfaces = Math.max(1, ...pairSurfaces.map(p => p.total));
@@ -1676,16 +1699,27 @@ export function TeamNodeInspector({
           )}
         </Group>
 
-        {sharedSurfacesData.length > 0 && (
+        {Array.isArray(sharedSurfacesData) && sharedSurfacesData.length > 0 && (
           <Group label="Shared surfaces">
-            {sharedSurfacesData.slice(0, 6).map((pair: any) => {
-              const kinds = [...new Set(pair.contracts?.map((c: any) => c.kind) || [])];
+            {sharedSurfacesData.slice(0, 6).map((surface: any) => {
+              const usage = Array.isArray(surface?.usage) ? surface.usage : [];
+              const repos = usage.map((u: any) => u.repository).filter(Boolean);
+              const fileCount = usage.reduce(
+                (n: number, u: any) => n + (Array.isArray(u.files) ? u.files.length : 0),
+                0,
+              );
+              const maxRepos = Math.max(
+                1,
+                ...sharedSurfacesData.map((s: any) =>
+                  Array.isArray(s?.usage) ? s.usage.length : 0,
+                ),
+              );
               return (
                 <Row
-                  key={`${pair.owner}→${pair.consumer}`}
-                  title={`${repoShort(pair.owner)} ↔ ${repoShort(pair.consumer)}`}
-                  subtitle={`${pair.contracts.length} contract${pair.contracts.length === 1 ? "" : "s"} · ${kinds.join(" · ")} · ${pair.owner} → ${pair.consumer}`}
-                  bar={Math.round((pair.contracts.length / maxContracts) * 100)}
+                  key={`${surface.kind}:${surface.id}`}
+                  title={`${surface.kind}: ${surface.name}`}
+                  subtitle={`${repos.length} repo${repos.length === 1 ? "" : "s"} (${repos.map(repoShort).join(", ")}) · ${fileCount} file${fileCount === 1 ? "" : "s"}`}
+                  bar={Math.round((repos.length / maxRepos) * 100)}
                 />
               );
             })}
@@ -1752,82 +1786,301 @@ export function TeamNodeInspector({
     );
   };
   const ArchitecturePillar = () => {
-    const maxFiles = Math.max(1, ...analyzedFacts.map((f) => f.fileCount));
-    const maxSurfaces = Math.max(1, ...pairSurfaces.map((p) => p.total));
+    // Build nodes and edges from real data
+    const serviceNodes: GraphNode[] = [];
+    const resourceNodes: GraphNode[] = [];
+    const repoNodes: GraphNode[] = [];
+    const edges: Array<{ from: string; to: string; kind?: string }> = [];
+
+    // Add repo nodes
+    for (const fact of analyzedFacts) {
+      repoNodes.push({
+        id: `repo:${fact.fullName}`,
+        label: repoShort(fact.fullName),
+        kind: "domain",
+        summary: `${fact.fileCount} files · ${fact.internalEdges} internal edges`,
+        owners: [fact.contributor],
+        dependencies: [],
+        dependents: [],
+        blast: { services: fact.services.length, modules: 0, files: fact.fileCount, teams: 0, level: "Low" },
+        expandable: true,
+        repo: fact.fullName,
+      });
+    }
+
+    // Add service nodes from shared surfaces
+    const serviceSurfaceMap = new Map<string, { surface: SharedSurface; repos: Set<string> }>();
+    for (const surface of sharedSurfaces.filter(s => s.kind === "service")) {
+      const repos = new Set(surface.usage.map(u => u.repository));
+      if (repos.size >= 2) {
+        serviceSurfaceMap.set(surface.id, { surface, repos });
+      }
+    }
+
+    for (const [id, { surface, repos }] of serviceSurfaceMap) {
+      serviceNodes.push({
+        id: `service:${id}`,
+        label: surface.name,
+        kind: "service",
+        summary: `Shared by ${repos.size} repos: ${Array.from(repos).map(repoShort).join(", ")}`,
+        owners: [],
+        dependencies: [],
+        dependents: [],
+        blast: { services: repos.size, modules: 0, files: 0, teams: 0, level: "Low" },
+        expandable: true,
+      });
+
+      // Add edges from repos to service
+      for (const repo of repos) {
+        edges.push({
+          from: `repo:${repo}`,
+          to: `service:${surface.id}`,
+          kind: "provides",
+        });
+      }
+    }
+
+    // Add resource nodes from shared surfaces
+    const resourceSurfaceMap = new Map<string, { surface: SharedSurface; repos: Set<string> }>();
+    for (const surface of sharedSurfaces.filter(s => s.kind === "resource")) {
+      const repos = new Set(surface.usage.map(u => u.repository));
+      if (repos.size >= 2) {
+        resourceSurfaceMap.set(surface.id, { surface, repos });
+      }
+    }
+
+    for (const [id, { surface, repos }] of resourceSurfaceMap) {
+      resourceNodes.push({
+        id: `resource:${id}`,
+        label: `${surface.kind}: ${surface.name}`,
+        kind: "resource",
+        summary: `Shared by ${repos.size} repos: ${Array.from(repos).map(repoShort).join(", ")}`,
+        owners: [],
+        dependencies: [],
+        dependents: [],
+        blast: { services: repos.size, modules: 0, files: 0, teams: 0, level: "Low" },
+        expandable: true,
+      });
+
+      for (const repo of repos) {
+        edges.push({
+          from: `repo:${repo}`,
+          to: `resource:${surface.id}`,
+          kind: "uses",
+        });
+      }
+    }
+
+    // Add edges from contract pairs
+    for (const pair of contractPairs) {
+      edges.push({
+        from: `repo:${pair.owner}`,
+        to: `repo:${pair.consumer}`,
+        kind: pair.contracts.map(c => c.kind).join(", "),
+      });
+    }
+
+    // All nodes for the graph
+    const allGraphNodes = [...repoNodes, ...serviceNodes, ...resourceNodes];
+
+    // Build nodes for the service/data map graph (services + resources + their repos)
+    const serviceDataNodes = [
+      ...serviceNodes,
+      ...resourceNodes,
+      ...repoNodes.filter(r => 
+        sharedSurfaces.some(s => 
+          s.usage.some(u => u.repository === r.id.replace("repo:", ""))
+        )
+      ),
+    ];
+
+    // Build edges for service/data map
+    const serviceDataEdges = edges.filter(e => 
+      e.from.startsWith("repo:") && (e.to.startsWith("service:") || e.to.startsWith("resource:"))
+    );
+
+    // Boundaries and contracts graph - repo to repo edges from contracts
+    const boundaryNodes = [...repoNodes];
+    const boundaryEdges = edges.filter(e => 
+      e.from.startsWith("repo:") && e.to.startsWith("repo:")
+    );
+
     return (
-      <div className="rounded-2xl border border-border/60 bg-surface/50 p-5 sm:p-6">
-        <Group label="Service and data map">
-          {analyzedFacts.length ? (
-            analyzedFacts.map((fact) => {
-              const provides = contractPairs.filter((p) => p.owner === fact.fullName);
-              const consumes = contractPairs.filter((p) => p.consumer === fact.fullName);
-              return (
-                <Row
-                  key={fact.fullName}
-                  title={fact.fullName}
-                  subtitle={`@${fact.contributor} · ${unitOfRepo(fact.fullName)} · ${fact.fileCount} files · ${fact.internalEdges} internal edges${provides.length ? ` · provides to ${provides.map((p) => repoShort(p.consumer)).join(", ")}` : ""}${consumes.length ? ` · consumes from ${consumes.map((p) => repoShort(p.owner)).join(", ")}` : ""}`}
-                  bar={Math.round((fact.fileCount / maxFiles) * 100)}
-                />
-              );
-            })
-          ) : (
-            <Empty>No compiler analysis snapshot yet — connect and analyze a repo to draw the topology.</Empty>
-          )}
-          {unanalyzedFacts.length > 0 && (
-            <Empty>
-              Not yet analyzed: {unanalyzedFacts.length} repo{unanalyzedFacts.length === 1 ? "" : "s"} —{" "}
-              {unanalyzedFacts.map((f) => repoShort(f.fullName)).join(", ")}. Their links are unknown, not empty.
-            </Empty>
-          )}
-        </Group>
+      <div className="rounded-2xl border border-border/60 bg-surface/50 p-5 sm:p-6 space-y-8">
+        {/* Service and Data Map - Clickable Graph */}
+        <section>
+          <div className="flex items-center justify-between gap-4 mb-4">
+            <div>
+              <p className="text-[11px] font-mono font-semibold text-primary">01 · Service and Data Map</p>
+              <h3 className="mt-1 text-lg font-semibold">What services and data flow between repositories?</h3>
+              <p className="mt-1 text-muted-foreground text-sm">
+                {serviceNodes.length} shared services, {resourceNodes.length} shared data resources across {analyzedFacts.length} repos
+              </p>
+            </div>
+          </div>
+          
+          <div className="rounded-2xl border border-border/60 bg-surface/50 p-4">
+            <ArchitectureGraph
+              nodes={serviceDataNodes}
+              edges={serviceDataEdges}
+              radial={false}
+              title="Service and Data Map"
+              subtitle={`${serviceNodes.length} services · ${resourceNodes.length} resources · ${repoNodes.length} repos`}
+              onNodeClick={(node) => {
+                // Navigate to that repo/service/resource
+                console.log("Navigate to:", node);
+              }}
+              height={400}
+              showLegend
+            />
+          </div>
+        </section>
 
-        {sharedSurfaces.length > 0 && (
-          <Group label="Boundaries and contracts">
-            {sharedSurfaces.slice(0, 12).map((surface) => (
-              <Row
-                key={surface.id}
-                title={surface.name}
-                subtitle={`${surface.kind} · shared by ${surface.usage.map((u) => `${repoShort(u.repository)} (${u.files.length} file${u.files.length === 1 ? "" : "s"})`).join(", ")}`}
-                bar={Math.min(100, surface.usage.length * 25)}
-              />
-            ))}
-          </Group>
-        )}
+        {/* Boundaries and Contracts - Clickable Graph */}
+        <section>
+          <div className="flex items-center justify-between gap-4 mb-4">
+            <div>
+              <p className="text-[11px] font-mono font-semibold text-primary">02 · Boundaries and Contracts</p>
+              <h3 className="mt-1 text-lg font-semibold">Cross-repository contracts and dependencies</h3>
+              <p className="mt-1 text-muted-foreground text-sm">
+                {contractPairs.length} contract links · {contractPairs.filter(p => p.contracts.some(c => c.kind === "export")).length} exports · {contractPairs.filter(p => p.contracts.some(c => c.kind === "service")).length} services
+              </p>
+            </div>
+          </div>
 
+          <div className="rounded-2xl border border-border/60 bg-surface/50 p-4">
+            <ArchitectureGraph
+              nodes={boundaryNodes}
+              edges={boundaryEdges}
+              radial={false}
+              title="Cross-repo Contracts"
+              subtitle={`${contractPairs.length} contract links across ${analyzedFacts.length} repos`}
+              onNodeClick={(node) => {
+                console.log("Navigate to repo:", node);
+              }}
+              height={400}
+              showLegend
+            />
+          </div>
+        </section>
+
+        {/* Dependencies In and Out */}
+        <section>
+          <div className="flex items-center justify-between gap-4 mb-4">
+            <div>
+              <p className="text-[11px] font-mono font-semibold text-primary">03 · Dependencies In and Out</p>
+              <h3 className="mt-1 text-lg font-semibold">What this repo depends on and what depends on it</h3>
+            </div>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-2xl border border-border/60 bg-surface/50 p-5">
+              <h4 className="text-sm font-semibold mb-3 text-primary">Depends on (Upstream)</h4>
+              {analyzedFacts.length ? (
+                <div className="space-y-2">
+                  {analyzedFacts.slice(0, 8).map((fact) => {
+                    const provides = contractPairs.filter(p => p.owner === fact.fullName);
+                    const consumes = contractPairs.filter(p => p.consumer === fact.fullName);
+                    const depsIn = fact.internalEdges;
+                    return (
+                      <div key={fact.fullName} className="border-b border-border/60 pb-3 last:border-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-sm font-medium text-foreground">{repoShort(fact.fullName)}</span>
+                          <span className="text-muted-foreground text-xs">{depsIn} internal edges</span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          {consumes.slice(0, 4).map((p) => (
+                            <Chip
+                              key={`${p.owner}→${p.consumer}`}
+                              label={`${p.contracts.map(c => c.kind).join(" · ")} from ${repoShort(p.owner)}`}
+                              href={p.contracts[0]?.path ? githubUrl(p.owner, p.contracts[0].path!) : undefined}
+                            />
+                          ))}
+                          {consumes.length > 4 && <Chip label={`+${consumes.length - 4} more`} />}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <Empty>No dependency data available — analyze repos to see imports.</Empty>
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-border/60 bg-surface/50 p-5">
+              <h4 className="text-sm font-semibold mb-3 text-primary">Depended on by (Downstream)</h4>
+              {analyzedFacts.length ? (
+                <div className="space-y-2">
+                  {analyzedFacts.slice(0, 8).map((fact) => {
+                    const provides = contractPairs.filter(p => p.owner === fact.fullName);
+                    return (
+                      <div key={fact.fullName} className="border-b border-border/60 pb-3 last:border-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-sm font-medium text-foreground">{repoShort(fact.fullName)}</span>
+                          <span className="text-muted-foreground text-xs">{provides.length} consumers</span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          {provides.slice(0, 4).map((p) => (
+                            <Chip
+                              key={`${p.owner}→${p.consumer}`}
+                              label={`to ${repoShort(p.consumer)} · ${p.contracts.map(c => c.kind).join(" · ")}`}
+                              href={p.contracts[0]?.path ? githubUrl(p.consumer, p.contracts[0].path!) : undefined}
+                            />
+                          ))}
+                          {provides.length > 4 && <Chip label={`+${provides.length - 4} more`} />}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <Empty>No downstream dependencies recorded.</Empty>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Cross-repo Coupling */}
         {pairSurfaces.length > 0 && (
-          <Group label="Coupling to watch">
-            {pairSurfaces.slice(0, 5).map((pair) => (
-              <Row
-                key={`${pair.a}↔${pair.b}`}
-                title={`${repoShort(pair.a)} ↔ ${repoShort(pair.b)}`}
-                subtitle={`${pair.total} shared surface${pair.total === 1 ? "" : "s"} — that many ways a change on one side can reach the other.`}
-                bar={Math.round((pair.total / maxSurfaces) * 100)}
-              />
-            ))}
-          </Group>
+          <section>
+            <p className="text-[11px] font-mono font-semibold text-primary mb-3">04 · Coupling to Watch</p>
+            <div className="space-y-2">
+              {pairSurfaces.slice(0, 5).map((pair) => (
+                <Row
+                  key={`${pair.a}↔${pair.b}`}
+                  title={`${repoShort(pair.a)} ↔ ${repoShort(pair.b)}`}
+                  subtitle={`${pair.total} shared surface${pair.total === 1 ? "" : "s"} — a change on one side has that many ways to reach the other.`}
+                  bar={Math.round((pair.total / Math.max(1, ...pairSurfaces.map(p => p.total))) * 100)}
+                />
+              ))}
+            </div>
+          </section>
         )}
 
+        {/* Duplicated Internal Modules */}
         {duplicatedInternalPaths.length > 0 && (
-          <Group label="Same internal module in multiple repos">
-            {duplicatedInternalPaths.slice(0, 6).map((entry) => (
-              <Row
-                key={entry.path}
-                title={entry.path}
-                subtitle={`Present in ${entry.repos.map(repoShort).join(", ")} — verify this is intentional sharing, not a copy drifting apart.`}
-              />
-            ))}
-          </Group>
+          <section>
+            <p className="text-[11px] font-mono font-semibold text-primary mb-3">05 · Same Internal Module in Multiple Repos</p>
+            <div className="space-y-2">
+              {duplicatedInternalPaths.slice(0, 6).map((entry) => (
+                <Row
+                  key={entry.path}
+                  title={entry.path}
+                  subtitle={`Present in ${entry.repos.map(repoShort).join(", ")} — verify this is intentional sharing, not a copy drifting apart.`}
+                />
+              ))}
+            </div>
+          </section>
         )}
 
         <Callout label={duplicatedInternalPaths.length ? "Rule broken." : "Rule."}>
           {duplicatedInternalPaths.length
             ? `${duplicatedInternalPaths.length} internal module path${duplicatedInternalPaths.length === 1 ? "" : "s"} appear in more than one analyzed repo — review each before assuming they move together.`
-            : `${sharedSurfaces.length} real shared surface${sharedSurfaces.length === 1 ? "" : "s"} connect the analyzed repos — owners: ${[...new Set(analyzedFacts.map((f) => unitOfRepo(f.fullName)))].join(" · ") || "none derived yet"}.`}
+            : `${sharedSurfaces.length} real shared surface${sharedSurfaces.length === 1 ? "" : "s"} connect the analyzed repos.`}
         </Callout>
       </div>
     );
   };
-
   const ImpactPillar = () => {
     const totalImpacted = crossRepoImpact.reduce((sum, r) => sum + r.report.impacted.length, 0);
     const totalRuntime = crossRepoImpact.reduce((sum, r) => sum + r.report.runtimeCount, 0);
@@ -2421,7 +2674,11 @@ export function TeamNodeInspector({
                   <Pill key={pill} label={pill} />
                 ))}
               </div>
-              <div className="mt-6">{content}</div>
+              <div className="mt-6">
+                <SafeBoundary key={tab} label={`${activeTab.label.replace(/^\d+\.\s*/, "")} pillar`}>
+                  {content}
+                </SafeBoundary>
+              </div>
             </div>
           </main>
         </div>
