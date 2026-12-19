@@ -27,8 +27,6 @@ import { buildBeforeYouActEnvelope } from "@/lib/before-you-act";
 import { nodePaths, scopeSnapshotToNode } from "@/lib/node-evidence";
 import { buildNodeMemory } from "@/lib/node-memory";
 import { authoritativeImpactLevel } from "@/lib/rust-engine";
-import type { PartHealth } from "@/lib/part-health";
-import type { CalibratedArea } from "@/lib/calibrated-risk";
 import type { ConsequenceLesson } from "@/lib/neural-consequence";
 
 type TabId = "code" | "architecture" | "dependencies" | "history" | "memory";
@@ -37,16 +35,7 @@ type Props = {
   open: boolean;
   onClose: () => void;
   repositorySnapshot?: RepositorySnapshot;
-  health?: PartHealth | null;
-  calibration?: CalibratedArea | null;
   consequence?: ConsequenceLesson | null;
-  learning?: {
-    predictions: number;
-    outcomes: number;
-    resolved: number;
-    caught: number;
-    lastOutcomeAt: string | null;
-  } | null;
 };
 type Evidence = CoreAiFileEvidence;
 
@@ -107,10 +96,7 @@ export function NodeInspector({
   open,
   onClose,
   repositorySnapshot,
-  health,
-  calibration,
   consequence,
-  learning,
 }: Props) {
   const [tab, setTab] = useState<TabId>("code");
   const [evidence, setEvidence] = useState<Evidence | null>(null);
@@ -119,7 +105,6 @@ export function NodeInspector({
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [legacySha, setLegacySha] = useState<string | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
-  const [liveProofOpen, setLiveProofOpen] = useState(false);
   const [aiPreferenceLoaded, setAiPreferenceLoaded] = useState(false);
   const [impactEngine, setImpactEngine] = useState<{
     count: number;
@@ -1281,119 +1266,6 @@ export function NodeInspector({
               <p className="mb-4 text-xs text-muted-foreground">
                 Fetching exact GitHub file evidence…
               </p>
-            )}
-            {(health || calibration) && (
-              <Card title="Live state">
-                <button
-                  type="button"
-                  onClick={() => setLiveProofOpen((v) => !v)}
-                  aria-expanded={liveProofOpen}
-                  className="border-border bg-background/60 hover:border-primary/40 flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors"
-                >
-                  <span className="min-w-0 flex-1 space-y-2">
-                    <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
-                      {health && (
-                        <>
-                          <span>
-                            Health <strong>{health.score}/100</strong> · {health.label} ·{" "}
-                            <span className="font-mono">{health.source ?? "workspace"}</span>
-                          </span>
-                          <span className="text-muted-foreground">
-                            {health.signals
-                              ? `${health.signals} signals · ${health.critical} critical · ${health.errors} errors`
-                              : "No path-level signals yet"}
-                          </span>
-                        </>
-                      )}
-                      {calibration && (
-                        <span className="text-muted-foreground">
-                          {calibration.path ? "Path accuracy" : "Repository accuracy"}{" "}
-                          <strong>
-                            {calibration.accuracy === null ? "unresolved" : `${calibration.accuracy}%`}
-                          </strong>{" "}
-                          across {calibration.reviews} review(s) · {calibration.calibration}
-                        </span>
-                      )}
-                    </span>
-                    {learning && (
-                      <span className="text-muted-foreground block text-[10px]">
-                        Workspace-wide learning: {learning.predictions} predictions ·{" "}
-                        {learning.outcomes} outcomes · {learning.resolved} resolved ·{" "}
-                        {learning.caught} risks caught
-                      </span>
-                    )}
-                  </span>
-                  <span className="text-primary shrink-0 font-mono text-[10px]">
-                    {liveProofOpen ? "Hide proof ▲" : "Show proof ▼"}
-                  </span>
-                </button>
-                {calibration && (
-                  <p className="text-muted-foreground text-[10px]">
-                    Outcomes do not carry a code path, so accuracy is matched to the prediction&apos;s
-                    path within the same repository.
-                  </p>
-                )}
-                {liveProofOpen && (
-                  <div className="border-border bg-background space-y-3 rounded-xl border p-4">
-                    <p className="text-primary font-mono text-[10px] font-semibold">
-                      PROOF — every number above, and where it came from
-                    </p>
-                    <ul className="space-y-2 text-[11px] leading-relaxed">
-                      <li>
-                        <strong className="text-foreground">Health score {health ? `${health.score}/100` : "—"}</strong>{" "}
-                        <span className="text-muted-foreground">
-                          — computed by <code className="font-mono">lib/part-health.ts</code> from the
-                          signals Napier actually indexed for this path, not a global average.
-                        </span>
-                      </li>
-                      {health && (
-                        <li>
-                          <span className="text-muted-foreground">Inputs:</span>{" "}
-                          <strong>{health.signals ?? 0}</strong> signals ·{" "}
-                          <strong>{health.critical ?? 0}</strong> critical ·{" "}
-                          <strong>{health.errors ?? 0}</strong> errors · source{" "}
-                          <code className="font-mono">{health.source ?? "workspace"}</code> · label{" "}
-                          <code className="font-mono">{health.label}</code>
-                        </li>
-                      )}
-                      {calibration && (
-                        <li>
-                          <strong className="text-foreground">
-                            Accuracy{" "}
-                            {calibration.accuracy === null ? "unresolved" : `${calibration.accuracy}%`}
-                          </strong>{" "}
-                          <span className="text-muted-foreground">
-                            — Wilson-scored match between stored predictions and the outcomes that
-                            arrived for{" "}
-                            <code className="font-mono">
-                              {calibration.path ?? "this repository"}
-                            </code>
-                            .<br />
-                            Based on <strong>{calibration.reviews}</strong> reviewed change(s) ·{" "}
-                            verdict <code className="font-mono">{calibration.calibration}</code>.
-                          </span>
-                        </li>
-                      )}
-                      {learning && (
-                        <li>
-                          <span className="text-muted-foreground">Workspace ledger:</span>{" "}
-                          <strong>{learning.predictions}</strong> predictions stored ·{" "}
-                          <strong>{learning.outcomes}</strong> outcomes recorded ·{" "}
-                          <strong>{learning.resolved}</strong> resolved ·{" "}
-                          <strong>{learning.caught}</strong> risks caught before they shipped
-                          {learning.lastOutcomeAt
-                            ? ` · last outcome ${new Date(learning.lastOutcomeAt).toLocaleString()}`
-                            : " · no outcome timestamp on file"}
-                        </li>
-                      )}
-                    </ul>
-                    <p className="text-muted-foreground text-[10px]">
-                      Nothing above is estimated. If a value is missing, the guard stays neutral
-                      until a real outcome arrives — Napier never invents one.
-                    </p>
-                  </div>
-                )}
-              </Card>
             )}
             <div className="min-w-0 w-full max-w-full">{content}</div>
           </main>

@@ -1155,12 +1155,7 @@ function GraphPage() {
         open={activeDossier !== null}
         onClose={() => setActiveDossier(null)}
         {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
-        {...((dossierHealth ?? singleRepoHealth)
-          ? { health: dossierHealth ?? singleRepoHealth }
-          : {})}
-        {...(dossierCalibration ? { calibration: dossierCalibration } : {})}
         {...(dossierConsequence ? { consequence: dossierConsequence } : {})}
-        {...(phase2?.learning ? { learning: phase2.learning } : {})}
       />
       <ConnectorsPanel
         open={connectorsOpen}
