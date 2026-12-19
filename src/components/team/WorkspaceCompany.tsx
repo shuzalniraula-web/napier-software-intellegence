@@ -7,6 +7,7 @@ import {
   derivedStatusLabel,
   type ConsequenceMemoryRecord,
 } from "@/lib/consequence-records";
+import { WorkspaceReport } from "@/components/team/WorkspaceReport";
 
 /**
  * The Company tab — the first thing a team sees when they open a workspace.
@@ -289,7 +290,7 @@ export function WorkspaceCompany({
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [detail, setDetail] = useState<EvidenceDetail | null>(null);
   const [companyTab, setCompanyTab] = useState<
-    "overview" | "people" | "repos" | "incidents" | "eev"
+    "overview" | "people" | "repos" | "incidents" | "eev" | "scorecard"
   >("overview");
   const [incidents, setIncidents] = useState<ConsequenceMemoryRecord[] | null>(null);
   const [incidentsUnavailable, setIncidentsUnavailable] = useState(false);
@@ -812,6 +813,7 @@ export function WorkspaceCompany({
             ["repos", "Repos"],
             ["incidents", incidents !== null ? `Incidents (${openIncidents.length} open)` : "Incidents"],
             ["eev", "EEV report"],
+            ["scorecard", "Scorecard"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -1415,6 +1417,18 @@ export function WorkspaceCompany({
               </div>
             </>
           )}
+        </section>
+      )}
+
+      {companyTab === "scorecard" && (
+        <section className="space-y-3">
+          <div>
+            <h3 className="text-xl font-semibold tracking-tight">The Scorecard</h3>
+            <p className="text-muted-foreground mt-1 text-sm">
+              What we know, how sure we are, and what the guard is worth.
+            </p>
+          </div>
+          <WorkspaceReport workspaceId={workspaceId} />
         </section>
       )}
     </section>

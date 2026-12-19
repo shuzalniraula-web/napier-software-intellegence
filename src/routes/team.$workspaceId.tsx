@@ -17,8 +17,6 @@ import {
   IssuesPrIcon,
   MapIcon,
   MemoryIcon,
-  ScorecardIcon,
-  UploadIcon,
 } from "@/components/graph/WorkspaceIcons";
 import { TeamWorkspaceGraph } from "@/components/graph/TeamWorkspaceGraph";
 import { SafeBoundary } from "@/components/SafeBoundary";
@@ -29,8 +27,6 @@ import { WorkspaceSignals, type Feed as SignalFeed } from "@/components/team/Wor
 import { WorkspaceCowork } from "@/components/team/WorkspaceCowork";
 import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
 import { WorkspaceConsequence } from "@/components/team/WorkspaceConsequence";
-import { WorkspaceReport } from "@/components/team/WorkspaceReport";
-import { WorkspaceUpload } from "@/components/team/WorkspaceUpload";
 import {
   getTeamPerspective,
   normalizeTeamPerspectiveId,
@@ -81,9 +77,7 @@ type WorkspaceTab =
   | "signals"
   | "issues"
   | "cowork"
-  | "consequence"
-  | "report"
-  | "files";
+  | "consequence";
 
 /**
  * Plain names and one-line explanations. Every tab answers one question
@@ -96,8 +90,6 @@ const TOOL_ITEMS = [
   { id: "issues", label: "Issues", icon: IssuesPrIcon },
   { id: "cowork", label: "Co Work", icon: CoworkIcon },
   { id: "consequence", label: "Consequence Memory", icon: MemoryIcon },
-  { id: "report", label: "The Scorecard", icon: ScorecardIcon },
-  { id: "files", label: "Upload files", icon: UploadIcon },
 ] as const;
 
 async function readResponse<T>(response: Response): Promise<T> {
@@ -587,16 +579,6 @@ function TeamWorkspaceDashboardPage() {
                           Connect GitHub repositories
                         </span>
                       </Link>
-                      <button
-                        type="button"
-                        onClick={() => setTab("files")}
-                        className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
-                      >
-                        <span className="font-semibold">Upload files</span>
-                        <span className="text-[10px] text-muted-foreground">
-                          Zip your code and analyze it
-                        </span>
-                      </button>
                     </>
                   ) : (
                     <button
@@ -719,8 +701,6 @@ function TeamWorkspaceDashboardPage() {
                       </>
                     )}
                     {tab === "consequence" && <WorkspaceConsequence workspaceId={workspaceId} />}
-                    {tab === "report" && <WorkspaceReport workspaceId={workspaceId} />}
-                    {tab === "files" && <WorkspaceUpload workspaceId={workspaceId} />}
                   </>
                 )}
               </div>
