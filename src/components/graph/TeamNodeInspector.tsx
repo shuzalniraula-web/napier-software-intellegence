@@ -151,7 +151,7 @@ const TABS: Array<{ id: TabId; label: string; icon: typeof Code; question: strin
   { id: "architecture", label: "2. Architecture", icon: Layers, question: "How do the analyzed repos connect, and who owns each link?" },
   { id: "impact", label: "3. Impact", icon: GitBranch, question: "Rust-engine blast radius across repos — before anything merges." },
   { id: "history", label: "4. History", icon: History, question: "One combined timeline: commits, PRs and telemetry across repos." },
-  { id: "memory", label: "5. Memory", icon: Brain, question: "Rules that apply across repos — not the per-path lesson list." },
+  { id: "memory", label: "5. Memory", icon: Brain, question: "What has actually been done in this repo/domain/module — real events, where and which." },
 ];
 
 export function TeamNodeInspector({
@@ -710,6 +710,149 @@ export function TeamNodeInspector({
     });
   }, [allLessons, node, relevantContracts, scope.repos, snapshots]);
 
+  /* What has actually been DONE in this node's area — real commits, PRs,
+     fixes/reverts, telemetry and lessons touching its exact paths (or,
+     for repo/group nodes without paths, its scoped repos). Every row
+     carries where (repo · path) and which (sha/PR/lesson) it came from. */
+  type AreaEvent = {
+    key: string;
+    kind: "fix" | "revert" | "change" | "pull" | "broke" | "stable" | "signal";
+    at: string;
+    repository: string;
+    where: string;
+    title: string;
+    actor: string;
+    url?: string | undefined;
+    note?: string | undefined;
+  };
+
+  const areaEvents = useMemo(() => {
+    const events: AreaEvent[] = [];
+    const seen = new Set<string>();
+    const push = (event: AreaEvent) => {
+      if (seen.has(event.key) || !event.at) return;
+      seen.add(event.key);
+      events.push(event);
+    };
+    const inArea = (repository: string, files: string[]) => {
+      if (nodePathsList.length > 0) {
+        return files.some((f) => pathInScope(f, nodePathsList));
+      }
+      return scope.repos.has(repository);
+    };
+    const classifyCommit = (message: string): AreaEvent["kind"] =>
+      /revert/i.test(message) ? "revert" : /fix|bug|patch/i.test(message) ? "fix" : "change";
+
+    const fromHistory = (repoName: string, history: RepositorySnapshot["history"]) => {
+      if (!history) return;
+      for (const c of history.commits ?? []) {
+        if (!inArea(repoName, c.files ?? [])) continue;
+        const matched = (c.files ?? []).filter((f) => pathInScope(f, nodePathsList));
+        push({
+          key: `area:commit:${repoName}:${c.sha}`,
+          kind: classifyCommit(c.message),
+          at: c.date,
+          repository: repoName,
+          where: matched.length ? matched.slice(0, 2).join(", ") : `${(c.files ?? []).length} file(s) in scope`,
+          title: c.message,
+          actor: c.author,
+          url: c.url,
+        });
+      }
+      for (const p of history.pullRequests ?? []) {
+        if (!inArea(repoName, p.files ?? [])) continue;
+        const matched = (p.files ?? []).filter((f) => pathInScope(f, nodePathsList));
+        push({
+          key: `area:pr:${repoName}:${p.number}`,
+          kind: "pull",
+          at: p.mergedAt ?? "",
+          repository: repoName,
+          where: matched.length ? matched.slice(0, 2).join(", ") : `${(p.files ?? []).length} file(s) in scope`,
+          title: `#${p.number} ${p.title} (${p.state})`,
+          actor: "",
+          url: p.url,
+        });
+      }
+    };
+    for (const snapshot of snapshots) {
+      const repoName = snapshot.repository?.full_name ?? "";
+      if (!repoName) continue;
+      fromHistory(repoName, snapshot.history);
+    }
+    if (focusedSnapshot?.history) {
+      const repoName = focusedSnapshot.repository?.full_name ?? [...scope.repos][0] ?? "";
+      if (repoName) fromHistory(repoName, focusedSnapshot.history);
+    }
+
+    // Telemetry that landed on this area's paths (or scoped repos).
+    const collapsedSignals = new Map<string, AreaEvent & { count: number }>();
+    for (const signal of signals) {
+      const repoName = signal.repository_full_name ?? "";
+      if (!repoName) continue;
+      const signalPaths = signal.path ? [signal.path] : [];
+      if (!inArea(repoName, signalPaths)) continue;
+      if (nodePathsList.length > 0 && !signal.path) continue;
+      const day = (signal.occurred_at ?? "").slice(0, 10);
+      const key = `area:signal:${repoName}:${signal.title}:${signal.severity}:${day}`;
+      const existing = collapsedSignals.get(key);
+      if (existing) {
+        existing.count += 1;
+        continue;
+      }
+      collapsedSignals.set(key, {
+        key,
+        kind: "signal",
+        at: signal.occurred_at,
+        repository: repoName,
+        where: signal.path ?? repoName,
+        title: signal.title,
+        actor: signal.actor ?? signal.source,
+        count: 1,
+        note: signal.severity,
+      });
+    }
+    for (const event of collapsedSignals.values()) {
+      push({ ...event, title: event.count > 1 ? `${event.title} ×${event.count}` : event.title });
+    }
+
+    // Lessons recorded on this exact area, with their measured outcome.
+    for (const lesson of allLessons) {
+      const lessonPaths = lesson.path ? [lesson.path] : [];
+      if (!inArea(lesson.repository, lessonPaths)) continue;
+      if (nodePathsList.length > 0 && !lesson.path) continue;
+      const explain = explainLesson(lesson);
+      push({
+        key: `area:lesson:${lesson.id}`,
+        kind: lesson.breaks > 0 && lesson.misses > 0 ? "broke" : lesson.breaks === 0 && lesson.resolved >= 2 ? "stable" : "change",
+        at: lesson.lastAt,
+        repository: lesson.repository,
+        where: lesson.path ?? lesson.repository,
+        title: explain.what,
+        actor: "",
+        note: `${lesson.breaks}/${lesson.resolved} broke · caught ${lesson.caught} · missed ${lesson.misses} · confidence ${Math.round(lesson.confidence * 100)}% · first ${shortDate(lesson.firstAt)}`,
+      });
+    }
+
+    events.sort((a, b) => b.at.localeCompare(a.at));
+    return events;
+  }, [snapshots, focusedSnapshot, signals, allLessons, nodePathsList, scope.repos]);
+
+  const areaStats = useMemo(() => {
+    const byKind = (k: AreaEvent["kind"]) => areaEvents.filter((e) => e.kind === k).length;
+    const people = new Map<string, number>();
+    for (const event of areaEvents) {
+      if (event.actor) people.set(event.actor, (people.get(event.actor) ?? 0) + 1);
+    }
+    return {
+      changes: areaEvents.filter((e) => e.kind === "change" || e.kind === "pull" || e.kind === "fix" || e.kind === "revert").length,
+      fixes: byKind("fix"),
+      reverts: byKind("revert"),
+      lessons: areaEvents.filter((e) => e.kind === "broke" || e.kind === "stable").length,
+      signals: byKind("signal"),
+      people: [...people.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6),
+    };
+  }, [areaEvents]);
+
   const agentBrief = useMemo(() => {
     if (!node) return "";
     const lines = [
@@ -1168,13 +1311,23 @@ export function TeamNodeInspector({
   const renderMemory = () => (
     <div className="space-y-6">
       {summaryStrip([
-        ["cross-repo rules", String(crossRepoLessons.length)],
-        ["shared contracts", String(relevantContracts.length)],
-        ["analyzed repos", `${analyzedFacts.length}/${repositories.length}`],
+        ["changes in this area", String(areaStats.changes)],
+        ["fixes", String(areaStats.fixes)],
+        ["reverts", String(areaStats.reverts)],
+        ["lessons on record", String(areaStats.lessons)],
+        ["telemetry", String(areaStats.signals)],
       ])}
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Everything actually done in <span className="text-foreground font-medium">{node.label}</span>
+        {nodePathsList.length > 0
+          ? <> — filtered to its real paths: <span className="font-mono text-[11px]">{nodePathsList.slice(0, 3).join(", ")}{nodePathsList.length > 3 ? ` +${nodePathsList.length - 3} more` : ""}</span></>
+          : <> — this node spans <span className="font-mono text-[11px]">{scope.label}</span>, so events from those repos are shown</>}
+        . Each row says where (repo · path) and which (commit/PR/lesson) it came from.
+      </p>
+
       <section>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[11px] font-mono font-semibold text-primary">RULES THAT APPLY ACROSS REPOS</p>
+          <p className="text-[11px] font-mono font-semibold text-primary">DONE IN THIS AREA — REAL EVENTS</p>
           <button
             type="button"
             onClick={async () => {
@@ -1192,53 +1345,94 @@ export function TeamNodeInspector({
             {copied ? "Copied" : "Copy for Cursor / Claude Code"}
           </button>
         </div>
-        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-          Only proven lessons that touch a shared contract, a linked repo, or a path pattern
-          present in several repos. The full per-path list lives in the Consequence Memory tab.
-        </p>
-        {crossRepoLessons.length ? (
+        {areaEvents.length ? (
           <div className="mt-3 divide-y divide-border/60">
-            {crossRepoLessons.slice(0, 8).map((lesson) => {
-              const explain = explainLesson(lesson);
-              const solved = lesson.caught > 0 || lesson.breaks === 0;
-              return (
-                <div key={lesson.id} className="py-3 first:pt-0 last:pb-0">
+            {areaEvents.slice(0, 40).map((event) => {
+              const kindLabel =
+                event.kind === "fix"
+                  ? "fix"
+                  : event.kind === "revert"
+                    ? "revert"
+                    : event.kind === "pull"
+                      ? "pull request"
+                      : event.kind === "signal"
+                        ? `telemetry${event.note ? ` · ${event.note}` : ""}`
+                        : event.kind === "broke"
+                          ? "broke here"
+                          : event.kind === "stable"
+                            ? "stable here"
+                            : "change";
+              const kindTone =
+                event.kind === "fix"
+                  ? "text-emerald-500"
+                  : event.kind === "revert" || event.kind === "broke"
+                    ? "text-rose-400"
+                    : event.kind === "stable"
+                      ? "text-emerald-500"
+                      : "text-primary";
+              const body = (
+                <>
                   <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-[11px] font-medium text-primary">{lesson.kind}</span>
+                    <span className={cn("font-mono text-[10px] font-semibold uppercase", kindTone)}>{kindLabel}</span>
                     <span className="text-[11px] text-muted-foreground">
-                      {lesson.repository}
-                      {lesson.path ? ` · ${lesson.path}` : " · whole repo"}
+                      {event.repository} · <span className="font-mono">{event.where}</span>
                     </span>
-                    <span className={cn("ml-auto text-[11px] font-medium", solved ? "text-emerald-500" : "text-rose-400")}>
-                      {solved ? "Resolved" : "Open"}
+                    <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
+                      {shortDate(event.at)}
+                      {event.actor ? ` · ${event.actor.startsWith("@") ? event.actor : `@${event.actor.replace(/^@/, "")}`}` : ""}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm leading-relaxed">{explain.what}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{explain.handled}</p>
-                  <p className="mt-1.5 text-[11px] text-muted-foreground">
-                    {lesson.resolved} checked · broke {lesson.breaks} · confidence {Math.round(lesson.confidence * 100)}% · last {shortDate(lesson.lastAt)}
-                  </p>
+                  <p className="mt-0.5 line-clamp-2 text-sm leading-snug">{event.title}</p>
+                  {event.note && event.kind !== "signal" && (
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">{event.note}</p>
+                  )}
+                </>
+              );
+              return (
+                <div key={event.key} className="py-2.5 first:pt-0 last:pb-0">
+                  {event.url ? (
+                    <a href={event.url} target="_blank" rel="noreferrer" className="block hover:text-primary">
+                      {body}
+                    </a>
+                  ) : (
+                    body
+                  )}
                 </div>
               );
             })}
           </div>
         ) : (
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            No proven cross-repo lesson yet for this scope. Once a change on a shared contract (or
-            a path pattern shared by repos) has a real outcome, the rule appears here — and only
-            cross-repo rules appear here.
+            Nothing recorded yet for this exact area in the loaded GitHub history, telemetry or
+            consequence ledger. Once a commit, PR or outcome touches these paths, it appears here
+            with its repo and path. {analyzedFacts.length === 0 ? "No scoped repo has an analysis snapshot yet." : ""}
+          </p>
+        )}
+        {areaEvents.length > 40 && (
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            …and {areaEvents.length - 40} more earlier events in this area.
           </p>
         )}
       </section>
 
-      {crossRepoTelemetry.length > 0 && (
+      {areaStats.people.length > 0 && (
         <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">PATTERNS REPEATING ACROSS REPOS (TELEMETRY)</p>
+          <p className="text-[11px] font-mono font-semibold text-primary">WHO DID THE WORK HERE</p>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            {areaStats.people
+              .map(([actor, count]) => `${actor.startsWith("@") ? actor : `@${actor.replace(/^@/, "")}`} ×${count}`)
+              .join(" · ")}
+          </p>
+        </section>
+      )}
+
+      {crossRepoLessons.length > 0 && (
+        <section>
+          <p className="text-[11px] font-mono font-semibold text-primary">ALSO RELEVANT ACROSS REPOS</p>
           <div className="mt-2 space-y-1.5">
-            {crossRepoTelemetry.map((entry) => (
-              <p key={entry.title} className="text-xs leading-relaxed text-muted-foreground">
-                <span className="text-foreground font-medium">{entry.title}</span> — {entry.count} events in{" "}
-                {entry.repos.size} repos. Treat as one shared problem, not {entry.repos.size} separate ones.
+            {crossRepoLessons.slice(0, 3).map((lesson) => (
+              <p key={lesson.id} className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                <span className="text-foreground font-medium">[{lesson.kind}]</span> {explainLesson(lesson).what}
               </p>
             ))}
           </div>
