@@ -6,6 +6,7 @@ import { pathMatches } from "@/lib/part-health";
 import { calibrationForPaths } from "@/lib/calibrated-risk";
 import type { Phase2Snapshot } from "@/lib/phase2";
 import { TreePanel } from "@/components/graph/TreePanel";
+import { TeamNodeInspector } from "@/components/graph/TeamNodeInspector";
 import { childrenOf, type GraphNode, type NodeKind } from "@/lib/graph-data";
 import { buildRepositoryGraph, type RepositorySnapshot } from "@/lib/repository-graph";
 import { buildSystemGraph } from "@/lib/system-graph";
@@ -636,58 +637,20 @@ export function TeamWorkspaceGraph({
                   : "Open Repositories & features to browse the full company system."}
               </div>
             )}
-            {inspected && (
-              <aside className="absolute bottom-4 right-4 z-10 w-[min(320px,calc(100%-2rem))] rounded-xl border border-border bg-background/95 p-4 shadow-xl backdrop-blur">
-                <div className="mb-2 flex items-start justify-between gap-3">
-                  <h3 className="text-sm font-semibold">{inspected.label}</h3>
-                  <button
-                    onClick={() => setInspected(null)}
-                    className="text-xs text-muted-foreground hover:text-foreground"
-                    aria-label="Close details"
-                  >
-                    Close
-                  </button>
-                </div>
-                <p className="text-xs leading-relaxed text-muted-foreground">{inspected.summary}</p>
-                {nodeSignals[inspected.id]?.score !== undefined && (
-                  <p className="mt-2 text-[10px] text-muted-foreground">
-                    Live health <strong>{nodeSignals[inspected.id]!.score}/100</strong> ·{" "}
-                    {nodeSignals[inspected.id]!.label}
-                    {nodeSignals[inspected.id]!.accuracy === undefined ||
-                    nodeSignals[inspected.id]!.accuracy === null
-                      ? ""
-                      : ` · risk accuracy ${nodeSignals[inspected.id]!.accuracy}%`}
-                  </p>
-                )}
-                {focusedSnapshot?.history && inspected.analysisRef?.paths?.length ? (
-                  <div className="mt-4 border-t border-border pt-3">
-                    <h4 className="text-xs font-semibold">History in this area</h4>
-                    <p className="mt-1 text-[10px] text-muted-foreground">
-                      Real changes from the selected repository.
-                    </p>
-                    <div className="mt-2 space-y-2">
-                      {focusedSnapshot.history.commits
-                        .filter((commit) =>
-                          commit.files.some((path) => inspected.analysisRef?.paths.includes(path)),
-                        )
-                        .slice(0, 5)
-                        .map((commit) => (
-                          <a
-                            key={commit.sha}
-                            href={commit.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="block text-[11px] hover:text-primary"
-                          >
-                            <span className="font-mono text-primary">{commit.sha.slice(0, 7)}</span>{" "}
-                            · {commit.message}
-                          </a>
-                        ))}
-                    </div>
-                  </div>
-                ) : null}
-              </aside>
-            )}
+            <TeamNodeInspector
+              node={inspected}
+              open={inspected !== null}
+              onClose={() => setInspected(null)}
+              workspaceId={workspaceId}
+              workspaceName={workspaceName}
+              repositories={repositories}
+              members={members}
+              signals={signals}
+              contextRows={contextRows}
+              phase2={phase2}
+              focusedSnapshot={focusedSnapshot}
+              nodeSignal={inspected ? nodeSignals[inspected.id] : undefined}
+            />
           </div>
         </div>
       )}
