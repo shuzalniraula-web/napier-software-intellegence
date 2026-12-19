@@ -24,6 +24,7 @@ import {
 import { TeamWorkspaceGraph } from "@/components/graph/TeamWorkspaceGraph";
 import { WorkspaceCompany } from "@/components/team/WorkspaceCompany";
 import { LessonDetailPage } from "@/components/team/LessonDetailPage";
+import { ConsequenceRecordDetailPage } from "@/components/team/ConsequenceRecordDetailPage";
 import { WorkspaceSignals, type Feed as SignalFeed } from "@/components/team/WorkspaceSignals";
 import { WorkspaceCowork } from "@/components/team/WorkspaceCowork";
 import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
@@ -124,6 +125,7 @@ function TeamWorkspaceDashboardPage() {
   // insight page (same shell). Back (history) returns to the exact list.
   const location = useLocation();
   const lessonParam = new URLSearchParams(location.searchStr).get("lesson");
+  const recordParam = new URLSearchParams(location.searchStr).get("record");
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [repositories, setRepositories] = useState<SharedRepository[]>([]);
@@ -621,6 +623,8 @@ function TeamWorkspaceDashboardPage() {
               >
                 {lessonParam ? (
                   <LessonDetailPage workspaceId={workspaceId} lessonId={lessonParam} />
+                ) : recordParam ? (
+                  <ConsequenceRecordDetailPage workspaceId={workspaceId} recordId={recordParam} />
                 ) : (
                   <>
                     {tab === "company" && (

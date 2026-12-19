@@ -27,6 +27,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/conseque
           const isSolvedRaw = url.searchParams.get("is_solved");
           const result = await listConsequenceRecords({
             workspaceId: params.workspaceId,
+            id: url.searchParams.get("id") ?? undefined,
             repository: url.searchParams.get("repository") ?? undefined,
             isSolved: isSolvedRaw === null ? undefined : isSolvedRaw === "true",
             resolutionStatus: url.searchParams.get("resolution_status") ?? undefined,

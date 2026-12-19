@@ -617,6 +617,7 @@ async function recordForWorkspace(args: {
 
 export async function listConsequenceRecords(args: {
   workspaceId: string;
+  id?: string | undefined;
   repository?: string | undefined;
   isSolved?: boolean | undefined;
   resolutionStatus?: string | undefined;
@@ -630,6 +631,7 @@ export async function listConsequenceRecords(args: {
     .eq("workspace_id", args.workspaceId)
     .order("impact_count", { ascending: false })
     .order("last_seen_at", { ascending: false });
+  if (args.id) query = query.eq("id", args.id);
   if (args.repository) query = query.eq("repository", args.repository);
   if (args.isSolved !== undefined) query = query.eq("is_solved", args.isSolved);
   if (args.resolutionStatus) query = query.eq("resolution_status", args.resolutionStatus);
