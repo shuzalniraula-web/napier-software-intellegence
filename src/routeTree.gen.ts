@@ -66,6 +66,7 @@ import { Route as ApiCompanyReportRouteImport } from './routes/api.company.repor
 import { Route as ApiConsequencePourRouteImport } from './routes/api.consequence.pour'
 import { Route as ApiCursorRollbackRouteImport } from './routes/api.cursor.rollback'
 import { Route as ApiCursorSessionRouteImport } from './routes/api.cursor.session'
+import { Route as ApiHealthWebhooksRouteImport } from './routes/api.health.webhooks'
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
 import { Route as ApiInternalObserveRouteImport } from './routes/api.internal.observe'
 import { Route as ApiInternalRetuneRouteImport } from './routes/api.internal.retune'
@@ -447,6 +448,11 @@ const ApiCursorRollbackRoute = ApiCursorRollbackRouteImport.update({
 const ApiCursorSessionRoute = ApiCursorSessionRouteImport.update({
   id: '/api/cursor/session',
   path: '/api/cursor/session',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHealthWebhooksRoute = ApiHealthWebhooksRouteImport.update({
+  id: '/api/health/webhooks',
+  path: '/api/health/webhooks',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiIntegrationsConnectorsRoute =
@@ -1053,6 +1059,7 @@ export interface FileRoutesByFullPath {
   '/api/consequence/pour': typeof ApiConsequencePourRoute
   '/api/cursor/rollback': typeof ApiCursorRollbackRoute
   '/api/cursor/session': typeof ApiCursorSessionRoute
+  '/api/health/webhooks': typeof ApiHealthWebhooksRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
@@ -1207,6 +1214,7 @@ export interface FileRoutesByTo {
   '/api/consequence/pour': typeof ApiConsequencePourRoute
   '/api/cursor/rollback': typeof ApiCursorRollbackRoute
   '/api/cursor/session': typeof ApiCursorSessionRoute
+  '/api/health/webhooks': typeof ApiHealthWebhooksRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
@@ -1363,6 +1371,7 @@ export interface FileRoutesById {
   '/api/consequence/pour': typeof ApiConsequencePourRoute
   '/api/cursor/rollback': typeof ApiCursorRollbackRoute
   '/api/cursor/session': typeof ApiCursorSessionRoute
+  '/api/health/webhooks': typeof ApiHealthWebhooksRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
@@ -1520,6 +1529,7 @@ export interface FileRouteTypes {
     | '/api/consequence/pour'
     | '/api/cursor/rollback'
     | '/api/cursor/session'
+    | '/api/health/webhooks'
     | '/api/integrations/connectors'
     | '/api/internal/observe'
     | '/api/internal/retune'
@@ -1674,6 +1684,7 @@ export interface FileRouteTypes {
     | '/api/consequence/pour'
     | '/api/cursor/rollback'
     | '/api/cursor/session'
+    | '/api/health/webhooks'
     | '/api/integrations/connectors'
     | '/api/internal/observe'
     | '/api/internal/retune'
@@ -1829,6 +1840,7 @@ export interface FileRouteTypes {
     | '/api/consequence/pour'
     | '/api/cursor/rollback'
     | '/api/cursor/session'
+    | '/api/health/webhooks'
     | '/api/integrations/connectors'
     | '/api/internal/observe'
     | '/api/internal/retune'
@@ -1982,6 +1994,7 @@ export interface RootRouteChildren {
   ApiConsequencePourRoute: typeof ApiConsequencePourRoute
   ApiCursorRollbackRoute: typeof ApiCursorRollbackRoute
   ApiCursorSessionRoute: typeof ApiCursorSessionRoute
+  ApiHealthWebhooksRoute: typeof ApiHealthWebhooksRoute
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
   ApiInternalObserveRoute: typeof ApiInternalObserveRoute
   ApiInternalRetuneRoute: typeof ApiInternalRetuneRoute
@@ -2443,6 +2456,13 @@ declare module '@tanstack/react-router' {
       path: '/api/cursor/session'
       fullPath: '/api/cursor/session'
       preLoaderRoute: typeof ApiCursorSessionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/health/webhooks': {
+      id: '/api/health/webhooks'
+      path: '/api/health/webhooks'
+      fullPath: '/api/health/webhooks'
+      preLoaderRoute: typeof ApiHealthWebhooksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/integrations/connectors': {
@@ -3369,6 +3389,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiConsequencePourRoute: ApiConsequencePourRoute,
   ApiCursorRollbackRoute: ApiCursorRollbackRoute,
   ApiCursorSessionRoute: ApiCursorSessionRoute,
+  ApiHealthWebhooksRoute: ApiHealthWebhooksRoute,
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,
   ApiInternalObserveRoute: ApiInternalObserveRoute,
   ApiInternalRetuneRoute: ApiInternalRetuneRoute,
