@@ -155,12 +155,62 @@ type RustImpact = {
   total: number;
 } | null;
 
-const TABS: Array<{ id: TabId; label: string; icon: typeof Code; question: string }> = [
-  { id: "code", label: "1. Code Analysis", icon: Code, question: "Which contracts actually link these repos?" },
-  { id: "architecture", label: "2. Architecture", icon: Layers, question: "How do the analyzed repos connect, and who owns each link?" },
-  { id: "impact", label: "3. Impact", icon: GitBranch, question: "Rust-engine blast radius across repos — before anything merges." },
-  { id: "history", label: "4. History", icon: History, question: "Legacy vault + one combined timeline — repos that change or break together." },
-  { id: "memory", label: "5. Memory", icon: Brain, question: "What has actually been done in this repo/domain/module — real events, where and which." },
+type PillarTab = {
+  id: TabId;
+  label: string;
+  icon: typeof Code;
+  eyebrow: string;
+  headline: string;
+  subtitle: string;
+  pills: string[];
+};
+
+const TABS: PillarTab[] = [
+  {
+    id: "code",
+    label: "1. Code analysis",
+    icon: Code,
+    eyebrow: "01 · Code analysis",
+    headline: "What does this code actually do?",
+    subtitle: "Reads every connected repo and explains the links between them in plain words, with proof.",
+    pills: ["Shared contracts", "Cross-repo surfaces", "Mismatch evidence", "Coverage"],
+  },
+  {
+    id: "architecture",
+    label: "2. Architecture",
+    icon: Layers,
+    eyebrow: "02 · Architecture",
+    headline: "How is the whole system shaped?",
+    subtitle: "A live map of services, data and boundaries, with broken rules marked.",
+    pills: ["Service and data map", "Boundaries and contracts", "Owners", "Rule violations", "Dependencies in and out"],
+  },
+  {
+    id: "impact",
+    label: "3. Impact",
+    icon: GitBranch,
+    eyebrow: "03 · Impact",
+    headline: "What breaks if I change this?",
+    subtitle: "Shows the blast radius of a change before a single line is written.",
+    pills: ["Direct and indirect callers", "Tests that cover it", "Boundaries crossed", "Rules at stake", "Risk score"],
+  },
+  {
+    id: "history",
+    label: "4. History",
+    icon: History,
+    eyebrow: "04 · History",
+    headline: "Why does this code look the way it does?",
+    subtitle: "Recovers the reason behind old code from commits, fixes and decisions.",
+    pills: ["Timeline of changes", "Why each change happened", "Who knew it", "Still used or not", "Safe to remove?"],
+  },
+  {
+    id: "memory",
+    label: "5. Memory",
+    icon: Brain,
+    eyebrow: "05 · Memory",
+    headline: "What has happened here before?",
+    subtitle: "Decisions, failures and rules the team already learned — in plain words.",
+    pills: ["Shared decisions", "Past failures", "Rules", "Agent brief"],
+  },
 ];
 
 export function TeamNodeInspector({
@@ -1138,961 +1188,697 @@ export function TeamNodeInspector({
         : item.kind === "signal",
   );
 
-  const summaryStrip = (items: Array<[string, string]>) => (
-    <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-border/60 pb-3 text-xs text-muted-foreground">
-      {items.map(([label, value]) => (
-        <span key={label}>
-          <span className="text-foreground font-semibold">{value}</span> {label}
-        </span>
-      ))}
+  /* ---- Shared presentation primitives: screenshot pattern, dark theme ---- */
+
+  const Pill = ({ label, active }: { label: string; active?: boolean | undefined }) => (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center rounded-full border px-3 py-1.5 text-[11px]",
+        active
+          ? "border-foreground bg-foreground text-background font-medium"
+          : "border-border/70 text-muted-foreground",
+      )}
+    >
+      {label}
+    </span>
+  );
+
+  const Group = ({ label, children }: { label: string; children: React.ReactNode }) => (
+    <section className="py-4 first:pt-0 last:pb-0">
+      <p className="text-muted-foreground text-xs">{label}</p>
+      <div className="mt-3 space-y-3">{children}</div>
+    </section>
+  );
+
+  const Row = ({
+    title,
+    subtitle,
+    bar,
+    href,
+  }: {
+    title: string;
+    subtitle: string;
+    bar?: number | undefined;
+    href?: string | undefined;
+  }) => {
+    const body = (
+      <>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <span className="text-sm font-medium">{title}</span>
+          {bar !== undefined && (
+            <span className="text-muted-foreground font-mono text-xs">{bar}%</span>
+          )}
+        </div>
+        <p className="text-muted-foreground mt-1 text-xs leading-relaxed">{subtitle}</p>
+        {bar !== undefined && (
+          <div className="mt-2 h-1 overflow-hidden rounded-full bg-background">
+            <div className="bg-primary h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, bar))}%` }} />
+          </div>
+        )}
+      </>
+    );
+    return href ? (
+      <a href={href} target="_blank" rel="noreferrer" className="block hover:text-primary">
+        {body}
+      </a>
+    ) : (
+      body
+    );
+  };
+
+  const Chip = ({ label, href }: { label: string; href?: string | undefined }) =>
+    href ? (
+      <a
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        className="bg-surface-2 inline-flex rounded-full px-2.5 py-1 font-mono text-[11px] hover:text-primary"
+      >
+        {label}
+      </a>
+    ) : (
+      <span className="bg-surface-2 inline-flex rounded-full px-2.5 py-1 font-mono text-[11px]">
+        {label}
+      </span>
+    );
+
+  const Callout = ({ label, children }: { label: string; children: React.ReactNode }) => (
+    <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/10 p-3.5">
+      <p className="text-xs leading-relaxed">
+        <span className="font-semibold text-amber-500">{label}</span>{" "}
+        <span className="text-muted-foreground">{children}</span>
+      </p>
     </div>
   );
 
-  const renderCode = () => (
-    <div className="space-y-6">
-      {summaryStrip([
-        ["public contracts", String(relevantContracts.length)],
-        ["repo links", String(contractPairs.length)],
-        ["analyzed repos", `${analyzedFacts.length}/${repositories.length}`],
-      ])}
-      <section>
-        <p className="text-[11px] font-mono font-semibold text-primary">REPO LINKS — WHO CONSUMES WHOM</p>
-        {contractPairs.length ? (
-          <div className="mt-3 divide-y divide-border/60">
-            {contractPairs.slice(0, 12).map((pair) => {
+  const Empty = ({ children }: { children: React.ReactNode }) => (
+    <p className="text-muted-foreground text-xs leading-relaxed">{children}</p>
+  );
+
+  const CodePillar = () => {
+    const maxContracts = Math.max(1, ...contractPairs.map((p) => p.contracts.length));
+    const maxSurfaces = Math.max(1, ...pairSurfaces.map((p) => p.total));
+    return (
+      <div className="rounded-2xl border border-border/60 bg-surface/50 p-5 sm:p-6">
+        <Group label="Repo links — who consumes whom">
+          {contractPairs.length ? (
+            contractPairs.slice(0, 10).map((pair) => {
               const expanded = expandedPairs.has(pair.key);
               const kinds = [...new Set(pair.contracts.map((c) => c.kind))];
-              const shown = expanded ? pair.contracts : pair.contracts.slice(0, 3);
               return (
-                <div key={pair.key} className="py-3 first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-sm font-medium">{repoShort(pair.owner)}</span>
-                    <span className="text-primary">→</span>
-                    <span className="text-sm font-medium">{repoShort(pair.consumer)}</span>
-                    <span className="text-[11px] text-muted-foreground">
-                      {pair.contracts.length} contract{pair.contracts.length === 1 ? "" : "s"} · {kinds.join(" · ")}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
-                    {pair.owner} → {pair.consumer}
-                  </p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {shown.map((c) => (
-                      <a
+                <div key={pair.key}>
+                  <Row
+                    title={`${repoShort(pair.owner)} → ${repoShort(pair.consumer)}`}
+                    subtitle={`${pair.contracts.length} contract${pair.contracts.length === 1 ? "" : "s"} · ${kinds.join(" · ")} · ${pair.owner} → ${pair.consumer}`}
+                    bar={Math.round((pair.contracts.length / maxContracts) * 100)}
+                  />
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {(expanded ? pair.contracts : pair.contracts.slice(0, 3)).map((c) => (
+                      <Chip
                         key={c.id}
+                        label={`${c.kind}: ${c.name}`}
                         href={c.path ? githubUrl(c.owner, c.path) : undefined}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
-                        title={`${c.kind} · ${c.path}`}
-                      >
-                        {c.kind}: {c.name}
-                      </a>
+                      />
                     ))}
+                    {pair.contracts.length > 3 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedPairs((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(pair.key)) next.delete(pair.key);
+                            else next.add(pair.key);
+                            return next;
+                          })
+                        }
+                        className="text-primary text-[11px] hover:underline"
+                      >
+                        {expanded ? "Show less" : `+${pair.contracts.length - 3} more`}
+                      </button>
+                    )}
                   </div>
-                  {pair.contracts.length > 3 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedPairs((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(pair.key)) next.delete(pair.key);
-                          else next.add(pair.key);
-                          return next;
-                        })
-                      }
-                      className="mt-1.5 text-[11px] font-medium text-primary hover:underline"
-                    >
-                      {expanded ? "Show less" : `+${pair.contracts.length - 3} more`}
-                    </button>
-                  )}
                 </div>
               );
-            })}
-          </div>
-        ) : (
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            No proven cross-repo contracts in the current analyses for this scope. A contract
-            appears here only when another repo’s analysis proves it imports this repo’s export,
-            service, resource or env var.{" "}
-            {unanalyzedFacts.length > 0
-              ? `${unanalyzedFacts.length} of ${repositories.length} repos have no analysis snapshot yet — analyze them to light up links.`
-              : "All scoped repos are analyzed; the exports simply have no external consumers recorded."}
-          </p>
-        )}
-      </section>
-
-      <section>
-        <p className="text-[11px] font-mono font-semibold text-primary">MISMATCH / BROKEN-BEFORE EVIDENCE</p>
-        {brokenContractEvidence.brokenLessons.length || brokenContractEvidence.kindMismatches.length ? (
-          <div className="mt-2 space-y-2">
-            {brokenContractEvidence.brokenLessons.slice(0, 6).map((lesson) => (
-              <p key={lesson.id} className="text-xs leading-relaxed text-muted-foreground">
-                <span className="font-medium text-rose-400">Broke before</span> — {lesson.repository} ·{" "}
-                <span className="font-mono">{lesson.path}</span>: {lesson.breaks} of {lesson.resolved} checked changes
-                broke (guard caught {lesson.caught}, missed {lesson.misses}).
-              </p>
-            ))}
-            {brokenContractEvidence.kindMismatches.slice(0, 4).map((mismatch) => (
-              <p key={mismatch.id} className="text-xs leading-relaxed text-muted-foreground">
-                <span className="font-medium text-amber-400">Shape mismatch</span> — resource{" "}
-                <span className="font-mono">{mismatch.id}</span> is a {mismatch.kinds.join(" in one repo, ")} in{" "}
-                {mismatch.kinds.length} shapes across {mismatch.repos.map(repoShort).join(", ")}.
-              </p>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            No broken-contract lesson and no resource shape mismatch found in the current analyses
-            for this scope. Derived only — a silent mismatch with no recorded outcome would not
-            appear here.
-          </p>
-        )}
-      </section>
-
-      {pairSurfaces.length > 0 && (
-        <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">SHARED SURFACES BY REPO PAIR</p>
-          <div className="mt-3 divide-y divide-border/60">
-            {pairSurfaces.slice(0, 8).map((pair) => (
-              <div key={`${pair.a}↔${pair.b}`} className="py-2.5 first:pt-0 last:pb-0">
-                <p className="text-sm">
-                  <span className="font-medium">{repoShort(pair.a)}</span>{" "}
-                  <span className="text-muted-foreground">↔</span>{" "}
-                  <span className="font-medium">{repoShort(pair.b)}</span>{" "}
-                  <span className="text-[11px] text-muted-foreground">
-                    {pair.services.length} services · {pair.resources.length} tables/resources · {pair.envs.length} env vars
-                  </span>
-                </p>
-                <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
-                  {[...pair.services.slice(0, 4), ...pair.resources.slice(0, 4), ...pair.envs.slice(0, 4)].join(" · ")}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-    </div>
-  );
-
-  const renderArchitecture = () => (
-    <div className="space-y-6">
-      {summaryStrip([
-        ["analyzed repos", `${analyzedFacts.length}/${repositories.length}`],
-        ["repo links", String(contractPairs.length)],
-        ["shared-surface pairs", String(pairSurfaces.length)],
-      ])}
-      <section>
-        <p className="text-[11px] font-mono font-semibold text-primary">TOPOLOGY — ANALYZED REPOS</p>
-        {analyzedFacts.length ? (
-          <div className="mt-3 divide-y divide-border/60">
-            {analyzedFacts.map((fact) => {
-              const provides = contractPairs.filter((p) => p.owner === fact.fullName);
-              const consumes = contractPairs.filter((p) => p.consumer === fact.fullName);
-              return (
-                <div key={fact.fullName} className="py-3 first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-sm font-medium">{fact.fullName}</span>
-                    <span className="text-[11px] text-muted-foreground">
-                      @{fact.contributor} · {unitOfRepo(fact.fullName)}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {fact.fileCount} files · {fact.internalEdges} internal edges
-                    {fact.snapshotAt ? ` · snapshot ${shortDate(fact.snapshotAt)}` : ""}
-                    {fact.unresolvedImports > 0 ? ` · ${fact.unresolvedImports} unresolved imports` : ""}
-                  </p>
-                  {(provides.length > 0 || consumes.length > 0) && (
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      {provides.length > 0 && (
-                        <>Provides to {provides.map((p) => repoShort(p.consumer)).join(", ")}. </>
-                      )}
-                      {consumes.length > 0 && <>Consumes from {consumes.map((p) => repoShort(p.owner)).join(", ")}.</>}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            No repository in this workspace has a compiler analysis snapshot yet, so there is no
-            topology to draw. Connect/analyze a repo and its links appear here.
-          </p>
-        )}
-        {unanalyzedFacts.length > 0 && (
-          <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-            Not yet analyzed: {unanalyzedFacts.length} repo{unanalyzedFacts.length === 1 ? "" : "s"} —{" "}
-            {unanalyzedFacts.map((f) => repoShort(f.fullName)).join(", ")}. Their links are unknown,
-            not empty.
-          </p>
-        )}
-      </section>
-
-      {pairSurfaces.length > 0 && (
-        <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">COUPLING TO WATCH</p>
-          <div className="mt-3 space-y-2">
-            {pairSurfaces.slice(0, 5).map((pair) => (
-              <p key={`${pair.a}↔${pair.b}`} className="text-xs leading-relaxed text-muted-foreground">
-                <span className="text-foreground font-medium">
-                  {repoShort(pair.a)} ↔ {repoShort(pair.b)}
-                </span>{" "}
-                share {pair.total} surface{pair.total === 1 ? "" : "s"} — a change on one side has
-                that many ways to reach the other.
-              </p>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {duplicatedInternalPaths.length > 0 && (
-        <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">SAME INTERNAL MODULE IN MULTIPLE REPOS</p>
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            Derived from analyzed file paths — verify each is intentional sharing, not a copied
-            module drifting apart:
-          </p>
-          <div className="mt-2 space-y-1.5">
-            {duplicatedInternalPaths.slice(0, 8).map((entry) => (
-              <p key={entry.path} className="text-xs leading-relaxed text-muted-foreground">
-                <span className="font-mono text-foreground">{entry.path}</span> — in{" "}
-                {entry.repos.map(repoShort).join(", ")}
-              </p>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section>
-        <p className="text-[11px] font-mono font-semibold text-primary">TEAMS</p>
-        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-          {[...new Set(analyzedFacts.map((f) => unitOfRepo(f.fullName)))].join(" · ") || "—"}
-          {analyzedFacts.length > 0
-            ? ` — owners derived from each repo's contributor and team membership.`
-            : " Teams appear once repos are analyzed and linked."}
-        </p>
-      </section>
-    </div>
-  );
-
-  const renderImpact = () => {
-    const crossRepo = rustImpact?.byRepo.filter((r) => r.crossRepo) ?? [];
-    const withinScope = rustImpact?.byRepo.filter((r) => !r.crossRepo) ?? [];
-    return (
-      <div className="space-y-6">
-        {summaryStrip([
-          ["impacted files (Rust)", rustLoading ? "…" : String(rustImpact?.total ?? 0)],
-          ["other repos hit", String(crossRepo.length)],
-          ["contracts in path", String(relevantContracts.length)],
-        ])}
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
-          {rustLoading ? (
-            <span className="inline-flex items-center gap-1.5">
-              <LoaderCircle className="size-3.5 animate-spin" /> Rust engine tracing dependents across repos…
-            </span>
-          ) : rustImpact ? (
-            rustImpact.ok ? (
-              <>Computed by the <strong className="text-foreground">Rust/WASM engine</strong> over {rustGraph.paths.length} files and {rustGraph.edges.length} proven import/contract edges (depth 8).</>
-            ) : (
-              <>Rust engine unavailable ({rustImpact.limitations[0] ?? "unknown reason"}) — TypeScript fallback below is <strong className="text-foreground">not authoritative</strong>.</>
-            )
+            })
           ) : (
-            "Rust impact needs analyzed repos with internal imports — none in scope yet."
+            <Empty>
+              No proven cross-repo contracts in this scope yet. {unanalyzedFacts.length > 0
+                ? `${unanalyzedFacts.length} of ${repositories.length} repos are still unanalyzed — their links are unknown, not empty.`
+                : "All scoped repos are analyzed; no external consumers were proven."}
+            </Empty>
           )}
-        </p>
+        </Group>
 
-        {nodeSignal?.score !== undefined && (
-          <p className="text-xs text-muted-foreground">
-            Live health (phase-2): <strong className="text-foreground">{nodeSignal.score}/100</strong>
-            {nodeSignal.label ? ` · ${nodeSignal.label}` : ""}
-            {nodeSignal.accuracy !== undefined && nodeSignal.accuracy !== null ? ` · risk accuracy ${nodeSignal.accuracy}%` : ""}
-          </p>
+        {pairSurfaces.length > 0 && (
+          <Group label="Shared surfaces">
+            {pairSurfaces.slice(0, 6).map((pair) => (
+              <Row
+                key={`${pair.a}↔${pair.b}`}
+                title={`${repoShort(pair.a)} ↔ ${repoShort(pair.b)}`}
+                subtitle={`${pair.services.length} services · ${pair.resources.length} tables · ${pair.envs.length} env vars — ${[...pair.services.slice(0, 3), ...pair.resources.slice(0, 3), ...pair.envs.slice(0, 3)].join(" · ")}`}
+                bar={Math.round((pair.total / maxSurfaces) * 100)}
+              />
+            ))}
+          </Group>
         )}
 
-        <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">OTHER REPOSITORIES AFFECTED FIRST</p>
-          {rustLoading ? (
-            <p className="mt-2 text-xs text-muted-foreground">Tracing…</p>
-          ) : crossRepo.length ? (
-            <div className="mt-3 divide-y divide-border/60">
-              {crossRepo.slice(0, 12).map((entry) => (
-                <div key={entry.repository} className="py-3 first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-sm font-medium">{entry.repository}</span>
-                    <span className="text-[11px] text-muted-foreground">
-                      @{repoFacts.find((f) => f.fullName === entry.repository)?.contributor} ·{" "}
-                      {unitOfRepo(entry.repository)}
-                    </span>
-                    <span className="ml-auto text-xs font-semibold text-rose-400">
-                      {entry.count} impacted file{entry.count === 1 ? "" : "s"}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
-                    e.g. {entry.examples.join(" · ")}
-                  </p>
-                </div>
+        <Group label="Mismatch / broken before">
+          {brokenContractEvidence.brokenLessons.length || brokenContractEvidence.kindMismatches.length ? (
+            <>
+              {brokenContractEvidence.brokenLessons.slice(0, 4).map((lesson) => (
+                <Row
+                  key={lesson.id}
+                  title={`Broke before · ${lesson.repository}`}
+                  subtitle={`${lesson.path ?? "whole repo"} — ${lesson.breaks} of ${lesson.resolved} checked changes broke (caught ${lesson.caught}, missed ${lesson.misses}).`}
+                  bar={lesson.breakRatePercent}
+                />
               ))}
-            </div>
-          ) : (
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              The Rust trace found no dependents outside the seeded repos — either the scope is
-              genuinely self-contained, or the consuming repos have no analysis snapshot yet
-              ({unanalyzedFacts.length} unanalyzed). Unknown is not the same as safe.
-            </p>
-          )}
-        </section>
-
-        {withinScope.length > 0 && (
-          <section>
-            <p className="text-[11px] font-mono font-semibold text-primary">INSIDE THE SEEDED REPOS</p>
-            <div className="mt-2 space-y-1">
-              {withinScope.slice(0, 6).map((entry) => (
-                <p key={entry.repository} className="text-xs text-muted-foreground">
-                  <span className="text-foreground font-medium">{entry.repository}</span> · {entry.count} impacted file
-                  {entry.count === 1 ? "" : "s"}
-                </p>
+              {brokenContractEvidence.kindMismatches.slice(0, 3).map((mismatch) => (
+                <Row
+                  key={mismatch.id}
+                  title={`Shape mismatch · ${mismatch.id}`}
+                  subtitle={`Different kinds (${mismatch.kinds.join(", ")}) across ${mismatch.repos.map(repoShort).join(", ")}.`}
+                />
               ))}
-            </div>
-          </section>
-        )}
-
-        <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">CONTRACTS ON THE PATH</p>
-          {relevantContracts.length ? (
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              {relevantContracts.slice(0, 8).map((c) => `${c.kind} “${c.name}” (${c.owner})`).join(" · ")}
-              {relevantContracts.length > 8 ? ` · +${relevantContracts.length - 8} more in Code Analysis` : ""}
-            </p>
+            </>
           ) : (
-            <p className="mt-2 text-xs text-muted-foreground">No public contract sits on this path in the current analyses.</p>
+            <Empty>No broken-contract lesson and no resource shape mismatch recorded for this scope.</Empty>
           )}
-        </section>
+        </Group>
+
+        <Callout label={contractPairs.length ? "Rule." : "Watch out."}>
+          {contractPairs.length
+            ? `${contractPairs.length} contract link${contractPairs.length === 1 ? "" : "s"} cross repository boundaries here — verify every consumer before changing a contract's shape.`
+            : "Nothing connects these repos in the current analyses, so a change here has no proven cross-repo contract path yet."}
+        </Callout>
       </div>
     );
   };
 
-  const renderHistory = () => {
-    // Fallback when stored per-repo history has no file attribution:
-    // the real analyzed files in scope — clicking one loads its live
-    // legacy snapshots from GitHub via the evidence read.
+  const ArchitecturePillar = () => {
+    const maxFiles = Math.max(1, ...analyzedFacts.map((f) => f.fileCount));
+    const maxSurfaces = Math.max(1, ...pairSurfaces.map((p) => p.total));
+    return (
+      <div className="rounded-2xl border border-border/60 bg-surface/50 p-5 sm:p-6">
+        <Group label="Service and data map">
+          {analyzedFacts.length ? (
+            analyzedFacts.map((fact) => {
+              const provides = contractPairs.filter((p) => p.owner === fact.fullName);
+              const consumes = contractPairs.filter((p) => p.consumer === fact.fullName);
+              return (
+                <Row
+                  key={fact.fullName}
+                  title={fact.fullName}
+                  subtitle={`@${fact.contributor} · ${unitOfRepo(fact.fullName)} · ${fact.fileCount} files · ${fact.internalEdges} internal edges${provides.length ? ` · provides to ${provides.map((p) => repoShort(p.consumer)).join(", ")}` : ""}${consumes.length ? ` · consumes from ${consumes.map((p) => repoShort(p.owner)).join(", ")}` : ""}`}
+                  bar={Math.round((fact.fileCount / maxFiles) * 100)}
+                />
+              );
+            })
+          ) : (
+            <Empty>No compiler analysis snapshot yet — connect and analyze a repo to draw the topology.</Empty>
+          )}
+          {unanalyzedFacts.length > 0 && (
+            <Empty>
+              Not yet analyzed: {unanalyzedFacts.length} repo{unanalyzedFacts.length === 1 ? "" : "s"} —{" "}
+              {unanalyzedFacts.map((f) => repoShort(f.fullName)).join(", ")}. Their links are unknown, not empty.
+            </Empty>
+          )}
+        </Group>
+
+        <Group label="Boundaries and contracts">
+          {relevantContracts.length ? (
+            <div className="flex flex-wrap gap-1.5">
+              {relevantContracts.slice(0, 16).map((c) => (
+                <Chip
+                  key={c.id}
+                  label={`${c.kind}: ${c.name}`}
+                  href={c.path ? githubUrl(c.owner, c.path) : undefined}
+                />
+              ))}
+            </div>
+          ) : (
+            <Empty>No public boundary contract recorded in the current analyses.</Empty>
+          )}
+        </Group>
+
+        {pairSurfaces.length > 0 && (
+          <Group label="Coupling to watch">
+            {pairSurfaces.slice(0, 5).map((pair) => (
+              <Row
+                key={`${pair.a}↔${pair.b}`}
+                title={`${repoShort(pair.a)} ↔ ${repoShort(pair.b)}`}
+                subtitle={`${pair.total} shared surface${pair.total === 1 ? "" : "s"} — that many ways a change on one side can reach the other.`}
+                bar={Math.round((pair.total / maxSurfaces) * 100)}
+              />
+            ))}
+          </Group>
+        )}
+
+        {duplicatedInternalPaths.length > 0 && (
+          <Group label="Same internal module in multiple repos">
+            {duplicatedInternalPaths.slice(0, 6).map((entry) => (
+              <Row
+                key={entry.path}
+                title={entry.path}
+                subtitle={`Present in ${entry.repos.map(repoShort).join(", ")} — verify this is intentional sharing, not a copy drifting apart.`}
+              />
+            ))}
+          </Group>
+        )}
+
+        <Callout label={duplicatedInternalPaths.length ? "Rule broken." : "Rule."}>
+          {duplicatedInternalPaths.length
+            ? `${duplicatedInternalPaths.length} internal module path${duplicatedInternalPaths.length === 1 ? "" : "s"} appear in more than one analyzed repo — review each before assuming they move together.`
+            : `Owners: ${[...new Set(analyzedFacts.map((f) => unitOfRepo(f.fullName)))].join(" · ") || "none derived yet"} — derived from each repo's contributor and team membership.`}
+        </Callout>
+      </div>
+    );
+  };
+
+  const ImpactPillar = () => {
+    const crossRepo = rustImpact?.byRepo.filter((r) => r.crossRepo) ?? [];
+    const withinScope = rustImpact?.byRepo.filter((r) => !r.crossRepo) ?? [];
+    const direct = rustGraph.seeds.length;
+    const indirect = Math.max(0, (rustImpact?.total ?? 0) - direct);
+    const risk = nodeSignal?.score ?? (rustImpact?.ok ? Math.min(100, (rustImpact.total ?? 0) * 5) : 0);
+    const metrics: Array<[string, string, string]> = [
+      [String(rustLoading ? "…" : risk), "Risk of 100", nodeSignal?.label ?? "from live health / impact size"],
+      [String(direct), "Direct files", "seeded from this node's real paths"],
+      [String(indirect), "Indirect", "dependents found by the engine"],
+      [String(crossRepo.length), "Boundary crossed", "other repos reached"],
+    ];
+    return (
+      <div className="rounded-2xl border border-border/60 bg-surface/50 p-5 sm:p-6">
+        <div className="grid grid-cols-2 gap-3">
+          {metrics.map(([value, label, sub]) => (
+            <div key={label} className="bg-background/60 rounded-xl p-4">
+              <p className={cn("text-2xl font-semibold", label === "Risk of 100" && Number(value) >= 70 && "text-rose-400")}>
+                {value}
+              </p>
+              <p className="mt-1 text-sm font-medium">{label}</p>
+              <p className="text-muted-foreground mt-0.5 text-[11px]">{sub}</p>
+            </div>
+          ))}
+        </div>
+
+        <Group label="Directly changed">
+          {nodePathsList.length ? (
+            <div className="flex flex-wrap gap-1.5">
+              {nodePathsList.slice(0, 16).map((path) => (
+                <Chip key={path} label={path} />
+              ))}
+            </div>
+          ) : (
+            <Empty>This node has no specific analyzed path — impact is seeded from the public contracts in scope.</Empty>
+          )}
+        </Group>
+
+        <Group label="Knock-on effects">
+          {rustLoading ? (
+            <Empty>Tracing dependents with the Rust engine…</Empty>
+          ) : crossRepo.length ? (
+            crossRepo.slice(0, 10).map((entry) => (
+              <Row
+                key={entry.repository}
+                title={entry.repository}
+                subtitle={`${entry.count} impacted file${entry.count === 1 ? "" : "s"} · ${unitOfRepo(entry.repository)} · e.g. ${entry.examples.join(" · ")}`}
+                bar={Math.min(100, entry.count * 10)}
+              />
+            ))
+          ) : (
+            <Empty>
+              No dependent outside the seeded repos. {unanalyzedFacts.length > 0
+                ? `${unanalyzedFacts.length} repo(s) are unanalyzed — unknown is not the same as safe.`
+                : "The scope is self-contained in the current analyses."}
+            </Empty>
+          )}
+          {withinScope.length > 0 && (
+            <Empty>
+              Inside seeded repos: {withinScope.map((e) => `${repoShort(e.repository)} ${e.count}`).join(" · ")}
+            </Empty>
+          )}
+        </Group>
+
+        <Callout label="Why this score.">
+          {rustImpact
+            ? rustImpact.ok
+              ? `Rust engine over ${rustGraph.paths.length} files and ${rustGraph.edges.length} proven import/contract edges at depth 8; ${relevantContracts.length} public contract(s) on the path.`
+              : `Rust engine unavailable (${rustImpact.limitations[0] ?? "unknown"}) — the ${rustImpact.total} impacted files came from a labelled TypeScript fallback and are not authoritative.`
+            : `No analyzed internal imports in scope yet — impact cannot be computed; ${relevantContracts.length} public contract(s) recorded.`}
+        </Callout>
+      </div>
+    );
+  };
+
+  const HistoryPillar = () => {
     const fallbackFiles: Array<{ key: string; repository: string; path: string }> = [];
     if (!legacyFiles.files.length) {
-      const seenFallback = new Set<string>();
+      const seen = new Set<string>();
       for (const snapshot of snapshots) {
         const repoName = snapshot.repository?.full_name ?? "";
         if (!repoName || !scope.repos.has(repoName)) continue;
         for (const file of snapshot.analysis?.files ?? []) {
           if (nodePathsList.length > 0 && !pathInScope(file.path, nodePathsList)) continue;
           const key = `${repoName}::${file.path}`;
-          if (seenFallback.has(key)) continue;
-          seenFallback.add(key);
+          if (seen.has(key)) continue;
+          seen.add(key);
           fallbackFiles.push({ key, repository: repoName, path: file.path });
           if (fallbackFiles.length >= 24) break;
         }
         if (fallbackFiles.length >= 24) break;
       }
     }
+    const fileOptions = legacyFiles.files.length
+      ? legacyFiles.files.map((f) => ({ key: f.key, label: `${f.repository} · ${f.path}` }))
+      : fallbackFiles.map((f) => ({ key: f.key, label: `${f.repository} · ${f.path}` }));
     const selectedLegacy =
       legacyFiles.files.find((f) => f.key === selectedLegacyKey) ??
       (() => {
         const fb = fallbackFiles.find((f) => f.key === selectedLegacyKey);
         return fb
-          ? {
-              key: fb.key,
-              repository: fb.repository,
-              path: fb.path,
-              firstAt: "",
-              lastAt: "",
-              changes: 0,
-              fixes: 0,
-              reverts: 0,
-              authors: [] as string[],
-              lastMessage: "",
-            }
+          ? { key: fb.key, repository: fb.repository, path: fb.path, firstAt: "", lastAt: "", changes: 0, fixes: 0, reverts: 0, authors: [] as string[], lastMessage: "" }
           : null;
       })();
     const legacyVersions = legacyEvidence?.legacyVersions ?? [];
     const selectedVersion = legacyVersions.find((v) => v.sha === legacySha) ?? legacyVersions[0];
     const legacyContent = selectedVersion?.content ?? legacyEvidence?.content ?? "";
     const legacyLineCount = legacyContent ? legacyContent.split("\n").length : 0;
-    const shownContentLines = legacyContent ? legacyContent.split("\n").slice(0, 80) : [];
     return (
-      <div className="space-y-6">
-        {summaryStrip([
-          ["legacy files", String(legacyFiles.files.length)],
-          ["snapshots (changes)", String(legacyFiles.totals.snapshots)],
-          ["fix signals", String(legacyFiles.totals.fixes)],
-          ["revert signals", String(legacyFiles.totals.reverts)],
-        ])}
-
-        <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">LEGACY CODE VAULT — OLDEST & MOST-TOUCHED FILES</p>
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            Ranked from real GitHub history across {scope.label}
-            {nodePathsList.length > 0 ? `, filtered to this node's ${nodePathsList.length} path(s)` : ""}.
-            Open a file to load its actual legacy snapshots from GitHub.
-          </p>
-          {legacyFiles.files.length ? (
-            <div className="mt-3 divide-y divide-border/60">
-              {legacyFiles.files.slice(0, 24).map((file) => {
-                const critical = file.fixes + file.reverts >= 2 || file.changes >= 5;
-                const selected = selectedLegacyKey === file.key;
-                return (
-                  <button
-                    key={file.key}
-                    type="button"
-                    onClick={() => {
-                      setSelectedLegacyKey(selected ? null : file.key);
-                      setLegacySha(null);
-                    }}
-                    className={cn(
-                      "block w-full py-2.5 text-left first:pt-0 last:pb-0",
-                      selected ? "text-primary" : "hover:text-primary",
-                    )}
-                  >
-                    <div className="flex flex-wrap items-baseline gap-x-2">
-                      <a
-                        href={githubUrl(file.repository, file.path)}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="break-all font-mono text-xs font-medium hover:underline"
-                        title="Open this exact file on GitHub"
-                      >
-                        {file.path}
-                      </a>
-                      <span
-                        className={cn(
-                          "shrink-0 rounded border px-1.5 py-0.5 text-[10px]",
-                          critical
-                            ? "border-rose-400/40 text-rose-300"
-                            : "border-border text-muted-foreground",
-                        )}
-                      >
-                        {critical ? "Critical" : "Archived"}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {file.repository} · origin {file.firstAt ? file.firstAt.slice(0, 4) : "—"} · {file.changes} change
-                      {file.changes === 1 ? "" : "s"}
-                      {file.fixes > 0 ? ` · ${file.fixes} fix` : ""}
-                      {file.reverts > 0 ? ` · ${file.reverts} revert` : ""} · last {shortDate(file.lastAt)}
-                    </p>
-                    <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{file.lastMessage}</p>
-                  </button>
-                );
-              })}
-            </div>
-          ) : fallbackFiles.length ? (
-            <div className="mt-3 divide-y divide-border/60">
-              {fallbackFiles.map((file) => (
-                <div key={file.key} className="flex items-start gap-2 py-2.5 first:pt-0 last:pb-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedLegacyKey(selectedLegacyKey === file.key ? null : file.key);
-                      setLegacySha(null);
-                    }}
-                    className={cn(
-                      "min-w-0 flex-1 text-left",
-                      selectedLegacyKey === file.key ? "text-primary" : "hover:text-primary",
-                    )}
-                  >
-                    <span className="break-all font-mono text-xs font-medium">{file.path}</span>
-                    <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                      {file.repository} · open to load live legacy snapshots from GitHub
-                    </span>
-                  </button>
-                  <a
-                    href={githubUrl(file.repository, file.path)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="shrink-0 p-1 text-muted-foreground hover:text-primary"
-                    title="Open this exact file on GitHub"
-                  >
-                    <ArrowUpRight className="size-3.5" />
-                  </a>
-                </div>
+      <div className="rounded-2xl border border-border/60 bg-surface/50 p-5 sm:p-6">
+        <Group label="Legacy file">
+          {fileOptions.length ? (
+            <select
+              value={selectedLegacyKey ?? ""}
+              onChange={(e) => {
+                setSelectedLegacyKey(e.target.value || null);
+                setLegacySha(null);
+              }}
+              className="border-border bg-background w-full rounded-xl px-3 py-2.5 text-sm outline-none"
+            >
+              <option value="">Choose a legacy file…</option>
+              {fileOptions.slice(0, 60).map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
+                </option>
               ))}
-            </div>
+            </select>
           ) : (
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              No legacy files to show for this scope yet — no analyzed files are loaded for these
-              repos. Analyze a repository and its real files appear here.
-            </p>
+            <Empty>No analyzed files in this scope yet — analyze a repo to list its legacy files.</Empty>
           )}
-          {legacyFiles.files.length > 24 && (
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              …and {legacyFiles.files.length - 24} more legacy files below the top 24.
-            </p>
-          )}
-        </section>
 
-        {selectedLegacy && (
-          <section className="border-t border-border pt-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[11px] font-mono font-semibold text-primary">LEGACY SNAPSHOT</p>
+          {selectedLegacy && (
+            <div className="mt-4 border-l-2 border-primary/60 pl-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <a
                   href={githubUrl(selectedLegacy.repository, selectedLegacy.path)}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-1 flex items-center gap-1 font-mono text-xs font-medium hover:text-primary"
+                  className="text-sm font-medium hover:underline"
                 >
-                  <span className="break-all">
-                    {selectedLegacy.repository} · {selectedLegacy.path}
-                  </span>
-                  <ArrowUpRight className="size-3.5 shrink-0" />
+                  {selectedLegacy.path}
                 </a>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  Origin {selectedLegacy.firstAt ? selectedLegacy.firstAt.slice(0, 10) : "—"} ·{" "}
-                  {selectedLegacy.changes} recorded change{selectedLegacy.changes === 1 ? "" : "s"} ·{" "}
-                  {selectedLegacy.authors.length ? `by ${selectedLegacy.authors.join(", ")}` : "author unknown"} · last{" "}
-                  {shortDate(selectedLegacy.lastAt)}
-                  {legacyEvidence ? ` · snapshot ${legacyVersions.length} version(s)` : ""}
+                <span className="text-muted-foreground font-mono text-[11px]">
+                  {selectedLegacy.firstAt ? selectedLegacy.firstAt.slice(0, 4) : "—"}
                   {legacyLineCount > 0 ? ` · ${legacyLineCount} lines` : ""}
-                </p>
+                </span>
               </div>
-            </div>
-
-            {legacyLoading ? (
-              <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-                <LoaderCircle className="size-3.5 animate-spin" /> Loading legacy snapshots from GitHub…
-              </p>
-            ) : legacyError ? (
-              <p className="mt-3 text-xs leading-relaxed text-rose-400">
-                Legacy snapshot unavailable: {legacyError} The vault ranking above still comes from
-                loaded GitHub history.
-              </p>
-            ) : legacyEvidence ? (
-              <div className="mt-3 space-y-3">
-                {legacyContent ? (
-                  <pre className="bg-surface-2 max-h-[26rem] overflow-auto rounded-xl p-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
-                    {shownContentLines.join("\n")}
-                    {legacyLineCount > shownContentLines.length
-                      ? `\n… (+${legacyLineCount - shownContentLines.length} more lines — open on GitHub for the full file)`
-                      : ""}
-                  </pre>
-                ) : (
-                  <p className="text-xs text-muted-foreground">No file content was returned for this path.</p>
-                )}
-                {legacyVersions.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {legacyVersions.slice(0, 8).map((version) => (
-                      <button
-                        key={version.sha}
-                        type="button"
-                        onClick={() => setLegacySha(version.sha)}
-                        className={cn(
-                          "rounded-lg border px-2.5 py-1.5 text-left font-mono text-[10px]",
-                          selectedVersion?.sha === version.sha
-                            ? "border-primary bg-primary/15 text-primary"
-                            : "border-border text-muted-foreground hover:border-primary/50",
-                        )}
-                        title={version.message}
-                      >
-                        {version.sha.slice(0, 8)} · {shortDate(version.date)}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {(legacyEvidence.coChange?.length ?? 0) > 0 && (
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    Changed together with:{" "}
-                    {legacyEvidence.coChange.slice(0, 5).map((c) => `${c.path} ×${c.count}`).join(" · ")}
-                  </p>
-                )}
-                {(legacyEvidence.blindSpots?.length ?? 0) > 0 && (
-                  <p className="text-xs leading-relaxed text-amber-400">
-                    Parser blind spots for this file: {legacyEvidence.blindSpots.slice(0, 3).join(" · ")}
-                  </p>
-                )}
-              </div>
-            ) : null}
-          </section>
-        )}
-
-        <section>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[11px] font-mono font-semibold text-primary">COMBINED TIMELINE — ALL REPOS</p>
-            <div className="flex gap-1">
-              {(
-                [
-                  ["all", "All"],
-                  ["commits", "Commits · PRs"],
-                  ["telemetry", "Telemetry"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setHistoryFilter(value)}
-                  aria-pressed={historyFilter === value}
-                  className={cn(
-                    "rounded-full border px-2.5 py-1 text-[11px] transition-colors",
-                    historyFilter === value
-                      ? "border-foreground bg-foreground text-background font-medium"
-                      : "border-border text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <p className="mt-2 text-[11px] text-muted-foreground">
-            Identical telemetry on the same day is collapsed into one counted row.
-          </p>
-          {filteredTimeline.length ? (
-            <div className="mt-3 divide-y divide-border/60">
-              {filteredTimeline.slice(0, 40).map((item) => {
-                const body = (
-                  <>
-                    <div className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="font-mono text-[10px] text-primary uppercase">
-                        {item.kind === "signal" ? "telemetry" : item.kind}
-                      </span>
-                      <span className="text-[11px] text-muted-foreground">{repoShort(item.repository)}</span>
-                      {item.severity && (
-                        <span className={cn("text-[11px]", item.severity === "info" ? "text-muted-foreground" : "text-rose-400")}>
-                          {item.severity}
-                        </span>
-                      )}
-                      {(item.count ?? 1) > 1 && (
-                        <span className="rounded border border-border px-1 font-mono text-[10px] text-muted-foreground">
-                          ×{item.count}
-                        </span>
-                      )}
-                      <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
-                        {shortDate(item.at)}
-                        {item.actor ? ` · ${item.actor.startsWith("@") ? item.actor : `@${item.actor.replace(/^@/, "")}`}` : ""}
-                      </span>
+              {legacyLoading ? (
+                <Empty>Loading real snapshots from GitHub…</Empty>
+              ) : legacyError ? (
+                <Empty>{legacyError}</Empty>
+              ) : legacyVersions.length ? (
+                <div className="mt-3 space-y-4">
+                  {legacyVersions.slice(0, 8).map((version) => (
+                    <div key={version.sha}>
+                      <div className="flex items-center gap-2">
+                        <span className="bg-primary size-1.5 rounded-full" />
+                        <button
+                          type="button"
+                          onClick={() => setLegacySha(version.sha)}
+                          className="text-sm font-semibold hover:underline"
+                        >
+                          {shortDate(version.date)} · {version.message.slice(0, 80)}
+                        </button>
+                      </div>
+                      <p className="text-muted-foreground mt-1 font-mono text-[11px]">
+                        {version.sha.slice(0, 8)} · {version.author ?? "unknown"}
+                      </p>
                     </div>
-                    <p className="mt-0.5 line-clamp-2 text-sm leading-snug">{item.title}</p>
-                  </>
-                );
-                return (
-                  <div key={item.key} className="py-2.5 first:pt-0 last:pb-0">
-                    {item.url ? (
-                      <a href={item.url} target="_blank" rel="noreferrer" className="block hover:text-primary">
-                        {body}
-                      </a>
-                    ) : (
-                      body
-                    )}
-                  </div>
-                );
-              })}
+                  ))}
+                </div>
+              ) : (
+                <Empty>
+                  {selectedLegacy.changes} recorded change{selectedLegacy.changes === 1 ? "" : "s"} ·{" "}
+                  {selectedLegacy.authors.length ? `by ${selectedLegacy.authors.join(", ")}` : "author unknown"} ·{" "}
+                  {selectedLegacy.lastMessage}
+                </Empty>
+              )}
+              {legacyContent && (
+                <pre className="bg-background/60 mt-3 max-h-56 overflow-auto rounded-xl p-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
+                  {legacyContent.split("\n").slice(0, 50).join("\n")}
+                </pre>
+              )}
+              {(legacyEvidence?.coChange?.length ?? 0) > 0 && (
+                <p className="text-muted-foreground mt-2 text-[11px]">
+                  Changed together with: {legacyEvidence!.coChange.slice(0, 5).map((c) => `${c.path} ×${c.count}`).join(" · ")}
+                </p>
+              )}
             </div>
+          )}
+        </Group>
+
+        <Group label="Timeline of changes">
+          {filteredTimeline.length ? (
+            filteredTimeline.slice(0, 24).map((item) => (
+              <div key={item.key}>
+                <Row
+                  title={item.title}
+                  subtitle={`${item.kind === "signal" ? "telemetry" : item.kind} · ${repoShort(item.repository)}${item.severity ? ` · ${item.severity}` : ""}${(item.count ?? 1) > 1 ? ` · ×${item.count}` : ""} · ${shortDate(item.at)}`}
+                  href={item.url}
+                />
+              </div>
+            ))
           ) : (
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              Nothing recorded for this filter in scope. Commits/PRs come from each repo's GitHub
-              history snapshot; telemetry streams in live.
-            </p>
+            <Empty>Nothing recorded for this filter in scope.</Empty>
           )}
-          {filteredTimeline.length > 40 && (
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              …and {filteredTimeline.length - 40} more events — narrowed by the filters above.
-            </p>
-          )}
-        </section>
+        </Group>
 
         {sameDayChanges.length > 0 && (
-          <section>
-            <p className="text-[11px] font-mono font-semibold text-primary">REPOS CHANGING TOGETHER</p>
-            <div className="mt-2 space-y-1.5">
-              {sameDayChanges.map((entry) => (
-                <p key={entry.day} className="text-xs leading-relaxed text-muted-foreground">
-                  <span className="font-mono text-foreground">{entry.day}</span> —{" "}
-                  {entry.repos.map(repoShort).join(", ")} changed on the same day.
-                </p>
-              ))}
-            </div>
-          </section>
+          <Group label="Repos changing together">
+            {sameDayChanges.map((entry) => (
+              <Row key={entry.day} title={entry.day} subtitle={`${entry.repos.map(repoShort).join(", ")} changed on the same day.`} />
+            ))}
+          </Group>
         )}
 
         {breakTogetherDays.length > 0 && (
-          <section>
-            <p className="text-[11px] font-mono font-semibold text-primary">BREAKING TOGETHER — WARNING/ERROR TELEMETRY DAYS</p>
-            <div className="mt-2 space-y-1.5">
-              {breakTogetherDays.map((entry) => (
-                <p key={entry.day} className="text-xs leading-relaxed text-muted-foreground">
-                  <span className="font-mono text-foreground">{entry.day}</span> — {entry.count} warning/error signals
-                  across {entry.repos.map(repoShort).join(", ")} on the same day.
-                </p>
-              ))}
-            </div>
-          </section>
+          <Group label="Breaking together">
+            {breakTogetherDays.map((entry) => (
+              <Row key={entry.day} title={entry.day} subtitle={`${entry.count} warning/error signals across ${entry.repos.map(repoShort).join(", ")}.`} />
+            ))}
+          </Group>
         )}
 
-        {crossRepoTelemetry.length > 0 && (
-          <section>
-            <p className="text-[11px] font-mono font-semibold text-primary">SAME TELEMETRY FIRING IN MULTIPLE REPOS</p>
-            <div className="mt-2 space-y-1.5">
-              {crossRepoTelemetry.map((entry) => (
-                <p key={entry.title} className="text-xs leading-relaxed text-muted-foreground">
-                  <span className="text-foreground font-medium">{entry.title}</span> · {entry.count}× across{" "}
-                  {[...entry.repos].map(repoShort).join(", ")} · last {shortDate(entry.lastAt)}
-                </p>
-              ))}
-            </div>
-          </section>
-        )}
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          {(["all", "commits", "telemetry"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setHistoryFilter(value)}
+              aria-pressed={historyFilter === value}
+              className={cn(
+                "rounded-full border px-3 py-1.5 text-[11px]",
+                historyFilter === value
+                  ? "border-foreground bg-foreground text-background font-medium"
+                  : "border-border/70 text-muted-foreground",
+              )}
+            >
+              {value === "all" ? "All" : value === "commits" ? "Commits · PRs" : "Telemetry"}
+            </button>
+          ))}
+          {crossRepoTelemetry.length > 0 && (
+            <span className="text-muted-foreground self-center text-[11px]">
+              · {crossRepoTelemetry.length} shared telemetry pattern(s)
+            </span>
+          )}
+        </div>
+
+        <Callout label="Rule.">
+          {legacyFiles.totals.fixes + legacyFiles.totals.reverts > 0
+            ? `${legacyFiles.totals.fixes} fix and ${legacyFiles.totals.reverts} revert signal(s) in this area — read those commits before removing anything that still looks unused.`
+            : `Identical telemetry on the same day is collapsed into one counted row; ${scope.repos.size} repo(s) are in this scope.`}
+        </Callout>
       </div>
     );
   };
 
-  const renderMemory = () => (
-    <div className="space-y-6">
-      {summaryStrip([
-        ["changes in this area", String(areaStats.changes)],
-        ["fixes", String(areaStats.fixes)],
-        ["reverts", String(areaStats.reverts)],
-        ["lessons on record", String(areaStats.lessons)],
-        ["telemetry", String(areaStats.signals)],
-      ])}
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        Everything actually done in <span className="text-foreground font-medium">{node.label}</span>
-        {nodePathsList.length > 0
-          ? <> — filtered to its real paths: <span className="font-mono text-[11px]">{nodePathsList.slice(0, 3).join(", ")}{nodePathsList.length > 3 ? ` +${nodePathsList.length - 3} more` : ""}</span></>
-          : <> — this node spans <span className="font-mono text-[11px]">{scope.label}</span>, so events from those repos are shown</>}
-        . Each row says where (repo · path) and which (commit/PR/lesson) it came from.
-      </p>
-
-      <section>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[11px] font-mono font-semibold text-primary">DONE IN THIS AREA — REAL EVENTS</p>
-          <button
-            type="button"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(agentBrief);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              } catch {
-                setCopied(false);
-              }
-            }}
-            className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors"
-          >
-            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-            {copied ? "Copied" : "Copy for Cursor / Claude Code"}
-          </button>
-        </div>
+  const MemoryPillar = () => (
+    <div className="rounded-2xl border border-border/60 bg-surface/50 p-5 sm:p-6">
+      <Group label="What was done here">
         {areaEvents.length ? (
-          <div className="mt-3 divide-y divide-border/60">
-            {areaEvents.slice(0, 40).map((event) => {
-              const kindLabel =
-                event.kind === "fix"
-                  ? "fix"
-                  : event.kind === "revert"
-                    ? "revert"
-                    : event.kind === "pull"
-                      ? "pull request"
-                      : event.kind === "signal"
-                        ? `telemetry${event.note ? ` · ${event.note}` : ""}`
-                        : event.kind === "broke"
-                          ? "broke here"
-                          : event.kind === "stable"
-                            ? "stable here"
-                            : "change";
-              const kindTone =
-                event.kind === "fix"
-                  ? "text-emerald-500"
-                  : event.kind === "revert" || event.kind === "broke"
-                    ? "text-rose-400"
-                    : event.kind === "stable"
-                      ? "text-emerald-500"
-                      : "text-primary";
-              const body = (
-                <>
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className={cn("font-mono text-[10px] font-semibold uppercase", kindTone)}>{kindLabel}</span>
-                    <span className="text-[11px] text-muted-foreground">
-                      {event.repository} · <span className="font-mono">{event.where}</span>
-                    </span>
-                    <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
-                      {shortDate(event.at)}
-                      {event.actor ? ` · ${event.actor.startsWith("@") ? event.actor : `@${event.actor.replace(/^@/, "")}`}` : ""}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 line-clamp-2 text-sm leading-snug">{event.title}</p>
-                  {event.note && event.kind !== "signal" && (
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">{event.note}</p>
-                  )}
-                </>
-              );
-              return (
-                <div key={event.key} className="py-2.5 first:pt-0 last:pb-0">
-                  {event.url ? (
-                    <a href={event.url} target="_blank" rel="noreferrer" className="block hover:text-primary">
-                      {body}
-                    </a>
-                  ) : (
-                    body
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          areaEvents.slice(0, 24).map((event) => (
+            <Row
+              key={event.key}
+              title={event.title}
+              subtitle={`${event.kind} · ${event.repository} · ${event.where} · ${shortDate(event.at)}${event.actor ? ` · ${event.actor}` : ""}`}
+              href={event.url}
+            />
+          ))
         ) : (
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            Nothing recorded yet for this exact area in the loaded GitHub history, telemetry or
-            consequence ledger. Once a commit, PR or outcome touches these paths, it appears here
-            with its repo and path. {analyzedFacts.length === 0 ? "No scoped repo has an analysis snapshot yet." : ""}
-          </p>
+          <Empty>
+            Nothing recorded for this exact area yet — once a commit, PR or outcome touches these paths it appears here.
+          </Empty>
         )}
-        {areaEvents.length > 40 && (
-          <p className="mt-2 text-[11px] text-muted-foreground">
-            …and {areaEvents.length - 40} more earlier events in this area.
-          </p>
-        )}
-      </section>
-
-      {areaStats.people.length > 0 && (
-        <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">WHO DID THE WORK HERE</p>
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            {areaStats.people
-              .map(([actor, count]) => `${actor.startsWith("@") ? actor : `@${actor.replace(/^@/, "")}`} ×${count}`)
-              .join(" · ")}
-          </p>
-        </section>
-      )}
+      </Group>
 
       {relevantDecisions.length > 0 && (
-        <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">SHARED TEAM DECISIONS</p>
-          <div className="mt-2 divide-y divide-border/60">
-            {relevantDecisions.map((decision) => {
-              const payload = record(decision.payload);
-              const repo = text(payload["repository"]) || text(payload["repositoryFullName"]);
-              const path = text(payload["path"]);
-              return (
-                <div key={decision.id} className="py-2.5 first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-[11px] font-medium text-primary">{decision.event_type}</span>
-                    <span className="text-[11px] text-muted-foreground">
-                      @{decision.actor_github_login}
-                      {repo ? ` · ${repo}` : ""}
-                      {path ? ` · ${path}` : ""}
-                    </span>
-                    <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{shortDate(decision.created_at)}</span>
-                  </div>
-                  <p className="mt-0.5 line-clamp-2 text-sm leading-snug">{decision.subject}</p>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+        <Group label="Shared team decisions">
+          {relevantDecisions.map((decision) => {
+            const payload = record(decision.payload);
+            const repo = text(payload["repository"]) || text(payload["repositoryFullName"]);
+            const path = text(payload["path"]);
+            return (
+              <Row
+                key={decision.id}
+                title={decision.subject}
+                subtitle={`${decision.event_type} · @${decision.actor_github_login}${repo ? ` · ${repo}` : ""}${path ? ` · ${path}` : ""} · ${shortDate(decision.created_at)}`}
+              />
+            );
+          })}
+        </Group>
       )}
 
       {crossRepoLessons.length > 0 && (
-        <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">ALSO RELEVANT ACROSS REPOS — PAST FAILURES & RULES</p>
-          <div className="mt-2 space-y-3">
-            {crossRepoLessons.slice(0, 6).map((lesson) => (
-              <div key={lesson.id}>
-                <p className="text-xs leading-relaxed">
-                  <span className="font-medium text-primary">[{lesson.kind}]</span> {explainLesson(lesson).what}
-                </p>
-                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{explainLesson(lesson).handled}</p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {lesson.repository}
-                  {lesson.path ? ` · ${lesson.path}` : ""} · {lesson.breaks}/{lesson.resolved} broke · confidence{" "}
-                  {Math.round(lesson.confidence * 100)}%
-                </p>
-              </div>
+        <Group label="Past failures & rules">
+          {crossRepoLessons.slice(0, 8).map((lesson) => (
+            <Row
+              key={lesson.id}
+              title={explainLesson(lesson).what}
+              subtitle={`${explainLesson(lesson).handled} · ${lesson.repository}${lesson.path ? ` · ${lesson.path}` : ""} — ${lesson.breaks}/${lesson.resolved} broke, confidence ${Math.round(lesson.confidence * 100)}%`}
+            />
+          ))}
+        </Group>
+      )}
+
+      {areaStats.people.length > 0 && (
+        <Group label="Who did the work here">
+          <div className="flex flex-wrap gap-1.5">
+            {areaStats.people.map(([actor, count]) => (
+              <Chip key={actor} label={`${actor.startsWith("@") ? actor : `@${actor.replace(/^@/, "")}`} ×${count}`} />
             ))}
           </div>
-        </section>
+        </Group>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(agentBrief);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2000);
+            } catch {
+              setCopied(false);
+            }
+          }}
+          className="bg-foreground text-background inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium"
+        >
+          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+          {copied ? "Copied" : "Copy for Cursor / Claude Code"}
+        </button>
+        <span className="text-muted-foreground text-[11px]">
+          {areaStats.changes} changes · {areaStats.fixes} fixes · {areaStats.reverts} reverts · {areaStats.lessons} lessons
+        </span>
+      </div>
+
+      {crossRepoLessons.length > 0 && (
+        <Callout label="Rule.">
+          {explainLesson(crossRepoLessons[0]!).handled}
+        </Callout>
       )}
     </div>
   );
 
   const content =
     tab === "code"
-      ? renderCode()
+      ? <CodePillar />
       : tab === "architecture"
-        ? renderArchitecture()
+        ? <ArchitecturePillar />
         : tab === "impact"
-          ? renderImpact()
+          ? <ImpactPillar />
           : tab === "history"
-            ? renderHistory()
-            : renderMemory();
+            ? <HistoryPillar />
+            : <MemoryPillar />;
 
   const activeTab = TABS.find((t) => t.id === tab)!;
 
   return (
     <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
-      <DialogContent className="border-border bg-card h-[92vh] w-[min(1480px,calc(100vw-1rem))] max-w-[min(1480px,calc(100vw-1rem))] gap-0 overflow-hidden p-0 [&>button:last-child]:hidden">
+      <DialogContent className="border-border bg-background h-[92vh] w-[min(1480px,calc(100vw-1rem))] max-w-[min(1480px,calc(100vw-1rem))] gap-0 overflow-hidden p-0 [&>button:last-child]:hidden">
         <DialogTitle className="sr-only">
           {node.label} · {activeTab.label.replace(/^\d\. /, "")} (cross-repo)
         </DialogTitle>
         <DialogDescription className="sr-only">
-          Cross-repository contracts, topology, Rust-engine blast radius, combined history and
-          shared cross-repo rules for {node.label} in {workspaceName}.
+          Cross-repository {activeTab.label} for {node.label} in {workspaceName}, from real GitHub analyses and telemetry.
         </DialogDescription>
         <div className="relative flex h-full min-h-0 min-w-0 flex-col sm:flex-row">
-          <aside className="w-full shrink-0 border-b border-border bg-surface p-3 sm:w-64 sm:border-b-0 sm:border-r sm:p-4">
-            <div className="border-b border-border pb-4">
-              <span className="text-[10px] font-mono tracking-normal text-primary">Team dossier · cross-repo</span>
-              <h3 className="mt-1 truncate text-sm font-semibold">{node.label}</h3>
-              <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-muted-foreground">{node.summary}</p>
-              <p className="mt-2 text-[10px] text-muted-foreground">
-                Scope: <span className="text-foreground">{scope.label}</span>
-                {scope.repos.size > 1 ? ` (${scope.repos.size} repos)` : ""}
-              </p>
-              <p className="mt-1 text-[10px] text-muted-foreground">
-                {analyzedFacts.length} of {repositories.length} repos analyzed
-                {rustImpact ? (rustImpact.ok ? " · Rust engine ready" : " · Rust unavailable") : ""}
-                {nodeSignal?.score !== undefined && (
-                  <span className="block">Live health {nodeSignal.score}/100{nodeSignal.label ? ` · ${nodeSignal.label}` : ""}</span>
-                )}
+          <aside className="w-full shrink-0 border-b border-border bg-surface/40 p-4 sm:w-64 sm:border-b-0 sm:border-r sm:p-5">
+            <div className="border-b border-border/60 pb-4">
+              <span className="text-primary font-mono text-[10px] tracking-normal">Team dossier · cross-repo</span>
+              <h3 className="mt-1.5 truncate text-base font-semibold">{node.label}</h3>
+              <p className="text-muted-foreground mt-1 line-clamp-2 text-[11px] leading-relaxed">{node.summary}</p>
+              <p className="text-muted-foreground mt-2 text-[11px]">
+                {scope.label} · {analyzedFacts.length}/{repositories.length} analyzed
+                {rustImpact ? (rustImpact.ok ? " · Rust ready" : " · Rust unavailable") : ""}
               </p>
             </div>
             <nav className="flex gap-1 overflow-x-auto pt-3 sm:block sm:space-y-1">
-              {TABS.map(({ id, label, icon: Icon }) => (
+              {TABS.map((entry) => (
                 <button
-                  key={id}
-                  onClick={() => setTab(id)}
+                  key={entry.id}
+                  onClick={() => setTab(entry.id)}
                   className={cn(
-                    "flex shrink-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-medium sm:w-full",
-                    tab === id
-                      ? "border border-primary/30 bg-primary/20 text-primary"
+                    "flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-left text-xs sm:w-full",
+                    tab === entry.id
+                      ? "bg-foreground text-background font-medium"
                       : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
                   )}
                 >
-                  <Icon className="size-4" />
-                  {label}
+                  <entry.icon className="size-3.5" />
+                  {entry.label.replace(/^\d+\.\s*/, "")}
                 </button>
               ))}
             </nav>
-            <p className="mt-3 hidden text-[10px] leading-relaxed text-muted-foreground sm:block">
-              Different data from Issues (per-issue depth) and Consequence Memory (per-path
-              lessons) — this panel only connects repos to each other.
+            <p className="text-muted-foreground mt-4 hidden text-[10px] leading-relaxed sm:block">
+              Only cross-repo evidence. Issues and Consequence Memory keep their own single-repo data.
             </p>
           </aside>
 
-          <main className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto bg-background/50 p-4 sm:p-6 lg:p-8">
-            <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
-              <div className="min-w-0">
-                <h2 className="text-xl font-semibold">{activeTab.label.replace(/^\d\. /, "")}</h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {activeTab.question} · {workspaceName} · {scope.label}
-                </p>
+          <main className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto px-5 py-6 sm:px-8 sm:py-8">
+            <div className="mx-auto max-w-3xl">
+              <p className="text-primary font-mono text-[11px]">{activeTab.eyebrow}</p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{activeTab.headline}</h2>
+                  <p className="text-muted-foreground mt-2 text-sm leading-relaxed">{activeTab.subtitle}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close dossier"
+                  className="text-muted-foreground hover:text-foreground hover:bg-surface-2 rounded-full p-2 transition-colors"
+                >
+                  <X className="size-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close dossier"
-                className="text-muted-foreground hover:text-foreground hover:bg-surface-2 rounded-lg p-2 transition-colors"
-              >
-                <X className="size-4" />
-              </button>
+              <div className="mt-5 flex flex-wrap gap-1.5">
+                {activeTab.pills.map((pill) => (
+                  <Pill key={pill} label={pill} />
+                ))}
+              </div>
+              <div className="mt-6">{content}</div>
             </div>
-            {content}
           </main>
         </div>
       </DialogContent>
