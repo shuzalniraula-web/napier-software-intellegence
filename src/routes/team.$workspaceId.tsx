@@ -17,7 +17,6 @@ import {
   IssuesPrIcon,
   MapIcon,
   MemoryIcon,
-  PolicyIcon,
   ScorecardIcon,
   UploadIcon,
 } from "@/components/graph/WorkspaceIcons";
@@ -29,7 +28,6 @@ import { ConsequenceRecordDetailPage } from "@/components/team/ConsequenceRecord
 import { WorkspaceSignals, type Feed as SignalFeed } from "@/components/team/WorkspaceSignals";
 import { WorkspaceCowork } from "@/components/team/WorkspaceCowork";
 import { WorkspaceIssues } from "@/components/team/WorkspaceIssues";
-import { WorkspacePolicy } from "@/components/team/WorkspacePolicy";
 import { WorkspaceConsequence } from "@/components/team/WorkspaceConsequence";
 import { WorkspaceReport } from "@/components/team/WorkspaceReport";
 import { WorkspaceUpload } from "@/components/team/WorkspaceUpload";
@@ -85,7 +83,6 @@ type WorkspaceTab =
   | "cowork"
   | "consequence"
   | "report"
-  | "policy"
   | "files";
 
 /**
@@ -100,7 +97,6 @@ const TOOL_ITEMS = [
   { id: "cowork", label: "Co Work", icon: CoworkIcon },
   { id: "consequence", label: "Consequence Memory", icon: MemoryIcon },
   { id: "report", label: "The Scorecard", icon: ScorecardIcon },
-  { id: "policy", label: "Guard Policy", icon: PolicyIcon },
   { id: "files", label: "Upload files", icon: UploadIcon },
 ] as const;
 
@@ -724,7 +720,6 @@ function TeamWorkspaceDashboardPage() {
                     )}
                     {tab === "consequence" && <WorkspaceConsequence workspaceId={workspaceId} />}
                     {tab === "report" && <WorkspaceReport workspaceId={workspaceId} />}
-                    {tab === "policy" && <WorkspacePolicy workspaceId={workspaceId} />}
                     {tab === "files" && <WorkspaceUpload workspaceId={workspaceId} />}
                   </>
                 )}
