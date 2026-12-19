@@ -483,7 +483,9 @@ function TeamWorkspaceDashboardPage() {
           {/* The company-system numbers live in the Company tab and nowhere
               else — one place for the core facts about the company, so the map
               and every other tab stay about their own work. */}
-          <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-4 sm:px-6 lg:px-8">
+          <header
+            className={`flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 sm:px-6 lg:px-8 ${tab === "graph" ? "py-2.5" : "py-4"}`}
+          >
             <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
@@ -528,7 +530,13 @@ function TeamWorkspaceDashboardPage() {
             </div>
           </header>
 
-          <div className="mx-auto min-h-0 w-full max-w-[1600px] flex-1 space-y-4 overflow-y-auto px-3 py-4 sm:px-5 sm:py-5 lg:px-8 lg:py-7">
+          <div
+            className={
+              tab === "graph"
+                ? "min-h-0 w-full flex-1 overflow-hidden"
+                : "mx-auto min-h-0 w-full max-w-[1600px] flex-1 space-y-4 overflow-y-auto px-3 py-4 sm:px-5 sm:py-5 lg:px-8 lg:py-7"
+            }
+          >
             {loading && (
               <div className="flex items-center gap-2 rounded-xl border border-border px-4 py-8 text-sm text-muted-foreground">
                 <LoaderCircle className="size-4 animate-spin" /> Connecting to your system…
@@ -628,7 +636,7 @@ function TeamWorkspaceDashboardPage() {
                     {tab === "graph" && (
                       <>
                         {!loading && !error && workspace && repositories.length > 0 && (
-                          <section className="animate-rise mb-4 flex shrink-0 flex-wrap items-center justify-end gap-3 pb-2">
+                          <section className="flex shrink-0 flex-wrap items-center justify-end gap-3 px-3 py-1.5 sm:px-4">
                             <div className="flex flex-wrap items-center justify-end gap-3">
                               <div className="inline-flex gap-1 text-[11px]">
                                 <button

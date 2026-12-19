@@ -87,10 +87,11 @@ export function GraphCanvas({
     return () => clearTimeout(t);
   }, [center.id]);
 
-  // The viewBox follows the REAL container aspect: a fixed 1200x820 box in a
-  // wide-short frame letterboxes (meet) and shrinks the whole graph into a
-  // squeezed strip — the "graph feels tiny" bug. Height stays 820 units;
-  // width derives from measured aspect, clamped to sane bounds.
+  // Exact-fit viewBox: width derives from the measured container aspect
+  // (clamped), then height derives BACK from that width and the same
+  // aspect, so viewBox aspect always equals container aspect. The SVG
+  // fills the frame edge-to-edge at any window size — no letterbox
+  // bands shrinking the graph into a strip, no downward drift.
   useEffect(() => {
     const el = frameRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -104,8 +105,8 @@ export function GraphCanvas({
     return () => observer.disconnect();
   }, []);
 
-  const H = 820;
-  const W = Math.round(Math.min(1800, Math.max(900, H * aspect)));
+  const W = Math.round(Math.min(1900, Math.max(1000, 820 * aspect)));
+  const H = Math.round(Math.min(1100, Math.max(600, W / Math.max(aspect, 0.2))));
   const cx = W / 2;
   const cy = H / 2;
 
@@ -118,8 +119,8 @@ export function GraphCanvas({
       for (let row = 0; row < 13; row += 1) {
         for (let col = 0; col < 5; col += 1) {
           const x = 110 + col * ((W - 220) / 4);
-          const y = 40 + row * 62;
-          if (Math.abs(x - cx) < 360 && y > cy - 150 && y < cy + 175) continue;
+          const y = 36 + row * ((H - 72) / 12);
+          if (Math.abs(x - cx) < 360 && y > cy - H * 0.19 && y < cy + H * 0.22) continue;
           slots.push({ x, y });
         }
       }
@@ -130,7 +131,7 @@ export function GraphCanvas({
     }
     const n = Math.max(children.length, 1);
     const radiusX = Math.min(n > 8 ? 470 : 410, W * 0.36);
-    const radiusY = n > 8 ? 330 : 285;
+    const radiusY = Math.min(n > 8 ? 330 : 285, H * 0.4);
 
     return children.map((child, i) => {
       const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
@@ -145,7 +146,6 @@ export function GraphCanvas({
 
   return (
     <div ref={frameRef} className="relative h-full w-full overflow-hidden select-none">
-      <div className="pointer-events-none absolute inset-0 bg-grid" />
       <svg viewBox={`0 0 ${W} ${H}`} className="relative h-full w-full" role="img">
         <defs>
           <radialGradient id="haloGrad">

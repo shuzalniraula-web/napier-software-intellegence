@@ -541,7 +541,7 @@ export function TeamWorkspaceGraph({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-3 sm:px-5">
+      <header className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-3">
           <span className="text-primary shrink-0">
             {view === "repo" ? <GitBranch className="size-4" /> : <Layers3 className="size-4" />}
@@ -654,10 +654,6 @@ export function TeamWorkspaceGraph({
           </div>
         </div>
       )}
-      <footer className="border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground sm:px-5">
-        Shared services and data resources appear only when repository analysis finds matching
-        evidence. Open a repository for its full code map; snapshots are point-in-time.
-      </footer>
     </section>
   );
 }
