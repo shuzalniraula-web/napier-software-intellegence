@@ -222,6 +222,688 @@ const TABS: PillarTab[] = [
   },
 ];
 
+/* ------------------------------------------------------------------ */
+/* Team Architecture facts — carbon copy of the single-repo            */
+/* ArchitecturePanel (AnalysisPanels.tsx), aggregated across every     */
+/* analyzed repo in scope. Same sections, same fields, same evidence   */
+/* links; each row is prefixed with its repository so multi-repo       */
+/* totals stay absolute instead of ambiguous.                          */
+/* ------------------------------------------------------------------ */
+
+function archGithubUrl(repo: string, path: string, line?: number): string {
+  return `https://github.com/${repo}/blob/HEAD/${path
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/")}${line ? `#L${line}` : ""}`;
+}
+
+function ArchCard({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string | undefined;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="border-border bg-surface space-y-3 min-w-0 max-w-full rounded-xl border p-4">
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-3">
+        <span className="text-primary font-mono text-[11px] font-semibold tracking-normal break-words">
+          {title}
+        </span>
+        {hint && <span className="text-muted-foreground text-[10px] break-words">{hint}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function ArchFileLink({
+  href,
+  path,
+  line,
+  tag,
+}: {
+  href: string | undefined;
+  path: string;
+  line?: number;
+  tag?: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+      <a
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        className="hover:text-primary min-w-0 truncate"
+        title={path}
+      >
+        {path}
+        {line ? <span className="text-muted-foreground">:{line}</span> : null}
+      </a>
+      {tag && <span className="text-muted-foreground shrink-0 text-[10px]">{tag}</span>}
+    </div>
+  );
+}
+
+function ArchShowMore<T>({
+  items,
+  limit = 12,
+  render,
+}: {
+  items: T[];
+  limit?: number;
+  render: (item: T, index: number) => React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const visible = open ? items : items.slice(0, limit);
+  return (
+    <div className="space-y-1">
+      {visible.map(render)}
+      {items.length > limit && (
+        <button onClick={() => setOpen((value) => !value)} className="text-primary text-[11px]">
+          {open ? "Show fewer" : `Show all ${items.length}`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+type ArchSnap = {
+  repo: string;
+  analysis: NonNullable<RepositorySnapshot["analysis"]>;
+};
+
+export function TeamArchitectureFacts({
+  snaps,
+  rustImpact,
+  nodeSignal,
+  repoTotal,
+  scopeLabel,
+  signalCount,
+}: {
+  snaps: ArchSnap[];
+  rustImpact: RustImpact;
+  nodeSignal: NodeSignal | undefined;
+  repoTotal: number;
+  scopeLabel: string;
+  signalCount: number;
+}) {
+  const [selectedUid, setSelectedUid] = useState<string | null>(null);
+  const [liveProofOpen, setLiveProofOpen] = useState(false);
+
+  if (!snaps.length) {
+    return (
+      <ArchCard title="Analysis">
+        <p className="text-muted-foreground text-xs">
+          No analyzed repositories in this scope yet — run an analysis to see the full
+          architecture facts here.
+        </p>
+      </ArchCard>
+    );
+  }
+
+  const allFiles = snaps.flatMap(({ repo, analysis }) =>
+    (analysis.files ?? []).map((file) => ({ repo, file })),
+  );
+  const entrypoints = allFiles.filter(
+    ({ file }) => file.role === "route" || file.role === "api",
+  );
+  const firstWith = (pred: (file: (typeof allFiles)[number]["file"]) => boolean) =>
+    allFiles.find(({ file }) => pred(file));
+
+  const totalStats = {
+    sourceFiles: snaps.reduce(
+      (n, { analysis }) => n + (analysis.stats?.analyzedFiles ?? analysis.files?.length ?? 0),
+      0,
+    ),
+    internalEdges: snaps.reduce(
+      (n, { analysis }) =>
+        n +
+        (analysis.stats?.internalEdges ??
+          (analysis.files ?? []).reduce(
+            (m, f) => m + (f.imports ?? []).filter((i) => i.kind === "internal").length,
+            0,
+          )),
+      0,
+    ),
+    externalPackages: snaps.reduce(
+      (n, { analysis }) =>
+        n +
+        new Set(
+          (analysis.files ?? []).flatMap((f) =>
+            (f.imports ?? []).filter((i) => i.kind === "external").map((i) => i.target ?? ""),
+          ),
+        ).size,
+      0,
+    ),
+    loc: snaps.reduce(
+      (n, { analysis }) =>
+        n + (analysis.stats?.loc ?? (analysis.files ?? []).reduce((m, f) => m + (f.loc ?? 0), 0)),
+      0,
+    ),
+    unresolved: snaps.reduce(
+      (n, { analysis }) =>
+        n +
+        (analysis.stats?.unresolvedImports ??
+          (analysis.files ?? []).reduce(
+            (m, f) => m + (f.imports ?? []).filter((i) => i.kind === "unresolved").length,
+            0,
+          )),
+      0,
+    ),
+    cycles: snaps.reduce((n, { analysis }) => n + (analysis.cycles?.length ?? 0), 0),
+    workspaces: snaps.reduce((n, { analysis }) => n + (analysis.packages?.length ?? 0), 0),
+  };
+
+  const methods = [...new Set(snaps.map(({ analysis }) => analysis.method).filter(Boolean))];
+  const refs = [...new Set(snaps.map(({ analysis }) => analysis.ref).filter(Boolean))];
+  const analysisHint = [
+    methods.join(" + "),
+    refs.length > 3
+      ? `${refs.slice(0, 3).map((r) => r.slice(0, 8)).join(", ")} +${refs.length - 3} more`
+      : refs.map((r) => r.slice(0, 8)).join(", "),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const statRows: Array<[string, string, { repo: string; path: string } | undefined]> = [
+    ["Source files", totalStats.sourceFiles.toLocaleString("en-US"), allFiles[0] && { repo: allFiles[0].repo, path: allFiles[0].file.path }],
+    ["Import edges", totalStats.internalEdges.toLocaleString("en-US"), (() => { const f = firstWith((file) => (file.imports ?? []).length > 0); return f ? { repo: f.repo, path: f.file.path } : undefined; })()],
+    ["Packages", String(totalStats.externalPackages), (() => { const f = firstWith((file) => (file.imports ?? []).some((i) => i.kind === "external")); return f ? { repo: f.repo, path: f.file.path } : undefined; })()],
+    ["Entry points", String(entrypoints.length), entrypoints[0] ? { repo: entrypoints[0].repo, path: entrypoints[0].file.path } : undefined],
+    ["LOC", totalStats.loc.toLocaleString("en-US"), allFiles[0] && { repo: allFiles[0].repo, path: allFiles[0].file.path }],
+    ["Unresolved", String(totalStats.unresolved), (() => { const f = firstWith((file) => (file.imports ?? []).some((i) => i.kind === "unresolved")); return f ? { repo: f.repo, path: f.file.path } : undefined; })()],
+    ["Cycles", String(totalStats.cycles), (() => { const s = snaps.find(({ analysis }) => (analysis.cycles?.length ?? 0) > 0); const p = s?.analysis.cycles?.[0]?.[0]; return s && p ? { repo: s.repo, path: p } : undefined; })()],
+    ["Workspaces", String(totalStats.workspaces), allFiles[0] && { repo: allFiles[0].repo, path: allFiles[0].file.path }],
+  ];
+
+  const symbols = snaps.flatMap(({ repo, analysis }) =>
+    (analysis.files ?? []).flatMap((file) =>
+      (file.symbols ?? []).map((symbol) => ({
+        ...symbol,
+        repo,
+        path: file.path,
+        uid: `${repo}::${symbol.id}`,
+      })),
+    ),
+  );
+  const symbol = symbols.find((item) => item.uid === selectedUid);
+  const symbolByUid = new Map(symbols.map((item) => [item.uid, item]));
+  const symbolRepoAnalysis = symbol
+    ? snaps.find(({ repo }) => repo === symbol.repo)?.analysis
+    : undefined;
+  const rels = symbolRepoAnalysis?.symbolRelations ?? [];
+  const callers = symbol ? rels.filter((r) => r.to === symbol.id && r.kind === "calls") : [];
+  const callees = symbol ? rels.filter((r) => r.from === symbol.id && r.kind === "calls") : [];
+  const structure = symbol
+    ? rels.filter(
+        (r) =>
+          (r.from === symbol.id || r.to === symbol.id) &&
+          (r.kind === "extends" || r.kind === "implements" || r.kind === "http"),
+      )
+    : [];
+
+  const dataFlows = snaps.flatMap(({ repo, analysis }) =>
+    (analysis.dataFlows ?? []).map((flow) => ({ ...flow, repo })),
+  );
+
+  const services = (() => {
+    const byId = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        category: string;
+        files: Set<string>;
+        envVars: Set<string>;
+        evidence: Array<{ repo: string; path: string; line?: number; reason: string }>;
+      }
+    >();
+    for (const { repo, analysis } of snaps) {
+      for (const service of analysis.services ?? []) {
+        const entry =
+          byId.get(service.id) ??
+          {
+            id: service.id,
+            name: service.name,
+            category: service.category,
+            files: new Set<string>(),
+            envVars: new Set<string>(),
+            evidence: [],
+          };
+        for (const f of service.files ?? []) entry.files.add(`${repo}::${f}`);
+        for (const e of service.envVars ?? []) entry.envVars.add(e);
+        for (const ev of service.evidence ?? [])
+          entry.evidence.push({ repo, path: ev.path, ...(ev.line ? { line: ev.line } : {}), reason: ev.reason });
+        byId.set(service.id, entry);
+      }
+    }
+    return [...byId.values()];
+  })();
+
+  const resources = (() => {
+    const byKey = new Map<
+      string,
+      {
+        key: string;
+        kind: string;
+        name: string;
+        useFiles: Set<string>;
+        definedIn: Set<string>;
+        repos: Set<string>;
+      }
+    >();
+    for (const { repo, analysis } of snaps) {
+      for (const resource of analysis.resources ?? []) {
+        const key = `${resource.service}:${resource.kind}:${resource.name}`;
+        const entry =
+          byKey.get(key) ??
+          {
+            key,
+            kind: resource.kind,
+            name: resource.name,
+            useFiles: new Set<string>(),
+            definedIn: new Set<string>(),
+            repos: new Set<string>(),
+          };
+        entry.repos.add(repo);
+        for (const use of resource.uses ?? []) entry.useFiles.add(`${repo}::${use.path}`);
+        for (const d of resource.definedIn ?? []) entry.definedIn.add(`${repo}::${d}`);
+        byKey.set(key, entry);
+      }
+    }
+    return [...byKey.values()].sort((a, b) => b.useFiles.size - a.useFiles.size);
+  })();
+
+  const hotspots = snaps
+    .flatMap(({ repo, analysis }) => {
+      try {
+        const index = indexAnalysis(analysis);
+        return [...index.dependents.entries()].map(([path, edges]) => ({
+          repo,
+          path,
+          count: new Set(edges.map((edge) => edge.path)).size,
+        }));
+      } catch {
+        return [];
+      }
+    })
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 12);
+
+  const envVars = (() => {
+    const byName = new Map<string, Set<string>>();
+    for (const { repo, analysis } of snaps) {
+      for (const env of analysis.envVars ?? []) {
+        const files = byName.get(env.name) ?? new Set<string>();
+        for (const f of env.files ?? []) files.add(`${repo}::${f}`);
+        byName.set(env.name, files);
+      }
+    }
+    return [...byName.entries()].map(([name, files]) => ({ name, files: [...files] }));
+  })();
+
+  const cycles = snaps.flatMap(({ repo, analysis }) =>
+    (analysis.cycles ?? []).map((cycle) => ({ repo, cycle })),
+  );
+  const limitations = [
+    ...new Set(snaps.flatMap(({ analysis }) => analysis.limitations ?? [])),
+  ];
+
+  const health = nodeSignal?.score !== undefined && nodeSignal?.score !== null
+    ? { score: nodeSignal.score, label: nodeSignal.label ?? "" }
+    : null;
+
+  return (
+    <div className="space-y-4">
+      <ArchCard title="Live state">
+        <button
+          type="button"
+          onClick={() => setLiveProofOpen((v) => !v)}
+          aria-expanded={liveProofOpen}
+          className="border-border bg-background/60 hover:border-primary/40 flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors"
+        >
+          <span className="min-w-0 flex-1 space-y-2">
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+              {health && (
+                <>
+                  <span>
+                    Health <strong>{health.score}/100</strong>
+                    {health.label ? ` · ${health.label}` : ""} ·{" "}
+                    <span className="font-mono">{scopeLabel}</span>
+                  </span>
+                  <span className="text-muted-foreground">
+                    {signalCount
+                      ? `${signalCount} signals in scope`
+                      : "No path-level signals yet"}
+                  </span>
+                </>
+              )}
+              {rustImpact && (
+                <span className="text-muted-foreground">
+                  Rust engine ·{" "}
+                  <span className={rustImpact.ok ? "text-emerald-400" : "text-amber-400"}>
+                    {rustImpact.ok ? "authoritative" : "unavailable (TypeScript fallback)"}
+                  </span>{" "}
+                  · {rustImpact.total} impacted
+                </span>
+              )}
+              {nodeSignal?.accuracy !== undefined && nodeSignal?.accuracy !== null && (
+                <span className="text-muted-foreground">
+                  Path accuracy <strong>{nodeSignal.accuracy}%</strong>
+                  {nodeSignal.calibration ? ` · ${nodeSignal.calibration}` : ""}
+                </span>
+              )}
+            </span>
+            <span className="text-muted-foreground block text-[10px]">
+              Workspace coverage: {snaps.length} analyzed · {repoTotal} repositories in scope
+            </span>
+          </span>
+          <span className="text-primary shrink-0 font-mono text-[10px]">
+            {liveProofOpen ? "Hide proof ▲" : "Show proof ▼"}
+          </span>
+        </button>
+        {liveProofOpen && (
+          <div className="border-border bg-background space-y-3 rounded-xl border p-4">
+            <p className="text-primary font-mono text-[10px] font-semibold">
+              PROOF — every number above, and where it came from
+            </p>
+            <div className="space-y-1">
+              {snaps.map(({ repo, analysis }) => (
+                <ArchFileLink
+                  key={repo}
+                  href={`https://github.com/${repo}`}
+                  path={`${repoShort(repo)} · ${analysis.files?.length ?? 0} files · ${analysis.method} · ${analysis.ref.slice(0, 8)}`}
+                />
+              ))}
+            </div>
+            {rustImpact && rustImpact.limitations.length > 0 && (
+              <ul className="text-muted-foreground list-disc space-y-1 pl-4 text-[11px]">
+                {rustImpact.limitations.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </ArchCard>
+
+      <ArchCard title="Analysis" hint={analysisHint || undefined}>
+        <div className="grid grid-cols-2 gap-2 font-mono text-xs sm:grid-cols-4">
+          {statRows.map(([label, value, target]) => (
+            <button
+              key={label}
+              type="button"
+              disabled={!target}
+              onClick={() => target && window.open(archGithubUrl(target.repo, target.path), "_blank")}
+              title={target ? `Open evidence in ${target.repo} · ${target.path}` : "No source evidence available"}
+              className="rounded-lg border border-transparent p-2 text-left transition hover:border-primary/40 hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {label} <strong className="block text-primary">{value}</strong>
+              <span className="mt-1 block text-[9px] font-sans text-muted-foreground">
+                {target ? "Open evidence →" : "No source path"}
+              </span>
+            </button>
+          ))}
+        </div>
+      </ArchCard>
+
+      <ArchCard title="Functions and symbols" hint={`${symbols.length} found · click one to trace it`}>
+        {symbols.length ? (
+          <div className="flex max-h-48 flex-wrap gap-1.5 overflow-auto">
+            {symbols.slice(0, 160).map((item) => (
+              <button
+                key={item.uid}
+                onClick={() => setSelectedUid(item.uid)}
+                className={cn(
+                  "rounded border px-2 py-1 text-left font-mono text-[10px]",
+                  selectedUid === item.uid
+                    ? "border-primary bg-primary/15 text-primary"
+                    : "border-border hover:border-primary",
+                )}
+                title={`${item.repo} · ${item.path}:${item.line}`}
+              >
+                {item.name} <span className="text-muted-foreground">· {item.kind}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="text-muted-foreground text-xs">No symbols were found in these analyses.</p>
+        )}
+        {symbol && (
+          <div className="grid gap-3 border-t border-border pt-3 text-xs md:grid-cols-3">
+            <div>
+              <p className="text-muted-foreground">Selected</p>
+              <a
+                href={archGithubUrl(symbol.repo, symbol.path, symbol.line)}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono text-primary hover:underline"
+              >
+                {repoShort(symbol.repo)} · {symbol.path}:{symbol.line}
+              </a>
+              <p className="font-mono">{symbol.name}</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Callers</p>
+              {callers.length ? (
+                callers.map((item, i) => {
+                  const target = symbolByUid.get(`${symbol.repo}::${item.from}`);
+                  return (
+                    <button
+                      key={`${item.from}-${i}`}
+                      onClick={() => target && setSelectedUid(target.uid)}
+                      className="block font-mono hover:text-primary"
+                    >
+                      {target?.name ?? item.from}
+                    </button>
+                  );
+                })
+              ) : (
+                <p className="text-muted-foreground text-xs">No analyzed callers found.</p>
+              )}
+            </div>
+            <div>
+              <p className="text-muted-foreground">Callees</p>
+              {callees.length ? (
+                callees.map((item, i) => {
+                  const target = symbolByUid.get(`${symbol.repo}::${item.to}`);
+                  return (
+                    <button
+                      key={`${item.to}-${i}`}
+                      onClick={() => target && setSelectedUid(target.uid)}
+                      className="block font-mono hover:text-primary"
+                    >
+                      {target?.name ?? item.to}
+                    </button>
+                  );
+                })
+              ) : (
+                <p className="text-muted-foreground text-xs">No analyzed callees found.</p>
+              )}
+            </div>
+            {structure.length > 0 && (
+              <div className="border-border col-span-full border-t pt-3">
+                <p className="text-muted-foreground mb-1.5">Structure &amp; routes</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {structure.map((relation, index) => {
+                    const otherRaw = relation.from === symbol.id ? relation.to : relation.from;
+                    const other = symbolByUid.get(`${symbol.repo}::${otherRaw}`);
+                    const label =
+                      relation.kind === "extends"
+                        ? "extends"
+                        : relation.kind === "implements"
+                          ? "implements"
+                          : relation.from === symbol.id
+                            ? "calls route"
+                            : "served by";
+                    return (
+                      <button
+                        key={`${relation.kind}-${otherRaw}-${index}`}
+                        onClick={() => {
+                          if (other) setSelectedUid(other.uid);
+                          else window.open(archGithubUrl(symbol.repo, otherRaw.split("#")[0] ?? ""), "_blank");
+                        }}
+                        className="border-border hover:border-primary/40 rounded-full border px-2 py-1 font-mono text-[10px] transition-colors"
+                      >
+                        {label} · {other?.name ?? otherRaw}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </ArchCard>
+
+      <ArchCard title="Data flow" hint="source → transform → storage or use">
+        {dataFlows.length ? (
+          <ArchShowMore
+            items={dataFlows}
+            limit={10}
+            render={(flow) => (
+              <button
+                key={`${flow.repo}-${flow.path}-${flow.line}-${flow.destination}`}
+                onClick={() => window.open(archGithubUrl(flow.repo, flow.path, flow.line), "_blank")}
+                className="block w-full rounded border border-border/70 p-2 text-left text-[11px] hover:border-primary"
+              >
+                <span className="font-mono text-primary">
+                  {repoShort(flow.repo)} · {flow.path}:{flow.line}
+                </span>
+                <span className="mt-1 block">
+                  {flow.source} → {flow.transform} → {flow.destination}
+                </span>
+              </button>
+            )}
+          />
+        ) : (
+          <p className="text-muted-foreground text-xs">
+            No database-backed data flow was found in these analyses.
+          </p>
+        )}
+      </ArchCard>
+
+      <ArchCard title="External services" hint="with the evidence that proves each one">
+        {services.length ? (
+          services.map((service) => (
+            <details key={service.id} className="text-xs">
+              <summary className="cursor-pointer">
+                <strong>{service.name}</strong>{" "}
+                <span className="text-muted-foreground">
+                  · {service.category} · {service.files.size} file
+                  {service.files.size === 1 ? "" : "s"}
+                  {service.envVars.size ? ` · ${[...service.envVars].join(", ")}` : ""}
+                </span>
+              </summary>
+              <div className="mt-1.5 space-y-1 pl-3">
+                {service.evidence.slice(0, 12).map((item, i) => (
+                  <ArchFileLink
+                    key={`${item.repo}-${item.path}-${i}`}
+                    href={archGithubUrl(item.repo, item.path, item.line)}
+                    path={`${repoShort(item.repo)} · ${item.path}`}
+                    {...(item.line ? { line: item.line } : {})}
+                    tag={item.reason}
+                  />
+                ))}
+              </div>
+            </details>
+          ))
+        ) : (
+          <p className="text-muted-foreground text-xs">No external services were detected.</p>
+        )}
+      </ArchCard>
+
+      <ArchCard title="Data" hint="tables, functions and models">
+        {resources.length ? (
+          <ArchShowMore
+            items={resources}
+            limit={12}
+            render={(resource) => (
+              <div key={resource.key} className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-mono">
+                  {resource.kind} {resource.name}
+                </span>
+                <span className="text-muted-foreground text-[10px]">
+                  {resource.useFiles.size
+                    ? `${resource.useFiles.size} files`
+                    : "unused in code"}
+                  {resource.definedIn.size ? "" : " · no definition found"}
+                  {resource.repos.size > 1 ? ` · in ${resource.repos.size} repos` : ""}
+                </span>
+              </div>
+            )}
+          />
+        ) : (
+          <p className="text-muted-foreground text-xs">
+            No database tables, RPC functions or ORM models were found.
+          </p>
+        )}
+      </ArchCard>
+
+      <ArchCard title="Most depended-on files" hint="changes here ripple the furthest">
+        {hotspots.length ? (
+          hotspots.map((item) => (
+            <ArchFileLink
+              key={`${item.repo}::${item.path}`}
+              href={archGithubUrl(item.repo, item.path)}
+              path={`${repoShort(item.repo)} · ${item.path}`}
+              tag={`${item.count} importers`}
+            />
+          ))
+        ) : (
+          <p className="text-muted-foreground text-xs">No import relationships were found.</p>
+        )}
+      </ArchCard>
+
+      <ArchCard title="Environment variables">
+        {envVars.length ? (
+          <ArchShowMore
+            items={envVars}
+            limit={12}
+            render={(env) => (
+              <div key={env.name} className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-mono">{env.name}</span>
+                <span className="text-muted-foreground truncate text-[10px]" title={env.files.join("\n")}>
+                  {env.files.length} file{env.files.length === 1 ? "" : "s"}
+                </span>
+              </div>
+            )}
+          />
+        ) : (
+          <p className="text-muted-foreground text-xs">No environment variable reads were found.</p>
+        )}
+      </ArchCard>
+
+      {cycles.length > 0 && (
+        <ArchCard title="Circular imports">
+          {cycles.slice(0, 8).map(({ repo, cycle }, i) => (
+            <p key={`${repo}-${i}`} className="text-muted-foreground font-mono text-[10px]">
+              {repoShort(repo)}: {cycle.slice(0, 8).join(" ↔ ")}
+              {cycle.length > 8 ? ` … (${cycle.length})` : ""}
+            </p>
+          ))}
+        </ArchCard>
+      )}
+
+      {limitations.length > 0 && (
+        <details className="border-border rounded-xl border border-dashed p-3 text-[11px]">
+          <summary className="text-muted-foreground cursor-pointer">
+            What this analysis cannot see
+          </summary>
+          <ul className="text-muted-foreground mt-2 list-disc space-y-1 pl-4">
+            {limitations.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
 export function TeamNodeInspector({
   node,
   open,
@@ -1905,8 +2587,38 @@ export function TeamNodeInspector({
       e.from.startsWith("repo:") && e.to.startsWith("repo:")
     );
 
+    // Scoped analyzed snapshots for the single-repo-style architecture facts.
+    const archSnaps: ArchSnap[] = [];
+    const seenArchRepos = new Set<string>();
+    for (const snapshot of snapshots) {
+      const repo = snapshot.repository?.full_name ?? "";
+      if (!repo || !scope.repos.has(repo) || !snapshot.analysis?.files?.length) continue;
+      if (seenArchRepos.has(repo)) continue;
+      seenArchRepos.add(repo);
+      archSnaps.push({ repo, analysis: snapshot.analysis });
+    }
+    if (focusedSnapshot?.analysis?.files?.length) {
+      const repo = focusedSnapshot.repository?.full_name ?? "";
+      if (repo && scope.repos.has(repo) && !seenArchRepos.has(repo)) {
+        archSnaps.push({ repo, analysis: focusedSnapshot.analysis });
+      }
+    }
+    const archSignalCount = signals.filter(
+      (s) => !s.repository_full_name || scope.repos.has(s.repository_full_name),
+    ).length;
+
     return (
       <div className="rounded-2xl border border-border/60 bg-surface/50 p-5 sm:p-6 space-y-8">
+        {/* Single-repo architecture facts, aggregated across scoped repos */}
+        <TeamArchitectureFacts
+          snaps={archSnaps}
+          rustImpact={rustImpact}
+          nodeSignal={nodeSignal}
+          repoTotal={scope.repos.size}
+          scopeLabel={scope.label}
+          signalCount={archSignalCount}
+        />
+
         {/* Service and Data Map - Clickable Graph */}
         <section>
           <div className="flex items-center justify-between gap-4 mb-4">
