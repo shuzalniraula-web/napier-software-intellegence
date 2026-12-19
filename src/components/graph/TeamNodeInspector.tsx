@@ -261,6 +261,55 @@ export function TeamNodeInspector({
   const [legacyLoading, setLegacyLoading] = useState(false);
   const [legacyError, setLegacyError] = useState("");
 
+  // Pillar data from new typed-envelope endpoints
+  const [pillarCodeAnalysis, setPillarCodeAnalysis] = useState<any>(null);
+  const [pillarArchitecture, setPillarArchitecture] = useState<any>(null);
+  const [pillarHistory, setPillarHistory] = useState<any>(null);
+  const [pillarMemory, setPillarMemory] = useState<any>(null);
+  const [pillarImpact, setPillarImpact] = useState<any>(null);
+  const [pillarLoading, setPillarLoading] = useState(false);
+  const [pillarError, setPillarError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setPillarLoading(true);
+    setPillarError(null);
+    Promise.all([
+      fetch(`/api/teams/${encodeURIComponent(workspaceId)}/pillars/code-analysis`, { signal: AbortSignal.timeout(30_000) })
+        .then(async (r) => { if (!r.ok) throw new Error("code-analysis failed"); return r.json(); })
+        .then((d) => d.data),
+      fetch(`/api/teams/${encodeURIComponent(workspaceId)}/pillars/architecture`, { signal: AbortSignal.timeout(30_000) })
+        .then(async (r) => { if (!r.ok) throw new Error("architecture failed"); return r.json(); })
+        .then((d) => d.data),
+      fetch(`/api/teams/${encodeURIComponent(workspaceId)}/pillars/history`, { signal: AbortSignal.timeout(30_000) })
+        .then(async (r) => { if (!r.ok) throw new Error("history failed"); return r.json(); })
+        .then((d) => d.data),
+      fetch(`/api/teams/${encodeURIComponent(workspaceId)}/pillars/memory`, { signal: AbortSignal.timeout(30_000) })
+        .then(async (r) => { if (!r.ok) throw new Error("memory failed"); return r.json(); })
+        .then((d) => d.data),
+      fetch(`/api/teams/${encodeURIComponent(workspaceId)}/pillars/impact`, { signal: AbortSignal.timeout(30_000) })
+        .then(async (r) => { if (!r.ok) throw new Error("impact failed"); return r.json(); })
+        .then((d) => d.data),
+    ])
+      .then(([ca, arch, hist, mem, imp]) => {
+        if (!active) return;
+        setPillarCodeAnalysis(ca);
+        setPillarArchitecture(arch);
+        setPillarHistory(hist);
+        setPillarMemory(mem);
+        setPillarImpact(imp);
+        setPillarLoading(false);
+      })
+      .catch((e) => {
+        if (active) {
+          setPillarError(e instanceof Error ? e.message : "Failed to load pillar data");
+          setPillarLoading(false);
+        }
+      });
+    return () => { active = false; };
+  }, [open, workspaceId]);
+
   useEffect(() => {
     if (open) {
       setTab("code");
@@ -1543,15 +1592,46 @@ export function TeamNodeInspector({
   );
 
   const CodePillar = () => {
-    const maxContracts = Math.max(1, ...contractPairs.map((p) => p.contracts.length));
-    const maxSurfaces = Math.max(1, ...pairSurfaces.map((p) => p.total));
+    // Use endpoint data when available, otherwise fall back to local computation
+    const ca = pillarCodeAnalysis;
+    const hasEndpointData = ca && (ca.repos || ca.sharedSurfaces);
+    
+    // Transform endpoint data to match local structures, or use local computation
+    const sharedSurfacesData = ca?.sharedSurfaces ? ca.sharedSurfaces : sharedSurfaces;
+    const reposData = ca?.repos ? ca.repos : repoFacts.map((f: RepoFact) => ({
+      repository: f.fullName,
+      owner: f.contributor,
+      analyzed: f.hasAnalysis,
+      files: f.fileCount,
+      internalEdges: f.internalEdges,
+      exports: 0, // not available in RepoFact
+      services: f.services.map((s) => s.name),
+      resources: f.resources.map((r) => r.name),
+      envVars: f.envVars,
+    }));
+    
+    // Build contract pairs from shared surfaces
+    const contractPairsData = sharedSurfacesData.map((s: any) => {
+      return {
+        owner: s.usage[0]?.repository || "",
+        consumer: s.usage[1]?.repository || "",
+        contracts: s.usage.map((u: any) => ({ kind: s.kind, name: s.name, path: u.files[0] })),
+        files: s.usage.flatMap((u: any) => u.files)
+      };
+    });
+    
+    const maxContracts = Math.max(1, ...contractPairsData.map((p: any) => p.contracts?.length || 0));
+    const maxSurfaces = Math.max(1, ...pairSurfaces.map(p => p.total));
+    
     return (
       <div className="rounded-2xl border border-border/60 bg-surface/50 p-5 sm:p-6">
+        {pillarLoading && <div className="text-muted-foreground text-xs mb-3">Loading code analysis from API…</div>}
+        {pillarError && <div className="text-rose-400 text-xs mb-3">Failed to load: {pillarError}</div>}
         <Group label="Repo links — who consumes whom">
-          {contractPairs.length ? (
-            contractPairs.slice(0, 10).map((pair) => {
+          {contractPairsData.length ? (
+            contractPairsData.slice(0, 10).map((pair: any) => {
               const expanded = expandedPairs.has(pair.key);
-              const kinds = [...new Set(pair.contracts.map((c) => c.kind))];
+              const kinds = [...new Set(pair.contracts?.map((c: any) => c.kind) || [])];
               return (
                 <div key={pair.key}>
                   <Row
@@ -1560,7 +1640,7 @@ export function TeamNodeInspector({
                     bar={Math.round((pair.contracts.length / maxContracts) * 100)}
                   />
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {(expanded ? pair.contracts : pair.contracts.slice(0, 3)).map((c) => (
+                    {(expanded ? pair.contracts : pair.contracts.slice(0, 3)).map((c: any) => (
                       <Chip
                         key={c.id}
                         label={`${c.kind}: ${c.name}`}
@@ -1596,16 +1676,19 @@ export function TeamNodeInspector({
           )}
         </Group>
 
-        {pairSurfaces.length > 0 && (
+        {sharedSurfacesData.length > 0 && (
           <Group label="Shared surfaces">
-            {pairSurfaces.slice(0, 6).map((pair) => (
-              <Row
-                key={`${pair.a}↔${pair.b}`}
-                title={`${repoShort(pair.a)} ↔ ${repoShort(pair.b)}`}
-                subtitle={`${pair.services.length} services · ${pair.resources.length} tables · ${pair.envs.length} env vars — ${[...pair.services.slice(0, 3), ...pair.resources.slice(0, 3), ...pair.envs.slice(0, 3)].join(" · ")}`}
-                bar={Math.round((pair.total / maxSurfaces) * 100)}
-              />
-            ))}
+            {sharedSurfacesData.slice(0, 6).map((pair: any) => {
+              const kinds = [...new Set(pair.contracts?.map((c: any) => c.kind) || [])];
+              return (
+                <Row
+                  key={`${pair.owner}→${pair.consumer}`}
+                  title={`${repoShort(pair.owner)} ↔ ${repoShort(pair.consumer)}`}
+                  subtitle={`${pair.contracts.length} contract${pair.contracts.length === 1 ? "" : "s"} · ${kinds.join(" · ")} · ${pair.owner} → ${pair.consumer}`}
+                  bar={Math.round((pair.contracts.length / maxContracts) * 100)}
+                />
+              );
+            })}
           </Group>
         )}
 
@@ -1660,15 +1743,14 @@ export function TeamNodeInspector({
           )}
         </Group>
 
-        <Callout label={contractPairs.length ? "Rule." : "Watch out."}>
-          {contractPairs.length
-            ? `${contractPairs.length} contract link${contractPairs.length === 1 ? "" : "s"} cross repository boundaries here — verify every consumer before changing a contract's shape.`
+        <Callout label={contractPairsData.length ? "Rule." : "Watch out."}>
+          {contractPairsData.length
+            ? `${contractPairsData.length} contract link${contractPairsData.length === 1 ? "" : "s"} cross repository boundaries here — verify every consumer before changing a contract's shape.`
             : "Nothing connects these repos in the current analyses, so a change here has no proven cross-repo contract path yet."}
         </Callout>
       </div>
     );
   };
-
   const ArchitecturePillar = () => {
     const maxFiles = Math.max(1, ...analyzedFacts.map((f) => f.fileCount));
     const maxSurfaces = Math.max(1, ...pairSurfaces.map((p) => p.total));
