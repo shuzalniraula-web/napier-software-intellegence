@@ -47,6 +47,7 @@ export const Route = createFileRoute("/api/teams/$teamId/pillars/code-analysis")
             facts.every((f) => f.analyzed) && data.sharedSurfaces.length ? "ok" : "partial";
           return json(pillarEnvelope(status, data, provenance));
         } catch (error) {
+          if (error instanceof Response) return error;
           const failure =
             error instanceof Error ? error : new Error("Code analysis pillar failed.");
           return json(

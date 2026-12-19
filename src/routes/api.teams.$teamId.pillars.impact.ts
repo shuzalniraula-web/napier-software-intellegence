@@ -64,6 +64,7 @@ export const Route = createFileRoute("/api/teams/$teamId/pillars/impact")({
               : "partial";
           return json(pillarEnvelope(status, data, provenance));
         } catch (error) {
+          if (error instanceof Response) return error;
           const failure =
             error instanceof Error ? error : new Error("Impact pillar failed.");
           return json(

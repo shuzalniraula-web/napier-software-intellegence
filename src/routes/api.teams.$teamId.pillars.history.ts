@@ -85,6 +85,7 @@ export const Route = createFileRoute("/api/teams/$teamId/pillars/history")({
             pillarEnvelope(status, data, provenance),
           );
         } catch (error) {
+          if (error instanceof Response) return error;
           const failure =
             error instanceof Error ? error : new Error("History pillar failed.");
           return json(

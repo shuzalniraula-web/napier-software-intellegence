@@ -58,6 +58,7 @@ export const Route = createFileRoute("/api/teams/$teamId/pillars/architecture")(
           const status = facts.every((f) => f.analyzed) ? "ok" : "partial";
           return json(pillarEnvelope(status, data, provenance));
         } catch (error) {
+          if (error instanceof Response) return error;
           const failure =
             error instanceof Error ? error : new Error("Architecture pillar failed.");
           return json(

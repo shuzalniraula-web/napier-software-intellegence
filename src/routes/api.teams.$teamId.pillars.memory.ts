@@ -54,6 +54,7 @@ export const Route = createFileRoute("/api/teams/$teamId/pillars/memory")({
             ),
           );
         } catch (error) {
+          if (error instanceof Response) return error;
           const failure =
             error instanceof Error ? error : new Error("Memory pillar failed.");
           return json(
