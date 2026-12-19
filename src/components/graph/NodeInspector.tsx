@@ -121,12 +121,6 @@ export function NodeInspector({
   const [aiOpen, setAiOpen] = useState(false);
   const [liveProofOpen, setLiveProofOpen] = useState(false);
   const [aiPreferenceLoaded, setAiPreferenceLoaded] = useState(false);
-  const [historySearch, setHistorySearch] = useState("");
-  const [historyFilter, setHistoryFilter] = useState<"all" | "critical" | "archive">("all");
-  const [historyFocus, setHistoryFocus] = useState<
-    "all" | "commits" | "critical" | "fixes" | "reverts"
-  >("all");
-  const [historyMode, setHistoryMode] = useState<"xray" | "ceo">("xray");
   const [impactEngine, setImpactEngine] = useState<{
     count: number;
     engine: "rust" | "typescript";
@@ -290,10 +284,6 @@ export function NodeInspector({
     setSelectedPath(null);
     setLegacySha(null);
     setChainTarget(null);
-    setHistorySearch("");
-    setHistoryFilter("all");
-    setHistoryFocus("all");
-    setHistoryMode("xray");
     if (open) setTab("code");
   }, [open, node?.id, repositorySnapshot?.analysis?.files]);
 
@@ -621,454 +611,187 @@ export function NodeInspector({
   };
 
   const renderHistory = () => {
-    const legacy = evidence?.legacyVersions ?? [];
-    const selectedLegacy = legacy.find((version) => version.sha === legacySha) ?? legacy[0];
-    const reverts = (evidence?.commits ?? []).filter((commit) =>
-      /revert/i.test(text(commit, "message") || text(commit, "commit")),
-    );
-    const fixes = (evidence?.commits ?? []).filter((commit) =>
-      /fix|bug|patch/i.test(text(commit, "message")),
-    );
-    // Count real commits per path from this node's scoped history, never the
-    // single fetched file's snapshot count reused across every path.
-    const pathChanges = new Map<string, { count: number; message: string; at: string }>();
-    for (const commit of scopedSnapshot?.history?.commits ?? []) {
-      for (const path of commit.files) {
-        const entry = pathChanges.get(path);
-        if (entry) entry.count += 1;
-        else pathChanges.set(path, { count: 1, message: commit.message, at: commit.date });
+    // One consistent real data set for every number on this tab: GitHub
+    // commit history from the stored snapshot (both the analyzed
+    // `history.commits` and the top-level `commits` list), deduped by sha,
+    // filtered to this node's paths. The selected file's live evidence
+    // (legacy snapshots) is shown for that file only — never mixed into
+    // area-wide counts.
+    type HCommit = {
+      sha: string;
+      message: string;
+      author: string;
+      date: string;
+      files: string[];
+      url?: string | undefined;
+    };
+    const asText = (value: unknown): string =>
+      typeof value === "string" || typeof value === "number" ? String(value) : "";
+    const merged = new Map<string, HCommit>();
+    const addCommit = (commit: HCommit) => {
+      if (commit.sha) merged.set(commit.sha, commit);
+    };
+    for (const source of [repositorySnapshot?.history?.commits ?? [], scopedSnapshot?.history?.commits ?? []]) {
+      for (const c of source) {
+        addCommit({ sha: c.sha, message: c.message, author: c.author, date: c.date, files: c.files ?? [], url: c.url });
       }
     }
-    const historyItems = [
-      ...historyScopePaths.map((path) => {
-        const change = pathChanges.get(path);
-        return {
-          path,
-          label: path === filePath ? `Selected ${historyScopeLabel}` : `Inside selected ${historyScopeLabel}`,
-          count: change?.count ?? 0,
-          message:
-            change?.message ??
-            (path === filePath && selectedLegacy?.message
-              ? selectedLegacy.message
-              : "No commit touched this path in the captured GitHub history."),
-          kind: "archive" as const,
-        };
-      }),
-      ...(evidence?.coChange ?? []).slice(0, 12).map((item) => ({
-        path: item.path,
-        label: "Changed with it",
-        count: item.count,
-        message: `Changed together in ${item.count} observed commit${item.count === 1 ? "" : "s"}`,
-        kind: "archive" as const,
-      })),
-    ].filter(
-      (item) => item.path && item.path.toLowerCase().includes(historySearch.trim().toLowerCase()),
+    for (const raw of repositorySnapshot?.commits ?? []) {
+      const r = raw as Record<string, unknown>;
+      const authorRaw = r["author"];
+      const author =
+        typeof authorRaw === "string"
+          ? authorRaw
+          : asText((authorRaw as Record<string, unknown> | undefined)?.["login"]) ||
+            asText(((r["commit"] as Record<string, unknown> | undefined)?.["author"] as Record<string, unknown> | undefined)?.["name"]);
+      addCommit({
+        sha: asText(r["sha"]) || asText(r["id"]),
+        message: asText(r["message"]) || asText(r["commit"]),
+        author,
+        date:
+          asText(r["date"]) ||
+          asText(r["created_at"]) ||
+          asText(((r["commit"] as Record<string, unknown> | undefined)?.["author"] as Record<string, unknown> | undefined)?.["date"]),
+        files: (Array.isArray(r["files"]) ? (r["files"] as unknown[]) : [])
+          .map((f) => (typeof f === "string" ? f : asText((f as Record<string, unknown>)?.["path"])))
+          .filter(Boolean),
+        url: asText(r["url"]) || asText(r["html_url"]) || undefined,
+      });
+    }
+    const inArea = (files: string[]) =>
+      historyScopePaths.length === 0 || files.some((f) => historyScopePaths.includes(f));
+    const areaCommits = [...merged.values()].filter((c) => inArea(c.files));
+
+    type FileStat = {
+      path: string;
+      changes: number;
+      fixes: number;
+      reverts: number;
+      firstAt: string;
+      lastAt: string;
+      lastMessage: string;
+      lastAuthor: string;
+    };
+    const stats = new Map<string, FileStat>();
+    for (const commit of areaCommits) {
+      const isFix = /fix|bug|patch/i.test(commit.message);
+      const isRevert = /revert/i.test(commit.message);
+      for (const file of commit.files) {
+        if (historyScopePaths.length > 0 && !historyScopePaths.includes(file)) continue;
+        const entry =
+          stats.get(file) ??
+          ({ path: file, changes: 0, fixes: 0, reverts: 0, firstAt: commit.date, lastAt: commit.date, lastMessage: commit.message, lastAuthor: commit.author } as FileStat);
+        entry.changes += 1;
+        if (isFix) entry.fixes += 1;
+        if (isRevert) entry.reverts += 1;
+        if (commit.date && (!entry.firstAt || commit.date < entry.firstAt)) entry.firstAt = commit.date;
+        if (commit.date && commit.date > entry.lastAt) {
+          entry.lastAt = commit.date;
+          entry.lastMessage = commit.message;
+          entry.lastAuthor = commit.author;
+        }
+        stats.set(file, entry);
+      }
+    }
+    const rows = [...stats.values()].sort(
+      (a, b) => b.changes - a.changes || b.fixes + b.reverts - (a.fixes + a.reverts) || a.path.localeCompare(b.path),
     );
-    const visibleItems = historyItems.filter(
-      (item) =>
-        historyFilter === "all" ||
-        (historyFilter === "critical" && (item.path === filePath || item.count >= 3)) ||
-        (historyFilter === "archive" && item.kind === "archive"),
-    );
-    const riskCount = historyItems.filter(
-      (item) => item.path === filePath || item.count >= 3,
-    ).length;
-    const contextCommits = (scopedSnapshot?.history?.commits ?? [])
-      .filter(
-        (commit) =>
-          historyScopePaths.length === 0 ||
-          commit.files.some((path) => historyScopePaths.includes(path)),
-      )
-      .slice(0, 40);
-    const contextPulls = (scopedSnapshot?.history?.pullRequests ?? [])
-      .filter(
-        (pull) =>
-          historyScopePaths.length === 0 ||
-          pull.files.some((path) => historyScopePaths.includes(path)),
-      )
-      .slice(0, 20);
-    const focusedCommits = contextCommits.filter((commit) =>
-      historyFocus === "fixes"
-        ? /fix|bug|patch/i.test(commit.message)
-        : historyFocus === "reverts"
-          ? /revert/i.test(commit.message)
-          : true,
-    );
-    const focusedItems =
-      historyFocus === "critical"
-        ? visibleItems.filter((item) => item.path === filePath || item.count >= 3)
-        : visibleItems;
-    const age = selectedLegacy?.date ? new Date(selectedLegacy.date).getFullYear() : "—";
-    const maxChangeCount = Math.max(1, ...historyItems.map((item) => item.count));
+    const fixSignals = areaCommits.filter((c) => /fix|bug|patch/i.test(c.message)).length;
+    const revertSignals = areaCommits.filter((c) => /revert/i.test(c.message)).length;
+
+    const legacy = evidence?.legacyVersions ?? [];
+    const selectedLegacy = legacy.find((version) => version.sha === legacySha) ?? legacy[0];
+    const content = selectedLegacy?.content ?? evidence?.content ?? "";
+    const lineCount = content ? content.split("\n").length : 0;
+    const selectedStat = filePath ? stats.get(filePath) : undefined;
+    const originYear = (
+      legacy.length ? legacy[legacy.length - 1]!.date : (selectedStat?.firstAt ?? "")
+    ).slice(0, 4);
     const openPath = repositorySnapshot?.repository?.html_url
       ? `${repositorySnapshot.repository.html_url}/blob/${selectedLegacy?.sha ?? repositorySnapshot.repository.default_branch ?? "main"}/${filePath}`
       : undefined;
+    const fileCommits = filePath
+      ? areaCommits.filter((c) => c.files.includes(filePath)).slice(0, 8)
+      : [];
 
     return (
-      <div className="space-y-5 pb-8">
-        <section className="overflow-hidden rounded-2xl border border-border bg-[linear-gradient(135deg,#151b29_0%,#10141d_60%,#191329_100%)] shadow-xl shadow-black/10">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 px-5 py-4 sm:px-6">
-            <div className="flex items-center gap-3">
-              <div className="grid size-10 place-items-center rounded-xl border border-primary/30 bg-primary/15 text-primary">
-                <Archive className="size-5" />
-              </div>
-              <div>
-                <div className="text-[10px] font-mono tracking-normal text-primary/80">
-                  History
-                </div>
-                <h3 className="mt-1 text-lg font-semibold tracking-tight">Legacy Code Vault</h3>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center justify-end gap-2 text-[11px] text-muted-foreground">
-              <Clock3 className="size-3.5" /> Real GitHub history · read-only
-              <div className="flex rounded-lg border border-white/10 p-0.5">
-                {(
-                  [
-                    ["xray", "Developer X-Ray"],
-                    ["ceo", "CEO Command"],
-                  ] as const
-                ).map(([value, label]) => (
-                  <button
-                    key={value}
-                    onClick={() => setHistoryMode(value)}
-                    className={cn(
-                      "rounded-md px-2 py-1 text-[10px] transition",
-                      historyMode === value
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 divide-x divide-y divide-white/10 sm:grid-cols-4 sm:divide-y-0">
-            <button
-              onClick={() => setHistoryFocus("commits")}
-              className={cn(
-                "w-full p-5 text-left transition hover:bg-white/5",
-                historyFocus === "commits" && "bg-primary/10",
-              )}
-            >
-              <div className="text-[10px] tracking-normal text-muted-foreground">
-                Changes here
-              </div>
-              <div className="mt-2 text-2xl font-semibold">{contextCommits.length}</div>
-              <div className="mt-1 text-[11px] text-muted-foreground">matching commits</div>
-            </button>
-            <button
-              onClick={() => {
-                setHistoryFocus("critical");
-                setHistoryFilter("critical");
-              }}
-              className={cn(
-                "w-full p-5 text-left transition hover:bg-white/5",
-                historyFocus === "critical" && "bg-primary/10",
-              )}
-            >
-              <div className="text-[10px] tracking-normal text-muted-foreground">
-                Critical scope
-              </div>
-              <div className="mt-2 flex items-center gap-2 text-2xl font-semibold text-rose-300">
-                <ShieldAlert className="size-5" />
-                {riskCount}
-              </div>
-              <div className="mt-1 text-[11px] text-muted-foreground">high-change modules</div>
-            </button>
-            <button
-              onClick={() => setHistoryFocus("fixes")}
-              className={cn(
-                "w-full p-5 text-left transition hover:bg-white/5",
-                historyFocus === "fixes" && "bg-primary/10",
-              )}
-            >
-              <div className="text-[10px] tracking-normal text-muted-foreground">
-                Fix signals
-              </div>
-              <div className="mt-2 text-2xl font-semibold text-amber-200">{fixes.length}</div>
-              <div className="mt-1 text-[11px] text-muted-foreground">fix-like commits</div>
-            </button>
-            <button
-              onClick={() => setHistoryFocus("reverts")}
-              className={cn(
-                "w-full p-5 text-left transition hover:bg-white/5",
-                historyFocus === "reverts" && "bg-primary/10",
-              )}
-            >
-              <div className="text-[10px] tracking-normal text-muted-foreground">
-                Revert signals
-              </div>
-              <div className="mt-2 text-2xl font-semibold text-violet-200">{reverts.length}</div>
-              <div className="mt-1 text-[11px] text-muted-foreground">detected in messages</div>
-            </button>
-          </div>
-        </section>
+      <div className="space-y-5 pb-6">
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          <strong className="text-foreground">{rows.length}</strong> of {historyScopePaths.length || "—"} files in
+          this {historyScopeLabel} have recorded history · {areaCommits.length} commits · {fixSignals} fix signals ·{" "}
+          {revertSignals} reverts — all from GitHub history for this exact area.
+        </p>
 
-        {historyMode === "xray" ? (
-          <section className="grid gap-2 rounded-2xl border border-border bg-surface p-3 sm:grid-cols-2 xl:grid-cols-5">
-            {[
-              [
-                "Live source & truth pins",
-                selectedLegacy?.content
-                  ? `${selectedLegacy.content.split("\n").length} lines · ${selectedLegacy.sha?.slice(0, 8)}`
-                  : "No archived source loaded",
-              ],
-              [
-                "Inputs / outputs",
-                `${evidence?.imports.length ?? 0} imports · ${evidence?.dependents.length ?? 0} direct callers`,
-              ],
-              [
-                "Downstream blast radius",
-                `${evidence?.coChange.length ?? 0} co-change signals · ${riskCount} high-change modules`,
-              ],
-              [
-                "Traps & quirks",
-                `${evidence?.blindSpots.length ?? 0} parser blind spots · no invented runtime claims`,
-              ],
-              [
-                "Safe change recipe",
-                repositorySnapshot
-                  ? "Compare history, imports, and snapshots before editing"
-                  : "Map a repository for verified evidence",
-              ],
-            ].map(([title, value]) => (
-              <div key={title} className="rounded-xl border border-border/70 bg-background/45 p-3">
-                <div className="text-[9px] font-mono tracking-normal text-primary">
-                  {title}
-                </div>
-                <div className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
-                  {value}
-                </div>
-              </div>
-            ))}
-          </section>
-        ) : (
-          <section className="rounded-2xl border border-border bg-surface p-4">
-            <div className="mb-3">
-              <h3 className="text-sm font-semibold">Change concentration in this {historyScopeLabel}</h3>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Observed commit counts per path in the captured GitHub history.
-              </p>
-            </div>
-            <div className="space-y-2">
-              {focusedItems.slice(0, 12).map((item) => {
-                const share = Math.round((item.count / maxChangeCount) * 100);
+        <section>
+          <p className="text-[11px] font-mono font-semibold text-primary">FILES WITH HISTORY — MOST-CHANGED FIRST</p>
+          {rows.length ? (
+            <div className="mt-2 divide-y divide-border/60">
+              {rows.slice(0, 30).map((row) => {
+                const critical = row.fixes + row.reverts >= 2 || row.changes >= 5;
+                const selected = row.path === filePath;
                 return (
                   <button
-                    key={`bottleneck-${item.path}`}
+                    key={row.path}
+                    type="button"
                     onClick={() => {
-                      setHistoryMode("xray");
-                      if (item.path !== filePath) setSelectedPath(item.path);
+                      if (row.path !== filePath) setSelectedPath(row.path);
+                      setLegacySha(null);
                     }}
-                    className="group grid w-full gap-2 rounded-xl border border-border/70 p-3 text-left transition hover:border-primary/60 sm:grid-cols-[minmax(150px,1fr)_minmax(120px,1fr)_auto_auto] sm:items-center"
+                    className={cn(
+                      "block w-full py-2.5 text-left first:pt-0 last:pb-0",
+                      selected ? "text-primary" : "hover:text-primary",
+                    )}
                   >
-                    <span className="min-w-0 truncate font-mono text-[11px] text-foreground">
-                      {item.path}
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-background">
-                        <span
-                          className="block h-full rounded-full bg-primary transition-all group-hover:bg-primary-glow"
-                          style={{ width: `${share}%` }}
-                        />
-                      </span>
-                      <span className="text-[10px] text-muted-foreground">
-                        {item.count} observed change{item.count === 1 ? "" : "s"}
-                      </span>
-                    </span>
-                    <span className="rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-[10px] text-amber-200">
-                      {item.count >= 3 ? "Coupled state" : "Observed"}
-                    </span>
-                    <span className="text-[10px] text-primary">Open Code X-Ray →</span>
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="break-all font-mono text-xs font-medium">{row.path}</span>
+                      {critical && <span className="shrink-0 text-[10px] font-medium text-rose-400">high change</span>}
+                      {row.path === filePath && (
+                        <span className="shrink-0 text-[10px] text-muted-foreground">selected</span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 line-clamp-1 text-[11px] leading-relaxed text-muted-foreground">
+                      {row.lastMessage}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {row.changes} change{row.changes === 1 ? "" : "s"} · origin {row.firstAt ? row.firstAt.slice(0, 4) : "—"} ·
+                      last {row.lastAt ? row.lastAt.slice(0, 10) : "—"}
+                      {row.fixes > 0 ? ` · ${row.fixes} fix` : ""}
+                      {row.reverts > 0 ? ` · ${row.reverts} revert` : ""}
+                    </p>
                   </button>
                 );
               })}
-              {!focusedItems.length &&
-                unavailable("No bottleneck evidence is available for this graph area.")}
             </div>
-          </section>
-        )}
-
-        <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface/70 p-3 sm:flex-row sm:items-center">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              value={historySearch}
-              onChange={(event) => setHistorySearch(event.target.value)}
-              placeholder="Search module name, stack, or warning"
-              className="h-10 w-full rounded-lg border border-border bg-background/70 pl-9 pr-3 text-xs outline-none transition focus:border-primary/60"
-            />
-          </div>
-          <div className="flex gap-2 overflow-x-auto">
-            {(
-              [
-                ["all", "All history"],
-                ["critical", "High change"],
-                ["archive", "Snapshots"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                onClick={() => setHistoryFilter(value)}
-                className={cn(
-                  "whitespace-nowrap rounded-lg border px-3 py-2 text-[11px] transition",
-                  historyFilter === value
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <span className="hidden whitespace-nowrap text-[11px] text-muted-foreground lg:block">
-            {visibleItems.length} modules
-          </span>
-        </section>
-
-        <section className="space-y-3 rounded-2xl border border-border bg-surface p-4 sm:p-5">
-          <div>
-            <h3 className="text-sm font-semibold">What changed in this {historyScopeLabel}</h3>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Only commits and pull requests touching this graph area are shown.
+          ) : (
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              No stored commit history touches this area yet. The selected file below still loads its
+              real legacy snapshots live from GitHub when available.
             </p>
-          </div>
-          {focusedCommits.length
-            ? focusedCommits.slice(0, 12).map((commit) => (
-                <a
-                  key={commit.sha}
-                  href={commit.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block rounded-lg border border-border/70 p-3 text-xs hover:border-primary"
-                >
-                  <span className="font-mono text-primary">
-                    {commit.sha.slice(0, 7)} · {commit.date.slice(0, 10)}
-                  </span>
-                  <span className="mt-1 block">{commit.message}</span>
-                  <span className="mt-1 block text-[10px] text-muted-foreground">
-                    {commit.author} ·{" "}
-                    {commit.files
-                      .filter((path) => historyScopePaths.includes(path))
-                      .slice(0, 4)
-                      .join(", ") || "selected area"}
-                  </span>
-                </a>
-              ))
-            : unavailable(
-                historyFocus === "fixes"
-                  ? "No fix-like commits were found for this graph area."
-                  : historyFocus === "reverts"
-                    ? "No revert commits were found for this graph area."
-                    : "No matching commits were found for this graph area.",
-              )}
-          {contextPulls.length > 0 && (
-            <div className="border-t border-border pt-3">
-              <p className="mb-2 text-[10px] tracking-normal text-muted-foreground">
-                Related pull requests
-              </p>
-              {contextPulls.slice(0, 8).map((pull) => (
-                <a
-                  key={pull.number}
-                  href={pull.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block py-1 text-xs hover:text-primary"
-                >
-                  #{pull.number} · {pull.title}{" "}
-                  <span className="text-muted-foreground">· {pull.state}</span>
-                </a>
-              ))}
-            </div>
+          )}
+          {rows.length > 30 && (
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              …and {rows.length - 30} more files with history.
+            </p>
           )}
         </section>
 
-        <div className="grid gap-4 xl:grid-cols-[minmax(300px,0.82fr)_minmax(0,1.45fr)]">
-          <section className="space-y-3">
-            <div className="flex items-center justify-between px-1">
-              <div>
-                <h3 className="text-sm font-semibold">Vaulted modules</h3>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  Select a module to inspect its historical context.
-                </p>
-              </div>
-              <span className="rounded-full border border-border px-2 py-1 text-[10px] text-muted-foreground">
-                {visibleItems.length}
-              </span>
-            </div>
-            {visibleItems.map((item, index) => (
-              <button
-                key={`${item.path}-${index}`}
-                onClick={() => {
-                  if (item.path !== filePath) setSelectedPath(item.path);
-                  setLegacySha(null);
-                }}
-                className={cn(
-                  "group w-full rounded-xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5",
-                  item.path === filePath
-                    ? "border-primary/60 bg-primary/10"
-                    : "border-border bg-surface",
-                )}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="truncate font-mono text-xs font-semibold text-foreground">
-                      {item.path}
-                    </div>
-                    <div className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
-                      {item.message}
-                    </div>
-                  </div>
-                  <span
-                    className={cn(
-                      "shrink-0 rounded-md border px-2 py-1 text-[10px]",
-                      item.count >= 3
-                        ? "border-rose-400/30 bg-rose-400/10 text-rose-200"
-                        : "border-violet-400/30 bg-violet-400/10 text-violet-200",
-                    )}
-                  >
-                    {item.count >= 3 ? "Critical" : "Archived"}
-                  </span>
-                </div>
-                <div className="mt-4 flex items-center justify-between border-t border-border/70 pt-3 text-[10px] text-muted-foreground">
-                  <span>{item.label}</span>
-                  <span>
-                    {item.count} evidence point{item.count === 1 ? "" : "s"}{" "}
-                    <ExternalLink className="ml-1 inline size-3 transition group-hover:translate-x-0.5" />
-                  </span>
-                </div>
-              </button>
-            ))}
-            {!visibleItems.length &&
-              unavailable(
-                evidence
-                  ? "No modules match this filter."
-                  : "Map a repository or select a file node to populate the evidence vault.",
-              )}
-          </section>
-
-          <section className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+        {filePath && (
+          <section className="border-t border-border pt-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-md border border-rose-400/30 bg-rose-400/10 px-2 py-1 text-[10px] font-medium text-rose-200">
-                    {riskCount ? "HIGH CHANGE" : "ARCHIVED"}
-                  </span>
-                  <span className="text-[10px] tracking-normal text-muted-foreground">
-                    selected evidence
-                  </span>
-                </div>
-                <h3 className="mt-3 break-words font-mono text-sm font-semibold">
-                  {filePath || "No file selected"}
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                  {selectedLegacy?.message ||
-                    "Historical source and commit context will appear here when GitHub evidence is available."}
+                <p className="text-[11px] font-mono font-semibold text-primary">SELECTED FILE — LEGACY SNAPSHOT</p>
+                <p className="mt-1 break-all font-mono text-sm font-medium">{filePath}</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {selectedLegacy?.message || "Historical context from the retrieved source and its commits."}
+                </p>
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  Origin <strong className="text-foreground">{originYear || "—"}</strong> · snapshots{" "}
+                  <strong className="text-foreground">{legacy.length || selectedStat?.changes || 0}</strong> · lines{" "}
+                  <strong className="text-foreground">{lineCount || "—"}</strong>
+                  {selectedStat ? ` · ${selectedStat.changes} recorded change(s) in stored history` : ""}
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex shrink-0 gap-2">
                 {openPath && (
                   <a
                     href={openPath}
@@ -1080,9 +803,9 @@ export function NodeInspector({
                     <ExternalLink className="size-4" />
                   </a>
                 )}
-                {selectedLegacy?.content && (
+                {content && (
                   <button
-                    onClick={() => navigator.clipboard?.writeText(selectedLegacy.content)}
+                    onClick={() => navigator.clipboard?.writeText(content)}
                     className="rounded-lg border border-border p-2 text-muted-foreground transition hover:border-primary hover:text-primary"
                     title="Copy code"
                   >
@@ -1091,80 +814,91 @@ export function NodeInspector({
                 )}
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-3 border-b border-border py-4 text-xs">
-              <div>
-                <div className="text-[10px] tracking-normal text-muted-foreground">
-                  Origin
-                </div>
-                <strong className="mt-1 block">{age}</strong>
-              </div>
-              <div>
-                <div className="text-[10px] tracking-normal text-muted-foreground">
-                  Snapshots
-                </div>
-                <strong className="mt-1 block">{legacy.length}</strong>
-              </div>
-              <div>
-                <div className="text-[10px] tracking-normal text-muted-foreground">
-                  Lines
-                </div>
-                <strong className="mt-1 block">
-                  {selectedLegacy?.content
-                    ? selectedLegacy.content.split("\n").length.toLocaleString()
-                    : "—"}
-                </strong>
-              </div>
-            </div>
-            <div className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
-              <div className="flex items-center gap-2 text-xs font-semibold text-amber-100">
-                <ShieldAlert className="size-4" /> Legacy context &amp; quirks
-              </div>
-              <p className="mt-2 text-[11px] leading-relaxed text-amber-100/70">
-                This explanation is grounded in the retrieved source and commit message. Compare
-                imports, branching, side effects, and co-change evidence before editing. Runtime
-                behavior is not asserted without logs or traces.
-              </p>
-            </div>
-            <div className="mt-4">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-[10px] font-mono tracking-normal text-muted-foreground">
-                  Read-only archive snapshot
-                </span>
-                <span className="text-[10px] text-muted-foreground">
-                  {selectedLegacy?.sha?.slice(0, 8) || "no sha"}
-                </span>
-              </div>
-              <pre className="max-h-[31rem] overflow-auto rounded-xl border border-border bg-[#0b0f17] p-4 text-[11px] leading-relaxed text-slate-300 shadow-inner">
-                {selectedLegacy?.content ||
-                  evidence?.content ||
-                  "Historical content unavailable. Select a GitHub-backed file to load the archive."}
+
+            {loadingEvidence ? (
+              <p className="mt-3 text-xs text-muted-foreground">Loading legacy snapshots from GitHub…</p>
+            ) : content ? (
+              <pre className="bg-surface-2 mt-3 max-h-80 overflow-auto rounded-xl p-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
+                {content.split("\n").slice(0, 80).join("\n")}
+                {lineCount > 80 ? `\n… (+${lineCount - 80} more lines)` : ""}
               </pre>
-            </div>
+            ) : (
+              <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+                No snapshot content was returned for this file. Its recorded commits below are still
+                shown when stored history exists.
+              </p>
+            )}
+
             {legacy.length > 0 && (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {legacy.map((version) => (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {legacy.slice(0, 8).map((version) => (
                   <button
                     key={version.sha}
+                    type="button"
                     onClick={() => setLegacySha(version.sha)}
                     className={cn(
-                      "rounded-lg border px-3 py-2 text-left text-[10px] transition",
+                      "rounded-lg border px-2.5 py-1.5 text-left font-mono text-[10px]",
                       selectedLegacy?.sha === version.sha
                         ? "border-primary bg-primary/15 text-primary"
                         : "border-border text-muted-foreground hover:border-primary/50",
                     )}
+                    title={version.message}
                   >
-                    <span className="block font-mono">{version.sha.slice(0, 8)}</span>
-                    <span>
-                      {version.date
-                        ? new Date(version.date).toLocaleDateString()
-                        : "date unavailable"}
-                    </span>
+                    {version.sha.slice(0, 8)} · {version.date ? version.date.slice(0, 10) : "—"}
                   </button>
                 ))}
               </div>
             )}
+
+            {fileCommits.length > 0 && (
+              <div className="mt-4">
+                <p className="text-[11px] font-mono font-semibold text-primary">RECORDED COMMITS TOUCHING THIS FILE</p>
+                <div className="mt-2 space-y-1.5">
+                  {fileCommits.map((commit) => {
+                    const body = (
+                      <>
+                        <span className="font-mono text-[11px] text-primary">
+                          {commit.sha.slice(0, 7)} · {commit.date ? commit.date.slice(0, 10) : "—"}
+                        </span>{" "}
+                        <span className="text-xs">{commit.message}</span>
+                        {commit.author ? (
+                          <span className="text-[11px] text-muted-foreground"> · {commit.author}</span>
+                        ) : null}
+                      </>
+                    );
+                    return (
+                      <p key={commit.sha} className="text-xs leading-relaxed">
+                        {commit.url ? (
+                          <a href={commit.url} target="_blank" rel="noreferrer" className="hover:text-primary">
+                            {body}
+                          </a>
+                        ) : (
+                          body
+                        )}
+                      </p>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {(evidence?.coChange?.length ?? 0) > 0 && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                Changed together with:{" "}
+                {evidence!.coChange.slice(0, 5).map((c) => `${c.path} ×${c.count}`).join(" · ")}
+              </p>
+            )}
+            {(evidence?.blindSpots?.length ?? 0) > 0 && (
+              <p className="mt-2 text-xs leading-relaxed text-amber-400">
+                Parser blind spots for this file: {evidence!.blindSpots.slice(0, 3).join(" · ")}
+              </p>
+            )}
+            <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+              Grounded in the retrieved source and commit messages above. Runtime behavior is not
+              asserted without logs or traces.
+            </p>
           </section>
-        </div>
+        )}
       </div>
     );
   };
