@@ -158,6 +158,11 @@ import { Route as ApiTeamWorkspacesWorkspaceIdSnapshotRouteImport } from './rout
 import { Route as ApiTeamWorkspacesWorkspaceIdUploadRouteImport } from './routes/api.team.workspaces.$workspaceId.upload'
 import { Route as ApiTeamWorkspacesWorkspaceIdWebhookStatusRouteImport } from './routes/api.team.workspaces.$workspaceId.webhook-status'
 import { Route as ApiTeamsTeamIdMemoryConsequencesRouteImport } from './routes/api.teams.$teamId.memory.consequences'
+import { Route as ApiTeamsTeamIdPillarsArchitectureRouteImport } from './routes/api.teams.$teamId.pillars.architecture'
+import { Route as ApiTeamsTeamIdPillarsCodeAnalysisRouteImport } from './routes/api.teams.$teamId.pillars.code-analysis'
+import { Route as ApiTeamsTeamIdPillarsHistoryRouteImport } from './routes/api.teams.$teamId.pillars.history'
+import { Route as ApiTeamsTeamIdPillarsImpactRouteImport } from './routes/api.teams.$teamId.pillars.impact'
+import { Route as ApiTeamsTeamIdPillarsMemoryRouteImport } from './routes/api.teams.$teamId.pillars.memory'
 import { Route as ApiTeamWorkspacesWorkspaceIdDecisionsExportRouteImport } from './routes/api.team.workspaces.$workspaceId.decisions.export'
 import { Route as ApiTeamWorkspacesWorkspaceIdDecisionsSettingsRouteImport } from './routes/api.team.workspaces.$workspaceId.decisions.settings'
 import { Route as ApiTeamWorkspacesWorkspaceIdDraftsActRouteImport } from './routes/api.team.workspaces.$workspaceId.drafts.act'
@@ -970,6 +975,36 @@ const ApiTeamsTeamIdMemoryConsequencesRoute =
     path: '/api/teams/$teamId/memory/consequences',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiTeamsTeamIdPillarsArchitectureRoute =
+  ApiTeamsTeamIdPillarsArchitectureRouteImport.update({
+    id: '/api/teams/$teamId/pillars/architecture',
+    path: '/api/teams/$teamId/pillars/architecture',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiTeamsTeamIdPillarsCodeAnalysisRoute =
+  ApiTeamsTeamIdPillarsCodeAnalysisRouteImport.update({
+    id: '/api/teams/$teamId/pillars/code-analysis',
+    path: '/api/teams/$teamId/pillars/code-analysis',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiTeamsTeamIdPillarsHistoryRoute =
+  ApiTeamsTeamIdPillarsHistoryRouteImport.update({
+    id: '/api/teams/$teamId/pillars/history',
+    path: '/api/teams/$teamId/pillars/history',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiTeamsTeamIdPillarsImpactRoute =
+  ApiTeamsTeamIdPillarsImpactRouteImport.update({
+    id: '/api/teams/$teamId/pillars/impact',
+    path: '/api/teams/$teamId/pillars/impact',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiTeamsTeamIdPillarsMemoryRoute =
+  ApiTeamsTeamIdPillarsMemoryRouteImport.update({
+    id: '/api/teams/$teamId/pillars/memory',
+    path: '/api/teams/$teamId/pillars/memory',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiTeamWorkspacesWorkspaceIdDecisionsExportRoute =
   ApiTeamWorkspacesWorkspaceIdDecisionsExportRouteImport.update({
     id: '/export',
@@ -1157,6 +1192,11 @@ export interface FileRoutesByFullPath {
   '/api/team/workspaces/$workspaceId/upload': typeof ApiTeamWorkspacesWorkspaceIdUploadRoute
   '/api/team/workspaces/$workspaceId/webhook-status': typeof ApiTeamWorkspacesWorkspaceIdWebhookStatusRoute
   '/api/teams/$teamId/memory/consequences': typeof ApiTeamsTeamIdMemoryConsequencesRoute
+  '/api/teams/$teamId/pillars/architecture': typeof ApiTeamsTeamIdPillarsArchitectureRoute
+  '/api/teams/$teamId/pillars/code-analysis': typeof ApiTeamsTeamIdPillarsCodeAnalysisRoute
+  '/api/teams/$teamId/pillars/history': typeof ApiTeamsTeamIdPillarsHistoryRoute
+  '/api/teams/$teamId/pillars/impact': typeof ApiTeamsTeamIdPillarsImpactRoute
+  '/api/teams/$teamId/pillars/memory': typeof ApiTeamsTeamIdPillarsMemoryRoute
   '/api/team/workspaces/$workspaceId/decisions/export': typeof ApiTeamWorkspacesWorkspaceIdDecisionsExportRoute
   '/api/team/workspaces/$workspaceId/decisions/settings': typeof ApiTeamWorkspacesWorkspaceIdDecisionsSettingsRoute
   '/api/team/workspaces/$workspaceId/drafts/act': typeof ApiTeamWorkspacesWorkspaceIdDraftsActRoute
@@ -1313,6 +1353,11 @@ export interface FileRoutesByTo {
   '/api/team/workspaces/$workspaceId/upload': typeof ApiTeamWorkspacesWorkspaceIdUploadRoute
   '/api/team/workspaces/$workspaceId/webhook-status': typeof ApiTeamWorkspacesWorkspaceIdWebhookStatusRoute
   '/api/teams/$teamId/memory/consequences': typeof ApiTeamsTeamIdMemoryConsequencesRoute
+  '/api/teams/$teamId/pillars/architecture': typeof ApiTeamsTeamIdPillarsArchitectureRoute
+  '/api/teams/$teamId/pillars/code-analysis': typeof ApiTeamsTeamIdPillarsCodeAnalysisRoute
+  '/api/teams/$teamId/pillars/history': typeof ApiTeamsTeamIdPillarsHistoryRoute
+  '/api/teams/$teamId/pillars/impact': typeof ApiTeamsTeamIdPillarsImpactRoute
+  '/api/teams/$teamId/pillars/memory': typeof ApiTeamsTeamIdPillarsMemoryRoute
   '/api/team/workspaces/$workspaceId/decisions/export': typeof ApiTeamWorkspacesWorkspaceIdDecisionsExportRoute
   '/api/team/workspaces/$workspaceId/decisions/settings': typeof ApiTeamWorkspacesWorkspaceIdDecisionsSettingsRoute
   '/api/team/workspaces/$workspaceId/drafts/act': typeof ApiTeamWorkspacesWorkspaceIdDraftsActRoute
@@ -1471,6 +1516,11 @@ export interface FileRoutesById {
   '/api/team/workspaces/$workspaceId/upload': typeof ApiTeamWorkspacesWorkspaceIdUploadRoute
   '/api/team/workspaces/$workspaceId/webhook-status': typeof ApiTeamWorkspacesWorkspaceIdWebhookStatusRoute
   '/api/teams/$teamId/memory/consequences': typeof ApiTeamsTeamIdMemoryConsequencesRoute
+  '/api/teams/$teamId/pillars/architecture': typeof ApiTeamsTeamIdPillarsArchitectureRoute
+  '/api/teams/$teamId/pillars/code-analysis': typeof ApiTeamsTeamIdPillarsCodeAnalysisRoute
+  '/api/teams/$teamId/pillars/history': typeof ApiTeamsTeamIdPillarsHistoryRoute
+  '/api/teams/$teamId/pillars/impact': typeof ApiTeamsTeamIdPillarsImpactRoute
+  '/api/teams/$teamId/pillars/memory': typeof ApiTeamsTeamIdPillarsMemoryRoute
   '/api/team/workspaces/$workspaceId/decisions/export': typeof ApiTeamWorkspacesWorkspaceIdDecisionsExportRoute
   '/api/team/workspaces/$workspaceId/decisions/settings': typeof ApiTeamWorkspacesWorkspaceIdDecisionsSettingsRoute
   '/api/team/workspaces/$workspaceId/drafts/act': typeof ApiTeamWorkspacesWorkspaceIdDraftsActRoute
@@ -1630,6 +1680,11 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/upload'
     | '/api/team/workspaces/$workspaceId/webhook-status'
     | '/api/teams/$teamId/memory/consequences'
+    | '/api/teams/$teamId/pillars/architecture'
+    | '/api/teams/$teamId/pillars/code-analysis'
+    | '/api/teams/$teamId/pillars/history'
+    | '/api/teams/$teamId/pillars/impact'
+    | '/api/teams/$teamId/pillars/memory'
     | '/api/team/workspaces/$workspaceId/decisions/export'
     | '/api/team/workspaces/$workspaceId/decisions/settings'
     | '/api/team/workspaces/$workspaceId/drafts/act'
@@ -1786,6 +1841,11 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/upload'
     | '/api/team/workspaces/$workspaceId/webhook-status'
     | '/api/teams/$teamId/memory/consequences'
+    | '/api/teams/$teamId/pillars/architecture'
+    | '/api/teams/$teamId/pillars/code-analysis'
+    | '/api/teams/$teamId/pillars/history'
+    | '/api/teams/$teamId/pillars/impact'
+    | '/api/teams/$teamId/pillars/memory'
     | '/api/team/workspaces/$workspaceId/decisions/export'
     | '/api/team/workspaces/$workspaceId/decisions/settings'
     | '/api/team/workspaces/$workspaceId/drafts/act'
@@ -1943,6 +2003,11 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/upload'
     | '/api/team/workspaces/$workspaceId/webhook-status'
     | '/api/teams/$teamId/memory/consequences'
+    | '/api/teams/$teamId/pillars/architecture'
+    | '/api/teams/$teamId/pillars/code-analysis'
+    | '/api/teams/$teamId/pillars/history'
+    | '/api/teams/$teamId/pillars/impact'
+    | '/api/teams/$teamId/pillars/memory'
     | '/api/team/workspaces/$workspaceId/decisions/export'
     | '/api/team/workspaces/$workspaceId/decisions/settings'
     | '/api/team/workspaces/$workspaceId/drafts/act'
@@ -2068,6 +2133,11 @@ export interface RootRouteChildren {
   ApiTeamInvitesTokenRoute: typeof ApiTeamInvitesTokenRoute
   ApiReposRepoIdMemoryConsequencesRoute: typeof ApiReposRepoIdMemoryConsequencesRoute
   ApiTeamsTeamIdMemoryConsequencesRoute: typeof ApiTeamsTeamIdMemoryConsequencesRoute
+  ApiTeamsTeamIdPillarsArchitectureRoute: typeof ApiTeamsTeamIdPillarsArchitectureRoute
+  ApiTeamsTeamIdPillarsCodeAnalysisRoute: typeof ApiTeamsTeamIdPillarsCodeAnalysisRoute
+  ApiTeamsTeamIdPillarsHistoryRoute: typeof ApiTeamsTeamIdPillarsHistoryRoute
+  ApiTeamsTeamIdPillarsImpactRoute: typeof ApiTeamsTeamIdPillarsImpactRoute
+  ApiTeamsTeamIdPillarsMemoryRoute: typeof ApiTeamsTeamIdPillarsMemoryRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -3115,6 +3185,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTeamsTeamIdMemoryConsequencesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/teams/$teamId/pillars/architecture': {
+      id: '/api/teams/$teamId/pillars/architecture'
+      path: '/api/teams/$teamId/pillars/architecture'
+      fullPath: '/api/teams/$teamId/pillars/architecture'
+      preLoaderRoute: typeof ApiTeamsTeamIdPillarsArchitectureRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/teams/$teamId/pillars/code-analysis': {
+      id: '/api/teams/$teamId/pillars/code-analysis'
+      path: '/api/teams/$teamId/pillars/code-analysis'
+      fullPath: '/api/teams/$teamId/pillars/code-analysis'
+      preLoaderRoute: typeof ApiTeamsTeamIdPillarsCodeAnalysisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/teams/$teamId/pillars/history': {
+      id: '/api/teams/$teamId/pillars/history'
+      path: '/api/teams/$teamId/pillars/history'
+      fullPath: '/api/teams/$teamId/pillars/history'
+      preLoaderRoute: typeof ApiTeamsTeamIdPillarsHistoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/teams/$teamId/pillars/impact': {
+      id: '/api/teams/$teamId/pillars/impact'
+      path: '/api/teams/$teamId/pillars/impact'
+      fullPath: '/api/teams/$teamId/pillars/impact'
+      preLoaderRoute: typeof ApiTeamsTeamIdPillarsImpactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/teams/$teamId/pillars/memory': {
+      id: '/api/teams/$teamId/pillars/memory'
+      path: '/api/teams/$teamId/pillars/memory'
+      fullPath: '/api/teams/$teamId/pillars/memory'
+      preLoaderRoute: typeof ApiTeamsTeamIdPillarsMemoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/team/workspaces/$workspaceId/decisions/export': {
       id: '/api/team/workspaces/$workspaceId/decisions/export'
       path: '/export'
@@ -3477,6 +3582,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTeamInvitesTokenRoute: ApiTeamInvitesTokenRoute,
   ApiReposRepoIdMemoryConsequencesRoute: ApiReposRepoIdMemoryConsequencesRoute,
   ApiTeamsTeamIdMemoryConsequencesRoute: ApiTeamsTeamIdMemoryConsequencesRoute,
+  ApiTeamsTeamIdPillarsArchitectureRoute:
+    ApiTeamsTeamIdPillarsArchitectureRoute,
+  ApiTeamsTeamIdPillarsCodeAnalysisRoute:
+    ApiTeamsTeamIdPillarsCodeAnalysisRoute,
+  ApiTeamsTeamIdPillarsHistoryRoute: ApiTeamsTeamIdPillarsHistoryRoute,
+  ApiTeamsTeamIdPillarsImpactRoute: ApiTeamsTeamIdPillarsImpactRoute,
+  ApiTeamsTeamIdPillarsMemoryRoute: ApiTeamsTeamIdPillarsMemoryRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
