@@ -3,6 +3,10 @@ import { motion } from "motion/react";
 import { SPRING_TACTILE } from "@/lib/motion";
 import { fetchOrgCached } from "@/lib/org-cache";
 import { fetchConsequenceCached } from "@/lib/consequence-cache";
+import {
+  derivedStatusLabel,
+  type ConsequenceMemoryRecord,
+} from "@/lib/consequence-records";
 
 /**
  * The Company tab — the first thing a team sees when they open a workspace.
@@ -130,6 +134,89 @@ function humanRole(role: string | undefined | null): string {
   return role ? role.replace(/_/g, " ") : "";
 }
 
+function repoShort(fullName: string): string {
+  return fullName.split("/")[1] ?? fullName;
+}
+
+function relTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const ms = Date.now() - Date.parse(iso);
+  if (!Number.isFinite(ms)) return iso.slice(0, 10);
+  const mins = Math.max(0, Math.floor(ms / 60_000));
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  return iso.slice(0, 10);
+}
+
+function incidentTitle(record: ConsequenceMemoryRecord): string {
+  const pick = (s: string | null | undefined) =>
+    s ? s.split("\n")[0]!.trim().slice(0, 90) : "";
+  return (
+    pick(record.root_cause?.summary) ||
+    pick(record.previous_error?.summary) ||
+    pick(record.previous_error?.run_name) ||
+    record.error_signature.slice(0, 90)
+  );
+}
+
+function incidentStatus(record: ConsequenceMemoryRecord): { label: string; className: string } {
+  switch (record.resolution_status) {
+    case "solved":
+      return { label: "Resolved", className: "text-emerald-400" };
+    case "mitigated":
+      return { label: "Monitoring", className: "text-amber-400" };
+    case "regressed":
+      return { label: "Regressed", className: "text-rose-400" };
+    default:
+      return { label: "Investigating", className: "text-amber-400" };
+  }
+}
+
+/** Work already done, strictly from fields recorded from real webhook/commit evidence. */
+function incidentWorkDone(record: ConsequenceMemoryRecord): string[] {
+  const lines: string[] = [];
+  const solved = record.how_it_was_solved;
+  if (solved?.summary) lines.push(solved.summary);
+  const fixParts: string[] = [];
+  if (solved?.fix_commit_sha) fixParts.push(`commit ${solved.fix_commit_sha.slice(0, 7)}`);
+  else if (record.fix_commit_sha) fixParts.push(`commit ${record.fix_commit_sha.slice(0, 7)}`);
+  if (solved?.fix_pr_number ?? record.fix_pr_number)
+    fixParts.push(`PR #${solved?.fix_pr_number ?? record.fix_pr_number}`);
+  if ((solved?.changed_files?.length ?? 0) > 0)
+    fixParts.push(`${solved!.changed_files.length} changed file(s)`);
+  if (fixParts.length) lines.push(`Fix recorded: ${fixParts.join(" · ")}`);
+  if (record.logic_behind_fix && record.logic_behind_fix_status === "derived")
+    lines.push(record.logic_behind_fix.slice(0, 180));
+  if (record.resolved_at) lines.push(`Resolved ${relTime(record.resolved_at)}`);
+  return lines;
+}
+
+/** Work still to do, derived only from the record's own status fields. */
+function incidentWorkTodo(record: ConsequenceMemoryRecord): string[] {
+  const lines: string[] = [];
+  if (record.resolution_status === "regressed")
+    lines.push("Regressed after its earlier fix — needs a new fix");
+  if (!record.is_solved && record.resolution_status === "open") {
+    if (record.root_cause_status === "pending_analysis" || record.root_cause_status === "unavailable")
+      lines.push("Root cause not derived yet — pending analysis");
+    if (
+      record.how_it_was_solved_status === "pending_analysis" ||
+      record.how_it_was_solved_status === "unavailable" ||
+      record.how_it_was_solved_status === "unverified"
+    )
+      lines.push("Fix pending — awaiting a passing run on the same signature");
+  }
+  if (!record.is_solved && record.resolution_status === "mitigated")
+    lines.push("Mitigated, not fully solved — full fix still pending");
+  if (record.recurrence_count > 1)
+    lines.push(`Occurred ${record.recurrence_count} times — eliminate the pattern, not just this instance`);
+  return lines;
+}
+
 export function WorkspaceCompany({
   workspaceId,
   workspaceName,
@@ -154,6 +241,11 @@ export function WorkspaceCompany({
   const [org, setOrg] = useState<OrgDataView | null>(null);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [detail, setDetail] = useState<EvidenceDetail | null>(null);
+  const [companyTab, setCompanyTab] = useState<"overview" | "people" | "repos" | "incidents">(
+    "overview",
+  );
+  const [incidents, setIncidents] = useState<ConsequenceMemoryRecord[] | null>(null);
+  const [incidentsUnavailable, setIncidentsUnavailable] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -186,6 +278,35 @@ export function WorkspaceCompany({
       })
       .catch(() => {
         /* the org block simply does not render without it */
+      });
+    return () => {
+      active = false;
+    };
+  }, [workspaceId]);
+
+  // Real incidents from the consequence ledger (same typed-envelope endpoint
+  // the Memory pillar reads). Fail-soft to an honest unavailable state.
+  useEffect(() => {
+    let active = true;
+    setIncidents(null);
+    setIncidentsUnavailable(false);
+    fetch(`/api/teams/${encodeURIComponent(workspaceId)}/pillars/memory?limit=100&offset=0`, {
+      signal: AbortSignal.timeout(30_000),
+    })
+      .then(async (response) => {
+        const data = (await response.json().catch(() => null)) as {
+          status?: string;
+          data?: { records?: ConsequenceMemoryRecord[] };
+        } | null;
+        if (!response.ok || data?.status === "error" || !Array.isArray(data?.data?.records))
+          throw new Error("incident ledger unavailable");
+        return data.data.records;
+      })
+      .then((records) => {
+        if (active) setIncidents(records);
+      })
+      .catch(() => {
+        if (active) setIncidentsUnavailable(true);
       });
     return () => {
       active = false;
@@ -249,6 +370,50 @@ export function WorkspaceCompany({
   );
   const openThreads = (org?.threads ?? []).filter((t) => t.state === "open").length;
   const pendingBundles = org?.bundles.length ?? 0;
+
+  const openIncidents = useMemo(
+    () =>
+      (incidents ?? [])
+        .filter((r) => !r.is_solved)
+        .sort((a, b) => b.last_seen_at.localeCompare(a.last_seen_at)),
+    [incidents],
+  );
+  const sortedIncidents = useMemo(
+    () =>
+      [...(incidents ?? [])].sort((a, b) => {
+        const rank = (r: ConsequenceMemoryRecord) => (r.is_solved ? 1 : 0);
+        return rank(a) - rank(b) || b.last_seen_at.localeCompare(a.last_seen_at);
+      }),
+    [incidents],
+  );
+
+  const signalCountByActor = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const s of signals) if (s.actor) counts.set(s.actor, (counts.get(s.actor) ?? 0) + 1);
+    return counts;
+  }, [signals]);
+  const maxActorSignals = Math.max(1, ...signalCountByActor.values());
+  const maxRepoSignals = Math.max(1, ...signalCountByRepo.values());
+
+  const activityDays = useMemo(() => {
+    const days: Array<{ day: string; count: number }> = [];
+    const byDay = new Map<string, number>();
+    for (const s of signals) {
+      const day = (s.occurred_at ?? "").slice(0, 10);
+      if (day) byDay.set(day, (byDay.get(day) ?? 0) + 1);
+    }
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10);
+      days.push({ day: d, count: byDay.get(d) ?? 0 });
+    }
+    return days;
+  }, [signals]);
+  const activityTotal = activityDays.reduce((n, d) => n + d.count, 0);
+  const activityMax = Math.max(1, ...activityDays.map((d) => d.count));
+  const busiestDay = activityDays.reduce(
+    (best, d) => (d.count > best.count ? d : best),
+    activityDays[0] ?? { day: "", count: 0 },
+  );
 
   const signalLines = (rows: Signal[], cap = 8) =>
     rows.slice(0, cap).map((s) => ({
@@ -359,6 +524,31 @@ export function WorkspaceCompany({
         empty: "No proven lessons yet. The first verified outcomes create the first ones.",
       }),
     },
+    {
+      value: incidents === null ? "—" : openIncidents.length,
+      label: "Open incidents",
+      note:
+        incidents === null
+          ? incidentsUnavailable
+            ? "Incident ledger unavailable"
+            : "Loading incidents…"
+          : openIncidents.length
+            ? "Needs attention — work still to do below"
+            : "All clear right now",
+      open: (): EvidenceDetail => ({
+        scope: "stats",
+        title: "Open incidents",
+        lines: openIncidents.map((r) => ({
+          main: incidentTitle(r),
+          meta: incidentStatus(r).label,
+          wrap: true,
+        })),
+        empty:
+          incidents === null
+            ? "Incident ledger unavailable right now."
+            : "No open incidents. Everything recorded is resolved.",
+      }),
+    },
   ];
 
   return (
@@ -367,9 +557,45 @@ export function WorkspaceCompany({
         <div>
           <p className="text-muted-foreground font-mono text-[10px] tracking-[0.22em] uppercase">Company</p>
           <h2 className="mt-2 text-4xl font-semibold tracking-tight sm:text-5xl">{workspaceName}</h2>
+          <p className="text-muted-foreground mt-3 text-sm leading-relaxed">
+            {people.length} people, {repositories.length} repositories
+            {incidents !== null
+              ? ` · ${openIncidents.length} incident${openIncidents.length === 1 ? "" : "s"} open.`
+              : " · incidents loading…"}
+          </p>
         </div>
       )}
-      <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+
+      <nav aria-label="Company views" className="flex flex-wrap gap-x-6 gap-y-2">
+        {(
+          [
+            ["overview", "Overview"],
+            ["people", "People"],
+            ["repos", "Repos"],
+            ["incidents", incidents !== null ? `Incidents (${openIncidents.length} open)` : "Incidents"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={companyTab === id}
+            onClick={() => {
+              setCompanyTab(id);
+              setDetail(null);
+            }}
+            className={
+              companyTab === id
+                ? "text-foreground border-b-2 border-primary pb-1 text-sm font-medium transition-colors"
+                : "text-muted-foreground hover:text-foreground border-b-2 border-transparent pb-1 text-sm transition-colors"
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      {companyTab === "overview" && (<>
+      <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-5">
         {stats.map((stat) => {
           const active = detail?.scope === "stats" && detail.title === stat.label;
           return (
@@ -436,6 +662,68 @@ export function WorkspaceCompany({
           </p>
         );
       })()}
+
+      {activityTotal > 0 && (
+        <div>
+          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Activity · last 14 days
+          </p>
+          <svg
+            viewBox="0 0 100 32"
+            preserveAspectRatio="none"
+            className="mt-3 h-14 w-full"
+            role="img"
+            aria-label={`Recorded signals per day, last 14 days. Busiest ${busiestDay.day} with ${busiestDay.count}.`}
+          >
+            <polyline
+              fill="none"
+              stroke="var(--primary)"
+              strokeWidth="1.5"
+              points={activityDays
+                .map((d, i) => `${(i * (100 / 13)).toFixed(1)},${(30 - (d.count / activityMax) * 26).toFixed(1)}`)
+                .join(" ")}
+            />
+          </svg>
+          <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+            {activityTotal} signals recorded · busiest {busiestDay.day} ({busiestDay.count})
+          </p>
+        </div>
+      )}
+
+      {openIncidents.length > 0 && (
+        <div>
+          <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Recent incidents
+          </p>
+          <div className="mt-2">
+            {openIncidents.slice(0, 2).map((record) => {
+              const status = incidentStatus(record);
+              return (
+                <button
+                  key={record.id}
+                  type="button"
+                  onClick={() => setCompanyTab("incidents")}
+                  className="block w-full border-b border-border/40 py-3 text-left last:border-b-0"
+                >
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="text-sm font-medium">{incidentTitle(record)}</span>
+                    <span className={`shrink-0 text-[11px] font-medium ${status.className}`}>
+                      {status.label}
+                    </span>
+                  </span>
+                  <span className="text-muted-foreground mt-0.5 block text-[11px]">
+                    {record.is_solved && record.resolved_at
+                      ? `Resolved ${relTime(record.resolved_at)}`
+                      : `Started ${relTime(record.first_seen_at)}`}{" "}
+                    · {repoShort(record.repository)}
+                    {record.root_cause?.path ? ` · ${record.root_cause.path}` : ""}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {org && org.units.length > 1 && (
         <motion.section
@@ -541,127 +829,274 @@ export function WorkspaceCompany({
         </motion.section>
       )}
 
-      <section className="space-y-5 border-t border-border/60 pt-8">
-        <header>
-          <h2 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-            Team and repositories
-          </h2>
-        </header>
+      </>)}
 
-        {detail?.scope === "work" && (
-          <EvidencePanel detail={detail} onClose={() => setDetail(null)} />
-        )}
-
-        <div className="grid gap-10 lg:grid-cols-2">
-          <div className="py-1">
-            <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-              Team
+      {companyTab === "people" && (
+        <section className="space-y-3">
+          <div>
+            <h3 className="text-xl font-semibold tracking-tight">People</h3>
+            <p className="text-muted-foreground mt-1 text-sm">
+              Who is working on what, and how loaded they are.
             </p>
-            {people.length ? (
-              <ul className="mt-2 space-y-1.5">
-                {people.map((person) => {
-                  const personRepos = reposByMember.get(person.login) ?? [];
-                  const lastActive = lastActivityByActor.get(person.login);
-                  const meta = [
-                    humanRole(person.role),
-                    person.teamName,
-                    person.technicalLead ? "tech lead" : null,
-                    personRepos.length
-                      ? `${personRepos.length} repo${personRepos.length === 1 ? "" : "s"} contributed`
-                      : null,
-                    person.joinedAt ? `joined ${person.joinedAt.slice(0, 10)}` : null,
-                    lastActive ? `active ${lastActive.slice(0, 10)}` : "no recorded activity",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ");
-                  return (
-                    <li key={person.login}>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDetail({
-                            scope: "work",
-                            title: `@${person.login}`,
-                            lines: [
-                              ...personRepos.map((r) => ({
-                                main: r,
-                                meta: "contributed repository",
-                              })),
-                              ...signalLines(signals.filter((s) => s.actor === person.login)),
-                            ],
-                            empty: "No recorded activity for this person yet.",
-                          })
-                        }
-                        className="hover:text-foreground flex w-full items-baseline justify-between gap-3 py-0.5 text-left text-[11px] leading-relaxed transition-colors"
-                      >
-                        <span className="truncate font-mono">@{person.login}</span>
-                        <span className="text-muted-foreground shrink-0 text-[9px] tracking-normal">
-                          {meta}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
-                No members yet. Invite the team and this fills in.
-              </p>
-            )}
           </div>
-
-          <div className="py-1">
-            <p className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-              Repositories
-            </p>
-            {repositories.length ? (
-              <ul className="mt-2 space-y-1.5">
-                {repositories.map((repository) => (
-                  <li key={repository.repository_full_name}>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDetail({
-                          scope: "work",
-                          title: repository.repository_full_name,
-                          lines: signalLines(
-                            signals.filter(
-                              (s) => s.repository_full_name === repository.repository_full_name,
-                            ),
-                          ),
-                          empty: "No recorded activity in this repository yet.",
-                        })
-                      }
-                      className="hover:text-foreground flex w-full items-baseline justify-between gap-3 py-0.5 text-left text-[11px] leading-relaxed transition-colors"
-                    >
-                      <span className="truncate font-mono">{repository.repository_full_name}</span>
-                      <span className="text-muted-foreground shrink-0 text-[9px] tracking-normal">
-                        {[
-                          repository.ingestion_id ? "mapped" : "waiting to map",
-                          repository.contributor_github_login
-                            ? `@${repository.contributor_github_login}`
-                            : null,
-                          repository.added_at
-                            ? `added ${repository.added_at.slice(0, 10)}`
-                            : null,
-                          `${signalCountByRepo.get(repository.repository_full_name) ?? 0} signals`,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
+          {detail?.scope === "work" && (
+            <EvidencePanel detail={detail} onClose={() => setDetail(null)} />
+          )}
+          {people.length ? (
+            <div>
+              {people.map((person) => {
+                const personRepos = reposByMember.get(person.login) ?? [];
+                const lastActive = lastActivityByActor.get(person.login);
+                const actorSignals = signalCountByActor.get(person.login) ?? 0;
+                const loadPct = Math.round((actorSignals / maxActorSignals) * 100);
+                const daysSince = lastActive
+                  ? (Date.now() - Date.parse(lastActive)) / 86_400_000
+                  : Infinity;
+                const status =
+                  actorSignals > 0 && loadPct >= 70
+                    ? { label: "Heavy load", className: "text-amber-400" }
+                    : daysSince <= 7
+                      ? { label: "Active", className: "text-emerald-400" }
+                      : { label: "Quiet", className: "text-muted-foreground" };
+                const meta = [
+                  humanRole(person.role),
+                  person.teamName,
+                  personRepos.length
+                    ? `${personRepos.length} repo${personRepos.length === 1 ? "" : "s"} contributed`
+                    : null,
+                  lastActive ? `active ${lastActive.slice(0, 10)}` : "no recorded activity",
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <button
+                    key={person.login}
+                    type="button"
+                    onClick={() =>
+                      setDetail({
+                        scope: "work",
+                        title: `@${person.login}`,
+                        lines: [
+                          ...personRepos.map((r) => ({
+                            main: r,
+                            meta: "contributed repository",
+                          })),
+                          ...signalLines(signals.filter((s) => s.actor === person.login)),
+                        ],
+                        empty: "No recorded activity for this person yet.",
+                      })
+                    }
+                    className="flex w-full items-center gap-3 border-b border-border/40 py-3 text-left last:border-b-0"
+                  >
+                    <span className="bg-surface-2 text-muted-foreground grid size-9 shrink-0 place-items-center rounded-full font-mono text-[11px]">
+                      {person.login.slice(0, 2).toUpperCase()}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">@{person.login}</span>
+                      <span className="text-muted-foreground mt-0.5 block truncate text-[11px]">
+                        {meta}
                       </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
-                Add a repository and it becomes one node of the company system.
-              </p>
-            )}
-          </div>
-        </div>
+                    </span>
+                    <span className="flex shrink-0 flex-col items-end gap-1">
+                      <span className="bg-surface-2 block h-1 w-20 overflow-hidden rounded-full sm:w-28">
+                        <span
+                          className="bg-primary block h-full rounded-full"
+                          style={{ width: `${loadPct}%` }}
+                        />
+                      </span>
+                      <span className={`text-[11px] font-medium ${status.className}`}>
+                        {status.label}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-[11px] leading-relaxed">
+              No members yet. Invite the team and this fills in.
+            </p>
+          )}
+        </section>
+      )}
 
-      </section>
+      {companyTab === "repos" && (
+        <section className="space-y-3">
+          <div>
+            <h3 className="text-xl font-semibold tracking-tight">Repositories</h3>
+            <p className="text-muted-foreground mt-1 text-sm">
+              Select a repository to see what it connects to.
+            </p>
+          </div>
+          {detail?.scope === "work" && (
+            <EvidencePanel detail={detail} onClose={() => setDetail(null)} />
+          )}
+          {repositories.length ? (
+            <div>
+              {repositories.map((repository) => {
+                const repoSignals = signalCountByRepo.get(repository.repository_full_name) ?? 0;
+                const pct = Math.round((repoSignals / maxRepoSignals) * 100);
+                const contractCount = (org?.boundaryContracts ?? []).filter(
+                  (c) => c.owner === repository.repository_full_name,
+                ).length;
+                const meta = [
+                  repository.contributor_github_login
+                    ? `@${repository.contributor_github_login}`
+                    : null,
+                  repository.ingestion_id ? "mapped" : "waiting to map",
+                  contractCount > 0
+                    ? `${contractCount} contract${contractCount === 1 ? "" : "s"}`
+                    : null,
+                  repository.added_at ? `added ${repository.added_at.slice(0, 10)}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <button
+                    key={repository.repository_full_name}
+                    type="button"
+                    onClick={() =>
+                      setDetail({
+                        scope: "work",
+                        title: repository.repository_full_name,
+                        lines: signalLines(
+                          signals.filter(
+                            (s) => s.repository_full_name === repository.repository_full_name,
+                          ),
+                        ),
+                        empty: "No recorded activity in this repository yet.",
+                      })
+                    }
+                    className="flex w-full items-center gap-3 border-b border-border/40 py-3 text-left last:border-b-0"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">
+                        {repoShort(repository.repository_full_name)}
+                      </span>
+                      <span className="text-muted-foreground mt-0.5 block truncate text-[11px]">
+                        {meta}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 flex-col items-end gap-1">
+                      <span className="bg-surface-2 block h-1 w-20 overflow-hidden rounded-full sm:w-28">
+                        <span
+                          className="bg-primary block h-full rounded-full"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </span>
+                      <span className="text-muted-foreground text-[11px]">
+                        {repoSignals} signals
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-[11px] leading-relaxed">
+              Add a repository and it becomes one node of the company system.
+            </p>
+          )}
+        </section>
+      )}
+
+      {companyTab === "incidents" && (
+        <section className="space-y-3">
+          <div>
+            <h3 className="text-xl font-semibold tracking-tight">Incidents</h3>
+            <p className="text-muted-foreground mt-1 text-sm">
+              What broke, work done, and work still to do.
+            </p>
+          </div>
+          {detail?.scope === "work" && (
+            <EvidencePanel detail={detail} onClose={() => setDetail(null)} />
+          )}
+          {incidentsUnavailable ? (
+            <p className="text-muted-foreground text-[11px] leading-relaxed">
+              Incident ledger unavailable right now — incidents appear here once the consequence
+              ledger is recording for this workspace.
+            </p>
+          ) : incidents === null ? (
+            <p className="text-muted-foreground text-[11px] leading-relaxed">Loading incidents…</p>
+          ) : sortedIncidents.length ? (
+            <div>
+              {sortedIncidents.map((record) => {
+                const status = incidentStatus(record);
+                const done = incidentWorkDone(record);
+                const todo = incidentWorkTodo(record);
+                return (
+                  <button
+                    key={record.id}
+                    type="button"
+                    onClick={() =>
+                      setDetail({
+                        scope: "work",
+                        title: incidentTitle(record),
+                        lines: [
+                          ...done.map((main) => ({ main, meta: "done", wrap: true })),
+                          ...todo.map((main) => ({ main, meta: "to do", wrap: true })),
+                          {
+                            main: `${incidentStatus(record).label} · impact ${record.impact_breakdown.files} files · ${record.impact_breakdown.modules} modules · ${record.impact_breakdown.endpoints} endpoints · ${record.impact_breakdown.repos} repos · ${record.impact_breakdown.prs} PRs · ${record.impact_breakdown.ci_runs} CI runs`,
+                            wrap: true,
+                          },
+                          {
+                            main: `Root cause: ${derivedStatusLabel(record.root_cause_status)} · Fix record: ${derivedStatusLabel(record.how_it_was_solved_status)} · ${record.evidence_refs.length} evidence ref(s)`,
+                            wrap: true,
+                          },
+                        ],
+                        empty: "No recorded work on this incident yet.",
+                      })
+                    }
+                    className="block w-full border-b border-border/40 py-3 text-left last:border-b-0"
+                  >
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="text-sm font-medium">{incidentTitle(record)}</span>
+                      <span className={`shrink-0 text-[11px] font-medium ${status.className}`}>
+                        {status.label}
+                      </span>
+                    </span>
+                    <span className="text-muted-foreground mt-0.5 block text-[11px]">
+                      {record.is_solved && record.resolved_at
+                        ? `Resolved ${relTime(record.resolved_at)}`
+                        : `Started ${relTime(record.first_seen_at)}`}{" "}
+                      · {repoShort(record.repository)}
+                      {record.root_cause?.path ? ` · ${record.root_cause.path}` : ""}
+                      {record.recurrence_count > 1 ? ` · occurred ${record.recurrence_count}×` : ""}
+                    </span>
+                    {done.slice(0, 2).map((line) => (
+                      <span
+                        key={`done-${line}`}
+                        className="text-muted-foreground mt-1 block truncate text-[11px]"
+                      >
+                        <span className="text-emerald-400">Done:</span> {line}
+                      </span>
+                    ))}
+                    {todo.slice(0, 2).map((line) => (
+                      <span
+                        key={`todo-${line}`}
+                        className="text-muted-foreground mt-1 block truncate text-[11px]"
+                      >
+                        <span className="text-amber-400">To do:</span> {line}
+                      </span>
+                    ))}
+                    {!done.length && !todo.length && (
+                      <span className="text-muted-foreground mt-1 block text-[11px]">
+                        No recorded work yet — click for evidence.
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-[11px] leading-relaxed">
+              No incidents recorded yet. CI and deploy failures from connected repositories appear
+              here with the work done and work still to do.
+            </p>
+          )}
+        </section>
+      )}
+
     </section>
   );
 }
