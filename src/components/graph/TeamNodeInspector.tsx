@@ -79,6 +79,14 @@ type WorkspaceSignalLite = {
   summary: string;
   occurred_at: string;
 };
+type DecisionEntry = {
+  id: string;
+  event_type: string;
+  actor_github_login: string;
+  subject: string;
+  payload?: Record<string, unknown>;
+  created_at: string;
+};
 type ContextRow = {
   repository_full_name: string;
   contributor_github_login: string;
@@ -151,7 +159,7 @@ const TABS: Array<{ id: TabId; label: string; icon: typeof Code; question: strin
   { id: "code", label: "1. Code Analysis", icon: Code, question: "Which contracts actually link these repos?" },
   { id: "architecture", label: "2. Architecture", icon: Layers, question: "How do the analyzed repos connect, and who owns each link?" },
   { id: "impact", label: "3. Impact", icon: GitBranch, question: "Rust-engine blast radius across repos — before anything merges." },
-  { id: "history", label: "4. History", icon: History, question: "Legacy history — oldest code files, their snapshots, fixes and reverts across repos." },
+  { id: "history", label: "4. History", icon: History, question: "Legacy vault + one combined timeline — repos that change or break together." },
   { id: "memory", label: "5. Memory", icon: Brain, question: "What has actually been done in this repo/domain/module — real events, where and which." },
 ];
 
@@ -184,6 +192,7 @@ export function TeamNodeInspector({
 }) {
   const [tab, setTab] = useState<TabId>("code");
   const [lessons, setLessons] = useState<ConsequenceLesson[]>([]);
+  const [decisions, setDecisions] = useState<DecisionEntry[]>([]);
   const [rustImpact, setRustImpact] = useState<RustImpact>(null);
   const [rustLoading, setRustLoading] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -221,6 +230,24 @@ export function TeamNodeInspector({
       })
       .then((rows) => active && setLessons(rows))
       .catch(() => active && setLessons([]));
+    return () => {
+      active = false;
+    };
+  }, [open, workspaceId]);
+
+  /* Shared team decisions ledger — fail-soft, renders only when present. */
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/decisions`, {
+      signal: AbortSignal.timeout(30_000),
+    })
+      .then(async (response) => {
+        const data = (await readJsonSafe(response)) as { entries?: DecisionEntry[] } | null;
+        return Array.isArray(data?.entries) ? data.entries : [];
+      })
+      .then((rows) => active && setDecisions(rows))
+      .catch(() => active && setDecisions([]));
     return () => {
       active = false;
     };
@@ -983,6 +1010,90 @@ export function TeamNodeInspector({
     };
   }, [areaEvents]);
 
+  /* Broken-before / mismatch evidence derived locally (no /org):
+     lessons that broke on a public contract path, and the same resource
+     id carrying different kinds in different repos. */
+  const brokenContractEvidence = useMemo(() => {
+    const brokenLessons = allLessons.filter(
+      (lesson) =>
+        lesson.breaks > 0 &&
+        lesson.path &&
+        relevantContracts.some(
+          (c) => c.path && (pathInScope(lesson.path!, [c.path]) || pathInScope(c.path, [lesson.path!])),
+        ),
+    );
+    const kindsByResource = new Map<string, { kinds: Set<string>; repos: Set<string> }>();
+    for (const fact of repoFacts) {
+      if (!fact.hasAnalysis) continue;
+      for (const resource of fact.resources) {
+        const entry = kindsByResource.get(resource.id) ?? { kinds: new Set<string>(), repos: new Set<string>() };
+        entry.kinds.add(resource.kind || "resource");
+        entry.repos.add(fact.fullName);
+        kindsByResource.set(resource.id, entry);
+      }
+    }
+    const kindMismatches = [...kindsByResource.entries()]
+      .filter(([, v]) => v.kinds.size > 1 && v.repos.size > 1)
+      .map(([id, v]) => ({ id, kinds: [...v.kinds], repos: [...v.repos] }));
+    return { brokenLessons, kindMismatches };
+  }, [allLessons, relevantContracts, repoFacts]);
+
+  /* Same internal module path present in multiple repos — derived
+     coupling worth verifying (vendored copy vs intentional sharing). */
+  const duplicatedInternalPaths = useMemo(() => {
+    const byPath = new Map<string, Set<string>>();
+    for (const snapshot of snapshots) {
+      const repo = snapshot.repository?.full_name ?? "";
+      if (!repo || !scope.repos.has(repo)) continue;
+      for (const file of snapshot.analysis?.files ?? []) {
+        const repos = byPath.get(file.path) ?? new Set<string>();
+        repos.add(repo);
+        byPath.set(file.path, repos);
+      }
+    }
+    return [...byPath.entries()]
+      .filter(([, repos]) => repos.size >= 2)
+      .map(([path, repos]) => ({ path, repos: [...repos].sort() }))
+      .sort((a, b) => b.repos.length - a.repos.length || a.path.localeCompare(b.path))
+      .slice(0, 20);
+  }, [snapshots, scope.repos]);
+
+  /* Days where warning/error telemetry fired in >=2 repos at once. */
+  const breakTogetherDays = useMemo(() => {
+    const byDay = new Map<string, { repos: Set<string>; count: number }>();
+    for (const signal of signals) {
+      if (signal.severity !== "warning" && signal.severity !== "error" && signal.severity !== "critical") continue;
+      if (!signal.repository_full_name) continue;
+      const day = (signal.occurred_at ?? "").slice(0, 10);
+      if (!day) continue;
+      const entry = byDay.get(day) ?? { repos: new Set<string>(), count: 0 };
+      entry.repos.add(signal.repository_full_name);
+      entry.count += 1;
+      byDay.set(day, entry);
+    }
+    return [...byDay.entries()]
+      .filter(([, v]) => v.repos.size >= 2)
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .slice(0, 4)
+      .map(([day, v]) => ({ day, repos: [...v.repos].sort(), count: v.count }));
+  }, [signals]);
+
+  /* Shared decisions relevant to this scope (payload repo/path when the
+     ledger recorded them; workspace decisions always apply). */
+  const relevantDecisions = useMemo(() => {
+    return decisions
+      .filter((d) => {
+        const payload = record(d.payload);
+        const repo = text(payload["repository"]) || text(payload["repositoryFullName"]);
+        const path = text(payload["path"]);
+        if (repo && !scope.repos.has(repo)) return false;
+        if (path && nodePathsList.length > 0 && !pathInScope(path, nodePathsList)) return false;
+        return true;
+      })
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, 8);
+  }, [decisions, scope.repos, nodePathsList]);
+
   const agentBrief = useMemo(() => {
     if (!node) return "";
     const lines = [
@@ -1111,6 +1222,34 @@ export function TeamNodeInspector({
         )}
       </section>
 
+      <section>
+        <p className="text-[11px] font-mono font-semibold text-primary">MISMATCH / BROKEN-BEFORE EVIDENCE</p>
+        {brokenContractEvidence.brokenLessons.length || brokenContractEvidence.kindMismatches.length ? (
+          <div className="mt-2 space-y-2">
+            {brokenContractEvidence.brokenLessons.slice(0, 6).map((lesson) => (
+              <p key={lesson.id} className="text-xs leading-relaxed text-muted-foreground">
+                <span className="font-medium text-rose-400">Broke before</span> — {lesson.repository} ·{" "}
+                <span className="font-mono">{lesson.path}</span>: {lesson.breaks} of {lesson.resolved} checked changes
+                broke (guard caught {lesson.caught}, missed {lesson.misses}).
+              </p>
+            ))}
+            {brokenContractEvidence.kindMismatches.slice(0, 4).map((mismatch) => (
+              <p key={mismatch.id} className="text-xs leading-relaxed text-muted-foreground">
+                <span className="font-medium text-amber-400">Shape mismatch</span> — resource{" "}
+                <span className="font-mono">{mismatch.id}</span> is a {mismatch.kinds.join(" in one repo, ")} in{" "}
+                {mismatch.kinds.length} shapes across {mismatch.repos.map(repoShort).join(", ")}.
+              </p>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            No broken-contract lesson and no resource shape mismatch found in the current analyses
+            for this scope. Derived only — a silent mismatch with no recorded outcome would not
+            appear here.
+          </p>
+        )}
+      </section>
+
       {pairSurfaces.length > 0 && (
         <section>
           <p className="text-[11px] font-mono font-semibold text-primary">SHARED SURFACES BY REPO PAIR</p>
@@ -1201,6 +1340,24 @@ export function TeamNodeInspector({
                 </span>{" "}
                 share {pair.total} surface{pair.total === 1 ? "" : "s"} — a change on one side has
                 that many ways to reach the other.
+              </p>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {duplicatedInternalPaths.length > 0 && (
+        <section>
+          <p className="text-[11px] font-mono font-semibold text-primary">SAME INTERNAL MODULE IN MULTIPLE REPOS</p>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            Derived from analyzed file paths — verify each is intentional sharing, not a copied
+            module drifting apart:
+          </p>
+          <div className="mt-2 space-y-1.5">
+            {duplicatedInternalPaths.slice(0, 8).map((entry) => (
+              <p key={entry.path} className="text-xs leading-relaxed text-muted-foreground">
+                <span className="font-mono text-foreground">{entry.path}</span> — in{" "}
+                {entry.repos.map(repoShort).join(", ")}
               </p>
             ))}
           </div>
@@ -1576,6 +1733,20 @@ export function TeamNodeInspector({
           </section>
         )}
 
+        {breakTogetherDays.length > 0 && (
+          <section>
+            <p className="text-[11px] font-mono font-semibold text-primary">BREAKING TOGETHER — WARNING/ERROR TELEMETRY DAYS</p>
+            <div className="mt-2 space-y-1.5">
+              {breakTogetherDays.map((entry) => (
+                <p key={entry.day} className="text-xs leading-relaxed text-muted-foreground">
+                  <span className="font-mono text-foreground">{entry.day}</span> — {entry.count} warning/error signals
+                  across {entry.repos.map(repoShort).join(", ")} on the same day.
+                </p>
+              ))}
+            </div>
+          </section>
+        )}
+
         {crossRepoTelemetry.length > 0 && (
           <section>
             <p className="text-[11px] font-mono font-semibold text-primary">SAME TELEMETRY FIRING IN MULTIPLE REPOS</p>
@@ -1711,14 +1882,49 @@ export function TeamNodeInspector({
         </section>
       )}
 
+      {relevantDecisions.length > 0 && (
+        <section>
+          <p className="text-[11px] font-mono font-semibold text-primary">SHARED TEAM DECISIONS</p>
+          <div className="mt-2 divide-y divide-border/60">
+            {relevantDecisions.map((decision) => {
+              const payload = record(decision.payload);
+              const repo = text(payload["repository"]) || text(payload["repositoryFullName"]);
+              const path = text(payload["path"]);
+              return (
+                <div key={decision.id} className="py-2.5 first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-[11px] font-medium text-primary">{decision.event_type}</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      @{decision.actor_github_login}
+                      {repo ? ` · ${repo}` : ""}
+                      {path ? ` · ${path}` : ""}
+                    </span>
+                    <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{shortDate(decision.created_at)}</span>
+                  </div>
+                  <p className="mt-0.5 line-clamp-2 text-sm leading-snug">{decision.subject}</p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {crossRepoLessons.length > 0 && (
         <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">ALSO RELEVANT ACROSS REPOS</p>
-          <div className="mt-2 space-y-1.5">
-            {crossRepoLessons.slice(0, 3).map((lesson) => (
-              <p key={lesson.id} className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                <span className="text-foreground font-medium">[{lesson.kind}]</span> {explainLesson(lesson).what}
-              </p>
+          <p className="text-[11px] font-mono font-semibold text-primary">ALSO RELEVANT ACROSS REPOS — PAST FAILURES & RULES</p>
+          <div className="mt-2 space-y-3">
+            {crossRepoLessons.slice(0, 6).map((lesson) => (
+              <div key={lesson.id}>
+                <p className="text-xs leading-relaxed">
+                  <span className="font-medium text-primary">[{lesson.kind}]</span> {explainLesson(lesson).what}
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{explainLesson(lesson).handled}</p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {lesson.repository}
+                  {lesson.path ? ` · ${lesson.path}` : ""} · {lesson.breaks}/{lesson.resolved} broke · confidence{" "}
+                  {Math.round(lesson.confidence * 100)}%
+                </p>
+              </div>
             ))}
           </div>
         </section>
