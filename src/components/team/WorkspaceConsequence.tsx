@@ -73,6 +73,11 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
   const [watchingOpen, setWatchingOpen] = useState(false);
   const [records, setRecords] = useState<ConsequenceMemoryRecord[]>([]);
   const [recordsNote, setRecordsNote] = useState<string | null>(null);
+  const [webhookStatus, setWebhookStatus] = useState<{
+    receiving: boolean;
+    lastDeliveryAt: string | null;
+    lastRepository: string | null;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -142,6 +147,24 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
         setRecordsNote(data?.note ?? null);
       })
       .catch(() => active && setRecords([]));
+    fetch(
+      `/api/team/workspaces/${encodeURIComponent(workspaceId)}/webhook-status`,
+      { signal: AbortSignal.timeout(30_000) },
+    )
+      .then(async (response) => {
+        const data = (await readJsonSafe(response)) as {
+          receiving?: boolean;
+          lastDeliveryAt?: string | null;
+          lastRepository?: string | null;
+        } | null;
+        if (active && data)
+          setWebhookStatus({
+            receiving: data.receiving === true,
+            lastDeliveryAt: data.lastDeliveryAt ?? null,
+            lastRepository: data.lastRepository ?? null,
+          });
+      })
+      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -356,6 +379,21 @@ export function WorkspaceConsequence({ workspaceId }: Props) {
       <p className="text-muted-foreground mt-2 text-sm sm:text-base">
         Pick anything. Everything you need fits on one page.
       </p>
+      {webhookStatus && (
+        <p className="text-muted-foreground mt-2 text-xs">
+          {webhookStatus.receiving ? (
+            <>
+              CI webhook receiving · last delivery {webhookStatus.lastDeliveryAt?.slice(0, 10)}
+              {webhookStatus.lastRepository ? ` · ${webhookStatus.lastRepository}` : ""}
+            </>
+          ) : (
+            <>
+              No CI webhook deliveries in the last 14 days — verify GitHub sends check_run /
+              workflow_run events to /api/webhooks/github (repo or GitHub App webhook settings).
+            </>
+          )}
+        </p>
+      )}
       {(records.length > 0 || recordsNote) && (
         <section className="mt-5">
           <h3 className="text-sm font-semibold">Incidents</h3>
