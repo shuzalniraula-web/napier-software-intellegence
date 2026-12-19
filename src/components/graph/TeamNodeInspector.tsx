@@ -18,32 +18,35 @@ import type { RepositorySnapshot } from "@/lib/repository-graph";
 import type { NodeSignal } from "@/components/graph/GraphCanvas";
 import type { Phase2Snapshot } from "@/lib/phase2";
 import type { ConsequenceLesson } from "@/lib/neural-consequence";
+import { classifyBoundaries, type BoundaryContract } from "@/lib/org-boundary";
+import { impactPathsWithRust } from "@/lib/rust-engine";
 import { explainLesson } from "@/lib/consequence-explain";
 import { readJsonSafe } from "@/lib/safe-json";
 
 /**
- * Team Node Inspector — the same 5 pillars as the single-repository
- * dossier (Code Analysis · Architecture · Impact · History · Memory),
- * but every tab answers only the CROSS-REPO question:
+ * Team Node Inspector — the 5 pillars, cross-repo only, and deliberately
+ * different data from the Issues tab (per-issue depth) and the
+ * Consequence Memory tab (per-path lesson list):
  *
- *   1. Code Analysis — contracts that link Repo A to Repo B (exports,
- *      services, data resources, env vars), who consumes them, and where
- *      live collision / contract-risk evidence sits.
- *   2. Architecture — the multi-repo topology: owners/units per repo,
- *      service/resource links between repos, coupling worth watching.
- *   3. Impact — cross-repo blast radius: which other repos, teams and
- *      open PR bundles are affected before anything merges.
- *   4. History — one combined timeline (commits · PRs · signals) across
- *      all connected repos, with same-origin threads and same-day
- *      multi-repo change days highlighted.
- *   5. Memory — shared consequence lessons in plain words, recurrence
- *      hits, and a copyable agent brief so Cursor / Claude Code inherit
- *      the team's cross-repo rules instead of re-learning them.
- *
- * Real data only: workspace context analyses, the /org object (boundary
- * contracts, units, collisions, preflight, threads), the consequence
- * ledger and live signals. Where no evidence exists the tab says so —
- * nothing is invented to fill space.
+ *   1. Code Analysis — which contracts link Repo A to Repo B, grouped by
+ *      repo pair, from the GitHub analyses already loaded. No server
+ *      round-trip: contracts are classified locally from real exports /
+ *      services / resources / env vars and proven external consumers.
+ *   2. Architecture — the live multi-repo topology between analyzed
+ *      repos (provides/consumes), plus derived coupling. Unanalyzed
+ *      repos are one quiet line, not eight empty rows.
+ *   3. Impact — cross-repo blast radius computed by the Rust/WASM
+ *      engine over the merged multi-repo import graph (internal imports
+ *      + proven cross-repo contract edges), grouped by affected repo.
+ *      The engine verdict is labelled honestly (Rust authoritative vs
+ *      TypeScript fallback) — never silently substituted.
+ *   4. History — one combined timeline of commits · PRs · telemetry
+ *      signals across repos. Identical telemetry repeated on a day is
+ *      collapsed into one counted row instead of flooding the panel.
+ *   5. Memory — cross-repo rules ONLY: consequence lessons that touch a
+ *      shared contract or a path pattern present in several repos, plus
+ *      a copyable agent brief. The full per-path lesson list stays in
+ *      the Consequence Memory tab where it belongs.
  */
 
 type TabId = "code" | "architecture" | "impact" | "history" | "memory";
@@ -81,85 +84,6 @@ type ContextRow = {
   snapshot_created_at: string;
   context: unknown;
 };
-type OrgContract = {
-  id: string;
-  kind: string;
-  name: string;
-  owner: string;
-  ownerUnitId: string;
-  path: string;
-  visibility: string;
-  externalConsumers: Array<{ repository: string; unitId: string; file: string }>;
-};
-type OrgUnit = { id: string; name: string; leadLogin: string | null };
-type OrgResponse = {
-  units?: OrgUnit[];
-  repoToUnitId?: Record<string, string>;
-  boundaryContracts?: OrgContract[];
-  bundles?: Array<{
-    id: string;
-    contracts: Array<{ id: string; name: string; owner: string }>;
-    prs: Array<{ repository: string; number: string; title: string; url: string }>;
-    externalUnitIds: string[];
-    verdict: string;
-  }>;
-  collisions?: Array<{
-    id: string;
-    kind: string;
-    contracts: Array<{ id: string; name: string; owner: string }>;
-    prs: Array<{ repository: string; number: string; title: string; url: string; unitId: string }>;
-    affectedUnitIds: string[];
-    verdict: string;
-  }>;
-  preflight?: Array<{
-    pr: { repository: string; number: string; title: string; url: string; unitId: string };
-    contracts: Array<{ id: string; name: string; ownerUnitId: string; externalUnitIds: string[] }>;
-    activeEdits: Array<{ repository: string; number: string; title: string; url: string }>;
-    invariants: Array<{ title: string; breakRatePercent: number; confidence: number }>;
-  }>;
-  threads?: Array<{
-    id: string;
-    originRef: string;
-    state: string;
-    symptoms: Array<{
-      kind: string;
-      repository: string;
-      title: string;
-      url: string;
-      number: string;
-      state: string;
-    }>;
-  }>;
-  deepActivity?: {
-    contractRisks?: Array<{
-      signalTitle: string;
-      repository: string;
-      path: string;
-      at: string;
-      contracts: Array<{ id: string; name: string; ownerUnitId: string; externalUnitIds: string[] }>;
-    }>;
-    recurrences?: Array<{
-      repository: string;
-      path: string | null;
-      count: number;
-      firstAt: string;
-      lastAt: string;
-      titles: string[];
-    }>;
-    memoryHits?: Array<{
-      lessonTitle: string;
-      lesson: string;
-      kind: string;
-      confidence: number;
-      breakRatePercent: number;
-      repository: string;
-      path: string | null;
-      matchedSignalTitles: string[];
-    }>;
-  };
-  verdictEngine?: string;
-  notes?: string[];
-};
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -192,11 +116,13 @@ function pathInScope(candidate: string, scope: string[]) {
   });
 }
 function shortDate(value: string): string {
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value.slice(0, 10) : value.slice(0, 10);
+  return value ? value.slice(0, 10) : "—";
 }
 function githubUrl(repository: string, path: string): string {
   return `https://github.com/${repository}/blob/HEAD/${path.split("/").map(encodeURIComponent).join("/")}`;
+}
+function repoShort(fullName: string): string {
+  return fullName.split("/")[1] ?? fullName;
 }
 
 type TimelineItem = {
@@ -208,7 +134,25 @@ type TimelineItem = {
   actor: string;
   url?: string | undefined;
   severity?: string | undefined;
+  count?: number | undefined;
 };
+
+type RustImpact = {
+  engine: "rust" | "typescript";
+  ok: boolean;
+  limitations: string[];
+  /** impacted "repo::path" grouped by repo */
+  byRepo: Array<{ repository: string; count: number; examples: string[]; crossRepo: boolean }>;
+  total: number;
+} | null;
+
+const TABS: Array<{ id: TabId; label: string; icon: typeof Code; question: string }> = [
+  { id: "code", label: "1. Code Analysis", icon: Code, question: "Which contracts actually link these repos?" },
+  { id: "architecture", label: "2. Architecture", icon: Layers, question: "How do the analyzed repos connect, and who owns each link?" },
+  { id: "impact", label: "3. Impact", icon: GitBranch, question: "Rust-engine blast radius across repos — before anything merges." },
+  { id: "history", label: "4. History", icon: History, question: "One combined timeline: commits, PRs and telemetry across repos." },
+  { id: "memory", label: "5. Memory", icon: Brain, question: "Rules that apply across repos — not the per-path lesson list." },
+];
 
 export function TeamNodeInspector({
   node,
@@ -238,44 +182,25 @@ export function TeamNodeInspector({
   nodeSignal?: NodeSignal | undefined;
 }) {
   const [tab, setTab] = useState<TabId>("code");
-  const [org, setOrg] = useState<OrgResponse | null>(null);
-  const [orgLoading, setOrgLoading] = useState(false);
-  const [orgError, setOrgError] = useState("");
   const [lessons, setLessons] = useState<ConsequenceLesson[]>([]);
+  const [rustImpact, setRustImpact] = useState<RustImpact>(null);
+  const [rustLoading, setRustLoading] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [historyFilter, setHistoryFilter] = useState<"all" | "fixes" | "reverts">("all");
+  const [historyFilter, setHistoryFilter] = useState<"all" | "commits" | "telemetry">("all");
+  const [expandedPairs, setExpandedPairs] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (open) {
       setTab("code");
       setCopied(false);
       setHistoryFilter("all");
+      setExpandedPairs(new Set());
     }
   }, [open, node?.id]);
 
   useEffect(() => {
     if (!open) return;
     let active = true;
-    const controller = new AbortController();
-    setOrgLoading(true);
-    setOrgError("");
-    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`, {
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(45_000)]),
-    })
-      .then(async (response) => {
-        const data = (await readJsonSafe(response)) as OrgResponse | null;
-        if (!response.ok || !data) throw new Error("Cross-repo org data unavailable.");
-        return data;
-      })
-      .then((data) => active && setOrg(data))
-      .catch((cause) => {
-        if (active)
-          setOrgError(
-            cause instanceof Error ? cause.message : "Could not load cross-repo contracts.",
-          );
-      })
-      .finally(() => active && setOrgLoading(false));
-
     fetch(
       `/api/team/workspaces/${encodeURIComponent(workspaceId)}/consequence?limit=25&offset=0`,
       { signal: AbortSignal.timeout(30_000) },
@@ -286,20 +211,17 @@ export function TeamNodeInspector({
       })
       .then((rows) => active && setLessons(rows))
       .catch(() => active && setLessons([]));
-
     return () => {
       active = false;
-      controller.abort();
     };
   }, [open, workspaceId]);
 
-  /* ---------------- scope: which repos this node touches ---------------- */
+  /* ---------------- scope ---------------- */
 
   const scope = useMemo(() => {
     const repos = new Set<string>();
     const all = repositories.map((r) => r.repository_full_name);
     if (!node) return { repos: new Set(all), label: "Whole workspace" };
-
     if (node.repo) repos.add(node.repo);
     for (const dep of [...node.dependencies, ...node.dependents]) {
       if (all.includes(dep)) repos.add(dep);
@@ -308,13 +230,11 @@ export function TeamNodeInspector({
       if (child.repo) repos.add(child.repo);
       for (const dep of child.dependencies) if (all.includes(dep)) repos.add(dep);
     }
-    // Repo node label is the full name; owner-group label is the owner prefix.
     if (all.includes(node.label)) repos.add(node.label);
-    const ownerPrefix = node.label.split("/")[0];
     if (node.kind === "domain" && !node.repo) {
+      const ownerPrefix = node.label.split("/")[0];
       for (const repo of all) if (repo.startsWith(`${ownerPrefix}/`)) repos.add(repo);
     }
-    // Member node: label/owners are @login.
     const login = node.label.replace(/^@/, "");
     const member = members.find((m) => m.github_login === login);
     if (member) {
@@ -322,31 +242,112 @@ export function TeamNodeInspector({
         if (repo.contributor_github_user_id === member.github_user_id) repos.add(repo.repository_full_name);
       }
     }
-    // Shared-service/resource nodes carry their repos in children ids ("…:repo:owner%2Fname").
     for (const repo of all) {
       const slug = encodeURIComponent(repo.toLowerCase());
       if (node.id.includes(slug) || (node.children ?? []).some((c) => c.id.includes(slug))) {
         repos.add(repo);
       }
     }
-
-    if (!repos.size || node.kind === "org") {
-      return { repos: new Set(all), label: "Whole workspace" };
-    }
-    const label =
-      repos.size === 1 ? [...repos][0]! : `${repos.size} repositories`;
-    return { repos, label };
+    if (!repos.size || node.kind === "org") return { repos: new Set(all), label: "Whole workspace" };
+    return {
+      repos,
+      label: repos.size === 1 ? [...repos][0]! : `${repos.size} repositories`,
+    };
   }, [node, repositories, members]);
 
   const nodePathsList = useMemo(() => {
     if (!node) return [] as string[];
-    return [
-      ...(node.analysisRef?.paths ?? []),
-      ...(node.detail?.path ? [node.detail.path] : []),
-    ];
+    return [...(node.analysisRef?.paths ?? []), ...(node.detail?.path ? [node.detail.path] : [])];
   }, [node]);
 
-  /* ---------------- per-repo analysis facts (from workspace context) ---------------- */
+  /* ---------------- snapshots from workspace context (local, no round-trip) ---------------- */
+
+  const snapshots = useMemo<RepositorySnapshot[]>(() => {
+    return contextRows.map((row) => {
+      const ctx = record(row.context);
+      return {
+        repository: {
+          full_name: row.repository_full_name,
+          default_branch: text(ctx["default_branch"]) || "main",
+          description: null,
+          html_url: `https://github.com/${row.repository_full_name}`,
+        },
+        files: list(ctx["files"]) as RepositorySnapshot["files"],
+        commits: list(ctx["commits"]) as RepositorySnapshot["commits"],
+        branches: [],
+        pull_requests: list(ctx["pull_requests"]) as RepositorySnapshot["pull_requests"],
+        issues: [],
+        contributors: [],
+        dependency_graph: { generated_at: "", method: "", scanned_files: 0, edges: [] },
+        validation_profile: {},
+        analysis: (ctx["analysis"] ?? undefined) as RepositorySnapshot["analysis"],
+        history: (ctx["history"] ?? undefined) as RepositorySnapshot["history"],
+      } as RepositorySnapshot;
+    });
+  }, [contextRows]);
+
+  const unitOfRepo = useMemo(() => {
+    const byLogin = new Map(members.map((m) => [m.github_login, m]));
+    return (repo: string) => {
+      const contributor = repositories.find((r) => r.repository_full_name === repo)?.contributor_github_login;
+      const member = contributor ? byLogin.get(contributor) : undefined;
+      return member?.team_name ?? (contributor ? `@${contributor}` : "org");
+    };
+  }, [members, repositories]);
+
+  /** Boundary contracts classified locally from the loaded GitHub analyses. */
+  const boundaryContracts = useMemo<BoundaryContract[]>(() => {
+    const analyzed = snapshots.filter((s) => (s.analysis?.files?.length ?? 0) > 0);
+    if (!analyzed.length) return [];
+    try {
+      return classifyBoundaries(analyzed, unitOfRepo);
+    } catch {
+      return [];
+    }
+  }, [snapshots, unitOfRepo]);
+
+  const relevantContracts = useMemo(() => {
+    const inScope = boundaryContracts.filter(
+      (c) =>
+        scope.repos.has(c.owner) ||
+        c.externalConsumers.some((consumer) => scope.repos.has(consumer.repository)) ||
+        (c.path && nodePathsList.length > 0 && pathInScope(c.path, nodePathsList)),
+    );
+    return inScope.filter((c) => c.visibility === "public");
+  }, [boundaryContracts, scope.repos, nodePathsList]);
+
+  /* Contracts grouped by owner → consumer-repo pair (the clean summary unit). */
+  const contractPairs = useMemo(() => {
+    const pairs = new Map<
+      string,
+      {
+        key: string;
+        owner: string;
+        consumer: string;
+        contracts: BoundaryContract[];
+        files: string[];
+      }
+    >();
+    for (const contract of relevantContracts) {
+      const consumers = new Map<string, string[]>();
+      for (const consumer of contract.externalConsumers) {
+        if (consumer.repository === contract.owner) continue;
+        const files = consumers.get(consumer.repository) ?? [];
+        if (consumer.file) files.push(consumer.file);
+        consumers.set(consumer.repository, files);
+      }
+      for (const [consumerRepo, files] of consumers) {
+        const key = `${contract.owner}→${consumerRepo}`;
+        const entry = pairs.get(key) ?? { key, owner: contract.owner, consumer: consumerRepo, contracts: [], files: [] };
+        entry.contracts.push(contract);
+        for (const f of files) if (!entry.files.includes(f)) entry.files.push(f);
+        pairs.set(key, entry);
+      }
+    }
+    return [...pairs.values()].sort((a, b) => b.contracts.length - a.contracts.length);
+  }, [relevantContracts]);
+
+  /* ---------------- per-repo facts ---------------- */
 
   type RepoFact = {
     fullName: string;
@@ -355,9 +356,9 @@ export function TeamNodeInspector({
     fileCount: number;
     internalEdges: number;
     unresolvedImports: number;
-    services: Array<{ id: string; name: string; files: string[] }>;
-    resources: Array<{ id: string; kind: string; name: string; service: string }>;
-    envVars: Array<{ name: string; files: string[] }>;
+    services: Array<{ id: string; name: string }>;
+    resources: Array<{ id: string; kind: string; name: string }>;
+    envVars: string[];
     hasAnalysis: boolean;
   };
 
@@ -365,8 +366,8 @@ export function TeamNodeInspector({
     const byRepo = new Map(contextRows.map((row) => [row.repository_full_name, row]));
     return repositories.map((repo) => {
       const row = byRepo.get(repo.repository_full_name);
-      const context = record(row?.context);
-      const analysis = record(context["analysis"]);
+      const ctx = record(row?.context);
+      const analysis = record(ctx["analysis"]);
       const files = list(analysis["files"]).map((item) => record(item));
       const stats = record(analysis["stats"]);
       return {
@@ -378,11 +379,7 @@ export function TeamNodeInspector({
         unresolvedImports: num(stats["unresolvedImports"]),
         services: list(analysis["services"]).map((item) => {
           const s = record(item);
-          return {
-            id: text(s["id"]) || text(s["name"]),
-            name: text(s["name"]) || text(s["id"]),
-            files: list(s["files"]).map((f) => text(f)).filter(Boolean),
-          };
+          return { id: text(s["id"]) || text(s["name"]), name: text(s["name"]) || text(s["id"]) };
         }).filter((s) => s.id),
         resources: list(analysis["resources"]).map((item) => {
           const r = record(item);
@@ -390,191 +387,170 @@ export function TeamNodeInspector({
             id: text(r["id"]),
             kind: text(r["kind"]) || text(r["type"]),
             name: text(r["name"]) || text(r["id"]),
-            service: text(r["service"]),
           };
         }).filter((r) => r.name),
-        envVars: list(analysis["envVars"]).map((item) => {
-          const e = record(item);
-          return {
-            name: text(e["name"]),
-            files: list(e["files"]).map((f) => text(f)).filter(Boolean),
-          };
-        }).filter((e) => e.name),
+        envVars: list(analysis["envVars"]).map((item) => text(record(item)["name"])).filter(Boolean),
         hasAnalysis: files.length > 0,
       };
     });
   }, [contextRows, repositories]);
 
-  const unitName = useMemo(() => {
-    const map = new Map<string, string>((org?.units ?? []).map((u) => [u.id, u.name]));
-    return (repo: string) => {
-      const unitId = org?.repoToUnitId?.[repo];
-      if (unitId && map.has(unitId)) return map.get(unitId)!;
-      const member = members.find(
-        (m) => m.github_login === repositories.find((r) => r.repository_full_name === repo)?.contributor_github_login,
-      );
-      return member?.team_name ?? null;
-    };
-  }, [org, members, repositories]);
+  const analyzedFacts = repoFacts.filter((f) => f.hasAnalysis);
+  const unanalyzedFacts = repoFacts.filter((f) => !f.hasAnalysis);
 
-  /* Shared surfaces: same service / resource / env var in >1 repo. */
-  const sharedSurfaces = useMemo(() => {
-    const services = new Map<string, { name: string; repos: string[] }>();
-    const resources = new Map<string, { name: string; kind: string; repos: string[] }>();
-    const envs = new Map<string, { name: string; repos: string[] }>();
-    for (const fact of repoFacts) {
-      for (const s of fact.services) {
-        const entry = services.get(s.id) ?? { name: s.name, repos: [] };
-        if (!entry.repos.includes(fact.fullName)) entry.repos.push(fact.fullName);
-        services.set(s.id, entry);
-      }
-      for (const r of fact.resources) {
-        const entry = resources.get(r.id) ?? { name: r.name, kind: r.kind, repos: [] };
-        if (!entry.repos.includes(fact.fullName)) entry.repos.push(fact.fullName);
-        resources.set(r.id, entry);
-      }
-      for (const e of fact.envVars) {
-        const entry = envs.get(e.name) ?? { name: e.name, repos: [] };
-        if (!entry.repos.includes(fact.fullName)) entry.repos.push(fact.fullName);
-        envs.set(e.name, entry);
-      }
-    }
-    return {
-      services: [...services.values()].filter((v) => v.repos.length > 1),
-      resources: [...resources.values()].filter((v) => v.repos.length > 1),
-      envs: [...envs.values()].filter((v) => v.repos.length > 1),
-    };
-  }, [repoFacts]);
-
-  const contracts = useMemo(() => org?.boundaryContracts ?? [], [org]);
-
-  const relevantContracts = useMemo(() => {
-    if (!node) return contracts;
-    return contracts.filter(
-      (c) =>
-        scope.repos.has(c.owner) ||
-        c.externalConsumers.some((consumer) => scope.repos.has(consumer.repository)) ||
-        (c.path && nodePathsList.length > 0 && pathInScope(c.path, nodePathsList)),
-    );
-  }, [contracts, node, scope.repos, nodePathsList]);
-
-  const publicContracts = useMemo(
-    () => relevantContracts.filter((c) => c.visibility === "public"),
-    [relevantContracts],
-  );
-
-  const collisions = useMemo(() => {
-    const relevantIds = new Set(relevantContracts.map((c) => c.id));
-    return (org?.collisions ?? []).filter(
-      (collision) =>
-        collision.contracts.some((c) => relevantIds.has(c.id)) ||
-        collision.prs.some((p) => scope.repos.has(p.repository)),
-    );
-  }, [org, relevantContracts, scope.repos]);
-
-  const contractRisks = useMemo(() => {
-    const relevantIds = new Set(relevantContracts.map((c) => c.id));
-    return (org?.deepActivity?.contractRisks ?? []).filter(
-      (risk) =>
-        scope.repos.has(risk.repository) ||
-        risk.contracts.some((c) => relevantIds.has(c.id)),
-    );
-  }, [org, relevantContracts, scope.repos]);
-
-  /* Affected repos for Impact: consumers of relevant contracts + repos
-     sharing a service/resource/env with a scoped repo + collision units. */
-  const affectedRepos = useMemo(() => {
-    const affected = new Map<
+  /* Shared surfaces grouped by repo pair: "A ↔ B · 9 services · 5 tables". */
+  const pairSurfaces = useMemo(() => {
+    const pairs = new Map<
       string,
-      { repository: string; reasons: string[]; verdict?: string }
+      { a: string; b: string; services: string[]; resources: string[]; envs: string[] }
     >();
-    const add = (repository: string, reason: string, verdict?: string) => {
-      if (scope.repos.has(repository) && !verdict) return;
-      const entry = affected.get(repository) ?? { repository, reasons: [] };
-      if (!entry.reasons.includes(reason)) entry.reasons.push(reason);
-      if (verdict) entry.verdict = verdict;
-      affected.set(repository, entry);
+    const addPair = (repoA: string, repoB: string, kind: "service" | "resource" | "env", name: string) => {
+      if (repoA === repoB) return;
+      const [a, b] = [repoA, repoB].sort();
+      if (!a || !b) return;
+      const key = `${a}↔${b}`;
+      const entry = pairs.get(key) ?? { a, b, services: [], resources: [], envs: [] };
+      const bucket = kind === "service" ? entry.services : kind === "resource" ? entry.resources : entry.envs;
+      if (!bucket.includes(name)) bucket.push(name);
+      pairs.set(key, entry);
     };
-    for (const contract of publicContracts) {
-      for (const consumer of contract.externalConsumers) {
-        if (consumer.repository === contract.owner) continue;
-        add(
-          consumer.repository,
-          `Uses ${contract.kind} “${contract.name}” from ${contract.owner}${consumer.file ? ` (${consumer.file})` : ""}`,
-        );
+    const indexByKey = <T extends { id: string }>(items: (fact: RepoFact) => T[]) => {
+      const map = new Map<string, { label: string; repos: string[] }>();
+      for (const fact of repoFacts) {
+        if (!fact.hasAnalysis) continue;
+        for (const item of items(fact)) {
+          const entry = map.get(item.id) ?? { label: item.id, repos: [] };
+          if (!entry.repos.includes(fact.fullName)) entry.repos.push(fact.fullName);
+          map.set(item.id, entry);
+        }
       }
+      return map;
+    };
+    for (const { label, repos } of indexByKey((f) => f.services).values()) {
+      if (repos.length > 1) for (let i = 0; i < repos.length; i++) for (let j = i + 1; j < repos.length; j++) addPair(repos[i]!, repos[j]!, "service", label);
     }
-    const scopedServices = new Set(
-      repoFacts.filter((f) => scope.repos.has(f.fullName)).flatMap((f) => f.services.map((s) => s.id)),
-    );
-    const scopedResources = new Set(
-      repoFacts.filter((f) => scope.repos.has(f.fullName)).flatMap((f) => f.resources.map((r) => r.id)),
-    );
-    const scopedEnvs = new Set(
-      repoFacts.filter((f) => scope.repos.has(f.fullName)).flatMap((f) => f.envVars.map((e) => e.name)),
-    );
+    for (const { label, repos } of indexByKey((f) => f.resources).values()) {
+      if (repos.length > 1) for (let i = 0; i < repos.length; i++) for (let j = i + 1; j < repos.length; j++) addPair(repos[i]!, repos[j]!, "resource", label);
+    }
+    const envIndex = new Map<string, string[]>();
     for (const fact of repoFacts) {
-      if (scope.repos.has(fact.fullName)) continue;
-      const sharedService = fact.services.find((s) => scopedServices.has(s.id));
-      if (sharedService) add(fact.fullName, `Shares service “${sharedService.name}”`);
-      const sharedResource = fact.resources.find((r) => scopedResources.has(r.id));
-      if (sharedResource) add(fact.fullName, `Shares ${sharedResource.kind} “${sharedResource.name}”`);
-      const sharedEnv = fact.envVars.find((e) => scopedEnvs.has(e.name));
-      if (sharedEnv) add(fact.fullName, `Shares env var ${sharedEnv.name}`);
-    }
-    for (const collision of collisions) {
-      for (const pr of collision.prs) {
-        if (!scope.repos.has(pr.repository)) {
-          add(pr.repository, `Open PR #${pr.number} in a colliding bundle`, collision.verdict);
-        }
-      }
-      for (const unitId of collision.affectedUnitIds) {
-        for (const repo of repositories) {
-          if (org?.repoToUnitId?.[repo.repository_full_name] === unitId && !scope.repos.has(repo.repository_full_name)) {
-            add(repo.repository_full_name, `Team in affected unit ${unitId}`, collision.verdict);
-          }
-        }
+      if (!fact.hasAnalysis) continue;
+      for (const name of fact.envVars) {
+        const repos = envIndex.get(name) ?? [];
+        if (!repos.includes(fact.fullName)) repos.push(fact.fullName);
+        envIndex.set(name, repos);
       }
     }
-    return [...affected.values()].sort((a, b) => a.repository.localeCompare(b.repository));
-  }, [publicContracts, repoFacts, scope.repos, collisions, repositories, org]);
+    for (const [name, repos] of envIndex) {
+      if (repos.length > 1) for (let i = 0; i < repos.length; i++) for (let j = i + 1; j < repos.length; j++) addPair(repos[i]!, repos[j]!, "env", name);
+    }
+    return [...pairs.values()]
+      .map((p) => ({ ...p, total: p.services.length + p.resources.length + p.envs.length }))
+      .filter((p) => scope.repos.has(p.a) || scope.repos.has(p.b))
+      .sort((x, y) => y.total - x.total);
+  }, [repoFacts, scope.repos]);
 
-  /* Coupling flags — computed facts, labelled as derived. */
-  const couplingFlags = useMemo(() => {
-    const flags: Array<{ title: string; detail: string }> = [];
-    for (const contract of publicContracts) {
-      const consumers = [...new Set(contract.externalConsumers.map((c) => c.repository))].filter(
-        (r) => r !== contract.owner,
-      );
-      if (consumers.length >= 2) {
-        flags.push({
-          title: `“${contract.name}” is consumed by ${consumers.length} other repos`,
-          detail: `${contract.owner} · ${contract.kind} · consumers: ${consumers.join(", ")}`,
-        });
+  /* ---------------- Rust cross-repo impact ---------------- */
+
+  const rustGraph = useMemo(() => {
+    const paths: string[] = [];
+    const index = new Map<string, number>();
+    const addPath = (key: string) => {
+      if (index.has(key)) return;
+      index.set(key, paths.length);
+      paths.push(key);
+    };
+    const edges: Array<{ from: string; to: string }> = [];
+    for (const snapshot of snapshots) {
+      const repo = snapshot.repository?.full_name ?? "";
+      if (!repo) continue;
+      for (const file of snapshot.analysis?.files ?? []) addPath(`${repo}::${file.path}`);
+    }
+    for (const snapshot of snapshots) {
+      const repo = snapshot.repository?.full_name ?? "";
+      if (!repo) continue;
+      for (const file of snapshot.analysis?.files ?? []) {
+        for (const imp of file.imports ?? []) {
+          if (imp.kind !== "internal" || !imp.target) continue;
+          const target = normalizePath(imp.target);
+          const to = `${repo}::${target}`;
+          if (index.has(to)) edges.push({ from: `${repo}::${file.path}`, to });
+        }
       }
     }
-    const pairSurfaces = new Map<string, Set<string>>();
-    for (const contract of contracts.filter((c) => c.visibility === "public")) {
+    // Proven cross-repo contract edges: consumer file → contract's owner file.
+    for (const contract of boundaryContracts) {
+      if (!contract.path) continue;
+      const to = `${contract.owner}::${normalizePath(contract.path)}`;
+      if (!index.has(to)) continue;
       for (const consumer of contract.externalConsumers) {
-        if (consumer.repository === contract.owner) continue;
-        const key = [contract.owner, consumer.repository].sort().join(" ↔ ");
-        const kinds = pairSurfaces.get(key) ?? new Set<string>();
-        kinds.add(contract.kind);
-        pairSurfaces.set(key, kinds);
+        const from = `${consumer.repository}::${normalizePath(consumer.file)}`;
+        if (index.has(from) && from !== to) edges.push({ from, to });
       }
     }
-    for (const [pair, kinds] of pairSurfaces) {
-      if (kinds.size >= 2) {
-        flags.push({
-          title: `${pair} share ${kinds.size} contract surfaces`,
-          detail: `Kinds: ${[...kinds].join(", ")} — a change on one side has more than one way to break the other.`,
-        });
+    // Seeds: this node's files in scoped repos; whole-workspace scope seeds
+    // the public-contract owner files (the cross-repo surface).
+    const seeds: string[] = [];
+    if (nodePathsList.length > 0) {
+      for (const repo of scope.repos) {
+        for (const p of nodePathsList) {
+          const key = `${repo}::${normalizePath(p)}`;
+          if (index.has(key)) seeds.push(key);
+        }
       }
     }
-    return flags.slice(0, 8);
-  }, [publicContracts, contracts]);
+    if (!seeds.length) {
+      for (const contract of relevantContracts) {
+        if (!contract.path) continue;
+        const key = `${contract.owner}::${normalizePath(contract.path)}`;
+        if (index.has(key) && !seeds.includes(key)) seeds.push(key);
+      }
+    }
+    return { paths, edges: edges.slice(0, 20_000), seeds: seeds.slice(0, 200) };
+  }, [snapshots, boundaryContracts, relevantContracts, nodePathsList, scope.repos]);
 
-  /* Combined history timeline across all scoped repos. */
+  useEffect(() => {
+    if (!open || !rustGraph.seeds.length || !rustGraph.paths.length) {
+      setRustImpact(null);
+      return;
+    }
+    let active = true;
+    setRustLoading(true);
+    impactPathsWithRust(rustGraph.paths, rustGraph.edges, rustGraph.seeds, 8, false)
+      .then((result) => {
+        if (!active) return;
+        const seedRepos = new Set(rustGraph.seeds.map((s) => s.split("::")[0]));
+        const byRepoMap = new Map<string, string[]>();
+        for (const impacted of result.paths) {
+          const repo = impacted.split("::")[0] ?? "";
+          const bucket = byRepoMap.get(repo) ?? [];
+          bucket.push(impacted.split("::").slice(1).join("::"));
+          byRepoMap.set(repo, bucket);
+        }
+        setRustImpact({
+          engine: result.engine,
+          ok: result.ok,
+          limitations: result.limitations,
+          byRepo: [...byRepoMap.entries()]
+            .map(([repository, files]) => ({
+              repository,
+              count: files.length,
+              examples: files.slice(0, 3),
+              crossRepo: !seedRepos.has(repository),
+            }))
+            .sort((a, b) => b.count - a.count),
+          total: result.paths.length,
+        });
+      })
+      .catch(() => active && setRustImpact(null))
+      .finally(() => active && setRustLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [open, rustGraph]);
+
+  /* ---------------- combined history (telemetry collapsed) ---------------- */
+
   const timeline = useMemo<TimelineItem[]>(() => {
     const items: TimelineItem[] = [];
     const seen = new Set<string>();
@@ -583,103 +559,82 @@ export function TeamNodeInspector({
       seen.add(item.key);
       items.push(item);
     };
-    for (const row of contextRows) {
-      if (!scope.repos.has(row.repository_full_name)) continue;
-      const context = record(row.context);
-      const history = record(context["history"]);
-      for (const raw of list(history["commits"])) {
-        const c = record(raw);
-        const sha = text(c["sha"]);
+    const fromSnapshot = (repoName: string, history: RepositorySnapshot["history"]) => {
+      if (!history) return;
+      for (const c of history.commits ?? []) {
         push({
-          key: `${row.repository_full_name}:commit:${sha}`,
-          at: text(c["date"]),
-          repository: row.repository_full_name,
+          key: `${repoName}:commit:${c.sha}`,
+          at: c.date,
+          repository: repoName,
           kind: "commit",
-          title: text(c["message"]) || sha,
-          actor: text(c["author"]),
-          url: text(c["url"]) || (sha ? `https://github.com/${row.repository_full_name}/commit/${sha}` : undefined),
+          title: c.message,
+          actor: c.author,
+          url: c.url,
         });
       }
-      for (const raw of list(history["pullRequests"])) {
-        const p = record(raw);
+      for (const p of history.pullRequests ?? []) {
+        const at = p.mergedAt ?? "";
         push({
-          key: `${row.repository_full_name}:pr:${text(p["number"])}`,
-          at: text(p["mergedAt"]) || text(p["updatedAt"]) || text(p["createdAt"]),
-          repository: row.repository_full_name,
+          key: `${repoName}:pr:${p.number}`,
+          at,
+          repository: repoName,
           kind: "pull",
-          title: `#${text(p["number"])} ${text(p["title"])}`,
-          actor: text(p["author"]),
-          url: text(p["url"]),
+          title: `#${p.number} ${p.title} (${p.state})`,
+          actor: "",
+          url: p.url,
         });
       }
-      // Fallback shapes stored at context top level (older snapshots).
-      for (const raw of list(context["commits"])) {
-        const c = record(raw);
-        const sha = text(c["sha"]) || text(c["id"]);
-        push({
-          key: `${row.repository_full_name}:commit:${sha}`,
-          at: text(c["date"]) || text(c["created_at"]),
-          repository: row.repository_full_name,
-          kind: "commit",
-          title: text(c["message"]) || text(c["title"]) || sha,
-          actor: text(c["author"]) || text(c["login"]),
-          url: text(c["url"]) || text(c["html_url"]),
-        });
-      }
-      for (const raw of list(context["pull_requests"])) {
-        const p = record(raw);
-        push({
-          key: `${row.repository_full_name}:pr:${text(p["number"])}`,
-          at: text(p["merged_at"]) || text(p["updated_at"]) || text(p["created_at"]),
-          repository: row.repository_full_name,
-          kind: "pull",
-          title: `#${text(p["number"])} ${text(p["title"])}`,
-          actor: text(p["author"]) || text((record(p["user"]))["login"]),
-          url: text(p["url"]) || text(p["html_url"]),
-        });
-      }
+    };
+    for (const snapshot of snapshots) {
+      const repoName = snapshot.repository?.full_name ?? "";
+      if (!repoName || !scope.repos.has(repoName)) continue;
+      fromSnapshot(repoName, snapshot.history);
     }
     if (focusedSnapshot?.history) {
       const repoName = focusedSnapshot.repository?.full_name ?? [...scope.repos][0] ?? "";
-      if (repoName) {
-        for (const c of focusedSnapshot.history.commits ?? []) {
-          push({
-            key: `${repoName}:commit:${c.sha}`,
-            at: c.date,
-            repository: repoName,
-            kind: "commit",
-            title: c.message,
-            actor: c.author,
-            url: c.url,
-          });
-        }
-        for (const p of focusedSnapshot.history.pullRequests ?? []) {
-          push({
-            key: `${repoName}:pr:${p.number}`,
-            at: p.mergedAt ?? "",
-            repository: repoName,
-            kind: "pull",
-            title: `#${p.number} ${p.title}`,
-            actor: "",
-            url: p.url,
-          });
-        }
-      }
+      if (repoName) fromSnapshot(repoName, focusedSnapshot.history);
     }
+
+    // Telemetry: collapse identical (repo · title · severity · day) signals
+    // into one counted row — check-run spam becomes "×14 today", not 14 rows.
+    const collapsed = new Map<string, TimelineItem>();
     for (const signal of signals) {
       if (signal.repository_full_name && !scope.repos.has(signal.repository_full_name)) continue;
-      push({
-        key: `signal:${signal.id}`,
+      const day = (signal.occurred_at ?? "").slice(0, 10);
+      const key = `signal:${signal.repository_full_name ?? "workspace"}:${signal.title}:${signal.severity}:${day}`;
+      const existing = collapsed.get(key);
+      if (existing) {
+        existing.count = (existing.count ?? 1) + 1;
+        if (signal.occurred_at > existing.at) existing.at = signal.occurred_at;
+        continue;
+      }
+      collapsed.set(key, {
+        key,
         at: signal.occurred_at,
         repository: signal.repository_full_name ?? "workspace",
         kind: "signal",
         title: signal.title,
         actor: signal.actor ?? signal.source,
         severity: signal.severity,
+        count: 1,
       });
     }
+    for (const item of collapsed.values()) push(item);
+
     return items.sort((a, b) => b.at.localeCompare(a.at));
-  }, [contextRows, signals, scope.repos, focusedSnapshot]);
+  }, [snapshots, signals, scope.repos, focusedSnapshot]);
+
+  const historyStats = useMemo(() => {
+    const commits = timeline.filter((i) => i.kind === "commit").length;
+    const pulls = timeline.filter((i) => i.kind === "pull").length;
+    const telemetry = timeline
+      .filter((i) => i.kind === "signal")
+      .reduce((sum, i) => sum + (i.count ?? 1), 0);
+    const telemetryErrors = timeline
+      .filter((i) => i.kind === "signal" && (i.severity === "error" || i.severity === "critical" || i.severity === "warning"))
+      .reduce((sum, i) => sum + (i.count ?? 1), 0);
+    return { commits, pulls, telemetry, telemetryErrors, totalRaw: commits + pulls + telemetry };
+  }, [timeline]);
 
   const sameDayChanges = useMemo(() => {
     const byDay = new Map<string, Set<string>>();
@@ -694,414 +649,416 @@ export function TeamNodeInspector({
     return [...byDay.entries()]
       .filter(([, repos]) => repos.size >= 2)
       .sort((a, b) => b[0].localeCompare(a[0]))
-      .slice(0, 5)
+      .slice(0, 4)
       .map(([day, repos]) => ({ day, repos: [...repos].sort() }));
   }, [timeline]);
 
-  /* Memory: fetched lessons + phase2 lessons, deduped. */
+  /* Cross-repo telemetry patterns: same title firing in >=2 repos. */
+  const crossRepoTelemetry = useMemo(() => {
+    const byTitle = new Map<string, { title: string; repos: Set<string>; count: number; lastAt: string }>();
+    for (const signal of signals) {
+      if (!signal.repository_full_name) continue;
+      const entry = byTitle.get(signal.title) ?? { title: signal.title, repos: new Set<string>(), count: 0, lastAt: "" };
+      entry.repos.add(signal.repository_full_name);
+      entry.count += 1;
+      if (signal.occurred_at > entry.lastAt) entry.lastAt = signal.occurred_at;
+      byTitle.set(signal.title, entry);
+    }
+    return [...byTitle.values()]
+      .filter((e) => e.repos.size >= 2)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+  }, [signals]);
+
+  /* ---------------- memory: cross-repo rules only ---------------- */
+
   const allLessons = useMemo(() => {
     const map = new Map<string, ConsequenceLesson>();
-    for (const lesson of [...lessons, ...(phase2?.consequence?.lessons ?? [])]) {
-      map.set(lesson.id, lesson);
-    }
+    for (const lesson of [...lessons, ...(phase2?.consequence?.lessons ?? [])]) map.set(lesson.id, lesson);
     return [...map.values()];
   }, [lessons, phase2]);
 
-  const relevantLessons = useMemo(() => {
-    if (!node) return allLessons;
-    const isRelevant = (lesson: ConsequenceLesson) =>
-      scope.repos.has(lesson.repository) &&
-      (!lesson.path || nodePathsList.length === 0 || pathInScope(lesson.path, nodePathsList) || pathInScope(node.label, [lesson.path]));
-    const direct = allLessons.filter(isRelevant);
-    return direct.length ? direct : allLessons.filter((l) => scope.repos.has(l.repository));
-  }, [allLessons, node, scope.repos, nodePathsList]);
+  const crossRepoLessons = useMemo(() => {
+    if (!node) return [];
+    const contractPaths = new Set(relevantContracts.map((c) => normalizePath(c.path ?? "")).filter(Boolean));
+    const contractOwners = new Set(relevantContracts.map((c) => c.owner));
+    const consumerRepos = new Set(relevantContracts.flatMap((c) => c.externalConsumers.map((x) => x.repository)));
+    // Path patterns present in more than one analyzed repo.
+    const basenameRepos = new Map<string, Set<string>>();
+    for (const snapshot of snapshots) {
+      const repo = snapshot.repository?.full_name ?? "";
+      for (const file of snapshot.analysis?.files ?? []) {
+        const base = file.path.split("/").pop() ?? file.path;
+        const repos = basenameRepos.get(base) ?? new Set<string>();
+        repos.add(repo);
+        basenameRepos.set(base, repos);
+      }
+    }
+    return allLessons.filter((lesson) => {
+      if (!scope.repos.has(lesson.repository) && !contractOwners.has(lesson.repository) && !consumerRepos.has(lesson.repository)) return false;
+      if (lesson.path && contractPaths.has(normalizePath(lesson.path))) return true;
+      if (contractOwners.has(lesson.repository) || consumerRepos.has(lesson.repository)) {
+        // Linked repos' lessons count as shared rules only when the lesson
+        // is proven (has outcomes) — watching rows stay in Consequence Memory.
+        if (lesson.resolved > 0) return true;
+      }
+      if (lesson.path) {
+        const base = lesson.path.split("/").pop() ?? lesson.path;
+        if ((basenameRepos.get(base)?.size ?? 0) >= 2 && lesson.resolved > 0) return true;
+      }
+      return false;
+    });
+  }, [allLessons, node, relevantContracts, scope.repos, snapshots]);
 
   const agentBrief = useMemo(() => {
     if (!node) return "";
     const lines = [
-      `NAPier cross-repo brief — ${workspaceName}`,
+      `Napier cross-repo brief — ${workspaceName}`,
       `Scope: ${scope.label} (${[...scope.repos].join(", ")})`,
       `Node: ${node.label} (${node.kind})`,
+      analyzedFacts.length
+        ? `Analyzed repos: ${analyzedFacts.map((f) => f.fullName).join(", ")}`
+        : "Analyzed repos: none yet",
       "",
-      "Shared contracts (change these carefully — other repos consume them):",
-      ...(publicContracts.length
-        ? publicContracts.slice(0, 10).map(
-            (c) =>
-              `- ${c.kind} “${c.name}” owner ${c.owner} (${c.path}) · consumed by ${[...new Set(c.externalConsumers.map((x) => `${x.repository}:${x.file}`))].join("; ") || "none recorded"}`,
+      "Repo links (contracts — verify consumers before changing shape):",
+      ...(contractPairs.length
+        ? contractPairs.slice(0, 8).map(
+            (pair) =>
+              `- ${pair.owner} → ${pair.consumer}: ${pair.contracts.map((c) => `${c.kind} “${c.name}”`).join(", ")}`,
           )
-        : ["- No public cross-repo contracts recorded in current analyses."]),
+        : ["- No proven cross-repo contracts in current analyses."]),
       "",
-      "Cross-repo impact (affected before merge):",
-      ...(affectedRepos.length
-        ? affectedRepos.slice(0, 10).map((a) => `- ${a.repository} — ${a.reasons.join("; ")}`)
-        : ["- No cross-repo consumers recorded in current analyses."]),
+      "Rust-engine cross-repo blast radius:",
+      ...(rustImpact
+        ? rustImpact.byRepo
+            .filter((r) => r.crossRepo)
+            .slice(0, 8)
+            .map((r) => `- ${r.repository}: ${r.count} impacted file(s)`)
+        : ["- Not computed (needs analyzed repos with imports)."]),
       "",
-      "Shared team memory (do not repeat these breaks):",
-      ...(relevantLessons.length
-        ? relevantLessons.slice(0, 8).map((l) => `- [${l.kind}] ${explainLesson(l).what} ${explainLesson(l).handled}`)
-        : ["- No consequence lessons recorded yet for this scope."]),
-      "",
-      "Rules for agents editing this area (derived only from the evidence above):",
-      "- Verify every public contract's consumers in other repos before changing its shape.",
-      "- If a lesson says this path broke before, reproduce that failure mode in a test first.",
-      "- Keep changes to shared services/resources/env vars in the same PR bundle as their consumers.",
+      "Shared rules (from cross-repo lessons — do not repeat these breaks):",
+      ...(crossRepoLessons.length
+        ? crossRepoLessons.slice(0, 6).map((l) => `- [${l.kind}] ${explainLesson(l).what} ${explainLesson(l).handled}`)
+        : ["- No proven cross-repo lessons yet. The per-path lesson list lives in Consequence Memory."]),
     ];
     return lines.join("\n");
-  }, [node, workspaceName, scope, publicContracts, affectedRepos, relevantLessons]);
+  }, [node, workspaceName, scope, analyzedFacts, contractPairs, rustImpact, crossRepoLessons]);
 
   if (!node) return null;
 
-  const tabs: Array<{ id: TabId; label: string; icon: typeof Code }> = [
-    { id: "code", label: "1. Code Analysis", icon: Code },
-    { id: "architecture", label: "2. Architecture", icon: Layers },
-    { id: "impact", label: "3. Impact", icon: GitBranch },
-    { id: "history", label: "4. History", icon: History },
-    { id: "memory", label: "5. Memory", icon: Brain },
-  ];
+  const filteredTimeline = timeline.filter((item) =>
+    historyFilter === "all"
+      ? true
+      : historyFilter === "commits"
+        ? item.kind !== "signal"
+        : item.kind === "signal",
+  );
 
-  const filteredTimeline = timeline.filter((item) => {
-    if (historyFilter === "fixes") return /fix|bug|patch/i.test(item.title);
-    if (historyFilter === "reverts") return /revert/i.test(item.title);
-    return true;
-  });
+  const summaryStrip = (items: Array<[string, string]>) => (
+    <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-border/60 pb-3 text-xs text-muted-foreground">
+      {items.map(([label, value]) => (
+        <span key={label}>
+          <span className="text-foreground font-semibold">{value}</span> {label}
+        </span>
+      ))}
+    </div>
+  );
 
   const renderCode = () => (
     <div className="space-y-6">
+      {summaryStrip([
+        ["public contracts", String(relevantContracts.length)],
+        ["repo links", String(contractPairs.length)],
+        ["analyzed repos", `${analyzedFacts.length}/${repositories.length}`],
+      ])}
       <section>
-        <p className="text-[11px] font-mono font-semibold text-primary">PUBLIC CONTRACTS LINKING REPOSITORIES</p>
-        {orgLoading && !org ? (
-          <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-            <LoaderCircle className="size-3.5 animate-spin" /> Loading cross-repo contracts…
-          </p>
-        ) : publicContracts.length ? (
+        <p className="text-[11px] font-mono font-semibold text-primary">REPO LINKS — WHO CONSUMES WHOM</p>
+        {contractPairs.length ? (
           <div className="mt-3 divide-y divide-border/60">
-            {publicContracts.slice(0, 30).map((contract) => {
-              const consumers = [...new Set(contract.externalConsumers.map((c) => c.repository))].filter(
-                (r) => r !== contract.owner,
-              );
+            {contractPairs.slice(0, 12).map((pair) => {
+              const expanded = expandedPairs.has(pair.key);
+              const kinds = [...new Set(pair.contracts.map((c) => c.kind))];
+              const shown = expanded ? pair.contracts : pair.contracts.slice(0, 3);
               return (
-                <div key={contract.id} className="py-3 first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                    <span className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-primary">
-                      {contract.kind}
-                    </span>
-                    <span className="text-sm font-medium">{contract.name}</span>
+                <div key={pair.key} className="py-3 first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-sm font-medium">{repoShort(pair.owner)}</span>
+                    <span className="text-primary">→</span>
+                    <span className="text-sm font-medium">{repoShort(pair.consumer)}</span>
                     <span className="text-[11px] text-muted-foreground">
-                      owner {contract.owner} · {unitName(contract.owner) ?? "unassigned unit"}
+                      {pair.contracts.length} contract{pair.contracts.length === 1 ? "" : "s"} · {kinds.join(" · ")}
                     </span>
                   </div>
-                  {contract.path && (
-                    <a
-                      href={githubUrl(contract.owner, contract.path)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-1 block truncate font-mono text-[11px] text-muted-foreground hover:text-primary"
-                    >
-                      {contract.path}
-                      <ArrowUpRight className="ml-1 inline size-3" />
-                    </a>
-                  )}
-                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                    {consumers.length
-                      ? `Consumed from ${consumers.join(", ")} — a shape change here breaks those repos first.`
-                      : "No consumer in another repository recorded in the current analyses."}
+                  <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+                    {pair.owner} → {pair.consumer}
                   </p>
-                  {contract.externalConsumers.slice(0, 4).map((consumer, i) => (
-                    <p key={`${consumer.repository}-${consumer.file}-${i}`} className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
-                      → {consumer.repository} · {consumer.file}
-                    </p>
-                  ))}
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {shown.map((c) => (
+                      <a
+                        key={c.id}
+                        href={c.path ? githubUrl(c.owner, c.path) : undefined}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                        title={`${c.kind} · ${c.path}`}
+                      >
+                        {c.kind}: {c.name}
+                      </a>
+                    ))}
+                  </div>
+                  {pair.contracts.length > 3 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedPairs((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(pair.key)) next.delete(pair.key);
+                          else next.add(pair.key);
+                          return next;
+                        })
+                      }
+                      className="mt-1.5 text-[11px] font-medium text-primary hover:underline"
+                    >
+                      {expanded ? "Show less" : `+${pair.contracts.length - 3} more`}
+                    </button>
+                  )}
                 </div>
               );
             })}
           </div>
         ) : (
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            No public cross-repo contracts recorded for this scope yet. Contracts appear when a
-            repository’s analysis proves another repo imports its exports, services, resources or
-            env vars — run analysis on the connected repos to populate this.
+            No proven cross-repo contracts in the current analyses for this scope. A contract
+            appears here only when another repo’s analysis proves it imports this repo’s export,
+            service, resource or env var.{" "}
+            {unanalyzedFacts.length > 0
+              ? `${unanalyzedFacts.length} of ${repositories.length} repos have no analysis snapshot yet — analyze them to light up links.`
+              : "All scoped repos are analyzed; the exports simply have no external consumers recorded."}
           </p>
         )}
       </section>
 
-      {(sharedSurfaces.services.length > 0 ||
-        sharedSurfaces.resources.length > 0 ||
-        sharedSurfaces.envs.length > 0) && (
+      {pairSurfaces.length > 0 && (
         <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">SHARED SURFACES ACROSS REPOSITORIES</p>
+          <p className="text-[11px] font-mono font-semibold text-primary">SHARED SURFACES BY REPO PAIR</p>
           <div className="mt-3 divide-y divide-border/60">
-            {sharedSurfaces.services.slice(0, 10).map((s) => (
-              <p key={`svc:${s.name}`} className="py-2 text-xs leading-relaxed">
-                <span className="font-medium">Service “{s.name}”</span>{" "}
-                <span className="text-muted-foreground">in {s.repos.join(", ")}</span>
-              </p>
-            ))}
-            {sharedSurfaces.resources.slice(0, 10).map((r) => (
-              <p key={`res:${r.name}`} className="py-2 text-xs leading-relaxed">
-                <span className="font-medium">
-                  {r.kind} “{r.name}”
-                </span>{" "}
-                <span className="text-muted-foreground">in {r.repos.join(", ")}</span>
-              </p>
-            ))}
-            {sharedSurfaces.envs.slice(0, 10).map((e) => (
-              <p key={`env:${e.name}`} className="py-2 text-xs leading-relaxed">
-                <span className="font-medium">Env var {e.name}</span>{" "}
-                <span className="text-muted-foreground">read by {e.repos.join(", ")}</span>
-              </p>
+            {pairSurfaces.slice(0, 8).map((pair) => (
+              <div key={`${pair.a}↔${pair.b}`} className="py-2.5 first:pt-0 last:pb-0">
+                <p className="text-sm">
+                  <span className="font-medium">{repoShort(pair.a)}</span>{" "}
+                  <span className="text-muted-foreground">↔</span>{" "}
+                  <span className="font-medium">{repoShort(pair.b)}</span>{" "}
+                  <span className="text-[11px] text-muted-foreground">
+                    {pair.services.length} services · {pair.resources.length} tables/resources · {pair.envs.length} env vars
+                  </span>
+                </p>
+                <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
+                  {[...pair.services.slice(0, 4), ...pair.resources.slice(0, 4), ...pair.envs.slice(0, 4)].join(" · ")}
+                </p>
+              </div>
             ))}
           </div>
         </section>
       )}
-
-      <section>
-        <p className="text-[11px] font-mono font-semibold text-primary">MISMATCH / COLLISION EVIDENCE</p>
-        {contractRisks.length || collisions.length ? (
-          <div className="mt-3 space-y-2">
-            {contractRisks.slice(0, 6).map((risk, i) => (
-              <p key={i} className="text-xs leading-relaxed">
-                <span className="font-medium text-rose-400">Contract risk</span>{" "}
-                <span className="text-muted-foreground">
-                  {shortDate(risk.at)} · {risk.signalTitle} touched{" "}
-                  {risk.contracts.map((c) => c.name).join(", ")} in {risk.repository}
-                </span>
-              </p>
-            ))}
-            {collisions.slice(0, 6).map((collision) => (
-              <p key={collision.id} className="text-xs leading-relaxed">
-                <span className="font-medium text-amber-400">Collision · {collision.verdict}</span>{" "}
-                <span className="text-muted-foreground">
-                  {collision.contracts.map((c) => c.name).join(", ")} —{" "}
-                  {collision.prs.map((p) => `${p.repository}#${p.number}`).join(", ")}
-                </span>
-              </p>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            No live collision or contract-risk evidence between these repositories in the current
-            analysis. That means no open PRs are fighting over the same contract right now — not a
-            guarantee about future changes.
-          </p>
-        )}
-        {orgError && <p className="mt-2 text-xs text-rose-400">Org data: {orgError}</p>}
-        {(org?.notes ?? []).slice(0, 3).map((note) => (
-          <p key={note} className="mt-1 text-[11px] text-muted-foreground">
-            {note}
-          </p>
-        ))}
-      </section>
     </div>
   );
 
   const renderArchitecture = () => (
     <div className="space-y-6">
+      {summaryStrip([
+        ["analyzed repos", `${analyzedFacts.length}/${repositories.length}`],
+        ["repo links", String(contractPairs.length)],
+        ["shared-surface pairs", String(pairSurfaces.length)],
+      ])}
       <section>
-        <p className="text-[11px] font-mono font-semibold text-primary">MULTI-REPO TOPOLOGY</p>
-        <div className="mt-3 divide-y divide-border/60">
-          {repoFacts.map((fact) => {
-            const inbound = publicContracts.filter((c) => c.owner === fact.fullName);
-            const outbound = publicContracts.filter((c) =>
-              c.externalConsumers.some((consumer) => consumer.repository === fact.fullName),
-            );
-            const sharedSvc = fact.services.filter((s) =>
-              sharedSurfaces.services.some((shared) => shared.name === s.name),
-            );
-            return (
-              <div key={fact.fullName} className="py-3 first:pt-0 last:pb-0">
-                <div className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-sm font-medium">{fact.fullName}</span>
-                  <span className="text-[11px] text-muted-foreground">
-                    @{fact.contributor}
-                    {unitName(fact.fullName) ? ` · ${unitName(fact.fullName)}` : ""}
-                  </span>
-                  {!fact.hasAnalysis && (
-                    <span className="text-[11px] text-amber-400">no analysis snapshot</span>
+        <p className="text-[11px] font-mono font-semibold text-primary">TOPOLOGY — ANALYZED REPOS</p>
+        {analyzedFacts.length ? (
+          <div className="mt-3 divide-y divide-border/60">
+            {analyzedFacts.map((fact) => {
+              const provides = contractPairs.filter((p) => p.owner === fact.fullName);
+              const consumes = contractPairs.filter((p) => p.consumer === fact.fullName);
+              return (
+                <div key={fact.fullName} className="py-3 first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-sm font-medium">{fact.fullName}</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      @{fact.contributor} · {unitOfRepo(fact.fullName)}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {fact.fileCount} files · {fact.internalEdges} internal edges
+                    {fact.snapshotAt ? ` · snapshot ${shortDate(fact.snapshotAt)}` : ""}
+                    {fact.unresolvedImports > 0 ? ` · ${fact.unresolvedImports} unresolved imports` : ""}
+                  </p>
+                  {(provides.length > 0 || consumes.length > 0) && (
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      {provides.length > 0 && (
+                        <>Provides to {provides.map((p) => repoShort(p.consumer)).join(", ")}. </>
+                      )}
+                      {consumes.length > 0 && <>Consumes from {consumes.map((p) => repoShort(p.owner)).join(", ")}.</>}
+                    </p>
                   )}
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  {fact.fileCount} analyzed files · {fact.internalEdges} internal import edges
-                  {fact.snapshotAt ? ` · snapshot ${shortDate(fact.snapshotAt)}` : ""}
-                </p>
-                {inbound.length > 0 && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Provides {inbound.length} public contract{inbound.length === 1 ? "" : "s"} to other repos.
-                  </p>
-                )}
-                {outbound.length > 0 && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Consumes contracts from{" "}
-                    {[...new Set(outbound.map((c) => c.owner))].join(", ")}.
-                  </p>
-                )}
-                {sharedSvc.length > 0 && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Shared services: {sharedSvc.map((s) => s.name).join(", ")}.
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <section>
-        <p className="text-[11px] font-mono font-semibold text-primary">COUPLING TO WATCH (DERIVED)</p>
-        {couplingFlags.length ? (
-          <div className="mt-3 space-y-2.5">
-            {couplingFlags.map((flag, i) => (
-              <div key={i}>
-                <p className="text-sm">{flag.title}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{flag.detail}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            No multi-repo coupling pattern (widely consumed contracts or multi-surface repo pairs)
-            found in the current analyses for this scope.
+            No repository in this workspace has a compiler analysis snapshot yet, so there is no
+            topology to draw. Connect/analyze a repo and its links appear here.
+          </p>
+        )}
+        {unanalyzedFacts.length > 0 && (
+          <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+            Not yet analyzed: {unanalyzedFacts.length} repo{unanalyzedFacts.length === 1 ? "" : "s"} —{" "}
+            {unanalyzedFacts.map((f) => repoShort(f.fullName)).join(", ")}. Their links are unknown,
+            not empty.
           </p>
         )}
       </section>
 
-      {(org?.units?.length ?? 0) > 0 && (
+      {pairSurfaces.length > 0 && (
         <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">TEAMS / UNITS</p>
-          <div className="mt-3 divide-y divide-border/60">
-            {(org?.units ?? []).map((unit) => {
-              const repos = repositories.filter(
-                (r) => org?.repoToUnitId?.[r.repository_full_name] === unit.id,
-              );
-              return (
-                <p key={unit.id} className="py-2 text-xs leading-relaxed">
-                  <span className="font-medium">{unit.name}</span>
-                  {unit.leadLogin ? <span className="text-muted-foreground"> · lead @{unit.leadLogin}</span> : null}
-                  <span className="text-muted-foreground">
-                    {" "}
-                    · {repos.map((r) => r.repository_full_name).join(", ") || "no repo attached yet"}
-                  </span>
-                </p>
-              );
-            })}
+          <p className="text-[11px] font-mono font-semibold text-primary">COUPLING TO WATCH</p>
+          <div className="mt-3 space-y-2">
+            {pairSurfaces.slice(0, 5).map((pair) => (
+              <p key={`${pair.a}↔${pair.b}`} className="text-xs leading-relaxed text-muted-foreground">
+                <span className="text-foreground font-medium">
+                  {repoShort(pair.a)} ↔ {repoShort(pair.b)}
+                </span>{" "}
+                share {pair.total} surface{pair.total === 1 ? "" : "s"} — a change on one side has
+                that many ways to reach the other.
+              </p>
+            ))}
           </div>
         </section>
       )}
+
+      <section>
+        <p className="text-[11px] font-mono font-semibold text-primary">TEAMS</p>
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+          {[...new Set(analyzedFacts.map((f) => unitOfRepo(f.fullName)))].join(" · ") || "—"}
+          {analyzedFacts.length > 0
+            ? ` — owners derived from each repo's contributor and team membership.`
+            : " Teams appear once repos are analyzed and linked."}
+        </p>
+      </section>
     </div>
   );
 
   const renderImpact = () => {
-    const bundles = (org?.bundles ?? []).filter(
-      (bundle) =>
-        bundle.prs.some((p) => scope.repos.has(p.repository)) ||
-        bundle.contracts.some((c) => relevantContracts.some((rc) => rc.id === c.id)),
-    );
+    const crossRepo = rustImpact?.byRepo.filter((r) => r.crossRepo) ?? [];
+    const withinScope = rustImpact?.byRepo.filter((r) => !r.crossRepo) ?? [];
     return (
       <div className="space-y-6">
-        <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">
-            CROSS-REPO BLAST RADIUS — BEFORE MERGE
+        {summaryStrip([
+          ["impacted files (Rust)", rustLoading ? "…" : String(rustImpact?.total ?? 0)],
+          ["other repos hit", String(crossRepo.length)],
+          ["contracts in path", String(relevantContracts.length)],
+        ])}
+        <p className="text-[11px] leading-relaxed text-muted-foreground">
+          {rustLoading ? (
+            <span className="inline-flex items-center gap-1.5">
+              <LoaderCircle className="size-3.5 animate-spin" /> Rust engine tracing dependents across repos…
+            </span>
+          ) : rustImpact ? (
+            rustImpact.ok ? (
+              <>Computed by the <strong className="text-foreground">Rust/WASM engine</strong> over {rustGraph.paths.length} files and {rustGraph.edges.length} proven import/contract edges (depth 8).</>
+            ) : (
+              <>Rust engine unavailable ({rustImpact.limitations[0] ?? "unknown reason"}) — TypeScript fallback below is <strong className="text-foreground">not authoritative</strong>.</>
+            )
+          ) : (
+            "Rust impact needs analyzed repos with internal imports — none in scope yet."
+          )}
+        </p>
+
+        {nodeSignal?.score !== undefined && (
+          <p className="text-xs text-muted-foreground">
+            Live health (phase-2): <strong className="text-foreground">{nodeSignal.score}/100</strong>
+            {nodeSignal.label ? ` · ${nodeSignal.label}` : ""}
+            {nodeSignal.accuracy !== undefined && nodeSignal.accuracy !== null ? ` · risk accuracy ${nodeSignal.accuracy}%` : ""}
           </p>
-          {nodeSignal?.score !== undefined && (
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              Live health for this node: <strong className="text-foreground">{nodeSignal.score}/100</strong>
-              {nodeSignal.label ? ` · ${nodeSignal.label}` : ""}
-              {nodeSignal.accuracy !== undefined && nodeSignal.accuracy !== null
-                ? ` · risk accuracy ${nodeSignal.accuracy}%`
-                : ""}
-            </p>
-          )}
-          {phase2?.learning && (
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Workspace learning: {phase2.learning.predictions} predictions · {phase2.learning.resolved}{" "}
-              resolved outcomes · {phase2.learning.caught} risks caught.
-            </p>
-          )}
-          {affectedRepos.length ? (
+        )}
+
+        <section>
+          <p className="text-[11px] font-mono font-semibold text-primary">OTHER REPOSITORIES AFFECTED FIRST</p>
+          {rustLoading ? (
+            <p className="mt-2 text-xs text-muted-foreground">Tracing…</p>
+          ) : crossRepo.length ? (
             <div className="mt-3 divide-y divide-border/60">
-              {affectedRepos.slice(0, 30).map((entry) => (
+              {crossRepo.slice(0, 12).map((entry) => (
                 <div key={entry.repository} className="py-3 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <span className="text-sm font-medium">{entry.repository}</span>
                     <span className="text-[11px] text-muted-foreground">
-                      @{repoFacts.find((f) => f.fullName === entry.repository)?.contributor}
-                      {unitName(entry.repository) ? ` · ${unitName(entry.repository)}` : ""}
+                      @{repoFacts.find((f) => f.fullName === entry.repository)?.contributor} ·{" "}
+                      {unitOfRepo(entry.repository)}
                     </span>
-                    {entry.verdict && (
-                      <span className="rounded border border-amber-400/40 px-1.5 py-0.5 text-[10px] text-amber-300">
-                        {entry.verdict}
-                      </span>
-                    )}
+                    <span className="ml-auto text-xs font-semibold text-rose-400">
+                      {entry.count} impacted file{entry.count === 1 ? "" : "s"}
+                    </span>
                   </div>
-                  {entry.reasons.map((reason) => (
-                    <p key={reason} className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                      {reason}
-                    </p>
-                  ))}
+                  <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+                    e.g. {entry.examples.join(" · ")}
+                  </p>
                 </div>
               ))}
             </div>
           ) : (
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              No other repository is recorded as consuming this scope’s contracts, and no shared
-              service/resource/env link was found in the current analyses. Impact stays inside
-              {scope.repos.size === 1 ? ` ${[...scope.repos][0]}` : " this workspace scope"} for now.
+              The Rust trace found no dependents outside the seeded repos — either the scope is
+              genuinely self-contained, or the consuming repos have no analysis snapshot yet
+              ({unanalyzedFacts.length} unanalyzed). Unknown is not the same as safe.
             </p>
           )}
         </section>
 
-        {bundles.length > 0 && (
+        {withinScope.length > 0 && (
           <section>
-            <p className="text-[11px] font-mono font-semibold text-primary">MERGE BUNDLES (LAND TOGETHER)</p>
-            <div className="mt-3 space-y-2.5">
-              {bundles.slice(0, 6).map((bundle) => (
-                <div key={bundle.id}>
-                  <p className="text-sm">
-                    {bundle.contracts.map((c) => c.name).join(", ")}{" "}
-                    <span className="text-muted-foreground">· {bundle.verdict}</span>
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {bundle.prs.map((p) => `${p.repository}#${p.number} ${p.title}`).join(" · ")}
-                  </p>
-                </div>
+            <p className="text-[11px] font-mono font-semibold text-primary">INSIDE THE SEEDED REPOS</p>
+            <div className="mt-2 space-y-1">
+              {withinScope.slice(0, 6).map((entry) => (
+                <p key={entry.repository} className="text-xs text-muted-foreground">
+                  <span className="text-foreground font-medium">{entry.repository}</span> · {entry.count} impacted file
+                  {entry.count === 1 ? "" : "s"}
+                </p>
               ))}
             </div>
           </section>
         )}
 
-        {collisions.length > 0 && (
-          <section>
-            <p className="text-[11px] font-mono font-semibold text-primary">ACTIVE COLLISIONS</p>
-            <div className="mt-3 space-y-2.5">
-              {collisions.slice(0, 6).map((collision) => (
-                <div key={collision.id}>
-                  <p className="text-sm">
-                    {collision.contracts.map((c) => c.name).join(", ")}{" "}
-                    <span className="text-amber-400">· {collision.verdict}</span>
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Affected teams: {collision.affectedUnitIds.join(", ") || "—"} · PRs:{" "}
-                    {collision.prs.map((p) => `${p.repository}#${p.number}`).join(", ")}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        <section>
+          <p className="text-[11px] font-mono font-semibold text-primary">CONTRACTS ON THE PATH</p>
+          {relevantContracts.length ? (
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              {relevantContracts.slice(0, 8).map((c) => `${c.kind} “${c.name}” (${c.owner})`).join(" · ")}
+              {relevantContracts.length > 8 ? ` · +${relevantContracts.length - 8} more in Code Analysis` : ""}
+            </p>
+          ) : (
+            <p className="mt-2 text-xs text-muted-foreground">No public contract sits on this path in the current analyses.</p>
+          )}
+        </section>
       </div>
     );
   };
 
   const renderHistory = () => (
     <div className="space-y-6">
+      {summaryStrip([
+        ["commits", String(historyStats.commits)],
+        ["PRs", String(historyStats.pulls)],
+        ["telemetry events", String(historyStats.telemetry)],
+        ["error/warning telemetry", String(historyStats.telemetryErrors)],
+      ])}
       <section>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[11px] font-mono font-semibold text-primary">COMBINED TIMELINE — ALL REPOS</p>
+          <p className="text-[11px] font-mono font-semibold text-primary">COMBINED TIMELINE</p>
           <div className="flex gap-1">
             {(
               [
                 ["all", "All"],
-                ["fixes", "Fixes"],
-                ["reverts", "Reverts"],
+                ["commits", "Commits · PRs"],
+                ["telemetry", "Telemetry"],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -1121,29 +1078,35 @@ export function TeamNodeInspector({
             ))}
           </div>
         </div>
-
-        <p className="mt-2 text-xs text-muted-foreground">
-          {timeline.length} recorded events across {scope.repos.size} repositor
-          {scope.repos.size === 1 ? "y" : "ies"} (commits · PRs · live signals).
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          Identical telemetry on the same day is collapsed into one counted row.
         </p>
-
         {filteredTimeline.length ? (
           <div className="mt-3 divide-y divide-border/60">
-            {filteredTimeline.slice(0, 60).map((item) => {
+            {filteredTimeline.slice(0, 40).map((item) => {
               const body = (
                 <>
                   <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-mono text-[10px] text-primary uppercase">{item.kind}</span>
-                    <span className="text-[11px] text-muted-foreground">{item.repository}</span>
+                    <span className="font-mono text-[10px] text-primary uppercase">
+                      {item.kind === "signal" ? "telemetry" : item.kind}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">{repoShort(item.repository)}</span>
                     {item.severity && (
-                      <span className="text-[11px] text-rose-400">{item.severity}</span>
+                      <span className={cn("text-[11px]", item.severity === "info" ? "text-muted-foreground" : "text-rose-400")}>
+                        {item.severity}
+                      </span>
+                    )}
+                    {(item.count ?? 1) > 1 && (
+                      <span className="rounded border border-border px-1 font-mono text-[10px] text-muted-foreground">
+                        ×{item.count}
+                      </span>
                     )}
                     <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
                       {shortDate(item.at)}
                       {item.actor ? ` · ${item.actor.startsWith("@") ? item.actor : `@${item.actor.replace(/^@/, "")}`}` : ""}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-sm leading-snug">{item.title}</p>
+                  <p className="mt-0.5 line-clamp-2 text-sm leading-snug">{item.title}</p>
                 </>
               );
               return (
@@ -1161,56 +1124,39 @@ export function TeamNodeInspector({
           </div>
         ) : (
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            No commits, PRs or signals recorded for this scope in the current snapshots. History
-            appears here after repositories are analyzed and the live feed streams events.
+            Nothing recorded for this filter in scope. Commits/PRs come from each repo’s GitHub
+            history snapshot; telemetry streams in live.
+          </p>
+        )}
+        {filteredTimeline.length > 40 && (
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            …and {filteredTimeline.length - 40} more events — narrowed by the filters above.
           </p>
         )}
       </section>
 
-      {(org?.threads?.length ?? 0) > 0 && (
-        <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">REPOS BREAKING TOGETHER (SHARED ORIGIN)</p>
-          <div className="mt-3 space-y-2.5">
-            {(org?.threads ?? []).slice(0, 5).map((thread) => (
-              <div key={thread.id}>
-                <p className="text-sm">
-                  Origin <span className="font-mono text-[11px] text-primary">{thread.originRef}</span>{" "}
-                  <span className="text-muted-foreground">· {thread.state}</span>
-                </p>
-                {thread.symptoms.slice(0, 4).map((symptom, i) => (
-                  <p key={i} className="mt-0.5 text-xs text-muted-foreground">
-                    {symptom.repository} · {symptom.title}
-                  </p>
-                ))}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       {sameDayChanges.length > 0 && (
         <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">SAME-DAY MULTI-REPO CHANGES</p>
-          <div className="mt-3 space-y-1.5">
+          <p className="text-[11px] font-mono font-semibold text-primary">REPOS CHANGING TOGETHER</p>
+          <div className="mt-2 space-y-1.5">
             {sameDayChanges.map((entry) => (
               <p key={entry.day} className="text-xs leading-relaxed text-muted-foreground">
-                <span className="font-mono text-foreground">{entry.day}</span> — {entry.repos.join(", ")} changed on the same day.
+                <span className="font-mono text-foreground">{entry.day}</span> —{" "}
+                {entry.repos.map(repoShort).join(", ")} changed on the same day.
               </p>
             ))}
           </div>
         </section>
       )}
 
-      {(org?.deepActivity?.recurrences?.length ?? 0) > 0 && (
+      {crossRepoTelemetry.length > 0 && (
         <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">RECURRING BREAK SIGNALS</p>
-          <div className="mt-3 space-y-2">
-            {(org?.deepActivity?.recurrences ?? []).slice(0, 5).map((recurrence, i) => (
-              <p key={i} className="text-xs leading-relaxed text-muted-foreground">
-                <span className="text-foreground font-medium">{recurrence.count}×</span>{" "}
-                {recurrence.repository}
-                {recurrence.path ? ` · ${recurrence.path}` : ` · ${recurrence.titles[0] ?? ""}`} · last{" "}
-                {shortDate(recurrence.lastAt)}
+          <p className="text-[11px] font-mono font-semibold text-primary">SAME TELEMETRY FIRING IN MULTIPLE REPOS</p>
+          <div className="mt-2 space-y-1.5">
+            {crossRepoTelemetry.map((entry) => (
+              <p key={entry.title} className="text-xs leading-relaxed text-muted-foreground">
+                <span className="text-foreground font-medium">{entry.title}</span> · {entry.count}× across{" "}
+                {[...entry.repos].map(repoShort).join(", ")} · last {shortDate(entry.lastAt)}
               </p>
             ))}
           </div>
@@ -1221,9 +1167,14 @@ export function TeamNodeInspector({
 
   const renderMemory = () => (
     <div className="space-y-6">
+      {summaryStrip([
+        ["cross-repo rules", String(crossRepoLessons.length)],
+        ["shared contracts", String(relevantContracts.length)],
+        ["analyzed repos", `${analyzedFacts.length}/${repositories.length}`],
+      ])}
       <section>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[11px] font-mono font-semibold text-primary">SHARED TEAM MEMORY (PLAIN WORDS)</p>
+          <p className="text-[11px] font-mono font-semibold text-primary">RULES THAT APPLY ACROSS REPOS</p>
           <button
             type="button"
             onClick={async () => {
@@ -1242,13 +1193,12 @@ export function TeamNodeInspector({
           </button>
         </div>
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-          Paste this brief into your coding agent. It carries the cross-repo contracts, impact and
-          lessons above — so agents stop repeating mistakes the team already paid for.
+          Only proven lessons that touch a shared contract, a linked repo, or a path pattern
+          present in several repos. The full per-path list lives in the Consequence Memory tab.
         </p>
-
-        {relevantLessons.length ? (
+        {crossRepoLessons.length ? (
           <div className="mt-3 divide-y divide-border/60">
-            {relevantLessons.slice(0, 12).map((lesson) => {
+            {crossRepoLessons.slice(0, 8).map((lesson) => {
               const explain = explainLesson(lesson);
               const solved = lesson.caught > 0 || lesson.breaks === 0;
               return (
@@ -1266,8 +1216,7 @@ export function TeamNodeInspector({
                   <p className="mt-1 text-sm leading-relaxed">{explain.what}</p>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{explain.handled}</p>
                   <p className="mt-1.5 text-[11px] text-muted-foreground">
-                    Affected: {lesson.resolved} checked · broke {lesson.breaks} · confidence{" "}
-                    {Math.round(lesson.confidence * 100)}% · last {shortDate(lesson.lastAt)}
+                    {lesson.resolved} checked · broke {lesson.breaks} · confidence {Math.round(lesson.confidence * 100)}% · last {shortDate(lesson.lastAt)}
                   </p>
                 </div>
               );
@@ -1275,25 +1224,22 @@ export function TeamNodeInspector({
           </div>
         ) : (
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            No consequence lessons recorded for this scope yet. Lessons are learned from reviewed
-            changes and their real CI/deploy outcomes — connect the live feed (GitHub App or
-            reconnect a repo) and Napier starts recording rules here.
+            No proven cross-repo lesson yet for this scope. Once a change on a shared contract (or
+            a path pattern shared by repos) has a real outcome, the rule appears here — and only
+            cross-repo rules appear here.
           </p>
         )}
       </section>
 
-      {(org?.deepActivity?.memoryHits?.length ?? 0) > 0 && (
+      {crossRepoTelemetry.length > 0 && (
         <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">LESSONS MATCHING RECENT ACTIVITY</p>
-          <div className="mt-3 space-y-2.5">
-            {(org?.deepActivity?.memoryHits ?? []).slice(0, 5).map((hit, i) => (
-              <div key={i}>
-                <p className="text-sm">{hit.lessonTitle}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                  {hit.repository} · {hit.path ?? ""} · matched: {hit.matchedSignalTitles.join(", ") || "recent signals"} ·
-                  breaks {hit.breakRatePercent}% of the time · confidence {Math.round(hit.confidence * 100)}%
-                </p>
-              </div>
+          <p className="text-[11px] font-mono font-semibold text-primary">PATTERNS REPEATING ACROSS REPOS (TELEMETRY)</p>
+          <div className="mt-2 space-y-1.5">
+            {crossRepoTelemetry.map((entry) => (
+              <p key={entry.title} className="text-xs leading-relaxed text-muted-foreground">
+                <span className="text-foreground font-medium">{entry.title}</span> — {entry.count} events in{" "}
+                {entry.repos.size} repos. Treat as one shared problem, not {entry.repos.size} separate ones.
+              </p>
             ))}
           </div>
         </section>
@@ -1312,36 +1258,38 @@ export function TeamNodeInspector({
             ? renderHistory()
             : renderMemory();
 
+  const activeTab = TABS.find((t) => t.id === tab)!;
+
   return (
     <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
       <DialogContent className="border-border bg-card h-[92vh] w-[min(1480px,calc(100vw-1rem))] max-w-[min(1480px,calc(100vw-1rem))] gap-0 overflow-hidden p-0 [&>button:last-child]:hidden">
         <DialogTitle className="sr-only">
-          {node.label} · {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")} (cross-repo)
+          {node.label} · {activeTab.label.replace(/^\d\. /, "")} (cross-repo)
         </DialogTitle>
         <DialogDescription className="sr-only">
-          Cross-repository code analysis, architecture, impact, combined history and shared team
-          memory for {node.label} in {workspaceName}.
+          Cross-repository contracts, topology, Rust-engine blast radius, combined history and
+          shared cross-repo rules for {node.label} in {workspaceName}.
         </DialogDescription>
         <div className="relative flex h-full min-h-0 min-w-0 flex-col sm:flex-row">
           <aside className="w-full shrink-0 border-b border-border bg-surface p-3 sm:w-64 sm:border-b-0 sm:border-r sm:p-4">
             <div className="border-b border-border pb-4">
               <span className="text-[10px] font-mono tracking-normal text-primary">Team dossier · cross-repo</span>
               <h3 className="mt-1 truncate text-sm font-semibold">{node.label}</h3>
-              <p className="mt-1 text-[10px] text-muted-foreground">{node.summary}</p>
+              <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-muted-foreground">{node.summary}</p>
               <p className="mt-2 text-[10px] text-muted-foreground">
                 Scope: <span className="text-foreground">{scope.label}</span>
                 {scope.repos.size > 1 ? ` (${scope.repos.size} repos)` : ""}
               </p>
               <p className="mt-1 text-[10px] text-muted-foreground">
-                {orgLoading && !org ? "Loading contracts…" : orgError ? orgError : "Cross-repo evidence loaded"}
-                {org?.verdictEngine ? ` · verdicts: ${org.verdictEngine === "rust" ? "Rust engine" : "TS fallback"}` : ""}
+                {analyzedFacts.length} of {repositories.length} repos analyzed
+                {rustImpact ? (rustImpact.ok ? " · Rust engine ready" : " · Rust unavailable") : ""}
                 {nodeSignal?.score !== undefined && (
                   <span className="block">Live health {nodeSignal.score}/100{nodeSignal.label ? ` · ${nodeSignal.label}` : ""}</span>
                 )}
               </p>
             </div>
             <nav className="flex gap-1 overflow-x-auto pt-3 sm:block sm:space-y-1">
-              {tabs.map(({ id, label, icon: Icon }) => (
+              {TABS.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
                   onClick={() => setTab(id)}
@@ -1358,19 +1306,17 @@ export function TeamNodeInspector({
               ))}
             </nav>
             <p className="mt-3 hidden text-[10px] leading-relaxed text-muted-foreground sm:block">
-              Single-repo detail lives in that repo’s own map. This panel only connects repos to
-              each other.
+              Different data from Issues (per-issue depth) and Consequence Memory (per-path
+              lessons) — this panel only connects repos to each other.
             </p>
           </aside>
 
           <main className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto bg-background/50 p-4 sm:p-6 lg:p-8">
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
               <div className="min-w-0">
-                <h2 className="text-xl font-semibold">
-                  {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}
-                </h2>
+                <h2 className="text-xl font-semibold">{activeTab.label.replace(/^\d\. /, "")}</h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {workspaceName} · scope {scope.label} · cross-repo evidence only
+                  {activeTab.question} · {workspaceName} · {scope.label}
                 </p>
               </div>
               <button
