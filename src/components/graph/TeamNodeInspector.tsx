@@ -1765,11 +1765,10 @@ export function TeamNodeInspector({
       for (const area of entry.report.areas)
         areas.set(area.area, (areas.get(area.area) ?? 0) + area.files);
     const cycles = crossRepoImpact.flatMap((r) => r.cycles.map((c) => ({ repository: r.repository, cycle: c })));
-    const overallLevel = levelFor(
-      totalRuntime,
-      entrypoints.length,
-      crossRepoImpact.reduce((sum, r) => sum + r.report.seeds.length, 0) || 1,
-    );
+    const totalAnalyzedFiles = snapshots
+      .filter((s) => s.analysis?.files?.length && s.repository?.full_name && scope.repos.has(s.repository.full_name))
+      .reduce((sum, s) => sum + (s.analysis?.files?.length ?? 0), 0);
+    const overallLevel = levelFor(totalRuntime, entrypoints.length, totalAnalyzedFiles || 1);
     const signalRisk = nodeSignalRefs.length
       ? Math.min(
           100,
