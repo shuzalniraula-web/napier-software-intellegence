@@ -1473,7 +1473,45 @@ export function TeamNodeInspector({
   };
 
   const renderHistory = () => {
-    const selectedLegacy = legacyFiles.files.find((f) => f.key === selectedLegacyKey) ?? null;
+    // Fallback when stored per-repo history has no file attribution:
+    // the real analyzed files in scope — clicking one loads its live
+    // legacy snapshots from GitHub via the evidence read.
+    const fallbackFiles: Array<{ key: string; repository: string; path: string }> = [];
+    if (!legacyFiles.files.length) {
+      const seenFallback = new Set<string>();
+      for (const snapshot of snapshots) {
+        const repoName = snapshot.repository?.full_name ?? "";
+        if (!repoName || !scope.repos.has(repoName)) continue;
+        for (const file of snapshot.analysis?.files ?? []) {
+          if (nodePathsList.length > 0 && !pathInScope(file.path, nodePathsList)) continue;
+          const key = `${repoName}::${file.path}`;
+          if (seenFallback.has(key)) continue;
+          seenFallback.add(key);
+          fallbackFiles.push({ key, repository: repoName, path: file.path });
+          if (fallbackFiles.length >= 24) break;
+        }
+        if (fallbackFiles.length >= 24) break;
+      }
+    }
+    const selectedLegacy =
+      legacyFiles.files.find((f) => f.key === selectedLegacyKey) ??
+      (() => {
+        const fb = fallbackFiles.find((f) => f.key === selectedLegacyKey);
+        return fb
+          ? {
+              key: fb.key,
+              repository: fb.repository,
+              path: fb.path,
+              firstAt: "",
+              lastAt: "",
+              changes: 0,
+              fixes: 0,
+              reverts: 0,
+              authors: [] as string[],
+              lastMessage: "",
+            }
+          : null;
+      })();
     const legacyVersions = legacyEvidence?.legacyVersions ?? [];
     const selectedVersion = legacyVersions.find((v) => v.sha === legacySha) ?? legacyVersions[0];
     const legacyContent = selectedVersion?.content ?? legacyEvidence?.content ?? "";
@@ -1514,7 +1552,16 @@ export function TeamNodeInspector({
                     )}
                   >
                     <div className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="break-all font-mono text-xs font-medium">{file.path}</span>
+                      <a
+                        href={githubUrl(file.repository, file.path)}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="break-all font-mono text-xs font-medium hover:underline"
+                        title="Open this exact file on GitHub"
+                      >
+                        {file.path}
+                      </a>
                       <span
                         className={cn(
                           "shrink-0 rounded border px-1.5 py-0.5 text-[10px]",
@@ -1537,10 +1584,42 @@ export function TeamNodeInspector({
                 );
               })}
             </div>
+          ) : fallbackFiles.length ? (
+            <div className="mt-3 divide-y divide-border/60">
+              {fallbackFiles.map((file) => (
+                <div key={file.key} className="flex items-start gap-2 py-2.5 first:pt-0 last:pb-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedLegacyKey(selectedLegacyKey === file.key ? null : file.key);
+                      setLegacySha(null);
+                    }}
+                    className={cn(
+                      "min-w-0 flex-1 text-left",
+                      selectedLegacyKey === file.key ? "text-primary" : "hover:text-primary",
+                    )}
+                  >
+                    <span className="break-all font-mono text-xs font-medium">{file.path}</span>
+                    <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                      {file.repository} · open to load live legacy snapshots from GitHub
+                    </span>
+                  </button>
+                  <a
+                    href={githubUrl(file.repository, file.path)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="shrink-0 p-1 text-muted-foreground hover:text-primary"
+                    title="Open this exact file on GitHub"
+                  >
+                    <ArrowUpRight className="size-3.5" />
+                  </a>
+                </div>
+              ))}
+            </div>
           ) : (
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              No legacy file history recorded for this scope yet. Legacy files appear once
-              repositories in scope carry GitHub commit history touching their files.
+              No legacy files to show for this scope yet — no analyzed files are loaded for these
+              repos. Analyze a repository and its real files appear here.
             </p>
           )}
           {legacyFiles.files.length > 24 && (

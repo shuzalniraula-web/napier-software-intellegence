@@ -713,13 +713,46 @@ export function NodeInspector({
     const fileCommits = filePath
       ? areaCommits.filter((c) => c.files.includes(filePath)).slice(0, 8)
       : [];
+    // Fallbacks when the stored snapshot has no per-file attribution:
+    // the node's real analyzed files, and the selected file's live
+    // GitHub commits from its evidence read.
+    const hasStoredFileHistory = rows.length > 0;
+    const areaFiles = [
+      ...new Set([
+        ...((scopedSnapshot?.analysis?.files ?? repositorySnapshot?.analysis?.files ?? []).map((f) => f.path)),
+        ...historyScopePaths,
+      ]),
+    ].filter(Boolean);
+    const evidenceCommits: HCommit[] = (evidence?.commits ?? []).slice(0, 8).map((raw) => {
+      const r = raw as Record<string, unknown>;
+      const commitRecord = (r["commit"] as Record<string, unknown> | undefined) ?? {};
+      const authorRecord = (commitRecord["author"] as Record<string, unknown> | undefined) ?? {};
+      return {
+        sha: asText(r["sha"]) || asText(commitRecord["sha"]) || asText(r["id"]),
+        message: asText(commitRecord["message"]) || asText(r["message"]),
+        author: asText(authorRecord["name"]) || asText(authorRecord["login"]) || asText(r["author"]),
+        date: asText(authorRecord["date"]) || asText(r["date"]),
+        files: filePath ? [filePath] : [],
+        url: asText(r["html_url"]) || asText(r["url"]) || undefined,
+      };
+    });
+    const shownFileCommits = fileCommits.length ? fileCommits : evidenceCommits;
 
     return (
       <div className="space-y-5 pb-6">
         <p className="text-xs leading-relaxed text-muted-foreground">
-          <strong className="text-foreground">{rows.length}</strong> of {historyScopePaths.length || "—"} files in
-          this {historyScopeLabel} have recorded history · {areaCommits.length} commits · {fixSignals} fix signals ·{" "}
-          {revertSignals} reverts — all from GitHub history for this exact area.
+          {hasStoredFileHistory ? (
+            <>
+              <strong className="text-foreground">{rows.length}</strong> of {historyScopePaths.length || "—"} files in
+              this {historyScopeLabel} have recorded history · {areaCommits.length} commits · {fixSignals} fix signals ·{" "}
+              {revertSignals} reverts — all from GitHub history for this exact area.
+            </>
+          ) : (
+            <>
+              This snapshot has no per-file commit attribution — open any file below to load its real
+              legacy snapshots and commits live from GitHub.
+            </>
+          )}
         </p>
 
         <section>
@@ -743,7 +776,16 @@ export function NodeInspector({
                     )}
                   >
                     <div className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="break-all font-mono text-xs font-medium">{row.path}</span>
+                      <a
+                        href={`https://github.com/${repoName}/blob/HEAD/${row.path.split("/").map(encodeURIComponent).join("/")}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="break-all font-mono text-xs font-medium hover:underline"
+                        title="Open this exact file on GitHub"
+                      >
+                        {row.path}
+                      </a>
                       {critical && <span className="shrink-0 text-[10px] font-medium text-rose-400">high change</span>}
                       {row.path === filePath && (
                         <span className="shrink-0 text-[10px] text-muted-foreground">selected</span>
@@ -762,10 +804,42 @@ export function NodeInspector({
                 );
               })}
             </div>
+          ) : areaFiles.length ? (
+            <div className="mt-2 divide-y divide-border/60">
+              {areaFiles.slice(0, 30).map((path) => (
+                <div key={path} className="flex items-start gap-2 py-2.5 first:pt-0 last:pb-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedPath(path);
+                      setLegacySha(null);
+                    }}
+                    className={cn(
+                      "min-w-0 flex-1 text-left",
+                      path === filePath ? "text-primary" : "hover:text-primary",
+                    )}
+                  >
+                    <span className="break-all font-mono text-xs font-medium">{path}</span>
+                    <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                      Open to load live legacy snapshots from GitHub
+                    </span>
+                  </button>
+                  <a
+                    href={`https://github.com/${repoName}/blob/HEAD/${path.split("/").map(encodeURIComponent).join("/")}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="shrink-0 p-1 text-muted-foreground hover:text-primary"
+                    title="Open this exact file on GitHub"
+                  >
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                </div>
+              ))}
+            </div>
           ) : (
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              No stored commit history touches this area yet. The selected file below still loads its
-              real legacy snapshots live from GitHub when available.
+              No stored commit history touches this area yet, and no analyzed files are loaded for
+              it. Map the repository with the compiler engine to populate real files.
             </p>
           )}
           {rows.length > 30 && (
@@ -850,11 +924,11 @@ export function NodeInspector({
               </div>
             )}
 
-            {fileCommits.length > 0 && (
+            {shownFileCommits.length > 0 && (
               <div className="mt-4">
                 <p className="text-[11px] font-mono font-semibold text-primary">RECORDED COMMITS TOUCHING THIS FILE</p>
                 <div className="mt-2 space-y-1.5">
-                  {fileCommits.map((commit) => {
+                  {shownFileCommits.map((commit) => {
                     const body = (
                       <>
                         <span className="font-mono text-[11px] text-primary">
