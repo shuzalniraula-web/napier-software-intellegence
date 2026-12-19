@@ -487,7 +487,7 @@ function TeamWorkspaceDashboardPage() {
               else — one place for the core facts about the company, so the map
               and every other tab stay about their own work. */}
           <header
-            className={`flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 sm:px-6 lg:px-8 ${tab === "graph" ? "py-2.5" : "py-4"}`}
+            className={`flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border/60 pl-2 pr-4 sm:pl-3 sm:pr-6 lg:pl-3 lg:pr-8 ${tab === "graph" ? "py-2.5" : "py-4"}`}
           >
             <div className="flex min-w-0 items-center gap-3">
               <button
