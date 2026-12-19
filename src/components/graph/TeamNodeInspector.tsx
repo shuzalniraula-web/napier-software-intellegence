@@ -189,7 +189,7 @@ const TABS: PillarTab[] = [
     label: "2. Architecture",
     icon: Layers,
     eyebrow: "02 · Architecture",
-    headline: "How is the whole system shaped?",
+    headline: "",
     subtitle: "A live map of services, data and boundaries, with broken rules marked.",
     pills: ["Service and data map", "Boundaries and contracts", "Owners", "Rule violations", "Dependencies in and out"],
   },
@@ -247,7 +247,7 @@ function ArchCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="border-border bg-surface space-y-3 min-w-0 max-w-full rounded-xl border p-4">
+    <section className="space-y-3 min-w-0 max-w-full">
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-3">
         <span className="text-primary font-mono text-[11px] font-semibold tracking-normal break-words">
           {title}
@@ -563,7 +563,7 @@ export function TeamArchitectureFacts({
           type="button"
           onClick={() => setLiveProofOpen((v) => !v)}
           aria-expanded={liveProofOpen}
-          className="border-border bg-background/60 hover:border-primary/40 flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors"
+          className="flex w-full items-center justify-between gap-3 text-left transition-colors hover:text-primary"
         >
           <span className="min-w-0 flex-1 space-y-2">
             <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
@@ -606,7 +606,7 @@ export function TeamArchitectureFacts({
           </span>
         </button>
         {liveProofOpen && (
-          <div className="border-border bg-background space-y-3 rounded-xl border p-4">
+          <div className="space-y-3">
             <p className="text-primary font-mono text-[10px] font-semibold">
               PROOF — every number above, and where it came from
             </p>
@@ -639,7 +639,7 @@ export function TeamArchitectureFacts({
               disabled={!target}
               onClick={() => target && window.open(archGithubUrl(target.repo, target.path), "_blank")}
               title={target ? `Open evidence in ${target.repo} · ${target.path}` : "No source evidence available"}
-              className="rounded-lg border border-transparent p-2 text-left transition hover:border-primary/40 hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-60"
+              className="p-2 text-left transition hover:text-primary disabled:cursor-not-allowed disabled:opacity-60"
             >
               {label} <strong className="block text-primary">{value}</strong>
               <span className="mt-1 block text-[9px] font-sans text-muted-foreground">
@@ -658,10 +658,10 @@ export function TeamArchitectureFacts({
                 key={item.uid}
                 onClick={() => setSelectedUid(item.uid)}
                 className={cn(
-                  "rounded border px-2 py-1 text-left font-mono text-[10px]",
+                  "px-1 py-1 text-left font-mono text-[10px]",
                   selectedUid === item.uid
-                    ? "border-primary bg-primary/15 text-primary"
-                    : "border-border hover:border-primary",
+                    ? "text-primary font-semibold"
+                    : "text-muted-foreground hover:text-primary",
                 )}
                 title={`${item.repo} · ${item.path}:${item.line}`}
               >
@@ -746,7 +746,7 @@ export function TeamArchitectureFacts({
                           if (other) setSelectedUid(other.uid);
                           else window.open(archGithubUrl(symbol.repo, otherRaw.split("#")[0] ?? ""), "_blank");
                         }}
-                        className="border-border hover:border-primary/40 rounded-full border px-2 py-1 font-mono text-[10px] transition-colors"
+                        className="px-1 py-1 font-mono text-[10px] text-muted-foreground transition-colors hover:text-primary"
                       >
                         {label} · {other?.name ?? otherRaw}
                       </button>
@@ -768,7 +768,7 @@ export function TeamArchitectureFacts({
               <button
                 key={`${flow.repo}-${flow.path}-${flow.line}-${flow.destination}`}
                 onClick={() => window.open(archGithubUrl(flow.repo, flow.path, flow.line), "_blank")}
-                className="block w-full rounded border border-border/70 p-2 text-left text-[11px] hover:border-primary"
+                className="block w-full p-2 text-left text-[11px] hover:text-primary"
               >
                 <span className="font-mono text-primary">
                   {repoShort(flow.repo)} · {flow.path}:{flow.line}
@@ -889,7 +889,7 @@ export function TeamArchitectureFacts({
       )}
 
       {limitations.length > 0 && (
-        <details className="border-border rounded-xl border border-dashed p-3 text-[11px]">
+        <details className="text-[11px]">
           <summary className="text-muted-foreground cursor-pointer">
             What this analysis cannot see
           </summary>
@@ -2201,10 +2201,8 @@ export function TeamNodeInspector({
   const Pill = ({ label, active }: { label: string; active?: boolean | undefined }) => (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center rounded-full border px-3 py-1.5 text-[11px]",
-        active
-          ? "border-foreground bg-foreground text-background font-medium"
-          : "border-border/70 text-muted-foreground",
+        "inline-flex shrink-0 items-center text-[11px]",
+        active ? "text-foreground font-medium" : "text-muted-foreground",
       )}
     >
       {label}
@@ -2260,18 +2258,18 @@ export function TeamNodeInspector({
         href={href}
         target="_blank"
         rel="noreferrer"
-        className="bg-surface-2 inline-flex rounded-full px-2.5 py-1 font-mono text-[11px] hover:text-primary"
+        className="inline-flex px-1 py-1 font-mono text-[11px] text-muted-foreground hover:text-primary"
       >
         {label}
       </a>
     ) : (
-      <span className="bg-surface-2 inline-flex rounded-full px-2.5 py-1 font-mono text-[11px]">
+      <span className="inline-flex px-1 py-1 font-mono text-[11px] text-muted-foreground">
         {label}
       </span>
     );
 
   const Callout = ({ label, children }: { label: string; children: React.ReactNode }) => (
-    <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/10 p-3.5">
+    <div className="mt-3">
       <p className="text-xs leading-relaxed">
         <span className="font-semibold text-amber-500">{label}</span>{" "}
         <span className="text-muted-foreground">{children}</span>
@@ -2329,7 +2327,7 @@ export function TeamNodeInspector({
     const maxSurfaces = Math.max(1, ...pairSurfaces.map(p => p.total));
     
     return (
-      <div className="rounded-2xl border border-border/60 bg-surface/50 p-5 sm:p-6">
+      <div>
         {pillarLoading && <div className="text-muted-foreground text-xs mb-3">Loading code analysis from API…</div>}
         {pillarError && <div className="text-rose-400 text-xs mb-3">Failed to load: {pillarError}</div>}
         <Group label="Repo links — who consumes whom">
@@ -2608,7 +2606,7 @@ export function TeamNodeInspector({
     ).length;
 
     return (
-      <div className="rounded-2xl border border-border/60 bg-surface/50 p-5 sm:p-6 space-y-8">
+      <div className="space-y-8">
         {/* Single-repo architecture facts, aggregated across scoped repos */}
         <TeamArchitectureFacts
           snaps={archSnaps}
@@ -2631,7 +2629,7 @@ export function TeamNodeInspector({
             </div>
           </div>
           
-          <div className="rounded-2xl border border-border/60 bg-surface/50 p-4">
+          <div>
             <ArchitectureGraph
               nodes={serviceDataNodes}
               edges={serviceDataEdges}
@@ -2660,7 +2658,7 @@ export function TeamNodeInspector({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-border/60 bg-surface/50 p-4">
+          <div>
             <ArchitectureGraph
               nodes={boundaryNodes}
               edges={boundaryEdges}
@@ -2686,7 +2684,7 @@ export function TeamNodeInspector({
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-2xl border border-border/60 bg-surface/50 p-5">
+            <div>
               <h4 className="text-sm font-semibold mb-3 text-primary">Depends on (Upstream)</h4>
               {analyzedFacts.length ? (
                 <div className="space-y-2">
@@ -2719,7 +2717,7 @@ export function TeamNodeInspector({
               )}
             </div>
 
-            <div className="rounded-2xl border border-border/60 bg-surface/50 p-5">
+            <div>
               <h4 className="text-sm font-semibold mb-3 text-primary">Depended on by (Downstream)</h4>
               {analyzedFacts.length ? (
                 <div className="space-y-2">
@@ -2857,18 +2855,20 @@ export function TeamNodeInspector({
 
     return (
       <div className="space-y-5">
-        <div
-          className={cn(
-            "rounded-xl border p-4 text-left",
-            overallLevel === "Critical"
-              ? "border-rose-500/40 bg-rose-500/10"
-              : overallLevel === "High"
-                ? "border-amber-500/40 bg-amber-500/10"
-                : "border-border bg-surface/60",
-          )}
-        >
+        <div>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="font-mono text-[11px] font-semibold">{overallLevel} impact</span>
+            <span
+              className={cn(
+                "font-mono text-[11px] font-semibold",
+                overallLevel === "Critical"
+                  ? "text-rose-400"
+                  : overallLevel === "High"
+                    ? "text-amber-400"
+                    : undefined,
+              )}
+            >
+              {overallLevel} impact
+            </span>
             <span className="text-muted-foreground font-mono text-[10px]">
               {crossRepoImpact.length} repo(s) · {signalRisk !== null ? `${signalRisk}/100 signal risk` : "from real import graph"}
             </span>
@@ -3073,7 +3073,7 @@ export function TeamNodeInspector({
     const legacyContent = selectedVersion?.content ?? legacyEvidence?.content ?? "";
     const legacyLineCount = legacyContent ? legacyContent.split("\n").length : 0;
     return (
-      <div className="rounded-2xl border border-border/60 bg-surface/50 p-5 sm:p-6">
+      <div>
         <Group label="Legacy file">
           {fileOptions.length ? (
             <select
@@ -3082,7 +3082,7 @@ export function TeamNodeInspector({
                 setSelectedLegacyKey(e.target.value || null);
                 setLegacySha(null);
               }}
-              className="border-border bg-background w-full rounded-xl px-3 py-2.5 text-sm outline-none"
+              className="border-b border-border bg-transparent w-full py-2.5 text-sm outline-none"
             >
               <option value="">Choose a legacy file…</option>
               {fileOptions.slice(0, 60).map((option) => (
@@ -3143,7 +3143,7 @@ export function TeamNodeInspector({
                 </Empty>
               )}
               {legacyContent && (
-                <pre className="bg-background/60 mt-3 max-h-56 overflow-auto rounded-xl p-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
+                <pre className="mt-3 max-h-56 overflow-auto font-mono text-[11px] leading-relaxed text-muted-foreground">
                   {legacyContent.split("\n").slice(0, 50).join("\n")}
                 </pre>
               )}
@@ -3196,10 +3196,10 @@ export function TeamNodeInspector({
               onClick={() => setHistoryFilter(value)}
               aria-pressed={historyFilter === value}
               className={cn(
-                "rounded-full border px-3 py-1.5 text-[11px]",
+                "px-1 py-1 text-[11px]",
                 historyFilter === value
-                  ? "border-foreground bg-foreground text-background font-medium"
-                  : "border-border/70 text-muted-foreground",
+                  ? "text-foreground font-medium"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               {value === "all" ? "All" : value === "commits" ? "Commits · PRs" : "Telemetry"}
@@ -3222,7 +3222,7 @@ export function TeamNodeInspector({
   };
 
   const MemoryPillar = () => (
-    <div className="rounded-2xl border border-border/60 bg-surface/50 p-5 sm:p-6">
+    <div>
       <Group label="What was done here">
         {areaEvents.length ? (
           areaEvents.slice(0, 24).map((event) => (
@@ -3291,7 +3291,7 @@ export function TeamNodeInspector({
               setCopied(false);
             }
           }}
-          className="bg-foreground text-background inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium"
+          className="text-primary inline-flex items-center gap-1.5 text-xs font-medium hover:underline"
         >
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
           {copied ? "Copied" : "Copy for Cursor / Claude Code"}
@@ -3369,7 +3369,9 @@ export function TeamNodeInspector({
               <p className="text-primary font-mono text-[11px]">{activeTab.eyebrow}</p>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{activeTab.headline}</h2>
+                  {activeTab.headline ? (
+                    <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{activeTab.headline}</h2>
+                  ) : null}
                   <p className="text-muted-foreground mt-2 text-sm leading-relaxed">{activeTab.subtitle}</p>
                 </div>
                 <button
