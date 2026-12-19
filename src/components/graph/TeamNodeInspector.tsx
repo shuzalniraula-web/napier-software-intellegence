@@ -622,12 +622,35 @@ export function TeamNodeInspector({
       const resources = new Map(
         (snapshot.analysis.resources ?? []).map((r) => [r.id, r.name]),
       );
+      // Evidence source B: the service/resource catalogue lists the files
+      // that use it. Stored snapshots often carry usage here but not on the
+      // file rows — reading only file.services misses half the repos.
+      const serviceFiles = new Map<string, string[]>();
+      for (const service of snapshot.analysis.services ?? []) {
+        for (const file of service.files ?? []) {
+          serviceFiles.set(file, [...(serviceFiles.get(file) ?? []), service.id]);
+        }
+      }
+      const resourceFiles = new Map<string, string[]>();
+      for (const resource of snapshot.analysis.resources ?? []) {
+        for (const use of resource.uses ?? []) {
+          resourceFiles.set(use.path, [...(resourceFiles.get(use.path) ?? []), resource.id]);
+        }
+      }
       for (const file of snapshot.analysis.files ?? []) {
-        for (const serviceId of file.services ?? []) {
+        const serviceIds = new Set<string>([
+          ...(file.services ?? []),
+          ...(serviceFiles.get(file.path) ?? []),
+        ]);
+        for (const serviceId of serviceIds) {
           if (serviceId) add("service", serviceId, services.get(serviceId) ?? serviceId, repository, file.path);
         }
-        for (const use of file.resources ?? []) {
-          if (use.id) add("resource", use.id, resources.get(use.id) ?? use.id, repository, file.path);
+        const resourceIds = new Set<string>([
+          ...(file.resources ?? []).map((use) => use.id),
+          ...(resourceFiles.get(file.path) ?? []),
+        ]);
+        for (const resourceId of resourceIds) {
+          if (resourceId) add("resource", resourceId, resources.get(resourceId) ?? resourceId, repository, file.path);
         }
       }
     }
@@ -641,7 +664,12 @@ export function TeamNodeInspector({
           .map(([repository, files]) => ({ repository, files: [...files].sort() })),
       }))
       .filter((surface) => surface.usage.length >= 2)
-      .sort((a, b) => b.usage.length - a.usage.length);
+      .sort(
+        (a, b) =>
+          b.usage.length - a.usage.length ||
+          a.kind.localeCompare(b.kind) ||
+          a.name.localeCompare(b.name),
+      );
   }, [snapshots, scope.repos]);
 
   const surfaceLinks = useMemo<SurfaceLink[]>(() => {
@@ -662,7 +690,12 @@ export function TeamNodeInspector({
         }
       }
     }
-    return [...links.values()].sort((a, b) => b.surfaces.length - a.surfaces.length);
+    return [...links.values()].sort(
+      (a, b) =>
+        b.surfaces.length - a.surfaces.length ||
+        a.owner.localeCompare(b.owner) ||
+        a.consumer.localeCompare(b.consumer),
+    );
   }, [sharedSurfaces]);
 
   /* Exact shared-surface blast radius: the node's real files (or all
@@ -704,8 +737,10 @@ export function TeamNodeInspector({
       }
     }
     return {
-      seedRepos: [...seedsByRepo.keys()],
-      impacted: [...byRepo.entries()].map(([repository, value]) => ({ repository, ...value })),
+      seedRepos: [...seedsByRepo.keys()].sort(),
+      impacted: [...byRepo.entries()]
+        .map(([repository, value]) => ({ repository, ...value }))
+        .sort((a, b) => b.files.length - a.files.length || a.repository.localeCompare(b.repository)),
     };
   }, [sharedSurfaces, nodePathsList]);
 

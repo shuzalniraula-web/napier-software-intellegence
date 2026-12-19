@@ -26,6 +26,10 @@ export const Route = createFileRoute("/api/health/workspace-data")({
           let historyCommits = 0;
           let pullRequests = 0;
           let internalEdges = 0;
+          let fileServiceRefs = 0;
+          let fileResourceRefs = 0;
+          let serviceFileRefs = 0;
+          let resourceUseRefs = 0;
           for (const row of rows as Array<{ context?: unknown }>) {
             const ctx =
               row.context && typeof row.context === "object" && !Array.isArray(row.context)
@@ -41,9 +45,19 @@ export const Route = createFileRoute("/api/health/workspace-data")({
             services += Array.isArray(analysis["services"]) ? analysis["services"].length : 0;
             resources += Array.isArray(analysis["resources"]) ? analysis["resources"].length : 0;
             envVars += Array.isArray(analysis["envVars"]) ? analysis["envVars"].length : 0;
+            for (const raw of Array.isArray(analysis["services"]) ? analysis["services"] : []) {
+              const s = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+              serviceFileRefs += Array.isArray(s["files"]) ? s["files"].length : 0;
+            }
+            for (const raw of Array.isArray(analysis["resources"]) ? analysis["resources"] : []) {
+              const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+              resourceUseRefs += Array.isArray(r["uses"]) ? r["uses"].length : 0;
+            }
             for (const raw of analysisFiles) {
               const file = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
               exports += Array.isArray(file["exports"]) ? file["exports"].length : 0;
+              fileServiceRefs += Array.isArray(file["services"]) ? file["services"].length : 0;
+              fileResourceRefs += Array.isArray(file["resources"]) ? file["resources"].length : 0;
               internalEdges += Array.isArray(file["imports"])
                 ? (file["imports"] as unknown[]).filter((imp) => {
                     const i = imp && typeof imp === "object" ? (imp as Record<string, unknown>) : {};
@@ -58,15 +72,19 @@ export const Route = createFileRoute("/api/health/workspace-data")({
             historyCommits += Array.isArray(history["commits"]) ? history["commits"].length : 0;
             pullRequests += Array.isArray(history["pullRequests"]) ? history["pullRequests"].length : 0;
           }
-          const signals = await supabaseAdmin
+          // These tables are not in the generated Supabase types yet; use a
+          // narrow untyped client for count-only reads.
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const db = supabaseAdmin as unknown as { from(table: string): any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+          const signals = await db
             .from("workspace_signals")
             .select("id", { count: "exact", head: true })
             .eq("workspace_id", workspaceId);
-          const lessons = await supabaseAdmin
+          const lessons = await db
             .from("nykst_consequence_memory")
             .select("id", { count: "exact", head: true })
             .eq("workspace_id", workspaceId);
-          const incidents = await supabaseAdmin
+          const incidents = await db
             .from("consequence_memories")
             .select("id", { count: "exact", head: true })
             .eq("workspace_id", workspaceId);
@@ -76,6 +94,10 @@ export const Route = createFileRoute("/api/health/workspace-data")({
             analysisFiles: files,
             exports,
             internalEdges,
+            fileServiceRefs,
+            fileResourceRefs,
+            serviceFileRefs,
+            resourceUseRefs,
             services,
             resources,
             envVars,
