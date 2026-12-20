@@ -146,8 +146,10 @@ export function KnowledgeGraph({
     if (hit) selectDot(hit.dot.key);
   };
 
-  const W = Math.round(Math.min(1900, Math.max(1000, 820 * aspect)));
-  const H = Math.round(Math.min(1100, Math.max(600, W / Math.max(aspect, 0.2))));
+  // Cap the viewBox so text/dots render at a readable scale in the
+  // workspace canvas area (~900px wide), not shrunk from a 1900-unit box.
+  const W = Math.round(Math.min(1150, Math.max(900, 760 * aspect)));
+  const H = Math.round(Math.min(880, Math.max(540, W / Math.max(aspect, 0.2))));
   const cx = W / 2;
   const cy = H / 2;
   const n = Math.max(rings.length, 1);
@@ -199,7 +201,7 @@ export function KnowledgeGraph({
       return (
         <span
           key={`${item.key}-${item.label}`}
-          className="bg-surface-2 text-muted-foreground inline-flex rounded-full px-3 py-1 text-[12px]"
+          className="border-border/70 bg-surface-2 text-foreground/80 inline-flex rounded-full border px-3 py-1 text-[12px]"
         >
           {item.label}
         </span>
@@ -209,7 +211,7 @@ export function KnowledgeGraph({
         key={`${item.key}-${item.label}`}
         type="button"
         onClick={() => selectDot(item.key)}
-        className="bg-surface-2 hover:bg-primary/15 hover:text-primary inline-flex rounded-full px-3 py-1 text-[12px] transition-colors"
+        className="border-border/70 bg-surface-2 hover:bg-primary/15 hover:text-primary inline-flex rounded-full border px-3 py-1 text-[12px] transition-colors"
       >
         {item.label}
       </button>
@@ -254,9 +256,11 @@ export function KnowledgeGraph({
                 y1={cy}
                 x2={mounted ? p.x : cx}
                 y2={mounted ? p.y : cy}
-                stroke="var(--input)"
+                style={{
+                  stroke: "color-mix(in oklab, var(--foreground) 18%, transparent)",
+                }}
                 strokeWidth={1}
-                strokeOpacity={ringDimmed(ring) ? 0.15 : 0.45}
+                strokeOpacity={ringDimmed(ring) ? 0.25 : 0.8}
                 className="transition-all duration-500"
               />
             );
@@ -296,9 +300,11 @@ export function KnowledgeGraph({
                   y1={p.y}
                   x2={dp.x}
                   y2={dp.y}
-                  stroke="var(--input)"
+                  style={{
+                    stroke: "color-mix(in oklab, var(--foreground) 14%, transparent)",
+                  }}
                   strokeWidth={1}
-                  strokeOpacity={dimmed(dot.key) ? 0.12 : 0.4}
+                  strokeOpacity={dimmed(dot.key) ? 0.2 : 0.65}
                 />
               );
             });
@@ -326,25 +332,25 @@ export function KnowledgeGraph({
                     <circle
                       cx={0}
                       cy={0}
-                      r={isSel ? 5 : isConn && selectedKey ? 4.5 : 3.5}
+                      r={isSel ? 6 : isConn && selectedKey ? 5 : 4.2}
                       fill={dimmed(dot.key) ? "var(--border)" : "var(--primary)"}
                       fillOpacity={dimmed(dot.key) ? 0.5 : 1}
                       className="cursor-pointer"
                     />
-                    {(isSel || hoverKey === dot.key || (selectedKey !== null && isConn)) && (
-                      <text
-                        x={dp.x < cx ? -7 : 7}
-                        y={3}
-                        textAnchor={dp.x < cx ? "end" : "start"}
-                        className={
-                          isSel || hoverKey === dot.key
-                            ? "fill-foreground font-mono text-[10px] cursor-pointer"
-                            : "fill-muted-foreground font-mono text-[9px] cursor-pointer"
-                        }
-                      >
-                        {truncate(dot.label, 24)}
-                      </text>
-                    )}
+                    <text
+                      x={dp.x < cx ? -8 : 8}
+                      y={3.5}
+                      textAnchor={dp.x < cx ? "end" : "start"}
+                      className={
+                        isSel || hoverKey === dot.key
+                          ? "fill-foreground font-mono text-[11px] cursor-pointer"
+                          : selectedKey !== null && isConn
+                            ? "fill-foreground/80 font-mono text-[10px] cursor-pointer"
+                            : "fill-muted-foreground font-mono text-[9.5px] cursor-pointer"
+                      }
+                    >
+                      {truncate(dot.label, 22)}
+                    </text>
                   </g>
                 );
               }),
@@ -357,12 +363,12 @@ export function KnowledgeGraph({
             onClick={reset}
             opacity={selectedKey ? 0.75 : 1}
           >
-            <circle cx={cx} cy={cy} r={48} fill="var(--primary)" />
+            <circle cx={cx} cy={cy} r={50} fill="var(--primary)" />
             <text
               x={cx}
               y={cy - 6}
               textAnchor="middle"
-              className="fill-primary-foreground text-[15px] font-bold tracking-tight"
+              className="fill-primary-foreground text-[17px] font-bold tracking-tight"
             >
               {truncate(centerLabel, 16)}
             </text>
@@ -377,7 +383,7 @@ export function KnowledgeGraph({
                   x={cx}
                   y={cy + 9 + i * 11}
                   textAnchor="middle"
-                  className="fill-primary-foreground/85 font-mono text-[8px]"
+                  className="fill-primary-foreground/85 font-mono text-[9.5px]"
                 >
                   {truncate(part, 15)}
                 </text>
@@ -403,26 +409,30 @@ export function KnowledgeGraph({
               >
                 <rect
                   x={-w / 2}
-                  y={-13}
+                  y={-14}
                   width={w}
-                  height={26}
-                  rx={13}
-                  fill={isSel || open ? "var(--surface-2)" : "var(--surface)"}
-                  stroke={isSel ? "var(--primary)" : "var(--border)"}
+                  height={28}
+                  rx={14}
+                  style={{
+                    fill: "color-mix(in oklab, var(--foreground) 9%, var(--surface))",
+                    stroke: isSel
+                      ? "var(--primary)"
+                      : "color-mix(in oklab, var(--foreground) 22%, transparent)",
+                  }}
                   strokeWidth={isSel ? 1.5 : 1}
                 />
                 <text
                   x={-w / 2 + 12}
-                  y={4}
-                  className="fill-foreground text-[11px] font-medium"
+                  y={4.5}
+                  className="fill-foreground text-[12.5px] font-medium"
                 >
                   {truncate(ring.label, 24)}
                 </text>
                 <text
                   x={w / 2 - 10}
-                  y={4}
+                  y={4.5}
                   textAnchor="end"
-                  className="fill-muted-foreground font-mono text-[10px]"
+                  className="fill-muted-foreground font-mono text-[11px]"
                 >
                   {ring.dots.length}
                 </text>
@@ -503,7 +513,7 @@ export function KnowledgeGraph({
                     key={dot.key}
                     type="button"
                     onClick={() => selectDot(dot.key)}
-                    className="bg-surface-2 hover:bg-primary/15 hover:text-primary inline-flex rounded-full px-3 py-1 text-[12px] transition-colors"
+                    className="border-border/70 bg-surface-2 hover:bg-primary/15 hover:text-primary inline-flex rounded-full border px-3 py-1 text-[12px] transition-colors"
                   >
                     {dot.label}
                   </button>
