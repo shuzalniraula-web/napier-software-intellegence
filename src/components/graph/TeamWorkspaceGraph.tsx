@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, GitBranch, Layers3, LoaderCircle } from "lucide-react";
 import { GraphCanvas, type NodeSignal } from "@/components/graph/GraphCanvas";
+import {
+  KnowledgeGraph,
+  type KnowledgeDot,
+  type KnowledgeRing,
+} from "@/components/graph/KnowledgeGraph";
 import { nodePaths } from "@/lib/node-evidence";
 import { pathMatches } from "@/lib/part-health";
 import { calibrationForPaths } from "@/lib/calibrated-risk";
@@ -446,6 +451,185 @@ export function TeamWorkspaceGraph({
   const graphRoot = detailRoot ?? portfolioRoot;
   const center = path.at(-1) ?? graphRoot;
   const nodes = childrenOf(center);
+
+  /* Knowledge-graph rings/dots for the portfolio level (both views).
+     Edges are real: shared services/resources across stored analyses,
+     member ownership, and signal→repo links from the same tree below. */
+  const knowledgeRings = useMemo<KnowledgeRing[]>(() => {
+    if (detailRoot) return [];
+    const serviceRepos = new Map<string, Set<string>>();
+    const servicesByRepo = new Map<string, Set<string>>();
+    const resourceRepos = new Map<string, Set<string>>();
+    const resourcesByRepo = new Map<string, Set<string>>();
+    const addTo = (map: Map<string, Set<string>>, key: string, value: string) => {
+      const set = map.get(key) ?? new Set<string>();
+      set.add(value);
+      map.set(key, set);
+    };
+    for (const row of contextRows) {
+      const repo = row.repository_full_name;
+      const analysis = record(record(row.context)["analysis"]);
+      for (const item of list(analysis["services"])) {
+        const s = record(item);
+        const name = text(s["name"]) || text(s["id"]);
+        if (!name) continue;
+        addTo(serviceRepos, name, repo);
+        addTo(servicesByRepo, repo, name);
+      }
+      for (const item of list(analysis["resources"])) {
+        const r = record(item);
+        const name = text(r["name"]) || text(r["id"]);
+        const service = text(r["service"]);
+        if (!name || !service) continue;
+        const label = `${service} · ${name}`;
+        addTo(resourceRepos, label, repo);
+        addTo(resourcesByRepo, repo, label);
+      }
+    }
+    const connectedRepos = (repo: string): string[] => {
+      const out = new Set<string>();
+      for (const name of servicesByRepo.get(repo) ?? [])
+        for (const other of serviceRepos.get(name) ?? []) if (other !== repo) out.add(other);
+      for (const label of resourcesByRepo.get(repo) ?? [])
+        for (const other of resourceRepos.get(label) ?? []) if (other !== repo) out.add(other);
+      return [...out].sort();
+    };
+    const repoKey = (full: string) => `repo:${full}`;
+    const repoItem = (full: string) => ({
+      key: repoKey(full),
+      label: full.split("/")[1] ?? full,
+    });
+    const contributorOf = (full: string) =>
+      repositories.find((r) => r.repository_full_name === full)?.contributor_github_login ?? "";
+
+    const buildDot = (dotNode: GraphNode, ringNode: GraphNode): KnowledgeDot => {
+      const ringLabel = ringNode.label;
+      if (dotNode.kind === "service" && dotNode.repo) {
+        const repo = dotNode.repo;
+        const connected = connectedRepos(repo);
+        const services = [...(servicesByRepo.get(repo) ?? [])].sort();
+        const resources = [...(resourcesByRepo.get(repo) ?? [])].sort();
+        const systemRepos = ringLabel === "Repositories & features";
+        return {
+          key: repoKey(repo),
+          label: repo.split("/")[1] ?? repo,
+          meta: `Owned by @${contributorOf(repo)} · ${repo} · connects to ${connected.length} other repo${connected.length === 1 ? "" : "s"}`,
+          graphNode: dotNode,
+          leftTitle: systemRepos ? "Uses" : "Connected repos",
+          left: systemRepos
+            ? [
+                ...services.map((name) => ({ key: `service:${name}`, label: name })),
+                ...resources.map((label) => ({ key: `resource:${label}`, label })),
+              ]
+            : connected.map(repoItem),
+          rightTitle: systemRepos ? "Connected repos" : "Shared services & data",
+          right: systemRepos
+            ? connected.map(repoItem)
+            : [
+                ...services.map((name) => ({ key: `label:service:${name}`, label: name })),
+                ...resources.map((label) => ({ key: `label:resource:${label}`, label })),
+              ],
+        };
+      }
+      if (ringLabel === "Shared services") {
+        const repos = [...(serviceRepos.get(dotNode.label) ?? [])].sort();
+        return {
+          key: `service:${dotNode.label}`,
+          label: dotNode.label,
+          meta: `${repos.length} repositories use this service`,
+          graphNode: dotNode,
+          leftTitle: "Shared by",
+          left: repos.map(repoItem),
+          rightTitle: "Owners",
+          right: [...new Set(repos.map(contributorOf).filter(Boolean))].map((login) => ({
+            key: `label:owner:${login}`,
+            label: `@${login}`,
+          })),
+        };
+      }
+      if (ringLabel === "Shared data resources") {
+        const repos = [...(resourceRepos.get(dotNode.label) ?? [])].sort();
+        return {
+          key: `resource:${dotNode.label}`,
+          label: dotNode.label,
+          meta: `${repos.length} repositories use this data resource`,
+          graphNode: dotNode,
+          leftTitle: "Shared by",
+          left: repos.map(repoItem),
+          rightTitle: "Owners",
+          right: [...new Set(repos.map(contributorOf).filter(Boolean))].map((login) => ({
+            key: `label:owner:${login}`,
+            label: `@${login}`,
+          })),
+        };
+      }
+      if (ringLabel === "People & ownership") {
+        const login = dotNode.label.replace(/^@/, "");
+        const member = members.find((m) => m.github_login === login);
+        const owned = repositories
+          .filter((r) => member && r.contributor_github_user_id === member.github_user_id)
+          .map((r) => r.repository_full_name)
+          .sort();
+        return {
+          key: `member:${login}`,
+          label: dotNode.label,
+          meta: dotNode.summary,
+          graphNode: dotNode,
+          leftTitle: "Owns",
+          left: owned.map(repoItem),
+          rightTitle: "Team",
+          right: member?.team_name
+            ? [{ key: `label:team:${member.team_name}`, label: member.team_name }]
+            : [],
+        };
+      }
+      if (ringLabel === "Live signals") {
+        return {
+          key: dotNode.id,
+          label: dotNode.label,
+          meta: dotNode.summary,
+          graphNode: dotNode,
+          leftTitle: "Repository",
+          left: dotNode.repo
+            ? [repoItem(dotNode.repo)]
+            : [{ key: "label:workspace", label: "Whole workspace" }],
+          rightTitle: "Activity",
+          right: [],
+        };
+      }
+      return {
+        key: dotNode.id,
+        label: dotNode.label,
+        meta: dotNode.summary,
+        graphNode: dotNode,
+        leftTitle: "Depends on",
+        left: dotNode.dependencies.map((dep) => ({ key: `label:dep:${dep}`, label: dep })),
+        rightTitle: "Used by",
+        right: dotNode.dependents.map((dep) => ({ key: `label:dep:${dep}`, label: dep })),
+      };
+    };
+
+    return nodes.map((ringNode) => {
+      let dotNodes = childrenOf(ringNode);
+      if (ringNode.label === "Repositories & features") {
+        const seen = new Set<string>();
+        dotNodes = dotNodes
+          .flatMap((group) => childrenOf(group))
+          .filter((child) => {
+            if (!child.repo || seen.has(child.repo)) return false;
+            seen.add(child.repo);
+            return true;
+          });
+      }
+      return {
+        id: ringNode.id,
+        label: ringNode.label,
+        meta: ringNode.summary,
+        graphNode: ringNode,
+        dots: dotNodes.map((child) => buildDot(child, ringNode)),
+      };
+    });
+  }, [detailRoot, center, contextRows, repositories, members]);
   const nodeSignals = useMemo(() => {
     const map: Record<string, NodeSignal> = {};
     for (const candidate of [graphRoot, ...nodes]) {
@@ -620,16 +804,26 @@ export function TeamWorkspaceGraph({
           />
           <div className="relative min-w-0">
             {nodes.length ? (
-              <GraphCanvas
-                center={center}
-                nodes={nodes}
-                childKind={childKind}
-                onSelect={selectNode}
-                onInspect={setInspected}
-                selectedId={selectedId}
-                technical={false}
-                nodeSignals={nodeSignals}
-              />
+              detailRoot ? (
+                <GraphCanvas
+                  center={center}
+                  nodes={nodes}
+                  childKind={childKind}
+                  onSelect={selectNode}
+                  onInspect={setInspected}
+                  selectedId={selectedId}
+                  technical={false}
+                  nodeSignals={nodeSignals}
+                />
+              ) : (
+                <KnowledgeGraph
+                  centerLabel={center.label}
+                  centerSub={`${repositories.length} repositories · ${members.length} people`}
+                  rings={knowledgeRings}
+                  onOpenNode={selectNode}
+                  onInspectNode={setInspected}
+                />
+              )
             ) : (
               <div className="grid h-full place-items-center px-6 text-center text-sm text-muted-foreground">
                 {focusedRepo
