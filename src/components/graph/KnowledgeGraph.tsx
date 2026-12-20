@@ -802,9 +802,17 @@ export function KnowledgeGraph({
                       >
                         <span className="text-foreground/90 flex items-center gap-1 text-[10px] font-medium">
                           <Icon className="size-3 shrink-0 opacity-70" />
-                          <span className="truncate">{card.label}</span>
+                          <span className="truncate" title={card.label}>
+                            {card.id === "code"
+                              ? "Code"
+                              : card.id === "architecture"
+                                ? "Arch."
+                                : card.label}
+                          </span>
                         </span>
-                        <span className={`mt-1 block truncate text-[10px] font-medium ${TONE_TEXT[card.tone]}`}>
+                        <span
+                          className={`mt-1 block text-[10px] leading-tight font-medium break-words ${TONE_TEXT[card.tone]}`}
+                        >
                           {card.value}
                         </span>
                       </button>
