@@ -140,6 +140,7 @@ export function KnowledgeGraph({
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [expandedDots, setExpandedDots] = useState<Set<string>>(new Set());
+  const [depFocus, setDepFocus] = useState(false);
   const [expandAll, setExpandAll] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [selectedRingId, setSelectedRingId] = useState<string | null>(null);
@@ -183,6 +184,52 @@ export function KnowledgeGraph({
     return keys;
   }, [selected]);
 
+  // Focus sets for the two view modes: normal click keeps the selected node
+  // + descendants + 1-hop dependencies clear and dims ancestors/unrelated;
+  // dependency (icon) mode keeps only the selected node + its dependencies.
+  const focusSets = useMemo(() => {
+    if (!selected)
+      return {
+        deps: new Set<string>(),
+        desc: new Set<string>(),
+        anc: new Set<string>(),
+      };
+    const deps = new Set<string>();
+    for (const item of [...selected.dot.left, ...selected.dot.right]) deps.add(item.key);
+    const desc = new Set<string>();
+    const walkDown = (d: KnowledgeDot) => {
+      for (const child of d.children ?? []) {
+        desc.add(child.key);
+        walkDown(child);
+      }
+    };
+    walkDown(selected.dot);
+    return { deps, desc, anc: new Set<string>(selected.ancestors) };
+  }, [selected]);
+
+  const nodeOpacity = (key: string): number => {
+    if (!selectedKey || !selected) return 1;
+    if (key === selected.dot.key) return 1;
+    if (depFocus) return focusSets.deps.has(key) ? 1 : 0.1;
+    if (focusSets.desc.has(key) || focusSets.deps.has(key)) return 1;
+    if (focusSets.anc.has(key)) return 0.45;
+    return 0.15;
+  };
+  const ringOpacity = (ring: KnowledgeRing): number => {
+    if (!selectedKey || !selected) return 1;
+    const hasDep =
+      (ring.key ? focusSets.deps.has(ring.key) : false) ||
+      [...dotIndex.values()].some(
+        (entry) => entry.ring.id === ring.id && focusSets.deps.has(entry.dot.key),
+      );
+    if (depFocus) {
+      if (ring.id === selected.ring.id) return 0.18;
+      return hasDep ? 0.55 : 0.08;
+    }
+    if (ring.id === selected.ring.id) return 0.38;
+    return hasDep ? 0.5 : 0.15;
+  };
+
   const isExpanded = (ringId: string) => {
     if (expandAll) return true;
     if (expanded.has(ringId)) return true;
@@ -222,7 +269,9 @@ export function KnowledgeGraph({
   };
 
   const handleDotClick = (dot: KnowledgeDot) => {
+    // Pill-body click = expand/focus mode: select + reveal children.
     // Clicking the selected pill again steps back one level (deselect only).
+    setDepFocus(false);
     if (selectedKey === dot.key) {
       setSelectedKey(null);
       return;
@@ -230,7 +279,15 @@ export function KnowledgeGraph({
     selectDot(dot.key, true);
   };
 
+  const handleIconClick = (e: React.MouseEvent, dot: KnowledgeDot) => {
+    // Note-icon click = dependency mode: only this node + its dependencies.
+    e.stopPropagation();
+    selectDot(dot.key, true);
+    setDepFocus(true);
+  };
+
   const clickRing = (ring: KnowledgeRing) => {
+    setDepFocus(false);
     if (isExpanded(ring.id) && selectedRingId === ring.id && !selectedKey) {
       setExpanded((prev) => {
         const next = new Set(prev);
@@ -254,9 +311,11 @@ export function KnowledgeGraph({
     setSelectedKey(null);
     setSelectedRingId(null);
     setQuery("");
+    setDepFocus(false);
   };
 
   const stepBack = () => {
+    setDepFocus(false);
     if (selectedKey) {
       setSelectedKey(null);
       return;
@@ -281,7 +340,10 @@ export function KnowledgeGraph({
     const hit = rings
       .flatMap((ring) => ring.dots.map((dot) => ({ dot, ring })))
       .find(({ dot }) => dot.label.toLowerCase().includes(q));
-    if (hit) selectDot(hit.dot.key, true);
+    if (hit) {
+      setDepFocus(false);
+      selectDot(hit.dot.key, true);
+    }
   };
 
   /* ---------- deterministic packed layout (local coords, center at 0,0) ---------- */
@@ -413,14 +475,6 @@ export function KnowledgeGraph({
           graphNode: selectedRing.graphNode,
         }
       : null);
-  const dimmed = (key: string) => selectedKey !== null && !connectedKeys.has(key);
-  const ringDimmed = (ring: KnowledgeRing) =>
-    selectedKey !== null &&
-    !connectedKeys.has(ring.id) &&
-    ![...dotIndex.values()].some(
-      (entry) => entry.ring.id === ring.id && connectedKeys.has(entry.dot.key),
-    );
-
   const visiblePills: Array<{
     dot: KnowledgeDot;
     depth: number;
@@ -534,7 +588,10 @@ export function KnowledgeGraph({
       <button
         key={`${item.key}-${item.label}`}
         type="button"
-        onClick={() => selectDot(item.key)}
+        onClick={() => {
+          setDepFocus(false);
+          selectDot(item.key);
+        }}
         className="border-border/70 bg-surface-2 hover:border-primary/50 hover:text-primary inline-flex rounded-md border px-2.5 py-1 text-[12px] transition-colors"
       >
         {item.label}
@@ -554,13 +611,24 @@ export function KnowledgeGraph({
     for (const ancestorKey of selected?.ancestors ?? []) {
       const entry = dotIndex.get(ancestorKey);
       if (entry)
-        crumbs.push({ label: entry.dot.label, onClick: () => selectDot(ancestorKey, true) });
+        crumbs.push({
+          label: entry.dot.label,
+          onClick: () => {
+            setDepFocus(false);
+            selectDot(ancestorKey, true);
+          },
+        });
     }
     if (selected)
       crumbs.push({ label: selected.dot.label, onClick: () => setSelectedKey(null) });
   }
 
-  const edgePath = (from: Pos, to: Pos, key: string, strong: boolean) => {
+  const edgePath = (
+    from: Pos,
+    to: Pos,
+    key: string,
+    visual: { stroke: string | undefined; opacity: number; width: number },
+  ) => {
     const midX = (from.x + to.x) / 2;
     const midY = (from.y + to.y) / 2;
     const c1x = from.x + (midX - from.x) * 0.9;
@@ -572,18 +640,20 @@ export function KnowledgeGraph({
         key={key}
         d={`M ${from.x} ${from.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${to.x} ${to.y}`}
         fill="none"
-        stroke={strong ? "#38bdf8" : undefined}
+        stroke={visual.stroke}
         style={
-          strong
+          visual.stroke
             ? undefined
             : { stroke: "color-mix(in oklab, var(--foreground) 16%, transparent)" }
         }
-        strokeWidth={strong ? 2 : 1.1}
-        strokeOpacity={strong ? 0.95 : 0.5}
+        strokeWidth={visual.width}
+        strokeOpacity={visual.opacity}
         strokeLinecap="round"
       />
     );
   };
+  const focusVisual = { stroke: "#38bdf8", opacity: 0.95, width: 2 };
+  const depVisual = { stroke: "#f59e0b", opacity: 0.95, width: 2.2 };
 
   return (
     <div
@@ -709,7 +779,7 @@ export function KnowledgeGraph({
                   y2={mounted ? p.y : hubPos.y}
                   style={{ stroke: "color-mix(in oklab, var(--foreground) 16%, transparent)" }}
                   strokeWidth={1}
-                  strokeOpacity={ringDimmed(ring) ? 0.25 : 0.55}
+                  strokeOpacity={ringOpacity(ring) * 0.55}
                   className="transition-all duration-500"
                 />
               );
@@ -726,7 +796,7 @@ export function KnowledgeGraph({
                     ? ringPosOf.get(rings[targetRingIdx]!.id)
                     : undefined);
                 if (!from || !to) return null;
-                return edgePath(from, to, `e-${item.key}`, true);
+                return edgePath(from, to, `e-${item.key}`, depFocus ? depVisual : focusVisual);
               })}
 
             {/* selected ring edges */}
@@ -740,14 +810,18 @@ export function KnowledgeGraph({
                     ? ringPosOf.get(rings[targetRingIdx]!.id)
                     : pillPos.get(targetKey);
                 if (!from || !to) return null;
-                return edgePath(from, to, `re-${targetKey}`, true);
+                return edgePath(from, to, `re-${targetKey}`, focusVisual);
               })}
 
             {/* parent -> member lines (all depths, subtle) */}
             {visiblePills.map(({ dot, parentPos }) => {
               const dp = pillPos.get(dot.key);
               if (!dp || !parentPos) return null;
-              return edgePath(parentPos, dp, `dl-${dot.key}`, false);
+              return edgePath(parentPos, dp, `dl-${dot.key}`, {
+                stroke: undefined,
+                opacity: selectedKey ? (nodeOpacity(dot.key) >= 1 ? 0.5 : 0.06) : 0.2,
+                width: 1.1,
+              });
             })}
 
             {/* member pills (all depths; outline color = depth) */}
@@ -765,7 +839,7 @@ export function KnowledgeGraph({
                   className="transition-transform duration-500 ease-out"
                   style={{
                     transitionDelay: `${di * 15}ms`,
-                    opacity: mounted ? (dimmed(dot.key) ? 0.22 : 1) : 0,
+                    opacity: mounted ? nodeOpacity(dot.key) : 0,
                     filter: isSel ? "drop-shadow(0 0 10px rgba(56,189,248,0.55))" : undefined,
                   }}
                   onMouseEnter={() => setHoverKey(dot.key)}
@@ -788,7 +862,13 @@ export function KnowledgeGraph({
                     }}
                     strokeWidth={isSel ? 1.8 : 1.2}
                   />
-                  <g transform={`translate(${-w / 2 + 8}, -6)`} className="cursor-pointer">
+                  <g
+                    transform={`translate(${-w / 2 + 8}, -6)`}
+                    className="cursor-pointer"
+                    onClick={(e) => handleIconClick(e, dot)}
+                  >
+                    <title>Show dependencies</title>
+                    <rect x={-3} y={-3} width={17} height={18} fill="transparent" />
                     <rect x={0} y={0} width={11} height={12} rx={2.5} fill="none" stroke="#6ea8ff" strokeWidth={1.2} />
                     <path d="M3 4.5h5M3 7.5h5" stroke="#6ea8ff" strokeWidth={1.1} />
                   </g>
@@ -867,7 +947,7 @@ export function KnowledgeGraph({
                   transform={`translate(${mounted ? p.x : hubPos.x}, ${mounted ? p.y : hubPos.y})`}
                   className="transition-transform duration-500 ease-out cursor-pointer"
                   style={{
-                    opacity: mounted ? (ringDimmed(ring) ? 0.3 : 1) : 0,
+                    opacity: mounted ? ringOpacity(ring) : 0,
                     filter: "drop-shadow(0 4px 14px rgba(0,0,0,0.45))",
                   }}
                   onClick={() => clickRing(ring)}
@@ -1011,7 +1091,10 @@ export function KnowledgeGraph({
                     <button
                       key={dot.key}
                       type="button"
-                      onClick={() => selectDot(dot.key)}
+                      onClick={() => {
+                        setDepFocus(false);
+                        selectDot(dot.key);
+                      }}
                       className="border-border/70 bg-surface-2 hover:border-primary/50 hover:text-primary inline-flex rounded-md border px-2.5 py-1 text-[12px] transition-colors"
                     >
                       {dot.label}
