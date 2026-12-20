@@ -584,7 +584,11 @@ export function KnowledgeGraph({
   const fitZoom = () => {
     const el = frameRef.current;
     if (!el || !stageW || !stageH) return 1;
-    return Math.min(el.clientWidth / stageW, el.clientHeight / stageH, 1.5);
+    const raw = Math.min(el.clientWidth / stageW, el.clientHeight / stageH);
+    // Breathe like the reference: fill most of the frame with calm margins,
+    // never upscale beyond a slight 1.15x (no giant zoomed cards).
+    const margined = raw > 1 ? raw * 0.82 : raw * 0.94;
+    return Math.min(1.15, Math.max(0.35, margined));
   };
   const fitView = () => {
     setZoom(fitZoom());
@@ -592,12 +596,11 @@ export function KnowledgeGraph({
     if (el) requestAnimationFrame(() => el.scrollTo({ left: 0, top: 0 }));
   };
 
-  // First impression: fit the whole stage into the frame on mount and on
-  // view change so there is never a blank band above the graph.
+  // First impression: fit the whole stage into the frame (with breathing
+  // margins) on mount and on view change so there is never a blank band
+  // above the graph — and never an over-zoomed one either.
   useEffect(() => {
-    const frame = frameRef.current;
-    if (!frame || !stageW || !stageH) return;
-    const z = Math.min(frame.clientWidth / stageW, frame.clientHeight / stageH, 1.6);
+    const z = fitZoom();
     if (Number.isFinite(z) && z > 0) setZoom(z);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [centerLabel, view]);
