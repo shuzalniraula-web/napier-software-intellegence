@@ -176,12 +176,36 @@ export function KnowledgeGraph({
     return false;
   };
 
-  const selectDot = (key: string) => {
+  const selectDot = (key: string, force = false) => {
+    // Clicking the selected member again steps back one level (deselect),
+    // instead of requiring Reset. Search passes force to always select.
+    if (!force && selectedKey === key) {
+      setSelectedKey(null);
+      return;
+    }
     const hit = dotIndex.get(key);
     if (!hit) return;
     setSelectedKey(key);
     setSelectedRingId(hit.ring.id);
     setExpanded((prev) => new Set(prev).add(hit.ring.id));
+  };
+
+  const stepBack = () => {
+    if (selectedKey) {
+      setSelectedKey(null);
+      return;
+    }
+    if (selectedRingId) {
+      setExpanded((prev) => {
+        const next = new Set(prev);
+        next.delete(selectedRingId);
+        return next;
+      });
+      setExpandAll(false);
+      setSelectedRingId(null);
+      return;
+    }
+    reset();
   };
 
   const clickRing = (ring: KnowledgeRing) => {
@@ -221,7 +245,7 @@ export function KnowledgeGraph({
     const hit = rings
       .flatMap((ring) => ring.dots.map((dot) => ({ dot, ring })))
       .find(({ dot }) => dot.label.toLowerCase().includes(q));
-    if (hit) selectDot(hit.dot.key);
+    if (hit) selectDot(hit.dot.key, true);
   };
 
   // Readable fixed scale (see prior fix): cap viewBox width at 1150 units.
@@ -580,7 +604,7 @@ export function KnowledgeGraph({
           <g
             className="animate-node-in cursor-pointer"
             style={{ transformOrigin: `${cx}px ${cy}px`, filter: "drop-shadow(0 0 22px rgba(47,127,232,0.5))" }}
-            onClick={reset}
+            onClick={stepBack}
             opacity={selectedKey ? 0.8 : 1}
           >
             <circle cx={cx} cy={cy} r={58} fill="none" stroke="#2f7fe8" strokeOpacity={0.35} strokeWidth={1} />
