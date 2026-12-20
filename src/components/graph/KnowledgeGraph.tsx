@@ -254,8 +254,10 @@ export function KnowledgeGraph({
   const cx = W / 2;
   const cy = H / 2;
   const n = Math.max(rings.length, 1);
-  const ringRX = Math.min(W * 0.2, 290);
-  const ringRY = Math.min(H * 0.25, 205);
+  // Headroom so expanded clusters always fit inside the viewBox: top/bottom
+  // pills must never clip behind the controls or canvas edges.
+  const ringRX = Math.min(W * 0.17, 240);
+  const ringRY = Math.min(H * 0.17, 160);
 
   const ringPos = (i: number): Pos => {
     const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
@@ -272,13 +274,13 @@ export function KnowledgeGraph({
       const uy = Math.sin(angle);
       const px = -uy;
       const py = ux;
-      const dots = ring.dots.slice(0, 40);
+      const dots = ring.dots.slice(0, 24);
       const cols = Math.max(1, Math.ceil(Math.sqrt(dots.length * 1.5)));
       dots.forEach((dot, di) => {
         const col = di % cols;
         const row = Math.floor(di / cols);
-        const perp = (col - (cols - 1) / 2) * 122;
-        const out = 92 + row * 44;
+        const perp = (col - (cols - 1) / 2) * 118;
+        const out = 64 + row * 36;
         map.set(dot.key, {
           x: base.x + ux * out + px * perp,
           y: base.y + uy * out + py * perp,
@@ -409,11 +411,17 @@ export function KnowledgeGraph({
         </div>
       </div>
 
-      <div ref={frameRef} className="relative min-h-0 flex-1 select-none">
-        <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full" role="img" aria-label={centerLabel}>
+      <div ref={frameRef} className="relative min-h-0 flex-1 overflow-auto select-none">
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="h-full w-full"
+          style={{ minWidth: 860 }}
+          role="img"
+          aria-label={centerLabel}
+        >
           {/* faint orbit rings */}
           <ellipse cx={cx} cy={cy} rx={ringRX + 46} ry={ringRY + 38} fill="none" stroke="#22406e" strokeOpacity={0.4} />
-          <ellipse cx={cx} cy={cy} rx={ringRX + 170} ry={ringRY + 128} fill="none" stroke="#22406e" strokeOpacity={0.18} />
+          <ellipse cx={cx} cy={cy} rx={ringRX + 150} ry={ringRY + 96} fill="none" stroke="#22406e" strokeOpacity={0.18} />
 
           {/* center -> ring spokes */}
           {rings.map((ring, i) => {
@@ -479,7 +487,7 @@ export function KnowledgeGraph({
           {rings.map((ring, ri) => {
             if (!isExpanded(ring.id)) return null;
             const p = ringPos(ri);
-            return ring.dots.slice(0, 40).map((dot) => {
+            return ring.dots.slice(0, 24).map((dot) => {
               const dp = dotPositions.get(dot.key);
               if (!dp) return null;
               const midX = (p.x + dp.x) / 2;
@@ -537,12 +545,12 @@ export function KnowledgeGraph({
           {rings.map(
             (ring) =>
               isExpanded(ring.id) &&
-              ring.dots.slice(0, 40).map((dot, di) => {
+              ring.dots.slice(0, 24).map((dot, di) => {
                 const dp = dotPositions.get(dot.key);
                 if (!dp) return null;
                 const isSel = selectedKey === dot.key;
                 const isConn = connectedKeys.has(dot.key);
-                const w = Math.min(150, Math.max(92, dot.label.length * 6.4 + 34));
+                const w = Math.min(132, Math.max(92, dot.label.length * 6.4 + 34));
                 return (
                   <g
                     key={dot.key}
