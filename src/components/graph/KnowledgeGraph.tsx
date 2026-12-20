@@ -141,6 +141,7 @@ export function KnowledgeGraph({
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [expandedDots, setExpandedDots] = useState<Set<string>>(new Set());
   const [depFocus, setDepFocus] = useState(false);
+  const [depKey, setDepKey] = useState<string | null>(null);
   const [expandAll, setExpandAll] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [selectedRingId, setSelectedRingId] = useState<string | null>(null);
@@ -280,10 +281,11 @@ export function KnowledgeGraph({
   };
 
   const handleIconClick = (e: React.MouseEvent, dot: KnowledgeDot) => {
-    // Note-icon click = dependency mode: only this node + its dependencies.
+    // ^ button click = dependency view: only this node + its dependencies.
     e.stopPropagation();
     selectDot(dot.key, true);
     setDepFocus(true);
+    setDepKey(dot.key);
   };
 
   const clickRing = (ring: KnowledgeRing) => {
@@ -475,6 +477,78 @@ export function KnowledgeGraph({
           graphNode: selectedRing.graphNode,
         }
       : null);
+  /* Dependency view (^ button): center node + grouped USED BY / DEPENDS ON. */
+  const depRing = depKey?.startsWith("ring:")
+    ? rings.find((r) => r.id === depKey.slice(5))
+    : undefined;
+  const depEntry = depKey && !depKey.startsWith("ring:") ? dotIndex.get(depKey) : undefined;
+  const groupItems = (items: KnowledgeItem[]) => {
+    const groups = new Map<
+      string,
+      { label: string; count: number; firstKey: string | null }
+    >();
+    for (const item of items) {
+      let label = item.label;
+      let firstKey: string | null = item.key;
+      const hit = dotIndex.get(item.key);
+      if (hit) {
+        const chain = [
+          hit.ring.label,
+          ...hit.ancestors.map((k) => dotIndex.get(k)?.dot.label ?? k),
+        ].filter(Boolean);
+        label = chain.length ? chain.join(" › ") : hit.ring.label;
+      } else {
+        const ringHit = rings.find((r) => r.key === item.key);
+        if (ringHit) label = ringHit.label;
+        else firstKey = null;
+      }
+      const existing = groups.get(label);
+      if (existing) existing.count += 1;
+      else groups.set(label, { label, count: 1, firstKey });
+    }
+    return [...groups.values()];
+  };
+  const jumpToKey = (key: string) => {
+    setDepKey(null);
+    setDepFocus(false);
+    const ring = rings.find((r) => r.key === key);
+    if (ring) {
+      setSelectedRingId(ring.id);
+      setSelectedKey(null);
+      setExpanded((prev) => new Set(prev).add(ring.id));
+      return;
+    }
+    selectDot(key, true);
+  };
+  const depCenter = depRing || depEntry
+    ? {
+        label: depEntry?.dot.label ?? depRing!.label,
+        sub: depEntry
+          ? [
+              depEntry.ring.label,
+              ...depEntry.ancestors.map((k) => dotIndex.get(k)?.dot.label ?? k),
+            ].join(" › ")
+          : centerLabel,
+        depends:
+          depEntry?.dot.left ?? depRing?.panel?.left ?? [],
+        usedBy:
+          depEntry?.dot.right ?? depRing?.panel?.right ?? [],
+        crumbs: [
+          { label: centerLabel, key: null as string | null },
+          ...(depEntry
+            ? [
+                { label: depEntry.ring.label, key: `ring:${depEntry.ring.id}` },
+                ...depEntry.ancestors.map((k) => ({
+                  label: dotIndex.get(k)?.dot.label ?? k,
+                  key: k,
+                })),
+                { label: depEntry.dot.label, key: depEntry.dot.key },
+              ]
+            : [{ label: depRing!.label, key: `ring:${depRing!.id}` }]),
+        ],
+      }
+    : null;
+
   const visiblePills: Array<{
     dot: KnowledgeDot;
     depth: number;
@@ -724,7 +798,7 @@ export function KnowledgeGraph({
         </div>
       </div>
 
-      {(selectedRingId || selectedKey) && (
+      {!depCenter && (selectedRingId || selectedKey) && (
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 px-3 pb-1 text-[11px]">
           {crumbs.map((crumb, i) => (
             <span key={`${crumb.label}-${i}`} className="flex items-center gap-1.5">
@@ -745,6 +819,8 @@ export function KnowledgeGraph({
         </nav>
       )}
 
+      {!depCenter && (
+        <>
       <div
         ref={frameRef}
         className="relative flex min-h-0 flex-1 cursor-grab overflow-auto select-none active:cursor-grabbing"
@@ -830,7 +906,7 @@ export function KnowledgeGraph({
               if (!dp) return null;
               const isSel = selectedKey === dot.key;
               const isConn = connectedKeys.has(dot.key);
-              const w = Math.min(132, Math.max(92, dot.label.length * 6.4 + 34));
+              const w = Math.min(168, Math.max(120, dot.label.length * 6.4 + 58));
               return (
                 <g
                   key={dot.key}
@@ -863,17 +939,19 @@ export function KnowledgeGraph({
                     strokeWidth={isSel ? 1.8 : 1.2}
                   />
                   <g
-                    transform={`translate(${-w / 2 + 8}, -6)`}
+                    transform={`translate(${-w / 2 + 13}, 0)`}
                     className="cursor-pointer"
                     onClick={(e) => handleIconClick(e, dot)}
                   >
                     <title>Show dependencies</title>
-                    <rect x={-3} y={-3} width={17} height={18} fill="transparent" />
-                    <rect x={0} y={0} width={11} height={12} rx={2.5} fill="none" stroke="#6ea8ff" strokeWidth={1.2} />
-                    <path d="M3 4.5h5M3 7.5h5" stroke="#6ea8ff" strokeWidth={1.1} />
+                    <circle cx={0} cy={0} r={10} fill="transparent" />
+                    <circle cx={0} cy={0} r={8} fill="none" stroke="#6ea8ff" strokeWidth={1.2} />
+                    <text x={0} y={3.5} textAnchor="middle" fill="#6ea8ff" className="text-[11px] font-bold">
+                      ^
+                    </text>
                   </g>
                   <text
-                    x={-w / 2 + 25}
+                    x={-w / 2 + 27}
                     y={4}
                     className={
                       isSel
@@ -881,8 +959,36 @@ export function KnowledgeGraph({
                         : "fill-foreground/85 text-[11.5px] cursor-pointer"
                     }
                   >
-                    {truncate(dot.label, 20)}
+                    {truncate(dot.label, 16)}
                   </text>
+                  <g
+                    transform={`translate(${w / 2 - 13}, 0)`}
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onInspectNode(dot.graphNode);
+                    }}
+                  >
+                    <title>Inspect — core 5 pillars</title>
+                    <circle cx={0} cy={0} r={10} fill="transparent" />
+                    <circle
+                      cx={0}
+                      cy={0}
+                      r={8}
+                      fill="var(--surface-2)"
+                      stroke="#6ea8ff"
+                      strokeWidth={1.1}
+                    />
+                    <text
+                      x={0}
+                      y={3.5}
+                      textAnchor="middle"
+                      className="fill-[#7dd3fc] text-[10px] font-bold italic"
+                      style={{ fontFamily: "Georgia, serif" }}
+                    >
+                      i
+                    </text>
+                  </g>
                   {isConn && !isSel && (
                     <circle cx={0} cy={0} r={2.5} fill="#22d3ee" className="cursor-pointer" />
                   )}
@@ -989,13 +1095,50 @@ export function KnowledgeGraph({
                     }}
                     strokeWidth={isSel ? 1.5 : 1}
                   />
+                  <g
+                    transform={`translate(${-w / 2 + 16}, 0)`}
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedRingId(ring.id);
+                      setDepKey(`ring:${ring.id}`);
+                    }}
+                  >
+                    <title>Show dependencies</title>
+                    <circle cx={0} cy={0} r={11} fill="transparent" />
+                    <circle cx={0} cy={0} r={8} fill="none" stroke="#6ea8ff" strokeWidth={1.2} />
+                    <text x={0} y={3.5} textAnchor="middle" fill="#6ea8ff" className="text-[11px] font-bold">
+                      ^
+                    </text>
+                  </g>
+                  <g
+                    transform={`translate(${w / 2 - 16}, 0)`}
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onInspectNode(ring.graphNode);
+                    }}
+                  >
+                    <title>Inspect — core 5 pillars</title>
+                    <circle cx={0} cy={0} r={11} fill="transparent" />
+                    <circle cx={0} cy={0} r={8} fill="var(--surface-2)" stroke="#6ea8ff" strokeWidth={1.1} />
+                    <text
+                      x={0}
+                      y={3.5}
+                      textAnchor="middle"
+                      className="fill-[#7dd3fc] text-[10px] font-bold italic"
+                      style={{ fontFamily: "Georgia, serif" }}
+                    >
+                      i
+                    </text>
+                  </g>
                   <text
                     x={0}
                     y={-3}
                     textAnchor="middle"
                     className="fill-white text-[12.5px] font-semibold"
                   >
-                    {truncate(ring.label, 24)}
+                    {truncate(ring.label, 20)}
                   </text>
                   <text
                     x={0}
@@ -1168,6 +1311,250 @@ export function KnowledgeGraph({
           </div>
         </div>
       )}
+        </>
+      )}
+      {depCenter && (
+        <DependencyView
+          centerLabel={depCenter.label}
+          centerSub={depCenter.sub}
+          crumbs={depCenter.crumbs.map((c) => ({
+            label: c.label,
+            onClick: () => {
+              if (!c.key) {
+                setDepKey(null);
+                reset();
+              } else if (c.key.startsWith("ring:")) {
+                jumpToKey(c.key);
+              } else {
+                jumpToKey(c.key);
+              }
+            },
+          }))}
+          usedBy={groupItems(depCenter.usedBy)}
+          dependsOn={groupItems(depCenter.depends)}
+          totalCount={dotIndex.size + rings.length}
+          onClose={() => setDepKey(null)}
+          onJump={(key) => jumpToKey(key)}
+        />
+      )}
+    </div>
+  );
+}
+
+/* Cream dependency view (white-UI reference): USED BY groups on the left,
+   center node, DEPENDS ON groups on the right, grouped by Domain › Subdomain. */
+type DepGroup = { label: string; count: number; firstKey: string | null };
+
+const DEP_COLORS = ["#7fb069", "#6ea8ff", "#d9a441", "#c9a86a", "#8fa8c8", "#b08968", "#7d9b76"];
+const DEP_CENTER_COLORS = ["#3d9970", "#2563eb", "#b7791f", "#8a6d3b", "#4a6fa5", "#96705a", "#5b8c5a"];
+
+function DependencyView({
+  centerLabel,
+  centerSub,
+  crumbs,
+  usedBy,
+  dependsOn,
+  totalCount,
+  onClose,
+  onJump,
+}: {
+  centerLabel: string;
+  centerSub: string;
+  crumbs: Array<{ label: string; onClick: () => void }>;
+  usedBy: DepGroup[];
+  dependsOn: DepGroup[];
+  totalCount: number;
+  onClose: () => void;
+  onJump: (key: string) => void;
+}) {
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const [size, setSize] = useState({ w: 900, h: 540 });
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const leftShown = usedBy.slice(0, 7);
+  const rightShown = dependsOn.slice(0, 7);
+  const leftRest = usedBy.slice(7);
+  const rightRest = dependsOn.slice(7);
+  const shownThings =
+    leftShown.length + rightShown.length + (leftRest.length ? 1 : 0) + (rightRest.length ? 1 : 0) + 1;
+  const usedTotal = usedBy.reduce((n, g) => n + g.count, 0);
+  const depTotal = dependsOn.reduce((n, g) => n + g.count, 0);
+  const centerColor = DEP_CENTER_COLORS[
+    [...centerLabel].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0) %
+      DEP_CENTER_COLORS.length
+  ]!;
+
+  const W = size.w;
+  const H = size.h;
+  const ccx = W / 2;
+  const ccy = H / 2;
+  const CARD_H = 60;
+  const GAP = 14;
+  const cardCenterY = (i: number, m: number) =>
+    ccy - (m * CARD_H + (m - 1) * GAP) / 2 + i * (CARD_H + GAP) + CARD_H / 2;
+  const edgeY = (i: number, m: number) =>
+    ccy + Math.max(-54, Math.min(54, (i - (m - 1) / 2) * 30));
+
+  const groupCard = (g: DepGroup, i: number) => (
+    <button
+      key={`${g.label}-${i}`}
+      type="button"
+      onClick={() => g.firstKey && onJump(g.firstKey)}
+      className="w-full rounded-xl border border-[#ddd9c9] bg-white px-4 py-3 text-left shadow-[0_1px_4px_rgba(60,50,20,0.08)] transition-colors hover:border-[#b9a86a]"
+      style={{ background: "#ffffff", borderColor: "#ddd9c9", color: "#23272f" }}
+    >
+      <span className="block truncate text-[14px] font-semibold text-[#23272f]">{g.label}</span>
+      <span className="mt-0.5 block text-[12px] text-[#7a7f8a]">
+        {g.count} node{g.count === 1 ? "" : "s"}
+      </span>
+    </button>
+  );
+  const otherCard = (rest: DepGroup[]) => (
+    <div
+      key="other-groups"
+      className="w-full rounded-xl border border-dashed border-[#ddd9c9] bg-white/60 px-4 py-3 text-left"
+    >
+      <span className="block text-[14px] font-semibold text-[#6b7280]">
+        +{rest.length} other group{rest.length === 1 ? "" : "s"}
+      </span>
+      <span className="mt-0.5 block text-[12px] text-[#7a7f8a]">
+        {rest.reduce((n, g) => n + g.count, 0)} nodes
+      </span>
+    </div>
+  );
+
+  return (
+    <div
+      className="flex min-h-0 flex-1 flex-col bg-[#fdfcf6] text-[#1c2027]"
+      style={{ background: "#fdfcf6", color: "#1c2027" }}
+    >
+      <div className="flex items-center justify-between px-5 pt-4">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-[13px]">
+          {crumbs.map((crumb, i) => (
+            <span key={`${crumb.label}-${i}`} className="flex items-center gap-1.5">
+              {i > 0 && <span className="text-[#9aa0aa]">›</span>}
+              <button
+                type="button"
+                onClick={crumb.onClick}
+                className={
+                  i === crumbs.length - 1
+                    ? "font-semibold text-[#1c2027]"
+                    : "text-[#6b7280] transition-colors hover:text-[#1c2027]"
+                }
+              >
+                {crumb.label}
+              </button>
+            </span>
+          ))}
+        </nav>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close dependency view"
+          className="text-xl leading-none text-[#6b7280] transition-colors hover:text-[#1c2027]"
+        >
+          ×
+        </button>
+      </div>
+      <p className="px-5 pt-1 text-[12px] text-[#8a8f9a]">
+        {shownThings} things on screen · {totalCount.toLocaleString()} nodes in total
+      </p>
+
+      <div ref={bodyRef} className="relative min-h-0 flex-1 overflow-hidden">
+        <span className="absolute top-3 left-6 text-[12px] tracking-[0.14em] text-[#9aa0aa]">
+          USED BY · {usedTotal}
+        </span>
+        <span className="absolute top-3 right-6 text-[12px] tracking-[0.14em] text-[#9aa0aa]">
+          DEPENDS ON · {depTotal}
+        </span>
+
+        <svg
+          className="absolute inset-0 h-full w-full"
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <defs>
+            <marker
+              id="dep-arrow"
+              viewBox="0 0 10 10"
+              refX={8}
+              refY={5}
+              markerWidth={7}
+              markerHeight={7}
+              orient="auto-start-reverse"
+            >
+              <path d="M0,0 L10,5 L0,10 z" fill="context-stroke" />
+            </marker>
+          </defs>
+          {leftShown.map((g, i) => {
+            const y1 = cardCenterY(i, leftShown.length);
+            const y2 = edgeY(i, leftShown.length);
+            return (
+              <path
+                key={`u-${g.label}-${i}`}
+                d={`M 248 ${y1} C ${ccx - 140} ${y1}, ${ccx - 140} ${y2}, ${ccx - 78} ${y2}`}
+                fill="none"
+                stroke={DEP_COLORS[i % DEP_COLORS.length]}
+                strokeWidth={3}
+                strokeOpacity={0.55}
+                markerEnd="url(#dep-arrow)"
+              />
+            );
+          })}
+          {rightShown.map((g, i) => {
+            const y1 = edgeY(i, rightShown.length);
+            const y2 = cardCenterY(i, rightShown.length);
+            return (
+              <path
+                key={`d-${g.label}-${i}`}
+                d={`M ${ccx + 78} ${y1} C ${ccx + 140} ${y1}, ${W - 248 - 60} ${y2}, ${W - 248} ${y2}`}
+                fill="none"
+                stroke={DEP_COLORS[i % DEP_COLORS.length]}
+                strokeWidth={3}
+                strokeOpacity={0.55}
+                markerEnd="url(#dep-arrow)"
+              />
+            );
+          })}
+        </svg>
+
+        <div className="absolute top-1/2 left-6 flex w-56 -translate-y-1/2 flex-col gap-3.5">
+          {leftShown.map(groupCard)}
+          {leftRest.length > 0 && otherCard(leftRest)}
+          {usedTotal === 0 && (
+            <p className="text-[12px] text-[#9aa0aa]">Nothing recorded as using this yet.</p>
+          )}
+        </div>
+
+        <div className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center">
+          <div
+            className="flex h-36 w-36 items-center justify-center rounded-full shadow-[0_10px_30px_rgba(60,50,20,0.18)]"
+            style={{ background: centerColor, width: 144, height: 144, flexShrink: 0 }}
+          >
+            <span className="px-4 text-center text-[17px] leading-tight font-bold text-white">
+              {centerLabel}
+            </span>
+          </div>
+          <p className="mt-3 text-sm text-[#6b7280]">{centerSub}</p>
+        </div>
+
+        <div className="absolute top-1/2 right-6 flex w-56 -translate-y-1/2 flex-col gap-3.5">
+          {rightShown.map(groupCard)}
+          {rightRest.length > 0 && otherCard(rightRest)}
+          {depTotal === 0 && (
+            <p className="text-right text-[12px] text-[#9aa0aa]">No recorded dependencies.</p>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
