@@ -917,6 +917,7 @@ export function TeamNodeInspector({
   phase2,
   focusedSnapshot,
   nodeSignal,
+  initialTab,
 }: {
   node: GraphNode | null;
   open: boolean;
@@ -930,6 +931,7 @@ export function TeamNodeInspector({
   phase2?: Phase2Snapshot | null;
   focusedSnapshot?: RepositorySnapshot | null;
   nodeSignal?: NodeSignal | undefined;
+  initialTab?: TabId | undefined;
 }) {
   const [tab, setTab] = useState<TabId>("code");
   const [lessons, setLessons] = useState<ConsequenceLesson[]>([]);
@@ -1004,7 +1006,7 @@ export function TeamNodeInspector({
 
   useEffect(() => {
     if (open) {
-      setTab("code");
+      setTab(initialTab ?? "code");
       setCopied(false);
       setHistoryFilter("all");
       setExpandedPairs(new Set());
@@ -1013,7 +1015,7 @@ export function TeamNodeInspector({
       setLegacyEvidence(null);
       setLegacyError("");
     }
-  }, [open, node?.id]);
+  }, [open, node?.id, initialTab]);
 
   useEffect(() => {
     if (!open) return;

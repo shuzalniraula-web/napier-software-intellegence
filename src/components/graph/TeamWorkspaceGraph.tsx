@@ -105,6 +105,9 @@ export function TeamWorkspaceGraph({
   const [path, setPath] = useState<GraphNode[]>([]);
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [inspected, setInspected] = useState<GraphNode | null>(null);
+  const [inspectedTab, setInspectedTab] = useState<
+    "code" | "architecture" | "impact" | "history" | "memory" | undefined
+  >(undefined);
   const [focusedSnapshot, setFocusedSnapshot] = useState<RepositorySnapshot | null>(null);
   const [loadingRepo, setLoadingRepo] = useState(false);
   const [contextLoading, setContextLoading] = useState(false);
@@ -461,6 +464,9 @@ export function TeamWorkspaceGraph({
     const servicesByRepo = new Map<string, Set<string>>();
     const resourceRepos = new Map<string, Set<string>>();
     const resourcesByRepo = new Map<string, Set<string>>();
+    const surfaceFiles = new Map<string, Set<string>>();
+    const analysisByRepo = new Map<string, Record<string, unknown>>();
+    const historyByRepo = new Map<string, Record<string, unknown>>();
     const addTo = (map: Map<string, Set<string>>, key: string, value: string) => {
       const set = map.get(key) ?? new Set<string>();
       set.add(value);
@@ -468,22 +474,43 @@ export function TeamWorkspaceGraph({
     };
     for (const row of contextRows) {
       const repo = row.repository_full_name;
-      const analysis = record(record(row.context)["analysis"]);
+      const ctx = record(row.context);
+      const analysis = record(ctx["analysis"]);
+      analysisByRepo.set(repo, analysis);
+      historyByRepo.set(repo, record(ctx["history"]));
+      const serviceNames = new Map<string, string>();
       for (const item of list(analysis["services"])) {
         const s = record(item);
         const name = text(s["name"]) || text(s["id"]);
         if (!name) continue;
+        if (text(s["id"])) serviceNames.set(text(s["id"]), name);
         addTo(serviceRepos, name, repo);
         addTo(servicesByRepo, repo, name);
       }
+      const resourceLabels = new Map<string, string>();
       for (const item of list(analysis["resources"])) {
         const r = record(item);
         const name = text(r["name"]) || text(r["id"]);
         const service = text(r["service"]);
         if (!name || !service) continue;
         const label = `${service} · ${name}`;
+        if (text(r["id"])) resourceLabels.set(text(r["id"]), label);
         addTo(resourceRepos, label, repo);
         addTo(resourcesByRepo, repo, label);
+      }
+      for (const item of list(analysis["files"])) {
+        const f = record(item);
+        const path = text(f["path"]);
+        if (!path) continue;
+        for (const sid of list(f["services"])) {
+          const name = serviceNames.get(text(sid)) ?? text(sid);
+          if (name) addTo(surfaceFiles, name, `${repo}::${path}`);
+        }
+        for (const use of list(f["resources"])) {
+          const rid = text(record(use)["id"]) || text(use);
+          const label = resourceLabels.get(rid) ?? rid;
+          if (label) addTo(surfaceFiles, label, `${repo}::${path}`);
+        }
       }
     }
     const connectedRepos = (repo: string): string[] => {
@@ -495,74 +522,196 @@ export function TeamWorkspaceGraph({
       return [...out].sort();
     };
     const repoKey = (full: string) => `repo:${full}`;
-    const repoItem = (full: string) => ({
-      key: repoKey(full),
-      label: full.split("/")[1] ?? full,
-    });
+    const repoShort = (full: string) => full.split("/")[1] ?? full;
+    const repoItem = (full: string) => ({ key: repoKey(full), label: repoShort(full) });
     const contributorOf = (full: string) =>
       repositories.find((r) => r.repository_full_name === full)?.contributor_github_login ?? "";
+
+    const repoPanelFor = (repo: string) => {
+      const connected = connectedRepos(repo);
+      const services = [...(servicesByRepo.get(repo) ?? [])].sort();
+      const resources = [...(resourcesByRepo.get(repo) ?? [])].sort();
+      const analysis = analysisByRepo.get(repo) ?? {};
+      const stats = record(analysis["stats"]);
+      const internalEdges =
+        typeof stats["internalEdges"] === "number"
+          ? (stats["internalEdges"] as number)
+          : list(analysis["files"]).reduce(
+              (n, item) =>
+                n +
+                list(record(item)["imports"]).filter(
+                  (imp) => text(record(imp)["kind"]) === "internal",
+                ).length,
+              0,
+            );
+      const commits = list(historyByRepo.get(repo)?.["commits"]).map((item) =>
+        text(record(item)["date"]),
+      ).filter(Boolean).sort();
+      const years =
+        commits.length > 1
+          ? (Date.parse(commits.at(-1)!) - Date.parse(commits[0]!)) / (365.25 * 86_400_000)
+          : 0;
+      const errorSignals = signals.filter(
+        (s) =>
+          s.repository_full_name === repo &&
+          (s.severity === "critical" || s.severity === "error"),
+      ).length;
+      const downstream = new Set<string>();
+      for (const name of services)
+        for (const ref of surfaceFiles.get(name) ?? [])
+          if (!ref.startsWith(`${repo}::`)) downstream.add(ref);
+      for (const label of resources)
+        for (const ref of surfaceFiles.get(label) ?? [])
+          if (!ref.startsWith(`${repo}::`)) downstream.add(ref);
+      const connectedLogins = [...new Set(connected.map(contributorOf).filter(Boolean))];
+      const contributor = contributorOf(repo);
+      const peopleCount = new Set([contributor, ...connectedLogins].filter(Boolean)).size;
+      const sharedCount = services.length + resources.length;
+      return {
+        connected,
+        services,
+        resources,
+        panel: {
+          meta: `Owned by @${contributor} · ${repo} · connects to ${connected.length} other repo${connected.length === 1 ? "" : "s"}`,
+          metaLines: [
+            `Owned by @${contributor}`,
+            repo,
+            `${connectedLogins.length} connected team${connectedLogins.length === 1 ? "" : "s"}`,
+            `${peopleCount} people`,
+          ],
+          pillarCards: [
+            { id: "code" as const, label: "Code Analysis", value: `${sharedCount} Contracts`, tone: "blue" as const },
+            { id: "architecture" as const, label: "Architecture", value: internalEdges ? `${internalEdges} Edges` : "No data", tone: internalEdges ? ("green" as const) : ("muted" as const) },
+            { id: "history" as const, label: "History", value: years >= 1.5 ? `${Math.round(years)}y Legacy` : commits.length ? `${commits.length} commits` : "No history", tone: years >= 2 ? ("amber" as const) : ("muted" as const) },
+            { id: "memory" as const, label: "Memory", value: `${errorSignals} open signals`, tone: errorSignals ? ("rose" as const) : ("green" as const) },
+            { id: "impact" as const, label: "Impact", value: `${connected.length} Connected`, tone: connected.length >= 5 ? ("rose" as const) : connected.length >= 2 ? ("amber" as const) : ("green" as const) },
+          ],
+          impactText: `Blast Radius: ${downstream.size} downstream item${downstream.size === 1 ? "" : "s"} affected across ${connected.length} repo${connected.length === 1 ? "" : "s"}.`,
+        },
+      };
+    };
+
+    const serviceDot = (name: string, fallback: GraphNode): KnowledgeDot => {
+      const repos = [...(serviceRepos.get(name) ?? [])].sort();
+      return {
+        key: `service:${name}`,
+        label: name,
+        meta: `${repos.length} repositories use this service`,
+        graphNode: fallback,
+        leftTitle: "Shared by",
+        left: repos.map(repoItem),
+        rightTitle: "Owners",
+        right: [...new Set(repos.map(contributorOf).filter(Boolean))].map((login) => ({
+          key: `label:owner:${login}`,
+          label: `@${login}`,
+        })),
+      };
+    };
+    const resourceDot = (label: string, fallback: GraphNode): KnowledgeDot => {
+      const repos = [...(resourceRepos.get(label) ?? [])].sort();
+      return {
+        key: `resource:${label}`,
+        label: label.split("·")[1]?.trim() ?? label,
+        meta: `${repos.length} repositories use this data resource`,
+        graphNode: fallback,
+        leftTitle: "Shared by",
+        left: repos.map(repoItem),
+        rightTitle: "Owners",
+        right: [...new Set(repos.map(contributorOf).filter(Boolean))].map((login) => ({
+          key: `label:owner:${login}`,
+          label: `@${login}`,
+        })),
+      };
+    }
+    const repoDotFields = (repo: string, dotNode: GraphNode, systemRepos: boolean) => {
+      const { connected, services, resources, panel } = repoPanelFor(repo);
+      return {
+        key: repoKey(repo),
+        label: repoShort(repo),
+        meta: panel.meta,
+        metaLines: panel.metaLines,
+        graphNode: dotNode,
+        leftTitle: systemRepos ? "Uses" : "Connected repos",
+        left: systemRepos
+          ? [
+              ...services.map((name) => ({ key: `service:${name}`, label: name })),
+              ...resources.map((label) => ({ key: `resource:${label}`, label })),
+            ]
+          : connected.map(repoItem),
+        rightTitle: systemRepos ? "Connected repos" : "Shared services & data",
+        right: systemRepos
+          ? connected.map(repoItem)
+          : [
+              ...services.map((name) => ({ key: `label:service:${name}`, label: name })),
+              ...resources.map((label) => ({ key: `label:resource:${label}`, label })),
+            ],
+        pillarCards: panel.pillarCards,
+        impactText: panel.impactText,
+      };
+    };
+
+    // Repo view at the workspace root: rings are the repositories
+    // themselves (repo names only — no owners/avatars on the graph).
+    if (view === "repo" && !path.length) {
+      const repoNodesAll: GraphNode[] = [];
+      const seenRepo = new Set<string>();
+      for (const ringNode of nodes)
+        for (const child of childrenOf(ringNode))
+          if (child.kind === "service" && child.repo && !seenRepo.has(child.repo)) {
+            seenRepo.add(child.repo);
+            repoNodesAll.push(child);
+          }
+      if (repoNodesAll.length) {
+        return repoNodesAll.map((rn) => {
+          const repo = rn.repo!;
+          const { connected, services, resources, panel } = repoPanelFor(repo);
+          const dots: KnowledgeDot[] = [
+            ...connected.map((full) => ({
+              ...repoDotFields(full, rn, false),
+              // connected-repo dot stands in for that repo node for Inspect
+              graphNode: rn,
+            })),
+            ...services.map((name) => serviceDot(name, rn)),
+            ...resources.map((label) => resourceDot(label, rn)),
+          ];
+          return {
+            id: rn.id,
+            key: repoKey(repo),
+            label: repoShort(repo),
+            sub: `${rn.blast.files} files`,
+            meta: rn.summary,
+            graphNode: rn,
+            panel: {
+              meta: panel.meta,
+              metaLines: panel.metaLines,
+              leftTitle: "Connected repos",
+              left: connected.map(repoItem),
+              rightTitle: "Shared services & data",
+              right: [
+                ...services.map((name) => ({ key: `label:service:${name}`, label: name })),
+                ...resources.map((label) => ({ key: `label:resource:${label}`, label })),
+              ],
+              pillarCards: panel.pillarCards,
+              impactText: panel.impactText,
+            },
+            edges: connected.map(repoKey),
+            dots,
+          };
+        });
+      }
+    }
 
     const buildDot = (dotNode: GraphNode, ringNode: GraphNode): KnowledgeDot => {
       const ringLabel = ringNode.label;
       if (dotNode.kind === "service" && dotNode.repo) {
-        const repo = dotNode.repo;
-        const connected = connectedRepos(repo);
-        const services = [...(servicesByRepo.get(repo) ?? [])].sort();
-        const resources = [...(resourcesByRepo.get(repo) ?? [])].sort();
-        const systemRepos = ringLabel === "Repositories & features";
-        return {
-          key: repoKey(repo),
-          label: repo.split("/")[1] ?? repo,
-          meta: `Owned by @${contributorOf(repo)} · ${repo} · connects to ${connected.length} other repo${connected.length === 1 ? "" : "s"}`,
-          graphNode: dotNode,
-          leftTitle: systemRepos ? "Uses" : "Connected repos",
-          left: systemRepos
-            ? [
-                ...services.map((name) => ({ key: `service:${name}`, label: name })),
-                ...resources.map((label) => ({ key: `resource:${label}`, label })),
-              ]
-            : connected.map(repoItem),
-          rightTitle: systemRepos ? "Connected repos" : "Shared services & data",
-          right: systemRepos
-            ? connected.map(repoItem)
-            : [
-                ...services.map((name) => ({ key: `label:service:${name}`, label: name })),
-                ...resources.map((label) => ({ key: `label:resource:${label}`, label })),
-              ],
-        };
+        return repoDotFields(
+          dotNode.repo,
+          dotNode,
+          ringLabel === "Repositories & features",
+        );
       }
-      if (ringLabel === "Shared services") {
-        const repos = [...(serviceRepos.get(dotNode.label) ?? [])].sort();
-        return {
-          key: `service:${dotNode.label}`,
-          label: dotNode.label,
-          meta: `${repos.length} repositories use this service`,
-          graphNode: dotNode,
-          leftTitle: "Shared by",
-          left: repos.map(repoItem),
-          rightTitle: "Owners",
-          right: [...new Set(repos.map(contributorOf).filter(Boolean))].map((login) => ({
-            key: `label:owner:${login}`,
-            label: `@${login}`,
-          })),
-        };
-      }
-      if (ringLabel === "Shared data resources") {
-        const repos = [...(resourceRepos.get(dotNode.label) ?? [])].sort();
-        return {
-          key: `resource:${dotNode.label}`,
-          label: dotNode.label,
-          meta: `${repos.length} repositories use this data resource`,
-          graphNode: dotNode,
-          leftTitle: "Shared by",
-          left: repos.map(repoItem),
-          rightTitle: "Owners",
-          right: [...new Set(repos.map(contributorOf).filter(Boolean))].map((login) => ({
-            key: `label:owner:${login}`,
-            label: `@${login}`,
-          })),
-        };
-      }
+      if (ringLabel === "Shared services") return serviceDot(dotNode.label, dotNode);
+      if (ringLabel === "Shared data resources") return resourceDot(dotNode.label, dotNode);
       if (ringLabel === "People & ownership") {
         const login = dotNode.label.replace(/^@/, "");
         const member = members.find((m) => m.github_login === login);
@@ -572,7 +721,8 @@ export function TeamWorkspaceGraph({
           .sort();
         return {
           key: `member:${login}`,
-          label: dotNode.label,
+          // Repo names instead of the person's name on the graph.
+          label: owned.length ? owned.map(repoShort).join(", ") : dotNode.label,
           meta: dotNode.summary,
           graphNode: dotNode,
           leftTitle: "Owns",
@@ -621,15 +771,26 @@ export function TeamWorkspaceGraph({
             return true;
           });
       }
+      const sub =
+        ringNode.label === "Shared services"
+          ? `${dotNodes.length} services`
+          : ringNode.label === "Shared data resources"
+            ? `${dotNodes.length} resources`
+            : ringNode.label === "People & ownership"
+              ? `${dotNodes.length} people`
+              : ringNode.label === "Live signals"
+                ? `${dotNodes.length} signals`
+                : undefined;
       return {
         id: ringNode.id,
         label: ringNode.label,
+        sub,
         meta: ringNode.summary,
         graphNode: ringNode,
         dots: dotNodes.map((child) => buildDot(child, ringNode)),
       };
     });
-  }, [detailRoot, center, contextRows, repositories, members]);
+  }, [detailRoot, center, contextRows, repositories, members, signals, view, path.length]);
   const nodeSignals = useMemo(() => {
     const map: Record<string, NodeSignal> = {};
     for (const candidate of [graphRoot, ...nodes]) {
@@ -741,20 +902,6 @@ export function TeamWorkspaceGraph({
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => changeView("repo")}
-            className={`rounded-md px-3 py-1.5 text-xs ${view === "repo" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-          >
-            Repo view
-          </button>
-          <button
-            onClick={() => changeView("system")}
-            className={`rounded-md px-3 py-1.5 text-xs ${view === "system" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-          >
-            System view
-          </button>
-        </div>
       </header>
       {focusedRepo && (
         <div className="flex items-center gap-2 border-b border-border bg-background/50 px-4 py-2 text-xs sm:px-5">
@@ -819,9 +966,20 @@ export function TeamWorkspaceGraph({
                 <KnowledgeGraph
                   centerLabel={center.label}
                   centerSub={`${repositories.length} repos · ${members.length} people`}
+                  centerBadge={`${repositories.length} Repositories`}
+                  hubLabel={view === "repo" ? "Ownership Hub" : "System Hub"}
+                  view={view}
+                  onViewChange={changeView}
                   rings={knowledgeRings}
                   onOpenNode={selectNode}
-                  onInspectNode={setInspected}
+                  onInspectNode={(node) => {
+                    setInspectedTab(undefined);
+                    setInspected(node);
+                  }}
+                  onInspectPillar={(node, tab) => {
+                    setInspectedTab(tab);
+                    setInspected(node);
+                  }}
                 />
               )
             ) : (
@@ -834,7 +992,11 @@ export function TeamWorkspaceGraph({
             <TeamNodeInspector
               node={inspected}
               open={inspected !== null}
-              onClose={() => setInspected(null)}
+              initialTab={inspectedTab}
+              onClose={() => {
+                setInspected(null);
+                setInspectedTab(undefined);
+              }}
               workspaceId={workspaceId}
               workspaceName={workspaceName}
               repositories={repositories}

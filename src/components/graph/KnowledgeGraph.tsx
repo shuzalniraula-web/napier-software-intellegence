@@ -1,29 +1,72 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Brain,
+  Code,
+  Expand,
+  Frame,
+  GitBranch,
+  History,
+  Layers,
+  RotateCcw,
+  Search,
+  User,
+  Users,
+} from "lucide-react";
 import type { GraphNode } from "@/lib/graph-data";
 
 /**
- * Two-level knowledge graph: a center circle, a ring of group pills around
- * it, and — when a group is opened — its members fanning out as dots.
- * Selecting a member lights its real connections and dims everything else.
- * Used for both Team Workspace views (owners→repos, categories→members);
- * the caller supplies rings/dots with already-derived real edges.
+ * Two-level knowledge graph matching the reference design: glowing hub
+ * center, owner/team cards on a ring, member pills clustered around each
+ * opened card, curved connection edges on selection, and a bottom sheet
+ * with Depends on / Used by columns. All content is caller-supplied real
+ * data (rings, dots, badges, pillar cards); this component owns layout
+ * and interaction state only.
  */
 
 export type KnowledgeItem = { key: string; label: string };
+export type KnowledgePillarId = "code" | "architecture" | "history" | "memory" | "impact";
+export type KnowledgePillarCard = {
+  id: KnowledgePillarId;
+  label: string;
+  value: string;
+  tone: "blue" | "green" | "amber" | "rose" | "muted";
+};
 export type KnowledgeDot = {
   key: string;
   label: string;
   meta: string;
+  metaLines?: string[] | undefined;
   leftTitle: string;
   left: KnowledgeItem[];
   rightTitle: string;
   right: KnowledgeItem[];
+  pillarCards?: KnowledgePillarCard[] | undefined;
+  impactText?: string | undefined;
   graphNode: GraphNode;
+};
+export type KnowledgeBadge = { label: string; tone: "red" | "amber" | "green" };
+export type KnowledgeRingPanel = {
+  meta: string;
+  metaLines?: string[];
+  leftTitle: string;
+  left: KnowledgeItem[];
+  rightTitle: string;
+  right: KnowledgeItem[];
+  pillarCards?: KnowledgePillarCard[];
+  impactText?: string;
 };
 export type KnowledgeRing = {
   id: string;
+  /** Canonical key for ring-to-ring edges (e.g. `repo:owner/name`). */
+  key?: string;
   label: string;
+  sub?: string | undefined;
   meta: string;
+  badge?: KnowledgeBadge;
+  /** Repo rings carry their own detail panel (selected without a dot). */
+  panel?: KnowledgeRingPanel;
+  /** Canonical keys this ring connects to (drawn when selected). */
+  edges?: string[];
   graphNode: GraphNode;
   dots: KnowledgeDot[];
 };
@@ -34,18 +77,50 @@ function truncate(s: string, max: number) {
   return s.length <= max ? s : `${s.slice(0, max - 1)}…`;
 }
 
+const PILLAR_ICONS: Record<KnowledgePillarId, typeof Code> = {
+  code: Code,
+  architecture: Layers,
+  history: History,
+  memory: Brain,
+  impact: GitBranch,
+};
+
+const TONE_TEXT: Record<KnowledgePillarCard["tone"], string> = {
+  blue: "text-sky-300",
+  green: "text-emerald-300",
+  amber: "text-amber-300",
+  rose: "text-rose-300",
+  muted: "text-muted-foreground",
+};
+
+const BADGE_STYLE: Record<KnowledgeBadge["tone"], { fill: string; stroke: string; text: string }> = {
+  red: { fill: "#3a1620", stroke: "#7f2d3d", text: "#fda4af" },
+  amber: { fill: "#33270d", stroke: "#92600a", text: "#fcd34d" },
+  green: { fill: "#0e2f24", stroke: "#166e4b", text: "#6ee7b7" },
+};
+
 export function KnowledgeGraph({
   centerLabel,
   centerSub,
+  centerBadge,
+  hubLabel,
+  view,
+  onViewChange,
   rings,
   onOpenNode,
   onInspectNode,
+  onInspectPillar,
 }: {
   centerLabel: string;
   centerSub: string;
+  centerBadge?: string;
+  hubLabel?: string;
+  view?: "repo" | "system";
+  onViewChange?: (view: "repo" | "system") => void;
   rings: KnowledgeRing[];
   onOpenNode: (node: GraphNode) => void;
   onInspectNode: (node: GraphNode) => void;
+  onInspectPillar?: (node: GraphNode, tab: KnowledgePillarId) => void;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [expandAll, setExpandAll] = useState(false);
@@ -55,7 +130,7 @@ export function KnowledgeGraph({
   const [query, setQuery] = useState("");
   const [mounted, setMounted] = useState(false);
   const frameRef = useRef<HTMLDivElement | null>(null);
-  const [aspect, setAspect] = useState(1.5);
+  const [aspect, setAspect] = useState(1.55);
 
   useEffect(() => {
     const t = setTimeout(() => setMounted(true), 20);
@@ -93,7 +168,6 @@ export function KnowledgeGraph({
   const isExpanded = (ringId: string) => {
     if (expandAll) return true;
     if (expanded.has(ringId)) return true;
-    // Rings holding the selection or its connections open automatically.
     if (selected) {
       if (selected.ring.id === ringId) return true;
       if (selected.dot.left.some((i) => dotIndex.get(i.key)?.ring.id === ringId)) return true;
@@ -111,8 +185,7 @@ export function KnowledgeGraph({
   };
 
   const clickRing = (ring: KnowledgeRing) => {
-    const open = isExpanded(ring.id);
-    if (open && selectedRingId === ring.id && !selectedKey) {
+    if (isExpanded(ring.id) && selectedRingId === ring.id && !selectedKey) {
       setExpanded((prev) => {
         const next = new Set(prev);
         next.delete(ring.id);
@@ -136,6 +209,11 @@ export function KnowledgeGraph({
     setQuery("");
   };
 
+  const fit = () => {
+    setSelectedKey(null);
+    setSelectedRingId(null);
+  };
+
   const onSearch = (value: string) => {
     setQuery(value);
     const q = value.trim().toLowerCase();
@@ -146,17 +224,14 @@ export function KnowledgeGraph({
     if (hit) selectDot(hit.dot.key);
   };
 
-  // Cap the viewBox so text/dots render at a readable scale in the
-  // workspace canvas area (~900px wide), not shrunk from a 1900-unit box.
+  // Readable fixed scale (see prior fix): cap viewBox width at 1150 units.
   const W = Math.round(Math.min(1150, Math.max(900, 760 * aspect)));
   const H = Math.round(Math.min(880, Math.max(540, W / Math.max(aspect, 0.2))));
   const cx = W / 2;
   const cy = H / 2;
   const n = Math.max(rings.length, 1);
-  // Compact ring like the reference: pills sit close to the center with
-  // generous empty margin, never clipped at the edges.
   const ringRX = Math.min(W * 0.2, 290);
-  const ringRY = Math.min(H * 0.24, 205);
+  const ringRY = Math.min(H * 0.25, 205);
 
   const ringPos = (i: number): Pos => {
     const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
@@ -169,17 +244,21 @@ export function KnowledgeGraph({
       if (!isExpanded(ring.id)) return;
       const base = ringPos(ri);
       const angle = (ri / n) * Math.PI * 2 - Math.PI / 2;
-      const dots = ring.dots.slice(0, 60);
-      // Tight grape cluster hugging the pill, as in the reference.
-      const step = Math.min(0.34, 1.05 / Math.max(1, dots.length));
+      const ux = Math.cos(angle);
+      const uy = Math.sin(angle);
+      const px = -uy;
+      const py = ux;
+      const dots = ring.dots.slice(0, 40);
+      const cols = Math.max(1, Math.ceil(Math.sqrt(dots.length * 1.5)));
       dots.forEach((dot, di) => {
-        const a = angle + (di - (dots.length - 1) / 2) * step;
-        const dist = 40 + (di % 3) * 13;
+        const col = di % cols;
+        const row = Math.floor(di / cols);
+        const perp = (col - (cols - 1) / 2) * 122;
+        const out = 92 + row * 44;
         map.set(dot.key, {
-          x: cx + Math.cos(a) * (ringRX + dist),
-          y: cy + Math.sin(a) * (ringRY + dist * 0.85),
+          x: base.x + ux * out + px * perp,
+          y: base.y + uy * out + py * perp,
         });
-        void base;
       });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -187,8 +266,25 @@ export function KnowledgeGraph({
   }, [rings, expanded, expandAll, selectedKey, W, H, aspect]);
 
   const selectedRing = rings.find((r) => r.id === selectedRingId);
-  const panelDot = selected?.dot;
   const panelRing = selectedRing;
+  // A selected repo ring carries its own detail panel (no dot required).
+  const panelDot: KnowledgeDot | null =
+    selected?.dot ??
+    (selectedRing?.panel
+      ? {
+          key: selectedRing.key ?? selectedRing.id,
+          label: selectedRing.label,
+          meta: selectedRing.panel.meta,
+          metaLines: selectedRing.panel.metaLines,
+          leftTitle: selectedRing.panel.leftTitle,
+          left: selectedRing.panel.left,
+          rightTitle: selectedRing.panel.rightTitle,
+          right: selectedRing.panel.right,
+          pillarCards: selectedRing.panel.pillarCards,
+          impactText: selectedRing.panel.impactText,
+          graphNode: selectedRing.graphNode,
+        }
+      : null);
   const dimmed = (key: string) => selectedKey !== null && !connectedKeys.has(key);
   const ringDimmed = (ring: KnowledgeRing) =>
     selectedKey !== null &&
@@ -201,7 +297,7 @@ export function KnowledgeGraph({
       return (
         <span
           key={`${item.key}-${item.label}`}
-          className="border-border/70 bg-surface-2 text-foreground/80 inline-flex rounded-full border px-3 py-1 text-[12px]"
+          className="border-border/70 bg-surface-2 text-foreground/80 inline-flex rounded-md border px-2.5 py-1 text-[12px]"
         >
           {item.label}
         </span>
@@ -211,42 +307,91 @@ export function KnowledgeGraph({
         key={`${item.key}-${item.label}`}
         type="button"
         onClick={() => selectDot(item.key)}
-        className="border-border/70 bg-surface-2 hover:bg-primary/15 hover:text-primary inline-flex rounded-full border px-3 py-1 text-[12px] transition-colors"
+        className="border-border/70 bg-surface-2 hover:border-primary/50 hover:text-primary inline-flex rounded-md border px-2.5 py-1 text-[12px] transition-colors"
       >
         {item.label}
       </button>
     );
   };
 
+  const metaIcons = [User, GitBranch, Users, Brain];
+
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-center gap-2 px-1 pb-3">
-        <input
-          value={query}
-          onChange={(e) => onSearch(e.target.value)}
-          placeholder="Find a repository or member…"
-          aria-label="Find in graph"
-          className="border-border bg-surface focus-visible:border-primary/60 w-56 rounded-full border px-3.5 py-1.5 text-xs outline-none"
-        />
-        <button
-          type="button"
-          onClick={() => setExpandAll((v) => !v)}
-          className="border-border bg-surface hover:border-primary/40 rounded-full border px-3.5 py-1.5 text-xs transition-colors"
-        >
-          {expandAll ? "Collapse all" : "Expand all"}
-        </button>
-        <button
-          type="button"
-          onClick={reset}
-          className="border-border bg-surface hover:border-primary/40 rounded-full border px-3.5 py-1.5 text-xs transition-colors"
-        >
-          Reset
-        </button>
+    <div
+      className="flex h-full min-h-0 flex-col"
+      style={{
+        background:
+          "radial-gradient(ellipse 70% 60% at 50% 42%, #0d1626 0%, #070b14 55%, #05070d 100%)",
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-2 px-2 pt-2 pb-1">
+        <div className="border-border/70 bg-surface/70 flex items-center gap-2 rounded-full border px-3 py-1.5">
+          <Search className="text-muted-foreground size-3.5" />
+          <input
+            value={query}
+            onChange={(e) => onSearch(e.target.value)}
+            placeholder="Find repository or owner…"
+            aria-label="Find in graph"
+            className="w-44 bg-transparent text-xs outline-none"
+          />
+        </div>
+        {view && onViewChange && (
+          <div className="border-border/70 bg-surface/70 flex rounded-full border p-0.5" role="tablist" aria-label="Graph views">
+            {(
+              [
+                ["repo", "Ownership Ring"],
+                ["system", "Cross-Repo Matrix"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={view === id}
+                onClick={() => onViewChange(id)}
+                className={
+                  view === id
+                    ? "bg-primary/15 text-primary rounded-full px-3 py-1 text-[11px] font-medium transition-colors"
+                    : "text-muted-foreground hover:text-foreground rounded-full px-3 py-1 text-[11px] transition-colors"
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setExpandAll((v) => !v)}
+            className="border-border/70 bg-surface/70 hover:border-primary/40 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] transition-colors"
+          >
+            <Expand className="size-3.5" /> {expandAll ? "Collapse All" : "Expand All"}
+          </button>
+          <button
+            type="button"
+            onClick={reset}
+            className="border-border/70 bg-surface/70 hover:border-primary/40 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] transition-colors"
+          >
+            <RotateCcw className="size-3.5" /> Reset View
+          </button>
+          <button
+            type="button"
+            onClick={fit}
+            className="border-border/70 bg-surface/70 hover:border-primary/40 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] transition-colors"
+          >
+            <Frame className="size-3.5" /> Fit to View
+          </button>
+        </div>
       </div>
 
       <div ref={frameRef} className="relative min-h-0 flex-1 select-none">
         <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full" role="img" aria-label={centerLabel}>
-          {/* center -> ring lines */}
+          {/* faint orbit rings */}
+          <ellipse cx={cx} cy={cy} rx={ringRX + 46} ry={ringRY + 38} fill="none" stroke="#22406e" strokeOpacity={0.4} />
+          <ellipse cx={cx} cy={cy} rx={ringRX + 170} ry={ringRY + 128} fill="none" stroke="#22406e" strokeOpacity={0.18} />
+
+          {/* center -> ring spokes */}
           {rings.map((ring, i) => {
             const p = ringPos(i);
             return (
@@ -256,9 +401,7 @@ export function KnowledgeGraph({
                 y1={cy}
                 x2={mounted ? p.x : cx}
                 y2={mounted ? p.y : cy}
-                style={{
-                  stroke: "color-mix(in oklab, var(--foreground) 18%, transparent)",
-                }}
+                style={{ stroke: "color-mix(in oklab, var(--foreground) 18%, transparent)" }}
                 strokeWidth={1}
                 strokeOpacity={ringDimmed(ring) ? 0.25 : 0.8}
                 className="transition-all duration-500"
@@ -266,43 +409,63 @@ export function KnowledgeGraph({
             );
           })}
 
-          {/* dependency edges for the selected dot */}
-          {selected &&
-            [...selected.dot.left, ...selected.dot.right].map((item) => {
-              const from = dotPositions.get(selected.dot.key);
-              const to = dotPositions.get(item.key);
-              if (!from || !to) return null;
-              const midX = (from.x + to.x) / 2;
-              const midY = (from.y + to.y) / 2 - Math.hypot(to.x - from.x, to.y - from.y) * 0.08;
-              return (
-                <path
-                  key={`e-${item.key}`}
-                  d={`M ${from.x} ${from.y} Q ${midX} ${midY} ${to.x} ${to.y}`}
-                  fill="none"
-                  stroke="var(--primary)"
-                  strokeWidth={1.5}
-                  strokeOpacity={0.75}
-                />
-              );
-            })}
+          {/* selected ring -> connected rings/dots (repo view) */}
+          {!selected &&
+            selectedRing?.edges &&
+            (() => {
+              const fromIdx = rings.indexOf(selectedRing);
+              const from = ringPos(fromIdx);
+              return selectedRing.edges.map((targetKey) => {
+                const targetRingIdx = rings.findIndex((r) => r.key === targetKey);
+                const to =
+                  targetRingIdx >= 0 ? ringPos(targetRingIdx) : dotPositions.get(targetKey);
+                if (!to) return null;
+                const midX = (from.x + to.x) / 2;
+                const midY = (from.y + to.y) / 2;
+                const dx = cx - midX;
+                const dy = cy - midY;
+                const len = Math.hypot(dx, dy) || 1;
+                const bow = Math.min(90, Math.hypot(to.x - from.x, to.y - from.y) * 0.16);
+                const qx = midX + (dx / len) * bow;
+                const qy = midY + (dy / len) * bow;
+                return (
+                  <g key={`re-${targetKey}`}>
+                    <path
+                      d={`M ${from.x} ${from.y} Q ${qx} ${qy} ${to.x} ${to.y}`}
+                      fill="none"
+                      stroke="#0ea5c9"
+                      strokeWidth={5}
+                      strokeOpacity={0.22}
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d={`M ${from.x} ${from.y} Q ${qx} ${qy} ${to.x} ${to.y}`}
+                      fill="none"
+                      stroke="#22d3ee"
+                      strokeWidth={1.8}
+                      strokeOpacity={0.9}
+                      strokeLinecap="round"
+                    />
+                  </g>
+                );
+              });
+            })()}
 
-          {/* ring -> dot lines */}
+          {/* ring -> member lines */}
           {rings.map((ring, ri) => {
             if (!isExpanded(ring.id)) return null;
             const p = ringPos(ri);
-            return ring.dots.slice(0, 60).map((dot) => {
+            return ring.dots.slice(0, 40).map((dot) => {
               const dp = dotPositions.get(dot.key);
               if (!dp) return null;
+              const midX = (p.x + dp.x) / 2;
+              const midY = (p.y + dp.y) / 2;
               return (
-                <line
+                <path
                   key={`dl-${dot.key}`}
-                  x1={p.x}
-                  y1={p.y}
-                  x2={dp.x}
-                  y2={dp.y}
-                  style={{
-                    stroke: "color-mix(in oklab, var(--foreground) 14%, transparent)",
-                  }}
+                  d={`M ${p.x} ${p.y} Q ${midX} ${midY} ${dp.x} ${dp.y}`}
+                  fill="none"
+                  style={{ stroke: "color-mix(in oklab, var(--foreground) 14%, transparent)" }}
                   strokeWidth={1}
                   strokeOpacity={dimmed(dot.key) ? 0.2 : 0.65}
                 />
@@ -310,131 +473,217 @@ export function KnowledgeGraph({
             });
           })}
 
-          {/* dots */}
+          {/* selected connection edges (under pills) */}
+          {selected &&
+            [...selected.dot.left, ...selected.dot.right].map((item) => {
+              const from = dotPositions.get(selected.dot.key);
+              const to = dotPositions.get(item.key);
+              if (!from || !to) return null;
+              const midX = (from.x + to.x) / 2;
+              const midY = (from.y + to.y) / 2;
+              const dx = cx - midX;
+              const dy = cy - midY;
+              const len = Math.hypot(dx, dy) || 1;
+              const bow = Math.min(90, Math.hypot(to.x - from.x, to.y - from.y) * 0.16);
+              const qx = midX + (dx / len) * bow;
+              const qy = midY + (dy / len) * bow;
+              return (
+                <g key={`e-${item.key}`}>
+                  <path
+                    d={`M ${from.x} ${from.y} Q ${qx} ${qy} ${to.x} ${to.y}`}
+                    fill="none"
+                    stroke="#0ea5c9"
+                    strokeWidth={5}
+                    strokeOpacity={0.22}
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={`M ${from.x} ${from.y} Q ${qx} ${qy} ${to.x} ${to.y}`}
+                    fill="none"
+                    stroke="#22d3ee"
+                    strokeWidth={1.8}
+                    strokeOpacity={0.9}
+                    strokeLinecap="round"
+                  />
+                </g>
+              );
+            })}
+
+          {/* member pills */}
           {rings.map(
             (ring) =>
               isExpanded(ring.id) &&
-              ring.dots.slice(0, 60).map((dot, di) => {
+              ring.dots.slice(0, 40).map((dot, di) => {
                 const dp = dotPositions.get(dot.key);
                 if (!dp) return null;
                 const isSel = selectedKey === dot.key;
                 const isConn = connectedKeys.has(dot.key);
+                const w = Math.min(150, Math.max(92, dot.label.length * 6.4 + 34));
                 return (
                   <g
                     key={dot.key}
                     transform={`translate(${mounted ? dp.x : cx}, ${mounted ? dp.y : cy})`}
                     className="transition-transform duration-500 ease-out"
-                    style={{ transitionDelay: `${di * 15}ms`, opacity: mounted ? 1 : 0 }}
+                    style={{
+                      transitionDelay: `${di * 15}ms`,
+                      opacity: mounted ? (dimmed(dot.key) ? 0.22 : 1) : 0,
+                      filter: isSel ? "drop-shadow(0 0 10px rgba(56,189,248,0.55))" : undefined,
+                    }}
                     onMouseEnter={() => setHoverKey(dot.key)}
                     onMouseLeave={() => setHoverKey(null)}
                     onClick={() => selectDot(dot.key)}
                   >
-                    <circle
-                      cx={0}
-                      cy={0}
-                      r={isSel ? 6 : isConn && selectedKey ? 5 : 4.2}
-                      fill={dimmed(dot.key) ? "var(--border)" : "var(--primary)"}
-                      fillOpacity={dimmed(dot.key) ? 0.5 : 1}
+                    <rect
+                      x={-w / 2}
+                      y={-13}
+                      width={w}
+                      height={26}
+                      rx={8}
                       className="cursor-pointer"
+                      style={{
+                        fill: isSel
+                          ? "#0d2b45"
+                          : "color-mix(in oklab, var(--foreground) 7%, var(--surface))",
+                        stroke: isSel
+                          ? "#38bdf8"
+                          : "color-mix(in oklab, var(--foreground) 20%, transparent)",
+                      }}
+                      strokeWidth={isSel ? 1.8 : 1}
                     />
+                    <g transform={`translate(${-w / 2 + 8}, -6)`} className="cursor-pointer">
+                      <rect x={0} y={0} width={11} height={12} rx={2.5} fill="none" stroke="#6ea8ff" strokeWidth={1.2} />
+                      <path d="M3 4.5h5M3 7.5h5" stroke="#6ea8ff" strokeWidth={1.1} />
+                    </g>
                     <text
-                      x={dp.x < cx ? -8 : 8}
-                      y={3.5}
-                      textAnchor={dp.x < cx ? "end" : "start"}
+                      x={-w / 2 + 25}
+                      y={4}
                       className={
-                        isSel || hoverKey === dot.key
-                          ? "fill-foreground font-mono text-[11px] cursor-pointer"
-                          : selectedKey !== null && isConn
-                            ? "fill-foreground/80 font-mono text-[10px] cursor-pointer"
-                            : "fill-muted-foreground font-mono text-[9.5px] cursor-pointer"
+                        isSel
+                          ? "fill-white text-[11.5px] font-semibold cursor-pointer"
+                          : "fill-foreground/85 text-[11.5px] cursor-pointer"
                       }
                     >
-                      {truncate(dot.label, 22)}
+                      {truncate(dot.label, 20)}
                     </text>
+                    {isConn && !isSel && (
+                      <circle cx={0} cy={0} r={2.5} fill="#22d3ee" className="cursor-pointer" />
+                    )}
+                    {hoverKey === dot.key && !isSel && (
+                      <circle cx={0} cy={0} r={2.5} fill="#22d3ee" />
+                    )}
                   </g>
                 );
               }),
           )}
 
-          {/* center */}
+          {/* center hub */}
           <g
             className="animate-node-in cursor-pointer"
-            style={{ transformOrigin: `${cx}px ${cy}px` }}
+            style={{ transformOrigin: `${cx}px ${cy}px`, filter: "drop-shadow(0 0 22px rgba(47,127,232,0.5))" }}
             onClick={reset}
-            opacity={selectedKey ? 0.75 : 1}
+            opacity={selectedKey ? 0.8 : 1}
           >
-            <circle cx={cx} cy={cy} r={50} fill="var(--primary)" />
+            <circle cx={cx} cy={cy} r={58} fill="none" stroke="#2f7fe8" strokeOpacity={0.35} strokeWidth={1} />
+            <circle cx={cx} cy={cy} r={50} fill="#0a1120" stroke="#2f7fe8" strokeWidth={2} />
             <text
               x={cx}
-              y={cy - 6}
+              y={cy - 12}
               textAnchor="middle"
-              className="fill-primary-foreground text-[17px] font-bold tracking-tight"
+              className="fill-white text-[17px] font-bold tracking-tight"
             >
               {truncate(centerLabel, 16)}
             </text>
-            {centerSub
-              .split("·")
-              .map((part) => part.trim())
-              .filter(Boolean)
-              .slice(0, 2)
-              .map((part, i) => (
-                <text
-                  key={part}
-                  x={cx}
-                  y={cy + 9 + i * 11}
-                  textAnchor="middle"
-                  className="fill-primary-foreground/85 font-mono text-[9.5px]"
-                >
-                  {truncate(part, 15)}
+            <text x={cx} y={cy + 3} textAnchor="middle" className="fill-[#a9bed8] text-[10px]">
+              {hubLabel ?? "Organization Hub"}
+            </text>
+            {centerBadge && (
+              <g>
+                <rect
+                  x={cx - 52}
+                  y={cy + 11}
+                  width={104}
+                  height={18}
+                  rx={9}
+                  fill="#12325e"
+                  stroke="#2f7fe8"
+                  strokeOpacity={0.6}
+                />
+                <text x={cx} y={cy + 24} textAnchor="middle" className="fill-[#7dd3fc] font-mono text-[9px]">
+                  {truncate(centerBadge, 22)}
                 </text>
-              ))}
+              </g>
+            )}
           </g>
 
-          {/* ring pills */}
+          {/* owner/group cards */}
           {rings.map((ring, i) => {
             const p = ringPos(i);
-            const w = Math.min(180, Math.max(88, ring.label.length * 6 + 36));
+            const w = Math.min(210, Math.max(140, ring.label.length * 6.8 + (ring.sub?.length ?? 0) * 3.4 + 64));
             const open = isExpanded(ring.id);
             const isSel = selectedRingId === ring.id;
+            const badgeW = ring.badge ? ring.badge.label.length * 5.4 + 26 : 0;
             return (
               <g
                 key={ring.id}
                 transform={`translate(${mounted ? p.x : cx}, ${mounted ? p.y : cy})`}
                 className="transition-transform duration-500 ease-out cursor-pointer"
                 style={{
-                  opacity: mounted ? (ringDimmed(ring) ? 0.35 : 1) : 0,
-                  filter: "drop-shadow(0 2px 6px rgba(0,0,0,0.3))",
+                  opacity: mounted ? (ringDimmed(ring) ? 0.3 : 1) : 0,
+                  filter: "drop-shadow(0 4px 14px rgba(0,0,0,0.45))",
                 }}
                 onClick={() => clickRing(ring)}
               >
+                {ring.badge && (
+                  <g transform={`translate(${w / 2 - badgeW / 2 + 6}, -38)`}>
+                    <rect
+                      x={0}
+                      y={0}
+                      width={badgeW}
+                      height={17}
+                      rx={8.5}
+                      fill={BADGE_STYLE[ring.badge.tone].fill}
+                      stroke={BADGE_STYLE[ring.badge.tone].stroke}
+                    />
+                    <circle cx={10} cy={8.5} r={2.5} fill={BADGE_STYLE[ring.badge.tone].text} />
+                    <text
+                      x={17}
+                      y={12}
+                      className="font-mono text-[8.5px]"
+                      fill={BADGE_STYLE[ring.badge.tone].text}
+                    >
+                      {ring.badge.label}
+                    </text>
+                  </g>
+                )}
                 <rect
                   x={-w / 2}
-                  y={-14}
+                  y={-22}
                   width={w}
-                  height={28}
-                  rx={14}
+                  height={44}
+                  rx={10}
                   style={{
-                    fill: "color-mix(in oklab, var(--foreground) 9%, var(--surface))",
+                    fill: "color-mix(in oklab, var(--foreground) 8%, var(--surface))",
                     stroke: isSel
                       ? "var(--primary)"
-                      : "color-mix(in oklab, var(--foreground) 22%, transparent)",
+                      : "color-mix(in oklab, var(--foreground) 20%, transparent)",
                   }}
                   strokeWidth={isSel ? 1.5 : 1}
                 />
                 <text
-                  x={-w / 2 + 12}
-                  y={4.5}
-                  className="fill-foreground text-[12.5px] font-medium"
+                  x={0}
+                  y={-3}
+                  textAnchor="middle"
+                  className="fill-white text-[12.5px] font-semibold"
                 >
                   {truncate(ring.label, 24)}
                 </text>
                 <text
-                  x={w / 2 - 10}
-                  y={4.5}
-                  textAnchor="end"
-                  className="fill-muted-foreground font-mono text-[11px]"
+                  x={0}
+                  y={12}
+                  textAnchor="middle"
+                  className="fill-[#a9bed8] text-[9.5px]"
                 >
-                  {ring.dots.length}
+                  {truncate(ring.sub ?? `${ring.dots.length} repos`, 30)}
                 </text>
               </g>
             );
@@ -442,93 +691,149 @@ export function KnowledgeGraph({
         </svg>
       </div>
 
-      {/* selection panel — the reference bottom sheet, plain (no box) */}
+      {/* bottom sheet — reference layout, plain no-box panel */}
       {(panelDot || panelRing) && (
-        <div className="border-border/60 bg-surface/60 mt-2 shrink-0 rounded-2xl border px-5 py-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <div className="border-border/50 bg-surface/50 mx-2 mb-2 max-h-[46vh] shrink-0 overflow-y-auto rounded-2xl border px-5 py-4">
+          <div className="grid gap-5 md:grid-cols-[190px_minmax(0,1fr)_340px]">
             <div className="min-w-0">
-              <p className="text-base font-semibold tracking-tight">
+              <p className="text-lg font-semibold tracking-tight">
                 {panelDot ? panelDot.label : panelRing!.label}
               </p>
-              <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">
-                {panelDot ? panelDot.meta : panelRing!.meta}
-              </p>
+              <div className="text-muted-foreground mt-2 space-y-1 text-[11px] leading-relaxed">
+                {(panelDot?.metaLines?.length
+                  ? panelDot.metaLines
+                  : [panelDot ? panelDot.meta : panelRing!.meta]
+                ).map((line, i) => {
+                  const Icon = metaIcons[i] ?? GitBranch;
+                  return (
+                    <p key={`${line}-${i}`} className="flex items-center gap-1.5">
+                      <Icon className="size-3 shrink-0 opacity-70" /> {line}
+                    </p>
+                  );
+                })}
+              </div>
+              <div className="mt-3 flex items-center gap-4">
+                {panelDot &&
+                  panelDot.graphNode.kind === "service" &&
+                  panelDot.graphNode.repo && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenNode(panelDot.graphNode)}
+                      className="text-primary text-[11px] font-medium hover:underline"
+                    >
+                      Open repo graph
+                    </button>
+                  )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    onInspectNode(panelDot ? panelDot.graphNode : panelRing!.graphNode)
+                  }
+                  className="text-muted-foreground hover:text-foreground text-[11px] hover:underline"
+                >
+                  Inspect dossier
+                </button>
+              </div>
             </div>
-            <div className="flex shrink-0 items-center gap-4">
-              {panelDot &&
-                panelDot.graphNode.kind === "service" &&
-                panelDot.graphNode.repo && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenNode(panelDot.graphNode)}
-                    className="text-primary text-[11px] font-medium hover:underline"
-                  >
-                    Open repo graph
-                  </button>
-                )}
-              <button
-                type="button"
-                onClick={() =>
-                  onInspectNode(panelDot ? panelDot.graphNode : panelRing!.graphNode)
-                }
-                className="text-muted-foreground hover:text-foreground text-[11px] hover:underline"
-              >
-                Inspect
-              </button>
-            </div>
-          </div>
 
-          {panelDot ? (
-            <div className="mt-3 grid gap-4 sm:grid-cols-2">
-              <div>
-                <p className="text-primary font-mono text-[10px] font-semibold tracking-[0.14em] uppercase">
-                  {panelDot.leftTitle}
-                </p>
-                <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
-                  {panelDot.left.length ? (
-                    panelDot.left.map(renderItem)
-                  ) : (
-                    <span className="text-muted-foreground text-[12px]">None recorded</span>
-                  )}
+            {panelDot ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <p className="text-primary font-mono text-[10px] font-semibold tracking-[0.14em] uppercase">
+                    {panelDot.leftTitle} ({panelDot.left.length})
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {panelDot.left.length ? (
+                      panelDot.left.map(renderItem)
+                    ) : (
+                      <span className="text-muted-foreground text-[12px]">None recorded</span>
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-primary font-mono text-[10px] font-semibold tracking-[0.14em] uppercase">
+                    {panelDot.rightTitle} ({panelDot.right.length})
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {panelDot.right.length ? (
+                      panelDot.right.map(renderItem)
+                    ) : (
+                      <span className="text-muted-foreground text-[12px]">None recorded</span>
+                    )}
+                  </div>
                 </div>
               </div>
-              <div>
-                <p className="text-primary font-mono text-[10px] font-semibold tracking-[0.14em] uppercase">
-                  {panelDot.rightTitle}
-                </p>
-                <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
-                  {panelDot.right.length ? (
-                    panelDot.right.map(renderItem)
-                  ) : (
-                    <span className="text-muted-foreground text-[12px]">None recorded</span>
+            ) : (
+              panelRing && (
+                <div className="flex flex-wrap content-start gap-1.5">
+                  {panelRing.dots.slice(0, 24).map((dot) => (
+                    <button
+                      key={dot.key}
+                      type="button"
+                      onClick={() => selectDot(dot.key)}
+                      className="border-border/70 bg-surface-2 hover:border-primary/50 hover:text-primary inline-flex rounded-md border px-2.5 py-1 text-[12px] transition-colors"
+                    >
+                      {dot.label}
+                    </button>
+                  ))}
+                  {panelRing.dots.length > 24 && (
+                    <span className="text-muted-foreground text-[12px]">
+                      +{panelRing.dots.length - 24} more — click the pills or search
+                    </span>
+                  )}
+                  {!panelRing.dots.length && (
+                    <span className="text-muted-foreground text-[12px]">Nothing inside yet.</span>
                   )}
                 </div>
-              </div>
-            </div>
-          ) : (
-            panelRing && (
-              <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
-                {panelRing.dots.slice(0, 24).map((dot) => (
-                  <button
-                    key={dot.key}
-                    type="button"
-                    onClick={() => selectDot(dot.key)}
-                    className="border-border/70 bg-surface-2 hover:bg-primary/15 hover:text-primary inline-flex rounded-full border px-3 py-1 text-[12px] transition-colors"
-                  >
-                    {dot.label}
-                  </button>
-                ))}
-                {panelRing.dots.length > 24 && (
-                  <span className="text-muted-foreground text-[12px]">
-                    +{panelRing.dots.length - 24} more — click the dots or search
-                  </span>
+              )
+            )}
+
+            {panelDot?.pillarCards && panelDot.pillarCards.length > 0 && (
+              <div className="min-w-0">
+                <div className="grid grid-cols-5 gap-1.5">
+                  {panelDot.pillarCards.map((card) => {
+                    const Icon = PILLAR_ICONS[card.id];
+                    return (
+                      <button
+                        key={card.id}
+                        type="button"
+                        onClick={() => onInspectPillar?.(panelDot.graphNode, card.id)}
+                        className="border-border/60 bg-surface/50 hover:border-primary/50 rounded-lg border px-2 py-2 text-left transition-colors"
+                      >
+                        <span className="text-foreground/90 flex items-center gap-1 text-[10px] font-medium">
+                          <Icon className="size-3 shrink-0 opacity-70" />
+                          <span className="truncate">{card.label}</span>
+                        </span>
+                        <span className={`mt-1 block truncate text-[10px] font-medium ${TONE_TEXT[card.tone]}`}>
+                          {card.value}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {panelDot.impactText && (
+                  <div className="border-border/60 bg-surface/40 mt-2 rounded-lg border px-3 py-2.5">
+                    <p className="flex items-center gap-1.5 text-[11px] font-semibold">
+                      <GitBranch className="size-3.5" /> Impact
+                    </p>
+                    <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+                      {panelDot.impactText}
+                    </p>
+                  </div>
                 )}
-                {!panelRing.dots.length && (
-                  <span className="text-muted-foreground text-[12px]">Nothing inside yet.</span>
-                )}
               </div>
-            )
-          )}
+            )}
+            {!panelDot?.pillarCards?.length && panelDot?.impactText && (
+              <div className="border-border/60 bg-surface/40 rounded-lg border px-3 py-2.5">
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold">
+                  <GitBranch className="size-3.5" /> Impact
+                </p>
+                <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+                  {panelDot.impactText}
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
