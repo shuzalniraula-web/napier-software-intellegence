@@ -467,6 +467,8 @@ export function TeamWorkspaceGraph({
     const surfaceFiles = new Map<string, Set<string>>();
     const analysisByRepo = new Map<string, Record<string, unknown>>();
     const historyByRepo = new Map<string, Record<string, unknown>>();
+    const serviceNameByIdByRepo = new Map<string, Map<string, string>>();
+    const resourceLabelByIdByRepo = new Map<string, Map<string, string>>();
     const addTo = (map: Map<string, Set<string>>, key: string, value: string) => {
       const set = map.get(key) ?? new Set<string>();
       set.add(value);
@@ -487,6 +489,7 @@ export function TeamWorkspaceGraph({
         addTo(serviceRepos, name, repo);
         addTo(servicesByRepo, repo, name);
       }
+      serviceNameByIdByRepo.set(repo, serviceNames);
       const resourceLabels = new Map<string, string>();
       for (const item of list(analysis["resources"])) {
         const r = record(item);
@@ -498,6 +501,7 @@ export function TeamWorkspaceGraph({
         addTo(resourceRepos, label, repo);
         addTo(resourcesByRepo, repo, label);
       }
+      resourceLabelByIdByRepo.set(repo, resourceLabels);
       for (const item of list(analysis["files"])) {
         const f = record(item);
         const path = text(f["path"]);
@@ -526,6 +530,30 @@ export function TeamWorkspaceGraph({
     const repoItem = (full: string) => ({ key: repoKey(full), label: repoShort(full) });
     const contributorOf = (full: string) =>
       repositories.find((r) => r.repository_full_name === full)?.contributor_github_login ?? "";
+
+    type FileRef = { path: string; services: string[]; resources: string[] };
+    const filesOf = (repo: string): FileRef[] =>
+      list(analysisByRepo.get(repo)?.["files"]).map((item) => {
+        const f = record(item);
+        const names = serviceNameByIdByRepo.get(repo);
+        const rlabels = resourceLabelByIdByRepo.get(repo);
+        return {
+          path: text(f["path"]),
+          services: list(f["services"]).map((sid) => names?.get(text(sid)) ?? text(sid)).filter(Boolean),
+          resources: list(f["resources"]).map((use) => {
+            const rid = text(record(use)["id"]) || text(use);
+            return rlabels?.get(rid) ?? rid;
+          }).filter(Boolean),
+        };
+      }).filter((f) => f.path);
+    const connectedVia = (repo: string, surfaces: string[]): string[] => {
+      const out = new Set<string>();
+      for (const label of surfaces) {
+        for (const other of serviceRepos.get(label) ?? []) if (other !== repo) out.add(other);
+        for (const other of resourceRepos.get(label) ?? []) if (other !== repo) out.add(other);
+      }
+      return [...out].sort();
+    };
 
     const repoPanelFor = (repo: string) => {
       const connected = connectedRepos(repo);
@@ -591,7 +619,51 @@ export function TeamWorkspaceGraph({
       };
     };
 
-    const serviceDot = (name: string, fallback: GraphNode): KnowledgeDot => {
+    // Feature groups (subdomain level) and their files (micro level),
+    // derived from the stored analysis file list of one repository.
+    const featureDotsFor = (repo: string, repoNode: GraphNode, depth: number): KnowledgeDot[] => {
+      const groups = new Map<string, FileRef[]>();
+      for (const file of filesOf(repo)) {
+        const label = featureLabel(file.path);
+        groups.set(label, [...(groups.get(label) ?? []), file]);
+      }
+      return [...groups.entries()].map(([label, groupFiles]) => {
+        const services = [...new Set(groupFiles.flatMap((f) => f.services))].sort();
+        const resources = [...new Set(groupFiles.flatMap((f) => f.resources))].sort();
+        const connected = connectedVia(repo, [...services, ...resources]);
+        return {
+          key: `feature:${repo}:${label}`,
+          label,
+          meta: `${groupFiles.length} files · ${repo}`,
+          graphNode: repoNode,
+          leftTitle: "Uses",
+          left: [
+            ...services.map((name) => ({ key: `label:service:${name}`, label: name })),
+            ...resources.map((l) => ({ key: `label:resource:${l}`, label: l })),
+          ],
+          rightTitle: "Connected repos",
+          right: connected.map(repoItem),
+          children:
+            depth < 3
+              ? groupFiles.slice(0, 24).map((file) => ({
+                  key: `file:${repo}:${file.path}`,
+                  label: file.path.split("/").pop() ?? file.path,
+                  meta: file.path,
+                  graphNode: repoNode,
+                  leftTitle: "Uses",
+                  left: [
+                    ...file.services.map((name) => ({ key: `label:service:${name}`, label: name })),
+                    ...file.resources.map((l) => ({ key: `label:resource:${l}`, label: l })),
+                  ],
+                  rightTitle: "Connected repos",
+                  right: connectedVia(repo, [...file.services, ...file.resources]).map(repoItem),
+                }))
+              : undefined,
+        };
+      });
+    };
+
+    const serviceDot = (name: string, fallback: GraphNode, depth = 1): KnowledgeDot => {
       const repos = [...(serviceRepos.get(name) ?? [])].sort();
       return {
         key: `service:${name}`,
@@ -605,9 +677,13 @@ export function TeamWorkspaceGraph({
           key: `label:owner:${login}`,
           label: `@${login}`,
         })),
+        children:
+          depth < 3
+            ? repos.map((full) => repoDotFields(full, fallback, true, depth + 1))
+            : undefined,
       };
     };
-    const resourceDot = (label: string, fallback: GraphNode): KnowledgeDot => {
+    const resourceDot = (label: string, fallback: GraphNode, depth = 1): KnowledgeDot => {
       const repos = [...(resourceRepos.get(label) ?? [])].sort();
       return {
         key: `resource:${label}`,
@@ -621,9 +697,19 @@ export function TeamWorkspaceGraph({
           key: `label:owner:${login}`,
           label: `@${login}`,
         })),
+        children:
+          depth < 3
+            ? repos.map((full) => repoDotFields(full, fallback, true, depth + 1))
+            : undefined,
       };
-    }
-    const repoDotFields = (repo: string, dotNode: GraphNode, systemRepos: boolean) => {
+    };
+
+    function repoDotFields(
+      repo: string,
+      dotNode: GraphNode,
+      systemRepos: boolean,
+      depth = 1,
+    ): KnowledgeDot {
       const { connected, services, resources, panel } = repoPanelFor(repo);
       return {
         key: repoKey(repo),
@@ -647,8 +733,9 @@ export function TeamWorkspaceGraph({
             ],
         pillarCards: panel.pillarCards,
         impactText: panel.impactText,
+        children: depth < 3 ? featureDotsFor(repo, dotNode, depth + 1) : undefined,
       };
-    };
+    }
 
     // Repo view at the workspace root: rings are the repositories
     // themselves (repo names only — no owners/avatars on the graph).
@@ -665,15 +752,8 @@ export function TeamWorkspaceGraph({
         return repoNodesAll.map((rn) => {
           const repo = rn.repo!;
           const { connected, services, resources, panel } = repoPanelFor(repo);
-          const dots: KnowledgeDot[] = [
-            ...connected.map((full) => ({
-              ...repoDotFields(full, rn, false),
-              // connected-repo dot stands in for that repo node for Inspect
-              graphNode: rn,
-            })),
-            ...services.map((name) => serviceDot(name, rn)),
-            ...resources.map((label) => resourceDot(label, rn)),
-          ];
+          // Hierarchy: repo (ring) -> features (yellow) -> files (pink).
+          const dots: KnowledgeDot[] = featureDotsFor(repo, rn, 1);
           return {
             id: rn.id,
             key: repoKey(repo),
@@ -701,17 +781,18 @@ export function TeamWorkspaceGraph({
       }
     }
 
-    const buildDot = (dotNode: GraphNode, ringNode: GraphNode): KnowledgeDot => {
+    const buildDot = (dotNode: GraphNode, ringNode: GraphNode, depth = 1): KnowledgeDot => {
       const ringLabel = ringNode.label;
       if (dotNode.kind === "service" && dotNode.repo) {
         return repoDotFields(
           dotNode.repo,
           dotNode,
           ringLabel === "Repositories & features",
+          depth,
         );
       }
-      if (ringLabel === "Shared services") return serviceDot(dotNode.label, dotNode);
-      if (ringLabel === "Shared data resources") return resourceDot(dotNode.label, dotNode);
+      if (ringLabel === "Shared services") return serviceDot(dotNode.label, dotNode, depth);
+      if (ringLabel === "Shared data resources") return resourceDot(dotNode.label, dotNode, depth);
       if (ringLabel === "People & ownership") {
         const login = dotNode.label.replace(/^@/, "");
         const member = members.find((m) => m.github_login === login);
@@ -731,6 +812,8 @@ export function TeamWorkspaceGraph({
           right: member?.team_name
             ? [{ key: `label:team:${member.team_name}`, label: member.team_name }]
             : [],
+          children:
+            depth < 3 ? owned.map((full) => repoDotFields(full, dotNode, true, depth + 1)) : undefined,
         };
       }
       if (ringLabel === "Live signals") {
@@ -745,6 +828,10 @@ export function TeamWorkspaceGraph({
             : [{ key: "label:workspace", label: "Whole workspace" }],
           rightTitle: "Activity",
           right: [],
+          children:
+            depth < 3 && dotNode.repo
+              ? [repoDotFields(dotNode.repo, dotNode, true, depth + 1)]
+              : undefined,
         };
       }
       return {
@@ -756,6 +843,10 @@ export function TeamWorkspaceGraph({
         left: dotNode.dependencies.map((dep) => ({ key: `label:dep:${dep}`, label: dep })),
         rightTitle: "Used by",
         right: dotNode.dependents.map((dep) => ({ key: `label:dep:${dep}`, label: dep })),
+        children:
+          depth < 3
+            ? childrenOf(dotNode).map((child) => buildDot(child, ringNode, depth + 1))
+            : undefined,
       };
     };
 
@@ -787,7 +878,7 @@ export function TeamWorkspaceGraph({
         sub,
         meta: ringNode.summary,
         graphNode: ringNode,
-        dots: dotNodes.map((child) => buildDot(child, ringNode)),
+        dots: dotNodes.map((child) => buildDot(child, ringNode, 1)),
       };
     });
   }, [detailRoot, center, contextRows, repositories, members, signals, view, path.length]);

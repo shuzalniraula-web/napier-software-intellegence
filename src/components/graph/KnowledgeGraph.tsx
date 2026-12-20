@@ -43,6 +43,8 @@ export type KnowledgeDot = {
   pillarCards?: KnowledgePillarCard[] | undefined;
   impactText?: string | undefined;
   graphNode: GraphNode;
+  /** Next-level members (subdomain/micro pills), shown when expanded. */
+  children?: KnowledgeDot[] | undefined;
 };
 export type KnowledgeBadge = { label: string; tone: "red" | "amber" | "green" };
 export type KnowledgeRingPanel = {
@@ -123,6 +125,7 @@ export function KnowledgeGraph({
   onInspectPillar?: (node: GraphNode, tab: KnowledgePillarId) => void;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [expandedDots, setExpandedDots] = useState<Set<string>>(new Set());
   const [expandAll, setExpandAll] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [selectedRingId, setSelectedRingId] = useState<string | null>(null);
@@ -151,16 +154,29 @@ export function KnowledgeGraph({
   }, []);
 
   const dotIndex = useMemo(() => {
-    const byKey = new Map<string, { dot: KnowledgeDot; ring: KnowledgeRing }>();
-    for (const ring of rings)
-      for (const dot of ring.dots) if (!byKey.has(dot.key)) byKey.set(dot.key, { dot, ring });
+    const byKey = new Map<
+      string,
+      { dot: KnowledgeDot; ring: KnowledgeRing; ancestors: string[] }
+    >();
+    const walk = (dot: KnowledgeDot, ring: KnowledgeRing, ancestors: string[]) => {
+      if (!byKey.has(dot.key)) byKey.set(dot.key, { dot, ring, ancestors });
+      for (const child of dot.children ?? []) walk(child, ring, [...ancestors, dot.key]);
+    };
+    for (const ring of rings) for (const dot of ring.dots) walk(dot, ring, []);
     return byKey;
   }, [rings]);
 
   const selected = selectedKey ? dotIndex.get(selectedKey) : undefined;
   const connectedKeys = useMemo(() => {
     if (!selected) return new Set<string>();
-    const keys = new Set<string>([selected.dot.key]);
+    const keys = new Set<string>([selected.dot.key, ...selected.ancestors]);
+    const walkDown = (d: KnowledgeDot) => {
+      for (const child of d.children ?? []) {
+        keys.add(child.key);
+        walkDown(child);
+      }
+    };
+    walkDown(selected.dot);
     for (const item of [...selected.dot.left, ...selected.dot.right]) keys.add(item.key);
     return keys;
   }, [selected]);
@@ -188,6 +204,31 @@ export function KnowledgeGraph({
     setSelectedKey(key);
     setSelectedRingId(hit.ring.id);
     setExpanded((prev) => new Set(prev).add(hit.ring.id));
+    setExpandedDots((prev) => {
+      const next = new Set(prev);
+      for (const ancestor of hit.ancestors) next.add(ancestor);
+      if (hit.dot.children?.length) next.add(hit.dot.key);
+      return next;
+    });
+  };
+
+  const handleDotClick = (dot: KnowledgeDot) => {
+    // Clicking the selected pill again steps back one level (deselect only,
+    // children stay visible so the parent panel context remains).
+    if (selectedKey === dot.key) {
+      setSelectedKey(null);
+      return;
+    }
+    selectDot(dot.key, true);
+  };
+
+  const isDotExpanded = (dot: KnowledgeDot): boolean => {
+    if (expandAll || expandedDots.has(dot.key) || selectedKey === dot.key) return true;
+    const hasConnectedDescendant = (d: KnowledgeDot): boolean =>
+      (d.children ?? []).some(
+        (c) => connectedKeys.has(c.key) || hasConnectedDescendant(c),
+      );
+    return hasConnectedDescendant(dot);
   };
 
   const stepBack = () => {
@@ -287,9 +328,40 @@ export function KnowledgeGraph({
         });
       });
     });
+    // Deeper levels: children fan out around their parent pill, outward
+    // away from the hub, in the same tight grid style.
+    const placeChildren = (dots: KnowledgeDot[] | undefined, parentPos: Pos): void => {
+      if (!dots?.length) return;
+      const angle = Math.atan2(parentPos.y - cy, parentPos.x - cx);
+      const ux = Math.cos(angle);
+      const uy = Math.sin(angle);
+      const px = -uy;
+      const py = ux;
+      const cols = Math.max(1, Math.ceil(Math.sqrt(dots.length * 1.5)));
+      dots.slice(0, 24).forEach((dot, di) => {
+        if (map.has(dot.key)) return;
+        const col = di % cols;
+        const row = Math.floor(di / cols);
+        const perp = (col - (cols - 1) / 2) * 118;
+        const out = 58 + row * 34;
+        const pos: Pos = {
+          x: parentPos.x + ux * out + px * perp,
+          y: parentPos.y + uy * out + py * perp,
+        };
+        map.set(dot.key, pos);
+        if (isDotExpanded(dot)) placeChildren(dot.children, pos);
+      });
+    };
+    for (const ring of rings) {
+      if (!isExpanded(ring.id)) continue;
+      for (const dot of ring.dots) {
+        const p = map.get(dot.key);
+        if (p && isDotExpanded(dot)) placeChildren(dot.children, p);
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     return map;
-  }, [rings, expanded, expandAll, selectedKey, W, H, aspect]);
+  }, [rings, expanded, expandedDots, expandAll, selectedKey, W, H, aspect]);
 
   const selectedRing = rings.find((r) => r.id === selectedRingId);
   const panelRing = selectedRing;
@@ -315,10 +387,49 @@ export function KnowledgeGraph({
   const ringDimmed = (ring: KnowledgeRing) =>
     selectedKey !== null &&
     !connectedKeys.has(ring.id) &&
-    !ring.dots.some((d) => connectedKeys.has(d.key));
+    ![...dotIndex.values()].some(
+      (entry) => entry.ring.id === ring.id && connectedKeys.has(entry.dot.key),
+    );
+
+  // Flattened visible pills across all depths (domain=ring card is depth 0;
+  // its members depth 1, their children depth 2, files depth 3).
+  const visiblePills: Array<{
+    dot: KnowledgeDot;
+    depth: number;
+    parentPos: Pos | null;
+  }> = [];
+  rings.forEach((ring, ri) => {
+    if (!isExpanded(ring.id)) return;
+    const walk = (dots: KnowledgeDot[], depth: number, parentPos: Pos | null) => {
+      dots.slice(0, 24).forEach((dot) => {
+        const dp = dotPositions.get(dot.key);
+        if (!dp) return;
+        visiblePills.push({ dot, depth, parentPos });
+        if (isDotExpanded(dot)) walk(dot.children ?? [], depth + 1, dp);
+      });
+    };
+    void ri;
+    walk(ring.dots, 1, ringPos(ri));
+  });
+  const depthStroke = (depth: number) =>
+    depth <= 1 ? "#eab308" : depth === 2 ? "#ec4899" : "#a78bfa";
 
   const renderItem = (item: KnowledgeItem) => {
     const hit = dotIndex.get(item.key);
+    if (!hit) {
+      const ringHit = rings.find((r) => r.key === item.key);
+      if (ringHit)
+        return (
+          <button
+            key={`${item.key}-${item.label}`}
+            type="button"
+            onClick={() => clickRing(ringHit)}
+            className="border-border/70 bg-surface-2 hover:border-primary/50 hover:text-primary inline-flex rounded-md border px-2.5 py-1 text-[12px] transition-colors"
+          >
+            {item.label}
+          </button>
+        );
+    }
     if (!hit)
       return (
         <span
@@ -441,6 +552,45 @@ export function KnowledgeGraph({
             );
           })}
 
+          {/* selected dot -> its connections (dots or rings) */}
+          {selected &&
+            [...selected.dot.left, ...selected.dot.right].map((item) => {
+              const from = dotPositions.get(selected.dot.key);
+              const targetRingIdx = rings.findIndex((r) => r.key === item.key);
+              const to =
+                dotPositions.get(item.key) ??
+                (targetRingIdx >= 0 ? ringPos(targetRingIdx) : undefined);
+              if (!from || !to) return null;
+              const midX = (from.x + to.x) / 2;
+              const midY = (from.y + to.y) / 2;
+              const dx = cx - midX;
+              const dy = cy - midY;
+              const len = Math.hypot(dx, dy) || 1;
+              const bow = Math.min(90, Math.hypot(to.x - from.x, to.y - from.y) * 0.16);
+              const qx = midX + (dx / len) * bow;
+              const qy = midY + (dy / len) * bow;
+              return (
+                <g key={`e-${item.key}`}>
+                  <path
+                    d={`M ${from.x} ${from.y} Q ${qx} ${qy} ${to.x} ${to.y}`}
+                    fill="none"
+                    stroke="#0ea5c9"
+                    strokeWidth={5}
+                    strokeOpacity={0.22}
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={`M ${from.x} ${from.y} Q ${qx} ${qy} ${to.x} ${to.y}`}
+                    fill="none"
+                    stroke="#22d3ee"
+                    strokeWidth={1.8}
+                    strokeOpacity={0.9}
+                    strokeLinecap="round"
+                  />
+                </g>
+              );
+            })}
+
           {/* selected ring -> connected rings/dots (repo view) */}
           {!selected &&
             selectedRing?.edges &&
@@ -483,130 +633,84 @@ export function KnowledgeGraph({
               });
             })()}
 
-          {/* ring -> member lines */}
-          {rings.map((ring, ri) => {
-            if (!isExpanded(ring.id)) return null;
-            const p = ringPos(ri);
-            return ring.dots.slice(0, 24).map((dot) => {
-              const dp = dotPositions.get(dot.key);
-              if (!dp) return null;
-              const midX = (p.x + dp.x) / 2;
-              const midY = (p.y + dp.y) / 2;
-              return (
-                <path
-                  key={`dl-${dot.key}`}
-                  d={`M ${p.x} ${p.y} Q ${midX} ${midY} ${dp.x} ${dp.y}`}
-                  fill="none"
-                  style={{ stroke: "color-mix(in oklab, var(--foreground) 14%, transparent)" }}
-                  strokeWidth={1}
-                  strokeOpacity={dimmed(dot.key) ? 0.2 : 0.65}
-                />
-              );
-            });
+          {/* parent -> member lines (all depths) */}
+          {visiblePills.map(({ dot, parentPos }) => {
+            const dp = dotPositions.get(dot.key);
+            if (!dp || !parentPos) return null;
+            const midX = (parentPos.x + dp.x) / 2;
+            const midY = (parentPos.y + dp.y) / 2;
+            return (
+              <path
+                key={`dl-${dot.key}`}
+                d={`M ${parentPos.x} ${parentPos.y} Q ${midX} ${midY} ${dp.x} ${dp.y}`}
+                fill="none"
+                style={{ stroke: "color-mix(in oklab, var(--foreground) 14%, transparent)" }}
+                strokeWidth={1}
+                strokeOpacity={dimmed(dot.key) ? 0.2 : 0.65}
+              />
+            );
           })}
 
-          {/* selected connection edges (under pills) */}
-          {selected &&
-            [...selected.dot.left, ...selected.dot.right].map((item) => {
-              const from = dotPositions.get(selected.dot.key);
-              const to = dotPositions.get(item.key);
-              if (!from || !to) return null;
-              const midX = (from.x + to.x) / 2;
-              const midY = (from.y + to.y) / 2;
-              const dx = cx - midX;
-              const dy = cy - midY;
-              const len = Math.hypot(dx, dy) || 1;
-              const bow = Math.min(90, Math.hypot(to.x - from.x, to.y - from.y) * 0.16);
-              const qx = midX + (dx / len) * bow;
-              const qy = midY + (dy / len) * bow;
-              return (
-                <g key={`e-${item.key}`}>
-                  <path
-                    d={`M ${from.x} ${from.y} Q ${qx} ${qy} ${to.x} ${to.y}`}
-                    fill="none"
-                    stroke="#0ea5c9"
-                    strokeWidth={5}
-                    strokeOpacity={0.22}
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d={`M ${from.x} ${from.y} Q ${qx} ${qy} ${to.x} ${to.y}`}
-                    fill="none"
-                    stroke="#22d3ee"
-                    strokeWidth={1.8}
-                    strokeOpacity={0.9}
-                    strokeLinecap="round"
-                  />
+          {/* member pills (all depths; outline color = depth) */}
+          {visiblePills.map(({ dot, depth }, di) => {
+            const dp = dotPositions.get(dot.key);
+            if (!dp) return null;
+            const isSel = selectedKey === dot.key;
+            const isConn = connectedKeys.has(dot.key);
+            const w = Math.min(132, Math.max(92, dot.label.length * 6.4 + 34));
+            return (
+              <g
+                key={dot.key}
+                transform={`translate(${mounted ? dp.x : cx}, ${mounted ? dp.y : cy})`}
+                className="transition-transform duration-500 ease-out"
+                style={{
+                  transitionDelay: `${di * 15}ms`,
+                  opacity: mounted ? (dimmed(dot.key) ? 0.22 : 1) : 0,
+                  filter: isSel ? "drop-shadow(0 0 10px rgba(56,189,248,0.55))" : undefined,
+                }}
+                onMouseEnter={() => setHoverKey(dot.key)}
+                onMouseLeave={() => setHoverKey(null)}
+                onClick={() => handleDotClick(dot)}
+              >
+                <rect
+                  x={-w / 2}
+                  y={-13}
+                  width={w}
+                  height={26}
+                  rx={8}
+                  className="cursor-pointer"
+                  style={{
+                    fill: isSel
+                      ? "#0d2b45"
+                      : "color-mix(in oklab, var(--foreground) 7%, var(--surface))",
+                    stroke: isSel ? "#38bdf8" : depthStroke(depth),
+                  }}
+                  strokeWidth={isSel ? 1.8 : 1.2}
+                />
+                <g transform={`translate(${-w / 2 + 8}, -6)`} className="cursor-pointer">
+                  <rect x={0} y={0} width={11} height={12} rx={2.5} fill="none" stroke="#6ea8ff" strokeWidth={1.2} />
+                  <path d="M3 4.5h5M3 7.5h5" stroke="#6ea8ff" strokeWidth={1.1} />
                 </g>
-              );
-            })}
-
-          {/* member pills */}
-          {rings.map(
-            (ring) =>
-              isExpanded(ring.id) &&
-              ring.dots.slice(0, 24).map((dot, di) => {
-                const dp = dotPositions.get(dot.key);
-                if (!dp) return null;
-                const isSel = selectedKey === dot.key;
-                const isConn = connectedKeys.has(dot.key);
-                const w = Math.min(132, Math.max(92, dot.label.length * 6.4 + 34));
-                return (
-                  <g
-                    key={dot.key}
-                    transform={`translate(${mounted ? dp.x : cx}, ${mounted ? dp.y : cy})`}
-                    className="transition-transform duration-500 ease-out"
-                    style={{
-                      transitionDelay: `${di * 15}ms`,
-                      opacity: mounted ? (dimmed(dot.key) ? 0.22 : 1) : 0,
-                      filter: isSel ? "drop-shadow(0 0 10px rgba(56,189,248,0.55))" : undefined,
-                    }}
-                    onMouseEnter={() => setHoverKey(dot.key)}
-                    onMouseLeave={() => setHoverKey(null)}
-                    onClick={() => selectDot(dot.key)}
-                  >
-                    <rect
-                      x={-w / 2}
-                      y={-13}
-                      width={w}
-                      height={26}
-                      rx={8}
-                      className="cursor-pointer"
-                      style={{
-                        fill: isSel
-                          ? "#0d2b45"
-                          : "color-mix(in oklab, var(--foreground) 7%, var(--surface))",
-                        stroke: isSel
-                          ? "#38bdf8"
-                          : "color-mix(in oklab, var(--foreground) 20%, transparent)",
-                      }}
-                      strokeWidth={isSel ? 1.8 : 1}
-                    />
-                    <g transform={`translate(${-w / 2 + 8}, -6)`} className="cursor-pointer">
-                      <rect x={0} y={0} width={11} height={12} rx={2.5} fill="none" stroke="#6ea8ff" strokeWidth={1.2} />
-                      <path d="M3 4.5h5M3 7.5h5" stroke="#6ea8ff" strokeWidth={1.1} />
-                    </g>
-                    <text
-                      x={-w / 2 + 25}
-                      y={4}
-                      className={
-                        isSel
-                          ? "fill-white text-[11.5px] font-semibold cursor-pointer"
-                          : "fill-foreground/85 text-[11.5px] cursor-pointer"
-                      }
-                    >
-                      {truncate(dot.label, 20)}
-                    </text>
-                    {isConn && !isSel && (
-                      <circle cx={0} cy={0} r={2.5} fill="#22d3ee" className="cursor-pointer" />
-                    )}
-                    {hoverKey === dot.key && !isSel && (
-                      <circle cx={0} cy={0} r={2.5} fill="#22d3ee" />
-                    )}
-                  </g>
-                );
-              }),
-          )}
+                <text
+                  x={-w / 2 + 25}
+                  y={4}
+                  className={
+                    isSel
+                      ? "fill-white text-[11.5px] font-semibold cursor-pointer"
+                      : "fill-foreground/85 text-[11.5px] cursor-pointer"
+                  }
+                >
+                  {truncate(dot.label, 20)}
+                </text>
+                {isConn && !isSel && (
+                  <circle cx={0} cy={0} r={2.5} fill="#22d3ee" className="cursor-pointer" />
+                )}
+                {hoverKey === dot.key && !isSel && (
+                  <circle cx={0} cy={0} r={2.5} fill="#22d3ee" />
+                )}
+              </g>
+            );
+          })}
 
           {/* center hub */}
           <g
