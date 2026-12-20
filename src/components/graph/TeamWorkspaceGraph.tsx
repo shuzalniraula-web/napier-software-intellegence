@@ -1,12 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, GitBranch, Layers3, LoaderCircle } from "lucide-react";
 import { GraphCanvas, type NodeSignal } from "@/components/graph/GraphCanvas";
-import {
-  KnowledgeGraph,
-  type KnowledgeDot,
-  type KnowledgeMatrix,
-  type KnowledgeRing,
-} from "@/components/graph/KnowledgeGraph";
 import { nodePaths } from "@/lib/node-evidence";
 import { pathMatches } from "@/lib/part-health";
 import { calibrationForPaths } from "@/lib/calibrated-risk";
@@ -179,6 +173,56 @@ export function TeamWorkspaceGraph({
 
   const portfolioRoot = useMemo<GraphNode>(() => {
     const contexts = new Map(contextRows.map((row) => [row.repository_full_name, row]));
+    const allRepoFulls = repositories.map((repo) => repo.repository_full_name);
+    const allPaths = contextRows.flatMap((row) =>
+      list(record(record(row.context)["analysis"])["files"])
+        .map((item) => text(record(item)["path"]))
+        .filter(Boolean),
+    );
+    // Shared service/resource maps first, so repo nodes below get real
+    // connection counts (dependents) and service counts for their cards.
+    const serviceRepos = new Map<string, { label: string; repos: Set<string> }>();
+    const resourceRepos = new Map<string, { label: string; repos: Set<string> }>();
+    const servicesByRepo = new Map<string, Set<string>>();
+    for (const row of contextRows) {
+      const analysis = record(record(row.context)["analysis"]);
+      for (const item of list(analysis["services"])) {
+        const service = record(item);
+        const key = text(service["id"]) || text(service["name"]);
+        if (!key) continue;
+        const entry = serviceRepos.get(key) ?? {
+          label: text(service["name"]) || key,
+          repos: new Set<string>(),
+        };
+        entry.repos.add(row.repository_full_name);
+        serviceRepos.set(key, entry);
+        const own = servicesByRepo.get(row.repository_full_name) ?? new Set<string>();
+        own.add(text(service["name"]) || key);
+        servicesByRepo.set(row.repository_full_name, own);
+      }
+      for (const item of list(analysis["resources"])) {
+        const resource = record(item);
+        const name = text(resource["name"]) || text(resource["id"]);
+        const service = text(resource["service"]);
+        const kind = text(resource["kind"]) || text(resource["type"]);
+        if (!name || !service || !kind) continue;
+        const key = `${service}:${kind}:${name}`;
+        const entry = resourceRepos.get(key) ?? {
+          label: `${service} · ${name}`,
+          repos: new Set<string>(),
+        };
+        entry.repos.add(row.repository_full_name);
+        resourceRepos.set(key, entry);
+      }
+    }
+    const connectedByRepo = new Map<string, Set<string>>();
+    for (const entry of [...serviceRepos.values(), ...resourceRepos.values()]) {
+      for (const repo of entry.repos) {
+        const connected = connectedByRepo.get(repo) ?? new Set<string>();
+        for (const other of entry.repos) if (other !== repo) connected.add(other);
+        connectedByRepo.set(repo, connected);
+      }
+    }
     const makeRepoNode = (repo: WorkspaceRepo): GraphNode => {
       const row = contexts.get(repo.repository_full_name);
       const context = record(row?.context);
@@ -205,17 +249,27 @@ export function TeamWorkspaceGraph({
           repo: repo.repository_full_name,
           expandable: false,
         }));
+      const connected = connectedByRepo.get(repo.repository_full_name) ?? new Set<string>();
       return {
         id: `workspace:${workspaceId}:repo:${encodeURIComponent(repo.repository_full_name.toLowerCase())}`,
         kind: "service",
-        label: repo.repository_full_name,
+        label: displayRepoLabel(repo.repository_full_name, allRepoFulls),
         summary: `${features.size} analyzed code areas · shared by @${repo.contributor_github_login}${row ? ` · snapshot ${new Date(row.snapshot_created_at).toLocaleDateString()}` : " · analysis unavailable"}`,
         owners: [`@${repo.contributor_github_login}`],
         dependencies: [],
-        dependents: [],
-        blast: { ...emptyBlast, modules: featureNodes.length, files: paths.length },
+        dependents: [...connected],
+        blast: {
+          ...emptyBlast,
+          modules: featureNodes.length,
+          files: paths.length,
+          services: servicesByRepo.get(repo.repository_full_name)?.size ?? 0,
+          level: connected.size >= 3 ? "High" : connected.size >= 2 ? "Moderate" : "Low",
+        },
         repo: repo.repository_full_name,
         expandable: true,
+        ...(paths.length > 0
+          ? { analysisRef: { type: "repository" as const, key: repo.repository_full_name, paths } }
+          : {}),
         children: featureNodes,
       };
     };
@@ -255,6 +309,9 @@ export function TeamWorkspaceGraph({
           dependents: [],
           blast: { ...emptyBlast, services: signals.length },
           expandable: true,
+          ...(allPaths.length > 0
+            ? { analysisRef: { type: "repository" as const, key: `workspace:${workspaceId}:signals`, paths: allPaths } }
+            : {}),
           children: signalNodes,
         }
       : null;
@@ -280,13 +337,16 @@ export function TeamWorkspaceGraph({
       ? {
           id: `workspace:${workspaceId}:people`,
           kind: "domain",
-          label: "People & ownership",
+          label: "People",
           summary: `${memberNodes.length} member${memberNodes.length === 1 ? "" : "s"} connecting their work into this system.`,
           owners: [],
           dependencies: [],
           dependents: [],
           blast: { ...emptyBlast, teams: memberNodes.length },
           expandable: true,
+          ...(allPaths.length > 0
+            ? { analysisRef: { type: "repository" as const, key: `workspace:${workspaceId}:people`, paths: allPaths } }
+            : {}),
           children: memberNodes,
         }
       : null;
@@ -312,36 +372,6 @@ export function TeamWorkspaceGraph({
           .sort((a, b) => a.repository_full_name.localeCompare(b.repository_full_name))
           .map((repo) => withSignals(makeRepoNode(repo))),
       }));
-    const serviceRepos = new Map<string, { label: string; repos: Set<string> }>();
-    const resourceRepos = new Map<string, { label: string; repos: Set<string> }>();
-    for (const row of contextRows) {
-      const analysis = record(record(row.context)["analysis"]);
-      for (const item of list(analysis["services"])) {
-        const service = record(item);
-        const key = text(service["id"]) || text(service["name"]);
-        if (!key) continue;
-        const entry = serviceRepos.get(key) ?? {
-          label: text(service["name"]) || key,
-          repos: new Set<string>(),
-        };
-        entry.repos.add(row.repository_full_name);
-        serviceRepos.set(key, entry);
-      }
-      for (const item of list(analysis["resources"])) {
-        const resource = record(item);
-        const name = text(resource["name"]) || text(resource["id"]);
-        const service = text(resource["service"]);
-        const kind = text(resource["kind"]) || text(resource["type"]);
-        if (!name || !service || !kind) continue;
-        const key = `${service}:${kind}:${name}`;
-        const entry = resourceRepos.get(key) ?? {
-          label: `${service} · ${name}`,
-          repos: new Set<string>(),
-        };
-        entry.repos.add(row.repository_full_name);
-        resourceRepos.set(key, entry);
-      }
-    }
     const linkedRepoNodes = (repoNames: string[], groupId: string) =>
       repoNames
         .map((name) => {
@@ -392,13 +422,16 @@ export function TeamWorkspaceGraph({
     const components: GraphNode = {
       id: componentsId,
       kind: "domain",
-      label: "Repositories & features",
+      label: "Repositories",
       summary: `${repositories.length} repositories with analyzed code areas; open any repository for its full map.`,
       owners: [],
       dependencies: [],
       dependents: [],
       blast: { ...emptyBlast, services: repositories.length },
       expandable: true,
+      ...(allPaths.length > 0
+        ? { analysisRef: { type: "repository" as const, key: componentsId, paths: allPaths } }
+        : {}),
       children: ownerGroups,
     };
     const serviceGroup: GraphNode | null = sharedServices.length
@@ -412,6 +445,9 @@ export function TeamWorkspaceGraph({
           dependents: [],
           blast: { ...emptyBlast, services: sharedServices.length },
           expandable: true,
+          ...(allPaths.length > 0
+            ? { analysisRef: { type: "repository" as const, key: `workspace:${workspaceId}:shared-services`, paths: allPaths } }
+            : {}),
           children: sharedServices,
         }
       : null;
@@ -419,13 +455,16 @@ export function TeamWorkspaceGraph({
       ? {
           id: `workspace:${workspaceId}:shared-resources`,
           kind: "domain",
-          label: "Shared data resources",
+          label: "Shared data",
           summary: `${sharedResources.length} service-and-resource pairs detected in more than one repository.`,
           owners: [],
           dependencies: [],
           dependents: [],
           blast: { ...emptyBlast, services: sharedResources.length },
           expandable: true,
+          ...(allPaths.length > 0
+            ? { analysisRef: { type: "repository" as const, key: `workspace:${workspaceId}:shared-resources`, paths: allPaths } }
+            : {}),
           children: sharedResources,
         }
       : null;
@@ -443,7 +482,7 @@ export function TeamWorkspaceGraph({
       summary:
         view === "system"
           ? `${repositories.length} repositories · ${members.length} people · ${contextRows.length} analyzed snapshots · ${sharedServices.length + sharedResources.length} evidence-backed shared connections.`
-          : `${repositories.length} shared ${repositories.length === 1 ? "repository" : "repositories"} · ${members.length} people grouped by GitHub owner.`,
+          : `${repositories.length} repositories · ${members.length} people.`,
       owners: [],
       dependencies: [],
       dependents: [],
@@ -454,14 +493,13 @@ export function TeamWorkspaceGraph({
         modules: totalFeatureCount,
       },
       expandable: true,
-      children:
-        view === "system"
-          ? [...systemChildren]
-          : [
-              ...ownerGroups,
-              ...(peopleGroup ? [peopleGroup] : []),
-              ...(signalGroup ? [signalGroup] : []),
-            ],
+      // Repo view: the repositories themselves around the company center —
+      // company in the middle, its repos around it (like single-repo:
+      // org center, domains around it). System view: the five categories.
+      ...(allPaths.length > 0
+        ? { analysisRef: { type: "repository" as const, key: workspaceId, paths: allPaths } }
+        : {}),
+      children: view === "system" ? [...systemChildren] : [...repoNodes],
     };
   }, [contextRows, repositories, members, signals, view, workspaceId, workspaceName]);
 
@@ -469,541 +507,6 @@ export function TeamWorkspaceGraph({
   const center = path.at(-1) ?? graphRoot;
   const nodes = childrenOf(center);
 
-  /* Knowledge-graph rings/dots for the portfolio level (both views).
-     Edges are real: shared services/resources across stored analyses,
-     member ownership, and signal→repo links from the same tree below. */
-  const knowledgeRings = useMemo<KnowledgeRing[]>(() => {
-    if (detailRoot) return [];
-    const serviceRepos = new Map<string, Set<string>>();
-    const servicesByRepo = new Map<string, Set<string>>();
-    const resourceRepos = new Map<string, Set<string>>();
-    const resourcesByRepo = new Map<string, Set<string>>();
-    const surfaceFiles = new Map<string, Set<string>>();
-    const analysisByRepo = new Map<string, Record<string, unknown>>();
-    const historyByRepo = new Map<string, Record<string, unknown>>();
-    const serviceNameByIdByRepo = new Map<string, Map<string, string>>();
-    const resourceLabelByIdByRepo = new Map<string, Map<string, string>>();
-    const addTo = (map: Map<string, Set<string>>, key: string, value: string) => {
-      const set = map.get(key) ?? new Set<string>();
-      set.add(value);
-      map.set(key, set);
-    };
-    for (const row of contextRows) {
-      const repo = row.repository_full_name;
-      const ctx = record(row.context);
-      const analysis = record(ctx["analysis"]);
-      analysisByRepo.set(repo, analysis);
-      historyByRepo.set(repo, record(ctx["history"]));
-      const serviceNames = new Map<string, string>();
-      for (const item of list(analysis["services"])) {
-        const s = record(item);
-        const name = text(s["name"]) || text(s["id"]);
-        if (!name) continue;
-        if (text(s["id"])) serviceNames.set(text(s["id"]), name);
-        addTo(serviceRepos, name, repo);
-        addTo(servicesByRepo, repo, name);
-      }
-      serviceNameByIdByRepo.set(repo, serviceNames);
-      const resourceLabels = new Map<string, string>();
-      for (const item of list(analysis["resources"])) {
-        const r = record(item);
-        const name = text(r["name"]) || text(r["id"]);
-        const service = text(r["service"]);
-        if (!name || !service) continue;
-        const label = `${service} · ${name}`;
-        if (text(r["id"])) resourceLabels.set(text(r["id"]), label);
-        addTo(resourceRepos, label, repo);
-        addTo(resourcesByRepo, repo, label);
-      }
-      resourceLabelByIdByRepo.set(repo, resourceLabels);
-      for (const item of list(analysis["files"])) {
-        const f = record(item);
-        const path = text(f["path"]);
-        if (!path) continue;
-        for (const sid of list(f["services"])) {
-          const name = serviceNames.get(text(sid)) ?? text(sid);
-          if (name) addTo(surfaceFiles, name, `${repo}::${path}`);
-        }
-        for (const use of list(f["resources"])) {
-          const rid = text(record(use)["id"]) || text(use);
-          const label = resourceLabels.get(rid) ?? rid;
-          if (label) addTo(surfaceFiles, label, `${repo}::${path}`);
-        }
-      }
-    }
-    const connectedRepos = (repo: string): string[] => {
-      const out = new Set<string>();
-      for (const name of servicesByRepo.get(repo) ?? [])
-        for (const other of serviceRepos.get(name) ?? []) if (other !== repo) out.add(other);
-      for (const label of resourcesByRepo.get(repo) ?? [])
-        for (const other of resourceRepos.get(label) ?? []) if (other !== repo) out.add(other);
-      return [...out].sort();
-    };
-    const repoKey = (full: string) => `repo:${full}`;
-    const repoShort = (full: string) => full.split("/")[1] ?? full;
-    const allRepoFulls = repositories.map((r) => r.repository_full_name);
-    const repoItem = (full: string) => ({
-      key: repoKey(full),
-      label: displayRepoLabel(full, allRepoFulls),
-    });
-    const contributorOf = (full: string) =>
-      repositories.find((r) => r.repository_full_name === full)?.contributor_github_login ?? "";
-
-    type FileRef = { path: string; services: string[]; resources: string[] };
-    const filesOf = (repo: string): FileRef[] =>
-      list(analysisByRepo.get(repo)?.["files"]).map((item) => {
-        const f = record(item);
-        const names = serviceNameByIdByRepo.get(repo);
-        const rlabels = resourceLabelByIdByRepo.get(repo);
-        return {
-          path: text(f["path"]),
-          services: list(f["services"]).map((sid) => names?.get(text(sid)) ?? text(sid)).filter(Boolean),
-          resources: list(f["resources"]).map((use) => {
-            const rid = text(record(use)["id"]) || text(use);
-            return rlabels?.get(rid) ?? rid;
-          }).filter(Boolean),
-        };
-      }).filter((f) => f.path);
-    const connectedVia = (repo: string, surfaces: string[]): string[] => {
-      const out = new Set<string>();
-      for (const label of surfaces) {
-        for (const other of serviceRepos.get(label) ?? []) if (other !== repo) out.add(other);
-        for (const other of resourceRepos.get(label) ?? []) if (other !== repo) out.add(other);
-      }
-      return [...out].sort();
-    };
-
-    const repoPanelFor = (repo: string) => {
-      const connected = connectedRepos(repo);
-      const services = [...(servicesByRepo.get(repo) ?? [])].sort();
-      const resources = [...(resourcesByRepo.get(repo) ?? [])].sort();
-      const analysis = analysisByRepo.get(repo) ?? {};
-      const stats = record(analysis["stats"]);
-      const internalEdges =
-        typeof stats["internalEdges"] === "number"
-          ? (stats["internalEdges"] as number)
-          : list(analysis["files"]).reduce(
-              (n, item) =>
-                n +
-                list(record(item)["imports"]).filter(
-                  (imp) => text(record(imp)["kind"]) === "internal",
-                ).length,
-              0,
-            );
-      const commits = list(historyByRepo.get(repo)?.["commits"]).map((item) =>
-        text(record(item)["date"]),
-      ).filter(Boolean).sort();
-      const years =
-        commits.length > 1
-          ? (Date.parse(commits.at(-1)!) - Date.parse(commits[0]!)) / (365.25 * 86_400_000)
-          : 0;
-      const errorSignals = signals.filter(
-        (s) =>
-          s.repository_full_name === repo &&
-          (s.severity === "critical" || s.severity === "error"),
-      ).length;
-      const downstream = new Set<string>();
-      for (const name of services)
-        for (const ref of surfaceFiles.get(name) ?? [])
-          if (!ref.startsWith(`${repo}::`)) downstream.add(ref);
-      for (const label of resources)
-        for (const ref of surfaceFiles.get(label) ?? [])
-          if (!ref.startsWith(`${repo}::`)) downstream.add(ref);
-      const connectedLogins = [...new Set(connected.map(contributorOf).filter(Boolean))];
-      const contributor = contributorOf(repo);
-      const peopleCount = new Set([contributor, ...connectedLogins].filter(Boolean)).size;
-      const sharedCount = services.length + resources.length;
-      return {
-        connected,
-        services,
-        resources,
-        panel: {
-          meta: `Owned by @${contributor} · ${repo} · connects to ${connected.length} other repo${connected.length === 1 ? "" : "s"}`,
-          metaLines: [
-            `Owned by @${contributor}`,
-            repo,
-            `${connectedLogins.length} connected team${connectedLogins.length === 1 ? "" : "s"}`,
-            `${peopleCount} people`,
-          ],
-          pillarCards: [
-            { id: "code" as const, label: "Code Analysis", value: `${sharedCount} Contracts`, tone: "blue" as const },
-            { id: "architecture" as const, label: "Architecture", value: internalEdges ? `${internalEdges} Edges` : "No data", tone: internalEdges ? ("green" as const) : ("muted" as const) },
-            { id: "history" as const, label: "History", value: years >= 1.5 ? `${Math.round(years)}y Legacy` : commits.length ? `${commits.length} commits` : "No history", tone: years >= 2 ? ("amber" as const) : ("muted" as const) },
-            { id: "memory" as const, label: "Memory", value: `${errorSignals} open signals`, tone: errorSignals ? ("rose" as const) : ("green" as const) },
-            { id: "impact" as const, label: "Impact", value: `${connected.length} Connected`, tone: connected.length >= 5 ? ("rose" as const) : connected.length >= 2 ? ("amber" as const) : ("green" as const) },
-          ],
-          impactText: `Blast Radius: ${downstream.size} downstream item${downstream.size === 1 ? "" : "s"} affected across ${connected.length} repo${connected.length === 1 ? "" : "s"}.`,
-        },
-      };
-    };
-
-    // Feature groups (subdomain level) and their files (micro level),
-    // derived from the stored analysis file list of one repository.
-    const featureDotsFor = (repo: string, repoNode: GraphNode, depth: number): KnowledgeDot[] => {
-      const groups = new Map<string, FileRef[]>();
-      for (const file of filesOf(repo)) {
-        const label = featureLabel(file.path);
-        groups.set(label, [...(groups.get(label) ?? []), file]);
-      }
-      return [...groups.entries()].map(([label, groupFiles]) => {
-        const services = [...new Set(groupFiles.flatMap((f) => f.services))].sort();
-        const resources = [...new Set(groupFiles.flatMap((f) => f.resources))].sort();
-        const connected = connectedVia(repo, [...services, ...resources]);
-        return {
-          key: `feature:${repo}:${label}`,
-          label,
-          meta: `${groupFiles.length} files · ${repo}`,
-          graphNode: repoNode,
-          leftTitle: "Uses",
-          left: [
-            ...services.map((name) => ({ key: `label:service:${name}`, label: name })),
-            ...resources.map((l) => ({ key: `label:resource:${l}`, label: l })),
-          ],
-          rightTitle: "Connected repos",
-          right: connected.map(repoItem),
-          children:
-            depth < 3
-              ? groupFiles.slice(0, 24).map((file) => ({
-                  key: `file:${repo}:${file.path}`,
-                  label: file.path.split("/").pop() ?? file.path,
-                  meta: file.path,
-                  graphNode: repoNode,
-                  leftTitle: "Uses",
-                  left: [
-                    ...file.services.map((name) => ({ key: `label:service:${name}`, label: name })),
-                    ...file.resources.map((l) => ({ key: `label:resource:${l}`, label: l })),
-                  ],
-                  rightTitle: "Connected repos",
-                  right: connectedVia(repo, [...file.services, ...file.resources]).map(repoItem),
-                }))
-              : undefined,
-        };
-      });
-    };
-
-    const serviceDot = (name: string, fallback: GraphNode, depth = 1): KnowledgeDot => {
-      const repos = [...(serviceRepos.get(name) ?? [])].sort();
-      return {
-        key: `service:${name}`,
-        label: name,
-        meta: `${repos.length} repositories use this service`,
-        graphNode: fallback,
-        leftTitle: "Shared by",
-        left: repos.map(repoItem),
-        rightTitle: "Owners",
-        right: [...new Set(repos.map(contributorOf).filter(Boolean))].map((login) => ({
-          key: `label:owner:${login}`,
-          label: `@${login}`,
-        })),
-        children:
-          depth < 3
-            ? repos.map((full) => repoDotFields(full, fallback, true, depth + 1))
-            : undefined,
-      };
-    };
-    const resourceDot = (label: string, fallback: GraphNode, depth = 1): KnowledgeDot => {
-      const repos = [...(resourceRepos.get(label) ?? [])].sort();
-      return {
-        key: `resource:${label}`,
-        label: label.split("·")[1]?.trim() ?? label,
-        meta: `${repos.length} repositories use this data resource`,
-        graphNode: fallback,
-        leftTitle: "Shared by",
-        left: repos.map(repoItem),
-        rightTitle: "Owners",
-        right: [...new Set(repos.map(contributorOf).filter(Boolean))].map((login) => ({
-          key: `label:owner:${login}`,
-          label: `@${login}`,
-        })),
-        children:
-          depth < 3
-            ? repos.map((full) => repoDotFields(full, fallback, true, depth + 1))
-            : undefined,
-      };
-    };
-
-    function repoDotFields(
-      repo: string,
-      dotNode: GraphNode,
-      systemRepos: boolean,
-      depth = 1,
-    ): KnowledgeDot {
-      const { connected, services, resources, panel } = repoPanelFor(repo);
-      return {
-        key: repoKey(repo),
-        label: displayRepoLabel(repo, allRepoFulls),
-        meta: panel.meta,
-        metaLines: panel.metaLines,
-        graphNode: dotNode,
-        leftTitle: systemRepos ? "Uses" : "Connected repos",
-        left: systemRepos
-          ? [
-              ...services.map((name) => ({ key: `service:${name}`, label: name })),
-              ...resources.map((label) => ({ key: `resource:${label}`, label })),
-            ]
-          : connected.map(repoItem),
-        rightTitle: systemRepos ? "Connected repos" : "Shared services & data",
-        right: systemRepos
-          ? connected.map(repoItem)
-          : [
-              ...services.map((name) => ({ key: `label:service:${name}`, label: name })),
-              ...resources.map((label) => ({ key: `label:resource:${label}`, label })),
-            ],
-        pillarCards: panel.pillarCards,
-        impactText: panel.impactText,
-        children: depth < 3 ? featureDotsFor(repo, dotNode, depth + 1) : undefined,
-      };
-    }
-
-    // Repo view at the workspace root: rings are the repositories
-    // themselves (repo names only — no owners/avatars on the graph).
-    if (view === "repo" && !path.length) {
-      const repoNodesAll: GraphNode[] = [];
-      const seenRepo = new Set<string>();
-      for (const ringNode of nodes)
-        for (const child of childrenOf(ringNode))
-          if (child.kind === "service" && child.repo && !seenRepo.has(child.repo)) {
-            seenRepo.add(child.repo);
-            repoNodesAll.push(child);
-          }
-      if (repoNodesAll.length) {
-        return repoNodesAll.map((rn) => {
-          const repo = rn.repo!;
-          const { connected, services, resources, panel } = repoPanelFor(repo);
-          // Hierarchy: repo (ring) -> features (yellow) -> files (pink).
-          const dots: KnowledgeDot[] = featureDotsFor(repo, rn, 1);
-          return {
-            id: rn.id,
-            key: repoKey(repo),
-            label: displayRepoLabel(repo, allRepoFulls),
-            sub:
-              rn.blast.files > 0
-                ? `${rn.blast.files} files · ${connected.length} links · ${connected.length >= 3 ? "High" : connected.length >= 2 ? "Moderate" : "Low"}`
-                : "Not analyzed yet",
-            meta: rn.summary,
-            graphNode: rn,
-            panel: {
-              meta: panel.meta,
-              metaLines: panel.metaLines,
-              leftTitle: "Connected repos",
-              left: connected.map(repoItem),
-              rightTitle: "Shared services & data",
-              right: [
-                ...services.map((name) => ({ key: `label:service:${name}`, label: name })),
-                ...resources.map((label) => ({ key: `label:resource:${label}`, label })),
-              ],
-              pillarCards: panel.pillarCards,
-              impactText: panel.impactText,
-            },
-            edges: connected.map(repoKey),
-            dots,
-          };
-        });
-      }
-    }
-
-    const buildDot = (dotNode: GraphNode, ringNode: GraphNode, depth = 1): KnowledgeDot => {
-      const ringLabel = ringNode.label;
-      if (dotNode.kind === "service" && dotNode.repo) {
-        return repoDotFields(
-          dotNode.repo,
-          dotNode,
-          ringLabel === "Repositories & features",
-          depth,
-        );
-      }
-      if (ringLabel === "Shared services") return serviceDot(dotNode.label, dotNode, depth);
-      if (ringLabel === "Shared data resources") return resourceDot(dotNode.label, dotNode, depth);
-      if (ringLabel === "People & ownership") {
-        const login = dotNode.label.replace(/^@/, "");
-        const member = members.find((m) => m.github_login === login);
-        const owned = repositories
-          .filter((r) => member && r.contributor_github_user_id === member.github_user_id)
-          .map((r) => r.repository_full_name)
-          .sort();
-        return {
-          key: `member:${login}`,
-          // Repo names instead of the person's name on the graph.
-          label: owned.length ? owned.map(repoShort).join(", ") : dotNode.label,
-          meta: dotNode.summary,
-          graphNode: dotNode,
-          leftTitle: "Owns",
-          left: owned.map(repoItem),
-          rightTitle: "Team",
-          right: member?.team_name
-            ? [{ key: `label:team:${member.team_name}`, label: member.team_name }]
-            : [],
-          children:
-            depth < 3 ? owned.map((full) => repoDotFields(full, dotNode, true, depth + 1)) : undefined,
-        };
-      }
-      if (ringLabel === "Live signals") {
-        return {
-          key: dotNode.id,
-          label: dotNode.label,
-          meta: dotNode.summary,
-          graphNode: dotNode,
-          leftTitle: "Repository",
-          left: dotNode.repo
-            ? [repoItem(dotNode.repo)]
-            : [{ key: "label:workspace", label: "Whole workspace" }],
-          rightTitle: "Activity",
-          right: [],
-          children:
-            depth < 3 && dotNode.repo
-              ? [repoDotFields(dotNode.repo, dotNode, true, depth + 1)]
-              : undefined,
-        };
-      }
-      return {
-        key: dotNode.id,
-        label: dotNode.label,
-        meta: dotNode.summary,
-        graphNode: dotNode,
-        leftTitle: "Depends on",
-        left: dotNode.dependencies.map((dep) => ({ key: `label:dep:${dep}`, label: dep })),
-        rightTitle: "Used by",
-        right: dotNode.dependents.map((dep) => ({ key: `label:dep:${dep}`, label: dep })),
-        children:
-          depth < 3
-            ? childrenOf(dotNode).map((child) => buildDot(child, ringNode, depth + 1))
-            : undefined,
-      };
-    };
-
-    return nodes.map((ringNode) => {
-      let dotNodes = childrenOf(ringNode);
-      if (ringNode.label === "Repositories & features") {
-        const seen = new Set<string>();
-        dotNodes = dotNodes
-          .flatMap((group) => childrenOf(group))
-          .filter((child) => {
-            if (!child.repo || seen.has(child.repo)) return false;
-            seen.add(child.repo);
-            return true;
-          });
-      }
-      const sub =
-        ringNode.label === "Shared services"
-          ? `${dotNodes.length} services`
-          : ringNode.label === "Shared data resources"
-            ? `${dotNodes.length} resources`
-            : ringNode.label === "People & ownership"
-              ? `${dotNodes.length} people`
-              : ringNode.label === "Live signals"
-                ? `${dotNodes.length} signals`
-                : undefined;
-      return {
-        id: ringNode.id,
-        label: ringNode.label,
-        sub,
-        meta: ringNode.summary,
-        graphNode: ringNode,
-        dots: dotNodes.map((child) => buildDot(child, ringNode, 1)),
-      };
-    });
-  }, [detailRoot, center, contextRows, repositories, members, signals, view, path.length]);
-
-  /* Cross-Repo Matrix (System view root): repositories × shared surfaces,
-     cells = real files in that repo using the surface. */
-  const matrixData = useMemo<KnowledgeMatrix | null>(() => {
-    if (view !== "system" || detailRoot) return null;
-    const svcRepos = new Map<string, Set<string>>();
-    const resRepos = new Map<string, Set<string>>();
-    const filesByRepoSurface = new Map<string, Map<string, Set<string>>>();
-    const addTo = (map: Map<string, Set<string>>, key: string, value: string) => {
-      const set = map.get(key) ?? new Set<string>();
-      set.add(value);
-      map.set(key, set);
-    };
-    const allFulls = repositories.map((r) => r.repository_full_name);
-    for (const row of contextRows) {
-      const repo = row.repository_full_name;
-      const analysis = record(record(row.context)["analysis"]);
-      const serviceNames = new Map<string, string>();
-      for (const item of list(analysis["services"])) {
-        const s = record(item);
-        const name = text(s["name"]) || text(s["id"]);
-        if (!name) continue;
-        if (text(s["id"])) serviceNames.set(text(s["id"]), name);
-        addTo(svcRepos, name, repo);
-      }
-      const resLabels = new Map<string, string>();
-      for (const item of list(analysis["resources"])) {
-        const r = record(item);
-        const name = text(r["name"]) || text(r["id"]);
-        const service = text(r["service"]);
-        if (!name || !service) continue;
-        const label = `${service} · ${name}`;
-        if (text(r["id"])) resLabels.set(text(r["id"]), label);
-        addTo(resRepos, label, repo);
-      }
-      const perRepo = filesByRepoSurface.get(repo) ?? new Map<string, Set<string>>();
-      for (const item of list(analysis["files"])) {
-        const f = record(item);
-        const path = text(f["path"]);
-        if (!path) continue;
-        for (const sid of list(f["services"])) {
-          const name = serviceNames.get(text(sid)) ?? text(sid);
-          if (!name) continue;
-          const set = perRepo.get(name) ?? new Set<string>();
-          set.add(path);
-          perRepo.set(name, set);
-        }
-        for (const use of list(f["resources"])) {
-          const rid = text(record(use)["id"]) || text(use);
-          const label = resLabels.get(rid) ?? rid;
-          if (!label) continue;
-          const set = perRepo.get(label) ?? new Set<string>();
-          set.add(path);
-          perRepo.set(label, set);
-        }
-      }
-      filesByRepoSurface.set(repo, perRepo);
-    }
-    const shared = [
-      ...[...svcRepos.entries()]
-        .filter(([, repos]) => repos.size >= 2)
-        .map(([label, repos]) => ({
-          label,
-          repos: repos.size,
-          files: [...repos].reduce(
-            (n, r) => n + (filesByRepoSurface.get(r)?.get(label)?.size ?? 0),
-            0,
-          ),
-        })),
-      ...[...resRepos.entries()]
-        .filter(([, repos]) => repos.size >= 2)
-        .map(([label, repos]) => ({
-          label,
-          repos: repos.size,
-          files: [...repos].reduce(
-            (n, r) => n + (filesByRepoSurface.get(r)?.get(label)?.size ?? 0),
-            0,
-          ),
-        })),
-    ]
-      .sort((a, b) => b.repos - a.repos || b.files - a.files || a.label.localeCompare(b.label))
-      .slice(0, 12);
-    if (!shared.length) return null;
-    const surfaces = shared.map((s) => ({ label: s.label }));
-    const repos = repositories.map((r) => {
-      const analysis = record(record(contextRows.find((row) => row.repository_full_name === r.repository_full_name)?.context)["analysis"]);
-      const fileCount = list(analysis["files"]).length;
-      return {
-        key: `repo:${r.repository_full_name}`,
-        label: displayRepoLabel(r.repository_full_name, allFulls),
-        sub: fileCount > 0 ? `${fileCount} files` : "Not analyzed yet",
-      };
-    });
-    const cells = repositories.map((r) =>
-      surfaces.map(
-        (s) =>
-          filesByRepoSurface.get(r.repository_full_name)?.get(s.label)?.size ?? 0,
-      ),
-    );
-    return { repos, surfaces, cells };
-  }, [view, detailRoot, contextRows, repositories]);
   const nodeSignals = useMemo(() => {
     const map: Record<string, NodeSignal> = {};
     for (const candidate of [graphRoot, ...nodes]) {
@@ -1115,7 +618,53 @@ export function TeamWorkspaceGraph({
             </p>
           </div>
         </div>
+        {!focusedRepo && (
+          <div className="flex shrink-0 items-center gap-2" role="group" aria-label="Graph view">
+            <button
+              type="button"
+              aria-pressed={view === "repo"}
+              onClick={() => changeView("repo")}
+              className={`min-h-8 rounded-lg px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap ring-1 transition-[background-color,color,box-shadow] duration-150 ${view === "repo" ? "bg-primary/15 text-primary ring-primary/20" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"}`}
+            >
+              Ownership Ring
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === "system"}
+              onClick={() => changeView("system")}
+              className={`min-h-8 rounded-lg px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap ring-1 transition-[background-color,color,box-shadow] duration-150 ${view === "system" ? "bg-primary/15 text-primary ring-primary/20" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"}`}
+            >
+              Cross-Repo Matrix
+            </button>
+          </div>
+        )}
       </header>
+      {!focusedRepo && path.length > 0 && (
+        <nav
+          aria-label="Graph path"
+          className="flex items-center gap-1.5 overflow-x-auto border-b border-border px-4 py-2 text-xs whitespace-nowrap"
+        >
+          <button type="button" onClick={() => setPath([])} className="text-primary hover:underline">
+            {workspaceName}
+          </button>
+          {path.map((node, i) => (
+            <span key={node.id} className="flex items-center gap-1.5">
+              <span className="text-muted-foreground">›</span>
+              <button
+                type="button"
+                onClick={() => setPath(path.slice(0, i + 1))}
+                className={
+                  i === path.length - 1
+                    ? "font-semibold text-foreground"
+                    : "text-primary hover:underline"
+                }
+              >
+                {node.label}
+              </button>
+            </span>
+          ))}
+        </nav>
+      )}
       {focusedRepo && (
         <div className="flex items-center gap-2 border-b border-border bg-background/50 px-4 py-2 text-xs sm:px-5">
           <button
@@ -1164,43 +713,34 @@ export function TeamWorkspaceGraph({
           />
           <div className="relative min-w-0">
             {nodes.length ? (
-              detailRoot ? (
-                <GraphCanvas
-                  center={center}
-                  nodes={nodes}
-                  childKind={childKind}
-                  onSelect={selectNode}
-                  onInspect={setInspected}
-                  selectedId={selectedId}
-                  technical={false}
-                  nodeSignals={nodeSignals}
-                />
-              ) : (
-                <KnowledgeGraph
-                  centerLabel={center.label}
-                  centerSub={`${repositories.length} repos · ${members.length} people`}
-                  centerBadge={`${repositories.length} Repositories`}
-                  hubLabel={view === "repo" ? "Ownership Hub" : "System Hub"}
-                  view={view}
-                  onViewChange={changeView}
-                  rings={knowledgeRings}
-                  matrixData={matrixData ?? undefined}
-                  onOpenNode={selectNode}
-                  onInspectNode={(node) => {
-                    setInspectedTab(undefined);
-                    setInspected(node);
-                  }}
-                  onInspectPillar={(node, tab) => {
-                    setInspectedTab(tab);
-                    setInspected(node);
-                  }}
-                />
-              )
+              // The team graph IS the single-repo graph: same GraphCanvas,
+              // same center-swap behavior. Portfolio center = the company,
+              // children around it = its repositories (repo view) or the
+              // five system categories (system view); clicking a repository
+              // opens its full single-repo map, clicking anything else makes
+              // it the center with its children around it.
+              <GraphCanvas
+                center={center}
+                nodes={nodes}
+                childKind={childKind}
+                onSelect={selectNode}
+                onInspect={(node) => {
+                  setInspectedTab(undefined);
+                  setInspected(node);
+                }}
+                onDependencies={(node) => {
+                  setInspectedTab("impact");
+                  setInspected(node);
+                }}
+                selectedId={selectedId}
+                technical={false}
+                nodeSignals={nodeSignals}
+              />
             ) : (
               <div className="grid h-full place-items-center px-6 text-center text-sm text-muted-foreground">
                 {focusedRepo
                   ? "No graph details are available at this level."
-                  : "Open Repositories & features to browse the full company system."}
+                  : "Open Repositories to browse the full company system."}
               </div>
             )}
             <TeamNodeInspector
@@ -1227,3 +767,4 @@ export function TeamWorkspaceGraph({
     </section>
   );
 }
+

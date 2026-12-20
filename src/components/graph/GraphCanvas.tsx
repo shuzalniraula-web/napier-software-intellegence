@@ -18,6 +18,9 @@ interface Props {
   childKind: NodeKind;
   onSelect: (node: GraphNode) => void;
   onInspect: (node: GraphNode) => void;
+  /** Optional dependencies ( ^ ) badge left of every card's i badge.
+      Single-repo does not pass this, so its cards are unchanged. */
+  onDependencies?: (node: GraphNode) => void;
   selectedId?: string | undefined;
   technical?: boolean;
   nodeSignals?: Record<string, NodeSignal> | undefined;
@@ -72,6 +75,7 @@ export function GraphCanvas({
   childKind,
   onSelect,
   onInspect,
+  onDependencies,
   selectedId,
   technical = true,
   nodeSignals,
@@ -246,6 +250,9 @@ export function GraphCanvas({
           const active = hovered === p.node.id || selectedId === p.node.id;
           const w = dense ? 200 : 260;
           const h = dense ? 46 : 56;
+          // With the ^ badge present, leave it clear of the label/sub lines.
+          const labelMax = dense ? (onDependencies ? 14 : 17) : 20;
+          const subMax = dense ? (onDependencies ? 20 : 26) : onDependencies ? 28 : 34;
           return (
             <g
               key={p.node.id}
@@ -281,7 +288,7 @@ export function GraphCanvas({
                 className="fill-foreground text-[12px] font-semibold tracking-tight cursor-pointer"
                 onClick={() => onSelect(p.node)}
               >
-                {truncate(p.node.label, dense ? 17 : 20)}
+                {truncate(p.node.label, labelMax)}
               </text>
               {nodeSignals?.[p.node.id]?.score !== undefined && (
                 <circle
@@ -308,8 +315,45 @@ export function GraphCanvas({
                 className="fill-muted-foreground font-mono text-[9px] cursor-pointer"
                 onClick={() => onSelect(p.node)}
               >
-                {truncate(techLine(p.node), dense ? 26 : 34)}
+                {truncate(techLine(p.node), subMax)}
               </text>
+
+              {/* Optional '^' dependencies badge, left of the 'i' badge (team graph) */}
+              {onDependencies && (
+                <g
+                  transform={`translate(${w / 2 - 52}, 0)`}
+                  className="cursor-pointer group/info"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDependencies(p.node);
+                  }}
+                >
+                  <title>Show dependencies — impact dossier</title>
+                  <circle
+                    cx={0}
+                    cy={0}
+                    r={11}
+                    fill="transparent"
+                  />
+                  <circle
+                    cx={0}
+                    cy={0}
+                    r={9}
+                    fill="var(--surface-2)"
+                    stroke={kindColor[childKind]}
+                    strokeWidth={1}
+                    className="transition-transform group-hover/info:scale-110"
+                  />
+                  <text
+                    x={0}
+                    y={3.5}
+                    textAnchor="middle"
+                    className="fill-primary text-[11px] font-bold"
+                  >
+                    ^
+                  </text>
+                </g>
+              )}
 
               {/* Original 'i' badge button on each child node */}
               <g
