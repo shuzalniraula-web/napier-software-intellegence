@@ -443,8 +443,28 @@ export function KnowledgeGraph({
       return { x: Math.cos(angle) * RING_RX, y: Math.sin(angle) * RING_RY };
     };
     const rects: Rect[] = [{ key: "__hub", x: 0, y: 0, w: 116, h: 116, anchor: true }];
+    // Drilled levels (center-swap, like single-repo): children fill a dense
+    // grid around the new hub instead of the root ellipse.
+    const gridSlots: Pos[] = [];
+    if (navPath.length > 0) {
+      const cols = Math.min(6, Math.max(1, Math.ceil(Math.sqrt(rings.length * 1.5))));
+      const cellW = 252;
+      const cellH = 62;
+      const candidates: Pos[] = [];
+      for (let row = -6; row <= 6; row++) {
+        for (let col = 0; col < cols; col++) {
+          const x = (col - (cols - 1) / 2) * cellW;
+          const y = row * cellH;
+          // Skip slots intersecting the hub circle zone at the origin.
+          if (Math.abs(x) < cellW / 2 + 84 && Math.abs(y) < cellH / 2 + 84) continue;
+          candidates.push({ x, y });
+        }
+      }
+      candidates.sort((a, b) => a.x * a.x + a.y * a.y - (b.x * b.x + b.y * b.y));
+      gridSlots.push(...candidates.slice(0, rings.length));
+    }
     const ringRects = rings.map((ring, i) => {
-      const p = ringPosAt(i);
+      const p = navPath.length > 0 ? (gridSlots[i] ?? ringPosAt(i)) : ringPosAt(i);
       const w = Math.min(240, Math.max(175, ring.label.length * 7 + (ring.sub?.length ?? 0) * 3.6 + 84));
       rects.push({ key: `ring:${ring.id}`, x: p.x, y: p.y, w, h: CARD_H, anchor: true });
       return { ring, pos: p, w };
@@ -483,7 +503,10 @@ export function KnowledgeGraph({
     };
     ringRects.forEach(({ ring, pos }, ri) => {
       if (!isExpanded(ring.id)) return;
-      const angle = (ri / n) * Math.PI * 2 - Math.PI / 2;
+      const angle =
+        navPath.length > 0
+          ? Math.atan2(pos.y, pos.x)
+          : (ri / n) * Math.PI * 2 - Math.PI / 2;
       placeLevel(ring.dots, pos, angle, 1);
     });
     // Deterministic separation: pills never overlap cards or each other.
@@ -1225,7 +1248,7 @@ export function KnowledgeGraph({
                   </text>
                 </g>
               )}
-              {hubFileTotal > 0 && (
+              {navPath.length === 0 && hubFileTotal > 0 && (
                 <text
                   x={hubPos.x}
                   y={hubPos.y + 72}
