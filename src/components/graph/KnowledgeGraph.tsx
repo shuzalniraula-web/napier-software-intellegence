@@ -84,7 +84,6 @@ type Pos = { x: number; y: number };
 type Rect = { key: string; x: number; y: number; w: number; h: number; anchor?: boolean };
 
 const PILL_H = 26;
-const CARD_H = 54;
 const PAD = 28;
 
 function truncate(s: string, max: number) {
@@ -436,22 +435,25 @@ export function KnowledgeGraph({
   /* ---------- deterministic packed layout (local coords, center at 0,0) ---------- */
   const n = Math.max(rings.length, 1);
   const layout = useMemo(() => {
-    // Single-repo ellipse proportions (GraphCanvas radiusX/radiusY), grown
-    // per extra child past 8 so 240px cards never overlap up to 14.
-    const ellipseRX = 330 + Math.max(0, rings.length - 8) * 45;
-    const ellipseRY = 230 + Math.max(0, rings.length - 8) * 30;
+    // GraphCanvas exact ellipse: radiusX 410 / radiusY 285 at ≤8 children,
+    // 470/330 above 8, grown a little further past 8 so uniform 260px cards
+    // never overlap between 9 and 14 children.
+    const ellipseRX =
+      rings.length <= 8 ? 410 : 470 + Math.max(0, rings.length - 8) * 25;
+    const ellipseRY =
+      rings.length <= 8 ? 285 : 330 + Math.max(0, rings.length - 8) * 15;
     const ringPosAt = (i: number): Pos => {
       const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
       return { x: Math.cos(angle) * ellipseRX, y: Math.sin(angle) * ellipseRY };
     };
-    const rects: Rect[] = [{ key: "__hub", x: 0, y: 0, w: 170, h: 170, anchor: true }];
+    const rects: Rect[] = [{ key: "__hub", x: 0, y: 0, w: 210, h: 210, anchor: true }];
     // Exactly like single-repo GraphCanvas: ellipse ring for <=14 children,
     // dense grid (slots sorted nearest-first, hub zone skipped) above that —
     // at every level, root or drilled.
     const denseSlots: Pos[] = [];
     if (rings.length > 14) {
-      const W0 = 1280;
-      const H0 = 800;
+      const W0 = 1150;
+      const H0 = 760;
       const slots: Pos[] = [];
       for (let row = 0; row < 13; row++) {
         for (let col = 0; col < 5; col++) {
@@ -471,10 +473,12 @@ export function KnowledgeGraph({
       );
       denseSlots.push(...slots);
     }
+    // GraphCanvas uniform cards: 260×56 on the ellipse, 200×46 dense.
+    const denseCards = rings.length > 14;
     const ringRects = rings.map((ring, i) => {
       const p = denseSlots[i] ?? ringPosAt(i);
-      const w = Math.min(240, Math.max(175, ring.label.length * 7 + (ring.sub?.length ?? 0) * 3.6 + 84));
-      rects.push({ key: `ring:${ring.id}`, x: p.x, y: p.y, w, h: CARD_H, anchor: true });
+      const w = denseCards ? 200 : 260;
+      rects.push({ key: `ring:${ring.id}`, x: p.x, y: p.y, w, h: denseCards ? 46 : 56, anchor: true });
       return { ring, pos: p, w };
     });
     const pillPos = new Map<string, Pos>();
@@ -1038,8 +1042,17 @@ export function KnowledgeGraph({
             role="img"
             aria-label={centerLabel}
           >
-            {/* center -> ring spokes (subtle). No orbit ellipses: single-repo
-                GraphCanvas draws none, and they read as stray circles crossing cards. */}
+            {/* Soft halo behind the center, exactly like GraphCanvas. No orbit
+                ellipses: they read as stray circles crossing cards. */}
+            <defs>
+              <radialGradient id="kgHaloGrad">
+                <stop offset="0%" stopColor="#2f7fe8" stopOpacity="0.35" />
+                <stop offset="100%" stopColor="#2f7fe8" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            <circle cx={hubPos.x} cy={hubPos.y} r={210} fill="url(#kgHaloGrad)" className="animate-halo" />
+
+            {/* center -> ring spokes (subtle) */}
             {rings.map((ring) => {
               const p = ringPosOf.get(ring.id) ?? hubPos;
               return (
@@ -1049,9 +1062,9 @@ export function KnowledgeGraph({
                   y1={hubPos.y}
                   x2={mounted ? p.x : hubPos.x}
                   y2={mounted ? p.y : hubPos.y}
-                  style={{ stroke: "color-mix(in oklab, var(--foreground) 16%, transparent)" }}
+                  stroke="var(--input)"
                   strokeWidth={1}
-                  strokeOpacity={ringOpacity(ring) * 0.55}
+                  strokeOpacity={ringOpacity(ring) * 0.45}
                   className="transition-all duration-500"
                 />
               );
@@ -1203,45 +1216,29 @@ export function KnowledgeGraph({
             <g
               data-node="hub"
               className="animate-node-in cursor-pointer"
-              style={{ transformOrigin: `${hubPos.x}px ${hubPos.y}px`, filter: "drop-shadow(0 0 22px rgba(47,127,232,0.5))" }}
+              style={{ transformOrigin: `${hubPos.x}px ${hubPos.y}px` }}
               onClick={stepBack}
               opacity={selectedKey ? 0.8 : 1}
             >
-              <circle cx={hubPos.x} cy={hubPos.y} r={80} fill="none" stroke="#2f7fe8" strokeOpacity={0.35} strokeWidth={1} />
-              <circle cx={hubPos.x} cy={hubPos.y} r={72} fill="#0a1120" stroke="#2f7fe8" strokeWidth={2} />
+              {/* GraphCanvas center: r84 disc + r100 hairline, label + kind only */}
+              <circle cx={hubPos.x} cy={hubPos.y} r={100} fill="none" stroke="var(--border)" strokeWidth={1} />
+              <circle cx={hubPos.x} cy={hubPos.y} r={84} fill="#0a1120" stroke="#2f7fe8" strokeWidth={1.5} />
               <text
                 x={hubPos.x}
-                y={hubPos.y - 12}
+                y={hubPos.y - 6}
                 textAnchor="middle"
-                className="fill-white text-[15px] font-bold tracking-tight"
+                className="fill-white text-[18px] font-bold tracking-tight"
               >
-                {truncate(centerNodeLabel, 15)}
+                {truncate(centerNodeLabel, 16)}
               </text>
-              <text x={hubPos.x} y={hubPos.y + 3} textAnchor="middle" className="fill-[#a9bed8] text-[10px]">
+              <text x={hubPos.x} y={hubPos.y + 18} textAnchor="middle" className="fill-primary font-mono text-[11px] font-semibold tracking-normal">
                 {centerHubLabel}
               </text>
-              {centerDisplayBadge && (
-                <g>
-                  <rect
-                    x={hubPos.x - 52}
-                    y={hubPos.y + 11}
-                    width={104}
-                    height={18}
-                    rx={9}
-                    fill="#12325e"
-                    stroke="#2f7fe8"
-                    strokeOpacity={0.6}
-                  />
-                  <text x={hubPos.x} y={hubPos.y + 24} textAnchor="middle" className="fill-[#7dd3fc] font-mono text-[9px]">
-                    {truncate(centerDisplayBadge, 22)}
-                  </text>
-                </g>
-              )}
               {/* Single-repo parity: center node carries its own inspect (i)
                   badge in the top-right quadrant; clicking it never navigates. */}
               {navTop && (
                 <g
-                  transform={`translate(${hubPos.x + 44}, ${hubPos.y - 44})`}
+                  transform={`translate(${hubPos.x + 42}, ${hubPos.y - 38})`}
                   className="cursor-pointer"
                   onClick={(e) => {
                     e.stopPropagation();
@@ -1251,28 +1248,43 @@ export function KnowledgeGraph({
                   }}
                 >
                   <title>Inspect — core 5 pillars</title>
-                  <circle cx={0} cy={0} r={11} fill="var(--surface-2)" stroke="#2f7fe8" strokeWidth={1.2} />
-                  <text x={0} y={3.5} textAnchor="middle" fill="#7dd3fc" className="text-[11px] font-bold italic" style={{ fontFamily: "Georgia, serif" }}>
+                  <circle cx={0} cy={0} r={9} fill="var(--surface-2)" stroke="#2f7fe8" strokeWidth={1} />
+                  <text x={0} y={3.5} textAnchor="middle" fill="#7dd3fc" className="text-[10px] font-bold italic" style={{ fontFamily: "Georgia, serif" }}>
                     i
                   </text>
                 </g>
               )}
-              {navPath.length === 0 && hubFileTotal > 0 && (
+              {/* Stats line below the circle (GraphCanvas techline slot, cy+130):
+                  root shows totals, drilled levels show the item count —
+                  the disc itself stays clean with just label + kind. */}
+              {navPath.length === 0 && hubFileTotal > 0 ? (
                 <text
                   x={hubPos.x}
-                  y={hubPos.y + 94}
+                  y={hubPos.y + 130}
                   textAnchor="middle"
-                  className="fill-[#a9bed8] font-mono text-[10px]"
+                  className="fill-muted-foreground font-mono text-[11px]"
                 >
                   {hubFileTotal.toLocaleString()} files · {hubEdgeTotal} links
                 </text>
-              )}
+              ) : navPath.length > 0 && centerDisplayBadge ? (
+                <text
+                  x={hubPos.x}
+                  y={hubPos.y + 130}
+                  textAnchor="middle"
+                  className="fill-muted-foreground font-mono text-[11px]"
+                >
+                  {truncate(centerDisplayBadge, 30)}
+                </text>
+              ) : null}
             </g>
 
             {/* ring cards */}
-            {rings.map((ring) => {
+            {rings.map((ring, ri) => {
               const p = ringPosOf.get(ring.id) ?? hubPos;
-              const w = Math.min(240, Math.max(175, ring.label.length * 7 + (ring.sub?.length ?? 0) * 3.6 + 84));
+              // GraphCanvas uniform cards: 260×56, dense 200×46.
+              const dense = rings.length > 14;
+              const w = dense ? 200 : 260;
+              const cardH = dense ? 46 : 56;
               const open = isExpanded(ring.id);
               const isSel = selectedRingId === ring.id;
               const badgeW = ring.badge ? ring.badge.label.length * 5.4 + 26 : 0;
@@ -1284,7 +1296,7 @@ export function KnowledgeGraph({
                   className="transition-transform duration-500 ease-out cursor-pointer"
                   style={{
                     opacity: mounted ? ringOpacity(ring) : 0,
-                    filter: "drop-shadow(0 4px 14px rgba(0,0,0,0.45))",
+                    transitionDelay: `${ri * 30}ms`,
                   }}
                   onClick={() =>
                     ring.dots.length ? drillRing(ring) : clickRing(ring)
@@ -1292,7 +1304,7 @@ export function KnowledgeGraph({
                 >
                   <title>{`${ring.label} — ${ring.meta}`}</title>
                   {ring.badge && (
-                    <g transform={`translate(${w / 2 - badgeW / 2 + 6}, -38)`}>
+                    <g transform={`translate(${w / 2 - badgeW / 2 + 6}, ${-cardH / 2 - 10})`}>
                       <rect
                         x={0}
                         y={0}
@@ -1315,20 +1327,17 @@ export function KnowledgeGraph({
                   )}
                   <rect
                     x={-w / 2}
-                    y={-27}
+                    y={-cardH / 2}
                     width={w}
-                    height={54}
+                    height={cardH}
                     rx={12}
-                    style={{
-                      fill: "color-mix(in oklab, var(--foreground) 8%, var(--surface))",
-                      stroke: isSel
-                        ? "var(--primary)"
-                        : "color-mix(in oklab, var(--foreground) 20%, transparent)",
-                    }}
-                    strokeWidth={isSel ? 1.5 : 1}
+                    fill={isSel ? "var(--surface-2)" : "var(--surface)"}
+                    stroke={isSel ? "var(--primary)" : "var(--border)"}
+                    strokeWidth={isSel ? 2 : 1}
+                    className="shadow-lg"
                   />
                   <g
-                    transform={`translate(${w / 2 - 38}, 0)`}
+                    transform={`translate(${w / 2 - 52}, 0)`}
                     className="cursor-pointer"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -1338,13 +1347,13 @@ export function KnowledgeGraph({
                   >
                     <title>Show dependencies</title>
                     <circle cx={0} cy={0} r={11} fill="transparent" />
-                    <circle cx={0} cy={0} r={8} fill="none" stroke="#6ea8ff" strokeWidth={1.2} />
+                    <circle cx={0} cy={0} r={9} fill="none" stroke="#6ea8ff" strokeWidth={1.2} />
                     <text x={0} y={3.5} textAnchor="middle" fill="#6ea8ff" className="text-[11px] font-bold">
                       ^
                     </text>
                   </g>
                   <g
-                    transform={`translate(${w / 2 - 16}, 0)`}
+                    transform={`translate(${w / 2 - 24}, 0)`}
                     className="cursor-pointer"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -1353,7 +1362,7 @@ export function KnowledgeGraph({
                   >
                     <title>Inspect — core 5 pillars</title>
                     <circle cx={0} cy={0} r={11} fill="transparent" />
-                    <circle cx={0} cy={0} r={8} fill="var(--surface-2)" stroke="#6ea8ff" strokeWidth={1.1} />
+                    <circle cx={0} cy={0} r={9} fill="var(--surface-2)" stroke="#6ea8ff" strokeWidth={1} />
                     <text
                       x={0}
                       y={3.5}
@@ -1364,23 +1373,20 @@ export function KnowledgeGraph({
                       i
                     </text>
                   </g>
-                  <circle cx={-w / 2 + 17} cy={-1} r={4} fill="#38bdf8" />
+                  <circle cx={-w / 2 + 18} cy={-4} r={4} fill="#38bdf8" />
                   <text
-                    x={-w / 2 + 29}
-                    y={-5}
-                    className="fill-white text-[13px] font-semibold"
+                    x={-w / 2 + 32}
+                    y={-2}
+                    className="fill-foreground text-[12px] font-semibold tracking-tight"
                   >
-                    {truncate(ring.label, Math.max(8, Math.floor((w - 92) / 7.8)))}
+                    {truncate(ring.label, dense ? 17 : 20)}
                   </text>
                   <text
-                    x={-w / 2 + 29}
-                    y={13}
-                    className="fill-[#a9bed8] font-mono text-[10px]"
+                    x={-w / 2 + 32}
+                    y={14}
+                    className="fill-muted-foreground font-mono text-[9px]"
                   >
-                    {truncate(
-                      ring.sub ?? `${ring.dots.length} repos`,
-                      Math.max(10, Math.floor((w - 84) / 6)),
-                    )}
+                    {truncate(ring.sub ?? `${ring.dots.length} repos`, dense ? 26 : 34)}
                   </text>
                 </g>
               );
