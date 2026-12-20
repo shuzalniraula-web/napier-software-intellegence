@@ -322,7 +322,7 @@ function TeamWorkspaceDashboardPage() {
     <main className="nykst-surface flex h-dvh flex-col overflow-hidden bg-background text-foreground">
       <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
         <aside
-          className={`${sidebarOpen ? "flex" : "hidden"} shrink-0 flex-col border-b border-border md:h-full md:w-[248px] md:overflow-y-auto md:border-b-0 md:border-r`}
+          className={`${sidebarOpen ? "flex" : "hidden"} shrink-0 flex-col border-b border-border md:h-full md:w-64 md:overflow-y-auto md:border-b-0 md:border-r`}
         >
           <div className="flex items-center justify-between gap-3 px-4 py-4 md:px-5">
             <div className="min-w-0">
@@ -414,7 +414,7 @@ function TeamWorkspaceDashboardPage() {
                   strokeWidth={1.75}
                   className={`relative shrink-0 ${tab === id ? "text-primary" : ""}`}
                 />
-                <span className="relative">{label}</span>
+                <span className="relative truncate">{label}</span>
               </motion.button>
             ))}
           </nav>
@@ -472,7 +472,7 @@ function TeamWorkspaceDashboardPage() {
               else — one place for the core facts about the company, so the map
               and every other tab stay about their own work. */}
           <header
-            className={`flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border/60 pl-2 pr-4 sm:pl-3 sm:pr-6 lg:pl-3 lg:pr-8 ${tab === "graph" ? "py-2.5" : "py-4"}`}
+            className={`flex shrink-0 flex-nowrap items-center justify-between gap-3 border-b border-border/60 pl-2 pr-4 sm:pl-3 sm:pr-6 lg:pl-3 lg:pr-8 ${tab === "graph" ? "py-2.5" : "py-4"}`}
           >
             <div className="flex min-w-0 items-center gap-3">
               <button

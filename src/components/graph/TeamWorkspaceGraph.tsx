@@ -4,6 +4,7 @@ import { GraphCanvas, type NodeSignal } from "@/components/graph/GraphCanvas";
 import {
   KnowledgeGraph,
   type KnowledgeDot,
+  type KnowledgeMatrix,
   type KnowledgeRing,
 } from "@/components/graph/KnowledgeGraph";
 import { nodePaths } from "@/lib/node-evidence";
@@ -64,6 +65,19 @@ function list(value: unknown) {
 function text(value: unknown) {
   return typeof value === "string" ? value : "";
 }
+/** Display label that flags stale nykest-* duplicates of napier-* repos. */
+function displayRepoLabel(full: string, allFulls: string[]): string {
+  const short = full.split("/")[1] ?? full;
+  const base = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/^(nykest-|napier-|nykest-|nyks-)/i, "")
+      .replace(/intellegence/g, "intelligence");
+  const b = base(short);
+  const dup = allFulls.some((o) => o !== full && base(o.split("/")[1] ?? o) === b);
+  return dup && /^nykest-/i.test(short) ? `${short} (old)` : short;
+}
+
 function featureLabel(path: string) {
   const route = path.split("src/routes/")[1];
   if (route) return `Route · ${route.replace(/\.(tsx?|jsx?)$/, "").replace(/\./g, " / ")}`;
@@ -527,7 +541,11 @@ export function TeamWorkspaceGraph({
     };
     const repoKey = (full: string) => `repo:${full}`;
     const repoShort = (full: string) => full.split("/")[1] ?? full;
-    const repoItem = (full: string) => ({ key: repoKey(full), label: repoShort(full) });
+    const allRepoFulls = repositories.map((r) => r.repository_full_name);
+    const repoItem = (full: string) => ({
+      key: repoKey(full),
+      label: displayRepoLabel(full, allRepoFulls),
+    });
     const contributorOf = (full: string) =>
       repositories.find((r) => r.repository_full_name === full)?.contributor_github_login ?? "";
 
@@ -713,7 +731,7 @@ export function TeamWorkspaceGraph({
       const { connected, services, resources, panel } = repoPanelFor(repo);
       return {
         key: repoKey(repo),
-        label: repoShort(repo),
+        label: displayRepoLabel(repo, allRepoFulls),
         meta: panel.meta,
         metaLines: panel.metaLines,
         graphNode: dotNode,
@@ -757,7 +775,7 @@ export function TeamWorkspaceGraph({
           return {
             id: rn.id,
             key: repoKey(repo),
-            label: repoShort(repo),
+            label: displayRepoLabel(repo, allRepoFulls),
             sub:
               rn.blast.files > 0
                 ? `${rn.blast.files} files · ${connected.length} links · ${connected.length >= 3 ? "High" : connected.length >= 2 ? "Moderate" : "Low"}`
@@ -885,6 +903,107 @@ export function TeamWorkspaceGraph({
       };
     });
   }, [detailRoot, center, contextRows, repositories, members, signals, view, path.length]);
+
+  /* Cross-Repo Matrix (System view root): repositories × shared surfaces,
+     cells = real files in that repo using the surface. */
+  const matrixData = useMemo<KnowledgeMatrix | null>(() => {
+    if (view !== "system" || detailRoot) return null;
+    const svcRepos = new Map<string, Set<string>>();
+    const resRepos = new Map<string, Set<string>>();
+    const filesByRepoSurface = new Map<string, Map<string, Set<string>>>();
+    const addTo = (map: Map<string, Set<string>>, key: string, value: string) => {
+      const set = map.get(key) ?? new Set<string>();
+      set.add(value);
+      map.set(key, set);
+    };
+    const allFulls = repositories.map((r) => r.repository_full_name);
+    for (const row of contextRows) {
+      const repo = row.repository_full_name;
+      const analysis = record(record(row.context)["analysis"]);
+      const serviceNames = new Map<string, string>();
+      for (const item of list(analysis["services"])) {
+        const s = record(item);
+        const name = text(s["name"]) || text(s["id"]);
+        if (!name) continue;
+        if (text(s["id"])) serviceNames.set(text(s["id"]), name);
+        addTo(svcRepos, name, repo);
+      }
+      const resLabels = new Map<string, string>();
+      for (const item of list(analysis["resources"])) {
+        const r = record(item);
+        const name = text(r["name"]) || text(r["id"]);
+        const service = text(r["service"]);
+        if (!name || !service) continue;
+        const label = `${service} · ${name}`;
+        if (text(r["id"])) resLabels.set(text(r["id"]), label);
+        addTo(resRepos, label, repo);
+      }
+      const perRepo = filesByRepoSurface.get(repo) ?? new Map<string, Set<string>>();
+      for (const item of list(analysis["files"])) {
+        const f = record(item);
+        const path = text(f["path"]);
+        if (!path) continue;
+        for (const sid of list(f["services"])) {
+          const name = serviceNames.get(text(sid)) ?? text(sid);
+          if (!name) continue;
+          const set = perRepo.get(name) ?? new Set<string>();
+          set.add(path);
+          perRepo.set(name, set);
+        }
+        for (const use of list(f["resources"])) {
+          const rid = text(record(use)["id"]) || text(use);
+          const label = resLabels.get(rid) ?? rid;
+          if (!label) continue;
+          const set = perRepo.get(label) ?? new Set<string>();
+          set.add(path);
+          perRepo.set(label, set);
+        }
+      }
+      filesByRepoSurface.set(repo, perRepo);
+    }
+    const shared = [
+      ...[...svcRepos.entries()]
+        .filter(([, repos]) => repos.size >= 2)
+        .map(([label, repos]) => ({
+          label,
+          repos: repos.size,
+          files: [...repos].reduce(
+            (n, r) => n + (filesByRepoSurface.get(r)?.get(label)?.size ?? 0),
+            0,
+          ),
+        })),
+      ...[...resRepos.entries()]
+        .filter(([, repos]) => repos.size >= 2)
+        .map(([label, repos]) => ({
+          label,
+          repos: repos.size,
+          files: [...repos].reduce(
+            (n, r) => n + (filesByRepoSurface.get(r)?.get(label)?.size ?? 0),
+            0,
+          ),
+        })),
+    ]
+      .sort((a, b) => b.repos - a.repos || b.files - a.files || a.label.localeCompare(b.label))
+      .slice(0, 12);
+    if (!shared.length) return null;
+    const surfaces = shared.map((s) => ({ label: s.label }));
+    const repos = repositories.map((r) => {
+      const analysis = record(record(contextRows.find((row) => row.repository_full_name === r.repository_full_name)?.context)["analysis"]);
+      const fileCount = list(analysis["files"]).length;
+      return {
+        key: `repo:${r.repository_full_name}`,
+        label: displayRepoLabel(r.repository_full_name, allFulls),
+        sub: fileCount > 0 ? `${fileCount} files` : "Not analyzed yet",
+      };
+    });
+    const cells = repositories.map((r) =>
+      surfaces.map(
+        (s) =>
+          filesByRepoSurface.get(r.repository_full_name)?.get(s.label)?.size ?? 0,
+      ),
+    );
+    return { repos, surfaces, cells };
+  }, [view, detailRoot, contextRows, repositories]);
   const nodeSignals = useMemo(() => {
     const map: Record<string, NodeSignal> = {};
     for (const candidate of [graphRoot, ...nodes]) {
@@ -980,7 +1099,7 @@ export function TeamWorkspaceGraph({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <header className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 sm:px-4">
+      <header className="flex flex-nowrap items-center justify-between gap-3 overflow-hidden px-3 py-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-3">
           <span className="text-primary shrink-0">
             {view === "repo" ? <GitBranch className="size-4" /> : <Layers3 className="size-4" />}
@@ -1036,7 +1155,7 @@ export function TeamWorkspaceGraph({
           Add repositories to this workspace to see its graph.
         </div>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[224px_minmax(0,1fr)]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[256px_minmax(0,1fr)]">
           <TreePanel
             root={graphRoot}
             activeId={center.id}
@@ -1065,6 +1184,7 @@ export function TeamWorkspaceGraph({
                   view={view}
                   onViewChange={changeView}
                   rings={knowledgeRings}
+                  matrixData={matrixData ?? undefined}
                   onOpenNode={selectNode}
                   onInspectNode={(node) => {
                     setInspectedTab(undefined);

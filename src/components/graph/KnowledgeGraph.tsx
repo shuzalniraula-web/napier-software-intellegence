@@ -49,6 +49,11 @@ export type KnowledgeDot = {
   children?: KnowledgeDot[] | undefined;
 };
 export type KnowledgeBadge = { label: string; tone: "red" | "amber" | "green" };
+export type KnowledgeMatrix = {
+  repos: Array<{ key: string; label: string; sub: string }>;
+  surfaces: Array<{ label: string }>;
+  cells: Array<Array<number>>;
+};
 export type KnowledgeRingPanel = {
   meta: string;
   metaLines?: string[] | undefined;
@@ -123,6 +128,7 @@ export function KnowledgeGraph({
   view,
   onViewChange,
   rings: sourceRings,
+  matrixData,
   onOpenNode,
   onInspectNode,
   onInspectPillar,
@@ -134,6 +140,7 @@ export function KnowledgeGraph({
   view?: "repo" | "system";
   onViewChange?: (view: "repo" | "system") => void;
   rings: KnowledgeRing[];
+  matrixData?: KnowledgeMatrix | undefined;
   onOpenNode: (node: GraphNode) => void;
   onInspectNode: (node: GraphNode) => void;
   onInspectPillar?: (node: GraphNode, tab: KnowledgePillarId) => void;
@@ -142,6 +149,7 @@ export function KnowledgeGraph({
   const [expandedDots, setExpandedDots] = useState<Set<string>>(new Set());
   const [depFocus, setDepFocus] = useState(false);
   const [depKey, setDepKey] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   // Center-swap drill path (like single-repo): each entry's node becomes
   // the hub; its children become the ring/pills of the next level.
   const [navPath, setNavPath] = useState<
@@ -459,13 +467,13 @@ export function KnowledgeGraph({
         if (pillPos.has(dot.key)) return;
         const col = di % cols;
         const row = Math.floor(di / cols);
-        const perp = (col - (cols - 1) / 2) * 140;
+        const perp = (col - (cols - 1) / 2) * 176;
         const out = depth === 1 ? 86 + row * 40 : 62 + row * 36;
         const pos: Pos = {
           x: parentPos.x + ux * out + px * perp,
           y: parentPos.y + uy * out + py * perp,
         };
-        const w = Math.min(132, Math.max(92, dot.label.length * 6.4 + 34));
+        const w = Math.min(168, Math.max(120, dot.label.length * 6.4 + 58));
         pillPos.set(dot.key, pos);
         const rect: Rect = { key: dot.key, x: pos.x, y: pos.y, w, h: PILL_H };
         pillRects.set(dot.key, rect);
@@ -650,6 +658,15 @@ export function KnowledgeGraph({
       }
     : null;
 
+  // Inspector drawer opens when a node is selected, closes on ×.
+  useEffect(() => {
+    if (panelDot || panelRing) setDrawerOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panelDot?.key, panelRing?.id]);
+
+  const showMatrix =
+    !!matrixData && view === "system" && navPath.length === 0 && !selectedKey && !selectedRingId;
+
   const visiblePills: Array<{
     dot: KnowledgeDot;
     depth: number;
@@ -724,12 +741,14 @@ export function KnowledgeGraph({
           ? hubPos
           : undefined;
     if (!pos) return;
+    const drawerW = drawerOpen && (panelDot || panelRing) ? 356 : 0;
     frame.scrollTo({
-      left: Math.max(0, pos.x * zoom - frame.clientWidth / 2),
+      left: Math.max(0, pos.x * zoom - (frame.clientWidth - drawerW) / 2),
       top: Math.max(0, pos.y * zoom - frame.clientHeight / 2),
       behavior: "smooth",
     });
-  }, [selectedKey, selectedRingId, zoom, pillPos, ringPosOf, navPath.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedKey, selectedRingId, zoom, pillPos, ringPosOf, navPath.length, drawerOpen]);
 
   const onPanStart = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as Element).closest("[data-node]")) return;
@@ -849,13 +868,13 @@ export function KnowledgeGraph({
 
   return (
     <div
-      className="flex h-full min-h-0 flex-col"
+      className="relative flex h-full min-h-0 flex-col"
       style={{
         background:
           "radial-gradient(ellipse 70% 60% at 50% 42%, #0d1626 0%, #070b14 55%, #05070d 100%)",
       }}
     >
-      <div className="flex flex-wrap items-center gap-2 px-2 pt-2 pb-1">
+      <div className="flex flex-nowrap items-center gap-2 overflow-x-auto px-2 pt-2 pb-1">
         <div className="border-border/70 bg-surface/70 flex items-center gap-2 rounded-full border px-3 py-1.5">
           <Search className="text-muted-foreground size-3.5" />
           <input
@@ -895,28 +914,28 @@ export function KnowledgeGraph({
           <button
             type="button"
             onClick={() => setExpandAll((v) => !v)}
-            className="border-border/70 bg-surface/70 hover:border-primary/40 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] transition-colors"
+            className="border-border/70 bg-surface/70 hover:border-primary/40 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11px] transition-colors"
           >
             <Expand className="size-3.5" /> {expandAll ? "Collapse All" : "Expand All"}
           </button>
           <button
             type="button"
             onClick={resetView}
-            className="border-border/70 bg-surface/70 hover:border-primary/40 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] transition-colors"
+            className="border-border/70 bg-surface/70 hover:border-primary/40 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11px] transition-colors"
           >
             <RotateCcw className="size-3.5" /> Reset View
           </button>
           <button
             type="button"
             onClick={fitView}
-            className="border-border/70 bg-surface/70 hover:border-primary/40 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] transition-colors"
+            className="border-border/70 bg-surface/70 hover:border-primary/40 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11px] transition-colors"
           >
             <Frame className="size-3.5" /> Fit to View
           </button>
         </div>
       </div>
 
-      {!depCenter && (navPath.length > 0 || selectedRingId || selectedKey) && (
+      {!depCenter && !showMatrix && (navPath.length > 0 || selectedRingId || selectedKey) && (
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 px-3 pb-1 text-[11px]">
           {crumbs.map((crumb, i) => (
             <span key={`${crumb.label}-${i}`} className="flex items-center gap-1.5">
@@ -947,6 +966,53 @@ export function KnowledgeGraph({
         onPointerUp={onPanEnd}
         onPointerLeave={onPanEnd}
       >
+        {showMatrix && matrixData ? (
+          <div className="min-w-0 flex-1 self-stretch overflow-auto">
+            <table className="min-w-full border-collapse text-xs">
+              <thead className="bg-surface sticky top-0 z-10">
+                <tr>
+                  <th className="bg-surface sticky left-0 z-20 px-3 py-2 text-left font-medium whitespace-nowrap">
+                    Repository
+                  </th>
+                  {matrixData.surfaces.map((s) => (
+                    <th
+                      key={s.label}
+                      className="px-3 py-2 text-left font-medium whitespace-nowrap"
+                      title={s.label}
+                    >
+                      {s.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {matrixData.repos.map((repo, ri) => (
+                  <tr
+                    key={repo.key}
+                    className="border-border/50 hover:bg-surface-2/60 border-t"
+                  >
+                    <th className="bg-surface sticky left-0 px-3 py-2 text-left font-medium whitespace-nowrap">
+                      {repo.label}
+                      <span className="text-muted-foreground ml-2 font-normal">{repo.sub}</span>
+                    </th>
+                    {matrixData.surfaces.map((s, ci) => {
+                      const v = matrixData.cells[ri]?.[ci] ?? 0;
+                      return (
+                        <td key={s.label} className="px-3 py-2 text-center">
+                          {v > 0 ? (
+                            <span className="text-primary font-mono">{v}</span>
+                          ) : (
+                            <span className="text-muted-foreground/40">·</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
         <div
           className="m-auto shrink-0"
           style={{ width: stageW * zoom, height: stageH * zoom }}
@@ -1289,12 +1355,23 @@ export function KnowledgeGraph({
             })}
           </svg>
         </div>
+        )}
       </div>
 
-      {/* bottom sheet — reference layout, plain no-box panel */}
-      {(panelDot || panelRing) && (
-        <div className="border-border/50 bg-surface/50 mx-2 mb-2 max-h-[46vh] shrink-0 overflow-y-auto rounded-2xl border px-5 py-4">
-          <div className="grid gap-5 md:grid-cols-[190px_minmax(0,1fr)_340px]">
+      {/* right inspector drawer — overlays the stage, never squashes it */}
+      {(panelDot || panelRing) && drawerOpen && (
+        <aside className="border-border/60 bg-surface/95 absolute top-3 right-3 bottom-3 z-20 w-[340px] max-w-[35vw] overflow-y-auto rounded-2xl border p-5 shadow-2xl">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              aria-label="Close inspector"
+              className="text-muted-foreground hover:text-foreground text-lg leading-none transition-colors"
+            >
+              ×
+            </button>
+          </div>
+          <div className="space-y-5">
             <div className="min-w-0">
               <p className="text-lg font-semibold tracking-tight">
                 {panelDot ? panelDot.label : panelRing!.label}
@@ -1446,7 +1523,7 @@ export function KnowledgeGraph({
               </div>
             )}
           </div>
-        </div>
+        </aside>
       )}
         </>
       )}
