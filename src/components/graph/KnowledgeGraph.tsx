@@ -687,8 +687,9 @@ export function KnowledgeGraph({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panelDot?.key, panelRing?.id]);
 
-  const showMatrix =
-    !!matrixData && view === "system" && navPath.length === 0 && !selectedKey && !selectedRingId;
+  // Both views are graphs (Ownership Ring / Cross-Repo Matrix are the two
+  // graph layouts, like the reference top bar) — never a table.
+  const showMatrix = false;
 
   const visiblePills: Array<{
     dot: KnowledgeDot;
@@ -924,8 +925,8 @@ export function KnowledgeGraph({
                 onClick={() => onViewChange(id)}
                 className={
                   view === id
-                    ? "bg-primary/15 text-primary rounded-full px-3 py-1 text-[11px] font-medium transition-colors"
-                    : "text-muted-foreground hover:text-foreground rounded-full px-3 py-1 text-[11px] transition-colors"
+                    ? "bg-primary/15 text-primary shrink-0 rounded-full px-3 py-1 text-[11px] font-medium whitespace-nowrap transition-colors"
+                    : "text-muted-foreground hover:text-foreground shrink-0 rounded-full px-3 py-1 text-[11px] whitespace-nowrap transition-colors"
                 }
               >
                 {label}
