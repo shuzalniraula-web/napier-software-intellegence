@@ -51,13 +51,13 @@ export type KnowledgeDot = {
 export type KnowledgeBadge = { label: string; tone: "red" | "amber" | "green" };
 export type KnowledgeRingPanel = {
   meta: string;
-  metaLines?: string[];
+  metaLines?: string[] | undefined;
   leftTitle: string;
   left: KnowledgeItem[];
   rightTitle: string;
   right: KnowledgeItem[];
-  pillarCards?: KnowledgePillarCard[];
-  impactText?: string;
+  pillarCards?: KnowledgePillarCard[] | undefined;
+  impactText?: string | undefined;
 };
 export type KnowledgeRing = {
   id: string;
@@ -122,7 +122,7 @@ export function KnowledgeGraph({
   hubLabel,
   view,
   onViewChange,
-  rings,
+  rings: sourceRings,
   onOpenNode,
   onInspectNode,
   onInspectPillar,
@@ -142,6 +142,14 @@ export function KnowledgeGraph({
   const [expandedDots, setExpandedDots] = useState<Set<string>>(new Set());
   const [depFocus, setDepFocus] = useState(false);
   const [depKey, setDepKey] = useState<string | null>(null);
+  // Center-swap drill path (like single-repo): each entry's node becomes
+  // the hub; its children become the ring/pills of the next level.
+  const [navPath, setNavPath] = useState<
+    Array<
+      | { kind: "ring"; ring: KnowledgeRing }
+      | { kind: "dot"; dot: KnowledgeDot; ring: KnowledgeRing }
+    >
+  >([]);
   const [expandAll, setExpandAll] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [selectedRingId, setSelectedRingId] = useState<string | null>(null);
@@ -166,9 +174,9 @@ export function KnowledgeGraph({
       if (!byKey.has(dot.key)) byKey.set(dot.key, { dot, ring, ancestors });
       for (const child of dot.children ?? []) walk(child, ring, [...ancestors, dot.key]);
     };
-    for (const ring of rings) for (const dot of ring.dots) walk(dot, ring, []);
+    for (const ring of sourceRings) for (const dot of ring.dots) walk(dot, ring, []);
     return byKey;
-  }, [rings]);
+  }, [sourceRings]);
 
   const selected = selectedKey ? dotIndex.get(selectedKey) : undefined;
   const connectedKeys = useMemo(() => {
@@ -318,6 +326,12 @@ export function KnowledgeGraph({
 
   const stepBack = () => {
     setDepFocus(false);
+    if (navPath.length) {
+      setNavPath((p) => p.slice(0, -1));
+      setSelectedKey(null);
+      setSelectedRingId(null);
+      return;
+    }
     if (selectedKey) {
       setSelectedKey(null);
       return;
@@ -346,6 +360,71 @@ export function KnowledgeGraph({
       setDepFocus(false);
       selectDot(hit.dot.key, true);
     }
+  };
+
+  /* ---------- current level (center-swap drill-down) ---------- */
+  const synthRingFromDot = (dot: KnowledgeDot): KnowledgeRing => ({
+    id: dot.key,
+    key: dot.key,
+    label: dot.label,
+    sub: dot.children?.length ? `${dot.children.length} items` : dot.meta,
+    meta: dot.meta,
+    graphNode: dot.graphNode,
+    panel: {
+      meta: dot.meta,
+      metaLines: dot.metaLines,
+      leftTitle: dot.leftTitle,
+      left: dot.left,
+      rightTitle: dot.rightTitle,
+      right: dot.right,
+      pillarCards: dot.pillarCards,
+      impactText: dot.impactText,
+    },
+    dots: dot.children ?? [],
+  });
+  const navTop = navPath.at(-1);
+  const levelRings: KnowledgeRing[] = !navTop
+    ? sourceRings
+    : navTop.kind === "ring"
+      ? navTop.ring.dots.map(synthRingFromDot)
+      : (navTop.dot.children ?? []).map(synthRingFromDot);
+  const rings = levelRings;
+  const centerNodeLabel = !navTop
+    ? centerLabel
+    : navTop.kind === "ring"
+      ? navTop.ring.label
+      : navTop.dot.label;
+  const centerNodeSub = !navTop
+    ? centerSub
+    : navTop.kind === "ring"
+      ? navTop.ring.sub ?? navTop.ring.meta
+      : navTop.dot.meta;
+  const centerDisplayBadge = !navTop
+    ? centerBadge
+    : navTop.kind === "ring"
+      ? `${navTop.ring.dots.length} items`
+      : `${navTop.dot.children?.length ?? 0} items`;
+  const centerHubLabel = !navTop
+    ? (hubLabel ?? "Organization Hub")
+    : navPath.length <= 1
+      ? "Domain Hub"
+      : navPath.length === 2
+        ? "Subdomain Hub"
+        : "Micro Hub";
+
+  const drillRing = (ring: KnowledgeRing) => {
+    setDepFocus(false);
+    setSelectedKey(null);
+    setSelectedRingId(null);
+    setExpandedDots(new Set());
+    setNavPath((p) => [...p, { kind: "ring", ring }]);
+  };
+  const drillDot = (dot: KnowledgeDot, ring: KnowledgeRing) => {
+    setDepFocus(false);
+    setSelectedKey(null);
+    setSelectedRingId(null);
+    setExpandedDots(new Set());
+    setNavPath((p) => [...p, { kind: "dot", dot, ring }]);
   };
 
   /* ---------- deterministic packed layout (local coords, center at 0,0) ---------- */
@@ -460,8 +539,28 @@ export function KnowledgeGraph({
 
   const selectedRing = rings.find((r) => r.id === selectedRingId);
   const panelRing = selectedRing;
+  const centerPanelDot: KnowledgeDot | null = !navTop
+    ? null
+    : navTop.kind === "dot"
+      ? navTop.dot
+      : navTop.ring.panel
+        ? {
+            key: navTop.ring.key ?? navTop.ring.id,
+            label: navTop.ring.label,
+            meta: navTop.ring.panel.meta,
+            metaLines: navTop.ring.panel.metaLines,
+            leftTitle: navTop.ring.panel.leftTitle,
+            left: navTop.ring.panel.left,
+            rightTitle: navTop.ring.panel.rightTitle,
+            right: navTop.ring.panel.right,
+            pillarCards: navTop.ring.panel.pillarCards,
+            impactText: navTop.ring.panel.impactText,
+            graphNode: navTop.ring.graphNode,
+          }
+        : null;
   const panelDot: KnowledgeDot | null =
     selected?.dot ??
+    centerPanelDot ??
     (selectedRing?.panel
       ? {
           key: selectedRing.key ?? selectedRing.id,
@@ -603,7 +702,7 @@ export function KnowledgeGraph({
     const z = fitZoom();
     if (Number.isFinite(z) && z > 0) setZoom(z);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [centerLabel, view]);
+  }, [centerLabel, view, navPath.length]);
   const resetView = () => {
     reset();
     setZoom(fitZoom());
@@ -619,14 +718,16 @@ export function KnowledgeGraph({
       ? pillPos.get(selectedKey)
       : selectedRingId
         ? ringPosOf.get(selectedRingId)
-        : undefined;
+        : navPath.length
+          ? hubPos
+          : undefined;
     if (!pos) return;
     frame.scrollTo({
       left: Math.max(0, pos.x * zoom - frame.clientWidth / 2),
       top: Math.max(0, pos.y * zoom - frame.clientHeight / 2),
       behavior: "smooth",
     });
-  }, [selectedKey, selectedRingId, zoom, pillPos, ringPosOf]);
+  }, [selectedKey, selectedRingId, zoom, pillPos, ringPosOf, navPath.length]);
 
   const onPanStart = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as Element).closest("[data-node]")) return;
@@ -689,26 +790,28 @@ export function KnowledgeGraph({
   const metaIcons = [User, GitBranch, Users, Brain];
 
   const crumbs: Array<{ label: string; onClick: () => void }> = [];
-  crumbs.push({ label: centerLabel, onClick: reset });
-  if (selectedRing) {
+  crumbs.push({
+    label: centerLabel,
+    onClick: () => {
+      setNavPath([]);
+      setSelectedKey(null);
+      setSelectedRingId(null);
+      setDepFocus(false);
+    },
+  });
+  navPath.forEach((entry, i) => {
     crumbs.push({
-      label: selectedRing.label,
-      onClick: () => setSelectedKey(null),
+      label: entry.kind === "ring" ? entry.ring.label : entry.dot.label,
+      onClick: () => {
+        setNavPath((p) => p.slice(0, i + 1));
+        setSelectedKey(null);
+        setSelectedRingId(null);
+        setDepFocus(false);
+      },
     });
-    for (const ancestorKey of selected?.ancestors ?? []) {
-      const entry = dotIndex.get(ancestorKey);
-      if (entry)
-        crumbs.push({
-          label: entry.dot.label,
-          onClick: () => {
-            setDepFocus(false);
-            selectDot(ancestorKey, true);
-          },
-        });
-    }
-    if (selected)
-      crumbs.push({ label: selected.dot.label, onClick: () => setSelectedKey(null) });
-  }
+  });
+  if (selected)
+    crumbs.push({ label: selected.dot.label, onClick: () => setSelectedKey(null) });
 
   const edgePath = (
     from: Pos,
@@ -811,7 +914,7 @@ export function KnowledgeGraph({
         </div>
       </div>
 
-      {!depCenter && (selectedRingId || selectedKey) && (
+      {!depCenter && (navPath.length > 0 || selectedRingId || selectedKey) && (
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 px-3 pb-1 text-[11px]">
           {crumbs.map((crumb, i) => (
             <span key={`${crumb.label}-${i}`} className="flex items-center gap-1.5">
@@ -914,7 +1017,7 @@ export function KnowledgeGraph({
             })}
 
             {/* member pills (all depths; outline color = depth) */}
-            {visiblePills.map(({ dot, depth }, di) => {
+            {visiblePills.map(({ dot, depth, ring }, di) => {
               const dp = pillPos.get(dot.key);
               if (!dp) return null;
               const isSel = selectedKey === dot.key;
@@ -933,7 +1036,11 @@ export function KnowledgeGraph({
                   }}
                   onMouseEnter={() => setHoverKey(dot.key)}
                   onMouseLeave={() => setHoverKey(null)}
-                  onClick={() => handleDotClick(dot)}
+                  onClick={() =>
+                    dot.children?.length
+                      ? drillDot(dot, ring)
+                      : handleDotClick(dot)
+                  }
                 >
                   <title>{`${dot.label} — ${dot.meta}`}</title>
                   <rect
@@ -1028,12 +1135,12 @@ export function KnowledgeGraph({
                 textAnchor="middle"
                 className="fill-white text-[17px] font-bold tracking-tight"
               >
-                {truncate(centerLabel, 16)}
+                {truncate(centerNodeLabel, 16)}
               </text>
               <text x={hubPos.x} y={hubPos.y + 3} textAnchor="middle" className="fill-[#a9bed8] text-[10px]">
-                {hubLabel ?? "Organization Hub"}
+                {centerHubLabel}
               </text>
-              {centerBadge && (
+              {centerDisplayBadge && (
                 <g>
                   <rect
                     x={hubPos.x - 52}
@@ -1046,7 +1153,7 @@ export function KnowledgeGraph({
                     strokeOpacity={0.6}
                   />
                   <text x={hubPos.x} y={hubPos.y + 24} textAnchor="middle" className="fill-[#7dd3fc] font-mono text-[9px]">
-                    {truncate(centerBadge, 22)}
+                    {truncate(centerDisplayBadge, 22)}
                   </text>
                 </g>
               )}
@@ -1069,7 +1176,9 @@ export function KnowledgeGraph({
                     opacity: mounted ? ringOpacity(ring) : 0,
                     filter: "drop-shadow(0 4px 14px rgba(0,0,0,0.45))",
                   }}
-                  onClick={() => clickRing(ring)}
+                  onClick={() =>
+                    ring.dots.length ? drillRing(ring) : clickRing(ring)
+                  }
                 >
                   <title>{`${ring.label} — ${ring.meta}`}</title>
                   {ring.badge && (
