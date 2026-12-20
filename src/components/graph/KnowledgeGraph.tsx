@@ -591,6 +591,16 @@ export function KnowledgeGraph({
     const el = frameRef.current;
     if (el) requestAnimationFrame(() => el.scrollTo({ left: 0, top: 0 }));
   };
+
+  // First impression: fit the whole stage into the frame on mount and on
+  // view change so there is never a blank band above the graph.
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame || !stageW || !stageH) return;
+    const z = Math.min(frame.clientWidth / stageW, frame.clientHeight / stageH, 1.6);
+    if (Number.isFinite(z) && z > 0) setZoom(z);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [centerLabel, view]);
   const resetView = () => {
     reset();
     setZoom(fitZoom());
@@ -1265,7 +1275,7 @@ export function KnowledgeGraph({
                         key={card.id}
                         type="button"
                         onClick={() => onInspectPillar?.(panelDot.graphNode, card.id)}
-                        className="border-border/60 bg-surface/50 hover:border-primary/50 rounded-lg border px-2 py-2 text-left transition-colors"
+                        className="border-border/60 bg-surface/50 hover:border-primary/50 rounded-lg border px-1.5 py-2 text-left transition-colors"
                       >
                         <span className="text-foreground/90 flex items-center gap-1 text-[10px] font-medium">
                           <Icon className="size-3 shrink-0 opacity-70" />
@@ -1278,7 +1288,8 @@ export function KnowledgeGraph({
                           </span>
                         </span>
                         <span
-                          className={`mt-1 block text-[10px] leading-tight font-medium break-words ${TONE_TEXT[card.tone]}`}
+                          title={card.value}
+                          className={`mt-1 block truncate text-[9.5px] leading-tight font-medium ${TONE_TEXT[card.tone]}`}
                         >
                           {card.value}
                         </span>
