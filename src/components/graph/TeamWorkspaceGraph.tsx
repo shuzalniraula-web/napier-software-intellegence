@@ -758,7 +758,10 @@ export function TeamWorkspaceGraph({
             id: rn.id,
             key: repoKey(repo),
             label: repoShort(repo),
-            sub: `${rn.blast.files} files`,
+            sub:
+              rn.blast.files > 0
+                ? `${rn.blast.files} files · ${connected.length} links · ${connected.length >= 3 ? "High" : connected.length >= 2 ? "Moderate" : "Low"}`
+                : "Not analyzed yet",
             meta: rn.summary,
             graphNode: rn,
             panel: {

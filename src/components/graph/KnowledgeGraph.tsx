@@ -81,7 +81,7 @@ type Rect = { key: string; x: number; y: number; w: number; h: number; anchor?: 
 const RING_RX = 270;
 const RING_RY = 195;
 const PILL_H = 26;
-const CARD_H = 44;
+const CARD_H = 54;
 const PAD = 28;
 
 function truncate(s: string, max: number) {
@@ -367,7 +367,7 @@ export function KnowledgeGraph({
     id: dot.key,
     key: dot.key,
     label: dot.label,
-    sub: dot.children?.length ? `${dot.children.length} items` : dot.meta,
+    sub: dot.meta,
     meta: dot.meta,
     graphNode: dot.graphNode,
     panel: {
@@ -437,7 +437,7 @@ export function KnowledgeGraph({
     const rects: Rect[] = [{ key: "__hub", x: 0, y: 0, w: 116, h: 116, anchor: true }];
     const ringRects = rings.map((ring, i) => {
       const p = ringPosAt(i);
-      const w = Math.min(210, Math.max(140, ring.label.length * 6.8 + (ring.sub?.length ?? 0) * 3.4 + 64));
+      const w = Math.min(240, Math.max(175, ring.label.length * 7 + (ring.sub?.length ?? 0) * 3.6 + 84));
       rects.push({ key: `ring:${ring.id}`, x: p.x, y: p.y, w, h: CARD_H, anchor: true });
       return { ring, pos: p, w };
     });
@@ -536,6 +536,8 @@ export function KnowledgeGraph({
   const cx = offX;
   const cy = offY;
   const hubPos: Pos = { x: offX, y: offY };
+  const hubFileTotal = rings.reduce((n, r) => n + (r.graphNode.blast?.files ?? 0), 0);
+  const hubEdgeTotal = rings.reduce((n, r) => n + (r.edges?.length ?? 0), 0);
 
   const selectedRing = rings.find((r) => r.id === selectedRingId);
   const panelRing = selectedRing;
@@ -1157,12 +1159,22 @@ export function KnowledgeGraph({
                   </text>
                 </g>
               )}
+              {hubFileTotal > 0 && (
+                <text
+                  x={hubPos.x}
+                  y={hubPos.y + 72}
+                  textAnchor="middle"
+                  className="fill-[#a9bed8] font-mono text-[10px]"
+                >
+                  {hubFileTotal.toLocaleString()} files · {hubEdgeTotal} links
+                </text>
+              )}
             </g>
 
             {/* ring cards */}
             {rings.map((ring) => {
               const p = ringPosOf.get(ring.id) ?? hubPos;
-              const w = Math.min(210, Math.max(140, ring.label.length * 6.8 + (ring.sub?.length ?? 0) * 3.4 + 64));
+              const w = Math.min(240, Math.max(175, ring.label.length * 7 + (ring.sub?.length ?? 0) * 3.6 + 84));
               const open = isExpanded(ring.id);
               const isSel = selectedRingId === ring.id;
               const badgeW = ring.badge ? ring.badge.label.length * 5.4 + 26 : 0;
@@ -1205,10 +1217,10 @@ export function KnowledgeGraph({
                   )}
                   <rect
                     x={-w / 2}
-                    y={-22}
+                    y={-27}
                     width={w}
-                    height={44}
-                    rx={10}
+                    height={54}
+                    rx={12}
                     style={{
                       fill: "color-mix(in oklab, var(--foreground) 8%, var(--surface))",
                       stroke: isSel
@@ -1218,7 +1230,7 @@ export function KnowledgeGraph({
                     strokeWidth={isSel ? 1.5 : 1}
                   />
                   <g
-                    transform={`translate(${-w / 2 + 16}, 0)`}
+                    transform={`translate(${w / 2 - 38}, 0)`}
                     className="cursor-pointer"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -1254,21 +1266,23 @@ export function KnowledgeGraph({
                       i
                     </text>
                   </g>
+                  <circle cx={-w / 2 + 17} cy={-1} r={4} fill="#38bdf8" />
                   <text
-                    x={0}
-                    y={-3}
-                    textAnchor="middle"
-                    className="fill-white text-[12.5px] font-semibold"
+                    x={-w / 2 + 29}
+                    y={-5}
+                    className="fill-white text-[13px] font-semibold"
                   >
-                    {truncate(ring.label, 20)}
+                    {truncate(ring.label, Math.max(8, Math.floor((w - 92) / 7.8)))}
                   </text>
                   <text
-                    x={0}
-                    y={12}
-                    textAnchor="middle"
-                    className="fill-[#a9bed8] text-[9.5px]"
+                    x={-w / 2 + 29}
+                    y={13}
+                    className="fill-[#a9bed8] font-mono text-[10px]"
                   >
-                    {truncate(ring.sub ?? `${ring.dots.length} repos`, 30)}
+                    {truncate(
+                      ring.sub ?? `${ring.dots.length} repos`,
+                      Math.max(10, Math.floor((w - 84) / 6)),
+                    )}
                   </text>
                 </g>
               );
