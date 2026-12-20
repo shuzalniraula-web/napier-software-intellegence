@@ -522,11 +522,11 @@ export function KnowledgeGraph({
         </div>
       </div>
 
-      <div ref={frameRef} className="relative min-h-0 flex-1 overflow-auto select-none">
+      <div ref={frameRef} className="relative flex min-h-0 flex-1 overflow-auto select-none">
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="h-full w-full"
-          style={{ minWidth: 860 }}
+          className="m-auto shrink-0"
+          style={{ width: W, height: H }}
           role="img"
           aria-label={centerLabel}
         >
