@@ -36,7 +36,6 @@ import {
   CheckCircle2,
   Github,
   Gauge,
-  Layers3,
   Upload,
   X,
   Database,
@@ -743,34 +742,6 @@ function GraphPage() {
         </div>
       </header>
 
-      {teams.length > 0 && (
-        <div className="border-border bg-primary/5 flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-2 text-[11px] sm:px-5">
-          <span className="text-primary inline-flex items-center gap-1.5 font-semibold">
-            <Layers3 className="size-3.5" /> Team nervous system · dual context active
-          </span>
-          {teams.map((team) => (
-            <span
-              key={team.workspaceId}
-              className="text-muted-foreground flex items-center gap-1.5"
-            >
-              {team.name} · {team.repositories.length} repos · {team.role.replace(/_/g, " ")}
-              {team.teamLead ? " · team head" : ""}
-              <Link
-                to="/team/$workspaceId"
-                params={{ workspaceId: team.workspaceId }}
-                search={{ workspaceId: undefined }}
-                className="text-primary hover:underline"
-              >
-                Open system model →
-              </Link>
-            </span>
-          ))}
-          <span className="text-muted-foreground ml-auto">
-            {teamSnapshots.length} team repo(s) in every review
-          </span>
-        </div>
-      )}
-
       {/* Mobile workspace tabs — shown only on small screens. */}
       <div className="border-border bg-background/95 md:hidden">
         <WorkspaceRailMobile view={workspaceMode} onChange={handleModeChange} />
@@ -803,12 +774,6 @@ function GraphPage() {
                       <h1 className="text-2xl font-bold tracking-tight mt-0.5">{center.label}</h1>
                     </div>
                   </div>
-
-                  {center.summary && (
-                    <p className="text-muted-foreground mt-1.5 max-w-2xl text-[12px] leading-relaxed">
-                      {center.summary}
-                    </p>
-                  )}
 
                   {intelOpen &&
                     graphView === "system" &&
