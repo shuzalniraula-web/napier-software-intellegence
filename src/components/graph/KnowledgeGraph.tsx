@@ -151,8 +151,10 @@ export function KnowledgeGraph({
   const cx = W / 2;
   const cy = H / 2;
   const n = Math.max(rings.length, 1);
-  const ringRX = Math.min(W * 0.27, 430);
-  const ringRY = Math.min(H * 0.32, 300);
+  // Compact ring like the reference: pills sit close to the center with
+  // generous empty margin, never clipped at the edges.
+  const ringRX = Math.min(W * 0.2, 290);
+  const ringRY = Math.min(H * 0.24, 205);
 
   const ringPos = (i: number): Pos => {
     const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
@@ -166,15 +168,14 @@ export function KnowledgeGraph({
       const base = ringPos(ri);
       const angle = (ri / n) * Math.PI * 2 - Math.PI / 2;
       const dots = ring.dots.slice(0, 60);
-      const spread = Math.min(1.15, 0.24 + dots.length * 0.045);
+      // Tight grape cluster hugging the pill, as in the reference.
+      const step = Math.min(0.34, 1.05 / Math.max(1, dots.length));
       dots.forEach((dot, di) => {
-        const t = dots.length === 1 ? 0 : di / (dots.length - 1) - 0.5;
-        const a = angle + t * spread;
-        const row = Math.floor(Math.abs(t) * 4);
-        const dist = 52 + row * 26;
+        const a = angle + (di - (dots.length - 1) / 2) * step;
+        const dist = 40 + (di % 3) * 13;
         map.set(dot.key, {
           x: cx + Math.cos(a) * (ringRX + dist),
-          y: cy + Math.sin(a) * (ringRY + dist * 0.82),
+          y: cy + Math.sin(a) * (ringRY + dist * 0.85),
         });
         void base;
       });
@@ -196,7 +197,10 @@ export function KnowledgeGraph({
     const hit = dotIndex.get(item.key);
     if (!hit)
       return (
-        <span key={`${item.key}-${item.label}`} className="text-muted-foreground text-[12px]">
+        <span
+          key={`${item.key}-${item.label}`}
+          className="bg-surface-2 text-muted-foreground inline-flex rounded-full px-3 py-1 text-[12px]"
+        >
           {item.label}
         </span>
       );
@@ -205,7 +209,7 @@ export function KnowledgeGraph({
         key={`${item.key}-${item.label}`}
         type="button"
         onClick={() => selectDot(item.key)}
-        className="text-primary text-[12px] hover:underline"
+        className="bg-surface-2 hover:bg-primary/15 hover:text-primary inline-flex rounded-full px-3 py-1 text-[12px] transition-colors"
       >
         {item.label}
       </button>
@@ -214,25 +218,25 @@ export function KnowledgeGraph({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 pb-2">
+      <div className="flex flex-wrap items-center gap-2 px-1 pb-3">
         <input
           value={query}
           onChange={(e) => onSearch(e.target.value)}
           placeholder="Find a repository or member…"
           aria-label="Find in graph"
-          className="border-border/60 focus-visible:border-primary/60 w-52 border-b bg-transparent py-1 text-xs outline-none"
+          className="border-border bg-surface focus-visible:border-primary/60 w-56 rounded-full border px-3.5 py-1.5 text-xs outline-none"
         />
         <button
           type="button"
           onClick={() => setExpandAll((v) => !v)}
-          className="text-muted-foreground hover:text-foreground text-xs transition-colors"
+          className="border-border bg-surface hover:border-primary/40 rounded-full border px-3.5 py-1.5 text-xs transition-colors"
         >
           {expandAll ? "Collapse all" : "Expand all"}
         </button>
         <button
           type="button"
           onClick={reset}
-          className="text-muted-foreground hover:text-foreground text-xs transition-colors"
+          className="border-border bg-surface hover:border-primary/40 rounded-full border px-3.5 py-1.5 text-xs transition-colors"
         >
           Reset
         </button>
@@ -322,18 +326,23 @@ export function KnowledgeGraph({
                     <circle
                       cx={0}
                       cy={0}
-                      r={isSel ? 6 : isConn && selectedKey ? 5 : 4}
+                      r={isSel ? 5 : isConn && selectedKey ? 4.5 : 3.5}
                       fill={dimmed(dot.key) ? "var(--border)" : "var(--primary)"}
                       fillOpacity={dimmed(dot.key) ? 0.5 : 1}
                       className="cursor-pointer"
                     />
-                    {(isSel || hoverKey === dot.key) && (
+                    {(isSel || hoverKey === dot.key || (selectedKey !== null && isConn)) && (
                       <text
-                        x={8}
+                        x={dp.x < cx ? -7 : 7}
                         y={3}
-                        className="fill-foreground font-mono text-[10px] cursor-pointer"
+                        textAnchor={dp.x < cx ? "end" : "start"}
+                        className={
+                          isSel || hoverKey === dot.key
+                            ? "fill-foreground font-mono text-[10px] cursor-pointer"
+                            : "fill-muted-foreground font-mono text-[9px] cursor-pointer"
+                        }
                       >
-                        {truncate(dot.label, 26)}
+                        {truncate(dot.label, 24)}
                       </text>
                     )}
                   </g>
@@ -348,24 +357,37 @@ export function KnowledgeGraph({
             onClick={reset}
             opacity={selectedKey ? 0.75 : 1}
           >
-            <circle cx={cx} cy={cy} r={54} fill="var(--primary)" />
+            <circle cx={cx} cy={cy} r={48} fill="var(--primary)" />
             <text
               x={cx}
-              y={cy - 2}
+              y={cy - 6}
               textAnchor="middle"
-              className="fill-primary-foreground text-[16px] font-bold tracking-tight"
+              className="fill-primary-foreground text-[15px] font-bold tracking-tight"
             >
-              {truncate(centerLabel, 18)}
+              {truncate(centerLabel, 16)}
             </text>
-            <text x={cx} y={cy + 16} textAnchor="middle" className="fill-primary-foreground/80 font-mono text-[9px]">
-              {truncate(centerSub, 30)}
-            </text>
+            {centerSub
+              .split("·")
+              .map((part) => part.trim())
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((part, i) => (
+                <text
+                  key={part}
+                  x={cx}
+                  y={cy + 9 + i * 11}
+                  textAnchor="middle"
+                  className="fill-primary-foreground/85 font-mono text-[8px]"
+                >
+                  {truncate(part, 15)}
+                </text>
+              ))}
           </g>
 
           {/* ring pills */}
           {rings.map((ring, i) => {
             const p = ringPos(i);
-            const w = Math.min(200, Math.max(110, ring.label.length * 6.5 + 44));
+            const w = Math.min(180, Math.max(88, ring.label.length * 6 + 36));
             const open = isExpanded(ring.id);
             const isSel = selectedRingId === ring.id;
             return (
@@ -373,15 +395,18 @@ export function KnowledgeGraph({
                 key={ring.id}
                 transform={`translate(${mounted ? p.x : cx}, ${mounted ? p.y : cy})`}
                 className="transition-transform duration-500 ease-out cursor-pointer"
-                style={{ opacity: mounted ? (ringDimmed(ring) ? 0.35 : 1) : 0 }}
+                style={{
+                  opacity: mounted ? (ringDimmed(ring) ? 0.35 : 1) : 0,
+                  filter: "drop-shadow(0 2px 6px rgba(0,0,0,0.3))",
+                }}
                 onClick={() => clickRing(ring)}
               >
                 <rect
                   x={-w / 2}
-                  y={-15}
+                  y={-13}
                   width={w}
-                  height={30}
-                  rx={15}
+                  height={26}
+                  rx={13}
                   fill={isSel || open ? "var(--surface-2)" : "var(--surface)"}
                   stroke={isSel ? "var(--primary)" : "var(--border)"}
                   strokeWidth={isSel ? 1.5 : 1}
@@ -409,7 +434,7 @@ export function KnowledgeGraph({
 
       {/* selection panel — the reference bottom sheet, plain (no box) */}
       {(panelDot || panelRing) && (
-        <div className="border-border/60 shrink-0 border-t px-1 pt-4 pb-1">
+        <div className="border-border/60 bg-surface/60 mt-2 shrink-0 rounded-2xl border px-5 py-4">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <div className="min-w-0">
               <p className="text-base font-semibold tracking-tight">
@@ -478,7 +503,7 @@ export function KnowledgeGraph({
                     key={dot.key}
                     type="button"
                     onClick={() => selectDot(dot.key)}
-                    className="text-primary text-[12px] hover:underline"
+                    className="bg-surface-2 hover:bg-primary/15 hover:text-primary inline-flex rounded-full px-3 py-1 text-[12px] transition-colors"
                   >
                     {dot.label}
                   </button>

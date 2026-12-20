@@ -818,7 +818,7 @@ export function TeamWorkspaceGraph({
               ) : (
                 <KnowledgeGraph
                   centerLabel={center.label}
-                  centerSub={`${repositories.length} repositories · ${members.length} people`}
+                  centerSub={`${repositories.length} repos · ${members.length} people`}
                   rings={knowledgeRings}
                   onOpenNode={selectNode}
                   onInspectNode={setInspected}
