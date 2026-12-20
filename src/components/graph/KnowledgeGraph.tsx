@@ -83,8 +83,6 @@ export type KnowledgeRing = {
 type Pos = { x: number; y: number };
 type Rect = { key: string; x: number; y: number; w: number; h: number; anchor?: boolean };
 
-const RING_RX = 270;
-const RING_RY = 195;
 const PILL_H = 26;
 const CARD_H = 54;
 const PAD = 28;
@@ -438,33 +436,43 @@ export function KnowledgeGraph({
   /* ---------- deterministic packed layout (local coords, center at 0,0) ---------- */
   const n = Math.max(rings.length, 1);
   const layout = useMemo(() => {
+    // Single-repo ellipse proportions (GraphCanvas radiusX/radiusY), grown
+    // per extra child past 8 so 240px cards never overlap up to 14.
+    const ellipseRX = 330 + Math.max(0, rings.length - 8) * 45;
+    const ellipseRY = 230 + Math.max(0, rings.length - 8) * 30;
     const ringPosAt = (i: number): Pos => {
       const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
-      return { x: Math.cos(angle) * RING_RX, y: Math.sin(angle) * RING_RY };
+      return { x: Math.cos(angle) * ellipseRX, y: Math.sin(angle) * ellipseRY };
     };
-    const rects: Rect[] = [{ key: "__hub", x: 0, y: 0, w: 116, h: 116, anchor: true }];
-    // Drilled levels (center-swap, like single-repo): children fill a dense
-    // grid around the new hub instead of the root ellipse.
-    const gridSlots: Pos[] = [];
-    if (navPath.length > 0) {
-      const cols = Math.min(6, Math.max(1, Math.ceil(Math.sqrt(rings.length * 1.5))));
-      const cellW = 252;
-      const cellH = 62;
-      const candidates: Pos[] = [];
-      for (let row = -6; row <= 6; row++) {
-        for (let col = 0; col < cols; col++) {
-          const x = (col - (cols - 1) / 2) * cellW;
-          const y = row * cellH;
-          // Skip slots intersecting the hub circle zone at the origin.
-          if (Math.abs(x) < cellW / 2 + 84 && Math.abs(y) < cellH / 2 + 84) continue;
-          candidates.push({ x, y });
+    const rects: Rect[] = [{ key: "__hub", x: 0, y: 0, w: 170, h: 170, anchor: true }];
+    // Exactly like single-repo GraphCanvas: ellipse ring for <=14 children,
+    // dense grid (slots sorted nearest-first, hub zone skipped) above that —
+    // at every level, root or drilled.
+    const denseSlots: Pos[] = [];
+    if (rings.length > 14) {
+      const W0 = 1280;
+      const H0 = 800;
+      const slots: Pos[] = [];
+      for (let row = 0; row < 13; row++) {
+        for (let col = 0; col < 5; col++) {
+          const x = 110 + col * ((W0 - 220) / 4);
+          const y = 36 + row * ((H0 - 72) / 12);
+          if (
+            Math.abs(x - W0 / 2) < 360 &&
+            y > H0 / 2 - H0 * 0.19 &&
+            y < H0 / 2 + H0 * 0.22
+          )
+            continue;
+          slots.push({ x: x - W0 / 2, y: y - H0 / 2 });
         }
       }
-      candidates.sort((a, b) => a.x * a.x + a.y * a.y - (b.x * b.x + b.y * b.y));
-      gridSlots.push(...candidates.slice(0, rings.length));
+      slots.sort(
+        (a, b) => Math.hypot(a.x / 1.4, a.y) - Math.hypot(b.x / 1.4, b.y),
+      );
+      denseSlots.push(...slots);
     }
     const ringRects = rings.map((ring, i) => {
-      const p = navPath.length > 0 ? (gridSlots[i] ?? ringPosAt(i)) : ringPosAt(i);
+      const p = denseSlots[i] ?? ringPosAt(i);
       const w = Math.min(240, Math.max(175, ring.label.length * 7 + (ring.sub?.length ?? 0) * 3.6 + 84));
       rects.push({ key: `ring:${ring.id}`, x: p.x, y: p.y, w, h: CARD_H, anchor: true });
       return { ring, pos: p, w };
@@ -572,28 +580,11 @@ export function KnowledgeGraph({
 
   const selectedRing = rings.find((r) => r.id === selectedRingId);
   const panelRing = selectedRing;
-  const centerPanelDot: KnowledgeDot | null = !navTop
-    ? null
-    : navTop.kind === "dot"
-      ? navTop.dot
-      : navTop.ring.panel
-        ? {
-            key: navTop.ring.key ?? navTop.ring.id,
-            label: navTop.ring.label,
-            meta: navTop.ring.panel.meta,
-            metaLines: navTop.ring.panel.metaLines,
-            leftTitle: navTop.ring.panel.leftTitle,
-            left: navTop.ring.panel.left,
-            rightTitle: navTop.ring.panel.rightTitle,
-            right: navTop.ring.panel.right,
-            pillarCards: navTop.ring.panel.pillarCards,
-            impactText: navTop.ring.panel.impactText,
-            graphNode: navTop.ring.graphNode,
-          }
-        : null;
+  // Drawer is for actual selections only. Drilling (center-swap) merely
+  // navigates — like single-repo, the new center's children must all stay
+  // visible, never hidden behind an auto-opened hub drawer.
   const panelDot: KnowledgeDot | null =
     selected?.dot ??
-    centerPanelDot ??
     (selectedRing?.panel
       ? {
           key: selectedRing.key ?? selectedRing.id,
@@ -745,7 +736,7 @@ export function KnowledgeGraph({
     const z = fitZoom();
     if (Number.isFinite(z) && z > 0) setZoom(z);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [centerLabel, view, navPath.length]);
+  }, [centerLabel, view, navPath.length, stageW, stageH]);
   const resetView = () => {
     reset();
     setZoom(fitZoom());
@@ -757,13 +748,13 @@ export function KnowledgeGraph({
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
+    // Only a real selection scrolls into view — never on drill navigation,
+    // and never merely because zoom changed (that would fight manual pan).
     const pos = selectedKey
       ? pillPos.get(selectedKey)
       : selectedRingId
         ? ringPosOf.get(selectedRingId)
-        : navPath.length
-          ? hubPos
-          : undefined;
+        : undefined;
     if (!pos) return;
     const drawerW = drawerOpen && (panelDot || panelRing) ? 356 : 0;
     frame.scrollTo({
@@ -772,7 +763,7 @@ export function KnowledgeGraph({
       behavior: "smooth",
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedKey, selectedRingId, zoom, pillPos, ringPosOf, navPath.length, drawerOpen]);
+  }, [selectedKey, selectedRingId, pillPos, ringPosOf, navPath.length]);
 
   const onPanStart = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as Element).closest("[data-node]")) return;
@@ -1047,11 +1038,8 @@ export function KnowledgeGraph({
             role="img"
             aria-label={centerLabel}
           >
-            {/* faint orbit rings */}
-            <ellipse cx={hubPos.x} cy={hubPos.y} rx={RING_RX + 46} ry={RING_RY + 38} fill="none" stroke="#22406e" strokeOpacity={0.4} />
-            <ellipse cx={hubPos.x} cy={hubPos.y} rx={RING_RX + 150} ry={RING_RY + 96} fill="none" stroke="#22406e" strokeOpacity={0.18} />
-
-            {/* center -> ring spokes (subtle) */}
+            {/* center -> ring spokes (subtle). No orbit ellipses: single-repo
+                GraphCanvas draws none, and they read as stray circles crossing cards. */}
             {rings.map((ring) => {
               const p = ringPosOf.get(ring.id) ?? hubPos;
               return (
@@ -1219,15 +1207,15 @@ export function KnowledgeGraph({
               onClick={stepBack}
               opacity={selectedKey ? 0.8 : 1}
             >
-              <circle cx={hubPos.x} cy={hubPos.y} r={58} fill="none" stroke="#2f7fe8" strokeOpacity={0.35} strokeWidth={1} />
-              <circle cx={hubPos.x} cy={hubPos.y} r={50} fill="#0a1120" stroke="#2f7fe8" strokeWidth={2} />
+              <circle cx={hubPos.x} cy={hubPos.y} r={80} fill="none" stroke="#2f7fe8" strokeOpacity={0.35} strokeWidth={1} />
+              <circle cx={hubPos.x} cy={hubPos.y} r={72} fill="#0a1120" stroke="#2f7fe8" strokeWidth={2} />
               <text
                 x={hubPos.x}
                 y={hubPos.y - 12}
                 textAnchor="middle"
-                className="fill-white text-[17px] font-bold tracking-tight"
+                className="fill-white text-[15px] font-bold tracking-tight"
               >
-                {truncate(centerNodeLabel, 16)}
+                {truncate(centerNodeLabel, 15)}
               </text>
               <text x={hubPos.x} y={hubPos.y + 3} textAnchor="middle" className="fill-[#a9bed8] text-[10px]">
                 {centerHubLabel}
@@ -1249,10 +1237,30 @@ export function KnowledgeGraph({
                   </text>
                 </g>
               )}
+              {/* Single-repo parity: center node carries its own inspect (i)
+                  badge in the top-right quadrant; clicking it never navigates. */}
+              {navTop && (
+                <g
+                  transform={`translate(${hubPos.x + 44}, ${hubPos.y - 44})`}
+                  className="cursor-pointer"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onInspectNode(
+                      navTop.kind === "dot" ? navTop.dot.graphNode : navTop.ring.graphNode,
+                    );
+                  }}
+                >
+                  <title>Inspect — core 5 pillars</title>
+                  <circle cx={0} cy={0} r={11} fill="var(--surface-2)" stroke="#2f7fe8" strokeWidth={1.2} />
+                  <text x={0} y={3.5} textAnchor="middle" fill="#7dd3fc" className="text-[11px] font-bold italic" style={{ fontFamily: "Georgia, serif" }}>
+                    i
+                  </text>
+                </g>
+              )}
               {navPath.length === 0 && hubFileTotal > 0 && (
                 <text
                   x={hubPos.x}
-                  y={hubPos.y + 72}
+                  y={hubPos.y + 94}
                   textAnchor="middle"
                   className="fill-[#a9bed8] font-mono text-[10px]"
                 >
