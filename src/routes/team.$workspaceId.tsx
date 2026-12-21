@@ -56,20 +56,6 @@ type SharedRepository = {
   updated_at: string;
 };
 type Member = { github_user_id: string; github_login: string; role: string; joined_at: string };
-type SharedCollaborator = {
-  github_user_id: string;
-  github_login: string;
-  role: string;
-  team_name?: string | null;
-  technical_lead?: boolean;
-  source: "explicit" | "workspace";
-};
-type SharedRepositoryDetail = {
-  repository: string;
-  owner: string;
-  ingestionId: string | null;
-  collaborators: SharedCollaborator[];
-};
 type WorkspaceTab =
   | "company"
   | "graph"
@@ -138,8 +124,6 @@ function TeamWorkspaceDashboardPage() {
     window.localStorage.setItem("nykst-workspace-sidebar", sidebarOpen ? "open" : "closed");
   }, [sidebarOpen]);
   const [perspectiveId, setPerspectiveId] = useState<TeamPerspectiveId>("cto");
-  const [sharedMode, setSharedMode] = useState(false);
-  const [sharedDetail, setSharedDetail] = useState<SharedRepositoryDetail | null>(null);
   const [signalFeed, setSignalFeed] = useState<SignalFeed | null>(null);
   const [phase2, setPhase2] = useState<Phase2Snapshot | null>(null);
   const [perspectiveLoaded, setPerspectiveLoaded] = useState(false);
@@ -239,30 +223,6 @@ function TeamWorkspaceDashboardPage() {
     setRepositories([]);
     void loadWorkspace();
   }, [loadWorkspace]);
-
-  useEffect(() => {
-    setSharedMode(repositories.length === 1);
-  }, [repositories.length]);
-
-  useEffect(() => {
-    const repository = repositories[0]?.repository_full_name;
-    if (!sharedMode || !repository) {
-      setSharedDetail(null);
-      return;
-    }
-    let active = true;
-    fetch(
-      `/api/team/workspaces/${encodeURIComponent(workspaceId)}/shared-repository?repository=${encodeURIComponent(repository)}`,
-    )
-      .then(async (response) =>
-        response.ok ? ((await response.json()) as SharedRepositoryDetail) : null,
-      )
-      .then((detail) => active && setSharedDetail(detail))
-      .catch(() => active && setSharedDetail(null));
-    return () => {
-      active = false;
-    };
-  }, [sharedMode, repositories, workspaceId]);
 
   useEffect(() => {
     setPerspectiveLoaded(false);
@@ -615,42 +575,6 @@ function TeamWorkspaceDashboardPage() {
                     )}
                     {tab === "graph" && (
                       <>
-                        {!loading && !error && workspace && repositories.length > 0 && (
-                          <section className="flex shrink-0 flex-wrap items-center justify-end gap-3 px-3 py-1.5 sm:px-4">
-                            <div className="flex flex-wrap items-center justify-end gap-3">
-                              <div className="inline-flex gap-1 text-[11px]">
-                                <button
-                                  type="button"
-                                  aria-pressed={sharedMode}
-                                  onClick={() => setSharedMode(true)}
-                                  className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${sharedMode ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                                >
-                                  Shared repo
-                                </button>
-                                <button
-                                  type="button"
-                                  aria-pressed={!sharedMode}
-                                  onClick={() => setSharedMode(false)}
-                                  className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${!sharedMode ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                                >
-                                  Company graph · {repositories.length}
-                                </button>
-                              </div>
-                            </div>
-                            {sharedMode && sharedDetail && (
-                              <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-[11px]">
-                                <span className="text-foreground flex items-center gap-2 text-xs font-medium">
-                                  <MapIcon size={14} strokeWidth={1.75} className="text-primary" />{" "}
-                                  {sharedDetail.repository}
-                                </span>
-                                <span>
-                                  shared by @{sharedDetail.owner} ·{" "}
-                                  {sharedDetail.collaborators.length} collaborator(s)
-                                </span>
-                              </div>
-                            )}
-                          </section>
-                        )}
                         <SafeBoundary label="The Map">
                           <TeamWorkspaceGraph
                             workspaceId={workspaceId}
