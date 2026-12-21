@@ -8,6 +8,7 @@ import type { Phase2Snapshot } from "@/lib/phase2";
 import { TreePanel } from "@/components/graph/TreePanel";
 import { DependencyRibbon } from "@/components/graph/DependencyRibbon";
 import { buildDependencyModel } from "@/lib/dependency-model";
+import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 import { TeamNodeInspector } from "@/components/graph/TeamNodeInspector";
 import { childrenOf, type GraphNode, type NodeKind } from "@/lib/graph-data";
 import { buildRepositoryGraph, type RepositorySnapshot } from "@/lib/repository-graph";
@@ -197,13 +198,18 @@ export function TeamWorkspaceGraph({
       return;
     }
     setContextLoading(true);
-    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/context`)
+    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/context`, { cache: "no-store" })
       .then(async (response) => {
-        const data = (await response.json()) as {
+        const data = (await readJsonSafe(response)) as {
           repositories?: WorkspaceContextRow[];
           error?: string;
-        };
-        if (!response.ok) throw new Error(data.error ?? "Could not load workspace features.");
+        } | null;
+        if (!data)
+          throw new Error(
+            "Workspace data failed to load — the server returned an error page instead of data. Please try again.",
+          );
+        if (!response.ok)
+          throw new Error(apiErrorMessage(data, response.status));
         if (live) setContextRows(data.repositories ?? []);
       })
       .catch((cause) => {
@@ -602,10 +608,19 @@ export function TeamWorkspaceGraph({
     try {
       const response = await fetch(
         `/api/team/workspaces/${encodeURIComponent(workspaceId)}/snapshot?repository=${encodeURIComponent(fullName)}`,
+        { cache: "no-store" },
       );
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not load this repository.");
-      const snapshot = data.snapshot as RepositorySnapshot;
+      const data = (await readJsonSafe(response)) as {
+        snapshot?: RepositorySnapshot;
+        error?: string;
+      } | null;
+      if (!data)
+        throw new Error(
+          "Repository data failed to load — the server returned an error page instead of data. Please try again.",
+        );
+      if (!response.ok || !data.snapshot)
+        throw new Error(apiErrorMessage(data, response.status));
+      const snapshot = data.snapshot;
       const root =
         view === "repo" ? buildRepositoryGraph(snapshot) : buildSystemGraph(fullName, snapshot);
       if (!root)

@@ -24,6 +24,7 @@ import type { CoreAiFileEvidence, CoreAiPillar } from "@/lib/core-ai";
 import { isSafeCoworkSourcePath } from "@/lib/cowork";
 import { useCoreAiMemory } from "@/lib/core-ai-memory";
 import { buildBeforeYouActEnvelope } from "@/lib/before-you-act";
+import { readJsonSafe } from "@/lib/safe-json";
 import { nodePaths, scopeSnapshotToNode } from "@/lib/node-evidence";
 import { buildNodeMemory } from "@/lib/node-memory";
 import { authoritativeImpactLevel } from "@/lib/rust-engine";
@@ -242,9 +243,9 @@ export function NodeInspector({
       { signal: controller.signal },
     )
       .then(async (response) => {
-        const payload = (await response.json()) as { evidence?: Evidence; error?: string };
-        if (!response.ok || !payload.evidence)
-          throw new Error(payload.error ?? "Could not load GitHub file evidence.");
+        const payload = (await readJsonSafe(response)) as { evidence?: Evidence; error?: string } | null;
+        if (!response.ok || !payload?.evidence)
+          throw new Error(payload?.error ?? "Could not load GitHub file evidence.");
         if (!controller.signal.aborted) setEvidence(payload.evidence);
       })
       .catch(() => {

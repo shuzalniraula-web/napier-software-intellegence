@@ -29,12 +29,15 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/snapshot
             .maybeSingle();
           if (ingestionError || !ingestion || ingestion.status !== "complete" || !ingestion.payload)
             throw new Error("The repository analysis is not available.");
-          return json({
-            repository: link.repository_full_name,
-            contributor: link.contributor_github_login,
-            createdAt: ingestion.created_at,
-            snapshot: ingestion.payload,
-          });
+          return json(
+            {
+              repository: link.repository_full_name,
+              contributor: link.contributor_github_login,
+              createdAt: ingestion.created_at,
+              snapshot: ingestion.payload,
+            },
+            { headers: { "cache-control": "no-store" } },
+          );
         } catch (error) {
           return apiError(error);
         }

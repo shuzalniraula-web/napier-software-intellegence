@@ -15,7 +15,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/context"
           const { identity } = await getTeamIdentity(request);
           await requireWorkspaceMember(params.workspaceId, identity);
           const repositories = await loadWorkspaceContext(params.workspaceId);
-          return json({ repositories });
+          return json({ repositories }, { headers: { "cache-control": "no-store" } });
         } catch (error) {
           return apiError(error);
         }
