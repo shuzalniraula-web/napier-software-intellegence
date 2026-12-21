@@ -3334,7 +3334,7 @@ export function TeamNodeInspector({
           Cross-repository {activeTab.label} for {node.label} in {workspaceName}, from real GitHub analyses and telemetry.
         </DialogDescription>
         <div className="relative flex h-full min-h-0 min-w-0 flex-col sm:flex-row">
-          <aside className="w-full shrink-0 border-b border-border bg-surface/40 p-4 sm:w-64 sm:border-b-0 sm:border-r sm:p-5">
+          <aside className="min-h-0 w-full shrink-0 overflow-y-auto border-b border-border bg-surface/40 p-4 sm:w-64 sm:border-b-0 sm:border-r sm:p-5">
             <div className="border-b border-border/60 pb-4">
               <span className="text-primary font-mono text-[10px] tracking-normal">Team dossier · cross-repo</span>
               <h3 className="mt-1.5 truncate text-base font-semibold">{node.label}</h3>

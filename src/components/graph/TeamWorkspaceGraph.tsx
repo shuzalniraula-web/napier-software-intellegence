@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { ArrowLeft, GitBranch, Layers3, LoaderCircle } from "lucide-react";
 import { GraphCanvas, type NodeSignal } from "@/components/graph/GraphCanvas";
 import { nodePaths } from "@/lib/node-evidence";
@@ -163,6 +170,68 @@ export function TeamWorkspaceGraph({
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [inspected, setInspected] = useState<GraphNode | null>(null);
   const [depNode, setDepNode] = useState<GraphNode | null>(null);
+  const [listMode, setListMode] = useState(false);
+  const [graphZoom, setGraphZoom] = useState(1);
+  const graphScrollRef = useRef<HTMLDivElement | null>(null);
+  const panRef = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(
+    null,
+  );
+  const suppressClickRef = useRef(false);
+  const fitGraph = useCallback(() => {
+    setGraphZoom(1);
+    requestAnimationFrame(() => graphScrollRef.current?.scrollTo({ left: 0, top: 0 }));
+  }, []);
+  // Keyboard reset: "0" fits the graph again (ignored while typing).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "0" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)
+      )
+        return;
+      fitGraph();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fitGraph]);
+  const onPanDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (graphZoom <= 1 || e.button !== 0) return;
+    panRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      left: graphScrollRef.current?.scrollLeft ?? 0,
+      top: graphScrollRef.current?.scrollTop ?? 0,
+      moved: false,
+    };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* capture is best-effort */
+    }
+  };
+  const onPanMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const pan = panRef.current;
+    const el = graphScrollRef.current;
+    if (!pan || !el) return;
+    const dx = e.clientX - pan.x;
+    const dy = e.clientY - pan.y;
+    if (Math.abs(dx) + Math.abs(dy) > 5) pan.moved = true;
+    if (pan.moved) {
+      el.scrollLeft = pan.left - dx;
+      el.scrollTop = pan.top - dy;
+    }
+  };
+  const endPan = () => {
+    if (panRef.current?.moved) {
+      suppressClickRef.current = true;
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 50);
+    }
+    panRef.current = null;
+  };
   const [inspectedTab, setInspectedTab] = useState<
     "code" | "architecture" | "impact" | "history" | "memory" | undefined
   >(undefined);
@@ -547,6 +616,15 @@ export function TeamWorkspaceGraph({
     return { allNodes, parentOf };
   }, [graphRoot]);
 
+  // Compact list rows: one per repository (deduped across tree views).
+  const repoListRows = useMemo(() => {
+    const byRepo = new Map<string, GraphNode>();
+    for (const n of allNodes.values()) {
+      if (n.kind === "service" && n.repo && !byRepo.has(n.repo)) byRepo.set(n.repo, n);
+    }
+    return [...byRepo.values()].sort((a, b) => a.label.localeCompare(b.label));
+  }, [allNodes]);
+
   const depModel = useMemo(
     () =>
       depNode
@@ -704,6 +782,47 @@ export function TeamWorkspaceGraph({
             </button>
           </div>
         )}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {repositories.length > 6 && !focusedRepo && (
+            <button
+              type="button"
+              aria-pressed={listMode}
+              onClick={() => setListMode((v) => !v)}
+              className={`min-h-8 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap ring-1 transition-colors ${listMode ? "bg-primary/15 text-primary ring-primary/20" : "text-muted-foreground ring-border hover:text-foreground"}`}
+            >
+              List
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="Zoom out"
+            disabled={graphZoom <= 1}
+            onClick={() => setGraphZoom((z) => Math.max(1, +(z / 1.4).toFixed(2)))}
+            className="text-muted-foreground hover:text-foreground ring-border min-h-8 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap ring-1 transition-colors disabled:opacity-40"
+          >
+            −
+          </button>
+          {graphZoom > 1 && (
+            <span className="text-muted-foreground min-w-10 text-center font-mono text-[11px]">
+              {Math.round(graphZoom * 100)}%
+            </span>
+          )}
+          <button
+            type="button"
+            aria-label="Zoom in"
+            onClick={() => setGraphZoom((z) => Math.min(2.6, +(z * 1.4).toFixed(2)))}
+            className="text-muted-foreground hover:text-foreground ring-border min-h-8 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap ring-1 transition-colors"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            onClick={fitGraph}
+            className="text-muted-foreground hover:text-foreground ring-border min-h-8 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap ring-1 transition-colors"
+          >
+            Fit to View
+          </button>
+        </div>
       </header>
       {!focusedRepo && path.length > 0 && (
         <nav
@@ -777,28 +896,85 @@ export function TeamWorkspaceGraph({
             openIds={openIds}
             onSelect={selectNode}
           />
-          <div className="relative min-w-0">
-            {nodes.length ? (
+          <div className="relative h-full min-h-0 min-w-0">
+            {listMode && !detailRoot ? (
+              <div className="h-full min-h-0 overflow-y-auto p-4">
+                <div className="mx-auto max-w-3xl space-y-2">
+                  {repoListRows.map((n) => {
+                    const files = n.analysisRef?.paths.length ?? n.blast.files;
+                    return (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => {
+                          setListMode(false);
+                          if (n.repo) void openRepository(n.repo);
+                        }}
+                        className="hover:border-primary/50 flex w-full items-center gap-3 rounded-lg border border-border px-3 py-2.5 text-left transition-colors"
+                      >
+                        <span className="max-w-[220px] truncate text-sm font-semibold">{n.label}</span>
+                        <span className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-[11px]">
+                          {n.repo}
+                        </span>
+                        <span className="text-muted-foreground shrink-0 font-mono text-[11px]">
+                          {files > 0
+                            ? `${files} files · ${n.dependents.length} importers · ${n.blast.level} impact`
+                            : "Not analyzed yet"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {!repoListRows.length && (
+                    <p className="text-muted-foreground px-3 py-6 text-sm">No repositories in analyzed data.</p>
+                  )}
+                </div>
+              </div>
+            ) : nodes.length ? (
+              // Scrollable pan/zoom stage around the same GraphCanvas:
+              // zooming enlarges the frame so the stage scrolls and drags;
+              // Fit to View (or pressing 0) resets to the fitted view.
               // The team graph IS the single-repo graph: same GraphCanvas,
               // same center-swap behavior. Portfolio center = the company,
               // children around it = its repositories (repo view) or the
               // five system categories (system view); clicking a repository
               // opens its full single-repo map, clicking anything else makes
               // it the center with its children around it.
-              <GraphCanvas
-                center={center}
-                nodes={nodes}
-                childKind={childKind}
-                onSelect={selectNode}
-                onInspect={(node) => {
-                  setInspectedTab(undefined);
-                  setInspected(node);
+              <div
+                ref={graphScrollRef}
+                className="h-full w-full overflow-auto"
+                style={graphZoom > 1 ? { cursor: "grab" } : undefined}
+                onPointerDown={onPanDown}
+                onPointerMove={onPanMove}
+                onPointerUp={endPan}
+                onClickCapture={(e) => {
+                  if (suppressClickRef.current) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    suppressClickRef.current = false;
+                  }
                 }}
-                onDependencies={(node) => setDepNode(node)}
-                selectedId={selectedId}
-                technical={false}
-                nodeSignals={nodeSignals}
-              />
+              >
+                <div
+                  className="relative"
+                  style={{ width: `${graphZoom * 100}%`, height: `${graphZoom * 100}%` }}
+                >
+                  <GraphCanvas
+                    center={center}
+                    nodes={nodes}
+                    childKind={childKind}
+                    onSelect={selectNode}
+                    onInspect={(node) => {
+                      setInspectedTab(undefined);
+                      setInspected(node);
+                    }}
+                    onDependencies={(node) => setDepNode(node)}
+                    compactCards
+                    selectedId={selectedId}
+                    technical={false}
+                    nodeSignals={nodeSignals}
+                  />
+                </div>
+              </div>
             ) : (
               <div className="grid h-full place-items-center px-6 text-center text-sm text-muted-foreground">
                 {focusedRepo

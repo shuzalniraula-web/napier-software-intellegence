@@ -13,7 +13,7 @@ interface Props {
 
 export function TreePanel({ root, activeId, openIds, onSelect, visible }: Props) {
   return (
-    <aside className="hidden w-[224px] shrink-0 overflow-y-auto md:block">
+    <aside className="hidden h-full max-h-full min-h-0 w-[224px] shrink-0 overflow-y-auto md:block">
       <div className="text-muted-foreground px-4 py-2.5 text-[10px] tracking-normal">System tree</div>
       <div className="py-2">
         <TreeRow

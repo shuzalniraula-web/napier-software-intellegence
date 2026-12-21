@@ -21,6 +21,10 @@ interface Props {
   /** Optional dependencies ( ^ ) badge left of every card's i badge.
       Single-repo does not pass this, so its cards are unchanged. */
   onDependencies?: (node: GraphNode) => void;
+  /** Team graph: hide the files/importers/impact subline until the card is
+      hovered or selected, so dense radial layouts stay collision-free.
+      Single-repo does not pass this, so its cards are unchanged. */
+  compactCards?: boolean;
   selectedId?: string | undefined;
   technical?: boolean;
   nodeSignals?: Record<string, NodeSignal> | undefined;
@@ -76,6 +80,7 @@ export function GraphCanvas({
   onSelect,
   onInspect,
   onDependencies,
+  compactCards,
   selectedId,
   technical = true,
   nodeSignals,
@@ -312,7 +317,8 @@ export function GraphCanvas({
               <text
                 x={-w / 2 + 32}
                 y={14}
-                className="fill-muted-foreground font-mono text-[9px] cursor-pointer"
+                className="fill-muted-foreground font-mono text-[9px] cursor-pointer transition-opacity duration-150"
+                style={{ opacity: compactCards && !active ? 0 : 1 }}
                 onClick={() => onSelect(p.node)}
               >
                 {truncate(techLine(p.node), subMax)}
