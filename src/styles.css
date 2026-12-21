@@ -586,7 +586,11 @@ body:has(.napier-landing) header {
 @keyframes nykst-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 6px, 0) scale(0.98);
+    transform: translate3d(0, 8px, 0) scale(0.86);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.035);
   }
   to {
     opacity: 1;
@@ -606,8 +610,37 @@ body:has(.napier-landing) header {
 }
 
 @utility animate-node-in {
-  animation: nykst-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: nykst-in 420ms cubic-bezier(0.34, 1.3, 0.64, 1) both;
   will-change: transform, opacity;
+}
+
+/* Drill ripple: a soft ring expanding from the new center node the moment a
+   domain/subdomain takes over the canvas, then dissolving. */
+@keyframes nykst-drill-ripple {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+.nykst-drill-ripple {
+  animation: nykst-drill-ripple 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-node-in,
+  .nykst-drill-ripple {
+    animation: none;
+  }
+  .nykst-spoke {
+    transition: none !important;
+  }
 }
 
 @utility animate-rise {

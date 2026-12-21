@@ -166,25 +166,42 @@ export function GraphCanvas({
 
         <circle cx={cx} cy={cy} r={210} fill="url(#haloGrad)" className="animate-halo" />
 
-        {points.map((p) => {
+        {points.map((p, i) => {
           const active = hovered === p.node.id || selectedId === p.node.id;
           return (
             <line
               key={`e-${p.node.id}`}
               x1={cx}
               y1={cy}
-              x2={mounted ? p.x : cx}
-              y2={mounted ? p.y : cy}
+              x2={p.x}
+              y2={p.y}
+              pathLength={1}
+              strokeDasharray={1}
+              style={{
+                strokeDashoffset: mounted ? 0 : 1,
+                transition: `stroke-dashoffset 450ms ease-out ${i * 30}ms, stroke-opacity 300ms ease-out`,
+              }}
               stroke={active ? kindColor[childKind] : "var(--input)"}
               strokeWidth={active ? 1.5 : 1}
               strokeOpacity={active ? 0.7 : 0.45}
-              className="transition-all duration-300"
+              className="nykst-spoke"
             />
           );
         })}
 
-        {/* Center node */}
-        <g className="animate-node-in" style={{ transformOrigin: `${cx}px ${cy}px` }}>
+        {/* Center node — keyed by center so the entrance + ripple replay on
+            every domain/subdomain drill-down. */}
+        <g key={center.id} className="animate-node-in" style={{ transformOrigin: `${cx}px ${cy}px` }}>
+          <circle
+            key={`ripple-${center.id}`}
+            cx={cx}
+            cy={cy}
+            r={84}
+            fill="none"
+            stroke={kindColor[center.kind]}
+            strokeWidth={1.5}
+            className="nykst-drill-ripple"
+          />
           <circle
             cx={cx}
             cy={cy}
@@ -267,6 +284,23 @@ export function GraphCanvas({
               onMouseEnter={() => setHovered(p.node.id)}
               onMouseLeave={() => setHovered(null)}
             >
+              {/* Entrance spring (scale in with stagger) + hover lift */}
+              <g
+                style={{
+                  transform: mounted ? "scale(1)" : "scale(0.8)",
+                  transformBox: "fill-box",
+                  transformOrigin: "center",
+                  transition: `transform 520ms cubic-bezier(0.34, 1.45, 0.64, 1) ${i * 30}ms`,
+                }}
+              >
+                <g
+                  className="transition-transform duration-200 ease-out"
+                  style={{
+                    transform: mounted && active ? "scale(1.03)" : "scale(1)",
+                    transformBox: "fill-box",
+                    transformOrigin: "center",
+                  }}
+                >
               <rect
                 x={-w / 2}
                 y={-h / 2}
@@ -387,6 +421,8 @@ export function GraphCanvas({
                 >
                   i
                 </text>
+                </g>
+                </g>
               </g>
             </g>
           );

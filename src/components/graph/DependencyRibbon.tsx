@@ -299,7 +299,7 @@ export function DependencyRibbon({
   const centerLines = wrapLabel(model.centerLabel);
 
   return (
-    <div className="bg-background absolute inset-0 z-40 flex flex-col">
+    <div className="animate-rise bg-background absolute inset-0 z-40 flex flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3">
         <div className="min-w-0">
           <p className="text-sm text-foreground">
