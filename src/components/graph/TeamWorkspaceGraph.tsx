@@ -6,6 +6,8 @@ import { pathMatches } from "@/lib/part-health";
 import { calibrationForPaths } from "@/lib/calibrated-risk";
 import type { Phase2Snapshot } from "@/lib/phase2";
 import { TreePanel } from "@/components/graph/TreePanel";
+import { DependencyRibbon } from "@/components/graph/DependencyRibbon";
+import { buildDependencyModel } from "@/lib/dependency-model";
 import { TeamNodeInspector } from "@/components/graph/TeamNodeInspector";
 import { childrenOf, type GraphNode, type NodeKind } from "@/lib/graph-data";
 import { buildRepositoryGraph, type RepositorySnapshot } from "@/lib/repository-graph";
@@ -159,6 +161,7 @@ export function TeamWorkspaceGraph({
   const [path, setPath] = useState<GraphNode[]>([]);
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [inspected, setInspected] = useState<GraphNode | null>(null);
+  const [depNode, setDepNode] = useState<GraphNode | null>(null);
   const [inspectedTab, setInspectedTab] = useState<
     "code" | "architecture" | "impact" | "history" | "memory" | undefined
   >(undefined);
@@ -526,6 +529,30 @@ export function TeamWorkspaceGraph({
   const center = path.at(-1) ?? graphRoot;
   const nodes = childrenOf(center);
 
+  const allNodes = useMemo(() => {
+    const map = new Map<string, GraphNode>();
+    const walk = (n: GraphNode) => {
+      map.set(n.id, n);
+      for (const child of childrenOf(n)) walk(child);
+    };
+    walk(graphRoot);
+    return map;
+  }, [graphRoot]);
+
+  const depModel = useMemo(
+    () =>
+      depNode
+        ? buildDependencyModel(depNode, {
+            contextRows,
+            snapshotAnalysis: focusedSnapshot?.analysis,
+            snapshotRepo: focusedRepo ?? focusedSnapshot?.repository?.full_name ?? null,
+            allNodes,
+            allRepoFulls: repositories.map((r) => r.repository_full_name),
+          })
+        : null,
+    [depNode, contextRows, focusedSnapshot, focusedRepo, allNodes, repositories],
+  );
+
   const nodeSignals = useMemo(() => {
     const map: Record<string, NodeSignal> = {};
     for (const candidate of [graphRoot, ...nodes]) {
@@ -560,6 +587,7 @@ export function TeamWorkspaceGraph({
     setPath([]);
     setSelectedId(undefined);
     setInspected(null);
+    setDepNode(null);
     setError("");
   }
 
@@ -615,12 +643,13 @@ export function TeamWorkspaceGraph({
     setPath([]);
     setSelectedId(undefined);
     setInspected(null);
+    setDepNode(null);
     setFocusedSnapshot(null);
     setError("");
   }
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <section className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       <header className="flex flex-nowrap items-center justify-between gap-3 overflow-hidden px-3 py-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-3">
           <span className="text-primary shrink-0">
@@ -747,10 +776,7 @@ export function TeamWorkspaceGraph({
                   setInspectedTab(undefined);
                   setInspected(node);
                 }}
-                onDependencies={(node) => {
-                  setInspectedTab("impact");
-                  setInspected(node);
-                }}
+                onDependencies={(node) => setDepNode(node)}
                 selectedId={selectedId}
                 technical={false}
                 nodeSignals={nodeSignals}
@@ -782,6 +808,17 @@ export function TeamWorkspaceGraph({
             />
           </div>
         </div>
+      )}
+      {/* (^) dependency ribbon: full-section view, like the reference focus view */}
+      {depNode && depModel && (
+        <DependencyRibbon
+          model={depModel}
+          onClose={() => setDepNode(null)}
+          onOpenRepo={(full) => {
+            setDepNode(null);
+            void openRepository(full);
+          }}
+        />
       )}
     </section>
   );
