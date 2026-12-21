@@ -511,6 +511,16 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
     const text = contents.get(path);
     if (text) relationshipScans.set(path, scanRelationships(path, text, languageOf(path)));
   }
+  // Persist the scan facts per file so cross-repository HTTP/topic matching
+  // can run later from stored analyses alone (older snapshots lack them and
+  // are treated as unknown, never guessed).
+  for (const file of files) {
+    const scan = relationshipScans.get(file.path);
+    if (!scan) continue;
+    if (scan.httpCalls.length) file.httpCalls = scan.httpCalls;
+    if (scan.routes.length) file.routes = scan.routes;
+    if (scan.queueUses.length) file.queueUses = scan.queueUses;
+  }
   for (const [path, scan] of relationshipScans)
     for (const ref of scan.hierarchy) {
       const from = resolveCall(path, ref.name);

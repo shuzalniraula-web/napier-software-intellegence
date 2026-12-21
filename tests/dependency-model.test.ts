@@ -16,6 +16,9 @@ const file = (path: string, extra: Record<string, unknown> = {}) => ({
   services: [],
   resources: [],
   symbols: [],
+  httpCalls: [],
+  routes: [],
+  queueUses: [],
   ...extra,
 });
 
@@ -38,6 +41,8 @@ const billingAnalysis = {
       imports: [internal("src/lib/billing.ts"), internal("src/routes/api/invoices.ts")],
       services: ["supabase", "stripe"],
       resources: [res("orders")],
+      httpCalls: [{ method: "POST", path: "/api/orders", line: 5 }],
+      queueUses: [{ topic: "order-created", role: "produce", line: 9 }],
     }),
     file("src/routes/api/invoices.ts", { imports: [internal("src/routes/api/refunds.ts")] }),
     file("src/routes/api/refunds.ts", { imports: [internal("src/routes/api/payments.ts")] }),
@@ -61,7 +66,12 @@ const authAnalysis = {
 
 const gatewayAnalysis = {
   files: [
-    file("src/lib/router.ts", { services: ["auth0"], resources: [res("users")] }),
+    file("src/lib/router.ts", {
+      services: ["auth0"],
+      resources: [res("users")],
+      routes: [{ method: "POST", path: "/api/orders", line: 1 }],
+      queueUses: [{ topic: "order-created", role: "consume", line: 3 }],
+    }),
   ],
   services: [svc("auth0", "Auth0", "auth")],
   resources: [table("users")],
@@ -128,17 +138,17 @@ describe("dependency model (hidden chains only)", () => {
       "Other domains",
       "Deep chain here",
     ]);
-    // cross-repo chain: payments -> orders table -> session (auth) -> users
-    // table -> router (gateway), proven hop by hop through shared data
+    // cross-repo chains: direct HTTP handler in gateway (1 hop), plus
+    // payments -> orders table -> session (auth) -> users table -> router
     const otherRepos = model.groups[0]!;
     expect(otherRepos.items.map((i) => i.label)).toEqual([
-      "src/lib/session.ts",
       "src/lib/router.ts",
+      "src/lib/session.ts",
     ]);
-    expect(otherRepos.items[0]!.sub).toContain("auth-service");
-    expect(otherRepos.items[0]!.sub).toContain("via orders");
-    expect(otherRepos.items[1]!.sub).toContain("gateway");
-    expect(otherRepos.items[1]!.sub).toContain("4 hops");
+    expect(otherRepos.items[0]!.sub).toContain("gateway");
+    expect(otherRepos.items[0]!.sub).toContain("POST /api/orders");
+    expect(otherRepos.items[1]!.sub).toContain("auth-service");
+    expect(otherRepos.items[1]!.sub).toContain("via orders");
     const other = model.groups[1]!;
     expect(other.items.map((i) => i.label)).toEqual([
       "src/lib/billing.ts",
@@ -155,17 +165,43 @@ describe("dependency model (hidden chains only)", () => {
     // used-by: other-repository impact first (the Sarojni->Tokyo direction),
     // then same-repo transitive importers, all with hop/domain proof
     expect(model.usedByTitle).toBe("Used by");
+    // router is reached first: payments produces order-created for it (2 hops)
     expect(model.usedBy.map((i) => i.label)).toEqual([
-      "src/lib/session.ts",
       "src/lib/router.ts",
+      "src/lib/session.ts",
       "src/routes/api/refunds.ts",
       "src/routes/api/invoices.ts",
     ]);
-    expect(model.usedBy[0]!.sub).toContain("auth-service");
-    expect(model.usedBy[0]!.sub).toContain("via orders");
-    expect(model.usedBy[1]!.sub).toContain("gateway");
+    expect(model.usedBy[0]!.sub).toContain("gateway");
+    expect(model.usedBy[0]!.sub).toContain("via order-created");
+    expect(model.usedBy[1]!.sub).toContain("auth-service");
+    expect(model.usedBy[1]!.sub).toContain("via orders");
     expect(model.usedBy[2]!.sub).toContain("routes");
     expect(model.usedBy[2]!.sub).toContain("1 hop");
+  });
+
+  it("consumer file in another repo: producer appears via the topic, proven", () => {
+    const model = buildDependencyModel(
+      node({
+        id: "f2",
+        label: "router.ts",
+        kind: "file",
+        repo: "acme/gateway",
+        detail: { path: "src/lib/router.ts" },
+      }),
+      { contextRows: rows },
+    );
+    const otherRepos = model.groups.find((g) => g.label === "Other repositories");
+    expect(otherRepos).toBeDefined();
+    const producer = otherRepos!.items.find((i) => i.label === "src/routes/api/payments.ts");
+    expect(producer).toBeDefined();
+    expect(producer!.sub).toContain("billing");
+    expect(producer!.sub).toContain("via order-created");
+    // the producer is this consumer's dependency via the topic — and also
+    // its direct HTTP caller (handler->caller impact edge, 1 hop)
+    const caller = model.usedBy.find((i) => i.label === "src/routes/api/payments.ts");
+    expect(caller).toBeDefined();
+    expect(caller!.sub).toContain("POST /api/orders");
   });
 
   it("no analysis: falls back to stored graph edges only, never invents", () => {

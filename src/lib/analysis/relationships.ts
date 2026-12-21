@@ -9,6 +9,9 @@
  */
 
 import type { LanguageId } from "./languages";
+import type { HttpCall, QueueUse, RouteDef } from "./types";
+
+export type { HttpCall, QueueUse, RouteDef } from "./types";
 
 export interface HierarchyRef {
   /** The declaring class/struct/interface/trait. */
@@ -19,24 +22,11 @@ export interface HierarchyRef {
   line: number;
 }
 
-export interface RouteDef {
-  method: string;
-  path: string;
-  line: number;
-  /** Handler name when the route syntax names one. */
-  handler?: string;
-}
-
-export interface HttpCall {
-  method: string;
-  path: string;
-  line: number;
-}
-
 export interface RelationshipScan {
   hierarchy: HierarchyRef[];
   routes: RouteDef[];
   httpCalls: HttpCall[];
+  queueUses: QueueUse[];
 }
 
 type HierarchyRule = {
@@ -223,11 +213,15 @@ const ROUTES: Partial<Record<LanguageId, RouteRule[]>> = {
   swift: [{ pattern: /\bapp\.(get|post|put|delete)\(\s*["']([^"']+)/i, group: 2, methodGroup: 1 }],
 };
 
-type CallRule = { pattern: RegExp; group: number; methodGroup?: number };
+type CallRule = { pattern: RegExp; group: number; methodGroup?: number; fetchOptions?: boolean };
 
 const HTTP_CALLS: CallRule[] = [
-  { pattern: /\bfetch\(\s*["'`]([^"'`]+)/i, group: 1 },
-  { pattern: /\b(?:get|post|put|patch|delete)\(\s*["'`]([^"'`]+)/i, group: 1 },
+  { pattern: /\bfetch\(\s*["'`]([^"'`]+)/i, group: 1, fetchOptions: true },
+  {
+    pattern: /\b(get|post|put|patch|delete)\(\s*["'`]([^"'`]+)/i,
+    group: 2,
+    methodGroup: 1,
+  },
   {
     pattern: /\b(?:requests|httpx|client)\.(get|post|put|delete)\(\s*["']([^"']+)/i,
     group: 2,
@@ -238,6 +232,63 @@ const HTTP_CALLS: CallRule[] = [
     pattern: /\b(?:reqwest|HttpClient)\b[\s\S]{0,40}?["'](https?:\/\/[^"']+|[^"']*\/[\w/-]+)["']/i,
     group: 1,
   },
+];
+
+/**
+ * Queue/topic produce/consume detection. Deliberately conservative: only
+ * recognized producer/consumer verbs with a string-literal topic/queue name
+ * count, so a cross-repo match on the same literal is a real channel, not a
+ * guessed one. Dynamic topic names (template expressions) are skipped.
+ */
+type QueueRule = {
+  pattern: RegExp;
+  role: "produce" | "consume";
+  group: number;
+  /** Extract every quoted string inside the captured group (Kafka topics list). */
+  multi?: boolean;
+  /** Topic is the last URL segment (SQS QueueUrl). */
+  lastSegment?: boolean;
+};
+
+const QUEUE_RULES: QueueRule[] = [
+  // publish("topic", ...) / sendMessage("queue", ...) / enqueue / produce
+  {
+    pattern:
+      /\b(?:publishMessage|sendMessage|sendToQueue|publishToTopic|enqueue|produce|publish)\(\s*["'`]([^"'`]+)/i,
+    role: "produce",
+    group: 1,
+  },
+  // publish({ topic: "x" }) / send({ queue: "x" })
+  {
+    pattern:
+      /\.(?:publish|send)\(\s*\{[^}\n]*?(?:topic|Topic|queue|Queue)\s*:\s*["'`]([^"'`]+)/i,
+    role: "produce",
+    group: 1,
+  },
+  // Kafka producer.send("topic", records)
+  { pattern: /\bsend\(\s*["'`]([^"'`]+)["'`]\s*,/, role: "produce", group: 1 },
+  // BullMQ producer handle
+  { pattern: /\bnew\s+Queue\(\s*["'`]([^"'`]+)/, role: "produce", group: 1 },
+  // SQS SendMessageCommand({ QueueUrl: "https://sqs.../<queue>" })
+  { pattern: /QueueUrl\s*:\s*["'`]([^"'`]+)/, role: "produce", group: 1, lastSegment: true },
+  // SNS publish({ TopicArn: "arn:..." })
+  { pattern: /\bTopicArn\s*:\s*["'`]([^"'`]+)/, role: "produce", group: 1 },
+  // subscribe("topic") / consume("queue") / receiveMessage / addConsumer
+  {
+    pattern: /\b(?:subscribe|consume|receiveMessage|addConsumer)\(\s*["'`]([^"'`]+)/i,
+    role: "consume",
+    group: 1,
+  },
+  // subscribe({ topic: "x" }) / consume({ queue: "x" })
+  {
+    pattern:
+      /\.(?:subscribe|consume)\(\s*\{[^}\n]*?(?:topic|Topic|queue|Queue|topics?)\s*:\s*(?:\[([^\]]+)\]|["'`]([^"'`]+))/i,
+    role: "consume",
+    group: 1,
+    multi: true,
+  },
+  // BullMQ Worker("queue", processor)
+  { pattern: /\bnew\s+Worker\(\s*["'`]([^"'`]+)/, role: "consume", group: 1 },
 ];
 
 /** Strips host, query and parameter spelling so /api/users/:id matches
@@ -258,9 +309,10 @@ export function scanRelationships(
   language: LanguageId,
 ): RelationshipScan {
   const lines = content.split("\n");
-  const result: RelationshipScan = { hierarchy: [], routes: [], httpCalls: [] };
+  const result: RelationshipScan = { hierarchy: [], routes: [], httpCalls: [], queueUses: [] };
   const seenHierarchy = new Set<string>();
   const seenRoutes = new Set<string>();
+  const seenQueue = new Set<string>();
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? "";
@@ -308,10 +360,33 @@ export function scanRelationships(
     for (const rule of HTTP_CALLS) {
       const match = rule.pattern.exec(line);
       if (!match?.[rule.group]) continue;
-      const method = (
+      let method = (
         (rule.methodGroup ? match[rule.methodGroup] : undefined) ?? "GET"
       ).toUpperCase();
+      // fetch(url, { method: "POST" }) — the verb often sits a few lines below.
+      if (rule.fetchOptions && !rule.methodGroup) {
+        const ahead = lines.slice(index, index + 4).join("\n");
+        const found = /method\s*:\s*["'](GET|POST|PUT|PATCH|DELETE)["']/i.exec(ahead);
+        if (found) method = found[1]!.toUpperCase();
+      }
       result.httpCalls.push({ method, path: normalizePath(match[rule.group]!), line: lineNumber });
+    }
+    for (const rule of QUEUE_RULES) {
+      const match = rule.pattern.exec(line);
+      if (!match) continue;
+      const raws: string[] =
+        rule.multi && match[1]
+          ? [...match[1].matchAll(/["'`]([^"'`]+)["'`]/g)].map((m) => m[1]!)
+          : [match[rule.group] ?? match[2] ?? ""];
+      for (const rawTopic of raws) {
+        let topic = rawTopic.trim();
+        if (!topic || topic.includes("${")) continue;
+        if (rule.lastSegment) topic = topic.split("/").filter(Boolean).pop() ?? topic;
+        const key = `${rule.role}:${topic}`;
+        if (seenQueue.has(key)) continue;
+        seenQueue.add(key);
+        result.queueUses.push({ topic, role: rule.role, line: lineNumber });
+      }
     }
   }
   // Go embedding frequently sits on its own line inside the struct:

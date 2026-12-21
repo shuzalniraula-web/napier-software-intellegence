@@ -72,6 +72,31 @@ export interface DataFlowStep {
   line: number;
 }
 
+/** One HTTP client call detected in a file. Path is stored normalized
+ *  (params collapsed to *, host/query stripped) so calls in one repository
+ *  can be matched to route handlers in another. */
+export interface HttpCall {
+  method: string;
+  path: string;
+  line: number;
+}
+
+/** One HTTP route served by a file. Path is stored normalized (see HttpCall). */
+export interface RouteDef {
+  method: string;
+  path: string;
+  line: number;
+  /** Handler name when the route syntax names one. */
+  handler?: string;
+}
+
+/** One queue/topic produce or consume detected in a file, by literal name. */
+export interface QueueUse {
+  topic: string;
+  role: "produce" | "consume";
+  line: number;
+}
+
 export interface AnalyzedFile {
   path: string;
   /** Any language in the registry — the analysis is not a TypeScript tool. */
@@ -89,6 +114,12 @@ export interface AnalyzedFile {
   services: string[];
   resources: ResourceUse[];
   symbols: AnalyzedSymbol[];
+  /** HTTP client calls detected in this file (absent on older snapshots). */
+  httpCalls?: HttpCall[];
+  /** HTTP routes served by this file (absent on older snapshots). */
+  routes?: RouteDef[];
+  /** Queue/topic produces and consumes detected in this file (absent on older snapshots). */
+  queueUses?: QueueUse[];
 }
 
 export interface ServiceEvidence {

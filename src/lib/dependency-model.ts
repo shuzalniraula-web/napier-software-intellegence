@@ -1,5 +1,6 @@
 import type { GraphNode } from "./graph-data";
 import { indexAnalysis, type AnalysisIndex } from "./analysis/impact";
+import { normalizePath } from "./analysis/relationships";
 import type { AnalyzedFile, DataResource, ExternalService, RepoAnalysis } from "./analysis/types";
 
 /**
@@ -76,12 +77,50 @@ function normalizeAnalysis(raw: unknown): RepoAnalysis | null {
   const files = (a["files"] as unknown[])
     .map((item) => {
       const f = record(item);
+      const normCalls = (v: unknown) =>
+        (Array.isArray(v) ? v : [])
+          .map((c) => {
+            const r = record(c);
+            return {
+              method: text(r["method"]).toUpperCase() || "GET",
+              path: text(r["path"]),
+              line: typeof r["line"] === "number" ? r["line"] : 0,
+            };
+          })
+          .filter((c) => c.path);
+      const normRoutes = (v: unknown) =>
+        (Array.isArray(v) ? v : [])
+          .map((c) => {
+            const r = record(c);
+            const handler = text(r["handler"]);
+            return {
+              method: text(r["method"]).toUpperCase() || "GET",
+              path: text(r["path"]),
+              line: typeof r["line"] === "number" ? r["line"] : 0,
+              ...(handler ? { handler } : {}),
+            };
+          })
+          .filter((c) => c.path);
+      const normQueue = (v: unknown) =>
+        (Array.isArray(v) ? v : [])
+          .map((c) => {
+            const r = record(c);
+            return {
+              topic: text(r["topic"]).trim(),
+              role: text(r["role"]) === "consume" ? ("consume" as const) : ("produce" as const),
+              line: typeof r["line"] === "number" ? r["line"] : 0,
+            };
+          })
+          .filter((c) => c.topic);
       return {
         ...f,
         path: text(f["path"]),
         imports: Array.isArray(f["imports"]) ? f["imports"] : [],
         services: Array.isArray(f["services"]) ? f["services"] : [],
         resources: Array.isArray(f["resources"]) ? f["resources"] : [],
+        httpCalls: normCalls(f["httpCalls"]),
+        routes: normRoutes(f["routes"]),
+        queueUses: normQueue(f["queueUses"]),
       } as unknown as AnalyzedFile;
     })
     .filter((f) => f.path);
@@ -168,6 +207,31 @@ export function buildDependencyModel(
     return ix;
   };
 
+  // HTTP route index across every available analysis: client calls in one
+  // repository match route handlers in any (possibly another) repository on
+  // METHOD + normalized path. Paths are already normalized at scan time;
+  // re-normalizing here is idempotent and also covers older snapshots.
+  const routesByKey = new Map<string, Array<{ repo: string; path: string }>>();
+  for (const [repo, analysis] of analyses) {
+    for (const file of analysis.files) {
+      for (const route of file.routes ?? []) {
+        const method = (route.method || "ANY").toUpperCase();
+        const key = `${method}:${normalizePath(route.path)}`;
+        const list = routesByKey.get(key) ?? [];
+        if (!list.some((r) => r.repo === repo && r.path === file.path)) {
+          list.push({ repo, path: file.path });
+        }
+        routesByKey.set(key, list);
+      }
+    }
+  }
+  const matchRoutes = (method: string, path: string): Array<{ repo: string; path: string }> => {
+    const normalized = normalizePath(path);
+    const exact = routesByKey.get(`${method.toUpperCase()}:${normalized}`) ?? [];
+    const any = routesByKey.get(`ANY:${normalized}`) ?? [];
+    return [...exact, ...any];
+  };
+
   const allRepoFulls =
     opts.allRepoFulls && opts.allRepoFulls.length ? opts.allRepoFulls : [...analyses.keys()];
 
@@ -175,9 +239,15 @@ export function buildDependencyModel(
   // caller supplies parents (single-repo detail graph), else the real
   // top-level source area from its path (src/<area>/...).
   const detailNodeByPath = new Map<string, GraphNode>();
+  // The graph builder also lists each file under service/data views, so a
+  // path can have several detail nodes — first-wins keeps the directory
+  // domain view (walked first), and the clicked node itself wins for its path.
+  if (node.detail?.path) detailNodeByPath.set(node.detail.path, node);
   if (opts.allNodes) {
     for (const n of opts.allNodes.values()) {
-      if (n.detail?.path) detailNodeByPath.set(n.detail.path, n);
+      if (n.detail?.path && !detailNodeByPath.has(n.detail.path)) {
+        detailNodeByPath.set(n.detail.path, n);
+      }
     }
   }
   const domainOfPath = (path: string): string => {
@@ -392,6 +462,33 @@ export function buildDependencyModel(
       const dependentsAdj = new Map<string, string[]>(
         [...ix.dependents.entries()].map(([k, edges]) => [k, edges.map((e) => e.path)]),
       );
+      // HTTP caller->handler edges and queue producer/consumer hubs (this
+      // repo): a call to another domain's route handler is a real dependency
+      // the import graph cannot see.
+      const addAdj = (m: Map<string, string[]>, a: string, b: string) => {
+        const s = m.get(a) ?? [];
+        if (!s.includes(b)) s.push(b);
+        m.set(a, s);
+      };
+      for (const f of ix.files.values()) {
+        for (const call of f.httpCalls ?? []) {
+          for (const hit of matchRoutes(call.method, call.path)) {
+            if (hit.repo !== repo) continue;
+            addAdj(depsAdj, f.path, hit.path);
+            addAdj(dependentsAdj, hit.path, f.path);
+          }
+        }
+        for (const q of f.queueUses ?? []) {
+          const hub = `topic\0${q.topic}`;
+          if (q.role === "produce") {
+            addAdj(dependentsAdj, f.path, hub);
+            addAdj(depsAdj, hub, f.path);
+          } else {
+            addAdj(depsAdj, f.path, hub);
+            addAdj(dependentsAdj, hub, f.path);
+          }
+        }
+      }
       const depDist = bfs(targets, depsAdj);
       const usedDist = bfs(targets, dependentsAdj);
 
@@ -404,6 +501,7 @@ export function buildDependencyModel(
       if (analyses.size > 1) {
         const fkey = (r: string, p: string) => `${r}\0${p}`;
         const hubName = new Map<string, string>();
+        const httpViaU = new Map<string, string>();
         const depsAdjU = new Map<string, Set<string>>();
         const impAdjU = new Map<string, Set<string>>();
         const addEdge = (m: Map<string, Set<string>>, a: string, b: string) => {
@@ -430,6 +528,32 @@ export function buildDependencyModel(
               addEdge(impAdjU, fk, hk);
               addEdge(impAdjU, hk, fk);
             }
+            // HTTP caller->handler edges, cross-repository included: the
+            // match is on normalized METHOD+path across all analyses.
+            for (const call of f.httpCalls ?? []) {
+              for (const hit of matchRoutes(call.method, call.path)) {
+                const tk = fkey(hit.repo, hit.path);
+                addEdge(depsAdjU, fk, tk);
+                addEdge(impAdjU, tk, fk);
+                httpViaU.set(
+                  `${fk}->${tk}`,
+                  `${call.method.toUpperCase()} ${normalizePath(call.path)}`,
+                );
+              }
+            }
+            // Queue/topic hubs, directed: producers feed the hub on the
+            // impact side, consumers depend through it on the deps side.
+            for (const q of f.queueUses ?? []) {
+              const hk = `topic\0${q.topic}`;
+              hubName.set(hk, q.topic);
+              if (q.role === "produce") {
+                addEdge(impAdjU, fk, hk);
+                addEdge(depsAdjU, hk, fk);
+              } else {
+                addEdge(depsAdjU, fk, hk);
+                addEdge(impAdjU, hk, fk);
+              }
+            }
           }
         }
         const bfsParent = (starts: string[], adj: Map<string, Set<string>>) => {
@@ -446,10 +570,11 @@ export function buildDependencyModel(
             for (const nxt of adj.get(cur) ?? []) {
               if (dist.has(nxt)) continue;
               dist.set(nxt, d + 1);
-              if (cur.startsWith("res\0")) {
-                const nm = hubName.get(cur);
-                if (nm) via.set(nxt, nm);
-              }
+              const lbl =
+                hubName.get(cur) ??
+                httpViaU.get(`${cur}->${nxt}`) ??
+                httpViaU.get(`${nxt}->${cur}`);
+              if (lbl) via.set(nxt, lbl);
               q.push(nxt);
             }
           }
@@ -464,7 +589,7 @@ export function buildDependencyModel(
         const depU = bfsParent(startKeys, depsAdjU);
         const impU = bfsParent(startKeys, impAdjU);
         uniOtherRepos = [...depU.dist.entries()]
-          .filter(([k]) => !k.startsWith("res\0") && parseKey(k).repo !== repo)
+          .filter(([k]) => !hubName.has(k) && parseKey(k).repo !== repo)
           .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))
           .map(([k, hops]) => {
             const { repo: r2, path: p2 } = parseKey(k);
@@ -477,7 +602,7 @@ export function buildDependencyModel(
             };
           });
         uniUsedBy = [...impU.dist.entries()]
-          .filter(([k]) => !k.startsWith("res\0"))
+          .filter(([k]) => !hubName.has(k))
           .map(([k, hops]) => {
             const { repo: r2, path: p2 } = parseKey(k);
             const v = impU.via.get(k);
@@ -501,7 +626,9 @@ export function buildDependencyModel(
       }
 
       // Used by: every transitive importer, other-domain impact first.
-      const usedItems = [...usedDist.entries()].map(([p, hops]) => ({
+      const usedItems = [...usedDist.entries()]
+        .filter(([p]) => !p.startsWith("topic\0"))
+        .map(([p, hops]) => ({
         id: p,
         label: p,
         sub: `${domainOfPath(p)} · ${hopLabel(hops)}${targetDomains.has(domainOfPath(p)) ? "" : " · other domain"}`,
@@ -521,7 +648,7 @@ export function buildDependencyModel(
 
       // Depends on: hidden chains only (direct same-domain imports excluded).
       const otherDomain = [...depDist.entries()]
-        .filter(([p]) => !targetDomains.has(domainOfPath(p)))
+        .filter(([p]) => !p.startsWith("topic\0") && !targetDomains.has(domainOfPath(p)))
         .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));
       if (otherDomain.length) {
         groups.push({
@@ -536,7 +663,10 @@ export function buildDependencyModel(
         });
       }
       const deepHere = [...depDist.entries()]
-        .filter(([p, hops]) => hops >= 2 && targetDomains.has(domainOfPath(p)))
+        .filter(
+          ([p, hops]) =>
+            !p.startsWith("topic\0") && hops >= 2 && targetDomains.has(domainOfPath(p)),
+        )
         .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));
       if (deepHere.length) {
         groups.push({
