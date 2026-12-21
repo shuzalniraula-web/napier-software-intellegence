@@ -1,17 +1,19 @@
 import type { GraphNode } from "./graph-data";
 import { indexAnalysis, type AnalysisIndex } from "./analysis/impact";
-import type { AnalyzedFile, ExternalService, RepoAnalysis } from "./analysis/types";
+import type { AnalyzedFile, DataResource, ExternalService, RepoAnalysis } from "./analysis/types";
 
 /**
- * Dependency model for the (^) ribbon view.
+ * Dependency model for the (^) ribbon view — hidden chains only.
  *
- * Everything here is derived from stored analysis data only:
- * - direct file imports (internal edges of the TS analysis index),
- * - external services each analyzed file is detected using,
- * - data resources each analyzed file is detected using,
- * - repositories that share those services/resources (cross-repo links).
- * Nothing is invented: where the data has no directional edge (repo to
- * repo), the UI labels it "Connected repositories", never "Used by".
+ * A small error deep in one domain can surface in a distant domain through
+ * transitive imports or a shared data table; that propagation is a nightmare
+ * to track by hand, and it is exactly what this model surfaces. Obvious
+ * things engineers already know (the infra/services they picked, direct
+ * imports) are deliberately NOT listed here — they live in the i dossier
+ * (Impact tab). Everything shown is derived from stored analysis data:
+ * internal import edges, data-resource uses, and shared surfaces across
+ * repositories. Where the data has no directional cross-repo edge, the UI
+ * says "Connected repositories", never a fake "Used by".
  */
 
 export type DepItemKind = "service" | "resource" | "repo" | "file" | "node";
@@ -38,6 +40,7 @@ export interface DependencyModel {
   groups: DepGroup[];
   total: number;
   hasAnalysis: boolean;
+  scopeNote: string;
 }
 
 export interface DependencyContextRow {
@@ -50,34 +53,9 @@ function record(value: unknown): Record<string, unknown> {
     ? (value as Record<string, unknown>)
     : {};
 }
-function list(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
 function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
-
-const SERVICE_GROUP_LABELS: Record<string, string> = {
-  ai: "AI providers",
-  database: "Databases",
-  infra: "Infrastructure",
-  hosting: "Infrastructure",
-  queue: "Messaging",
-  email: "Messaging",
-  payments: "Payments",
-  auth: "Auth",
-  storage: "Storage",
-  observability: "Observability",
-  analytics: "Analytics",
-  api: "APIs",
-};
-
-const RESOURCE_GROUP_LABELS: Record<string, string> = {
-  table: "Data tables",
-  rpc: "RPC calls",
-  bucket: "Storage buckets",
-  model: "Data models",
-};
 
 /** Short repo label, flagging stale nykest-* duplicates of napier-* repos. */
 function shortRepoLabel(full: string, allFulls: string[]): string {
@@ -107,12 +85,54 @@ function normalizeAnalysis(raw: unknown): RepoAnalysis | null {
       } as unknown as AnalyzedFile;
     })
     .filter((f) => f.path);
-  return {
-    ...a,
-    files,
-    services: Array.isArray(a["services"]) ? a["services"] : [],
-    resources: Array.isArray(a["resources"]) ? a["resources"] : [],
-  } as unknown as RepoAnalysis;
+  const services = (Array.isArray(a["services"]) ? a["services"] : []).map((item) => {
+    const s = record(item);
+    return {
+      ...s,
+      files: Array.isArray(s["files"]) ? s["files"] : [],
+    } as unknown as ExternalService;
+  });
+  const resources = (Array.isArray(a["resources"]) ? a["resources"] : []).map((item) => {
+    const r = record(item);
+    return {
+      ...r,
+      uses: Array.isArray(r["uses"]) ? r["uses"] : [],
+    } as unknown as DataResource;
+  });
+  return { ...a, files, services, resources } as unknown as RepoAnalysis;
+}
+
+/** Surfaces actually used by a repo's analyzed files (not just declared). */
+function usedSurfaceIds(ix: AnalysisIndex): { services: Set<string>; resources: Set<string> } {
+  const services = new Set<string>();
+  const resources = new Set<string>();
+  for (const file of ix.files.values()) {
+    for (const id of file.services) services.add(id);
+    for (const use of file.resources) resources.add(use.id);
+  }
+  return { services, resources };
+}
+
+const hopLabel = (hops: number) => `${hops} hop${hops === 1 ? "" : "s"}`;
+
+function bfs(starts: string[], adjacency: Map<string, string[]>): Map<string, number> {
+  const dist = new Map<string, number>();
+  const queue: Array<[string, number]> = [];
+  for (const s of starts) {
+    dist.set(s, 0);
+    queue.push([s, 0]);
+  }
+  while (queue.length) {
+    const [cur, d] = queue.shift()!;
+    for (const next of adjacency.get(cur) ?? []) {
+      if (!dist.has(next)) {
+        dist.set(next, d + 1);
+        queue.push([next, d + 1]);
+      }
+    }
+  }
+  for (const s of starts) dist.delete(s);
+  return dist;
 }
 
 export function buildDependencyModel(
@@ -122,6 +142,7 @@ export function buildDependencyModel(
     snapshotAnalysis?: unknown;
     snapshotRepo?: string | null;
     allNodes?: Map<string, GraphNode>;
+    parentOf?: Map<string, string>;
     allRepoFulls?: string[];
   } = {},
 ): DependencyModel {
@@ -149,6 +170,36 @@ export function buildDependencyModel(
 
   const allRepoFulls =
     opts.allRepoFulls && opts.allRepoFulls.length ? opts.allRepoFulls : [...analyses.keys()];
+
+  // Domain of a file: its top-level ancestor in the graph tree when the
+  // caller supplies parents (single-repo detail graph), else the real
+  // top-level source area from its path (src/<area>/...).
+  const detailNodeByPath = new Map<string, GraphNode>();
+  if (opts.allNodes) {
+    for (const n of opts.allNodes.values()) {
+      if (n.detail?.path) detailNodeByPath.set(n.detail.path, n);
+    }
+  }
+  const domainOfPath = (path: string): string => {
+    const found = detailNodeByPath.get(path);
+    if (found && opts.parentOf && opts.allNodes) {
+      // Walk up to (but not past) the domain level: the ancestor whose own
+      // parent is the root (org/repo root), e.g. API under billing-root.
+      let cur: GraphNode = found;
+      const seen = new Set<string>();
+      while (!seen.has(cur.id)) {
+        seen.add(cur.id);
+        const parent = opts.parentOf.get(cur.id)
+          ? opts.allNodes.get(opts.parentOf.get(cur.id)!)
+          : undefined;
+        if (!parent || !opts.parentOf.get(parent.id)) break;
+        cur = parent;
+      }
+      if (cur.id !== found.id) return cur.label;
+    }
+    const parts = path.split("/").filter(Boolean);
+    return parts[0] === "src" ? (parts[1] ?? "src") : (parts[0] ?? path);
+  };
 
   const nodeRepo =
     node.repo ??
@@ -194,118 +245,56 @@ export function buildDependencyModel(
     addTarget(wholeRepo, [...(indexOf(wholeRepo)?.files.keys() ?? [])]);
   }
 
-  // ---- depends-on: services, resources, internal files ----
-  const serviceById = new Map<string, ExternalService>();
-  const resourceById = new Map<string, { id: string; name: string; kind: string }>();
-  const internalFiles = new Set<string>();
-
-  for (const [repo, paths] of targetByRepo) {
-    const ix = indexOf(repo);
-    if (!ix) continue;
-    for (const p of paths) {
-      const file = ix.files.get(p);
-      if (!file) continue;
-      for (const sid of file.services) {
-        const svc = ix.services.get(sid);
-        if (svc && !serviceById.has(svc.id)) serviceById.set(svc.id, svc);
-      }
-      for (const use of file.resources) {
-        const res = ix.resources.get(use.id);
-        if (res && !resourceById.has(res.id)) {
-          resourceById.set(res.id, { id: res.id, name: res.name, kind: res.kind });
-        }
-      }
-      if (!wholeRepo && targetByRepo.size === 1) {
-        for (const edge of ix.dependencies.get(p) ?? []) internalFiles.add(edge.path);
-      }
-    }
-  }
-
   const groups: DepGroup[] = [];
-  const byLabel = (label: string, kind: DepItemKind) => {
-    let g = groups.find((x) => x.label === label);
-    if (!g) {
-      g = { id: `${kind}:${label}`, label, items: [] };
-      groups.push(g);
-    }
-    return g;
-  };
-  for (const res of resourceById.values()) {
-    const label = RESOURCE_GROUP_LABELS[res.kind] ?? "Data resources";
-    byLabel(label, "resource").items.push({ id: res.id, label: res.name, kind: "resource" });
-  }
-  for (const svc of serviceById.values()) {
-    const label = SERVICE_GROUP_LABELS[svc.category] ?? "Services";
-    byLabel(label, "service").items.push({ id: svc.id, label: svc.name, kind: "service" });
-  }
-  // Deterministic order: resources first (as in the reference), then the
-  // largest service groups, internal files last.
-  const resourceGroups = groups.filter((g) => g.id.startsWith("resource:"));
-  const serviceGroups = groups
-    .filter((g) => g.id.startsWith("service:"))
-    .sort((a, b) => b.items.length - a.items.length);
-  const ordered: DepGroup[] = [...resourceGroups, ...serviceGroups];
-  for (const g of ordered) {
-    g.items.sort((a, b) => a.label.localeCompare(b.label));
-  }
-  if (internalFiles.size) {
-    ordered.push({
-      id: "file:internal",
-      label: "Internal files",
-      items: [...internalFiles]
-        .sort()
-        .map((p) => ({ id: p, label: p, kind: "file" as const })),
-    });
-  }
-
-  // Cap the number of groups (smallest merge into "Other dependencies";
-  // their items are still listed when the group is opened).
-  let finalGroups = ordered;
-  if (ordered.length > 8) {
-    const sorted = [...ordered].sort((a, b) => b.items.length - a.items.length);
-    const keep = sorted.slice(0, 7);
-    const rest = sorted.slice(7);
-    finalGroups = [
-      ...ordered.filter((g) => keep.includes(g)),
-      {
-        id: "other",
-        label: "Other dependencies",
-        items: rest.flatMap((g) => g.items),
-      },
-    ];
-  }
-
-  // ---- used-by (left side) ----
   let usedByTitle = "Used by";
   const usedBy: DepItem[] = [];
 
-  if (isExternalServiceNode && targetByRepo.size) {
-    for (const repo of [...targetByRepo.keys()].sort()) {
-      usedBy.push({
-        id: repo,
-        label: shortRepoLabel(repo, allRepoFulls),
-        sub: `uses ${node.label}`,
-        kind: "repo",
-        repoFull: repo,
-      });
+  // Repo adjacency through shared surfaces (services + resources), used for
+  // connected repos and for indirectly-coupled (hidden chain) detection.
+  const repoAdjacency = (): Map<string, Set<string>> => {
+    const surfaceToRepos = new Map<string, Set<string>>();
+    for (const repo of analyses.keys()) {
+      const ix = indexOf(repo);
+      if (!ix) continue;
+      const used = usedSurfaceIds(ix);
+      for (const id of used.services) {
+        const set = surfaceToRepos.get(`svc:${id}`) ?? new Set<string>();
+        set.add(repo);
+        surfaceToRepos.set(`svc:${id}`, set);
+      }
+      for (const id of used.resources) {
+        const set = surfaceToRepos.get(`res:${id}`) ?? new Set<string>();
+        set.add(repo);
+        surfaceToRepos.set(`res:${id}`, set);
+      }
     }
-  } else if (wholeRepo) {
-    // No directional repo->repo data exists, so this side is honestly
-    // "shares surfaces with", proven by the shared names in each subline.
+    const adj = new Map<string, Set<string>>();
+    for (const repos of surfaceToRepos.values()) {
+      for (const a of repos) {
+        const set = adj.get(a) ?? new Set<string>();
+        for (const b of repos) if (b !== a) set.add(b);
+        adj.set(a, set);
+      }
+    }
+    return adj;
+  };
+
+  if (wholeRepo) {
+    // ---- whole repository: cross-repo propagation is the hidden chain ----
     usedByTitle = "Connected repositories";
     const mine = indexOf(wholeRepo);
-    const myServices = new Set(mine?.services.keys() ?? []);
-    const myResources = new Set(mine?.resources.keys() ?? []);
+    const myUsed = mine ? usedSurfaceIds(mine) : { services: new Set<string>(), resources: new Set<string>() };
     for (const repo of [...analyses.keys()].sort()) {
       if (repo === wholeRepo) continue;
       const ix = indexOf(repo);
       if (!ix) continue;
+      const theirUsed = usedSurfaceIds(ix);
       const shared = [
-        ...[...ix.services.keys()]
-          .filter((id) => myServices.has(id))
+        ...[...theirUsed.services]
+          .filter((id) => myUsed.services.has(id))
           .map((id) => ix.services.get(id)?.name ?? id),
-        ...[...ix.resources.keys()]
-          .filter((id) => myResources.has(id))
+        ...[...theirUsed.resources]
+          .filter((id) => myUsed.resources.has(id))
           .map((id) => ix.resources.get(id)?.name ?? id),
       ];
       if (shared.length) {
@@ -318,37 +307,213 @@ export function buildDependencyModel(
         });
       }
     }
+
+    // Indirectly coupled: 2+ hops away in the shared-surface repo graph —
+    // a change there reaches this repo through an intermediary. Hidden.
+    const adjacency = new Map<string, string[]>(
+      [...repoAdjacency().entries()].map(([k, v]) => [k, [...v]]),
+    );
+    const dist = bfs([wholeRepo], adjacency);
+    const indirect = [...dist.entries()]
+      .filter(([, hops]) => hops >= 2)
+      .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));
+    if (indirect.length) {
+      groups.push({
+        id: "indirect",
+        label: "Indirectly coupled",
+        items: indirect.map(([repo, hops]) => ({
+          id: repo,
+          label: shortRepoLabel(repo, allRepoFulls),
+          sub: `${hopLabel(hops)} away`,
+          kind: "repo" as const,
+          repoFull: repo,
+        })),
+      });
+    }
+
+    // Shared data coupling: tables this repo uses that other repos also use.
+    const myResourceNames = new Map<string, string>();
+    if (mine) {
+      for (const p of targetByRepo.get(wholeRepo) ?? []) {
+        const file = mine.files.get(p);
+        for (const use of file?.resources ?? []) {
+          const res = mine.resources.get(use.id);
+          if (res) myResourceNames.set(res.id, res.name);
+        }
+      }
+    }
+    const coupling: DepItem[] = [];
+    for (const [resId, name] of myResourceNames) {
+      const others: string[] = [];
+      for (const repo of analyses.keys()) {
+        if (repo === wholeRepo) continue;
+        const ix = indexOf(repo);
+        if (!ix) continue;
+        const used = [...ix.files.values()].some((f) =>
+          f.resources.some((r) => r.id === resId),
+        );
+        if (used) others.push(shortRepoLabel(repo, allRepoFulls));
+      }
+      if (others.length) {
+        coupling.push({
+          id: resId,
+          label: name,
+          sub: `also in ${others.slice(0, 3).join(", ")}${others.length > 3 ? ` +${others.length - 3} more` : ""}`,
+          kind: "resource",
+        });
+      }
+    }
+    coupling.sort((a, b) => a.label.localeCompare(b.label));
+    if (coupling.length) {
+      groups.push({ id: "data-coupling", label: "Shared data coupling", items: coupling });
+    }
+  } else if (targetByRepo.size === 1) {
+    // ---- subset of one repository: import-chain propagation ----
+    const [repo, pathSet] = [...targetByRepo.entries()][0]!;
+    const ix = indexOf(repo);
+    if (ix) {
+      const targets = [...pathSet];
+      const targetDomains = new Set(targets.map((p) => domainOfPath(p)));
+      const depsAdj = new Map<string, string[]>(
+        [...ix.dependencies.entries()].map(([k, edges]) => [k, edges.map((e) => e.path)]),
+      );
+      const dependentsAdj = new Map<string, string[]>(
+        [...ix.dependents.entries()].map(([k, edges]) => [k, edges.map((e) => e.path)]),
+      );
+      const depDist = bfs(targets, depsAdj);
+      const usedDist = bfs(targets, dependentsAdj);
+
+      // Used by: every transitive importer, other-domain impact first.
+      const usedItems = [...usedDist.entries()].map(([p, hops]) => ({
+        id: p,
+        label: p,
+        sub: `${domainOfPath(p)} · ${hopLabel(hops)}${targetDomains.has(domainOfPath(p)) ? "" : " · other domain"}`,
+        kind: "file" as const,
+        hops,
+        other: !targetDomains.has(domainOfPath(p)),
+      }));
+      usedItems.sort(
+        (a, b) =>
+          Number(b.other) - Number(a.other) || a.hops - b.hops || a.label.localeCompare(b.label),
+      );
+      for (const { id, label, sub, kind } of usedItems) usedBy.push({ id, label, sub, kind });
+
+      // Depends on: hidden chains only (direct same-domain imports excluded).
+      const otherDomain = [...depDist.entries()]
+        .filter(([p]) => !targetDomains.has(domainOfPath(p)))
+        .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));
+      if (otherDomain.length) {
+        groups.push({
+          id: "cross-domain",
+          label: "Other domains",
+          items: otherDomain.map(([p, hops]) => ({
+            id: p,
+            label: p,
+            sub: `${domainOfPath(p)} · ${hopLabel(hops)}`,
+            kind: "file" as const,
+          })),
+        });
+      }
+      const deepHere = [...depDist.entries()]
+        .filter(([p, hops]) => hops >= 2 && targetDomains.has(domainOfPath(p)))
+        .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));
+      if (deepHere.length) {
+        groups.push({
+          id: "deep-chain",
+          label: "Deep chain here",
+          items: deepHere.map(([p, hops]) => ({
+            id: p,
+            label: p,
+            sub: hopLabel(hops),
+            kind: "file" as const,
+          })),
+        });
+      }
+
+      // Shared data coupling: tables these files use in other domains.
+      const couplingByResource = new Map<string, { name: string; domains: Set<string> }>();
+      for (const p of targets) {
+        const file = ix.files.get(p);
+        for (const use of file?.resources ?? []) {
+          const res = ix.resources.get(use.id);
+          if (!res) continue;
+          const outside = new Set(
+            res.uses
+              .map((u) => u.path)
+              .filter((up) => !targetDomains.has(domainOfPath(up)))
+              .map((up) => domainOfPath(up)),
+          );
+          if (outside.size) {
+            const entry = couplingByResource.get(res.id) ?? { name: res.name, domains: new Set<string>() };
+            for (const d of outside) entry.domains.add(d);
+            couplingByResource.set(res.id, entry);
+          }
+        }
+      }
+      if (couplingByResource.size) {
+        groups.push({
+          id: "data-coupling",
+          label: "Shared data coupling",
+          items: [...couplingByResource.entries()]
+            .sort((a, b) => a[1].name.localeCompare(b[1].name))
+            .map(([id, { name, domains }]) => ({
+              id,
+              label: name,
+              sub: `also in ${[...domains].sort().slice(0, 3).join(", ")}`,
+              kind: "resource" as const,
+            })),
+        });
+      }
+    }
   } else if (targetByRepo.size > 1) {
-    usedByTitle = "Repositories";
+    // ---- multi-repository subset (company-graph areas, service nodes) ----
+    usedByTitle = isExternalServiceNode ? "Used by" : "Repositories";
     for (const [repo, paths] of [...targetByRepo.entries()].sort(([a], [b]) =>
       a.localeCompare(b),
     )) {
       usedBy.push({
         id: repo,
         label: shortRepoLabel(repo, allRepoFulls),
-        sub: `${paths.size} file${paths.size === 1 ? "" : "s"} here`,
+        sub: isExternalServiceNode ? `uses ${node.label}` : `${paths.size} file${paths.size === 1 ? "" : "s"} here`,
         kind: "repo",
         repoFull: repo,
       });
     }
-  } else if (targetByRepo.size === 1) {
-    const [repo, paths] = [...targetByRepo.entries()][0]!;
-    const ix = indexOf(repo);
-    if (ix) {
-      const counts = new Map<string, number>();
+    // Shared data coupling beyond this subset.
+    const targetResourceIds = new Map<string, string>();
+    for (const [repo, paths] of targetByRepo) {
+      const ix = indexOf(repo);
+      if (!ix) continue;
       for (const p of paths) {
-        for (const edge of ix.dependents.get(p) ?? []) {
-          counts.set(edge.path, (counts.get(edge.path) ?? 0) + 1);
+        const file = ix.files.get(p);
+        for (const use of file?.resources ?? []) {
+          const res = ix.resources.get(use.id);
+          if (res) targetResourceIds.set(res.id, res.name);
         }
       }
-      for (const [path, n] of [...counts.entries()].sort((a, b) => b[1] - a[1])) {
-        usedBy.push({
-          id: path,
-          label: path,
-          sub: `${n} import${n === 1 ? "" : "s"}`,
-          kind: "file",
+    }
+    const coupling: DepItem[] = [];
+    for (const [resId, name] of targetResourceIds) {
+      const others: string[] = [];
+      for (const repo of analyses.keys()) {
+        if (targetByRepo.has(repo)) continue;
+        const ix = indexOf(repo);
+        if (ix && [...ix.files.values()].some((f) => f.resources.some((r) => r.id === resId))) {
+          others.push(shortRepoLabel(repo, allRepoFulls));
+        }
+      }
+      if (others.length) {
+        coupling.push({
+          id: resId,
+          label: name,
+          sub: `also in ${others.slice(0, 3).join(", ")}${others.length > 3 ? ` +${others.length - 3} more` : ""}`,
+          kind: "resource",
         });
       }
+    }
+    coupling.sort((a, b) => a.label.localeCompare(b.label));
+    if (coupling.length) {
+      groups.push({ id: "data-coupling", label: "Shared data coupling", items: coupling });
     }
   }
 
@@ -374,7 +539,7 @@ export function buildDependencyModel(
       }
     }
   }
-  if (!finalGroups.length && node.dependencies?.length) {
+  if (!groups.length && node.dependencies?.length) {
     const seen = new Set<string>();
     const items: DepItem[] = [];
     for (const id of node.dependencies) {
@@ -383,7 +548,7 @@ export function buildDependencyModel(
         items.push(resolve(id));
       }
     }
-    if (items.length) finalGroups = [{ id: "deps", label: "Dependencies", items }];
+    if (items.length) groups.push({ id: "deps", label: "Dependencies", items });
   }
 
   return {
@@ -391,8 +556,10 @@ export function buildDependencyModel(
     centerSub: node.detail?.path ?? nodeRepo ?? node.kind,
     usedByTitle,
     usedBy,
-    groups: finalGroups,
-    total: finalGroups.reduce((sum, g) => sum + g.items.length, 0),
+    groups,
+    total: groups.reduce((sum, g) => sum + g.items.length, 0),
     hasAnalysis: analyses.size > 0,
+    scopeNote:
+      "Hidden chains only — cross-domain and transitive dependencies, plus shared-data coupling. Direct dependencies and infrastructure inventories are in the i dossier (Impact).",
   };
 }

@@ -535,14 +535,16 @@ export function TeamWorkspaceGraph({
   const center = path.at(-1) ?? graphRoot;
   const nodes = childrenOf(center);
 
-  const allNodes = useMemo(() => {
-    const map = new Map<string, GraphNode>();
-    const walk = (n: GraphNode) => {
-      map.set(n.id, n);
-      for (const child of childrenOf(n)) walk(child);
+  const { allNodes, parentOf } = useMemo(() => {
+    const allNodes = new Map<string, GraphNode>();
+    const parentOf = new Map<string, string>();
+    const walk = (n: GraphNode, parentId?: string) => {
+      allNodes.set(n.id, n);
+      if (parentId) parentOf.set(n.id, parentId);
+      for (const child of childrenOf(n)) walk(child, n.id);
     };
     walk(graphRoot);
-    return map;
+    return { allNodes, parentOf };
   }, [graphRoot]);
 
   const depModel = useMemo(
@@ -553,10 +555,11 @@ export function TeamWorkspaceGraph({
             snapshotAnalysis: focusedSnapshot?.analysis,
             snapshotRepo: focusedRepo ?? focusedSnapshot?.repository?.full_name ?? null,
             allNodes,
+            parentOf,
             allRepoFulls: repositories.map((r) => r.repository_full_name),
           })
         : null,
-    [depNode, contextRows, focusedSnapshot, focusedRepo, allNodes, repositories],
+    [depNode, contextRows, focusedSnapshot, focusedRepo, allNodes, parentOf, repositories],
   );
 
   const nodeSignals = useMemo(() => {

@@ -319,7 +319,7 @@ export function DependencyRibbon({
               ? `${model.usedByTitle}: ${model.usedBy.length}. `
               : ""}
             {model.hasAnalysis
-              ? "Built from the saved analysis: file imports, detected services and data resources, and shared surfaces across repositories."
+              ? model.scopeNote
               : "No saved analysis for this node — showing graph edges only."}
           </p>
         </div>

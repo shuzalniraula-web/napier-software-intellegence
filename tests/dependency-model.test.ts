@@ -20,46 +20,57 @@ const file = (path: string, extra: Record<string, unknown> = {}) => ({
 });
 
 const internal = (target: string) => ({ kind: "internal", target, line: 1, typeOnly: false });
+const res = (name: string) => ({ id: `supabase:table:${name}`, line: 1 });
+const svc = (id: string, name: string, category: string) => ({
+  id, name, category, packages: [], envVars: [], files: [], evidence: [],
+});
+const table = (name: string) => ({
+  id: `supabase:table:${name}`, kind: "table", name, service: "supabase", definedIn: [], uses: [],
+});
 
+// billing: payments (routes) -> billing (lib) -> ledger/core (lib)
+//          payments (routes) -> invoices (routes) -> refunds (routes) -> payments
+// auth shares Supabase + orders with billing; gateway shares Auth0 + users
+// with auth only, so gateway is indirectly coupled to billing (2 hops).
 const billingAnalysis = {
   files: [
     file("src/routes/api/payments.ts", {
-      imports: [internal("src/lib/billing.ts")],
+      imports: [internal("src/lib/billing.ts"), internal("src/routes/api/invoices.ts")],
       services: ["supabase", "stripe"],
-      resources: [{ id: "supabase:table:orders", line: 3 }],
+      resources: [res("orders")],
     }),
-    file("src/routes/api/refunds.ts", {
-      imports: [internal("src/routes/api/payments.ts")],
-    }),
-    file("src/lib/billing.ts"),
+    file("src/routes/api/invoices.ts", { imports: [internal("src/routes/api/refunds.ts")] }),
+    file("src/routes/api/refunds.ts", { imports: [internal("src/routes/api/payments.ts")] }),
+    file("src/lib/billing.ts", { imports: [internal("src/lib/ledger/core.ts")] }),
+    file("src/lib/ledger/core.ts"),
   ],
-  services: [
-    { id: "supabase", name: "Supabase", category: "database", packages: [], envVars: [], files: [], evidence: [] },
-    { id: "stripe", name: "Stripe", category: "payments", packages: [], envVars: [], files: [], evidence: [] },
-  ],
-  resources: [
-    { id: "supabase:table:orders", kind: "table", name: "orders", service: "supabase", definedIn: [], uses: [] },
-  ],
+  services: [svc("supabase", "Supabase", "database"), svc("stripe", "Stripe", "payments")],
+  resources: [table("orders")],
 };
 
 const authAnalysis = {
   files: [
     file("src/lib/session.ts", {
-      services: ["supabase"],
-      resources: [{ id: "supabase:table:users", line: 2 }],
+      services: ["supabase", "auth0"],
+      resources: [res("orders"), res("users")],
     }),
   ],
-  services: [
-    { id: "supabase", name: "Supabase", category: "database", packages: [], envVars: [], files: [], evidence: [] },
+  services: [svc("supabase", "Supabase", "database"), svc("auth0", "Auth0", "auth")],
+  resources: [table("orders"), table("users")],
+};
+
+const gatewayAnalysis = {
+  files: [
+    file("src/lib/router.ts", { services: ["auth0"], resources: [res("users")] }),
   ],
-  resources: [
-    { id: "supabase:table:users", kind: "table", name: "users", service: "supabase", definedIn: [], uses: [] },
-  ],
+  services: [svc("auth0", "Auth0", "auth")],
+  resources: [table("users")],
 };
 
 const rows = [
   { repository_full_name: "acme/billing", context: { analysis: billingAnalysis } },
   { repository_full_name: "acme/auth-service", context: { analysis: authAnalysis } },
+  { repository_full_name: "acme/gateway", context: { analysis: gatewayAnalysis } },
 ];
 
 const node = (extra: Record<string, unknown>) =>
@@ -76,21 +87,31 @@ const node = (extra: Record<string, unknown>) =>
     ...extra,
   }) as unknown as GraphNode;
 
-describe("dependency model (real edges only)", () => {
-  it("repo node: services/resources grouped, cross-repo shown as connected with shared surfaces", () => {
+describe("dependency model (hidden chains only)", () => {
+  it("repo node: indirectly-coupled repos + shared-data coupling, no infra inventory", () => {
     const model = buildDependencyModel(node({ repo: "acme/billing" }), { contextRows: rows });
     expect(model.hasAnalysis).toBe(true);
-    expect(model.groups.map((g) => g.label)).toEqual(["Data tables", "Databases", "Payments"]);
-    expect(model.groups[0]!.items.map((i) => i.label)).toEqual(["orders"]);
-    expect(model.total).toBe(3);
+    expect(model.groups.map((g) => g.label)).toEqual([
+      "Indirectly coupled",
+      "Shared data coupling",
+    ]);
+    const indirect = model.groups[0]!;
+    expect(indirect.items.map((i) => i.label)).toEqual(["gateway"]);
+    expect(indirect.items[0]!.sub).toContain("2 hops");
+    const coupling = model.groups[1]!;
+    expect(coupling.items.map((i) => i.label)).toEqual(["orders"]);
+    expect(coupling.items[0]!.sub).toContain("auth-service");
+    expect(model.total).toBe(2);
+    // obvious infra/service inventory is deliberately not shown here
+    expect(model.groups.map((g) => g.label)).not.toContain("Databases");
+    expect(model.groups.map((g) => g.label)).not.toContain("Payments");
+    // direct cross-repo links stay on the left, honestly labeled
     expect(model.usedByTitle).toBe("Connected repositories");
-    expect(model.usedBy).toHaveLength(1);
-    expect(model.usedBy[0]!.label).toBe("auth-service");
+    expect(model.usedBy.map((i) => i.label)).toEqual(["auth-service"]);
     expect(model.usedBy[0]!.sub).toContain("Supabase");
-    expect(model.usedBy[0]!.repoFull).toBe("acme/auth-service");
   });
 
-  it("file node: internal imports and real importers, no invented edges", () => {
+  it("file node: other-domain transitive deps, deep same-domain chain, real importers", () => {
     const model = buildDependencyModel(
       node({
         id: "f1",
@@ -101,13 +122,28 @@ describe("dependency model (real edges only)", () => {
       }),
       { contextRows: rows },
     );
-    const internalGroup = model.groups.find((g) => g.label === "Internal files");
-    expect(internalGroup?.items.map((i) => i.label)).toEqual(["src/lib/billing.ts"]);
+    expect(model.groups.map((g) => g.label)).toEqual(["Other domains", "Deep chain here"]);
+    const other = model.groups[0]!;
+    expect(other.items.map((i) => i.label)).toEqual([
+      "src/lib/billing.ts",
+      "src/lib/ledger/core.ts",
+    ]);
+    expect(other.items[0]!.sub).toContain("lib");
+    expect(other.items[1]!.sub).toContain("2 hops");
+    const deep = model.groups[1]!;
+    expect(deep.items.map((i) => i.label)).toEqual(["src/routes/api/refunds.ts"]);
+    // direct same-domain import (invoices, 1 hop) is obvious -> not listed
+    expect(model.groups.flatMap((g) => g.items.map((i) => i.label))).not.toContain(
+      "src/routes/api/invoices.ts",
+    );
+    // used-by: real transitive importers with hop/domain proof
     expect(model.usedByTitle).toBe("Used by");
-    expect(model.usedBy.map((i) => i.label)).toEqual(["src/routes/api/refunds.ts"]);
-    // services/resources of that one file are still real detected uses
-    expect(model.groups.map((g) => g.label)).toContain("Data tables");
-    expect(model.groups.map((g) => g.label)).toContain("Databases");
+    expect(model.usedBy.map((i) => i.label)).toEqual([
+      "src/routes/api/refunds.ts",
+      "src/routes/api/invoices.ts",
+    ]);
+    expect(model.usedBy[0]!.sub).toContain("routes");
+    expect(model.usedBy[0]!.sub).toContain("1 hop");
   });
 
   it("no analysis: falls back to stored graph edges only, never invents", () => {

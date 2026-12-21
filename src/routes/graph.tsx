@@ -1,6 +1,8 @@
 import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GraphCanvas, type NodeSignal } from "@/components/graph/GraphCanvas";
+import { DependencyRibbon } from "@/components/graph/DependencyRibbon";
+import { buildDependencyModel } from "@/lib/dependency-model";
 import { BrandMark } from "@/components/BrandMark";
 import { AnimatePresence, motion } from "motion/react";
 import { MentorPanel } from "@/components/graph/MentorPanel";
@@ -103,6 +105,7 @@ function GraphPage() {
   const [systemSelected, setSystemSelected] = useState<GraphNode | null>(null);
   const [systemDossier, setSystemDossier] = useState<GraphNode | null>(null);
   const [snapshot, setSnapshot] = useState<IngestionSnapshot | null>(null);
+  const [depNode, setDepNode] = useState<GraphNode | null>(null);
   const [teams, setTeams] = useState<TeamInfo[]>([]);
   const [phase2, setPhase2] = useState<Phase2Snapshot | null>(null);
   const [demoMode, setDemoMode] = useState(false);
@@ -324,6 +327,30 @@ function GraphPage() {
   );
   const systemAvailable = systemRoot !== null;
   const root = graphView === "system" && systemRoot ? systemRoot : repoRoot;
+  const { allNodes: depAllNodes, parentOf: depParentOf } = useMemo(() => {
+    const allNodes = new Map<string, GraphNode>();
+    const parentOf = new Map<string, string>();
+    const walk = (n: GraphNode, parentId?: string) => {
+      allNodes.set(n.id, n);
+      if (parentId) parentOf.set(n.id, parentId);
+      for (const child of n.children ?? []) walk(child, n.id);
+    };
+    walk(root);
+    return { allNodes, parentOf };
+  }, [root]);
+  const depModel = useMemo(
+    () =>
+      depNode
+        ? buildDependencyModel(depNode, {
+            snapshotAnalysis: snapshot?.payload?.analysis,
+            snapshotRepo: snapshot?.repository_full_name ?? null,
+            allNodes: depAllNodes,
+            parentOf: depParentOf,
+            allRepoFulls: snapshot ? [snapshot.repository_full_name] : [],
+          })
+        : null,
+    [depNode, snapshot, depAllNodes, depParentOf],
+  );
   const problems = useMemo(
     () => (snapshot ? traceRepositoryProblems(snapshot.payload) : []),
     [snapshot],
@@ -908,7 +935,7 @@ function GraphPage() {
                     </div>
                   )}
 
-                  <div className="w-full flex-1">
+                  <div className="relative w-full flex-1">
                     <GraphCanvas
                       key={`${center.id}-${role.id}`}
                       center={center}
@@ -916,10 +943,17 @@ function GraphPage() {
                       childKind={childKind}
                       onSelect={drill}
                       onInspect={setActiveDossier}
+                      onDependencies={(node) => setDepNode(node)}
                       selectedId={activeSelected?.id}
                       technical={true}
                       nodeSignals={nodeSignals}
                     />
+                    {depNode && depModel && (
+                      <DependencyRibbon
+                        model={depModel}
+                        onClose={() => setDepNode(null)}
+                      />
+                    )}
                   </div>
 
                   <div className="mt-2 flex flex-col items-start gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground font-mono sm:flex-row sm:items-center sm:justify-between">
