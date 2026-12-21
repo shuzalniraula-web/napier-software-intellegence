@@ -313,7 +313,19 @@ export function buildDependencyModel(
     const adjacency = new Map<string, string[]>(
       [...repoAdjacency().entries()].map(([k, v]) => [k, [...v]]),
     );
-    const dist = bfs([wholeRepo], adjacency);
+    const dist = new Map<string, number>([[wholeRepo, 0]]);
+    const parent = new Map<string, string>();
+    const queue = [wholeRepo];
+    while (queue.length) {
+      const cur = queue.shift()!;
+      for (const next of adjacency.get(cur) ?? []) {
+        if (!dist.has(next)) {
+          dist.set(next, dist.get(cur)! + 1);
+          parent.set(next, cur);
+          queue.push(next);
+        }
+      }
+    }
     const indirect = [...dist.entries()]
       .filter(([, hops]) => hops >= 2)
       .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));
@@ -324,7 +336,7 @@ export function buildDependencyModel(
         items: indirect.map(([repo, hops]) => ({
           id: repo,
           label: shortRepoLabel(repo, allRepoFulls),
-          sub: `${hopLabel(hops)} away`,
+          sub: `${hopLabel(hops)} via ${shortRepoLabel(parent.get(repo) ?? repo, allRepoFulls)}`,
           kind: "repo" as const,
           repoFull: repo,
         })),
@@ -383,6 +395,111 @@ export function buildDependencyModel(
       const depDist = bfs(targets, depsAdj);
       const usedDist = bfs(targets, dependentsAdj);
 
+      // Cross-repository propagation (team workspace): when other repos'
+      // analyses are available, trace file-level chains across repos through
+      // imports and shared-data hubs — the Sarojni-to-Tokyo paths. Gated to
+      // multi-repo analyses so single-repo behavior is unchanged.
+      let uniUsedBy: DepItem[] | null = null;
+      let uniOtherRepos: DepItem[] = [];
+      if (analyses.size > 1) {
+        const fkey = (r: string, p: string) => `${r}\0${p}`;
+        const hubName = new Map<string, string>();
+        const depsAdjU = new Map<string, Set<string>>();
+        const impAdjU = new Map<string, Set<string>>();
+        const addEdge = (m: Map<string, Set<string>>, a: string, b: string) => {
+          const s = m.get(a) ?? new Set<string>();
+          s.add(b);
+          m.set(a, s);
+        };
+        for (const r of analyses.keys()) {
+          const rix = indexOf(r);
+          if (!rix) continue;
+          for (const f of rix.files.values()) {
+            const fk = fkey(r, f.path);
+            for (const e of rix.dependencies.get(f.path) ?? []) {
+              addEdge(depsAdjU, fk, fkey(r, e.path));
+              addEdge(impAdjU, fkey(r, e.path), fk);
+            }
+            for (const u of f.resources) {
+              const res = rix.resources.get(u.id);
+              if (!res) continue;
+              const hk = `res\0${res.service}:${res.kind}:${res.name}`;
+              hubName.set(hk, res.name);
+              addEdge(depsAdjU, fk, hk);
+              addEdge(depsAdjU, hk, fk);
+              addEdge(impAdjU, fk, hk);
+              addEdge(impAdjU, hk, fk);
+            }
+          }
+        }
+        const bfsParent = (starts: string[], adj: Map<string, Set<string>>) => {
+          const dist = new Map<string, number>();
+          const via = new Map<string, string>();
+          const q: string[] = [];
+          for (const s of starts) {
+            dist.set(s, 0);
+            q.push(s);
+          }
+          while (q.length) {
+            const cur = q.shift()!;
+            const d = dist.get(cur)!;
+            for (const nxt of adj.get(cur) ?? []) {
+              if (dist.has(nxt)) continue;
+              dist.set(nxt, d + 1);
+              if (cur.startsWith("res\0")) {
+                const nm = hubName.get(cur);
+                if (nm) via.set(nxt, nm);
+              }
+              q.push(nxt);
+            }
+          }
+          for (const s of starts) dist.delete(s);
+          return { dist, via };
+        };
+        const parseKey = (k: string) => {
+          const i = k.indexOf("\0");
+          return { repo: k.slice(0, i), path: k.slice(i + 1) };
+        };
+        const startKeys = targets.map((p) => fkey(repo, p));
+        const depU = bfsParent(startKeys, depsAdjU);
+        const impU = bfsParent(startKeys, impAdjU);
+        uniOtherRepos = [...depU.dist.entries()]
+          .filter(([k]) => !k.startsWith("res\0") && parseKey(k).repo !== repo)
+          .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))
+          .map(([k, hops]) => {
+            const { repo: r2, path: p2 } = parseKey(k);
+            const v = depU.via.get(k);
+            return {
+              id: k,
+              label: p2,
+              sub: `${shortRepoLabel(r2, allRepoFulls)} · ${hopLabel(hops)}${v ? ` · via ${v}` : ""}`,
+              kind: "file" as const,
+            };
+          });
+        uniUsedBy = [...impU.dist.entries()]
+          .filter(([k]) => !k.startsWith("res\0"))
+          .map(([k, hops]) => {
+            const { repo: r2, path: p2 } = parseKey(k);
+            const v = impU.via.get(k);
+            const other = r2 !== repo;
+            return {
+              id: k,
+              label: p2,
+              sub: other
+                ? `${shortRepoLabel(r2, allRepoFulls)} · ${hopLabel(hops)}${v ? ` · via ${v}` : ""}`
+                : `${domainOfPath(p2)} · ${hopLabel(hops)}`,
+              kind: "file" as const,
+              hops,
+              other,
+            };
+          })
+          .sort(
+            (a, b) =>
+              Number(b.other) - Number(a.other) || a.hops - b.hops || a.label.localeCompare(b.label),
+          )
+          .map(({ id, label, sub, kind }) => ({ id, label, sub, kind }));
+      }
+
       // Used by: every transitive importer, other-domain impact first.
       const usedItems = [...usedDist.entries()].map(([p, hops]) => ({
         id: p,
@@ -396,7 +513,11 @@ export function buildDependencyModel(
         (a, b) =>
           Number(b.other) - Number(a.other) || a.hops - b.hops || a.label.localeCompare(b.label),
       );
-      for (const { id, label, sub, kind } of usedItems) usedBy.push({ id, label, sub, kind });
+      if (uniUsedBy?.length) {
+        usedBy.push(...uniUsedBy);
+      } else {
+        for (const { id, label, sub, kind } of usedItems) usedBy.push({ id, label, sub, kind });
+      }
 
       // Depends on: hidden chains only (direct same-domain imports excluded).
       const otherDomain = [...depDist.entries()]
@@ -463,6 +584,9 @@ export function buildDependencyModel(
               kind: "resource" as const,
             })),
         });
+      }
+      if (uniOtherRepos.length) {
+        groups.unshift({ id: "other-repos", label: "Other repositories", items: uniOtherRepos });
       }
     }
   } else if (targetByRepo.size > 1) {
@@ -560,6 +684,6 @@ export function buildDependencyModel(
     total: groups.reduce((sum, g) => sum + g.items.length, 0),
     hasAnalysis: analyses.size > 0,
     scopeNote:
-      "Hidden chains only — cross-domain and transitive dependencies, plus shared-data coupling. Direct dependencies and infrastructure inventories are in the i dossier (Impact).",
+      "Hidden chains only — cross-domain and cross-repository propagation through imports and shared data. Direct dependencies and infrastructure inventories are in the i dossier (Impact).",
   };
 }

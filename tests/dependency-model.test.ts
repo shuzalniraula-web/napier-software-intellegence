@@ -98,6 +98,7 @@ describe("dependency model (hidden chains only)", () => {
     const indirect = model.groups[0]!;
     expect(indirect.items.map((i) => i.label)).toEqual(["gateway"]);
     expect(indirect.items[0]!.sub).toContain("2 hops");
+    expect(indirect.items[0]!.sub).toContain("via auth-service");
     const coupling = model.groups[1]!;
     expect(coupling.items.map((i) => i.label)).toEqual(["orders"]);
     expect(coupling.items[0]!.sub).toContain("auth-service");
@@ -122,28 +123,49 @@ describe("dependency model (hidden chains only)", () => {
       }),
       { contextRows: rows },
     );
-    expect(model.groups.map((g) => g.label)).toEqual(["Other domains", "Deep chain here"]);
-    const other = model.groups[0]!;
+    expect(model.groups.map((g) => g.label)).toEqual([
+      "Other repositories",
+      "Other domains",
+      "Deep chain here",
+    ]);
+    // cross-repo chain: payments -> orders table -> session (auth) -> users
+    // table -> router (gateway), proven hop by hop through shared data
+    const otherRepos = model.groups[0]!;
+    expect(otherRepos.items.map((i) => i.label)).toEqual([
+      "src/lib/session.ts",
+      "src/lib/router.ts",
+    ]);
+    expect(otherRepos.items[0]!.sub).toContain("auth-service");
+    expect(otherRepos.items[0]!.sub).toContain("via orders");
+    expect(otherRepos.items[1]!.sub).toContain("gateway");
+    expect(otherRepos.items[1]!.sub).toContain("4 hops");
+    const other = model.groups[1]!;
     expect(other.items.map((i) => i.label)).toEqual([
       "src/lib/billing.ts",
       "src/lib/ledger/core.ts",
     ]);
     expect(other.items[0]!.sub).toContain("lib");
     expect(other.items[1]!.sub).toContain("2 hops");
-    const deep = model.groups[1]!;
+    const deep = model.groups[2]!;
     expect(deep.items.map((i) => i.label)).toEqual(["src/routes/api/refunds.ts"]);
     // direct same-domain import (invoices, 1 hop) is obvious -> not listed
     expect(model.groups.flatMap((g) => g.items.map((i) => i.label))).not.toContain(
       "src/routes/api/invoices.ts",
     );
-    // used-by: real transitive importers with hop/domain proof
+    // used-by: other-repository impact first (the Sarojni->Tokyo direction),
+    // then same-repo transitive importers, all with hop/domain proof
     expect(model.usedByTitle).toBe("Used by");
     expect(model.usedBy.map((i) => i.label)).toEqual([
+      "src/lib/session.ts",
+      "src/lib/router.ts",
       "src/routes/api/refunds.ts",
       "src/routes/api/invoices.ts",
     ]);
-    expect(model.usedBy[0]!.sub).toContain("routes");
-    expect(model.usedBy[0]!.sub).toContain("1 hop");
+    expect(model.usedBy[0]!.sub).toContain("auth-service");
+    expect(model.usedBy[0]!.sub).toContain("via orders");
+    expect(model.usedBy[1]!.sub).toContain("gateway");
+    expect(model.usedBy[2]!.sub).toContain("routes");
+    expect(model.usedBy[2]!.sub).toContain("1 hop");
   });
 
   it("no analysis: falls back to stored graph edges only, never invents", () => {
