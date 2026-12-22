@@ -427,8 +427,16 @@ export function WorkspaceIssues({
         ) => {
           setBoundaryContracts(data?.boundaryContracts ?? []);
           setOrgNotes(data?.notes ?? []);
-          if (data?.radar) setRadar(data.radar);
-          if (data?.handoffs) setHandoffs(data.handoffs);
+          if (data?.radar)
+            setRadar({
+              presence: data.radar.presence ?? [],
+              reviews: data.radar.reviews ?? [],
+            });
+          if (data?.handoffs)
+            setHandoffs({
+              lanes: data.handoffs.lanes ?? [],
+              invariants: data.handoffs.invariants ?? [],
+            });
           setCollisions(data?.collisions ?? []);
           setPreflight(data?.preflight ?? []);
           setRepoToUnitId(data?.repoToUnitId ?? {});
@@ -1639,12 +1647,12 @@ export function WorkspaceIssues({
                           · @{unitNames[pf.pr.unitId] ?? pf.pr.unitId}
                         </span>
                       </p>
-                      {pf.invariants.length > 0 && (
+                      {pf.invariants?.length ? (
                         <p className="mt-0.5 text-[11px] leading-relaxed text-amber-300/90">
                           History: {pf.invariants[0]!.title} — broke{" "}
                           {pf.invariants[0]!.breakRatePercent}% of checked changes.
                         </p>
-                      )}
+                      ) : null}
                     </div>
                   ))}
                 </section>
