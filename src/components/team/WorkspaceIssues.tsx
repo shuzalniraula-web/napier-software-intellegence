@@ -7,6 +7,10 @@ import { clearIssuesCache, fetchIssuesPage0Cached } from "@/lib/issues-cache";
 import { signalContractImpact, type BoundaryContract } from "@/lib/org-boundary";
 import { githubCodeUrl } from "@/lib/consequence-explain";
 import { WorkspaceSignals, type Feed } from "@/components/team/WorkspaceSignals";
+import { createPortal } from "react-dom";
+import { DependencyRibbon } from "@/components/graph/DependencyRibbon";
+import { buildDependencyModel, type DependencyModel } from "@/lib/dependency-model";
+import type { GraphNode } from "@/lib/graph-data";
 
 /**
  * Workspace issues, Company-Lens style: a big title, one plain sentence,
@@ -89,6 +93,17 @@ type IssueDetail = {
   };
   areas: Array<{ area: string; files: string[] }>;
   codeLink: string;
+};
+
+/** Anchor for an issue's dependency ribbon: only exact, real file links. */
+type IssueDepAnchor = {
+  title: string;
+  number: string;
+  state: string;
+  repoFull: string;
+  touched: string[];
+  extra: string[];
+  body: string;
 };
 
 type FixPlan = {
@@ -238,6 +253,10 @@ export function WorkspaceIssues({
   const [detail, setDetail] = useState<IssueDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
+  const [depOpen, setDepOpen] = useState(false);
+  const [depModel, setDepModel] = useState<DependencyModel | null>(null);
+  const [depLoading, setDepLoading] = useState(false);
+  const [depError, setDepError] = useState("");
   const [fixPlans, setFixPlans] = useState<FixPlan[]>([]);
   const [unitNames, setUnitNames] = useState<Record<string, string>>({});
   const [podOptions, setPodOptions] = useState<Array<{ id: string; name: string }>>([]);
@@ -448,6 +467,102 @@ export function WorkspaceIssues({
     }
   }
 
+  async function openDependencies(anchor: IssueDepAnchor) {
+    setDepOpen(true);
+    setDepLoading(true);
+    setDepError("");
+    setDepModel(null);
+    try {
+      const response = await fetch(
+        `/api/team/workspaces/${encodeURIComponent(workspaceId)}/context`,
+        { cache: "no-store" },
+      );
+      const ctx = (await readJsonSafe(response)) as {
+        repositories?: Array<{ repository_full_name: string; context: unknown }>;
+        error?: string;
+      } | null;
+      if (!ctx)
+        throw new Error(
+          "Dependencies failed to load — the server returned an error page instead of data. Please try again.",
+        );
+      if (!response.ok) throw new Error(apiErrorMessage(ctx, response.status));
+      const rows = ctx.repositories ?? [];
+      const rec = (v: unknown): Record<string, unknown> =>
+        typeof v === "object" && v !== null && !Array.isArray(v)
+          ? (v as Record<string, unknown>)
+          : {};
+      const repoRow = rows.find((r) => r.repository_full_name === anchor.repoFull);
+      const analysisFiles = new Set(
+        ((rec(rec(repoRow?.context)["analysis"])["files"] as unknown[]) ?? [])
+          .map((f) => {
+            const p = rec(f)["path"];
+            return typeof p === "string" ? p.replace(/^\.\//, "") : "";
+          })
+          .filter(Boolean),
+      );
+      const exactInAnalysis = (paths: string[]) =>
+        [...new Set(paths.map((p) => p.replace(/^\.\//, "")).filter((p) => analysisFiles.has(p)))];
+      let anchors = exactInAnalysis(anchor.touched);
+      let reason = "files this issue touched";
+      if (!anchors.length) {
+        anchors = exactInAnalysis(anchor.extra);
+        reason = "files changed by linked pull requests and commits";
+      }
+      if (!anchors.length) {
+        const hay = `${anchor.title}\n${anchor.body}`;
+        anchors = [...analysisFiles].filter((p) => hay.includes(p));
+        reason = "files named in the issue text";
+      }
+      const base = {
+        id: `issue:${anchor.repoFull}#${anchor.number}`,
+        summary: "",
+        owners: [] as string[],
+        dependencies: [] as string[],
+        dependents: [] as string[],
+        blast: { services: 0, modules: 0, files: anchors.length, teams: 0, level: "Low" as const },
+        expandable: true,
+      };
+      const node = (
+        anchors.length
+          ? {
+              ...base,
+              label: anchor.title,
+              kind: "module" as const,
+              repo: anchor.repoFull,
+              analysisRef: { type: "group" as const, key: anchor.repoFull, paths: anchors },
+            }
+          : {
+              ...base,
+              label: anchor.title,
+              kind: "service" as const,
+              repo: anchor.repoFull,
+              analysisRef: { type: "repository" as const, key: anchor.repoFull, paths: [] as string[] },
+            }
+      ) as unknown as GraphNode;
+      const model = buildDependencyModel(node, { contextRows: rows });
+      model.centerLabel = anchor.title;
+      model.centerSub = `${anchor.repoFull} · #${anchor.number} · ${anchor.state}`;
+      model.scopeNote = `${
+        anchors.length
+          ? `Anchored on ${anchors.length} file(s) — ${reason}. `
+          : "No file link found in this issue — showing repository-level chains. "
+      }${model.scopeNote}`;
+      setDepModel(model);
+    } catch (cause) {
+      setDepError(
+        cause instanceof Error ? cause.message : "Could not load dependencies for this issue.",
+      );
+    } finally {
+      setDepLoading(false);
+    }
+  }
+
+  function closeDependencies() {
+    setDepOpen(false);
+    setDepModel(null);
+    setDepError("");
+  }
+
   function createFixPlan(detailValue: IssueDetail) {
     const plan: FixPlan = {
       issueNumber: detailValue.issue.number,
@@ -532,6 +647,27 @@ export function WorkspaceIssues({
                   </span>
                 ))}
               </div>
+              <button
+                type="button"
+                disabled={depLoading}
+                onClick={() =>
+                  void openDependencies({
+                    title: detail.issue.title,
+                    number: detail.issue.number,
+                    state: detail.issue.state,
+                    repoFull: detail.issue.repositoryFullName,
+                    touched: detail.touchedPaths,
+                    extra: [
+                      ...detail.linkedPulls.flatMap((p) => p.files),
+                      ...detail.linkedCommits.flatMap((c) => c.files),
+                    ],
+                    body: detail.issue.body,
+                  })
+                }
+                className="border-primary/40 bg-primary/10 text-primary mt-3 inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors hover:bg-primary/20 disabled:opacity-60"
+              >
+                <span aria-hidden="true">(^)</span> Dependencies
+              </button>
               <h2 className="mt-3 text-3xl leading-tight font-semibold tracking-tight">
                 {detail.issue.title}
               </h2>
@@ -1108,11 +1244,18 @@ export function WorkspaceIssues({
               {visibleIssues.length > 0 ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   {visibleIssues.map((issue, i) => (
-                    <button
+                    <div
                       key={`${issue.repository_full_name}#${issue.issue_number}`}
-                      type="button"
+                      role="button"
+                      tabIndex={0}
                       onClick={() => void openIssue(issue)}
-                      className={`${CARD_CLASS} group`}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          void openIssue(issue);
+                        }
+                      }}
+                      className={`${CARD_CLASS} group cursor-pointer`}
                     >
                       <span className="flex items-start justify-between gap-3">
                         <span className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px] font-medium">
@@ -1145,8 +1288,29 @@ export function WorkspaceIssues({
                           Open
                           <ArrowUpRight className="size-3.5" />
                         </span>
+                        <button
+                          type="button"
+                          aria-label="Show dependencies for this issue"
+                          title="Dependencies (^)"
+                          disabled={depLoading}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void openDependencies({
+                              title: issue.title,
+                              number: issue.issue_number,
+                              state: issue.state,
+                              repoFull: issue.repository_full_name,
+                              touched: issue.touchedPaths,
+                              extra: [],
+                              body: issue.body,
+                            });
+                          }}
+                          className="text-primary ml-2 inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-primary/40 text-[11px] font-bold transition-colors hover:bg-primary/15 disabled:opacity-50"
+                        >
+                          (^)
+                        </button>
                       </span>
-                    </button>
+                    </div>
                   ))}
                 </div>
               ) : (
@@ -1488,6 +1652,39 @@ export function WorkspaceIssues({
           })()}
         </div>
       )}
+
+      {depOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-50">
+            {depLoading ? (
+              <div className="bg-background absolute inset-0 grid place-items-center">
+                <div className="text-muted-foreground flex items-center gap-2 text-sm">
+                  <LoaderCircle className="size-4 animate-spin" /> Tracing this issue's
+                  dependencies…
+                </div>
+              </div>
+            ) : depError ? (
+              <div className="bg-background absolute inset-0 grid place-items-center p-6">
+                <div className="border-border bg-card max-w-md rounded-2xl border p-5 text-center">
+                  <p className="text-sm font-semibold">Dependencies unavailable</p>
+                  <p role="alert" className="text-destructive mt-2 text-xs">
+                    {depError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={closeDependencies}
+                    className="border-border mt-4 rounded-full border px-3.5 py-1.5 text-xs font-semibold"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            ) : depModel ? (
+              <DependencyRibbon model={depModel} onClose={closeDependencies} />
+            ) : null}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
