@@ -2906,6 +2906,7 @@ function MentorPanelInner({
   // directly — no workspace membership needed — and prefer those rows.
   const [liveIssues, setLiveIssues] = useState<typeof issues>([]);
   const [liveSyncedAt, setLiveSyncedAt] = useState<Date | null>(null);
+  const liveSigRef = useRef("");
   const loadLiveIssues = useCallback(
     async (silent = false) => {
       const repo = repositorySnapshot?.repository?.full_name ?? "";
@@ -2922,18 +2923,29 @@ function MentorPanelInner({
         });
         const data = response.ok ? await response.json() : null;
         if (!data?.success || !Array.isArray(data.issues)) return;
-        setLiveIssues(
-          data.issues.map((item: Record<string, unknown>) => ({
-            id: String(item["id"] ?? ""),
-            title: String(item["title"] ?? ""),
-            area: String(item["area"] ?? ""),
-            severity: String(item["severity"] ?? ""),
-            owner: String(item["owner"] ?? ""),
-            url: String(item["url"] ?? ""),
-            evidence: String(item["evidence"] ?? ""),
-            likelyFiles: [],
-          })),
-        );
+        const mapped = data.issues.map((item: Record<string, unknown>) => ({
+          id: String(item["id"] ?? ""),
+          title: String(item["title"] ?? ""),
+          area: String(item["area"] ?? ""),
+          severity: String(item["severity"] ?? ""),
+          owner: String(item["owner"] ?? ""),
+          url: String(item["url"] ?? ""),
+          evidence: String(item["evidence"] ?? ""),
+          likelyFiles: [],
+        }));
+        // Signature-skip unchanged ticks: replacing the array every 30s
+        // would re-fire classify/depth/closed effects and flicker the
+        // Blast Risk / Silent Drift / Ready & Blocked tabs. Only a real
+        // upstream change swaps rows (and re-runs those engines).
+        const sig = mapped
+          .map((i: { id: string; title: string; severity: string; url: string }) =>
+            [i.id, i.title, i.severity, i.url].join(":"),
+          )
+          .join("|");
+        if (!silent || sig !== liveSigRef.current) {
+          liveSigRef.current = sig;
+          setLiveIssues(mapped);
+        }
         setLiveSyncedAt(new Date());
       } catch {
         // Fail soft: snapshot rows (or last live rows) stay displayed.
@@ -3002,7 +3014,8 @@ function MentorPanelInner({
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
-        setDepths(new Map());
+        // Keep last depths on a transient refetch failure.
+        setDepths((prev) => (prev.size ? prev : new Map()));
         setDepthError(cause instanceof Error ? cause.message : "Rust depth engine unreachable");
       });
     return () => controller.abort();
@@ -3025,7 +3038,8 @@ function MentorPanelInner({
       return;
     }
     const controller = new AbortController();
-    setClosedState({ status: "loading" });
+    // Keep last dossiers on screen while a live refetch runs (no flicker).
+    setClosedState((prev) => (prev.status === "done" ? prev : { status: "loading" }));
     fetchClosed(request, controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) setClosedState({ status: "done", data });
@@ -3099,7 +3113,9 @@ function MentorPanelInner({
       return;
     }
     const controller = new AbortController();
-    setClassifyState({ status: "loading" });
+    // Keep the last classification visible while a live refetch runs —
+    // resetting to loading would blank the Blast/Drift/Ready counts.
+    setClassifyState((prev) => (prev.status === "done" ? prev : { status: "loading" }));
     setSourcesNote(null);
     void (async () => {
       // Seed-file sources for the tree-sitter scan, fetched through the

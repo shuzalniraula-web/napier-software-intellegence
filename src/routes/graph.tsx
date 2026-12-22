@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GraphCanvas, type NodeSignal } from "@/components/graph/GraphCanvas";
 import { DependencyRibbon } from "@/components/graph/DependencyRibbon";
 import { buildDependencyModel } from "@/lib/dependency-model";
@@ -48,6 +48,7 @@ import { pathMatches, type PartHealth } from "@/lib/part-health";
 import { calibrationForPaths } from "@/lib/calibrated-risk";
 import type { Phase2Snapshot } from "@/lib/phase2";
 import { liveStateFromSnapshot } from "@/lib/single-repo-live-state";
+import { useLiveRefresh } from "@/lib/use-live-refresh";
 
 type IngestionSnapshot = {
   repository_full_name: string;
@@ -264,42 +265,107 @@ function GraphPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search]);
 
+  const [graphSyncedAt, setGraphSyncedAt] = useState<Date | null>(null);
+
+  // Latest stored snapshot, silently: swaps the page snapshot only when a
+  // newer ingestion for the SAME repo exists (re-analysis elsewhere), so
+  // drill path/selection survive — never a surprise repo switch.
+  const loadLatestSnapshot = useCallback(
+    async (silent = false) => {
+      if (demoMode) return;
+      try {
+        const response = await fetch("/api/integrations/github/latest", { cache: "no-store" });
+        if (!response.ok) return;
+        const payload = (await response.json()) as { ingestion?: IngestionSnapshot | null };
+        const ingestion = payload.ingestion ?? null;
+        if (!ingestion) return;
+        setGraphSyncedAt(new Date());
+        setSnapshot((prev) => {
+          if (!prev) return silent ? prev : ingestion;
+          if (ingestion.repository_full_name !== prev.repository_full_name) return prev;
+          return ingestion.created_at !== prev.created_at ? ingestion : prev;
+        });
+      } catch {
+        // Fail soft: the current snapshot stays.
+      }
+    },
+    [demoMode],
+  );
+
   // Dual context: when this repository belongs to a team, load the team's
   // shared context so agents and Virtual Coding can reason beyond this repo.
+  const loadTeams = useCallback(
+    async (silent = false) => {
+      const repository = snapshot?.repository_full_name;
+      if (!repository || demoMode) {
+        if (!silent) setTeams([]);
+        return;
+      }
+      try {
+        const response = await fetch(
+          `/api/team/context-for-repo?repository=${encodeURIComponent(repository)}`,
+          { cache: "no-store" },
+        );
+        const data = response.ok
+          ? ((await response.json()) as { teams?: TeamInfo[] })
+          : null;
+        if (!data) {
+          if (!silent) setTeams([]);
+          return;
+        }
+        const next = data.teams ?? [];
+        setTeams((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+      } catch {
+        if (!silent) setTeams([]);
+      }
+    },
+    [snapshot?.repository_full_name, demoMode],
+  );
+
   useEffect(() => {
-    const repository = snapshot?.repository_full_name;
-    if (!repository || demoMode) {
-      setTeams([]);
-      return;
-    }
-    let active = true;
-    fetch(`/api/team/context-for-repo?repository=${encodeURIComponent(repository)}`)
-      .then(async (response) =>
-        response.ok ? ((await response.json()) as { teams?: TeamInfo[] }) : { teams: [] },
-      )
-      .then((data) => active && setTeams(data.teams ?? []))
-      .catch(() => active && setTeams([]));
-    return () => {
-      active = false;
-    };
-  }, [snapshot?.repository_full_name, demoMode]);
+    void loadTeams(false);
+  }, [loadTeams]);
 
   // Phase 2 completion: live health and calibrated risk from the workspace.
+  const loadPhase2 = useCallback(
+    async (silent = false) => {
+      const workspaceId = teams[0]?.workspaceId;
+      if (!workspaceId || demoMode) {
+        setPhase2(null);
+        return;
+      }
+      try {
+        const response = await fetch(
+          `/api/team/workspaces/${encodeURIComponent(workspaceId)}/phase2`,
+          { cache: "no-store" },
+        );
+        const data = response.ok ? ((await response.json()) as Phase2Snapshot) : null;
+        if (data) setPhase2(data);
+        else if (!silent) setPhase2(null);
+      } catch {
+        if (!silent) setPhase2(null);
+      }
+    },
+    [teams, demoMode],
+  );
+
   useEffect(() => {
-    const workspaceId = teams[0]?.workspaceId;
-    if (!workspaceId || demoMode) {
-      setPhase2(null);
-      return;
-    }
-    let active = true;
-    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/phase2`)
-      .then(async (response) => (response.ok ? ((await response.json()) as Phase2Snapshot) : null))
-      .then((data) => active && setPhase2(data))
-      .catch(() => active && setPhase2(null));
-    return () => {
-      active = false;
-    };
-  }, [teams, demoMode]);
+    void loadPhase2(false);
+  }, [loadPhase2]);
+
+  // Living single-repo graph: every 60s silently re-read the latest
+  // snapshot, team context and phase2 — so Open/Blast Risk/Silent Drift/
+  // Ready & Blocked (fed by snapshot + live GitHub rows in MentorPanel)
+  // reflect re-analyses and team changes without reopening the repo.
+  useLiveRefresh(
+    () => {
+      void loadLatestSnapshot(true);
+      void loadTeams(true);
+      void loadPhase2(true);
+    },
+    60_000,
+    !demoMode,
+  );
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1005,6 +1071,17 @@ function GraphPage() {
                         keyword-overlap guess — it once matched a compiled .exe to a docs PR.
                         Fabricated evidence is worse than no evidence, so this list is not shown. */}
                     </div>
+                  )}
+
+                  {snapshot && graphSyncedAt && (
+                    <p
+                      className="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-300/90"
+                      aria-live="polite"
+                    >
+                      <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
+                      Live — auto-refreshes every 60s · synced{" "}
+                      {graphSyncedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                    </p>
                   )}
 
                   <div className="relative w-full flex-1">

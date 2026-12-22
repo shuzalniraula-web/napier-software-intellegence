@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, LoaderCircle } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ImpactStyleIssue, type IssueView } from "@/components/issues/ImpactStyleIssue";
 import { PastErrorsTab } from "@/components/issues/PastErrorsTab";
+import { useLiveRefresh } from "@/lib/use-live-refresh";
 
 /**
  * The demo issue page.
@@ -92,25 +93,40 @@ function DemoIssuePage() {
   );
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [loading, setLoading] = useState(true);
+  const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
+  const evidenceSigRef = useRef("");
+
+  const loadEvidence = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        const r = await fetch(
+          `/api/nykst/evidence?repository=${encodeURIComponent(DEMO_REPO)}&path=${encodeURIComponent(issue.path)}`,
+          { cache: "no-store" },
+        );
+        const data = (r.ok ? await r.json() : null) as Evidence | null;
+        setLastSyncAt(new Date());
+        const sig = JSON.stringify(data ?? null);
+        if (silent && sig === evidenceSigRef.current) return;
+        evidenceSigRef.current = sig;
+        setEvidence(data);
+      } catch {
+        // Fail soft: last evidence stays.
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [issue.path],
+  );
 
   useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    fetch(
-      `/api/nykst/evidence?repository=${encodeURIComponent(DEMO_REPO)}&path=${encodeURIComponent(issue.path)}`,
-    )
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (alive) setEvidence(data as Evidence | null);
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [issue.path]);
+    evidenceSigRef.current = "";
+    void loadEvidence(false);
+  }, [loadEvidence]);
+
+  // Living demo issue: re-read the stored evidence every 30s (paused
+  // while hidden) so newly recorded outcomes appear without a reload.
+  useLiveRefresh(() => void loadEvidence(true), 30_000);
 
   const legacy = evidence?.legacy ?? null;
   const dependents = Array.isArray(evidence?.dependents) ? evidence!.dependents!.length : 0;
@@ -179,6 +195,12 @@ function DemoIssuePage() {
         <span className="text-muted-foreground font-mono text-[10px]">
           demo · {DEMO_REPO} #{issue.number}
         </span>
+        {lastSyncAt && (
+          <span className="flex items-center gap-1.5 text-[11px] text-emerald-300/90" aria-live="polite">
+            <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
+            Live · synced {lastSyncAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+          </span>
+        )}
         <span className="text-muted-foreground ml-auto text-[10px]">
           Demo data is Napier's own public repository — real analysis, not a mock.
         </span>

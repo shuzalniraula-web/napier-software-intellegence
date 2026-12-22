@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ImpactStyleIssue, type IssueView } from "@/components/issues/ImpactStyleIssue";
+import { useLiveRefresh } from "@/lib/use-live-refresh";
 
 /**
  * Past errors — the ledger's own record, with the same Impact-style detail.
@@ -132,23 +133,38 @@ export function PastErrorsTab({ repository }: { repository: string }) {
   const [evidence, setEvidence] = useState<Record<string, Evidence>>({});
   const [dependents, setDependents] = useState<Record<string, number>>({});
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const query = repository ? `?repository=${encodeURIComponent(repository)}` : "";
-      const response = await fetch(`/api/self/errors${query}`, { cache: "no-store" });
-      const data = (await response.json()) as Payload;
-      setPayload(data);
-    } catch {
-      setPayload({ success: false, error: "Could not read past errors.", total: 0, fixed: 0, unfixed: 0, errors: [] });
-    } finally {
-      setLoading(false);
-    }
-  }, [repository]);
+  const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
+  const payloadSigRef = useRef("");
+
+  const load = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        const query = repository ? `?repository=${encodeURIComponent(repository)}` : "";
+        const response = await fetch(`/api/self/errors${query}`, { cache: "no-store" });
+        const data = (await response.json()) as Payload;
+        setLastSyncAt(new Date());
+        const sig = JSON.stringify(data.errors ?? []);
+        if (silent && sig === payloadSigRef.current) return;
+        payloadSigRef.current = sig;
+        setPayload(data);
+      } catch {
+        if (!silent)
+          setPayload({ success: false, error: "Could not read past errors.", total: 0, fixed: 0, unfixed: 0, errors: [] });
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [repository],
+  );
 
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load]);
+
+  // Living ledger: re-read past errors every 30s (paused while hidden) so
+  // a newly recorded outcome appears here without a reload.
+  useLiveRefresh(() => void load(true), 30_000);
 
   const open = useCallback(
     async (error: RecordedError) => {
@@ -183,6 +199,12 @@ export function PastErrorsTab({ repository }: { repository: string }) {
         <span className="text-muted-foreground text-[10px]">
           {repository || "the whole system"} · from the stored outcome ledger
         </span>
+        {lastSyncAt && (
+          <span className="flex items-center gap-1.5 text-[10px] text-emerald-300/90" aria-live="polite">
+            <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
+            Live · {lastSyncAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+          </span>
+        )}
         <button type="button" onClick={() => void load()} className="text-muted-foreground hover:text-foreground ml-auto inline-flex items-center gap-1 text-[10px]">
           <RefreshCw className={cn("size-3", loading && "animate-spin")} /> Refresh
         </button>

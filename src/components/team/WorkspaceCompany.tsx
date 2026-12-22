@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { SPRING_TACTILE } from "@/lib/motion";
-import { fetchOrgCached } from "@/lib/org-cache";
-import { fetchConsequenceCached } from "@/lib/consequence-cache";
+import { clearOrgCache, fetchOrgCached } from "@/lib/org-cache";
+import { clearConsequenceCache, fetchConsequenceCached } from "@/lib/consequence-cache";
+import { useLiveRefresh } from "@/lib/use-live-refresh";
 import {
   derivedStatusLabel,
   type ConsequenceMemoryRecord,
@@ -301,11 +302,16 @@ export function WorkspaceCompany({
   const [eevMetering, setEevMetering] = useState<EevMetering>([]);
   const [eevBilling, setEevBilling] = useState<EevBilling | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    fetchConsequenceCached(workspaceId)
-      .then((raw) => {
-        if (!active) return;
+  const [companySyncedAt, setCompanySyncedAt] = useState<Date | null>(null);
+
+  const loadOrgMemory = useCallback(
+    async (silent = false) => {
+      if (silent) {
+        clearOrgCache(workspaceId);
+        clearConsequenceCache(workspaceId);
+      }
+      try {
+        const raw = await fetchConsequenceCached(workspaceId);
         const data = raw as {
           scorecard?: { verifiedOutcomes?: number };
           summary?: { lessons?: number; learned?: number };
@@ -319,87 +325,115 @@ export function WorkspaceCompany({
           lessonsLearned: data.summary?.learned ?? 0,
           lessonsTotal: data.summary?.lessons ?? 0,
         });
-      })
-      .catch(() => {
+      } catch {
         /* the company tab still works without the ledger */
-      });
-    fetchOrgCached<OrgDataView>(workspaceId, async () => {
-      const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`);
-      return response.ok ? readJson<OrgDataView>(response) : null;
-    })
-      .then((data) => {
-        if (active && data) setOrg(data);
-      })
-      .catch(() => {
+      }
+      try {
+        const data = await fetchOrgCached<OrgDataView>(workspaceId, async () => {
+          const response = await fetch(
+            `/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`,
+            { cache: "no-store" },
+          );
+          return response.ok ? readJson<OrgDataView>(response) : null;
+        });
+        if (data) {
+          setOrg(data);
+          setCompanySyncedAt(new Date());
+        }
+      } catch {
         /* the org block simply does not render without it */
-      });
-    return () => {
-      active = false;
-    };
-  }, [workspaceId]);
+      }
+    },
+    [workspaceId],
+  );
+
+  useEffect(() => {
+    void loadOrgMemory(false);
+  }, [loadOrgMemory]);
 
   // Real incidents from the consequence ledger (same typed-envelope endpoint
   // the Memory pillar reads). Fail-soft to an honest unavailable state.
-  useEffect(() => {
-    let active = true;
-    setIncidents(null);
-    setIncidentsUnavailable(false);
-    fetch(`/api/teams/${encodeURIComponent(workspaceId)}/pillars/memory?limit=100&offset=0`, {
-      signal: AbortSignal.timeout(30_000),
-    })
-      .then(async (response) => {
+  const loadIncidents = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setIncidents(null);
+        setIncidentsUnavailable(false);
+      }
+      try {
+        const response = await fetch(
+          `/api/teams/${encodeURIComponent(workspaceId)}/pillars/memory?limit=100&offset=0`,
+          { signal: AbortSignal.timeout(30_000), cache: "no-store" },
+        );
         const data = (await response.json().catch(() => null)) as {
           status?: string;
           data?: { records?: ConsequenceMemoryRecord[] };
         } | null;
         if (!response.ok || data?.status === "error" || !Array.isArray(data?.data?.records))
           throw new Error("incident ledger unavailable");
-        return data.data.records;
-      })
-      .then((records) => {
-        if (active) setIncidents(records);
-      })
-      .catch(() => {
-        if (active) setIncidentsUnavailable(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [workspaceId]);
+        setIncidents(data.data.records);
+        setIncidentsUnavailable(false);
+      } catch {
+        if (!silent) setIncidentsUnavailable(true);
+      }
+    },
+    [workspaceId],
+  );
+
+  useEffect(() => {
+    void loadIncidents(false);
+  }, [loadIncidents]);
 
   // EEV report: same company endpoint as /company/report, fetched lazily the
   // first time the tab opens. Secondary sections fail soft like the report page.
+  const loadEev = useCallback(
+    async (silent = false) => {
+      const base = `/api/team/workspaces/${encodeURIComponent(workspaceId)}`;
+      try {
+        const response = await fetch("/api/company/report", {
+          signal: AbortSignal.timeout(30_000),
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error("EEV report unavailable");
+        setEevReport((await response.json()) as EevReport);
+        setEevUnavailable(false);
+      } catch {
+        if (!silent) setEevUnavailable(true);
+      }
+      try {
+        const r = await fetch(`${base}/metering`, {
+          signal: AbortSignal.timeout(30_000),
+          cache: "no-store",
+        });
+        const d = r.ok ? await (r.json() as Promise<{ totals: EevMetering }>) : null;
+        if (d) setEevMetering(d.totals ?? []);
+      } catch {
+        /* keep last metering */
+      }
+      try {
+        const r = await fetch(`${base}/billing`, {
+          signal: AbortSignal.timeout(30_000),
+          cache: "no-store",
+        });
+        if (r.ok) setEevBilling((await r.json()) as EevBilling);
+      } catch {
+        /* keep last billing */
+      }
+    },
+    [workspaceId],
+  );
+
   useEffect(() => {
     if (companyTab !== "eev" || eevReport || eevUnavailable) return;
-    let active = true;
-    const base = `/api/team/workspaces/${encodeURIComponent(workspaceId)}`;
-    fetch("/api/company/report", { signal: AbortSignal.timeout(30_000) })
-      .then((response) => {
-        if (!response.ok) throw new Error("EEV report unavailable");
-        return response.json() as Promise<EevReport>;
-      })
-      .then((data) => {
-        if (active) setEevReport(data);
-      })
-      .catch(() => {
-        if (active) setEevUnavailable(true);
-      });
-    fetch(`${base}/metering`, { signal: AbortSignal.timeout(30_000) })
-      .then((r) =>
-        r.ok
-          ? (r.json() as Promise<{ totals: EevMetering }>).then((d) => d.totals)
-          : null,
-      )
-      .then((d) => active && setEevMetering(d ?? []))
-      .catch(() => undefined);
-    fetch(`${base}/billing`, { signal: AbortSignal.timeout(30_000) })
-      .then((r) => (r.ok ? (r.json() as Promise<EevBilling>) : null))
-      .then((d) => active && setEevBilling(d))
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [companyTab, eevReport, eevUnavailable, workspaceId]);
+    void loadEev(false);
+  }, [companyTab, eevReport, eevUnavailable, loadEev]);
+
+  // Living company tab: silently re-read org/memory/incidents every 60s
+  // (EEV too, while that sub-tab is open) so new outcomes show here live.
+  useLiveRefresh(() => {
+    void loadOrgMemory(true);
+    void loadIncidents(true);
+    if (companyTab === "eev") void loadEev(true);
+  }, 60_000);
 
   const copyEevReport = async () => {
     if (!eevReport) return;
@@ -802,6 +836,13 @@ export function WorkspaceCompany({
               ? ` · ${openIncidents.length} incident${openIncidents.length === 1 ? "" : "s"} open.`
               : " · incidents loading…"}
           </p>
+          {companySyncedAt && (
+            <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-emerald-300/90" aria-live="polite">
+              <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
+              Live — auto-refreshes every 60s · synced{" "}
+              {companySyncedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+            </p>
+          )}
         </div>
       )}
 

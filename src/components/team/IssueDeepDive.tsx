@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
+import { useLiveRefresh } from "@/lib/use-live-refresh";
 
 /**
  * The deep dive into one issue — full screen, every fact attached.
@@ -147,30 +148,56 @@ export function IssueDeepDive({
   const [solving, setSolving] = useState(false);
   const [solveNote, setSolveNote] = useState("");
 
-  useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    setError("");
-    setDetail(null);
-    fetch(
-      `/api/team/workspaces/${encodeURIComponent(workspaceId)}/issues?repo=${encodeURIComponent(
-        repositoryFullName,
-      )}&number=${encodeURIComponent(issueNumber)}`,
-    )
-      .then(async (response) => {
+  const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
+  const detailSigRef = useRef("");
+
+  const loadDetail = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setLoading(true);
+        setError("");
+        setDetail(null);
+      }
+      try {
+        const response = await fetch(
+          `/api/team/workspaces/${encodeURIComponent(workspaceId)}/issues?repo=${encodeURIComponent(
+            repositoryFullName,
+          )}&number=${encodeURIComponent(issueNumber)}`,
+          { cache: "no-store" },
+        );
         const data = await readJson<IssueDetail>(response);
-        if (alive) setDetail(data);
-      })
-      .catch((cause: unknown) => {
-        if (alive) setError(cause instanceof Error ? cause.message : "Could not load this issue.");
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [workspaceId, repositoryFullName, issueNumber]);
+        setLastSyncAt(new Date());
+        const sig = [
+          data.issue.updatedAt,
+          data.issue.state,
+          data.issue.comments,
+          data.touchedPaths.join(","),
+          data.linkedPulls.map((p) => `${p.number}:${p.state}`).join("|"),
+          data.linkedCommits.map((c) => c.sha).join("|"),
+          data.dependencies.directCount,
+        ].join("::");
+        if (silent && sig === detailSigRef.current) return;
+        detailSigRef.current = sig;
+        setDetail(data);
+      } catch (cause: unknown) {
+        if (!silent)
+          setError(cause instanceof Error ? cause.message : "Could not load this issue.");
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [workspaceId, repositoryFullName, issueNumber],
+  );
+
+  useEffect(() => {
+    detailSigRef.current = "";
+    void loadDetail(false);
+  }, [loadDetail]);
+
+  // Living deep dive: re-read every 30s while open (paused while hidden);
+  // a real upstream change swaps the dossier in place, unchanged ticks
+  // leave your scroll position untouched.
+  useLiveRefresh(() => void loadDetail(true), 30_000);
 
   // The consequence loop learns from the fix: recording the resolution keeps
   // this issue from silently coming back.
@@ -224,6 +251,13 @@ export function IssueDeepDive({
             <p className="text-primary font-mono text-[10px] tracking-normal">
               Issue deep dive · {repositoryFullName} #{issueNumber}
             </p>
+            {lastSyncAt && (
+              <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-emerald-300/90" aria-live="polite">
+                <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
+                Live — auto-refreshes every 30s · synced{" "}
+                {lastSyncAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+              </p>
+            )}
             <h2 className="mt-1 truncate text-lg font-semibold">
               {detail ? detail.issue.title : "Reading the issue…"}
             </h2>

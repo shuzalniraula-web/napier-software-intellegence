@@ -246,6 +246,8 @@ export function TeamWorkspaceGraph({
   const [contextError, setContextError] = useState("");
   const [contextRows, setContextRows] = useState<WorkspaceContextRow[]>([]);
   const [contextSyncedAt, setContextSyncedAt] = useState<Date | null>(null);
+  const [focusedRepoSyncedAt, setFocusedRepoSyncedAt] = useState<Date | null>(null);
+  const focusedRepoSigRef = useRef("");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -313,6 +315,66 @@ export function TeamWorkspaceGraph({
   // repo analyzed or changed elsewhere appears here without a reload.
   // Drill path/selection are untouched — only the underlying rows update.
   useLiveRefresh(() => void loadContext(true), 60_000);
+
+  // Living focused repo: if a repo is drilled open, silently re-read its
+  // snapshot every 60s so a re-analysis elsewhere updates the open graph
+  // without resetting the drill path/selection.
+  const loadFocusedSnapshot = useCallback(
+    async (silent = false) => {
+      const fullName = focusedRepo;
+      if (!fullName) return;
+      if (!silent) setLoadingRepo(true);
+      try {
+        const response = await fetch(
+          `/api/team/workspaces/${encodeURIComponent(workspaceId)}/snapshot?repository=${encodeURIComponent(fullName)}`,
+          { cache: "no-store" },
+        );
+        const data = (await readJsonSafe(response)) as {
+          snapshot?: RepositorySnapshot;
+          error?: string;
+        } | null;
+        if (!data)
+          throw new Error(
+            "Repository data failed to load — the server returned an error page instead of data. Please try again.",
+          );
+        if (!response.ok || !data.snapshot)
+          throw new Error(apiErrorMessage(data, response.status));
+        const snapshot = data.snapshot;
+        const sig = JSON.stringify(snapshot.analysis?.files?.map((f: any) => [f.path, f.role]) ?? []);
+        if (silent && sig === focusedRepoSigRef.current) return;
+        focusedRepoSigRef.current = sig;
+        const root =
+          view === "repo" ? buildRepositoryGraph(snapshot) : buildSystemGraph(fullName, snapshot);
+        if (!root)
+          throw new Error(
+            "This repository needs a fresh analysis before its System view is available.",
+          );
+        setDetailRoot(root);
+        setFocusedSnapshot(snapshot);
+        setFocusedRepoSyncedAt(new Date());
+      } catch (cause) {
+        if (!silent) {
+          const message = cause instanceof Error ? cause.message : "";
+          if (/not available|no completed analysis|fresh analysis/i.test(message)) {
+            setStaleRepo(fullName);
+            drillToRepo(fullName);
+            setError("");
+          } else {
+            setError(message || "Could not load this repository.");
+          }
+        }
+      } finally {
+        if (!silent) setLoadingRepo(false);
+      }
+    },
+    [focusedRepo, view, workspaceId],
+  );
+
+  useEffect(() => {
+    if (focusedRepo) void loadFocusedSnapshot(false);
+  }, [focusedRepo, loadFocusedSnapshot]);
+
+  useLiveRefresh(() => void loadFocusedSnapshot(true), 60_000);
 
   const portfolioRoot = useMemo<GraphNode>(() => {
     const contexts = new Map(contextRows.map((row) => [row.repository_full_name, row]));
@@ -982,6 +1044,13 @@ export function TeamWorkspaceGraph({
       )}
       {focusedRepo && (
         <div className="flex items-center gap-2 border-b border-border bg-background/50 px-4 py-2 text-xs sm:px-5">
+          {focusedRepoSyncedAt && (
+            <span className="flex items-center gap-1.5 text-[11px] text-emerald-300/90" aria-live="polite">
+              <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
+              Live — auto-refreshes every 60s · synced{" "}
+              {focusedRepoSyncedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+            </span>
+          )}
           <button
             onClick={backToWorkspace}
             className="inline-flex items-center gap-1.5 text-primary hover:underline"
