@@ -16,7 +16,7 @@ import { SPRING_BOUNCY, SPRING_SHEET, SPRING_TACTILE } from "@/lib/motion";
 import { childKindLabel, childrenOf, kindLabel, type GraphNode } from "@/lib/graph-data";
 import type { RoleDef } from "@/lib/access";
 import { knownRemedy, useRemediation, type IssueLike } from "@/lib/remediation";
-import { groupIssuesBySystem } from "@/lib/issue-groups";
+import { groupIssuesBySystem, type IssueGroupInput } from "@/lib/issue-groups";
 import { useChatMemory } from "@/lib/chat-memory";
 import type { ProblemTrace, RepositorySnapshot } from "@/lib/repository-graph";
 import { CoworkAgents } from "./CoworkAgents";
@@ -833,13 +833,39 @@ function IssuePathButton({
   );
 }
 
+const SYSTEM_GROUP_HEADER_CLASS =
+  "text-muted-foreground pt-1 font-mono text-[9px] font-semibold tracking-wider uppercase";
+
+function systemGroupedRows<T>(
+  issues: T[],
+  grouped: boolean,
+  toInput: (issue: T) => IssueGroupInput,
+): Array<{ kind: "header"; label: string; count: number } | { kind: "issue"; issue: T }> {
+  if (!grouped) return issues.map((issue) => ({ kind: "issue" as const, issue }));
+  return groupIssuesBySystem(issues, toInput).flatMap((g) => [
+    { kind: "header" as const, label: g.label, count: g.issues.length },
+    ...g.issues.map((issue) => ({ kind: "issue" as const, issue })),
+  ]);
+}
+
 function BlastRiskList({
   data,
   onJumpToPath,
+  grouped = false,
 }: {
   data: ClassifyResponse;
   onJumpToPath?: ((path: string) => void) | undefined;
+  grouped?: boolean;
 }) {
+  const rows = systemGroupedRows(data.blastRisk, grouped, (issue) => ({
+    title: issue.title,
+    touchedPaths: issue.blast
+      ? [issue.blast.originFile, ...issue.blast.affectedNodes.map((n) => n.filePath)]
+      : issue.file
+        ? [issue.file]
+        : [],
+    haystack: [issue.category ?? "", issue.evidence ?? "", issue.blast?.changeType ?? ""],
+  }));
   if (!data.blastRisk.length)
     return (
       <TabEmpty>
@@ -853,7 +879,14 @@ function BlastRiskList({
         Showing all {data.blastRisk.length} blast risk group(s) · every exposed file listed, no
         truncation
       </p>
-      {data.blastRisk.map((issue) => {
+      {rows.map((row) => {
+        if (row.kind === "header")
+          return (
+            <div key={`gh-${row.label}`} className={SYSTEM_GROUP_HEADER_CLASS}>
+              {row.label} · {row.count}
+            </div>
+          );
+        const issue = row.issue;
         const report = issue.blast;
         if (!report) return null;
         const maxHop = report.affectedNodes.reduce((m, n) => Math.max(m, n.hopDistance), 0);
@@ -951,10 +984,22 @@ function humanDriftType(driftType: string) {
 function SilentDriftList({
   data,
   onJumpToPath,
+  grouped = false,
 }: {
   data: ClassifyResponse;
   onJumpToPath?: ((path: string) => void) | undefined;
+  grouped?: boolean;
 }) {
+  const rows = systemGroupedRows(data.silentDrift, grouped, (issue) => ({
+    title: issue.title,
+    touchedPaths: issue.drift?.file ? [issue.drift.file] : issue.file ? [issue.file] : [],
+    haystack: [
+      issue.category ?? "",
+      issue.evidence ?? "",
+      issue.drift?.driftType ?? "",
+      issue.drift?.violatedRuleId ?? "",
+    ],
+  }));
   if (!data.silentDrift.length)
     return (
       <TabEmpty>
@@ -967,7 +1012,14 @@ function SilentDriftList({
       <p className="text-muted-foreground font-mono text-[9px]">
         Showing all {data.silentDrift.length} silent drift finding(s) · no truncation
       </p>
-      {data.silentDrift.map((issue) => {
+      {rows.map((row) => {
+        if (row.kind === "header")
+          return (
+            <div key={`gh-${row.label}`} className={SYSTEM_GROUP_HEADER_CLASS}>
+              {row.label} · {row.count}
+            </div>
+          );
+        const issue = row.issue;
         const drift = issue.drift;
         if (!drift) return null;
         return (
@@ -1010,10 +1062,23 @@ function SilentDriftList({
 function ReadyBlockedList({
   data,
   onJumpToPath,
+  grouped = false,
 }: {
   data: ClassifyResponse;
   onJumpToPath?: ((path: string) => void) | undefined;
+  grouped?: boolean;
 }) {
+  const toInput = (issue: ClassifyResponse["ready"][number]): IssueGroupInput => ({
+    title: issue.title,
+    touchedPaths: issue.file ? [issue.file] : [],
+    haystack: [
+      issue.category ?? "",
+      issue.evidence ?? "",
+      issue.resolution?.blocker?.blockerType ?? "",
+    ],
+  });
+  const readyRows = systemGroupedRows(data.ready, grouped, toInput);
+  const blockedRows = systemGroupedRows(data.blocked, grouped, toInput);
   const gateRows = (proof: VerificationProof | undefined) => {
     if (!proof) return [];
     return [
@@ -1030,7 +1095,15 @@ function ReadyBlockedList({
           Ready · {data.ready.length}
         </h3>
         {data.ready.length ? (
-          data.ready.map((issue) => (
+          readyRows.map((row) => {
+            if (row.kind === "header")
+              return (
+                <div key={`gh-ready-${row.label}`} className={SYSTEM_GROUP_HEADER_CLASS}>
+                  {row.label} · {row.count}
+                </div>
+              );
+            const issue = row.issue;
+            return (
             <motion.div
               key={issue.id}
               variants={cardIn}
@@ -1086,7 +1159,8 @@ function ReadyBlockedList({
                 </details>
               )}
             </motion.div>
-          ))
+            );
+          })
         ) : (
           <TabEmpty>
             Nothing is Ready: no issue carries a candidate patch with all four verification gates
@@ -1100,7 +1174,14 @@ function ReadyBlockedList({
           Blocked · {data.blocked.length}
         </h3>
         {data.blocked.length ? (
-          data.blocked.map((issue) => {
+          blockedRows.map((row) => {
+            if (row.kind === "header")
+              return (
+                <div key={`gh-blocked-${row.label}`} className={SYSTEM_GROUP_HEADER_CLASS}>
+                  {row.label} · {row.count}
+                </div>
+              );
+            const issue = row.issue;
             const blocker = issue.resolution?.blocker;
             return (
               <motion.div
@@ -3195,6 +3276,20 @@ function MentorPanelInner({
               })}
             </div>
 
+            <div className="flex gap-1.5" role="group" aria-label="Issue grouping">
+              {(["repo", "system"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={issueViewMode === m}
+                  onClick={() => setIssueViewMode(m)}
+                  className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-colors ${issueViewMode === m ? "border-primary/40 bg-primary/15 text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}
+                >
+                  {m === "repo" ? "Repo issues" : "System issues"}
+                </button>
+              ))}
+            </div>
+
             <AnimatePresence mode="wait" initial={false}>
               <motion.p
                 key={issueTab}
@@ -3308,19 +3403,6 @@ function MentorPanelInner({
                             full issue page · click a file in the depth block to open it in the
                             graph
                           </p>
-                          <div className="mb-2 flex gap-1.5" role="group" aria-label="Issue view">
-                            {(["repo", "system"] as const).map((m) => (
-                              <button
-                                key={m}
-                                type="button"
-                                aria-pressed={issueViewMode === m}
-                                onClick={() => setIssueViewMode(m)}
-                                className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-colors ${issueViewMode === m ? "border-primary/40 bg-primary/15 text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}
-                              >
-                                {m === "repo" ? "Repo issues" : "System issues"}
-                              </button>
-                            ))}
-                          </div>
                           <motion.div
                             variants={listStagger}
                             initial="hidden"
@@ -3464,6 +3546,7 @@ function MentorPanelInner({
                   (classifyState.status === "done" ? (
                     <BlastRiskList
                       data={classifyState.data}
+                      grouped={issueViewMode === "system"}
                       {...(onJumpToPath ? { onJumpToPath } : {})}
                     />
                   ) : classifyState.status === "idle" ? (
@@ -3477,6 +3560,7 @@ function MentorPanelInner({
                   (classifyState.status === "done" ? (
                     <SilentDriftList
                       data={classifyState.data}
+                      grouped={issueViewMode === "system"}
                       {...(onJumpToPath ? { onJumpToPath } : {})}
                     />
                   ) : classifyState.status === "idle" ? (
@@ -3490,6 +3574,7 @@ function MentorPanelInner({
                   (classifyState.status === "done" ? (
                     <ReadyBlockedList
                       data={classifyState.data}
+                      grouped={issueViewMode === "system"}
                       {...(onJumpToPath ? { onJumpToPath } : {})}
                     />
                   ) : classifyState.status === "idle" ? (
