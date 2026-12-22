@@ -170,6 +170,10 @@ export function TeamWorkspaceGraph({
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [inspected, setInspected] = useState<GraphNode | null>(null);
   const [depNode, setDepNode] = useState<GraphNode | null>(null);
+  const [analyzingRepo, setAnalyzingRepo] = useState<string | null>(null);
+  const [analyzeError, setAnalyzeError] = useState("");
+  const [staleRepo, setStaleRepo] = useState<string | null>(null);
+  const [analyzedRepos, setAnalyzedRepos] = useState<Set<string>>(new Set());
   const [listMode, setListMode] = useState(false);
   const [graphZoom, setGraphZoom] = useState(1);
   const graphScrollRef = useRef<HTMLDivElement | null>(null);
@@ -640,6 +644,17 @@ export function TeamWorkspaceGraph({
     [depNode, contextRows, focusedSnapshot, focusedRepo, allNodes, parentOf, repositories],
   );
 
+  const centerRepoFull =
+    !detailRoot && center.kind === "service" ? center.repo : undefined;
+  const centerLink = centerRepoFull
+    ? repositories.find((item) => item.repository_full_name === centerRepoFull)
+    : undefined;
+  const centerAnalyzed = centerRepoFull
+    ? (!!centerLink?.ingestion_id || analyzedRepos.has(centerRepoFull)) &&
+      staleRepo !== centerRepoFull
+    : false;
+  const showAnalyzeBar = !!centerRepoFull && !centerAnalyzed;
+
   const nodeSignals = useMemo(() => {
     const map: Record<string, NodeSignal> = {};
     for (const candidate of [graphRoot, ...nodes]) {
@@ -675,13 +690,91 @@ export function TeamWorkspaceGraph({
     setSelectedId(undefined);
     setInspected(null);
     setDepNode(null);
+    setStaleRepo(null);
+    setAnalyzeError("");
     setError("");
+  }
+
+  function drillToRepo(fullName: string) {
+    setAnalyzeError("");
+    const target = [...allNodes.values()].find(
+      (n) => n.repo === fullName && n.kind === "service",
+    );
+    if (!target) return;
+    const nextPath = findPath(graphRoot, target.id);
+    if (nextPath) {
+      setPath(nextPath);
+      setSelectedId(target.id);
+    }
+  }
+
+  async function analyzeRepo(fullName: string) {
+    const [owner, repoName] = fullName.split("/");
+    if (!owner || !repoName) return;
+    setAnalyzingRepo(fullName);
+    setAnalyzeError("");
+    setError("");
+    try {
+      const response = await fetch("/api/integrations/github/ingest", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ owner, repo: repoName }),
+      });
+      const data = (await readJsonSafe(response)) as (RepositorySnapshot & {
+        ingestionId?: string;
+        error?: string;
+      }) | null;
+      if (!data)
+        throw new Error(
+          "Analysis failed — the server returned an error page instead of data. Please try again.",
+        );
+      if (!response.ok) throw new Error(apiErrorMessage(data, response.status));
+      const payload = data;
+      const root =
+        view === "repo" ? buildRepositoryGraph(payload) : buildSystemGraph(fullName, payload);
+      if (!root) throw new Error("Analysis finished but no graph could be built from it.");
+      setAnalyzedRepos((prev) => new Set(prev).add(fullName));
+      setStaleRepo((cur) => (cur === fullName ? null : cur));
+      setFocusedRepo(fullName);
+      setDetailRoot(root);
+      setPath([]);
+      setSelectedId(root.id);
+      setInspected(null);
+      setFocusedSnapshot(payload);
+      // Persist the workspace link so this analysis survives a reload.
+      if (payload.ingestionId) {
+        try {
+          const linkRes = await fetch(
+            `/api/team/workspaces/${encodeURIComponent(workspaceId)}/repositories`,
+            {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ repository: fullName, ingestionId: payload.ingestionId }),
+            },
+          );
+          const linkData = (await readJsonSafe(linkRes)) as { error?: string } | null;
+          if (!linkRes.ok)
+            setError(
+              `Analysis is open, but saving it to the workspace failed: ${apiErrorMessage(linkData, linkRes.status)}`,
+            );
+        } catch {
+          setError("Analysis is open, but saving it to the workspace failed. Refresh to retry.");
+        }
+      }
+    } catch (error) {
+      setAnalyzeError(error instanceof Error ? error.message : "Analysis failed.");
+    } finally {
+      setAnalyzingRepo(null);
+    }
   }
 
   async function openRepository(fullName: string) {
     const repo = repositories.find((item) => item.repository_full_name === fullName);
-    if (!repo?.ingestion_id) {
-      setError("This repository does not have a saved analysis yet.");
+    const analyzed = !!repo?.ingestion_id || analyzedRepos.has(fullName);
+    if (!repo || !analyzed) {
+      // No saved analysis: become the center (live signals around the repo)
+      // and offer analyze-on-demand instead of a dead-end error.
+      drillToRepo(fullName);
       return;
     }
     setLoadingRepo(true);
@@ -715,7 +808,15 @@ export function TeamWorkspaceGraph({
       setInspected(null);
       setFocusedSnapshot(snapshot);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load this repository.");
+      const message = cause instanceof Error ? cause.message : "";
+      if (/not available|no completed analysis|fresh analysis/i.test(message)) {
+        // Linked analysis went stale: drill to the repo and offer re-analyze.
+        setStaleRepo(fullName);
+        drillToRepo(fullName);
+        setError("");
+      } else {
+        setError(message || "Could not load this repository.");
+      }
     } finally {
       setLoadingRepo(false);
     }
@@ -723,7 +824,19 @@ export function TeamWorkspaceGraph({
 
   function selectNode(node: GraphNode) {
     if (!detailRoot && node.repo) {
-      void openRepository(node.repo);
+      const link = repositories.find((item) => item.repository_full_name === node.repo);
+      const analyzed = !!link?.ingestion_id || analyzedRepos.has(node.repo);
+      if (analyzed && staleRepo !== node.repo) {
+        void openRepository(node.repo);
+        return;
+      }
+      // Unanalyzed or stale: become the center — real signals around the
+      // repo, with the analyze bar offering the fix. Never a dead end.
+      const nextPath = findPath(graphRoot, node.id);
+      if (nextPath) {
+        setPath(nextPath);
+        setSelectedId(node.id);
+      }
       return;
     }
     const nextPath = findPath(graphRoot, node.id);
@@ -740,6 +853,8 @@ export function TeamWorkspaceGraph({
     setSelectedId(undefined);
     setInspected(null);
     setDepNode(null);
+    setStaleRepo(null);
+    setAnalyzeError("");
     setFocusedSnapshot(null);
     setError("");
   }
@@ -980,6 +1095,38 @@ export function TeamWorkspaceGraph({
                 {focusedRepo
                   ? "No graph details are available at this level."
                   : "Open Repositories to browse the full company system."}
+              </div>
+            )}
+            {showAnalyzeBar && centerRepoFull && (
+              <div
+                className="border-border bg-surface/95 absolute left-1/2 z-20 -translate-x-1/2 rounded-2xl border p-4 shadow-2xl"
+                style={{ top: 12, width: "min(540px, calc(100% - 2rem))" }}
+              >
+                <p className="text-sm font-semibold">
+                  {center.label} —{" "}
+                  {staleRepo === centerRepoFull ? "analysis needs refresh" : "not analyzed yet"}
+                </p>
+                <p className="text-muted-foreground mt-1 text-xs">
+                  {centerRepoFull} · {center.owners.join(", ") || "workspace repository"}
+                  {nodes.length > 0
+                    ? ` · ${nodes.length} live signal${nodes.length === 1 ? "" : "s"} shown around it`
+                    : " · no live signals yet"}
+                </p>
+                <button
+                  type="button"
+                  disabled={analyzingRepo === centerRepoFull}
+                  onClick={() => void analyzeRepo(centerRepoFull)}
+                  className="bg-primary text-primary-foreground mt-3 rounded-lg px-3.5 py-2 text-xs font-semibold disabled:opacity-60"
+                >
+                  {analyzingRepo === centerRepoFull
+                    ? "Analyzing… this can take a minute"
+                    : staleRepo === centerRepoFull
+                      ? "Re-analyze repository"
+                      : "Analyze repository"}
+                </button>
+                {analyzeError && analyzingRepo !== centerRepoFull && (
+                  <p className="text-destructive mt-2 text-xs">{analyzeError}</p>
+                )}
               </div>
             )}
             <TeamNodeInspector
