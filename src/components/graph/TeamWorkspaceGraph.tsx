@@ -21,6 +21,7 @@ import { childrenOf, type GraphNode, type NodeKind } from "@/lib/graph-data";
 import { buildRepositoryGraph, type RepositorySnapshot } from "@/lib/repository-graph";
 import { buildSystemGraph } from "@/lib/system-graph";
 import type { TeamPerspective } from "@/lib/team-perspectives";
+import { useLiveRefresh } from "@/lib/use-live-refresh";
 
 type WorkspaceRepo = {
   repository_full_name: string;
@@ -244,6 +245,7 @@ export function TeamWorkspaceGraph({
   const [contextLoading, setContextLoading] = useState(false);
   const [contextError, setContextError] = useState("");
   const [contextRows, setContextRows] = useState<WorkspaceContextRow[]>([]);
+  const [contextSyncedAt, setContextSyncedAt] = useState<Date | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -262,17 +264,15 @@ export function TeamWorkspaceGraph({
     .sort()
     .join("\n");
 
-  useEffect(() => {
-    let live = true;
-    setContextRows([]);
-    setContextError("");
-    if (!repositorySignature) {
-      setContextLoading(false);
-      return;
-    }
-    setContextLoading(true);
-    fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/context`, { cache: "no-store" })
-      .then(async (response) => {
+  const loadContext = useCallback(
+    async (silent = false) => {
+      if (!repositorySignature) return;
+      if (!silent) setContextLoading(true);
+      try {
+        const response = await fetch(
+          `/api/team/workspaces/${encodeURIComponent(workspaceId)}/context`,
+          { cache: "no-store" },
+        );
         const data = (await readJsonSafe(response)) as {
           repositories?: WorkspaceContextRow[];
           error?: string;
@@ -281,23 +281,38 @@ export function TeamWorkspaceGraph({
           throw new Error(
             "Workspace data failed to load — the server returned an error page instead of data. Please try again.",
           );
-        if (!response.ok)
-          throw new Error(apiErrorMessage(data, response.status));
-        if (live) setContextRows(data.repositories ?? []);
-      })
-      .catch((cause) => {
-        if (live)
+        if (!response.ok) throw new Error(apiErrorMessage(data, response.status));
+        setContextRows(data.repositories ?? []);
+        setContextError("");
+        setContextSyncedAt(new Date());
+      } catch (cause) {
+        // Silent ticks never wipe good rows or flash a new error.
+        if (!silent)
           setContextError(
             cause instanceof Error ? cause.message : "Could not load workspace features.",
           );
-      })
-      .finally(() => {
-        if (live) setContextLoading(false);
-      });
-    return () => {
-      live = false;
-    };
-  }, [repositorySignature, workspaceId]);
+      } finally {
+        if (!silent) setContextLoading(false);
+      }
+    },
+    [repositorySignature, workspaceId],
+  );
+
+  useEffect(() => {
+    setContextRows([]);
+    setContextError("");
+    setContextSyncedAt(null);
+    if (!repositorySignature) {
+      setContextLoading(false);
+      return;
+    }
+    void loadContext(false);
+  }, [loadContext, repositorySignature]);
+
+  // Living graph: silently re-read the workspace context every 60s so a
+  // repo analyzed or changed elsewhere appears here without a reload.
+  // Drill path/selection are untouched — only the underlying rows update.
+  useLiveRefresh(() => void loadContext(true), 60_000);
 
   const portfolioRoot = useMemo<GraphNode>(() => {
     const contexts = new Map(contextRows.map((row) => [row.repository_full_name, row]));
@@ -997,6 +1012,16 @@ export function TeamWorkspaceGraph({
       {view === "system" && contextError && !focusedRepo && (
         <p role="status" className="border-b border-border px-5 py-2 text-xs text-muted-foreground">
           Feature summary unavailable. Repository drill-down is still available.
+        </p>
+      )}
+      {view === "system" && !contextLoading && !focusedRepo && contextSyncedAt && (
+        <p
+          className="border-b border-border px-5 py-1.5 text-[11px] text-emerald-300/90"
+          aria-live="polite"
+        >
+          <span className="mr-1.5 inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
+          Live — auto-refreshes every 60s · synced{" "}
+          {contextSyncedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
         </p>
       )}
       {repositories.length === 0 ? (

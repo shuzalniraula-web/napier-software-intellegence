@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -25,6 +25,7 @@ import {
   type DependencyModel,
 } from "@/lib/dependency-model";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
+import { useLiveRefresh } from "@/lib/use-live-refresh";
 import { ImpactStyleIssue, type IssueView } from "@/components/issues/ImpactStyleIssue";
 import { PastErrorsTab } from "@/components/issues/PastErrorsTab";
 
@@ -250,28 +251,56 @@ export function IssueWorkspace({
   const [depLoading, setDepLoading] = useState(false);
   const [depError, setDepError] = useState("");
 
-  const loadDetail = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const data = await asJson<Detail>(
-        await fetch(
-          `/api/team/workspaces/${encodeURIComponent(workspaceId)}/issues?repo=${encodeURIComponent(repository)}&number=${encodeURIComponent(number)}`,
-        ),
-      );
-      setDetail(data);
-      const first = data.touchedPaths[0] ?? data.areas[0]?.files[0] ?? null;
-      if (first) setSelected(first);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load this issue.");
-    } finally {
-      setLoading(false);
-    }
-  }, [workspaceId, repository, number]);
+  const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
+  const detailSigRef = useRef("");
+
+  const loadDetail = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setLoading(true);
+        setError("");
+      }
+      try {
+        const data = await asJson<Detail>(
+          await fetch(
+            `/api/team/workspaces/${encodeURIComponent(workspaceId)}/issues?repo=${encodeURIComponent(repository)}&number=${encodeURIComponent(number)}`,
+            { cache: "no-store" },
+          ),
+        );
+        setLastSyncAt(new Date());
+        const sig = [
+          data.issue.updatedAt,
+          data.issue.state,
+          data.issue.comments,
+          data.touchedPaths.join(","),
+          data.linkedPulls.map((p) => `${p.number}:${p.state}:${p.files.join(",")}`).join("|"),
+          data.linkedCommits.map((c) => c.sha).join("|"),
+        ].join("::");
+        if (silent && sig === detailSigRef.current) return; // unchanged: keep screen as-is
+        detailSigRef.current = sig;
+        setDetail(data);
+        if (!silent) {
+          const first = data.touchedPaths[0] ?? data.areas[0]?.files[0] ?? null;
+          if (first) setSelected(first);
+        }
+      } catch (cause) {
+        if (!silent)
+          setError(cause instanceof Error ? cause.message : "Could not load this issue.");
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [workspaceId, repository, number],
+  );
 
   useEffect(() => {
-    void loadDetail();
+    void loadDetail(false);
   }, [loadDetail]);
+
+  // Living issue page: silently re-read every 30s (paused while hidden);
+  // a real upstream change swaps detail + ribbon in place, an unchanged
+  // tick leaves the file you're reading untouched.
+  useLiveRefresh(() => void loadDetail(true), 30_000);
 
   // The dependency ribbon lives in the blank lower-left under the source —
   // loaded automatically with the issue, no button, no overview detour.
@@ -503,6 +532,12 @@ export function IssueWorkspace({
         <span className={cn("rounded-full border px-2.5 py-1 text-[10px] font-bold", TONE[detail.impact.level])}>
           {detail.impact.level} impact · {detail.impact.runtimeDependents} dependents
         </span>
+        {lastSyncAt && (
+          <span className="flex items-center gap-1.5 text-[11px] text-emerald-300/90" aria-live="polite">
+            <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
+            Live · synced {lastSyncAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+          </span>
+        )}
         <a href={detail.issue.url} target="_blank" rel="noreferrer" className="text-primary ml-auto inline-flex items-center gap-1 text-[11px]">
           Open on GitHub <ExternalLink className="size-3" />
         </a>

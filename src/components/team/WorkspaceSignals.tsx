@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { signalContractImpact, type BoundaryContract } from "@/lib/org-boundary";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
-import { fetchOrgCached } from "@/lib/org-cache";
+import { clearOrgCache, fetchOrgCached } from "@/lib/org-cache";
+import { useLiveRefresh } from "@/lib/use-live-refresh";
 
 type Signal = {
   id: string;
@@ -181,27 +182,39 @@ export function WorkspaceSignals({
   const [boundaryContracts, setBoundaryContracts] = useState<BoundaryContract[]>([]);
   const [error, setError] = useState("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const response = await fetch(
-        `/api/team/workspaces/${encodeURIComponent(workspaceId)}/signals`,
-      );
-      const raw = await readJsonSafe(response);
-      const data = (raw ?? {}) as Feed & { error?: string };
-      if (!response.ok) throw new Error(apiErrorMessage(raw, response.status));
-      setFeed(data);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load signals.");
-    } finally {
-      setLoading(false);
-    }
-  }, [workspaceId]);
+  const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
+
+  const load = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setLoading(true);
+        setError("");
+      }
+      try {
+        const response = await fetch(
+          `/api/team/workspaces/${encodeURIComponent(workspaceId)}/signals`,
+          { cache: "no-store" },
+        );
+        const raw = await readJsonSafe(response);
+        const data = (raw ?? {}) as Feed & { error?: string };
+        if (!response.ok) throw new Error(apiErrorMessage(raw, response.status));
+        setFeed(data);
+        setLastSyncAt(new Date());
+      } catch (cause) {
+        if (!silent)
+          setError(cause instanceof Error ? cause.message : "Could not load signals.");
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [workspaceId],
+  );
 
   const loadBrief = useCallback(async () => {
     try {
-      const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/brief`);
+      const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/brief`, {
+        cache: "no-store",
+      });
       if (!response.ok) return;
       setBrief((await response.json()) as BriefResponse);
     } catch {
@@ -213,6 +226,7 @@ export function WorkspaceSignals({
     try {
       const response = await fetch(
         `/api/team/workspaces/${encodeURIComponent(workspaceId)}/knowledge-gaps`,
+        { cache: "no-store" },
       );
       if (!response.ok) return;
       const data = (await response.json()) as { gaps?: KnowledgeGap[] };
@@ -222,39 +236,57 @@ export function WorkspaceSignals({
     }
   }, [workspaceId]);
 
+  const loadOrgSection = useCallback(
+    async (silent = false) => {
+      if (silent) clearOrgCache(workspaceId);
+      try {
+        const data = (await fetchOrgCached(workspaceId, async () => {
+          const response = await fetch(
+            `/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`,
+            { cache: "no-store" },
+          );
+          return response.ok ? ((await readJsonSafe(response)) as never) : null;
+        })) as {
+          threads?: OrgThread[];
+          units?: Array<{ id: string; name: string; leadLogin: string | null }>;
+          boundaryContracts?: BoundaryContract[];
+          deepActivity?: DeepActivity | null;
+        } | null;
+        setThreads(data?.threads ?? []);
+        setDeepActivity(data?.deepActivity ?? null);
+        setUnitNames(Object.fromEntries((data?.units ?? []).map((u) => [u.id, u.name])));
+        setUnitLeads(
+          Object.fromEntries(
+            (data?.units ?? [])
+              .filter((u) => u.leadLogin)
+              .map((u) => [u.id, u.leadLogin as string]),
+          ),
+        );
+        setBoundaryContracts(data?.boundaryContracts ?? []);
+      } catch {
+        if (!silent) setThreads([]);
+      }
+    },
+    [workspaceId],
+  );
+
   useEffect(() => {
     if (initialFeed) setFeed(initialFeed);
     else void load();
     void loadBrief();
     void loadGaps();
-    fetchOrgCached(workspaceId, async () => {
-      const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`);
-      return response.ok ? ((await readJsonSafe(response)) as never) : null;
-    })
-      .then(
-        (
-          data: {
-            threads?: OrgThread[];
-            units?: Array<{ id: string; name: string; leadLogin: string | null }>;
-            boundaryContracts?: BoundaryContract[];
-            deepActivity?: DeepActivity | null;
-          } | null,
-        ) => {
-          setThreads(data?.threads ?? []);
-          setDeepActivity(data?.deepActivity ?? null);
-          setUnitNames(Object.fromEntries((data?.units ?? []).map((u) => [u.id, u.name])));
-          setUnitLeads(
-            Object.fromEntries(
-              (data?.units ?? [])
-                .filter((u) => u.leadLogin)
-                .map((u) => [u.id, u.leadLogin as string]),
-            ),
-          );
-          setBoundaryContracts(data?.boundaryContracts ?? []);
-        },
-      )
-      .catch(() => setThreads([]));
-  }, [load, loadBrief, loadGaps, initialFeed, workspaceId]);
+    void loadOrgSection(false);
+  }, [load, loadBrief, loadGaps, loadOrgSection, initialFeed, workspaceId]);
+
+  // Living feed: silent ticks every 15s (paused while hidden, instant on
+  // return) so new signals, brief changes and org risk updates appear
+  // without Refresh. Failures keep the last good feed on screen.
+  useLiveRefresh(() => {
+    void load(true);
+    void loadBrief();
+    void loadGaps();
+    void loadOrgSection(true);
+  }, 15_000);
 
   const askMemory = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -372,7 +404,16 @@ export function WorkspaceSignals({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold tracking-tight">Activity</h2>
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">Activity</h2>
+          <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-emerald-300/90" aria-live="polite">
+            <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
+            Live — auto-refreshes every 15s
+            {lastSyncAt
+              ? ` · synced ${lastSyncAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
+              : ""}
+          </p>
+        </div>
         <button
           type="button"
           onClick={() => void load()}

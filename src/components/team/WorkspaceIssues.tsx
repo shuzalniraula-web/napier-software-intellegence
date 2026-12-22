@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ArrowUpRight, LoaderCircle, Search } from "lucide-react";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 import { clearOrgCache, fetchOrgCached } from "@/lib/org-cache";
+import { useLiveRefresh } from "@/lib/use-live-refresh";
 import { clearIssuesCache, fetchIssuesPage0Cached } from "@/lib/issues-cache";
 import { signalContractImpact, type BoundaryContract } from "@/lib/org-boundary";
 import { githubCodeUrl } from "@/lib/consequence-explain";
@@ -256,6 +257,12 @@ export function WorkspaceIssues({
   const [depModel, setDepModel] = useState<DependencyModel | null>(null);
   const [depLoading, setDepLoading] = useState(false);
   const [depError, setDepError] = useState("");
+  const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  const selUpdatedRef = useRef("");
+  const issuesCountRef = useRef(0);
+  issuesCountRef.current = issues.length;
   const depAutoOpenedForRef = useRef<string | null>(null);
   const [fixPlans, setFixPlans] = useState<FixPlan[]>([]);
   const [unitNames, setUnitNames] = useState<Record<string, string>>({});
@@ -362,13 +369,14 @@ export function WorkspaceIssues({
     setFixPlans(readFixPlans());
   }, []);
 
-  async function load(reset: boolean) {
-    if (reset) setLoading(true);
-    else setLoadingMore(true);
-    setError("");
+  async function load(reset: boolean, silent = false) {
+    if (!silent) {
+      if (reset) setLoading(true);
+      else setLoadingMore(true);
+      setError("");
+    }
     try {
-      const pageOffset = reset ? 0 : offset;
-      const fetchPage = async () =>
+      const fetchPageAt = async (pageOffset: number) =>
         readResponse<{
           issues: WorkspaceIssue[];
           nextOffset: number;
@@ -381,22 +389,108 @@ export function WorkspaceIssues({
             { signal: AbortSignal.timeout(20_000) },
           ),
         );
-      // First page is cached for a minute (tab switches are instant);
-      // "load more" and Refresh always fetch live.
-      const data =
-        reset && pageOffset === 0
-          ? await fetchIssuesPage0Cached(workspaceId, fetchPage)
-          : await fetchPage();
+      type Page = Awaited<ReturnType<typeof fetchPageAt>>;
+      let data: Page;
+      if (silent && reset) {
+        // Living refresh: always live (never the minute cache), and refetch
+        // enough pages to cover what the user already loaded — plus one
+        // page of slack so order shifts can't hide the open issue.
+        let all: WorkspaceIssue[] = [];
+        let page = await fetchPageAt(0);
+        all = [...all, ...page.issues];
+        const target = issuesCountRef.current + Math.max(page.issues.length, 1);
+        while (page.hasMore && all.length < target && page.nextOffset > 0) {
+          page = await fetchPageAt(page.nextOffset);
+          all = [...all, ...page.issues];
+        }
+        data = { ...page, issues: all };
+      } else if (reset && !silent) {
+        // First page is cached for a minute on plain loads (tab switches are
+        // instant); Refresh and silent live ticks always fetch live.
+        data = await fetchIssuesPage0Cached(workspaceId, () => fetchPageAt(0));
+      } else {
+        data = await fetchPageAt(reset ? 0 : offset);
+      }
       setIssues((current) => (reset ? data.issues : [...current, ...data.issues]));
       setOffset(data.nextOffset);
       setHasMore(data.hasMore);
       setSource(data.source ?? "");
       setHint(data.hint ?? "");
+      setLastSyncAt(new Date());
+      if (silent) {
+        // Living detail: if the open issue changed upstream, refresh it
+        // (and its ribbon) instead of showing stale data. If the whole
+        // list was fetched and the issue is gone (closed/deleted), step
+        // back to the list rather than showing a ghost.
+        const sel = selectedRef.current;
+        if (sel) {
+          const fresh = data.issues.find(
+            (i) => i.repository_full_name === sel.repo && i.issue_number === sel.number,
+          );
+          if (
+            fresh &&
+            selUpdatedRef.current &&
+            fresh.issue_updated_at !== selUpdatedRef.current
+          ) {
+            void openIssue(fresh);
+          } else if (!fresh && !data.hasMore && selUpdatedRef.current) {
+            selUpdatedRef.current = "";
+            depAutoOpenedForRef.current = null;
+            setSelected(null);
+            setDetail(null);
+            setDepModel(null);
+          }
+        }
+      }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load issues.");
+      if (!silent)
+        setError(cause instanceof Error ? cause.message : "Could not load issues.");
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
+      if (!silent) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    }
+  }
+
+  async function loadOrg(silent = false) {
+    // Silent ticks must bypass the minute cache or they'd poll stale data.
+    if (silent) clearOrgCache(workspaceId);
+    try {
+      const data = await fetchOrgCached(workspaceId, async () => {
+        const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`);
+        return response.ok ? ((await readJsonSafe(response)) as never) : null;
+      });
+      const payload = data as {
+        units?: Array<{ id: string; kind: string; name: string; parentId: string | null }>;
+        repoToUnitId?: Record<string, string>;
+        boundaryContracts?: BoundaryContract[];
+        notes?: string[];
+        radar?: typeof radar;
+        handoffs?: typeof handoffs;
+        collisions?: typeof collisions;
+        preflight?: typeof preflight;
+      } | null;
+      setBoundaryContracts(payload?.boundaryContracts ?? []);
+      setOrgNotes(payload?.notes ?? []);
+      if (payload?.radar)
+        setRadar({
+          presence: payload.radar.presence ?? [],
+          reviews: payload.radar.reviews ?? [],
+        });
+      if (payload?.handoffs)
+        setHandoffs({
+          lanes: payload.handoffs.lanes ?? [],
+          invariants: payload.handoffs.invariants ?? [],
+        });
+      setCollisions(payload?.collisions ?? []);
+      setPreflight(payload?.preflight ?? []);
+      setRepoToUnitId(payload?.repoToUnitId ?? {});
+      setUnitNames(Object.fromEntries((payload?.units ?? []).map((u) => [u.id, u.name])));
+      setPodOptions((payload?.units ?? []).filter((u) => u.kind === "pod" || u.kind === "domain"));
+    } catch {
+      // Fail soft on silent ticks; the first load keeps its empty state.
+      if (!silent) setBoundaryContracts([]);
     }
   }
 
@@ -405,53 +499,28 @@ export function WorkspaceIssues({
     setOffset(0);
     setSelected(null);
     setDetail(null);
+    selUpdatedRef.current = "";
     void load(true);
     setPodFilter("all");
     setSearch("");
-    fetchOrgCached(workspaceId, async () => {
-      const response = await fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/org`);
-      return response.ok ? ((await readJsonSafe(response)) as never) : null;
-    })
-      .then(
-        (
-          data: {
-            units?: Array<{ id: string; kind: string; name: string; parentId: string | null }>;
-            repoToUnitId?: Record<string, string>;
-            boundaryContracts?: BoundaryContract[];
-            notes?: string[];
-            radar?: typeof radar;
-            handoffs?: typeof handoffs;
-            collisions?: typeof collisions;
-            preflight?: typeof preflight;
-          } | null,
-        ) => {
-          setBoundaryContracts(data?.boundaryContracts ?? []);
-          setOrgNotes(data?.notes ?? []);
-          if (data?.radar)
-            setRadar({
-              presence: data.radar.presence ?? [],
-              reviews: data.radar.reviews ?? [],
-            });
-          if (data?.handoffs)
-            setHandoffs({
-              lanes: data.handoffs.lanes ?? [],
-              invariants: data.handoffs.invariants ?? [],
-            });
-          setCollisions(data?.collisions ?? []);
-          setPreflight(data?.preflight ?? []);
-          setRepoToUnitId(data?.repoToUnitId ?? {});
-          setUnitNames(Object.fromEntries((data?.units ?? []).map((u) => [u.id, u.name])));
-          setPodOptions((data?.units ?? []).filter((u) => u.kind === "pod" || u.kind === "domain"));
-        },
-      )
-      .catch(() => {
-        setBoundaryContracts([]);
-      });
+    void loadOrg(false);
     // Reload when the workspace changes or the user hits Refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId, orgNonce]);
 
+  // Living system: every 30s (paused while hidden, instant on return)
+  // silently refetch issues + org so a change made anywhere — GitHub or
+  // another tab — shows here without a manual Refresh. Failures are
+  // ignored on ticks; the last good data stays on screen.
+  useLiveRefresh(() => {
+    void load(true, true);
+    void loadOrg(true);
+  }, 30_000);
+
   async function openIssue(issue: WorkspaceIssue) {
+    selUpdatedRef.current = issue.issue_updated_at ?? "";
+    // A (re)open — click or upstream change — shows the ribbon again.
+    depAutoOpenedForRef.current = null;
     setSelected({
       repo: issue.repository_full_name,
       number: issue.issue_number,
@@ -603,6 +672,7 @@ export function WorkspaceIssues({
         <button
           type="button"
           onClick={() => {
+            selUpdatedRef.current = "";
             setSelected(null);
             setDetail(null);
           }}
@@ -1074,6 +1144,13 @@ export function WorkspaceIssues({
             {issues.length} open · {collisions.length} cross-team collision
             {collisions.length === 1 ? "" : "s"}
             {source.includes("live") ? " · live from GitHub" : ""}
+          </p>
+          <p className="mt-1 flex items-center gap-1.5 text-[11px] text-emerald-300/90" aria-live="polite">
+            <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
+            Live — auto-refreshes every 30s
+            {lastSyncAt
+              ? ` · synced ${lastSyncAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
+              : ""}
           </p>
           {orgNotes.length > 0 && (
             <p className="text-muted-foreground mt-1 line-clamp-2 max-w-xl text-[11px] leading-relaxed">

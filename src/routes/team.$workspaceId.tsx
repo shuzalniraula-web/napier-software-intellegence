@@ -18,6 +18,7 @@ import {
   MemoryIcon,
 } from "@/components/graph/WorkspaceIcons";
 import { TeamWorkspaceGraph } from "@/components/graph/TeamWorkspaceGraph";
+import { useLiveRefresh } from "@/lib/use-live-refresh";
 import { SafeBoundary } from "@/components/SafeBoundary";
 import { WorkspaceCompany } from "@/components/team/WorkspaceCompany";
 import { LessonDetailPage } from "@/components/team/LessonDetailPage";
@@ -135,62 +136,77 @@ function TeamWorkspaceDashboardPage() {
   const [creatingInvite, setCreatingInvite] = useState(false);
   const perspective = getTeamPerspective(perspectiveId);
 
-  const loadWorkspace = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  const loadWorkspace = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setLoading(true);
+        setError("");
+      }
     try {
       // Essential first: the shell paints as soon as identity, workspace and
       // repositories land. Signals/phase2/app-status stream in right after
       // (each fail-soft) instead of holding the whole page hostage.
       const [memberships, detail, repositoryResult] = await Promise.all([
-        fetch("/api/team/workspaces").then((response) =>
+        fetch("/api/team/workspaces", { cache: "no-store" }).then((response) =>
           readResponse<{ workspaces: Workspace[] } & { user: { id: string; login: string } }>(
             response,
           ),
         ),
-        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}`).then((response) =>
+        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}`, {
+          cache: "no-store",
+        }).then((response) =>
           readResponse<{ workspace: Workspace; members: Member[] }>(response),
         ),
-        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/repositories`).then(
-          (response) => readResponse<{ repositories: SharedRepository[] }>(response),
-        ),
+        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/repositories`, {
+          cache: "no-store",
+        }).then((response) => readResponse<{ repositories: SharedRepository[] }>(response)),
       ]);
       const listed = memberships.workspaces.find((item) => item.id === workspaceId);
       if (!listed) throw new Error("This workspace is not available to your GitHub account.");
       setWorkspace(detail.workspace);
       setMembers(detail.members);
       setRepositories(repositoryResult.repositories);
-      trackOnce(`workspace-${workspaceId}`, "workspace_opened", {
-        workspaceId,
-        repoCount: repositoryResult.repositories.length,
-        memberCount: detail.members.length,
-      });
-      let stored: string | null = null;
-      try {
-        stored = localStorage.getItem(`nykst.team.perspective.v1:${workspaceId}`);
-      } catch {
-        /* browser storage may be disabled */
+      if (!silent) {
+        trackOnce(`workspace-${workspaceId}`, "workspace_opened", {
+          workspaceId,
+          repoCount: repositoryResult.repositories.length,
+          memberCount: detail.members.length,
+        });
+        let stored: string | null = null;
+        try {
+          stored = localStorage.getItem(`nykst.team.perspective.v1:${workspaceId}`);
+        } catch {
+          /* browser storage may be disabled */
+        }
+        if (!stored) setPerspectiveId(perspectiveForRole(detail.workspace.role));
+        // Warm the heavy per-tab caches now, while the user reads the shell:
+        // the first click on Company/Issues/Activity/Scorecard becomes a hit.
+        void fetchOrgPayload(workspaceId).catch(() => undefined);
+        void fetchConsequenceCached(workspaceId).catch(() => undefined);
       }
-      if (!stored) setPerspectiveId(perspectiveForRole(detail.workspace.role));
-      // Warm the heavy per-tab caches now, while the user reads the shell:
-      // the first click on Company/Issues/Activity/Scorecard becomes a hit.
-      void fetchOrgPayload(workspaceId).catch(() => undefined);
-      void fetchConsequenceCached(workspaceId).catch(() => undefined);
       // Deferred feeds (fail-soft to null, exactly as before).
       void Promise.all([
-        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/signals`)
+        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/signals`, {
+          cache: "no-store",
+        })
           .then((response) => (response.ok ? (response.json() as Promise<SignalFeed>) : null))
           .catch(() => null),
-        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/phase2`)
+        fetch(`/api/team/workspaces/${encodeURIComponent(workspaceId)}/phase2`, {
+          cache: "no-store",
+        })
           .then((response) => (response.ok ? (response.json() as Promise<Phase2Snapshot>) : null))
           .catch(() => null),
         fetch(`/api/github/app/status?workspaceId=${encodeURIComponent(workspaceId)}`)
           .then((response) => (response.ok ? (response.json() as Promise<AppInstallStatus>) : null))
           .catch(() => null),
       ]).then(([signalResult, phase2Result, appStatusResult]) => {
-        setSignalFeed(signalResult);
-        setPhase2(phase2Result);
-        setAppInstall(
+        // Silent ticks keep last-good feeds on any transient failure.
+        if (signalResult) setSignalFeed(signalResult);
+        else if (!silent) setSignalFeed(signalResult);
+        if (phase2Result) setPhase2(phase2Result);
+        else if (!silent) setPhase2(phase2Result);
+        if (!silent || appStatusResult)
+          setAppInstall(
           appStatusResult?.configured
             ? {
                 configured: true,
@@ -212,17 +228,25 @@ function TeamWorkspaceDashboardPage() {
         );
       });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load this company workspace.");
+      if (!silent)
+        setError(cause instanceof Error ? cause.message : "Could not load this company workspace.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }, [workspaceId]);
+  },
+  [workspaceId],
+  );
 
   useEffect(() => {
     setTab("company");
     setRepositories([]);
-    void loadWorkspace();
+    void loadWorkspace(false);
   }, [loadWorkspace]);
+
+  // Living shell: silently re-read workspace/repos/members/signals every
+  // 60s (paused while hidden) so a repo added or analyzed anywhere shows
+  // up here — and re-triggers the graph context — without a reload.
+  useLiveRefresh(() => void loadWorkspace(true), 60_000);
 
   useEffect(() => {
     setPerspectiveLoaded(false);

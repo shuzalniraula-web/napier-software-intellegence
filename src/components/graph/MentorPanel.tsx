@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -18,6 +18,7 @@ import type { RoleDef } from "@/lib/access";
 import { knownRemedy, useRemediation, type IssueLike } from "@/lib/remediation";
 import { groupIssuesBySystem, type IssueGroupInput } from "@/lib/issue-groups";
 import { useChatMemory } from "@/lib/chat-memory";
+import { useLiveRefresh } from "@/lib/use-live-refresh";
 import type { ProblemTrace, RepositorySnapshot } from "@/lib/repository-graph";
 import { CoworkAgents } from "./CoworkAgents";
 import { VirtualCodeLab } from "./VirtualCodeLab";
@@ -2904,18 +2905,23 @@ function MentorPanelInner({
   // can be stale or absent, so with a connected repository we read GitHub
   // directly — no workspace membership needed — and prefer those rows.
   const [liveIssues, setLiveIssues] = useState<typeof issues>([]);
-  useEffect(() => {
-    const repo = repositorySnapshot?.repository?.full_name ?? "";
-    if (!repo) {
-      setLiveIssues([]);
-      return;
-    }
-    let alive = true;
-    setLiveIssues([]);
-    fetch(`/api/self/issues-live?repo=${encodeURIComponent(repo)}`)
-      .then(async (response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (!alive || !data?.success || !Array.isArray(data.issues)) return;
+  const [liveSyncedAt, setLiveSyncedAt] = useState<Date | null>(null);
+  const loadLiveIssues = useCallback(
+    async (silent = false) => {
+      const repo = repositorySnapshot?.repository?.full_name ?? "";
+      if (!repo) {
+        if (!silent) setLiveIssues([]);
+        return;
+      }
+      // Initial load clears to snapshot rows; silent ticks keep the last
+      // good live rows on screen until fresh ones arrive (no flicker).
+      if (!silent) setLiveIssues([]);
+      try {
+        const response = await fetch(`/api/self/issues-live?repo=${encodeURIComponent(repo)}`, {
+          cache: "no-store",
+        });
+        const data = response.ok ? await response.json() : null;
+        if (!data?.success || !Array.isArray(data.issues)) return;
         setLiveIssues(
           data.issues.map((item: Record<string, unknown>) => ({
             id: String(item["id"] ?? ""),
@@ -2928,12 +2934,20 @@ function MentorPanelInner({
             likelyFiles: [],
           })),
         );
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [repositorySnapshot?.repository?.full_name]);
+        setLiveSyncedAt(new Date());
+      } catch {
+        // Fail soft: snapshot rows (or last live rows) stay displayed.
+      }
+    },
+    [repositorySnapshot?.repository?.full_name],
+  );
+  useEffect(() => {
+    void loadLiveIssues(false);
+  }, [loadLiveIssues]);
+
+  // Living panel: re-read GitHub's open issues every 30s (paused while
+  // hidden) so a create/close/edit shows up here without reopening the repo.
+  useLiveRefresh(() => void loadLiveIssues(true), 30_000);
 
   // Displayed rows: live GitHub rows when present, enriched with the
   // snapshot's file evidence so depth works for the rows actually shown
@@ -3220,6 +3234,13 @@ function MentorPanelInner({
               Tracked signals for this {kindLabel[node.kind].toLowerCase()}, classified by the Rust
               issue engine. Click a category — it stays selected until you click another.
             </p>
+            {liveSyncedAt && (
+              <p className="flex items-center gap-1.5 text-[11px] text-emerald-300/90" aria-live="polite">
+                <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
+                Live — auto-refreshes every 30s · synced{" "}
+                {liveSyncedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+              </p>
+            )}
 
             {/* Horizontal category tabs: Open · Blast Risk · Silent Drift · Ready & Blocked */}
             <div
