@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ArrowUpRight, LoaderCircle, Search } from "lucide-react";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
@@ -9,6 +9,7 @@ import { githubCodeUrl } from "@/lib/consequence-explain";
 import { WorkspaceSignals, type Feed } from "@/components/team/WorkspaceSignals";
 import { DependencyRibbon } from "@/components/graph/DependencyRibbon";
 import { buildIssueDependencyModel, type DependencyModel } from "@/lib/dependency-model";
+import { groupIssuesBySystem } from "@/lib/issue-groups";
 import type { GraphNode } from "@/lib/graph-data";
 
 /**
@@ -266,6 +267,7 @@ export function WorkspaceIssues({
   const [segment, setSegment] = useState<
     "open-issues" | "activity" | "ripple" | "radar" | "handoffs"
   >("open-issues");
+  const [issueViewMode, setIssueViewMode] = useState<"repo" | "system">("repo");
   const [handoffs, setHandoffs] = useState<{
     lanes: Array<{
       upstreamUnitId: string;
@@ -554,6 +556,34 @@ export function WorkspaceIssues({
       labelNames(issue.labels).some((label) => label.toLowerCase().includes(q))
     );
   });
+
+  const systemGroups = useMemo(
+    () =>
+      groupIssuesBySystem(visibleIssues, (issue) => ({
+        title: issue.title,
+        labels: labelNames(issue.labels),
+        touchedPaths: issue.touchedPaths,
+        haystack: [issue.repository_full_name],
+      })),
+    [visibleIssues],
+  );
+
+  const issueRows =
+    issueViewMode === "system"
+      ? systemGroups.flatMap((g) => [
+          {
+            kind: "header" as const,
+            label: g.label,
+            count: g.issues.length,
+            repos: new Set(g.issues.map((i) => i.repository_full_name)).size,
+          },
+          ...g.issues.map((issue) => ({
+            kind: "issue" as const,
+            issue,
+            index: visibleIssues.indexOf(issue),
+          })),
+        ])
+      : visibleIssues.map((issue, index) => ({ kind: "issue" as const, issue, index }));
 
   const findIssue = (repository: string, number: string) =>
     issues.find((x) => x.repository_full_name === repository && x.issue_number === number);
@@ -1201,9 +1231,40 @@ export function WorkspaceIssues({
                 </div>
               )}
 
+              <div className="mb-3 flex gap-1.5" role="group" aria-label="Issue view">
+                <button
+                  type="button"
+                  aria-pressed={issueViewMode === "repo"}
+                  onClick={() => setIssueViewMode("repo")}
+                  className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors ${issueViewMode === "repo" ? "border-primary/40 bg-primary/15 text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}
+                >
+                  Repo issues
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={issueViewMode === "system"}
+                  onClick={() => setIssueViewMode("system")}
+                  className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors ${issueViewMode === "system" ? "border-primary/40 bg-primary/15 text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}
+                >
+                  System issues
+                </button>
+              </div>
               {visibleIssues.length > 0 ? (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {visibleIssues.map((issue, i) => (
+                  {issueRows.map((row) => {
+                    if (row.kind === "header")
+                      return (
+                        <div
+                          key={`gh-${row.label}`}
+                          className="text-muted-foreground sm:col-span-2 mt-2 text-[11px] font-semibold tracking-wider uppercase"
+                        >
+                          {row.label} · {row.count} issue{row.count === 1 ? "" : "s"} ·{" "}
+                          {row.repos} repo{row.repos === 1 ? "" : "s"}
+                        </div>
+                      );
+                    const issue = row.issue;
+                    const i = row.index;
+                    return (
                     <div
                       key={`${issue.repository_full_name}#${issue.issue_number}`}
                       role="button"
@@ -1250,7 +1311,8 @@ export function WorkspaceIssues({
                         </span>
                       </span>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="border-border bg-card rounded-2xl border border-dashed p-6 text-center">

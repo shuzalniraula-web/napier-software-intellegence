@@ -16,6 +16,7 @@ import { SPRING_BOUNCY, SPRING_SHEET, SPRING_TACTILE } from "@/lib/motion";
 import { childKindLabel, childrenOf, kindLabel, type GraphNode } from "@/lib/graph-data";
 import type { RoleDef } from "@/lib/access";
 import { knownRemedy, useRemediation, type IssueLike } from "@/lib/remediation";
+import { groupIssuesBySystem } from "@/lib/issue-groups";
 import { useChatMemory } from "@/lib/chat-memory";
 import type { ProblemTrace, RepositorySnapshot } from "@/lib/repository-graph";
 import { CoworkAgents } from "./CoworkAgents";
@@ -2816,6 +2817,7 @@ function MentorPanelInner({
   };
 
   const [openDepth, setOpenDepth] = useState<string | null>(issues[0]?.id ?? null);
+  const [issueViewMode, setIssueViewMode] = useState<"repo" | "system">("repo");
 
   // Connecting GitHub must visibly change this panel. The snapshot's issues
   // can be stale or absent, so with a connected repository we read GitHub
@@ -3285,6 +3287,20 @@ function MentorPanelInner({
                               : "",
                         }),
                       );
+                      const issueRows =
+                        issueViewMode === "system"
+                          ? groupIssuesBySystem(displayIssues, (issue) => ({
+                              title: issue.title,
+                              touchedPaths:
+                                "likelyFiles" in issue && Array.isArray(issue.likelyFiles)
+                                  ? issue.likelyFiles
+                                  : [],
+                              haystack: ["area" in issue ? String(issue.area ?? "") : ""],
+                            })).flatMap((g) => [
+                              { kind: "header" as const, label: g.label, count: g.issues.length },
+                              ...g.issues.map((issue) => ({ kind: "issue" as const, issue })),
+                            ])
+                          : displayIssues.map((issue) => ({ kind: "issue" as const, issue }));
                       return (
                         <>
                           <p className="text-muted-foreground mb-2 font-mono text-[9px]">
@@ -3292,13 +3308,36 @@ function MentorPanelInner({
                             full issue page · click a file in the depth block to open it in the
                             graph
                           </p>
+                          <div className="mb-2 flex gap-1.5" role="group" aria-label="Issue view">
+                            {(["repo", "system"] as const).map((m) => (
+                              <button
+                                key={m}
+                                type="button"
+                                aria-pressed={issueViewMode === m}
+                                onClick={() => setIssueViewMode(m)}
+                                className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-colors ${issueViewMode === m ? "border-primary/40 bg-primary/15 text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}
+                              >
+                                {m === "repo" ? "Repo issues" : "System issues"}
+                              </button>
+                            ))}
+                          </div>
                           <motion.div
                             variants={listStagger}
                             initial="hidden"
                             animate="show"
                             className="space-y-2"
                           >
-                            {displayIssues.map((issue) => {
+                            {issueRows.map((row) => {
+                              if (row.kind === "header")
+                                return (
+                                  <div
+                                    key={`gh-${row.label}`}
+                                    className="text-muted-foreground pt-1 font-mono text-[9px] font-semibold tracking-wider uppercase"
+                                  >
+                                    {row.label} · {row.count}
+                                  </div>
+                                );
+                              const issue = row.issue;
                               const number =
                                 issue.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ??
                                 issue.id.match(/(\d+)/)?.[1] ??
