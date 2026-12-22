@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ArrowUpRight, LoaderCircle, Search } from "lucide-react";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
@@ -257,6 +257,7 @@ export function WorkspaceIssues({
   const [depModel, setDepModel] = useState<DependencyModel | null>(null);
   const [depLoading, setDepLoading] = useState(false);
   const [depError, setDepError] = useState("");
+  const depAutoOpenedForRef = useRef<string | null>(null);
   const [fixPlans, setFixPlans] = useState<FixPlan[]>([]);
   const [unitNames, setUnitNames] = useState<Record<string, string>>({});
   const [podOptions, setPodOptions] = useState<Array<{ id: string; name: string }>>([]);
@@ -563,6 +564,32 @@ export function WorkspaceIssues({
     setDepError("");
   }
 
+  // Clicking an issue (either type) opens its detail with the dependency
+  // ribbon already showing its chains — no (^) chrome in Issues. Closing
+  // the ribbon lands back on the detail page underneath.
+  useEffect(() => {
+    if (!detail) {
+      depAutoOpenedForRef.current = null;
+      return;
+    }
+    const key = `${detail.issue.repositoryFullName}#${detail.issue.number}`;
+    if (depAutoOpenedForRef.current === key) return;
+    depAutoOpenedForRef.current = key;
+    void openDependencies({
+      title: detail.issue.title,
+      number: detail.issue.number,
+      state: detail.issue.state,
+      repoFull: detail.issue.repositoryFullName,
+      touched: detail.touchedPaths,
+      extra: [
+        ...detail.linkedPulls.flatMap((p) => p.files),
+        ...detail.linkedCommits.flatMap((c) => c.files),
+      ],
+      body: detail.issue.body,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail]);
+
   function createFixPlan(detailValue: IssueDetail) {
     const plan: FixPlan = {
       issueNumber: detailValue.issue.number,
@@ -596,10 +623,45 @@ export function WorkspaceIssues({
   const findIssue = (repository: string, number: string) =>
     issues.find((x) => x.repository_full_name === repository && x.issue_number === number);
 
+  const depOverlay =
+    depOpen &&
+    createPortal(
+      <div className="fixed inset-0 z-50">
+        {depLoading ? (
+          <div className="bg-background absolute inset-0 grid place-items-center">
+            <div className="text-muted-foreground flex items-center gap-2 text-sm">
+              <LoaderCircle className="size-4 animate-spin" /> Tracing this issue's
+              dependencies…
+            </div>
+          </div>
+        ) : depError ? (
+          <div className="bg-background absolute inset-0 grid place-items-center p-6">
+            <div className="border-border bg-card max-w-md rounded-2xl border p-5 text-center">
+              <p className="text-sm font-semibold">Dependencies unavailable</p>
+              <p role="alert" className="text-destructive mt-2 text-xs">
+                {depError}
+              </p>
+              <button
+                type="button"
+                onClick={closeDependencies}
+                className="border-border mt-4 rounded-full border px-3.5 py-1.5 text-xs font-semibold"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        ) : depModel ? (
+          <DependencyRibbon model={depModel} onClose={closeDependencies} />
+        ) : null}
+      </div>,
+      document.body,
+    );
+
   // ---------- detail view: everything about this issue, on one page ----------
   if (selected)
     return (
       <div className="animate-rise mx-auto max-w-3xl space-y-4 py-2">
+        {depOverlay}
         <button
           type="button"
           onClick={() => {
@@ -647,27 +709,6 @@ export function WorkspaceIssues({
                   </span>
                 ))}
               </div>
-              <button
-                type="button"
-                disabled={depLoading}
-                onClick={() =>
-                  void openDependencies({
-                    title: detail.issue.title,
-                    number: detail.issue.number,
-                    state: detail.issue.state,
-                    repoFull: detail.issue.repositoryFullName,
-                    touched: detail.touchedPaths,
-                    extra: [
-                      ...detail.linkedPulls.flatMap((p) => p.files),
-                      ...detail.linkedCommits.flatMap((c) => c.files),
-                    ],
-                    body: detail.issue.body,
-                  })
-                }
-                className="border-primary/40 bg-primary/10 text-primary mt-3 inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors hover:bg-primary/20 disabled:opacity-60"
-              >
-                <span aria-hidden="true">(^)</span> Dependencies
-              </button>
               <h2 className="mt-3 text-3xl leading-tight font-semibold tracking-tight">
                 {detail.issue.title}
               </h2>
@@ -1288,27 +1329,6 @@ export function WorkspaceIssues({
                           Open
                           <ArrowUpRight className="size-3.5" />
                         </span>
-                        <button
-                          type="button"
-                          aria-label="Show dependencies for this issue"
-                          title="Dependencies (^)"
-                          disabled={depLoading}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void openDependencies({
-                              title: issue.title,
-                              number: issue.issue_number,
-                              state: issue.state,
-                              repoFull: issue.repository_full_name,
-                              touched: issue.touchedPaths,
-                              extra: [],
-                              body: issue.body,
-                            });
-                          }}
-                          className="text-primary ml-2 inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-primary/40 text-[11px] font-bold transition-colors hover:bg-primary/15 disabled:opacity-50"
-                        >
-                          (^)
-                        </button>
                       </span>
                     </div>
                   ))}
@@ -1653,38 +1673,7 @@ export function WorkspaceIssues({
         </div>
       )}
 
-      {depOpen &&
-        createPortal(
-          <div className="fixed inset-0 z-50">
-            {depLoading ? (
-              <div className="bg-background absolute inset-0 grid place-items-center">
-                <div className="text-muted-foreground flex items-center gap-2 text-sm">
-                  <LoaderCircle className="size-4 animate-spin" /> Tracing this issue's
-                  dependencies…
-                </div>
-              </div>
-            ) : depError ? (
-              <div className="bg-background absolute inset-0 grid place-items-center p-6">
-                <div className="border-border bg-card max-w-md rounded-2xl border p-5 text-center">
-                  <p className="text-sm font-semibold">Dependencies unavailable</p>
-                  <p role="alert" className="text-destructive mt-2 text-xs">
-                    {depError}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={closeDependencies}
-                    className="border-border mt-4 rounded-full border px-3.5 py-1.5 text-xs font-semibold"
-                  >
-                    Close
-                  </button>
-                </div>
-              </div>
-            ) : depModel ? (
-              <DependencyRibbon model={depModel} onClose={closeDependencies} />
-            ) : null}
-          </div>,
-          document.body,
-        )}
+      {depOverlay}
     </div>
   );
 }

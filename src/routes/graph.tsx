@@ -106,6 +106,15 @@ function GraphPage() {
   const [systemDossier, setSystemDossier] = useState<GraphNode | null>(null);
   const [snapshot, setSnapshot] = useState<IngestionSnapshot | null>(null);
   const [depNode, setDepNode] = useState<GraphNode | null>(null);
+  const [depIssueMeta, setDepIssueMeta] = useState<{
+    nodeId: string;
+    title: string;
+    number: string;
+    state: string;
+    reason: string;
+    anchors: number;
+    url?: string;
+  } | null>(null);
   const [teams, setTeams] = useState<TeamInfo[]>([]);
   const [phase2, setPhase2] = useState<Phase2Snapshot | null>(null);
   const [demoMode, setDemoMode] = useState(false);
@@ -338,19 +347,82 @@ function GraphPage() {
     walk(root);
     return { allNodes, parentOf };
   }, [root]);
-  const depModel = useMemo(
-    () =>
-      depNode
-        ? buildDependencyModel(depNode, {
-            snapshotAnalysis: snapshot?.payload?.analysis,
-            snapshotRepo: snapshot?.repository_full_name ?? null,
-            allNodes: depAllNodes,
-            parentOf: depParentOf,
-            allRepoFulls: snapshot ? [snapshot.repository_full_name] : [],
-          })
-        : null,
-    [depNode, snapshot, depAllNodes, depParentOf],
-  );
+  const depModel = useMemo(() => {
+    if (!depNode) return null;
+    const model = buildDependencyModel(depNode, {
+      snapshotAnalysis: snapshot?.payload?.analysis,
+      snapshotRepo: snapshot?.repository_full_name ?? null,
+      allNodes: depAllNodes,
+      parentOf: depParentOf,
+      allRepoFulls: snapshot ? [snapshot.repository_full_name] : [],
+    });
+    if (depIssueMeta && depNode.id === depIssueMeta.nodeId) {
+      model.centerLabel = depIssueMeta.title;
+      model.centerSub = `${snapshot?.repository_full_name ?? ""} · #${depIssueMeta.number} · ${depIssueMeta.state}`;
+      model.scopeNote = `Anchored on ${depIssueMeta.anchors} file(s) — ${depIssueMeta.reason}. ${model.scopeNote}`;
+    }
+    return model;
+  }, [depNode, depIssueMeta, snapshot, depAllNodes, depParentOf]);
+
+  // Clicking an issue in MentorPanel opens its dependency ribbon right here
+  // (no (^) button shown in Issues). Returns false without a real analysis
+  // so the panel keeps its previous navigation behavior (e.g. demo mode).
+  function openIssueDependencies(anchor: {
+    title: string;
+    number: string;
+    state: string;
+    repoFull: string;
+    files: string[];
+    url: string;
+  }): boolean {
+    const analysis = snapshot?.payload?.analysis;
+    if (!snapshot || !analysis) return false;
+    const analysisFiles = new Set(analysis.files.map((f) => f.path));
+    const anchors = [
+      ...new Set(
+        anchor.files.map((p) => p.replace(/^\.\//, "")).filter((p) => analysisFiles.has(p)),
+      ),
+    ];
+    const base = {
+      id: `issue:${anchor.repoFull}#${anchor.number}`,
+      summary: "",
+      owners: [] as string[],
+      dependencies: [] as string[],
+      dependents: [] as string[],
+      blast: { services: 0, modules: 0, files: anchors.length, teams: 0, level: "Low" as const },
+      expandable: true,
+    };
+    const node = (
+      anchors.length
+        ? {
+            ...base,
+            label: anchor.title,
+            kind: "module" as const,
+            repo: anchor.repoFull,
+            analysisRef: { type: "group" as const, key: anchor.repoFull, paths: anchors },
+          }
+        : {
+            ...base,
+            label: anchor.title,
+            kind: "service" as const,
+            repo: anchor.repoFull,
+            analysisRef: { type: "repository" as const, key: anchor.repoFull, paths: [] as string[] },
+          }
+    ) as unknown as GraphNode;
+    setDepIssueMeta({
+      nodeId: node.id,
+      title: anchor.title,
+      number: anchor.number,
+      state: anchor.state,
+      reason: anchors.length
+        ? "files this issue is linked to in the analysis"
+        : "repository level — no file link in this issue",
+      anchors: anchors.length,
+      ...(anchor.url ? { url: anchor.url } : {}),
+    });
+    setDepNode(node);
+    return true;
+  }
   const problems = useMemo(
     () => (snapshot ? traceRepositoryProblems(snapshot.payload) : []),
     [snapshot],
@@ -943,7 +1015,10 @@ function GraphPage() {
                       childKind={childKind}
                       onSelect={drill}
                       onInspect={setActiveDossier}
-                      onDependencies={(node) => setDepNode(node)}
+                      onDependencies={(node) => {
+                        setDepIssueMeta(null);
+                        setDepNode(node);
+                      }}
                       selectedId={activeSelected?.id}
                       technical={true}
                       nodeSignals={nodeSignals}
@@ -951,7 +1026,13 @@ function GraphPage() {
                     {depNode && depModel && (
                       <DependencyRibbon
                         model={depModel}
-                        onClose={() => setDepNode(null)}
+                        onClose={() => {
+                          setDepNode(null);
+                          setDepIssueMeta(null);
+                        }}
+                        {...(depIssueMeta?.url
+                          ? { fullIssueHref: depIssueMeta.url, fullIssueLabel: "Open full issue" }
+                          : {})}
                       />
                     )}
                   </div>
@@ -1030,6 +1111,7 @@ function GraphPage() {
             }
             onOpen={drill}
             onJumpToPath={jumpToPath}
+            onOpenIssueDependencies={openIssueDependencies}
             activeWorkspaceTab="brief"
             expanded={true}
             {...(snapshot ? { repositoryProblems: orderedProblems } : {})}

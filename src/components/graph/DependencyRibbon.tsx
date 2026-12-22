@@ -58,10 +58,15 @@ export function DependencyRibbon({
   model,
   onClose,
   onOpenRepo,
+  fullIssueHref,
+  fullIssueLabel,
 }: {
   model: DependencyModel;
   onClose: () => void;
   onOpenRepo?: (repoFull: string) => void;
+  /** Optional "open the full issue" link shown in the header (single-repo issues). */
+  fullIssueHref?: string | undefined;
+  fullIssueLabel?: string | undefined;
 }) {
   const [mode, setMode] = useState<"grouped" | "all">("grouped");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -346,6 +351,16 @@ export function DependencyRibbon({
               Everything at once
             </button>
           </div>
+          {fullIssueHref && (
+            <a
+              href={fullIssueHref}
+              target="_blank"
+              rel="noreferrer"
+              className="border-border text-muted-foreground hover:text-foreground rounded-full border px-3 py-1.5 text-[12px] font-semibold whitespace-nowrap"
+            >
+              {fullIssueLabel ?? "Open full issue"} ↗
+            </a>
+          )}
           <button
             type="button"
             onClick={onClose}

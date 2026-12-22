@@ -2744,6 +2744,7 @@ function MentorPanelInner({
   activeWorkspaceTab,
   expanded = false,
   onOpenBuildspace,
+  onOpenIssueDependencies,
 }: {
   node: GraphNode;
   role: RoleDef;
@@ -2763,6 +2764,11 @@ function MentorPanelInner({
   expanded?: boolean;
   /** Co Work synthesis handoff: switch the workspace to Buildspace. */
   onOpenBuildspace?: (() => void) | undefined;
+  /** Issue click opens the (^) dependency ribbon (single-repo graph page).
+      Return true when the ribbon opened. */
+  onOpenIssueDependencies?: ((
+    anchor: { title: string; number: string; state: string; repoFull: string; files: string[]; url: string },
+  ) => boolean) | undefined;
 }) {
   const voice = voiceOf(role);
   const issues = useMemo(() => {
@@ -3323,7 +3329,29 @@ function MentorPanelInner({
                                           type="button"
                                           onPointerDown={(event) => {
                                             event.stopPropagation();
-                                            if (event.button === 0) window.location.assign(target);
+                                            if (event.button !== 0) return;
+                                            // Clicking an issue (either type) opens its
+                                            // dependency ribbon right here — no (^) button.
+                                            if (
+                                              onOpenIssueDependencies &&
+                                              !demo &&
+                                              deepRepository &&
+                                              number &&
+                                              onOpenIssueDependencies({
+                                                title: issue.title,
+                                                number,
+                                                state: "open",
+                                                repoFull: deepRepository,
+                                                files:
+                                                  "likelyFiles" in issue &&
+                                                  Array.isArray(issue.likelyFiles)
+                                                    ? issue.likelyFiles
+                                                    : [],
+                                                url: issue.url ?? "",
+                                              })
+                                            )
+                                              return;
+                                            window.location.assign(target);
                                           }}
                                           className="text-primary min-w-0 flex-1 truncate text-left text-[11px] hover:underline"
                                           title="Open the full issue detail"
