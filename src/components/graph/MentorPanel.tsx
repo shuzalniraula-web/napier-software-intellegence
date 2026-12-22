@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Link } from "@tanstack/react-router";
 import {
+  ArrowLeft,
   ArrowRight,
   Bot,
   CheckCircle2,
@@ -8,8 +9,13 @@ import {
   ChevronRight,
   CircleAlert,
   ExternalLink,
+  FileCode2,
+  GitCommit,
+  GitPullRequest,
   History,
   Loader2,
+  LoaderCircle,
+  ShieldAlert,
 } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion, type Variants } from "motion/react";
 import { SPRING_BOUNCY, SPRING_SHEET, SPRING_TACTILE } from "@/lib/motion";
@@ -19,6 +25,8 @@ import { knownRemedy, useRemediation, type IssueLike } from "@/lib/remediation";
 import { groupIssuesBySystem, type IssueGroupInput } from "@/lib/issue-groups";
 import { useChatMemory } from "@/lib/chat-memory";
 import { useLiveRefresh } from "@/lib/use-live-refresh";
+import { DependencyRibbon } from "@/components/graph/DependencyRibbon";
+import { buildIssueDependencyModel, type DependencyModel } from "@/lib/dependency-model";
 import type { ProblemTrace, RepositorySnapshot } from "@/lib/repository-graph";
 import { CoworkAgents } from "./CoworkAgents";
 import { VirtualCodeLab } from "./VirtualCodeLab";
@@ -50,6 +58,64 @@ import {
   type VerificationProof,
 } from "@/lib/issue-intelligence";
 import { cn } from "@/lib/utils";
+
+type DependencyEdge = { path: string; role: string; line: number };
+
+type IssueDetail = {
+  issue: {
+    number: string;
+    title: string;
+    body: string;
+    state: string;
+    url: string;
+    author: string;
+    labels: string[];
+    createdAt: string;
+    updatedAt: string;
+    repositoryFullName: string;
+    isPullRequest: boolean;
+    comments: number;
+  };
+  linkedCommits: Array<{
+    sha: string;
+    message: string;
+    date: string;
+    url: string;
+    files: string[];
+  }>;
+  linkedPulls: Array<{
+    number: string;
+    title: string;
+    state: string;
+    merged: boolean;
+    url: string;
+    files: string[];
+  }>;
+  touchedPaths: string[];
+  dependencies: {
+    direct: DependencyEdge[];
+    directCount: number;
+    micro: DependencyEdge[];
+    tests: string[];
+    services: string[];
+    entrypoints: string[];
+  };
+  impact: {
+    level: "Low" | "Moderate" | "High" | "Critical";
+    runtimeDependents: number;
+    verdict: string;
+  };
+  organizationImpact: {
+    repositories: Array<{
+      repository: string;
+      importers: DependencyEdge[];
+      sharedServices: string[];
+    }>;
+    totalImporters: number;
+  };
+  areas: Array<{ area: string; files: string[] }>;
+  codeLink: string;
+};
 
 /* deterministic scoring, identical approach to the dossier */
 function score(id: string) {
@@ -2901,6 +2967,21 @@ function MentorPanelInner({
   const [openDepth, setOpenDepth] = useState<string | null>(issues[0]?.id ?? null);
   const [issueViewMode, setIssueViewMode] = useState<"repo" | "system">("repo");
 
+  // Inline issue detail + dependency ribbon (same pattern as team workspace Issues)
+  const [selectedIssue, setSelectedIssue] = useState<{
+    repo: string;
+    number: string;
+    title: string;
+  } | null>(null);
+  const [issueDetail, setIssueDetail] = useState<IssueDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState("");
+  const [depModel, setDepModel] = useState<DependencyModel | null>(null);
+  const [depLoading, setDepLoading] = useState(false);
+  const [depError, setDepError] = useState("");
+  const selectedRef = useRef(selectedIssue);
+  selectedRef.current = selectedIssue;
+
   // Connecting GitHub must visibly change this panel. The snapshot's issues
   // can be stale or absent, so with a connected repository we read GitHub
   // directly — no workspace membership needed — and prefer those rows.
@@ -2973,6 +3054,78 @@ function MentorPanelInner({
       ),
     [liveIssues, issues, repositorySnapshot],
   );
+
+  // Inline issue detail + dependency ribbon (same pattern as team workspace Issues)
+  async function openIssue(issue: {
+    id: string;
+    title: string;
+    url: string;
+    likelyFiles: string[];
+    area?: string;
+    severity?: string;
+  }) {
+    const repo = repositorySnapshot?.repository?.full_name ?? "";
+    const number =
+      issue.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ??
+      issue.id.match(/(\d+)/)?.[1] ??
+      "";
+    if (!repo || !number) return;
+    setSelectedIssue({ repo, number, title: issue.title });
+    setIssueDetail(null);
+    setDetailError("");
+    setDetailLoading(true);
+    try {
+      const response = await fetch(
+        `/api/self/issues-live?repo=${encodeURIComponent(repo)}&number=${encodeURIComponent(number)}`,
+        { cache: "no-store" },
+      );
+      const data = response.ok ? await response.json() : null;
+      if (!data?.success) throw new Error("Issue not found");
+      const detail = data.issue as IssueDetail;
+      setIssueDetail(detail);
+      // Auto-open dependency ribbon
+      if (repositorySnapshot && teamWorkspaceId) {
+        const ctxRes = await fetch(
+          `/api/team/workspaces/${encodeURIComponent(teamWorkspaceId)}/context`,
+          { cache: "no-store" },
+        );
+        const ctx = (await ctxRes.json().catch(() => null)) as {
+          repositories?: Array<{ repository_full_name: string; context: unknown }>;
+        } | null;
+        if (ctx?.repositories) {
+          setDepModel(
+            buildIssueDependencyModel(
+              {
+                title: detail.issue.title,
+                number: detail.issue.number,
+                state: detail.issue.state,
+                repoFull: detail.issue.repositoryFullName,
+                touched: detail.touchedPaths,
+                extra: [
+                  ...detail.linkedPulls.flatMap((p) => p.files),
+                  ...detail.linkedCommits.flatMap((c) => c.files),
+                ],
+                body: detail.issue.body,
+              },
+              ctx.repositories,
+            ),
+          );
+        }
+      }
+    } catch (cause) {
+      setDetailError(cause instanceof Error ? cause.message : "Could not load this issue.");
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  // Close issue detail
+  function closeIssue() {
+    setSelectedIssue(null);
+    setIssueDetail(null);
+    setDepModel(null);
+    setDepError("");
+  }
 
   // Depth is computed by the Rust engine (POST /depth) from the stored
   // analysis — TypeScript renders it, never substitutes for it. While it
@@ -3244,7 +3397,167 @@ function MentorPanelInner({
       </div>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-5">
-        {visibleTab === "brief" && (
+        {/* Inline issue detail (same pattern as team workspace Issues) */}
+        {selectedIssue && issueDetail && (
+          <div className="animate-rise space-y-4" role="region" aria-label="Issue detail">
+            <button
+              type="button"
+              onClick={closeIssue}
+              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-xs transition-colors"
+            >
+              <ArrowLeft className="size-3.5" /> Back to issues
+            </button>
+            <section className="border-border bg-card/50 rounded-xl border p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[10px]",
+                    issueDetail.issue.state === "open"
+                      ? "bg-emerald-500/10 text-emerald-400"
+                      : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {issueDetail.issue.state}
+                </span>
+                {issueDetail.issue.labels.map((label) => (
+                  <span key={label} className="border-border rounded-full border px-2 py-0.5 text-[10px]">
+                    {label}
+                  </span>
+                ))}
+                {issueDetail.issue.url && (
+                  <a
+                    href={issueDetail.issue.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-primary inline-flex items-center gap-1 text-[10px]"
+                  >
+                    Open on GitHub <ExternalLink className="size-3" />
+                  </a>
+                )}
+              </div>
+              <h1 className="mt-2 text-lg font-semibold leading-snug">{issueDetail.issue.title}</h1>
+              <p className="text-muted-foreground mt-1 text-[10px]">
+                opened by @{issueDetail.issue.author} · {issueDetail.issue.comments} comment(s) · updated{" "}
+                {new Date(issueDetail.issue.updatedAt).toLocaleDateString()}
+              </p>
+              {issueDetail.issue.body && (
+                <p className="text-muted-foreground mt-3 max-h-40 overflow-y-auto whitespace-pre-wrap text-[11px] leading-relaxed">
+                  {issueDetail.issue.body}
+                </p>
+              )}
+            </section>
+
+            {/* Dependency ribbon */}
+            {(depLoading || depError || depModel) && (
+              <section className="border-border bg-card/50 rounded-xl border p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-semibold flex items-center gap-2">
+                    <ShieldAlert className="size-4" /> Dependencies & impact
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setDepModel(null)}
+                    className="text-muted-foreground hover:text-foreground text-[11px] underline"
+                  >
+                    Close ribbon
+                  </button>
+                </div>
+                {depLoading && (
+                  <p className="text-muted-foreground flex items-center gap-2 text-sm">
+                    <LoaderCircle className="size-4 animate-spin" /> Loading dependencies…
+                  </p>
+                )}
+                {depError && (
+                  <p role="alert" className="text-sm text-rose-400">
+                    {depError}
+                  </p>
+                )}
+                {depModel && (
+                  <DependencyRibbon
+                    model={depModel}
+                    onClose={() => setDepModel(null)}
+                    fullIssueHref={issueDetail.issue.url}
+                    fullIssueLabel="Open full issue on GitHub"
+                  />
+                )}
+              </section>
+            )}
+
+            {/* File evidence / code behind the issue */}
+            {issueDetail.touchedPaths.length > 0 && (
+              <section className="border-border bg-card/50 rounded-xl border p-4">
+                <h3 className="flex items-center gap-2 text-sm font-semibold">
+                  <FileCode2 className="size-4" /> Files touched by this issue
+                </h3>
+                <div className="mt-3 space-y-2">
+                  {issueDetail.areas.map((area) => (
+                    <div key={area.area} className="border-border/60 bg-background/40 rounded-lg border p-2.5">
+                      <p className="font-mono text-[11px] font-semibold">
+                        {area.area} · {area.files.length} file(s)
+                      </p>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {area.files.slice(0, 8).map((file) => (
+                          <a
+                            key={file}
+                            href={issueDetail.codeLink.replace(/\/[^/]*$/, `/${file}`)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] hover:text-primary"
+                          >
+                            {file.split("/").pop()}
+                          </a>
+                        ))}
+                        {area.files.length > 8 && (
+                          <span className="text-muted-foreground text-[10px]">+{area.files.length - 8} more</span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Linked commits and PRs */}
+            {(issueDetail.linkedCommits.length > 0 || issueDetail.linkedPulls.length > 0) && (
+              <section className="border-border bg-card/50 rounded-xl border p-4">
+                <h3 className="flex items-center gap-2 text-sm font-semibold">
+                  <GitCommit className="size-4" /> The code behind this issue
+                </h3>
+                <div className="mt-3 space-y-3">
+                  {issueDetail.linkedCommits.map((commit) => (
+                    <div key={commit.sha} className="border-border/60 bg-background/40 rounded-lg border p-3">
+                      <a href={commit.url} target="_blank" rel="noreferrer" className="font-mono text-[11px] hover:text-primary">
+                        {commit.sha}
+                      </a>
+                      <span className="text-muted-foreground ml-2 text-[10px]">{new Date(commit.date).toLocaleDateString()}</span>
+                      <p className="mt-1 text-xs">{commit.message}</p>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {commit.files.slice(0, 6).map((file) => (
+                          <a key={file} href={issueDetail.codeLink.replace(/\/[^/]*$/, `/${file}`)} target="_blank" rel="noreferrer" className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] hover:text-primary">{file}</a>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {issueDetail.linkedPulls.map((pull) => (
+                    <div key={pull.number} className="border-border/60 bg-background/40 rounded-lg border p-3">
+                      <a href={pull.url} target="_blank" rel="noreferrer" className="text-[11px] font-medium hover:text-primary">
+                        <GitPullRequest className="mr-1 inline size-3" />#{pull.number} {pull.title}
+                      </a>
+                      <span className="text-muted-foreground ml-2 text-[10px]">{pull.state}</span>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {pull.files.slice(0, 6).map((file) => (
+                          <a key={file} href={issueDetail.codeLink.replace(/\/[^/]*$/, `/${file}`)} target="_blank" rel="noreferrer" className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] hover:text-primary">{file}</a>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+
+        {!selectedIssue && visibleTab === "brief" && (
           <MotionConfig reducedMotion="user">
             <p className="text-muted-foreground text-[11px] leading-relaxed">
               Tracked signals for this {kindLabel[node.kind].toLowerCase()}, classified by the Rust
@@ -3785,7 +4098,7 @@ function MentorPanelInner({
           </MotionConfig>
         )}
 
-        {visibleTab === "code" &&
+        {!selectedIssue && visibleTab === "code" &&
           (canCode ? (
             <>
               {expanded ? (
@@ -3912,7 +4225,8 @@ function MentorPanelInner({
             </p>
           ))}
 
-        <div className={cn(visibleTab === "ask" ? "flex min-h-full flex-col gap-4" : "hidden")}>
+        {!selectedIssue && (
+          <div className={cn(visibleTab === "ask" ? "flex min-h-full flex-col gap-4" : "hidden")}>
           <div className="flex items-center gap-2 px-1">
             <span className="text-muted-foreground min-w-0 flex-1 truncate text-[11px]">
               {memory.active ? memory.active.title : "New chat"}
@@ -4009,6 +4323,7 @@ function MentorPanelInner({
             }}
           />
         </div>
+      )}
       </div>
       {/* The deep dive for the clicked issue — one screen, every fact. */}
       {deepIssue && teamWorkspaceId && deepRepository && (
