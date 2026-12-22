@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { buildDependencyModel } from "../src/lib/dependency-model";
+import { buildDependencyModel, buildIssueDependencyModel } from "../src/lib/dependency-model";
 import type { GraphNode } from "../src/lib/graph-data";
 
 const file = (path: string, extra: Record<string, unknown> = {}) => ({
@@ -215,6 +215,45 @@ describe("dependency model (hidden chains only)", () => {
     expect(model.groups).toHaveLength(1);
     expect(model.groups[0]!.items.map((i) => i.label)).toEqual(["X service"]);
     expect(model.usedBy.map((i) => i.label)).toEqual(["Y service"]);
+  });
+
+  it("issue anchor: touched files win, center is the issue, reason is stated", () => {
+    const model = buildIssueDependencyModel(
+      {
+        title: "Payments endpoint rejects valid Amex cards",
+        number: "42",
+        state: "open",
+        repoFull: "acme/billing",
+        touched: ["src/routes/api/payments.ts"],
+        extra: [],
+        body: "",
+      },
+      rows,
+    );
+    expect(model.centerLabel).toBe("Payments endpoint rejects valid Amex cards");
+    expect(model.centerSub).toContain("#42");
+    expect(model.scopeNote).toContain("Anchored on 1 file(s) — files this issue touched");
+    expect(model.groups.map((g) => g.label)).toContain("Other repositories");
+    expect(model.usedBy.map((i) => i.label)).toContain("src/lib/router.ts");
+  });
+
+  it("issue anchor: no file link falls back to repository chains, stated honestly", () => {
+    const model = buildIssueDependencyModel(
+      {
+        title: "Fly.io Launch config files",
+        number: "53",
+        state: "open",
+        repoFull: "acme/billing",
+        touched: [],
+        extra: [],
+        body: "no paths here",
+      },
+      rows,
+    );
+    expect(model.scopeNote).toContain(
+      "No file link found in this issue — showing repository-level chains",
+    );
+    expect(model.groups.map((g) => g.label)).toContain("Indirectly coupled");
   });
 
   it("empty analysis produces empty groups, not fake dependencies", () => {

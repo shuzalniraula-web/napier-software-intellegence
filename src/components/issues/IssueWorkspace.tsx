@@ -19,6 +19,12 @@ import {
   Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DependencyRibbon } from "@/components/graph/DependencyRibbon";
+import {
+  buildIssueDependencyModel,
+  type DependencyModel,
+} from "@/lib/dependency-model";
+import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 import { ImpactStyleIssue, type IssueView } from "@/components/issues/ImpactStyleIssue";
 import { PastErrorsTab } from "@/components/issues/PastErrorsTab";
 
@@ -240,6 +246,9 @@ export function IssueWorkspace({
   const [fixed, setFixed] = useState<Generated | null>(null);
   const [applying, setApplying] = useState(false);
   const [applied, setApplied] = useState("");
+  const [depModel, setDepModel] = useState<DependencyModel | null>(null);
+  const [depLoading, setDepLoading] = useState(false);
+  const [depError, setDepError] = useState("");
 
   const loadDetail = useCallback(async () => {
     setLoading(true);
@@ -263,6 +272,58 @@ export function IssueWorkspace({
   useEffect(() => {
     void loadDetail();
   }, [loadDetail]);
+
+  // The dependency ribbon lives in the blank lower-left under the source —
+  // loaded automatically with the issue, no button, no overview detour.
+  const loadDependencies = useCallback(
+    async (d: Detail) => {
+      setDepLoading(true);
+      setDepError("");
+      try {
+        const response = await fetch(
+          `/api/team/workspaces/${encodeURIComponent(workspaceId)}/context`,
+          { cache: "no-store" },
+        );
+        const ctx = (await readJsonSafe(response)) as {
+          repositories?: Array<{ repository_full_name: string; context: unknown }>;
+          error?: string;
+        } | null;
+        if (!ctx)
+          throw new Error(
+            "Dependencies failed to load — the server returned an error page instead of data. Please try again.",
+          );
+        if (!response.ok) throw new Error(apiErrorMessage(ctx, response.status));
+        setDepModel(
+          buildIssueDependencyModel(
+            {
+              title: d.issue.title,
+              number: d.issue.number,
+              state: d.issue.state,
+              repoFull: d.issue.repositoryFullName,
+              touched: d.touchedPaths,
+              extra: [
+                ...d.linkedPulls.flatMap((p) => p.files),
+                ...d.linkedCommits.flatMap((c) => c.files),
+              ],
+              body: d.issue.body,
+            },
+            ctx.repositories ?? [],
+          ),
+        );
+      } catch (cause) {
+        setDepError(
+          cause instanceof Error ? cause.message : "Could not load dependencies for this issue.",
+        );
+      } finally {
+        setDepLoading(false);
+      }
+    },
+    [workspaceId],
+  );
+
+  useEffect(() => {
+    if (detail) void loadDependencies(detail);
+  }, [detail, loadDependencies]);
 
   // Root cause / history for the file being read.
   useEffect(() => {
@@ -534,6 +595,25 @@ export function IssueWorkspace({
               </div>
             )}
           </section>
+
+          {(depLoading || depError || depModel) && (
+            <section className="border-border bg-card/50 relative h-[560px] overflow-hidden rounded-xl border">
+              {depLoading ? (
+                <div className="grid h-full place-items-center">
+                  <p className="text-muted-foreground flex items-center gap-2 text-[11px]">
+                    <LoaderCircle className="size-4 animate-spin" /> Tracing this issue's
+                    dependencies…
+                  </p>
+                </div>
+              ) : depError ? (
+                <p role="alert" className="text-destructive p-4 text-[11px]">
+                  {depError}
+                </p>
+              ) : depModel ? (
+                <DependencyRibbon model={depModel} onClose={() => setDepModel(null)} />
+              ) : null}
+            </section>
+          )}
         </div>
 
         {/* RIGHT — dependencies, impact, root cause, history, logic, fix */}

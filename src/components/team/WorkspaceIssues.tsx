@@ -7,9 +7,8 @@ import { clearIssuesCache, fetchIssuesPage0Cached } from "@/lib/issues-cache";
 import { signalContractImpact, type BoundaryContract } from "@/lib/org-boundary";
 import { githubCodeUrl } from "@/lib/consequence-explain";
 import { WorkspaceSignals, type Feed } from "@/components/team/WorkspaceSignals";
-import { createPortal } from "react-dom";
 import { DependencyRibbon } from "@/components/graph/DependencyRibbon";
-import { buildDependencyModel, type DependencyModel } from "@/lib/dependency-model";
+import { buildIssueDependencyModel, type DependencyModel } from "@/lib/dependency-model";
 import type { GraphNode } from "@/lib/graph-data";
 
 /**
@@ -253,7 +252,6 @@ export function WorkspaceIssues({
   const [detail, setDetail] = useState<IssueDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
-  const [depOpen, setDepOpen] = useState(false);
   const [depModel, setDepModel] = useState<DependencyModel | null>(null);
   const [depLoading, setDepLoading] = useState(false);
   const [depError, setDepError] = useState("");
@@ -469,7 +467,6 @@ export function WorkspaceIssues({
   }
 
   async function openDependencies(anchor: IssueDepAnchor) {
-    setDepOpen(true);
     setDepLoading(true);
     setDepError("");
     setDepModel(null);
@@ -487,68 +484,7 @@ export function WorkspaceIssues({
           "Dependencies failed to load — the server returned an error page instead of data. Please try again.",
         );
       if (!response.ok) throw new Error(apiErrorMessage(ctx, response.status));
-      const rows = ctx.repositories ?? [];
-      const rec = (v: unknown): Record<string, unknown> =>
-        typeof v === "object" && v !== null && !Array.isArray(v)
-          ? (v as Record<string, unknown>)
-          : {};
-      const repoRow = rows.find((r) => r.repository_full_name === anchor.repoFull);
-      const analysisFiles = new Set(
-        ((rec(rec(repoRow?.context)["analysis"])["files"] as unknown[]) ?? [])
-          .map((f) => {
-            const p = rec(f)["path"];
-            return typeof p === "string" ? p.replace(/^\.\//, "") : "";
-          })
-          .filter(Boolean),
-      );
-      const exactInAnalysis = (paths: string[]) =>
-        [...new Set(paths.map((p) => p.replace(/^\.\//, "")).filter((p) => analysisFiles.has(p)))];
-      let anchors = exactInAnalysis(anchor.touched);
-      let reason = "files this issue touched";
-      if (!anchors.length) {
-        anchors = exactInAnalysis(anchor.extra);
-        reason = "files changed by linked pull requests and commits";
-      }
-      if (!anchors.length) {
-        const hay = `${anchor.title}\n${anchor.body}`;
-        anchors = [...analysisFiles].filter((p) => hay.includes(p));
-        reason = "files named in the issue text";
-      }
-      const base = {
-        id: `issue:${anchor.repoFull}#${anchor.number}`,
-        summary: "",
-        owners: [] as string[],
-        dependencies: [] as string[],
-        dependents: [] as string[],
-        blast: { services: 0, modules: 0, files: anchors.length, teams: 0, level: "Low" as const },
-        expandable: true,
-      };
-      const node = (
-        anchors.length
-          ? {
-              ...base,
-              label: anchor.title,
-              kind: "module" as const,
-              repo: anchor.repoFull,
-              analysisRef: { type: "group" as const, key: anchor.repoFull, paths: anchors },
-            }
-          : {
-              ...base,
-              label: anchor.title,
-              kind: "service" as const,
-              repo: anchor.repoFull,
-              analysisRef: { type: "repository" as const, key: anchor.repoFull, paths: [] as string[] },
-            }
-      ) as unknown as GraphNode;
-      const model = buildDependencyModel(node, { contextRows: rows });
-      model.centerLabel = anchor.title;
-      model.centerSub = `${anchor.repoFull} · #${anchor.number} · ${anchor.state}`;
-      model.scopeNote = `${
-        anchors.length
-          ? `Anchored on ${anchors.length} file(s) — ${reason}. `
-          : "No file link found in this issue — showing repository-level chains. "
-      }${model.scopeNote}`;
-      setDepModel(model);
+      setDepModel(buildIssueDependencyModel(anchor, ctx.repositories ?? []));
     } catch (cause) {
       setDepError(
         cause instanceof Error ? cause.message : "Could not load dependencies for this issue.",
@@ -559,7 +495,6 @@ export function WorkspaceIssues({
   }
 
   function closeDependencies() {
-    setDepOpen(false);
     setDepModel(null);
     setDepError("");
   }
@@ -623,45 +558,10 @@ export function WorkspaceIssues({
   const findIssue = (repository: string, number: string) =>
     issues.find((x) => x.repository_full_name === repository && x.issue_number === number);
 
-  const depOverlay =
-    depOpen &&
-    createPortal(
-      <div className="fixed inset-0 z-50">
-        {depLoading ? (
-          <div className="bg-background absolute inset-0 grid place-items-center">
-            <div className="text-muted-foreground flex items-center gap-2 text-sm">
-              <LoaderCircle className="size-4 animate-spin" /> Tracing this issue's
-              dependencies…
-            </div>
-          </div>
-        ) : depError ? (
-          <div className="bg-background absolute inset-0 grid place-items-center p-6">
-            <div className="border-border bg-card max-w-md rounded-2xl border p-5 text-center">
-              <p className="text-sm font-semibold">Dependencies unavailable</p>
-              <p role="alert" className="text-destructive mt-2 text-xs">
-                {depError}
-              </p>
-              <button
-                type="button"
-                onClick={closeDependencies}
-                className="border-border mt-4 rounded-full border px-3.5 py-1.5 text-xs font-semibold"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        ) : depModel ? (
-          <DependencyRibbon model={depModel} onClose={closeDependencies} />
-        ) : null}
-      </div>,
-      document.body,
-    );
-
   // ---------- detail view: everything about this issue, on one page ----------
   if (selected)
     return (
       <div className="animate-rise mx-auto max-w-3xl space-y-4 py-2">
-        {depOverlay}
         <button
           type="button"
           onClick={() => {
@@ -721,6 +621,25 @@ export function WorkspaceIssues({
                 {detail.issue.comments === 1 ? "" : "s"}
               </p>
             </div>
+
+            {(depLoading || depError || depModel) && (
+              <section className="border-border bg-card/50 relative h-[460px] overflow-hidden rounded-2xl border">
+                {depLoading ? (
+                  <div className="text-muted-foreground grid h-full place-items-center">
+                    <p className="flex items-center gap-2 text-xs">
+                      <LoaderCircle className="size-4 animate-spin" /> Tracing this issue's
+                      dependencies…
+                    </p>
+                  </div>
+                ) : depError ? (
+                  <p role="alert" className="text-destructive p-4 text-xs">
+                    {depError}
+                  </p>
+                ) : depModel ? (
+                  <DependencyRibbon model={depModel} onClose={closeDependencies} />
+                ) : null}
+              </section>
+            )}
 
             {detail.issue.body && (
               <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
@@ -1673,7 +1592,6 @@ export function WorkspaceIssues({
         </div>
       )}
 
-      {depOverlay}
     </div>
   );
 }

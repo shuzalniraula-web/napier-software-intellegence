@@ -817,3 +817,79 @@ export function buildDependencyModel(
       "Hidden chains only — cross-domain and cross-repository propagation through imports and shared data. Direct dependencies and infrastructure inventories are in the i dossier (Impact).",
   };
 }
+
+export interface IssueAnchorInput {
+  title: string;
+  number: string;
+  state: string;
+  repoFull: string;
+  /** Files the issue actually touched (server-linked, exact). */
+  touched: string[];
+  /** Files from linked PRs/commits (exact). */
+  extra: string[];
+  body: string;
+}
+
+/**
+ * Dependency model for an issue: centered on the issue, anchored only on
+ * exact real links — touched files, then linked PR/commit files, then exact
+ * analyzed paths named in the text — else repository-level chains. The
+ * anchor reason is stated in the scope note; nothing is keyword-guessed.
+ */
+export function buildIssueDependencyModel(
+  anchor: IssueAnchorInput,
+  rows: DependencyContextRow[] | undefined,
+): DependencyModel {
+  const allRows = rows ?? [];
+  const repoRow = allRows.find((r) => r.repository_full_name === anchor.repoFull);
+  const analysis = normalizeAnalysis(record(repoRow?.context)["analysis"]);
+  const analysisFiles = new Set((analysis?.files ?? []).map((f) => f.path));
+  const exact = (paths: string[]) =>
+    [...new Set(paths.map((p) => p.replace(/^\.\//, "")).filter((p) => analysisFiles.has(p)))];
+  let anchors = exact(anchor.touched);
+  let reason = "files this issue touched";
+  if (!anchors.length) {
+    anchors = exact(anchor.extra);
+    reason = "files changed by linked pull requests and commits";
+  }
+  if (!anchors.length) {
+    const hay = `${anchor.title}\n${anchor.body}`;
+    anchors = [...analysisFiles].filter((p) => hay.includes(p));
+    reason = "files named in the issue text";
+  }
+  const base = {
+    id: `issue:${anchor.repoFull}#${anchor.number}`,
+    summary: "",
+    owners: [] as string[],
+    dependencies: [] as string[],
+    dependents: [] as string[],
+    blast: { services: 0, modules: 0, files: anchors.length, teams: 0, level: "Low" as const },
+    expandable: true,
+  };
+  const node = (
+    anchors.length
+      ? {
+          ...base,
+          label: anchor.title,
+          kind: "module" as const,
+          repo: anchor.repoFull,
+          analysisRef: { type: "group" as const, key: anchor.repoFull, paths: anchors },
+        }
+      : {
+          ...base,
+          label: anchor.title,
+          kind: "service" as const,
+          repo: anchor.repoFull,
+          analysisRef: { type: "repository" as const, key: anchor.repoFull, paths: [] as string[] },
+        }
+  ) as unknown as GraphNode;
+  const model = buildDependencyModel(node, { contextRows: allRows });
+  model.centerLabel = anchor.title;
+  model.centerSub = `${anchor.repoFull} · #${anchor.number} · ${anchor.state}`;
+  model.scopeNote = `${
+    anchors.length
+      ? `Anchored on ${anchors.length} file(s) — ${reason}. `
+      : "No file link found in this issue — showing repository-level chains. "
+  }${model.scopeNote}`;
+  return model;
+}
