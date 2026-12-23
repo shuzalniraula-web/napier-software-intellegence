@@ -311,12 +311,12 @@ export function DependencyRibbon({
             {model.total > 0 ? (
               <>
                 <span className="font-semibold">{model.total}</span>{" "}
-                {model.total === 1 ? "dependency" : "dependencies"}, grouped into{" "}
-                {groups.length}. Ribbon thickness shows how many are inside. Click a group
-                to open it.
+                {model.total === 1 ? "connection" : "connections"} in {groups.length}{" "}
+                {groups.length === 1 ? "group" : "groups"} — thicker line means more inside.
+                Click a group to open it.
               </>
             ) : (
-              "No dependencies found in the analyzed data for this node."
+              "No connections found for this yet."
             )}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -325,7 +325,7 @@ export function DependencyRibbon({
               : ""}
             {model.hasAnalysis
               ? model.scopeNote
-              : "No saved analysis for this node — showing graph edges only."}
+              : "No saved analysis yet — showing basic links only."}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -458,7 +458,7 @@ export function DependencyRibbon({
               textAnchor="middle"
               className="fill-muted-foreground text-[11px]"
             >
-              None in analyzed data
+              None found yet
             </text>
           </g>
         )}
@@ -487,7 +487,7 @@ export function DependencyRibbon({
                 {trunc(g.label, 24)}
               </text>
               <text x={GROUP_X + 16} y={groupY(i) + 43} className="fill-muted-foreground text-[11px]">
-                {g.items.length} {g.items.length === 1 ? "dependency" : "dependencies"}
+                {g.items.length} {g.items.length === 1 ? "connection" : "connections"}
               </text>
             </g>
           );
@@ -495,10 +495,10 @@ export function DependencyRibbon({
         {!groups.length && (
           <g>
             <text x={GROUP_X + GROUP_W / 2} y={cy - 6} textAnchor="middle" className="fill-muted-foreground text-[13px]">
-              No dependencies in analyzed data
+              No connections found
             </text>
             <text x={GROUP_X + GROUP_W / 2} y={cy + 16} textAnchor="middle" className="fill-muted-foreground text-[11px]">
-              for this node
+              for this yet
             </text>
           </g>
         )}

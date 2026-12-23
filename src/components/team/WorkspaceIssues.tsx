@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ArrowUpRight, LoaderCircle, Search } from "lucide-react";
 import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
@@ -16,7 +16,7 @@ import type { GraphNode } from "@/lib/graph-data";
 /**
  * Workspace issues, Company-Lens style: a big title, one plain sentence,
  * then simple numbered cards. Pick a card and everything you need about
- * that issue â€” its code, its dependents, its blast radius â€” fits on the
+ * that issue — its code, its dependents, its blast radius — fits on the
  * next one page.
  */
 
@@ -34,7 +34,7 @@ type WorkspaceIssue = {
   author_login: string;
   contributor_github_login: string;
   snapshot_created_at: string;
-  /** Files this issue actually touched â€” used for domain/path filtering. */
+  /** Files this issue actually touched — used for domain/path filtering. */
   touchedPaths: string[];
 };
 
@@ -191,7 +191,7 @@ function BigCard({ label, value, sub }: { label: string; value: string; sub: str
   );
 }
 
-/** One dependency/impact row: who breaks, what it depends on â€” linking to the exact code. */
+/** One dependency/impact row: who breaks, what it depends on — linking to the exact code. */
 function DepRow({ edge, repo }: { edge: DependencyEdge; repo: string }) {
   const href = githubCodeUrl(repo, edge.path) ?? "#";
   return (
@@ -393,7 +393,7 @@ export function WorkspaceIssues({
       let data: Page;
       if (silent && reset) {
         // Living refresh: always live (never the minute cache), and refetch
-        // enough pages to cover what the user already loaded â€” plus one
+        // enough pages to cover what the user already loaded — plus one
         // page of slack so order shifts can't hide the open issue.
         let all: WorkspaceIssue[] = [];
         let page = await fetchPageAt(0);
@@ -509,8 +509,8 @@ export function WorkspaceIssues({
   }, [workspaceId, orgNonce]);
 
   // Living system: every 30s (paused while hidden, instant on return)
-  // silently refetch issues + org so a change made anywhere â€” GitHub or
-  // another tab â€” shows here without a manual Refresh. Failures are
+  // silently refetch issues + org so a change made anywhere — GitHub or
+  // another tab — shows here without a manual Refresh. Failures are
   // ignored on ticks; the last good data stays on screen.
   useLiveRefresh(() => {
     void load(true, true);
@@ -519,7 +519,7 @@ export function WorkspaceIssues({
 
   async function openIssue(issue: WorkspaceIssue) {
     selUpdatedRef.current = issue.issue_updated_at ?? "";
-    // A (re)open â€” click or upstream change â€” shows the ribbon again.
+    // A (re)open — click or upstream change — shows the ribbon again.
     depAutoOpenedForRef.current = null;
     setSelected({
       repo: issue.repository_full_name,
@@ -560,7 +560,7 @@ export function WorkspaceIssues({
       } | null;
       if (!ctx)
         throw new Error(
-          "Dependencies failed to load â€” the server returned an error page instead of data. Please try again.",
+          "Dependencies failed to load — the server returned an error page instead of data. Please try again.",
         );
       if (!response.ok) throw new Error(apiErrorMessage(ctx, response.status));
       setDepModel(buildIssueDependencyModel(anchor, ctx.repositories ?? []));
@@ -579,7 +579,7 @@ export function WorkspaceIssues({
   }
 
   // Clicking an issue (either type) opens its detail with the dependency
-  // ribbon already showing its chains â€” no (^) chrome in Issues. Closing
+  // ribbon already showing its chains — no (^) chrome in Issues. Closing
   // the ribbon lands back on the detail page underneath.
   useEffect(() => {
     if (!detail) {
@@ -691,7 +691,7 @@ export function WorkspaceIssues({
         {detailLoading ? (
           <div className="text-muted-foreground flex items-center gap-2 py-16 text-xs">
             <LoaderCircle className="size-4 animate-spin" />
-            Reading the issue, its commits and the import graphâ€¦
+            Reading the issue, its commits and the import graph…
           </div>
         ) : detailError ? (
           <p role="alert" className="text-sm text-rose-300">
@@ -706,14 +706,14 @@ export function WorkspaceIssues({
                     aria-hidden="true"
                     className={`size-1.5 rounded-full ${detail.issue.isPullRequest ? "bg-sky-400" : "bg-emerald-400"}`}
                   />
-                  {detail.issue.isPullRequest ? "Pull request" : "Issue"} Â· {detail.issue.state}
+                  {detail.issue.isPullRequest ? "Pull request" : "Issue"} · {detail.issue.state}
                 </span>
                 <span
                   className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
                     LEVEL_TONE[detail.impact.level] ?? "border-border text-muted-foreground"
                   }`}
                 >
-                  {detail.impact.level} impact
+                  {detail.impact.level} risk
                 </span>
                 {detail.issue.labels.map((label) => (
                   <span
@@ -731,8 +731,8 @@ export function WorkspaceIssues({
                 {detail.impact.verdict}
               </p>
               <p className="text-muted-foreground mt-2 font-mono text-[11px] break-all">
-                {detail.issue.repositoryFullName}#{detail.issue.number} Â· by @{detail.issue.author}{" "}
-                Â· opened {shortDate(detail.issue.createdAt)} Â· {detail.issue.comments} comment
+                {detail.issue.repositoryFullName}#{detail.issue.number} · by @{detail.issue.author}{" "}
+                · opened {shortDate(detail.issue.createdAt)} · {detail.issue.comments} comment
                 {detail.issue.comments === 1 ? "" : "s"}
               </p>
             </div>
@@ -743,7 +743,7 @@ export function WorkspaceIssues({
                   <div className="text-muted-foreground grid h-full place-items-center">
                     <p className="flex items-center gap-2 text-xs">
                       <LoaderCircle className="size-4 animate-spin" /> Tracing this issue's
-                      dependenciesâ€¦
+                      dependencies…
                     </p>
                   </div>
                 ) : depError ? (
@@ -765,7 +765,7 @@ export function WorkspaceIssues({
               </section>
             )}
 
-            {/* Go to the exact code â€” on GitHub, in this repo and beyond. */}
+            {/* Go to the exact code — on GitHub, in this repo and beyond. */}
             <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
               <Label>Go to the code</Label>
               <div className="mt-3 divide-border/60 divide-y">
@@ -822,7 +822,7 @@ export function WorkspaceIssues({
               </div>
               {detail.touchedPaths.length === 0 && (
                 <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
-                  No linked commit or pull request files found yet â€” the code behind this issue
+                  No linked commit or pull request files found yet — the code behind this issue
                   appears here as soon as GitHub links them.
                 </p>
               )}
@@ -839,47 +839,47 @@ export function WorkspaceIssues({
                 value={String(detail.areas.length)}
                 sub={
                   detail.areas.length
-                    ? detail.areas.map((a) => a.area).join(" Â· ")
+                    ? detail.areas.map((a) => a.area).join(" · ")
                     : "Nowhere recorded yet"
                 }
               />
               <BigCard
-                label="Direct dependents"
+                label="Files that use this"
                 value={String(detail.dependencies.directCount)}
-                sub="Files that import the touched code"
+                sub="Files that use the touched code"
               />
               <BigCard
                 label="Impact"
                 value={detail.impact.level}
-                sub={`${detail.impact.runtimeDependents} runtime dependent${detail.impact.runtimeDependents === 1 ? "" : "s"} reach it`}
+                sub={`${detail.impact.runtimeDependents} file${detail.impact.runtimeDependents === 1 ? "" : "s"} could be affected`}
               />
             </div>
 
             <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
-              <Label>How the impact travels</Label>
+              <Label>How a problem spreads</Label>
               <p className="text-muted-foreground mt-2 text-[13px] leading-relaxed">
                 Touches{" "}
                 <span className="text-foreground font-medium">
                   {detail.touchedPaths.length} file(s)
                 </span>{" "}
                 in{" "}
-                <span className="text-foreground font-medium">{detail.areas.length} area(s)</span> Â·
-                imported by{" "}
+                <span className="text-foreground font-medium">{detail.areas.length} area(s)</span> ·
+                used by{" "}
                 <span className="text-foreground font-medium">
                   {detail.dependencies.directCount}
                 </span>{" "}
-                dependent(s) Â· which import{" "}
+                file(s) · and it uses{" "}
                 <span className="text-foreground font-medium">
                   {detail.dependencies.micro.length}
                 </span>{" "}
                 more
                 {detail.dependencies.entrypoints.length > 0
-                  ? ` Â· reaches ${detail.dependencies.entrypoints.length} entry point(s)`
+                  ? ` · reaches ${detail.dependencies.entrypoints.length} page(s)/API(s)`
                   : ""}
                 {detail.dependencies.services.length > 0
-                  ? ` Â· ${detail.dependencies.services.length} service(s)`
+                  ? ` · ${detail.dependencies.services.length} service(s)`
                   : ""}{" "}
-                Â·{" "}
+                ·{" "}
                 <span className="text-foreground font-medium">
                   {detail.dependencies.tests.length}
                 </span>{" "}
@@ -888,11 +888,11 @@ export function WorkspaceIssues({
             </section>
 
             <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
-              <Label>Dependencies â€” who breaks, what it depends on</Label>
+              <Label>What could break, and what it needs</Label>
               <div className="mt-3 grid gap-5 sm:grid-cols-2">
                 <div>
                   <p className="text-[11px] font-semibold">
-                    Direct dependents Â· {detail.dependencies.directCount}
+                    Files that use this · {detail.dependencies.directCount}
                   </p>
                   {detail.dependencies.direct.length ? (
                     <ul className="mt-1 divide-y divide-border/50">
@@ -906,14 +906,13 @@ export function WorkspaceIssues({
                     </ul>
                   ) : (
                     <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
-                      No stored importers â€” nothing in the analysis imports this file. Tap a
-                      dependent anywhere to open that exact code.
+                      No other file uses this code. Tap a file anywhere to open that exact code.
                     </p>
                   )}
                 </div>
                 <div>
                   <p className="text-[11px] font-semibold">
-                    Micro-dependencies Â· {detail.dependencies.micro.length}
+                    Files this code uses · {detail.dependencies.micro.length}
                   </p>
                   {detail.dependencies.micro.length ? (
                     <ul className="mt-1 divide-y divide-border/50">
@@ -927,7 +926,7 @@ export function WorkspaceIssues({
                     </ul>
                   ) : (
                     <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
-                      No stored imports for this code.
+                      This code doesn't use other files.
                     </p>
                   )}
                 </div>
@@ -946,7 +945,7 @@ export function WorkspaceIssues({
                   )}
                   {detail.dependencies.services.length > 0 && (
                     <div>
-                      <p className="font-semibold">Services reached</p>
+                      <p className="font-semibold">Also touches</p>
                       <p className="text-muted-foreground mt-0.5 text-[10px]">
                         {detail.dependencies.services.join(", ")}
                       </p>
@@ -954,7 +953,7 @@ export function WorkspaceIssues({
                   )}
                   {detail.dependencies.entrypoints.length > 0 && (
                     <div>
-                      <p className="font-semibold">Endpoints affected</p>
+                      <p className="font-semibold">Pages and APIs affected</p>
                       <p className="text-muted-foreground mt-0.5 font-mono text-[10px] break-all">
                         {detail.dependencies.entrypoints.join(", ")}
                       </p>
@@ -1038,16 +1037,16 @@ export function WorkspaceIssues({
             </section>
 
             <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
-              <Label>Impact on the organization</Label>
+              <Label>Other repos affected</Label>
               {detail.organizationImpact.repositories.length ? (
                 <div className="mt-3 space-y-4">
                   {detail.organizationImpact.repositories.map((entry) => (
                     <div key={entry.repository}>
                       <p className="text-[12px] font-semibold">{entry.repository}</p>
                       <p className="text-muted-foreground text-[11px]">
-                        {entry.importers.length} file(s) import this code
+                        {entry.importers.length} file(s) use this code
                         {entry.sharedServices.length
-                          ? ` Â· shared services: ${entry.sharedServices.join(", ")}`
+                          ? ` · shared services: ${entry.sharedServices.join(", ")}`
                           : ""}
                       </p>
                       <ul className="mt-1 divide-y divide-border/50">
@@ -1061,13 +1060,13 @@ export function WorkspaceIssues({
                     <span className="font-semibold">
                       {detail.organizationImpact.totalImporters}
                     </span>{" "}
-                    file(s) across {detail.organizationImpact.repositories.length} other
-                    repository(ies) depend on this code â€” a fix must consider all of them.
+                    file(s) in {detail.organizationImpact.repositories.length} other repo(s) use
+                    this code — a fix must think about all of them.
                   </p>
                 </div>
               ) : (
                 <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
-                  No other team repository imports this code in the stored analyses.
+                  No other repo uses this code.
                 </p>
               )}
             </section>
@@ -1090,7 +1089,7 @@ export function WorkspaceIssues({
                 return savedPlan ? (
                   <div className="mt-4 space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
                     <p className="text-[12px] font-semibold text-emerald-400">
-                      Fix plan saved â€” shown in â€œCheck before changingâ€ whenever these files come
+                      Fix plan saved — shown in “Check before changing” whenever these files come
                       up.
                     </p>
                     <ol className="space-y-2 text-[12px] leading-relaxed">
@@ -1101,7 +1100,7 @@ export function WorkspaceIssues({
                         </span>
                       </li>
                       <li>
-                        <span className="font-semibold">2. Update dependents:</span>{" "}
+                        <span className="font-semibold">2. Update files that use this:</span>{" "}
                         <span className="font-mono break-all">
                           {savedPlan.dependents.join(", ") || "none recorded"}
                         </span>
@@ -1113,10 +1112,10 @@ export function WorkspaceIssues({
                         </span>
                       </li>
                       <li>
-                        <span className="font-semibold">4. Verify with the guard:</span> run
-                        blast_radius with the exact before/after of every changed file. Blast level
-                        here is <span className="font-semibold">{detail.impact.level}</span> â€”{" "}
-                        {detail.impact.runtimeDependents} runtime dependent(s). Only a clear verdict
+                        <span className="font-semibold">4. Verify with the guard:</span> run the
+                        safety check with the exact before/after of every changed file. Blast level
+                        here is <span className="font-semibold">{detail.impact.level}</span> —{" "}
+                        {detail.impact.runtimeDependents} file(s) use this code. Only a clear verdict
                         means the issue is truly fixed.
                       </li>
                     </ol>
@@ -1148,15 +1147,15 @@ export function WorkspaceIssues({
             Pick an issue. Everything you need fits on one page.
           </p>
           <p className="text-muted-foreground mt-1 text-xs">
-            {issues.length} open Â· {collisions.length} cross-team collision
+            {issues.length} open · {collisions.length} cross-team collision
             {collisions.length === 1 ? "" : "s"}
-            {source.includes("live") ? " Â· live from GitHub" : ""}
+            {source.includes("live") ? " · live from GitHub" : ""}
           </p>
           <p className="mt-1 flex items-center gap-1.5 text-[11px] text-emerald-300/90" aria-live="polite">
             <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
-            Live â€” auto-refreshes every 30s
+            Live — auto-refreshes every 30s
             {lastSyncAt
-              ? ` Â· synced ${lastSyncAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
+              ? ` · synced ${lastSyncAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
               : ""}
           </p>
           {orgNotes.length > 0 && (
@@ -1176,7 +1175,7 @@ export function WorkspaceIssues({
           disabled={loading}
           className="border-border hover:border-primary/40 shrink-0 rounded-full border px-4 py-2 text-xs font-medium transition-colors disabled:opacity-50"
         >
-          {loading ? "Refreshingâ€¦" : "Refresh"}
+          {loading ? "Refreshing…" : "Refresh"}
         </button>
       </div>
 
@@ -1214,7 +1213,7 @@ export function WorkspaceIssues({
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search issues, repos, peopleâ€¦"
+                placeholder="Search issues, repos, people…"
                 className="border-border bg-card focus-visible:border-primary/60 w-full rounded-full border py-2 pr-3 pl-9 text-xs outline-none transition-colors"
               />
             </div>
@@ -1254,7 +1253,7 @@ export function WorkspaceIssues({
           {loading ? (
             <div className="text-muted-foreground flex items-center gap-2 py-10 text-xs">
               <LoaderCircle className="size-4 animate-spin" />
-              Reading issues from GitHubâ€¦
+              Reading issues from GitHub…
             </div>
           ) : error ? (
             <div className="space-y-3 py-6">
@@ -1308,14 +1307,14 @@ export function WorkspaceIssues({
                                 </span>
                               )}{" "}
                               <span className="text-muted-foreground">
-                                {pr.title} Â· @{unitNames[pr.unitId] ?? pr.unitId}
+                                {pr.title} · @{unitNames[pr.unitId] ?? pr.unitId}
                               </span>
                             </li>
                           );
                         })}
                       </ul>
                       <p className="text-muted-foreground mt-3 font-mono text-[10px]">
-                        {group.contracts.map((c) => `${c.name} (${c.owner})`).join(" Â· ")} â€” affects{" "}
+                        {group.contracts.map((c) => `${c.name} (${c.owner})`).join(" · ")} — affects{" "}
                         {group.affectedUnitIds.map((id) => unitNames[id] ?? id).join(", ")}
                       </p>
                     </div>
@@ -1350,7 +1349,7 @@ export function WorkspaceIssues({
                           key={`gh-${row.label}`}
                           className="text-muted-foreground sm:col-span-2 mt-2 text-[11px] font-semibold tracking-wider uppercase"
                         >
-                          {row.label} Â· {row.count} issue{row.count === 1 ? "" : "s"} Â·{" "}
+                          {row.label} · {row.count} issue{row.count === 1 ? "" : "s"} ·{" "}
                           {row.repos} repo{row.repos === 1 ? "" : "s"}
                         </div>
                       );
@@ -1390,9 +1389,9 @@ export function WorkspaceIssues({
                       </span>
                       <span className="text-muted-foreground mt-2.5 flex items-center gap-2 text-[11px]">
                         @{issue.author_login}
-                        {issue.issue_updated_at ? ` Â· ${timeAgo(issue.issue_updated_at)}` : ""}
+                        {issue.issue_updated_at ? ` · ${timeAgo(issue.issue_updated_at)}` : ""}
                         {issue.touchedPaths.length > 0
-                          ? ` Â· ${issue.touchedPaths.length} file${issue.touchedPaths.length === 1 ? "" : "s"} touched`
+                          ? ` · ${issue.touchedPaths.length} file${issue.touchedPaths.length === 1 ? "" : "s"} touched`
                           : ""}
                         <span
                           aria-hidden="true"
@@ -1417,7 +1416,7 @@ export function WorkspaceIssues({
                     {issues.length > 0
                       ? "Try a different word, or clear the pod filter."
                       : hint ||
-                        "Open a pull request on GitHub and it appears here as a card â€” tap it to see its code, dependents, and blast radius before you change anything."}
+                        "Open a pull request on GitHub and it appears here as a card — tap it to see its code, dependents, and blast radius before you change anything."}
                   </p>
                 </div>
               )}
@@ -1430,7 +1429,7 @@ export function WorkspaceIssues({
                     disabled={loadingMore}
                     className="rounded-full border border-border px-4 py-2 text-xs font-medium transition-colors hover:border-primary/40 disabled:opacity-50"
                   >
-                    {loadingMore ? "Loadingâ€¦" : "Show more issues"}
+                    {loadingMore ? "Loading…" : "Show more issues"}
                   </button>
                 </div>
               )}
@@ -1456,7 +1455,7 @@ export function WorkspaceIssues({
               <p className="text-sm font-medium">No live edits on a boundary right now.</p>
               <p className="text-muted-foreground mt-2 max-w-md text-xs leading-relaxed">
                 The moment a pod or agent starts changing a public contract, their presence shows
-                here â€” and if two pods overlap, Radar alerts before anything merges.
+                here — and if two pods overlap, Radar alerts before anything merges.
               </p>
             </div>
           ) : (
@@ -1483,10 +1482,10 @@ export function WorkspaceIssues({
                       key={`${e.repository}#${e.number}-${i}`}
                       className="text-muted-foreground mt-2 text-[11px] leading-relaxed"
                     >
-                      {e.authorLogin ? `@${e.authorLogin}` : "unknown author"} Â·{" "}
-                      {unitNames[e.unitId] ?? e.unitId} Â· {e.repository}#{e.number}
-                      {e.updatedAt ? ` Â· edited ${timeAgo(e.updatedAt)}` : ""}
-                      <span className="text-foreground/80"> â€” {e.title}</span>
+                      {e.authorLogin ? `@${e.authorLogin}` : "unknown author"} ·{" "}
+                      {unitNames[e.unitId] ?? e.unitId} · {e.repository}#{e.number}
+                      {e.updatedAt ? ` · edited ${timeAgo(e.updatedAt)}` : ""}
+                      <span className="text-foreground/80"> — {e.title}</span>
                     </p>
                   ))}
                 </section>
@@ -1498,7 +1497,7 @@ export function WorkspaceIssues({
           {radar.reviews.length === 0 ? (
             <p className="text-muted-foreground text-xs leading-relaxed">
               No boundary-crossing change is waiting for review. When one appears, it routes here to
-              the owning pod&apos;s lead â€” with every downstream pod named.
+              the owning pod&apos;s lead — with every downstream pod named.
             </p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
@@ -1508,14 +1507,14 @@ export function WorkspaceIssues({
                   className="border-border bg-card rounded-2xl border p-5"
                 >
                   <p className="text-[13px] leading-relaxed font-medium">
-                    {r.pr.repository}#{r.pr.number} â€” {r.pr.title}
+                    {r.pr.repository}#{r.pr.number} — {r.pr.title}
                   </p>
                   <p className="text-muted-foreground mt-1.5 text-[11px] leading-relaxed">
-                    Touches {r.contractName} â†’ review by{" "}
+                    Touches {r.contractName} → review by{" "}
                     {r.reviewByLeadLogin ? `@${r.reviewByLeadLogin}` : "the owning lead"} (
                     {unitNames[r.ownerUnitId] ?? r.ownerUnitId})
                     {r.notifyUnitIds.length > 0
-                      ? ` Â· also notify ${r.notifyUnitIds.map((id) => unitNames[id] ?? id).join(", ")}`
+                      ? ` · also notify ${r.notifyUnitIds.map((id) => unitNames[id] ?? id).join(", ")}`
                       : ""}
                   </p>
                   {onOpenCowork && (
@@ -1544,7 +1543,7 @@ export function WorkspaceIssues({
             <div className="border-border bg-card rounded-2xl border border-dashed p-6">
               <p className="text-sm font-medium">No pod is waiting on another right now.</p>
               <p className="text-muted-foreground mt-2 max-w-md text-xs leading-relaxed">
-                When an upstream change is in flight, the pods it unblocks light up here â€” signalled
+                When an upstream change is in flight, the pods it unblocks light up here — signalled
                 by Napier, not discovered by chatter.
               </p>
             </div>
@@ -1577,7 +1576,7 @@ export function WorkspaceIssues({
                   </p>
                   <p className="text-muted-foreground mt-2 text-[12px] leading-relaxed">
                     {lane.signal}
-                    {lane.pr ? ` ${lane.pr.repository}#${lane.pr.number} â€” ${lane.pr.title}` : ""}
+                    {lane.pr ? ` ${lane.pr.repository}#${lane.pr.number} — ${lane.pr.title}` : ""}
                   </p>
                 </section>
               ))}
@@ -1588,7 +1587,7 @@ export function WorkspaceIssues({
           {handoffs.invariants.length === 0 ? (
             <p className="text-muted-foreground text-xs leading-relaxed">
               No measured rule is attached to a contract yet. When a break is resolved, its lesson
-              becomes a living invariant here â€” on the exact edge it governs.
+              becomes a living invariant here — on the exact edge it governs.
             </p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
@@ -1600,14 +1599,14 @@ export function WorkspaceIssues({
                   <p className="text-[13px] leading-relaxed font-semibold">{inv.title}</p>
                   <p className="text-muted-foreground mt-1 font-mono text-[11px] break-all">
                     {inv.repository}
-                    {inv.path ? ` Â· ${inv.path}` : ""}
-                    {inv.contractName ? ` Â· contract ${inv.contractName}` : ""}
+                    {inv.path ? ` · ${inv.path}` : ""}
+                    {inv.contractName ? ` · contract ${inv.contractName}` : ""}
                   </p>
                   <p className="text-muted-foreground mt-2 text-[12px] leading-relaxed">
                     {inv.rule}
                   </p>
                   <p className="text-muted-foreground mt-2 text-[11px]">
-                    Broke {inv.breakRatePercent}% of checked changes Â· confidence{" "}
+                    Broke {inv.breakRatePercent}% of checked changes · confidence{" "}
                     {Math.round(inv.confidence * 100)}%
                   </p>
                 </section>
@@ -1621,7 +1620,7 @@ export function WorkspaceIssues({
         <div className="mt-5 space-y-3">
           {(() => {
             const touchedIds = new Set(preflight.flatMap((pf) => pf.contracts.map((c) => c.id)));
-            // Every watched boundary contract is selectable â€” touched ones
+            // Every watched boundary contract is selectable — touched ones
             // first. The ripple of an untouched contract still shows who
             // would break if it changes, which is the pre-flight value.
             const watched = boundaryContracts
@@ -1639,7 +1638,7 @@ export function WorkspaceIssues({
                   <p className="text-sm font-medium">No watched contract yet.</p>
                   <p className="text-muted-foreground mt-2 max-w-md text-xs leading-relaxed">
                     Contracts appear automatically once repositories are analyzed and any file
-                    imports their exports, APIs, or schemas â€” in this repo or another.
+                    imports their exports, APIs, or schemas — in this repo or another.
                   </p>
                 </div>
               );
@@ -1728,12 +1727,12 @@ export function WorkspaceIssues({
                           </span>
                         )}{" "}
                         <span className="text-muted-foreground">
-                          Â· @{unitNames[pf.pr.unitId] ?? pf.pr.unitId}
+                          · @{unitNames[pf.pr.unitId] ?? pf.pr.unitId}
                         </span>
                       </p>
                       {pf.invariants?.length ? (
                         <p className="mt-0.5 text-[11px] leading-relaxed text-amber-300/90">
-                          History: {pf.invariants[0]!.title} â€” broke{" "}
+                          History: {pf.invariants[0]!.title} — broke{" "}
                           {pf.invariants[0]!.breakRatePercent}% of checked changes.
                         </p>
                       ) : null}
@@ -1749,5 +1748,3 @@ export function WorkspaceIssues({
     </div>
   );
 }
-
-

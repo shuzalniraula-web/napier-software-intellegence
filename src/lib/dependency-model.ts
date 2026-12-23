@@ -813,8 +813,7 @@ export function buildDependencyModel(
     groups,
     total: groups.reduce((sum, g) => sum + g.items.length, 0),
     hasAnalysis: analyses.size > 0,
-    scopeNote:
-      "Hidden chains only — cross-domain and cross-repository propagation through imports and shared data. Direct dependencies and infrastructure inventories are in the i dossier (Impact).",
+    scopeNote: "Only indirect links shown here — direct uses are listed in the issue details.",
   };
 }
 
@@ -888,8 +887,8 @@ export function buildIssueDependencyModel(
   model.centerSub = `${anchor.repoFull} · #${anchor.number} · ${anchor.state}`;
   model.scopeNote = `${
     anchors.length
-      ? `Anchored on ${anchors.length} file(s) — ${reason}. `
-      : "No file link found in this issue — showing repository-level chains. "
+      ? `Starts from ${anchors.length} linked file(s) — ${reason}. `
+      : "No file link found in this issue — showing whole-repo links. "
   }${model.scopeNote}`;
   return model;
 }

@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -47,7 +47,6 @@ import {
   fetchClosed,
   fetchDepth,
   ISSUE_TABS,
-  ISSUES_WORKER_URL,
   type CandidateForClassify,
   type ClassifyResponse,
   type ClosedIssueWire,
@@ -135,24 +134,24 @@ const ISSUE_KINDS = [
   ["Unbounded retry loop", "Reliability", "Critical"],
   ["Secrets read at module scope", "Security", "High"],
   ["Hot path allocates per request", "Performance", "Medium"],
-  ["Ownership unclear ΓÇö no CODEOWNERS entry", "Governance", "Low"],
+  ["Ownership unclear — no CODEOWNERS entry", "Governance", "Low"],
 ] as const;
 
 /** Plain-language consequence of each issue class, for non-technical roles. */
 const BUSINESS_MEANING: Record<string, string> = {
-  "Cyclic dependency detected": "Teams block each other ΓÇö shipping here is slower than it looks.",
+  "Cyclic dependency detected": "Teams block each other — shipping here is slower than it looks.",
   "Missing test coverage on error paths": "Failures reach customers before anyone notices.",
   "Deprecated API still referenced": "Carrying old work that will force an unplanned migration.",
   "Unbounded retry loop": "One slow partner can take this area down entirely.",
   "Secrets read at module scope":
-    "Credential exposure risk ΓÇö a compliance finding waiting to happen.",
+    "Credential exposure risk — a compliance finding waiting to happen.",
   "Hot path allocates per request": "Higher infrastructure spend and slower response for users.",
-  "Ownership unclear ΓÇö no CODEOWNERS entry": "No accountable team ΓÇö incidents here have no owner.",
+  "Ownership unclear — no CODEOWNERS entry": "No accountable team — incidents here have no owner.",
 };
 
 /**
  * Demo-mode issues. The demo org has no connected repository, so it cannot read
- * one ΓÇö but a demo click must still land somewhere real. These reference
+ * one — but a demo click must still land somewhere real. These reference
  * Napier's own public repository, whose analysis is already stored, so the
  * detail page shows real paths, real dependencies, real recorded history and
  * real recorded errors rather than a mock.
@@ -191,7 +190,7 @@ function issuesOf(
   _n: GraphNode,
 ): (IssueLike & { severity: string; url: string; evidence: string; likelyFiles: string[] })[] {
   // Synthetic issue classes were removed. Without a connected repository the
-  // tracker is simply empty ΓÇö Napier does not invent problems.
+  // tracker is simply empty — Napier does not invent problems.
   return [];
 }
 
@@ -318,7 +317,7 @@ function trackersFor(
       count: `${open.length}`,
       tone: open.length ? "var(--primary)" : "var(--node-file)",
       // The card used to repeat the first issue in the headline, again in
-      // the detail list, and again in the clickable list below ΓÇö three
+      // the detail list, and again in the clickable list below — three
       // copies of one row. Only the clickable list renders it now.
       headline: open.length ? `${open.length} open issue(s)` : "Nothing open in this area.",
       detail: [],
@@ -332,7 +331,7 @@ function trackersFor(
       headline:
         voice === "executive"
           ? `A change here reaches ${b.services.toLocaleString()} services across ${b.teams} team${b.teams > 1 ? "s" : ""}.`
-          : `${b.services} services ┬╖ ${b.modules} modules ┬╖ ${b.files} files ┬╖ ${b.teams} teams.`,
+          : `${b.services} services · ${b.modules} modules · ${b.files} files · ${b.teams} teams.`,
       detail: [
         `Upstream: ${node.dependencies.slice(0, 4).join(", ") || "none tracked"}`,
         `Downstream: ${node.dependents.slice(0, 4).join(", ") || "none tracked"}`,
@@ -350,8 +349,8 @@ function trackersFor(
       tone: "var(--node-service)",
       headline: incidents.length
         ? `${incidents.length} closed issue${incidents.length === 1 ? "" : "s"} recorded on this path.`
-        : "No closed issues recorded on this path.",
-      detail: incidents.map((i) => `${i.pattern} ┬╖ ${i.when}`),
+        : "No closed issues recorded here.",
+      detail: incidents.map((i) => `${i.pattern} · ${i.when}`),
       evidence: [
         ...incidents.map((i) => ({ kind: "incident" as const, label: `${i.pattern} (${i.when})` })),
         ...nodeEv.slice(0, 1),
@@ -406,7 +405,7 @@ function EvidenceStrip({
             <button
               key={`${e.label}-${i}`}
               onClick={() => onOpen(e.node!)}
-              title={`${e.kind} ┬╖ click to open in graph`}
+              title={`${e.kind} · click to open in graph`}
               className="border-border bg-surface-2 hover:bg-secondary flex max-w-[150px] items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] transition-colors"
             >
               {inner}
@@ -447,9 +446,9 @@ function IssueDepthBlock({
   onToggle: () => void;
   onOpenDeep: () => void;
   /** Jump the graph to a file path (click-to-code). Absent where no graph
-   *  navigation exists ΓÇö paths then render as plain text, never fake links. */
+   *  navigation exists — paths then render as plain text, never fake links. */
   onJumpToPath?: (path: string) => void;
-  /** Real stored actions only ΓÇö never generic advice. */
+  /** Real stored actions only — never generic advice. */
   action?: React.ReactNode;
 }) {
   const PathLink = ({ path }: { path: string }) =>
@@ -481,7 +480,7 @@ function IssueDepthBlock({
     chips.push(`since ${new Date(depth.legacy.firstSeen).toLocaleDateString()}`);
   if (depth.legacy.commitsTouching > 0)
     chips.push(`${depth.legacy.commitsTouching} commit(s) touching`);
-  if (depth.failure.recurrences > 0) chips.push(`failed before ├ù${depth.failure.recurrences}`);
+  if (depth.failure.recurrences > 0) chips.push(`failed before ×${depth.failure.recurrences}`);
   if (depth.dependencies.cycles.length)
     chips.push(`${depth.dependencies.cycles.length} import cycle(s)`);
   if (depth.dependencies.transitive.length)
@@ -497,9 +496,9 @@ function IssueDepthBlock({
         className="bg-background/40 flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left text-[10px] font-semibold outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
         aria-expanded={expanded}
       >
-        <span className="text-primary">Where ┬╖ why ┬╖ dependencies ┬╖ impact</span>
+        <span className="text-primary">Where · why · dependencies · impact</span>
         <span className="text-muted-foreground ml-auto font-normal">
-          {depth.areas.length} area(s) ┬╖ {depth.dependencies.count} importer(s)
+          {depth.areas.length} area(s) · {depth.dependencies.count} importer(s)
         </span>
         <ChevronDown
           className={cn(
@@ -533,12 +532,12 @@ function IssueDepthBlock({
               )}
               <div>
                 <p className="text-[9px] font-semibold tracking-wide uppercase">
-                  Where the problem is ΓÇö click a file to open it in the graph
+                  Where the problem is — click a file to open it in the graph
                 </p>
                 {depth.areas.length ? (
                   depth.areas.map((area) => (
                     <p key={area.area} className="mt-0.5 text-[10px]">
-                      <span className="text-muted-foreground font-mono">{area.area}</span> ┬╖{" "}
+                      <span className="text-muted-foreground font-mono">{area.area}</span> ·{" "}
                       {pathList(area.files)}
                     </p>
                   ))
@@ -548,7 +547,7 @@ function IssueDepthBlock({
               </div>
               <div>
                 <p className="text-[9px] font-semibold tracking-wide uppercase">
-                  What the issue is ┬╖ where it fails
+                  What the issue is · where it fails
                 </p>
                 <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
                   {depth.failure.evidence}
@@ -561,14 +560,14 @@ function IssueDepthBlock({
                 )}
                 {depth.failure.incidents.length > 0 && (
                   <p className="text-primary mt-0.5 text-[10px]">
-                    Failed before ├ù{depth.failure.recurrences}:{" "}
-                    {depth.failure.incidents.slice(0, 3).join(" ┬╖ ")}
+                    Failed before ×{depth.failure.recurrences}:{" "}
+                    {depth.failure.incidents.slice(0, 3).join(" · ")}
                   </p>
                 )}
               </div>
               <div>
                 <p className="text-[9px] font-semibold tracking-wide uppercase">
-                  How it became an issue ┬╖ recent changes to these files
+                  How it became an issue · recent changes to these files
                 </p>
                 {depth.history.length ? (
                   <ul className="mt-0.5 space-y-0.5">
@@ -588,7 +587,7 @@ function IssueDepthBlock({
                         )}{" "}
                         <span>{commit.message}</span>{" "}
                         <span className="text-muted-foreground">
-                          ┬╖ {new Date(commit.date).toLocaleDateString()}
+                          · {new Date(commit.date).toLocaleDateString()}
                         </span>
                       </li>
                     ))}
@@ -620,9 +619,9 @@ function IssueDepthBlock({
                           )}{" "}
                           <span>{pr.title}</span>{" "}
                           <span className="text-muted-foreground">
-                            ┬╖ {pr.state}
+                            · {pr.state}
                             {pr.mergedAt
-                              ? ` ┬╖ merged ${new Date(pr.mergedAt).toLocaleDateString()}`
+                              ? ` · merged ${new Date(pr.mergedAt).toLocaleDateString()}`
                               : ""}
                           </span>
                         </li>
@@ -633,7 +632,7 @@ function IssueDepthBlock({
               </div>
               <div>
                 <p className="text-[9px] font-semibold tracking-wide uppercase">
-                  Legacy ┬╖ age, churn, co-change
+                  Legacy · age, churn, co-change
                 </p>
                 {depth.legacy.commitsTouching > 0 || depth.legacy.firstSeen ? (
                   <div className="mt-0.5 space-y-0.5 text-[10px]">
@@ -652,13 +651,13 @@ function IssueDepthBlock({
                     {depth.legacy.coChanged.length > 0 && (
                       <p>
                         <span className="text-muted-foreground">
-                          Always changes with (ΓëÑ2 shared commits):{" "}
+                          Always changes with (≥2 shared commits):{" "}
                         </span>
                         {depth.legacy.coChanged.map((entry, index) => (
                           <span key={entry.path}>
                             {index > 0 ? ", " : ""}
                             <PathLink path={entry.path} />{" "}
-                            <span className="text-muted-foreground">├ù{entry.count}</span>
+                            <span className="text-muted-foreground">×{entry.count}</span>
                           </span>
                         ))}
                       </p>
@@ -672,7 +671,7 @@ function IssueDepthBlock({
               </div>
               <div>
                 <p className="text-[9px] font-semibold tracking-wide uppercase">
-                  Architecture ┬╖ dependencies
+                  Architecture · dependencies
                 </p>
                 {depth.architecture.some((a) => a.layer) && (
                   <div className="mt-0.5 space-y-0.5">
@@ -680,7 +679,7 @@ function IssueDepthBlock({
                       <p key={entry.path} className="text-[10px]">
                         <PathLink path={entry.path} />{" "}
                         <span className="text-muted-foreground">
-                          ┬╖ layer {entry.layer ?? "unknown"}
+                          · layer {entry.layer ?? "unknown"}
                         </span>
                       </p>
                     ))}
@@ -691,7 +690,7 @@ function IssueDepthBlock({
                     <p key={index} className="mt-0.5 text-[10px]">
                       <PathLink path={edge.path} />
                       <span className="text-muted-foreground font-mono">
-                        {edge.line ? `:${edge.line}` : ""} ┬╖ {edge.role}
+                        {edge.line ? `:${edge.line}` : ""} · {edge.role}
                       </span>
                     </p>
                   ))
@@ -721,7 +720,7 @@ function IssueDepthBlock({
                         <span className="text-muted-foreground">Import cycle: </span>
                         {cycle.map((path, pathIndex) => (
                           <span key={path}>
-                            {pathIndex > 0 ? " ΓåÆ " : ""}
+                            {pathIndex > 0 ? " → " : ""}
                             <PathLink path={path} />
                           </span>
                         ))}
@@ -764,22 +763,22 @@ function IssueDepthBlock({
               </div>
               <div>
                 <p className="text-[9px] font-semibold tracking-wide uppercase">
-                  Impact on the codebase ┬╖ the organization
+                  Impact on the codebase · the organization
                 </p>
                 <p className="text-muted-foreground mt-0.5 text-[10px]">
-                  {depth.status.level} blast ┬╖ {depth.status.services} service(s) ┬╖{" "}
+                  {depth.status.level} blast · {depth.status.services} service(s) ·{" "}
                   {depth.status.teams} team(s)
                 </p>
                 {depth.organization.repositories.length ? (
                   depth.organization.repositories.slice(0, 4).map((repo) => (
                     <p key={repo.repository} className="text-muted-foreground mt-0.5 text-[10px]">
-                      {repo.repository} ┬╖ {repo.importers.length} importer(s)
-                      {repo.services.length ? ` ┬╖ ${repo.services.join(", ")}` : ""}
+                      {repo.repository} · {repo.importers.length} importer(s)
+                      {repo.services.length ? ` · ${repo.services.join(", ")}` : ""}
                     </p>
                   ))
                 ) : (
                   <p className="text-muted-foreground mt-0.5 text-[10px]">
-                    No other repo uses this code.
+                    No other team repository imports this code in the stored analyses.
                   </p>
                 )}
               </div>
@@ -904,7 +903,7 @@ function IssuePathButton({
 const SYSTEM_GROUP_HEADER_CLASS =
   "text-muted-foreground pt-1 font-mono text-[9px] font-semibold tracking-wider uppercase";
 
-/** Unified inline detail view for a clicked issue ΓÇö same for every tab. */
+/** Unified inline detail view for a clicked issue — same for every tab. */
 type SelectedIssueView = {
   tab: "open" | "blast" | "drift" | "ready" | "blocked";
   title: string;
@@ -919,29 +918,31 @@ type SelectedIssueView = {
 function issueNumberOf(id: string, url?: string): string | undefined {
   const fromUrl = (url ?? "").match(/\/(?:issues|pull)\/(\d+)/)?.[1];
   if (fromUrl) return fromUrl;
-  // Only a purely numeric id is a GitHub number ΓÇö classify ids like
+  // Only a purely numeric id is a GitHub number — classify ids like
   // "blast-1" must never be mistaken for issue #1.
   return /^\d+$/.test(id ?? "") ? id : undefined;
 }
 
 function blastIssueView(issue: IntelligenceIssue): SelectedIssueView {
   const blast = issue.blast;
-  const maxHop = blast ? blast.affectedNodes.reduce((m, n) => Math.max(m, n.hopDistance), 0) : 0;
   const direct = blast ? blast.affectedNodes.filter((n) => n.hopDistance === 1).length : 0;
   return {
     tab: "blast",
-    title: blast ? `${blast.originSymbol} ΓÇö blast risk` : issue.title,
+    title: blast ? `${blast.originSymbol} — blast risk` : issue.title,
     number: issueNumberOf(issue.id),
     severity: issue.severity,
     evidence: issue.evidence,
     files: blast ? [blast.originFile, ...blast.affectedNodes.map((n) => n.filePath)] : [],
     facts: blast
       ? [
-          `Changed symbol ${blast.originSymbol} in ${blast.originFile} (${blast.changeType.replace(/_/g, " ")})${blast.originCommit ? ` ┬╖ commit ${blast.originCommit.slice(0, 7)}` : ""}`,
-          `${blast.totalImpactedFiles} file(s) depend on it within ${maxHop} hop(s)${direct ? ` ┬╖ ${direct} direct (hop 1, highest risk)` : ""} and can break without being edited.`,
+          `Changed symbol ${blast.originSymbol} in ${blast.originFile} (${blast.changeType.replace(/_/g, " ")})${blast.originCommit ? ` · commit ${blast.originCommit.slice(0, 7)}` : ""}`,
+          `${blast.totalImpactedFiles} file(s) use it and could break when it changes${direct ? ` — ${direct} of them use it directly` : ""}.`,
           ...blast.affectedNodes
             .slice(0, 8)
-            .map((n) => `hop ${n.hopDistance}: ${n.filePath} ΓÇö ${n.breakageReason}`),
+            .map(
+              (n) =>
+                `${n.filePath} — ${n.hopDistance === 1 ? "uses it directly" : `connected through ${n.hopDistance} steps`} · ${n.breakageReason}`,
+            ),
         ]
       : [],
   };
@@ -958,10 +959,12 @@ function driftIssueView(issue: IntelligenceIssue): SelectedIssueView {
     files: drift ? [drift.file] : [],
     facts: drift
       ? [
-          `Rule ${drift.violatedRuleId}${drift.baselineValue !== undefined ? ` ┬╖ baseline ${drift.baselineValue} ΓåÆ current ${drift.currentValue}` : ""}`,
+          drift.baselineValue !== undefined
+            ? `Was ${drift.baselineValue}, now ${drift.currentValue} — rule ${drift.violatedRuleId}.`
+            : `Rule broken: ${drift.violatedRuleId}.`,
           drift.detail,
           ...(drift.bisectFirstBadCommit
-            ? [`First bad commit: ${drift.bisectFirstBadCommit.slice(0, 7)}`]
+            ? [`First went wrong in commit ${drift.bisectFirstBadCommit.slice(0, 7)}`]
             : []),
         ]
       : [],
@@ -971,7 +974,7 @@ function driftIssueView(issue: IntelligenceIssue): SelectedIssueView {
 function readyIssueView(issue: IntelligenceIssue, blocked: boolean): SelectedIssueView {
   const proof = issue.resolution?.verificationProof;
   const blocker = issue.resolution?.blocker;
-  const gate = (label: string, passed?: boolean) => `${passed ? "Γ£ô" : "Γ£ù"} ${label}`;
+  const gate = (label: string, passed?: boolean) => `${passed ? "✓" : "✗"} ${label}`;
   return {
     tab: blocked ? "blocked" : "ready",
     title: issue.title,
@@ -982,20 +985,20 @@ function readyIssueView(issue: IntelligenceIssue, blocked: boolean): SelectedIss
     facts: blocked
       ? blocker
         ? [
-            `Blocked: ${blocker.blockerType.replace(/_/g, " ")} ΓÇö ${blocker.summary}`,
-            ...blocker.options.map((o) => `${o.label} ΓÇö ${o.impactSummary}`),
+            `Blocked: ${blocker.blockerType.replace(/_/g, " ")} — ${blocker.summary}`,
+            ...blocker.options.map((o) => `${o.label} — ${o.impactSummary}`),
             ...(blocker.downstreamImpactedFiles > 0
-              ? [`Downstream impact: ${blocker.downstreamImpactedFiles} file(s)`]
+              ? [`${blocker.downstreamImpactedFiles} file(s) downstream could be affected`]
               : []),
           ]
         : []
       : proof
         ? [
-            "Why ready: a candidate fix passed all four verification gates, so it can be merged after review.",
-            gate("Typecheck / build", proof.typecheckOrBuildPassed),
-            gate("Tests", proof.testsPassed),
-            gate("Downstream blast clear", proof.downstreamBlastClear),
-            gate("Zero new drift", proof.zeroNewDrift),
+            "Why it's ready: a fix passed all four checks, so it can be merged after review.",
+            gate("Build passes", proof.typecheckOrBuildPassed),
+            gate("Tests pass", proof.testsPassed),
+            gate("Nothing downstream breaks", proof.downstreamBlastClear),
+            gate("No new problems", proof.zeroNewDrift),
           ]
         : [],
   };
@@ -1034,27 +1037,25 @@ function BlastRiskList({
   if (!data.blastRisk.length)
     return (
       <TabEmpty>
-        No downstream exposure: nothing in the stored import graph depends on the changed symbols in
-        this area within 5 hops.
+        Nothing at risk here — no other file depends on the changed code in this area.
       </TabEmpty>
     );
   return (
     <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-2">
       <p className="text-muted-foreground font-mono text-[9px]">
-        Showing all {data.blastRisk.length} blast risk group(s) ┬╖ click a finding to open it here
-        with its dependencies ┬╖ every exposed file listed, no truncation
+        {data.blastRisk.length} finding(s) — click one to open it here · every file that could
+        break is listed
       </p>
       {rows.map((row) => {
         if (row.kind === "header")
           return (
             <div key={`gh-${row.label}`} className={SYSTEM_GROUP_HEADER_CLASS}>
-              {row.label} ┬╖ {row.count}
+              {row.label} · {row.count}
             </div>
           );
         const issue = row.issue;
         const report = issue.blast;
         if (!report) return null;
-        const maxHop = report.affectedNodes.reduce((m, n) => Math.max(m, n.hopDistance), 0);
         const directCount = report.affectedNodes.filter((n) => n.hopDistance === 1).length;
         return (
           <motion.div
@@ -1069,7 +1070,10 @@ function BlastRiskList({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => onOpenIssue?.(issue)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenIssue?.(issue);
+                }}
                 className="min-w-0 flex-1 truncate text-left text-[12px] font-medium hover:underline"
                 title="Open this finding here, with its dependencies"
               >
@@ -1080,8 +1084,8 @@ function BlastRiskList({
             <div className="mt-0.5 flex min-w-0 items-center gap-1">
               <IssuePathButton path={report.originFile} title={report.originFile} />
               <span className="text-muted-foreground shrink-0 font-mono text-[10px]">
-                ┬╖ {report.changeType.replace(/_/g, " ")}
-                {report.originCommit ? ` ┬╖ ${report.originCommit.slice(0, 7)}` : ""}
+                · {report.changeType.replace(/_/g, " ")}
+                {report.originCommit ? ` · ${report.originCommit.slice(0, 7)}` : ""}
               </span>
             </div>
             <p className="mt-1.5 text-[11px] leading-relaxed">{issue.title}</p>
@@ -1109,7 +1113,7 @@ function BlastRiskList({
                         : "bg-surface-2 text-muted-foreground",
                     )}
                   >
-                    hop {node.hopDistance}
+                    {node.hopDistance === 1 ? "direct" : `${node.hopDistance} steps`}
                   </span>
                   <IssuePathButton path={node.filePath} title={node.breakageReason} />
                   <span className="flex shrink-0 flex-col items-end gap-0.5">
@@ -1164,22 +1168,18 @@ function SilentDriftList({
   }));
   if (!data.silentDrift.length)
     return (
-      <TabEmpty>
-        No silent drift found: no new import cycles, layer violations or fan-out regressions in the
-        stored analysis.
-      </TabEmpty>
+      <TabEmpty>No silent drift found — nothing is quietly getting worse in this area.</TabEmpty>
     );
   return (
     <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-2">
       <p className="text-muted-foreground font-mono text-[9px]">
-        Showing all {data.silentDrift.length} silent drift finding(s) ┬╖ click a finding to open
-        it here with its dependencies ┬╖ no truncation
+        {data.silentDrift.length} finding(s) — click one to open it here
       </p>
       {rows.map((row) => {
         if (row.kind === "header")
           return (
             <div key={`gh-${row.label}`} className={SYSTEM_GROUP_HEADER_CLASS}>
-              {row.label} ┬╖ {row.count}
+              {row.label} · {row.count}
             </div>
           );
         const issue = row.issue;
@@ -1198,7 +1198,10 @@ function SilentDriftList({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => onOpenIssue?.(issue)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenIssue?.(issue);
+                }}
                 className="min-w-0 flex-1 truncate text-left text-[12px] font-medium hover:underline"
                 title="Open this finding here, with its dependencies"
               >
@@ -1209,18 +1212,18 @@ function SilentDriftList({
             <div className="mt-0.5 flex min-w-0 items-center gap-1">
               <IssuePathButton path={drift.file} />
               <span className="text-muted-foreground shrink-0 font-mono text-[10px]">
-                ┬╖ rule {drift.violatedRuleId}
+                · rule {drift.violatedRuleId}
                 {drift.baselineValue !== undefined
-                  ? ` ┬╖ baseline ${drift.baselineValue} ΓåÆ current ${drift.currentValue}`
+                  ? ` · was ${drift.baselineValue}, now ${drift.currentValue}`
                   : ""}
               </span>
             </div>
             <p className="mt-1 text-[11px] leading-relaxed">{drift.detail}</p>
             <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
-              <span className="font-semibold text-foreground">Impact: </span>
+              <span className="font-semibold text-foreground">What we measured: </span>
               {drift.baselineValue !== undefined
-                ? `Measured ${drift.baselineValue} before, ${drift.currentValue} now ΓÇö this regression is measured against the stored baseline, not guessed. Nothing may have crashed yet, but this is where future failures grow. Click this finding to see it with its dependencies.`
-                : `Nothing may have crashed yet, but this pattern is degrading underneath working code. Click this finding to see it with its dependencies.`}
+                ? `Was ${drift.baselineValue}, now ${drift.currentValue} — measured against what we stored before, not guessed. Nothing has crashed yet, but this is where future problems grow. Click to see it with its dependencies.`
+                : `Nothing has crashed yet, but this is slowly getting worse underneath working code. Click to see it with its dependencies.`}
             </p>
           </motion.div>
         );
@@ -1252,24 +1255,24 @@ function ReadyBlockedList({
   const gateRows = (proof: VerificationProof | undefined) => {
     if (!proof) return [];
     return [
-      ["Typecheck / build", proof.typecheckOrBuildPassed],
-      ["Tests", proof.testsPassed],
-      ["Downstream blast clear", proof.downstreamBlastClear],
-      ["Zero new drift", proof.zeroNewDrift],
+      ["Build passes", proof.typecheckOrBuildPassed],
+      ["Tests pass", proof.testsPassed],
+      ["Nothing downstream breaks", proof.downstreamBlastClear],
+      ["No new problems", proof.zeroNewDrift],
     ] as const;
   };
   return (
     <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-4">
       <section className="space-y-2">
         <h3 className="text-[10px] font-semibold tracking-normal text-emerald-500">
-          Ready ┬╖ {data.ready.length}
+          Ready · {data.ready.length}
         </h3>
         {data.ready.length ? (
           readyRows.map((row) => {
             if (row.kind === "header")
               return (
                 <div key={`gh-ready-${row.label}`} className={SYSTEM_GROUP_HEADER_CLASS}>
-                  {row.label} ┬╖ {row.count}
+                  {row.label} · {row.count}
                 </div>
               );
             const issue = row.issue;
@@ -1285,16 +1288,18 @@ function ReadyBlockedList({
             >
               <button
                 type="button"
-                onClick={() => onOpenIssue?.(issue, false)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenIssue?.(issue, false);
+                }}
                 className="text-left text-[12px] font-medium hover:underline"
                 title="Open this issue here, with its dependencies"
               >
                 {issue.title}
               </button>
               <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
-                <span className="font-semibold text-foreground">Why ready: </span>
-                a candidate fix passed all four verification gates below, so it can be merged
-                after review.
+                <span className="font-semibold text-foreground">Why it's ready: </span>
+                a fix passed all four checks below, so it can be merged after review.
               </p>
               {issue.file && (
                 <div className="mt-1 flex min-w-0 items-center gap-1">
@@ -1341,23 +1346,20 @@ function ReadyBlockedList({
             );
           })
         ) : (
-          <TabEmpty>
-            Nothing is Ready: no issue carries a candidate patch with all four verification gates
-            passing.
-          </TabEmpty>
+          <TabEmpty>Nothing ready yet — no fix has passed all four checks.</TabEmpty>
         )}
       </section>
 
       <section className="space-y-2">
         <h3 className="text-[10px] font-semibold tracking-normal text-rose-400">
-          Blocked ┬╖ {data.blocked.length}
+          Blocked · {data.blocked.length}
         </h3>
         {data.blocked.length ? (
           blockedRows.map((row) => {
             if (row.kind === "header")
               return (
                 <div key={`gh-blocked-${row.label}`} className={SYSTEM_GROUP_HEADER_CLASS}>
-                  {row.label} ┬╖ {row.count}
+                  {row.label} · {row.count}
                 </div>
               );
             const issue = row.issue;
@@ -1375,7 +1377,10 @@ function ReadyBlockedList({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => onOpenIssue?.(issue, true)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onOpenIssue?.(issue, true);
+                    }}
                     className="min-w-0 flex-1 truncate text-left text-[12px] font-medium hover:underline"
                     title="Open this issue here, with its dependencies"
                   >
@@ -1394,9 +1399,8 @@ function ReadyBlockedList({
                     </p>
                     <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
                       <span className="font-semibold text-foreground">Why blocked: </span>
-                      {blocker.blockerType.replace(/_/g, " ")} ΓÇö Napier cannot verify a fix for
-                      this yet, so a human decision is needed. The options below are the possible
-                      directions and what each one impacts.
+                      {blocker.blockerType.replace(/_/g, " ")} — we can't verify a fix for this
+                      yet, so a person needs to decide. Options below.
                     </p>
                     {issue.file && (
                       <div className="mt-1 flex min-w-0 items-center gap-1">
@@ -1414,13 +1418,13 @@ function ReadyBlockedList({
                           className="text-[10px] leading-relaxed"
                         >
                           <span className="font-medium">{option.label}</span>
-                          <span className="text-muted-foreground"> ΓÇö {option.impactSummary}</span>
+                          <span className="text-muted-foreground"> — {option.impactSummary}</span>
                         </motion.li>
                       ))}
                     </ul>
                     {blocker.downstreamImpactedFiles > 0 && (
                       <p className="text-muted-foreground mt-1 font-mono text-[9px]">
-                        {blocker.downstreamImpactedFiles} file(s) downstream could be affected
+                        downstream impact: {blocker.downstreamImpactedFiles} file(s)
                       </p>
                     )}
                   </>
@@ -1435,7 +1439,7 @@ function ReadyBlockedList({
             );
           })
         ) : (
-          <TabEmpty>Nothing is Blocked ΓÇö every routed issue is Ready above.</TabEmpty>
+          <TabEmpty>Nothing blocked — no decision needed here.</TabEmpty>
         )}
       </section>
     </motion.div>
@@ -1485,7 +1489,7 @@ function ClosedList({
   return (
     <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-2">
       <p className="text-muted-foreground font-mono text-[9px]">
-        Showing all {data.dossiers.length} closed issue(s) ┬╖ a close is evidence, not safety
+        {data.dossiers.length} closed issue(s) — click one to see if it ever came back
       </p>
       {data.dossiers.map((dossier) => (
         <motion.div
@@ -1514,7 +1518,7 @@ function ClosedList({
 
           <div>
             <p className="text-[9px] font-semibold tracking-wide uppercase">
-              What broke ┬╖ recorded evidence
+              What broke · recorded evidence
             </p>
             <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
               {dossier.failure.evidence || "No body text stored on the issue."}
@@ -1528,7 +1532,7 @@ function ClosedList({
               <p className="text-muted-foreground mt-0.5 font-mono text-[9px]">
                 opened {new Date(dossier.failure.createdAt).toLocaleDateString()}
                 {dossier.failure.closedAt
-                  ? ` ┬╖ closed ${new Date(dossier.failure.closedAt).toLocaleDateString()}`
+                  ? ` · closed ${new Date(dossier.failure.closedAt).toLocaleDateString()}`
                   : ""}
               </p>
             )}
@@ -1548,7 +1552,7 @@ function ClosedList({
 
           <div>
             <p className="text-[9px] font-semibold tracking-wide uppercase">
-              Fix linkage ┬╖ commits and PRs
+              Fix linkage · commits and PRs
             </p>
             {dossier.fix.linkedPrs.length > 0 ? (
               dossier.fix.linkedPrs.map((pr) => (
@@ -1563,10 +1567,10 @@ function ClosedList({
                   </a>{" "}
                   <span>{pr.title}</span>{" "}
                   <span className="text-muted-foreground">
-                    ┬╖ {pr.state}
+                    · {pr.state}
                     {pr.explicitlyCloses
-                      ? " ┬╖ explicitly closes this issue"
-                      : " ┬╖ touched these paths"}
+                      ? " · explicitly closes this issue"
+                      : " · touched these paths"}
                   </span>
                 </p>
               ))
@@ -1581,8 +1585,8 @@ function ClosedList({
                   <li key={commit.sha} className="text-[10px] leading-relaxed">
                     <span className="font-mono">{commit.sha.slice(0, 7)}</span> {commit.message}{" "}
                     <span className="text-muted-foreground">
-                      ┬╖ {new Date(commit.date).toLocaleDateString()}
-                      {commit.afterIssueCreated ? " ┬╖ after issue opened" : ""}
+                      · {new Date(commit.date).toLocaleDateString()}
+                      {commit.afterIssueCreated ? " · after issue opened" : ""}
                     </span>
                   </li>
                 ))}
@@ -1592,7 +1596,7 @@ function ClosedList({
 
           <div>
             <p className="text-[9px] font-semibold tracking-wide uppercase">
-              Recurrence ┬╖ the close did not end the pattern
+              Recurrence · the close did not end the pattern
             </p>
             {dossier.recurrence.total > 0 ? (
               <ul className="mt-0.5 space-y-0.5">
@@ -1601,7 +1605,7 @@ function ClosedList({
                     <li key={`${entry.kind}-${entry.id}`} className="text-[10px] leading-relaxed">
                       <span className="text-muted-foreground">{entry.kind}: </span>
                       {entry.title}
-                      {entry.at ? ` ┬╖ ${new Date(entry.at).toLocaleDateString()}` : ""}
+                      {entry.at ? ` · ${new Date(entry.at).toLocaleDateString()}` : ""}
                     </li>
                   ),
                 )}
@@ -1615,14 +1619,14 @@ function ClosedList({
 
           <div>
             <p className="text-[9px] font-semibold tracking-wide uppercase">
-              Architecture ┬╖ affected paths
+              Architecture · affected paths
             </p>
             {dossier.paths.length ? (
               dossier.paths.map((path) => (
                 <p key={path} className="mt-0.5 text-[10px]">
                   <Path path={path} />{" "}
                   <span className="text-muted-foreground">
-                    ┬╖ layer {dossier.architecture.find((a) => a.path === path)?.layer ?? "unknown"}
+                    · layer {dossier.architecture.find((a) => a.path === path)?.layer ?? "unknown"}
                   </span>
                 </p>
               ))
@@ -1635,7 +1639,7 @@ function ClosedList({
 
           <div>
             <p className="text-[9px] font-semibold tracking-wide uppercase">
-              Dependencies ┬╖ where the next failure reaches
+              Dependencies · where the next failure reaches
             </p>
             {dossier.dependencies.directImporters.length > 0 && (
               <p className="mt-0.5 text-[10px] leading-relaxed">
@@ -1682,13 +1686,13 @@ function ClosedList({
 
           <div>
             <p className="text-[9px] font-semibold tracking-wide uppercase">
-              Legacy ┬╖ age, churn, co-change
+              Legacy · age, churn, co-change
             </p>
             <p className="text-muted-foreground mt-0.5 text-[10px]">
               {dossier.legacy.firstSeen
                 ? `first seen ${new Date(dossier.legacy.firstSeen).toLocaleDateString()}`
                 : "first seen not recorded"}{" "}
-              ┬╖ {dossier.legacy.commitsTouching} commit(s) touching these paths
+              · {dossier.legacy.commitsTouching} commit(s) touching these paths
             </p>
             {dossier.legacy.coChanged.length > 0 && (
               <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
@@ -1696,7 +1700,7 @@ function ClosedList({
                 {dossier.legacy.coChanged.map((entry, i) => (
                   <span key={entry.path}>
                     {i > 0 ? ", " : ""}
-                    <Path path={entry.path} /> ├ù{entry.count}
+                    <Path path={entry.path} /> ×{entry.count}
                   </span>
                 ))}
               </p>
@@ -1705,13 +1709,13 @@ function ClosedList({
 
           <div className="border-border bg-background/40 rounded-lg border px-2.5 py-2">
             <p className="text-[9px] font-semibold tracking-wide uppercase">
-              Outcome ┬╖ honest verification
+              Outcome · honest verification
             </p>
             <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
               {dossier.outcome.guardLesson}
             </p>
             <p className="text-muted-foreground mt-0.5 font-mono text-[9px]">
-              CI verified: {dossier.outcome.ciVerified ? "yes" : "no"} ┬╖{" "}
+              CI verified: {dossier.outcome.ciVerified ? "yes" : "no"} ·{" "}
               {dossier.outcome.verificationNote}
             </p>
             {dossier.organization.repositories.length > 0 && (
@@ -1787,13 +1791,13 @@ const AGENT_CONNECT_HELP: Record<
     },
     api_key: {
       steps: "Create an API key in the Claude Console. Billed per token to your Anthropic account.",
-      placeholder: "sk-ant-ΓÇª",
+      placeholder: "sk-ant-…",
       link: "https://console.anthropic.com/settings/keys",
       linkLabel: "Claude Console API keys",
     },
     custom_endpoint: {
       steps:
-        "Point Claude Code at your own Anthropic-compatible endpoint with your token ΓÇö for example a free-tier gateway key (OpenRouter free models and similar). Napier sends only the URL + token to your sandbox; the gateway must speak the Anthropic Messages API.",
+        "Point Claude Code at your own Anthropic-compatible endpoint with your token — for example a free-tier gateway key (OpenRouter free models and similar). Napier sends only the URL + token to your sandbox; the gateway must speak the Anthropic Messages API.",
       placeholder: "Endpoint token",
       link: "https://openrouter.ai",
       linkLabel: "OpenRouter (free models)",
@@ -1802,20 +1806,20 @@ const AGENT_CONNECT_HELP: Record<
   codex: {
     subscription: {
       steps:
-        "Paste a ChatGPT/Codex access token for trusted automation ΓÇö or run `codex login` on your own machine and paste the full contents of ~/.codex/auth.json. That sign-in uses your ChatGPT plan inside Buildspace.",
+        "Paste a ChatGPT/Codex access token for trusted automation — or run `codex login` on your own machine and paste the full contents of ~/.codex/auth.json. That sign-in uses your ChatGPT plan inside Buildspace.",
       placeholder: "Codex access token, or the contents of ~/.codex/auth.json",
       link: "https://developers.openai.com/codex/auth",
       linkLabel: "OpenAI Codex auth docs",
     },
     api_key: {
       steps: "Create an API key in the OpenAI Platform. Billed per token to your OpenAI account.",
-      placeholder: "sk-ΓÇª",
+      placeholder: "sk-…",
       link: "https://platform.openai.com/api-keys",
       linkLabel: "OpenAI API keys",
     },
     free_local: {
       steps:
-        "Runs Codex on a local Ollama model on the sandbox machine ΓÇö no OpenAI key, no payment. The sandbox needs Ollama running with a 128k-context model (Codex requests are ~85k tokens; e.g. create llama3.1:8b-128k with PARAMETER num_ctx 131072). Slower than cloud, fully private.",
+        "Runs Codex on a local Ollama model on the sandbox machine — no OpenAI key, no payment. The sandbox needs Ollama running with a 128k-context model (Codex requests are ~85k tokens; e.g. create llama3.1:8b-128k with PARAMETER num_ctx 131072). Slower than cloud, fully private.",
       placeholder: "llama3.1:8b",
       link: "https://ollama.com",
       linkLabel: "Get Ollama",
@@ -1833,7 +1837,7 @@ const AGENT_CONNECT_HELP: Record<
   opencode: {
     api_key: {
       steps:
-        "Choose a provider and paste its API key ΓÇö or pick OpenCode Free: the $0 models (big-pickle, muse-ember-1.1-free, hy4-flash-free, iceman-free and friends) need no key at all and are rate-limited by OpenCode. Subscription tokens cannot be used through OpenCode (Anthropic disallows Claude subscription use via third-party tools).",
+        "Choose a provider and paste its API key — or pick OpenCode Free: the $0 models (big-pickle, muse-ember-1.1-free, hy4-flash-free, iceman-free and friends) need no key at all and are rate-limited by OpenCode. Subscription tokens cannot be used through OpenCode (Anthropic disallows Claude subscription use via third-party tools).",
       placeholder: "Paste the chosen provider's API key",
       link: "https://opencode.ai/docs/providers/",
       linkLabel: "OpenCode providers",
@@ -1843,7 +1847,7 @@ const AGENT_CONNECT_HELP: Record<
     api_key: {
       steps:
         "Create an API key in Google AI Studio (free tier available). Gemini CLI runs headless on this key; a Google-account subscription login is interactive, so Napier does not ask you to paste that.",
-      placeholder: "Paste your Gemini API key (AIzaΓÇª)",
+      placeholder: "Paste your Gemini API key (AIza…)",
       link: "https://aistudio.google.com/apikey",
       linkLabel: "Google AI Studio API keys",
     },
@@ -1852,7 +1856,7 @@ const AGENT_CONNECT_HELP: Record<
     api_key: {
       steps:
         "Create an API key in Alibaba Cloud Model Studio (DashScope). Qwen Code runs headless on this key via its OpenAI-compatible mode; Qwen OAuth/subscription login is interactive, so Napier does not ask you to paste that.",
-      placeholder: "Paste your DashScope API key (sk-ΓÇª)",
+      placeholder: "Paste your DashScope API key (sk-…)",
       link: "https://dashscope.console.aliyun.com/",
       linkLabel: "Alibaba DashScope console",
     },
@@ -1870,11 +1874,11 @@ type AgentConnectionWire = {
  * Runs an external coding agent (Claude Code / Codex / Cursor / Gemini / Qwen / OpenCode) inside
  * Napier's native sandbox server against a disposable clone, with this
  * issue's evidence and blast context in the prompt. The returned diff is
- * handed to the orchestrator as a candidate ΓÇö it becomes Ready only if
+ * handed to the orchestrator as a candidate — it becomes Ready only if
  * Napier's four gates actually pass. Nothing here runs in the browser.
  *
  * Users connect their OWN paid credential (Claude subscription token, Codex
- * access token / auth.json, Cursor API key, or an API key) ΓÇö stored
+ * access token / auth.json, Cursor API key, or an API key) — stored
  * encrypted server-side and forwarded only for their own runs. Without a
  * connection the operator key is used when configured; otherwise the run
  * fails closed naming what is missing.
@@ -1915,7 +1919,7 @@ function AgentRunnerCard({
    * "Connect" click, larger prompt. Everything else stays one click away.
    */
   simple?: boolean;
-  /** Increment to move keyboard focus to the prompt (Planner ΓåÆ Agent). */
+  /** Increment to move keyboard focus to the prompt (Planner → Agent). */
   focusSignal?: number;
   onRunComplete?: (entry: AgentRunHistoryEntry) => void;
   onRunningChange?: (running: boolean) => void;
@@ -1951,7 +1955,7 @@ function AgentRunnerCard({
     if (focusSignal > 0) promptRef.current?.focus();
   }, [focusSignal]);
 
-  // The user's own connected agent credentials (status only ΓÇö Napier never
+  // The user's own connected agent credentials (status only — Napier never
   // sends a stored credential back to the browser).
   const [connections, setConnections] = useState<AgentConnectionWire[] | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
@@ -2016,7 +2020,7 @@ function AgentRunnerCard({
   }, [agent]);
 
   // Model-library intent (dashboard/workspace picker): preselect agent,
-  // provider and free model once, then clear it. A hint only ΓÇö never fatal.
+  // provider and free model once, then clear it. A hint only — never fatal.
   useEffect(() => {
     try {
       const raw = localStorage.getItem("napier.model-intent");
@@ -2035,7 +2039,7 @@ function AgentRunnerCard({
         setFreeModel(intent.model);
       }
     } catch {
-      // Storage/JSON failures just mean "no intent" ΓÇö defaults apply.
+      // Storage/JSON failures just mean "no intent" — defaults apply.
     }
     // Mount-only by design (intent is consumed once).
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2114,7 +2118,7 @@ function AgentRunnerCard({
       setCredentialInput("");
       setConnectionMessage({
         tone: "ok",
-        text: `${AGENT_LABELS[agent]} connected (${kindLabel(credentialKind)} ┬╖ ends ΓÇóΓÇó${data?.last4 ?? "┬╖┬╖┬╖┬╖"}). It is stored encrypted and sent only to run your Buildspace jobs.`,
+        text: `${AGENT_LABELS[agent]} connected (${kindLabel(credentialKind)} · ends ••${data?.last4 ?? "····"}). It is stored encrypted and sent only to run your Buildspace jobs.`,
       });
       await refreshConnections();
     } catch (cause) {
@@ -2208,12 +2212,12 @@ function AgentRunnerCard({
   // name the agent, open its connect form, and tell the user the next step.
   const humanizeRunError = (message: string): string => {
     if (/No credential for/i.test(message)) {
-      // Simple Buildspace has no connect form by design ΓÇö keys live in API
+      // Simple Buildspace has no connect form by design — keys live in API
       // Settings (one place), Claude subscription lives in its workspace.
       if (agent === "claude" && onOpenNativeClaude) onOpenNativeClaude();
       else if (agent === "cursor" && onOpenNativeCursor) onOpenNativeCursor();
       else openApiSettings();
-      return `${message} ΓÇö connect ${AGENT_LABELS[agent]} in API Settings${
+      return `${message} — connect ${AGENT_LABELS[agent]} in API Settings${
         agent === "claude"
           ? " or open the Claude workspace"
           : agent === "cursor"
@@ -2228,14 +2232,14 @@ function AgentRunnerCard({
     if (running) return;
     if (!repositoryFullName) {
       setError(
-        "No repository connected yet ΓÇö open Overview, connect a GitHub repository, then press Run free here and the agent codes against its clone.",
+        "No repository connected yet — open Overview, connect a GitHub repository, then press Run free here and the agent codes against its clone.",
       );
       return;
     }
     setRunningBoth(true);
     setError(null);
     setResult(null);
-    setStatusText("Starting agent in the Napier sandboxΓÇª");
+    setStatusText("Starting agent in the Napier sandbox…");
     try {
       const res = await fetch("/api/issues/agent", {
         method: "POST",
@@ -2245,7 +2249,7 @@ function AgentRunnerCard({
           cloneUrl: `https://github.com/${repositoryFullName}`,
           agent,
           ...(issueId ? { issueId } : {}),
-          // OpenCode Free selected: tell the proxy which $0 model to run ΓÇö
+          // OpenCode Free selected: tell the proxy which $0 model to run —
           // it synthesizes the keyless credential server-side when no
           // saved connection exists yet, so Run works immediately.
           ...(isFreeOpenCode ? { freeModel } : {}),
@@ -2308,7 +2312,7 @@ function AgentRunnerCard({
           }
           if (job?.status === "failed")
             throw new Error(job.error ?? "Agent run failed on the sandbox server.");
-          setStatusText(`Agent is working in the sandboxΓÇª (${polls * 3}s)`);
+          setStatusText(`Agent is working in the sandbox… (${polls * 3}s)`);
           pollRef.current = window.setTimeout(() => {
             void poll();
           }, 3000);
@@ -2336,7 +2340,7 @@ function AgentRunnerCard({
         <div className="flex items-center gap-2">
           <Bot className="text-primary size-4 shrink-0" />
           <h3 className="text-[13px] font-semibold">
-            Coding agent ┬╖ Claude Code / Codex / Cursor / Gemini / Qwen / OpenCode
+            Coding agent · Claude Code / Codex / Cursor / Gemini / Qwen / OpenCode
           </h3>
         </div>
       )}
@@ -2344,7 +2348,7 @@ function AgentRunnerCard({
         <p className="text-muted-foreground text-[11px] leading-relaxed">
           Connect your own paid Claude, Codex, Cursor, Gemini, Qwen or OpenCode credential and the
           agent codes in Napier&apos;s sandbox clone on YOUR plan, with this issue&apos;s evidence
-          and blast context ΓÇö not in your browser. Its diff becomes Ready only after Napier&apos;s
+          and blast context — not in your browser. Its diff becomes Ready only after Napier&apos;s
           four gates pass; the agent gets no shortcut.
         </p>
       )}
@@ -2375,7 +2379,7 @@ function AgentRunnerCard({
               {selectedConnection ? (
                 <>
                   <p className="text-primary">
-                    Connected ┬╖ {kindLabel(selectedConnection.credentialKind)} ┬╖ ends ΓÇóΓÇó
+                    Connected · {kindLabel(selectedConnection.credentialKind)} · ends ••
                     {selectedConnection.last4}
                   </p>
                   <button
@@ -2389,12 +2393,12 @@ function AgentRunnerCard({
                 </>
               ) : isFreeOpenCode ? (
                 <p className="text-muted-foreground">
-                  Free models ΓÇö no key, no connect step. Type below and press Run free.
+                  Free models — no key, no connect step. Type below and press Run free.
                 </p>
               ) : (
                 <p className="text-muted-foreground">
                   {agent === "opencode"
-                    ? "Pick a provider below ΓÇö free models need no key."
+                    ? "Pick a provider below — free models need no key."
                     : `Uses your ${AGENT_LABELS[agent]} key from API Settings${
                         agent === "claude" ? " or the Claude workspace" : ""
                       }.`}
@@ -2440,7 +2444,7 @@ function AgentRunnerCard({
             {selectedConnection ? (
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-primary flex-1 text-[11px]">
-                  Connected ┬╖ {kindLabel(selectedConnection.credentialKind)} ┬╖ ends ΓÇóΓÇó
+                  Connected · {kindLabel(selectedConnection.credentialKind)} · ends ••
                   {selectedConnection.last4}
                 </p>
                 <button
@@ -2449,7 +2453,7 @@ function AgentRunnerCard({
                   disabled={connectionBusy || testingConnection}
                   className="border-border hover:border-primary/40 rounded-lg border px-2.5 py-1 text-[10px] font-medium disabled:opacity-60"
                 >
-                  {testingConnection ? "TestingΓÇª" : "Test connection"}
+                  {testingConnection ? "Testing…" : "Test connection"}
                 </button>
                 {agent === "claude" && onOpenNativeClaude && (
                   <button
@@ -2481,7 +2485,7 @@ function AgentRunnerCard({
             ) : (
               <>
                 <p className="text-muted-foreground text-[10px] leading-relaxed">
-                  Not connected ΓÇö runs will use Napier&apos;s operator key for this agent if one is
+                  Not connected — runs will use Napier&apos;s operator key for this agent if one is
                   configured, otherwise they fail closed. Connect yours to code on your own plan:
                 </p>
                 {connectHelp && (
@@ -2559,7 +2563,7 @@ function AgentRunnerCard({
                           )}
                         </select>
                         <p className="text-muted-foreground text-[11px] leading-relaxed">
-                          No key needed ΓÇö this free model runs as-is, rate-limited by OpenCode.
+                          No key needed — this free model runs as-is, rate-limited by OpenCode.
                         </p>
                       </div>
                     ) : isFreeLocal ? (
@@ -2574,7 +2578,7 @@ function AgentRunnerCard({
                           className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
                         />
                         <p className="text-muted-foreground text-[11px] leading-relaxed">
-                          No key, no payment ΓÇö runs on this machine&apos;s Ollama. Needs a
+                          No key, no payment — runs on this machine&apos;s Ollama. Needs a
                           large-context model pulled there (Codex requests are ~85k tokens).
                         </p>
                       </div>
@@ -2682,7 +2686,7 @@ function AgentRunnerCard({
                   onClick={() => {
                     setAgent(id);
                     // Clicking a provider you use opens its connection
-                    // form straight away ΓÇö no second hunt for "Connect".
+                    // form straight away — no second hunt for "Connect".
                     if (!connections?.some((c) => c.agent === id)) setShowConnect(true);
                   }}
                   className={cn(
@@ -2753,7 +2757,7 @@ function AgentRunnerCard({
                   onClick={onOpenNativeCursor}
                   className="border-primary/40 text-primary hover:bg-primary/10 rounded-full border px-3.5 py-1.5 text-[11px] font-semibold"
                 >
-                  Connect Cursor ΓÇö use your subscription
+                  Connect Cursor — use your subscription
                 </button>
               </div>
             )}
@@ -2833,9 +2837,9 @@ function AgentRunnerCard({
                       ? `For: ${selected.title}`
                       : repositoryFullName
                         ? isFreeOpenCode
-                          ? "Free OpenCode ┬╖ Enter to send ┬╖ four gates decide"
-                          : "Sandbox clone ┬╖ four gates decide"
-                        : "No repo connected yet ΓÇö connect one in Overview, then Run works here"}
+                          ? "Free OpenCode · Enter to send · four gates decide"
+                          : "Sandbox clone · four gates decide"
+                        : "No repo connected yet — connect one in Overview, then Run works here"}
                   </p>
                   <motion.button
                     type="button"
@@ -2852,7 +2856,7 @@ function AgentRunnerCard({
                       <Bot className="size-3.5" />
                     )}
                     {running
-                      ? "Agent runningΓÇª"
+                      ? "Agent running…"
                       : isFreeOpenCode
                         ? "Run free"
                         : `Run ${AGENT_LABELS[agent]}`}
@@ -2884,7 +2888,7 @@ function AgentRunnerCard({
                   ) : (
                     <Bot className="size-3.5" />
                   )}
-                  {running ? "Agent runningΓÇª" : `Run ${AGENT_LABELS[agent]}`}
+                  {running ? "Agent running…" : `Run ${AGENT_LABELS[agent]}`}
                 </motion.button>
               </>
             )}
@@ -2910,7 +2914,7 @@ function AgentRunnerCard({
               >
                 <p className="text-[11px] font-medium">
                   {result.appliedPatch
-                    ? "Agent produced a change ΓÇö sent to the orchestrator as a candidate."
+                    ? "Agent produced a change — sent to the orchestrator as a candidate."
                     : "Agent finished without changing any files."}
                 </p>
                 {result.credentialSource && (
@@ -2954,7 +2958,7 @@ function AgentRunnerCard({
                 {!result.appliedPatch && result.outputTail && (
                   <div className="space-y-1">
                     <p className="text-[11px] font-medium text-amber-200">
-                      The agent made no change. Its output ΓÇö this is usually the provider&apos;s
+                      The agent made no change. Its output — this is usually the provider&apos;s
                       real error:
                     </p>
                     <pre className="border-rose-400/30 bg-rose-400/5 max-h-56 overflow-auto rounded-lg border px-2.5 py-2 font-mono text-[9px] leading-relaxed whitespace-pre-wrap">
@@ -2973,7 +2977,7 @@ function AgentRunnerCard({
                   </details>
                 )}
                 <p className="text-muted-foreground text-[10px]">
-                  Open the Issues tab ΓåÆ Ready &amp; Blocked to see the orchestrator verdict.
+                  Open the Issues tab → Ready &amp; Blocked to see the orchestrator verdict.
                 </p>
               </motion.div>
             )}
@@ -3076,7 +3080,7 @@ function MentorPanelInner({
   const deepRepository = repositorySnapshot?.repository?.full_name ?? "";
   const [deepIssue, setDeepIssue] = useState<{ number: string } | null>(null);
   const openDeepDive = (issue: { id: string; url: string }) => {
-    // Prefer the number from the GitHub URL (ΓÇª/issues/42); fall back to the id.
+    // Prefer the number from the GitHub URL (…/issues/42); fall back to the id.
     const fromUrl = (issue.url ?? "").match(/\/(?:issues|pull)\/(\d+)/)?.[1];
     const number = (fromUrl ?? /^\d+$/.test(issue.id)) ? (fromUrl ?? issue.id) : "";
     if (!deepRepository || !number) return;
@@ -3088,7 +3092,7 @@ function MentorPanelInner({
 
   // Inline issue detail + dependency ribbon (same pattern as team workspace
   // Issues): clicking ANY issue in ANY tab (Open / Blast Risk / Silent
-  // Drift / Ready & Blocked) opens this in-panel view ΓÇö never a navigation
+  // Drift / Ready & Blocked) opens this in-panel view — never a navigation
   // to the overview graph or another page.
   const [selectedIssue, setSelectedIssue] = useState<SelectedIssueView | null>(null);
   const [issueDetail, setIssueDetail] = useState<IssueDetail | null>(null);
@@ -3100,7 +3104,7 @@ function MentorPanelInner({
 
   // Connecting GitHub must visibly change this panel. The snapshot's issues
   // can be stale or absent, so with a connected repository we read GitHub
-  // directly ΓÇö no workspace membership needed ΓÇö and prefer those rows.
+  // directly — no workspace membership needed — and prefer those rows.
   const [liveIssues, setLiveIssues] = useState<typeof issues>([]);
   const [liveSyncedAt, setLiveSyncedAt] = useState<Date | null>(null);
   const liveSigRef = useRef("");
@@ -3160,7 +3164,7 @@ function MentorPanelInner({
 
   // Displayed rows: live GitHub rows when present, enriched with the
   // snapshot's file evidence so depth works for the rows actually shown
-  // after connecting ΓÇö not just for snapshot rows.
+  // after connecting — not just for snapshot rows.
   const panelIssues = useMemo(
     () =>
       enrichLiveIssueFiles(
@@ -3174,7 +3178,7 @@ function MentorPanelInner({
   // Inline issue detail + dependency ribbon (same pattern as team workspace
   // Issues): built synchronously from the clicked issue + stored snapshots
   // so it always opens instantly; the team detail endpoint (when a
-  // workspace is known) then enriches it with commits/PRs/body ΓÇö a failure
+  // workspace is known) then enriches it with commits/PRs/body — a failure
   // there never blocks the view.
   const ribbonRows = () => {
     const byRepo = new Map<string, { repository_full_name: string; context: unknown }>();
@@ -3203,16 +3207,11 @@ function MentorPanelInner({
     );
 
   function openIssueView(view: SelectedIssueView) {
-    // Real GitHub issue in a known workspace: open its full evidence page
-    // (files + source, Where/Why/When, dependents, ribbon, fix) ΓÇö the
-    // complete clarity view. Synthetic classify findings (no GitHub
-    // number) fall through to the rich inline detail below, never the graph.
-    if (teamWorkspaceId && deepRepository && view.number) {
-      window.location.assign(
-        `/issues/${teamWorkspaceId}/${view.number}?repo=${encodeURIComponent(deepRepository)}`,
-      );
-      return;
-    }
+    // Every issue — real GitHub or classified finding, single-repo or team —
+    // opens the same inline detail right here, with its dependency ribbon.
+    // Nothing navigates away; the full evidence page is one explicit link
+    // inside that detail. Synthetic findings (no GitHub number) simply
+    // skip the enrichment fetch below and show their own facts.
     depClosedRef.current = false;
     setSelectedIssue(view);
     setIssueDetail(null);
@@ -3262,7 +3261,7 @@ function MentorPanelInner({
   }
 
   // Depth is computed by the Rust engine (POST /depth) from the stored
-  // analysis ΓÇö TypeScript renders it, never substitutes for it. While it
+  // analysis — TypeScript renders it, never substitutes for it. While it
   // loads, rows simply have no depth line yet; if the engine is
   // unreachable the panel says so explicitly instead of inventing depth.
   const [depths, setDepths] = useState<Map<string, IssueDepthWire>>(new Map());
@@ -3303,7 +3302,7 @@ function MentorPanelInner({
         if (controller.signal.aborted) return;
         // Keep last depths on a transient refetch failure.
         setDepths((prev) => (prev.size ? prev : new Map()));
-        setDepthError(cause instanceof Error ? cause.message : "Rust depth engine unreachable");
+        setDepthError(cause instanceof Error ? cause.message : "The details didn't load");
       });
     return () => controller.abort();
   }, [panelIssues, node, repositorySnapshot, teamSnapshots, deepRepository]);
@@ -3344,7 +3343,7 @@ function MentorPanelInner({
   const [focusedIssue, setFocusedIssue] = useState<string | null>(null);
 
   /* Rust issue engine (napier-issues worker): the four Issue views are
-     classified server-side in Rust. The selected tab is sticky ΓÇö clicking
+     classified server-side in Rust. The selected tab is sticky — clicking
      Blast Risk stays on Blast Risk until another tab is clicked. */
   const [issueTab, setIssueTab] = useState<IssueTabId>("open");
   const [tabDir, setTabDir] = useState(1);
@@ -3362,7 +3361,7 @@ function MentorPanelInner({
   >({ status: "idle" });
   const [sourcesNote, setSourcesNote] = useState<string | null>(null);
   // A verified agent diff from Buildspace, fed to the orchestrator as a
-  // candidate on the next classify ΓÇö Ready only if all four gates pass.
+  // candidate on the next classify — Ready only if all four gates pass.
   const [agentCandidate, setAgentCandidate] = useState<CandidateForClassify | null>(null);
   // Simple Buildspace state: chosen agent (controlled pills) + run history
   // for the optional "Recent runs" disclosure.
@@ -3400,7 +3399,7 @@ function MentorPanelInner({
       return;
     }
     const controller = new AbortController();
-    // Keep the last classification visible while a live refetch runs ΓÇö
+    // Keep the last classification visible while a live refetch runs —
     // resetting to loading would blank the Blast/Drift/Ready counts.
     setClassifyState((prev) => (prev.status === "done" ? prev : { status: "loading" }));
     setSourcesNote(null);
@@ -3424,12 +3423,12 @@ function MentorPanelInner({
           if (Array.isArray(data?.sources)) sources = data.sources;
           if (data?.error) note = `Source fetch: ${data.error}`;
           else if (data?.skipped?.length)
-            note = `${data.skipped.length} seed file(s) skipped by the source fetch (unsupported type, too large, or unreadable) ΓÇö the scan covers the rest.`;
+            note = `${data.skipped.length} seed file(s) skipped by the source fetch (unsupported type, too large, or unreadable) — the scan covers the rest.`;
           else if (!res.ok)
-            note = `Source fetch failed (HTTP ${res.status}) ΓÇö tree-sitter scan will not run for this area.`;
+            note = `Source fetch failed (HTTP ${res.status}) — tree-sitter scan will not run for this area.`;
         } catch {
           if (controller.signal.aborted) return;
-          note = "Source fetch failed ΓÇö tree-sitter scan will not run for this area.";
+          note = "Source fetch failed — tree-sitter scan will not run for this area.";
         }
       }
       if (controller.signal.aborted) return;
@@ -3450,7 +3449,7 @@ function MentorPanelInner({
         if (controller.signal.aborted) return;
         setClassifyState({
           status: "error",
-          message: cause instanceof Error ? cause.message : "Rust issue engine unreachable",
+          message: cause instanceof Error ? cause.message : "The check didn't answer",
         });
       }
     })();
@@ -3463,6 +3462,20 @@ function MentorPanelInner({
     () => trackersFor(voice, node, related, issues, resolvedIds, repositorySnapshot),
     [voice, node, related, issues, resolvedIds, repositorySnapshot],
   );
+
+  // What the selected issue tab tracks, in one short line under the tabs —
+  // updates the moment another tab is clicked, with how many are here now.
+  const activeIssueTab = ISSUE_TABS.find((t) => t.id === issueTab);
+  const activeIssueCount =
+    issueTab === "open"
+      ? panelIssues.length || DEMO_ISSUES.length
+      : classifyState.status === "done"
+        ? issueTab === "blast"
+          ? classifyState.data.blastRisk.length
+          : issueTab === "drift"
+            ? classifyState.data.silentDrift.length
+            : classifyState.data.ready.length + classifyState.data.blocked.length
+        : null;
 
   const openChat = (id: string) => {
     memory.setActiveId(id);
@@ -3509,7 +3522,7 @@ function MentorPanelInner({
         </div>
         <h2 className="mt-1.5 truncate text-base font-semibold">{node.label}</h2>
         <p className="text-muted-foreground text-[11px]">
-          {kindLabel[node.kind]} ┬╖ {role.name}
+          {kindLabel[node.kind]} · {role.name}
         </p>
 
         {!activeWorkspaceTab && (
@@ -3564,16 +3577,28 @@ function MentorPanelInner({
                     {label}
                   </span>
                 ))}
-                {(issueDetail?.issue.url || selectedIssue.url) && (
-                  <a
-                    href={issueDetail?.issue.url || selectedIssue.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-primary ml-auto inline-flex items-center gap-1 text-[10px]"
-                  >
-                    Open on GitHub <ExternalLink className="size-3" />
-                  </a>
-                )}
+                <span className="ml-auto inline-flex items-center gap-3">
+                  {teamWorkspaceId && deepRepository && selectedIssue.number && (
+                    <a
+                      href={`/issues/${teamWorkspaceId}/${selectedIssue.number}?repo=${encodeURIComponent(deepRepository)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-primary inline-flex items-center gap-1 text-[10px] hover:underline"
+                    >
+                      Full evidence page <ExternalLink className="size-3" />
+                    </a>
+                  )}
+                  {(issueDetail?.issue.url || selectedIssue.url) && (
+                    <a
+                      href={issueDetail?.issue.url || selectedIssue.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-primary inline-flex items-center gap-1 text-[10px] hover:underline"
+                    >
+                      Open on GitHub <ExternalLink className="size-3" />
+                    </a>
+                  )}
+                </span>
               </div>
               <h1 className="mt-2 text-lg font-semibold leading-snug">
                 {issueDetail?.issue.title ?? selectedIssue.title}
@@ -3581,12 +3606,12 @@ function MentorPanelInner({
               </h1>
               {issueDetail ? (
                 <p className="text-muted-foreground mt-1 text-[10px]">
-                  opened by @{issueDetail.issue.author} ┬╖ {issueDetail.issue.comments} comment(s) ┬╖ updated{" "}
+                  opened by @{issueDetail.issue.author} · {issueDetail.issue.comments} comment(s) · updated{" "}
                   {new Date(issueDetail.issue.updatedAt).toLocaleDateString()}
                 </p>
               ) : detailLoading ? (
                 <p className="text-muted-foreground mt-1 flex items-center gap-2 text-[10px]">
-                  <LoaderCircle className="size-3 animate-spin" /> Loading full GitHub detailΓÇª
+                  <LoaderCircle className="size-3 animate-spin" /> Loading full GitHub detail…
                 </p>
               ) : null}
               {(issueDetail?.issue.body || selectedIssue.evidence) && (
@@ -3598,7 +3623,7 @@ function MentorPanelInner({
                 <ul className="mt-3 space-y-1.5">
                   {selectedIssue.facts.map((fact, i) => (
                     <li key={i} className="text-[11px] leading-relaxed">
-                      <span className="font-semibold text-foreground">┬╖ </span>
+                      <span className="font-semibold text-foreground">· </span>
                       <span className="text-muted-foreground">{fact}</span>
                     </li>
                   ))}
@@ -3606,12 +3631,12 @@ function MentorPanelInner({
               )}
             </section>
 
-            {/* Dependency ribbon ΓÇö auto-opened, same as team workspace Issues */}
+            {/* Dependency ribbon — auto-opened, same as team workspace Issues */}
             {depModel ? (
               <section className="border-border bg-card/50 rounded-xl border p-4">
                 <div className="mb-3 flex items-center justify-between">
                   <h3 className="flex items-center gap-2 text-sm font-semibold">
-                    <ShieldAlert className="size-4" /> Dependencies &amp; impact
+                    <ShieldAlert className="size-4" /> Dependencies
                   </h3>
                   <button
                     type="button"
@@ -3647,7 +3672,7 @@ function MentorPanelInner({
               </button>
             )}
 
-            {/* Files behind this issue (plain text ΓÇö clicking never jumps to the graph) */}
+            {/* Files behind this issue (plain text — clicking never jumps to the graph) */}
             {(issueDetail?.touchedPaths.length || selectedIssue.files.length) > 0 && (
               <section className="border-border bg-card/50 rounded-xl border p-4">
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
@@ -3691,19 +3716,15 @@ function MentorPanelInner({
 
         {!selectedIssue && visibleTab === "brief" && (
           <MotionConfig reducedMotion="user">
-            <p className="text-muted-foreground text-[11px] leading-relaxed">
-              Tracked signals for this {kindLabel[node.kind].toLowerCase()}, classified by the Rust
-              issue engine. Click a category ΓÇö it stays selected until you click another.
-            </p>
             {liveSyncedAt && (
               <p className="flex items-center gap-1.5 text-[11px] text-emerald-300/90" aria-live="polite">
                 <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
-                Live ΓÇö auto-refreshes every 30s ┬╖ synced{" "}
+                Live — auto-refreshes every 30s · synced{" "}
                 {liveSyncedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
               </p>
             )}
 
-            {/* Horizontal category tabs: Open ┬╖ Blast Risk ┬╖ Silent Drift ┬╖ Ready & Blocked */}
+            {/* Horizontal category tabs: Open · Blast Risk · Silent Drift · Ready & Blocked */}
             <div
               role="tablist"
               aria-label="Issue categories"
@@ -3720,7 +3741,7 @@ function MentorPanelInner({
                         : tab.id === "drift"
                           ? classifyState.data.silentDrift.length
                           : classifyState.data.ready.length + classifyState.data.blocked.length
-                      : "ΓÇö";
+                      : "—";
                 return (
                   <motion.button
                     key={tab.id}
@@ -3781,7 +3802,14 @@ function MentorPanelInner({
                 transition={SPRING_TACTILE}
                 className="text-muted-foreground text-[11px] leading-relaxed"
               >
-                {ISSUE_TABS.find((tab) => tab.id === issueTab)?.description}
+                <span className="font-semibold text-foreground">{activeIssueTab?.label} tracks</span>{" "}
+                {activeIssueTab?.description}
+                {activeIssueCount !== null && (
+                  <span className="text-foreground/80 font-medium">
+                    {" "}
+                    · {activeIssueCount} here now
+                  </span>
+                )}
               </motion.p>
             </AnimatePresence>
             {sourcesNote && (
@@ -3805,7 +3833,7 @@ function MentorPanelInner({
                   transition={{ duration: 1.1, repeat: Infinity, ease: "easeInOut" }}
                   className="glow-ring bg-primary size-1.5 shrink-0 rounded-full"
                 />{" "}
-                Rust issue engine is classifying the stored analysisΓÇª
+                Checking your code for issues…
               </p>
             )}
             {classifyState.status === "error" && (
@@ -3816,11 +3844,12 @@ function MentorPanelInner({
                 transition={SPRING_BOUNCY}
                 className="border-rose-400/30 bg-rose-400/5 rounded-lg border px-3 py-2.5 text-[11px] leading-relaxed"
               >
-                <span className="font-semibold text-rose-300">Rust issue engine unreachable</span>{" "}
+                <span className="font-semibold text-rose-300">
+                  Couldn't check Blast Risk, Silent Drift or Ready &amp; Blocked right now.
+                </span>{" "}
                 <span className="text-muted-foreground">
-                  ({ISSUES_WORKER_URL}): {classifyState.message}. Open issues below still come from
-                  GitHub. Blast Risk, Silent Drift and Ready &amp; Blocked are not computed ΓÇö no
-                  fallback numbers are invented.
+                  Open issues below still work — they come straight from GitHub. We never invent
+                  numbers, so those three stay empty until the check runs again. ({classifyState.message})
                 </span>
               </motion.div>
             )}
@@ -3838,11 +3867,7 @@ function MentorPanelInner({
                   <div className="border-border bg-surface rounded-lg border px-3 py-2.5">
                     {depthBackend && !depthError && (
                       <p className="mb-2 font-mono text-[9px] text-muted-foreground">
-                        depth computed by{" "}
-                        {depthBackend === "go-rust"
-                          ? "Go orchestrator ΓåÆ Rust engine"
-                          : "Rust/WASM engine"}{" "}
-                        ┬╖ deterministic, no model call
+                        Deeper details refresh automatically
                       </p>
                     )}
                     {depthError && (
@@ -3850,8 +3875,7 @@ function MentorPanelInner({
                         role="alert"
                         className="mb-2 rounded-lg border border-amber-400/30 bg-amber-400/5 px-2.5 py-1.5 text-[10px] leading-relaxed text-amber-300"
                       >
-                        Rust depth engine unreachable: {depthError}. Depth is unavailable ΓÇö no
-                        TypeScript substitute is shown.
+                        Couldn't load deeper details: {depthError}. The basics above still work.
                       </p>
                     )}
                     {(() => {
@@ -3881,8 +3905,7 @@ function MentorPanelInner({
                       return (
                         <>
                           <p className="text-muted-foreground mb-2 font-mono text-[9px]">
-                            Showing all {displayIssues.length} open issue(s) ┬╖ click an issue to open
-                            it here with its dependencies ΓÇö nothing leaves this panel
+                            {displayIssues.length} open issue(s) — click one to open it right here
                           </p>
                           <motion.div
                             variants={listStagger}
@@ -3897,7 +3920,7 @@ function MentorPanelInner({
                                     key={`gh-${row.label}`}
                                     className="text-muted-foreground pt-1 font-mono text-[9px] font-semibold tracking-wider uppercase"
                                   >
-                                    {row.label} ┬╖ {row.count}
+                                    {row.label} · {row.count}
                                   </div>
                                 );
                               const issue = row.issue;
@@ -3917,11 +3940,11 @@ function MentorPanelInner({
                                 facts: issueDepthData
                                   ? [
                                       depthPart
-                                        ? `${depthPart.area} ┬╖ ${depthPart.files.length} file(s) ┬╖ ${issueDepthData.dependencies.count} importer(s) ┬╖ ${issueDepthData.status.level} blast`
+                                        ? `${depthPart.area} · ${depthPart.files.length} file(s) · ${issueDepthData.dependencies.count} file(s) use this · ${issueDepthData.status.level} risk`
                                         : issueDepthData.failure.evidence,
                                       ...(issueDepthData.organization.repositories.length
                                         ? [
-                                            `${issueDepthData.organization.repositories.length} other repo(s) import this code`,
+                                            `${issueDepthData.organization.repositories.length} other repo(s) use this code`,
                                           ]
                                         : []),
                                     ]
@@ -3944,7 +3967,10 @@ function MentorPanelInner({
                                     />
                                     <button
                                         type="button"
-                                        onClick={() => openIssueView(openView)}
+                                        onClick={(event) => {
+                                          event.stopPropagation();
+                                          openIssueView(openView);
+                                        }}
                                         className="text-primary min-w-0 flex-1 truncate text-left text-[11px] hover:underline"
                                         title="Open this issue here, with its dependencies"
                                       >
@@ -3956,12 +3982,12 @@ function MentorPanelInner({
                                     className="text-muted-foreground mt-1 truncate text-[10px] leading-relaxed"
                                     title={issue.evidence}
                                   >
-                                    Evidence: {issue.evidence || "No detector evidence stored."}
+                                    Why: {issue.evidence || "No detail stored for this issue yet."}
                                   </p>
                                   {(() => {
                                     // One real line of depth under each issue: which
                                     // part of the codebase, how big it is, how far a
-                                    // change reaches and how risky ΓÇö all measured
+                                    // change reaches and how risky — all measured
                                     // from the stored analysis, never assumed.
                                     const depth = depths.get(issue.id);
                                     if (!depth) return null;
@@ -3971,16 +3997,16 @@ function MentorPanelInner({
                                       <p className="text-muted-foreground mt-0.5 mb-2 text-[10px] leading-relaxed">
                                         {part
                                           ? part.area +
-                                            " ┬╖ " +
+                                            " · " +
                                             part.files.length +
-                                            " file(s) ┬╖ " +
+                                            " file(s) · " +
                                             depth.dependencies.count +
-                                            " importer(s) ┬╖ " +
+                                            " file(s) use this · " +
                                             depth.status.level +
-                                            " blast"
+                                            " risk"
                                           : depth.failure.evidence}
                                         {extra
-                                          ? " ┬╖ " + extra + " other repo(s) import this code"
+                                          ? " · " + extra + " other repo(s) use this code"
                                           : ""}
                                       </p>
                                     );
@@ -4006,7 +4032,7 @@ function MentorPanelInner({
                       );
                     })()}
                     <EvidenceStrip
-                      label="Area evidence ┬╖ selected node (not per issue)"
+                      label="Area evidence · selected node (not per issue)"
                       items={trackers.find((t) => t.id === "problems")?.evidence ?? []}
                       onOpen={onOpen}
                     />
@@ -4022,8 +4048,8 @@ function MentorPanelInner({
                     />
                   ) : classifyState.status === "idle" ? (
                     <TabEmpty>
-                      Blast Risk is computed by the Rust engine from the stored import graph. This
-                      area has no stored analysis yet ΓÇö connect or re-analyze a repository first.
+                      No blast risk yet — connect a repository to see what breaks when you change
+                      code here.
                     </TabEmpty>
                   ) : null)}
 
@@ -4036,8 +4062,8 @@ function MentorPanelInner({
                     />
                   ) : classifyState.status === "idle" ? (
                     <TabEmpty>
-                      Silent Drift is computed by the Rust engine from the stored import graph. This
-                      area has no stored analysis yet ΓÇö connect or re-analyze a repository first.
+                      No silent drift yet — connect a repository to see what is quietly getting
+                      worse under working code.
                     </TabEmpty>
                   ) : null)}
 
@@ -4052,8 +4078,8 @@ function MentorPanelInner({
                     />
                   ) : classifyState.status === "idle" ? (
                     <TabEmpty>
-                      Ready &amp; Blocked routing needs the Rust engine verdicts above. This area
-                      has no stored analysis yet ΓÇö connect or re-analyze a repository first.
+                      Nothing ready or blocked yet — connect a repository to see checked fixes and
+                      decisions waiting for you.
                     </TabEmpty>
                   ) : null)}
               </motion.div>
@@ -4067,12 +4093,13 @@ function MentorPanelInner({
                 className="space-y-1"
               >
                 <p className="text-muted-foreground font-mono text-[9px] leading-relaxed">
-                  Rust napier-issues ┬╖ {classifyState.data.generatedAt} ┬╖{" "}
-                  {classifyState.data.engine.files} files ┬╖ {classifyState.data.engine.edges} edges
-                  ┬╖ {classifyState.data.engine.blastGroups} blast group(s) ┬╖ source scan{" "}
-                  {classifyState.data.engine.treeSitterSourceScan
-                    ? "tree-sitter on"
-                    : "off in this build"}
+                  Checked {classifyState.data.engine.files} files ·{" "}
+                  {classifyState.data.engine.edges} connections ·{" "}
+                  {classifyState.data.engine.blastGroups} risk group(s) ·{" "}
+                  {new Date(classifyState.data.generatedAt).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
                 </p>
                 {classifyState.data.engine.limitations.length > 0 && (
                   <ul className="list-disc space-y-0.5 pl-4">
@@ -4139,7 +4166,7 @@ function MentorPanelInner({
                           <div className="border-border border-t px-3 py-2.5">
                             {t.id === "incidents" && closedState.status === "loading" && (
                               <p role="status" className="text-muted-foreground text-[11px]">
-                                Building closed-issue dossiers from your repo historyΓÇª
+                                Building closed-issue dossiers from your repo history…
                               </p>
                             )}
                             {t.id === "incidents" && closedState.status === "error" && (
@@ -4148,7 +4175,7 @@ function MentorPanelInner({
                                 className="mb-2 rounded-lg border border-amber-400/30 bg-amber-400/5 px-2.5 py-1.5 text-[10px] leading-relaxed text-amber-300"
                               >
                                 Closed-issue engine unreachable: {closedState.message}. No dossiers
-                                are invented ΓÇö the stored closed titles below are all that is known.
+                                are invented — the stored closed titles below are all that is known.
                               </p>
                             )}
                             {t.id === "incidents" && closedState.status === "done" && (
@@ -4156,9 +4183,9 @@ function MentorPanelInner({
                                 <p className="text-muted-foreground mb-2 font-mono text-[9px]">
                                   backend:{" "}
                                   {closedState.data.backend === "go-rust"
-                                    ? "Go orchestrator ΓåÆ Rust engine"
+                                    ? "Go orchestrator → Rust engine"
                                     : "Rust/WASM engine"}{" "}
-                                  ┬╖ deterministic, no model call
+                                  · deterministic, no model call
                                 </p>
                                 <ClosedList data={closedState.data} />
                                 {closedState.data.limitations.length > 0 && (
@@ -4185,7 +4212,7 @@ function MentorPanelInner({
                                   ))
                                 ) : (
                                   <li className="text-muted-foreground text-[11px]">
-                                    Nothing tracked here.
+                                    Nothing tracked.
                                   </li>
                                 )}
                               </ul>
@@ -4202,7 +4229,7 @@ function MentorPanelInner({
             {related.length > 0 && (
               <div className="pt-2">
                 <h3 className="text-muted-foreground text-[10px] tracking-normal">
-                  Go deeper ┬╖ {related.length}
+                  Go deeper · {related.length}
                 </h3>
                 <ul className="mt-2 space-y-1">
                   {related.slice(0, 8).map((c) => (
@@ -4253,15 +4280,15 @@ function MentorPanelInner({
                       ...(issue.likelyFiles?.[0] ? { file: issue.likelyFiles[0] } : {}),
                       evidence: issue.evidence,
                     }))}
-                    blastSummary={`${node.blast.level} blast ┬╖ ${node.blast.services} service(s) ┬╖ ${node.blast.files} file(s) ┬╖ ${node.blast.teams} team(s)`}
+                    blastSummary={`${node.blast.level} blast · ${node.blast.services} service(s) · ${node.blast.files} file(s) · ${node.blast.teams} team(s)`}
                     blastLines={
                       classifyState.status === "done"
                         ? classifyState.data.blastRisk.slice(0, 5).map((b) => {
                             const blast = b.blast;
                             const origin = blast?.originFile ?? b.file ?? b.title;
                             const detail = blast
-                              ? `${blast.originFile} (${blast.originSymbol}) ΓåÆ ${blast.totalImpactedFiles} file(s) at risk`
-                              : `${origin} ΓÇö ${b.evidence}`;
+                              ? `${blast.originFile} (${blast.originSymbol}) → ${blast.totalImpactedFiles} file(s) at risk`
+                              : `${origin} — ${b.evidence}`;
                             return detail;
                           })
                         : []
@@ -4306,7 +4333,7 @@ function MentorPanelInner({
                           ...(issue.likelyFiles?.[0] ? { file: issue.likelyFiles[0] } : {}),
                           evidence: issue.evidence,
                         }))}
-                        blastSummary={`${node.blast.level} blast ┬╖ ${node.blast.services} service(s) ┬╖ ${node.blast.files} file(s) ┬╖ ${node.blast.teams} team(s)`}
+                        blastSummary={`${node.blast.level} blast · ${node.blast.services} service(s) · ${node.blast.files} file(s) · ${node.blast.teams} team(s)`}
                         onCandidate={setAgentCandidate}
                       />
                     }
@@ -4330,7 +4357,7 @@ function MentorPanelInner({
                       ...(issue.likelyFiles?.[0] ? { file: issue.likelyFiles[0] } : {}),
                       evidence: issue.evidence,
                     }))}
-                    blastSummary={`${node.blast.level} blast ┬╖ ${node.blast.services} service(s) ┬╖ ${node.blast.files} file(s) ┬╖ ${node.blast.teams} team(s)`}
+                    blastSummary={`${node.blast.level} blast · ${node.blast.services} service(s) · ${node.blast.files} file(s) · ${node.blast.teams} team(s)`}
                     onCandidate={setAgentCandidate}
                   />
                   <VirtualCodeLab
@@ -4376,7 +4403,7 @@ function MentorPanelInner({
           {menu && (
             <div className="border-border bg-surface rounded-lg border p-1.5">
               <div className="text-muted-foreground px-2 py-1 text-[10px] tracking-normal">
-                Chat memory ┬╖ {memory.chats.length}
+                Chat memory · {memory.chats.length}
               </div>
               {memory.chats.length === 0 && (
                 <p className="text-muted-foreground px-2 py-1 text-[11px]">
@@ -4396,7 +4423,7 @@ function MentorPanelInner({
                     className="min-w-0 flex-1 truncate text-left text-[11px]"
                   >
                     {c.title}
-                    <span className="text-muted-foreground"> ┬╖ {c.nodeLabel}</span>
+                    <span className="text-muted-foreground"> · {c.nodeLabel}</span>
                   </button>
                   <button
                     onClick={() => {
@@ -4406,7 +4433,7 @@ function MentorPanelInner({
                     aria-label={`Delete ${c.title}`}
                     className="text-muted-foreground hover:text-foreground text-[11px]"
                   >
-                    Γ£ò
+                    ✕
                   </button>
                 </div>
               ))}
@@ -4448,7 +4475,7 @@ function MentorPanelInner({
         </div>
       )}
       </div>
-      {/* The deep dive for the clicked issue ΓÇö one screen, every fact. */}
+      {/* The deep dive for the clicked issue — one screen, every fact. */}
       {deepIssue && teamWorkspaceId && deepRepository && (
         <IssueDeepDive
           workspaceId={teamWorkspaceId}
@@ -4473,11 +4500,3 @@ export function MentorPanel(props: ComponentProps<typeof MentorPanelInner>) {
     </SafeBoundary>
   );
 }
-
-
-
-
-
-
-
-

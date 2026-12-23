@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -20,7 +20,7 @@ import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 import { useLiveRefresh } from "@/lib/use-live-refresh";
 
 /**
- * The deep dive into one issue â€” full screen, every fact attached.
+ * The deep dive into one issue — full screen, every fact attached.
  *
  * Reached from the graph dossier or the issues list: where the problem is,
  * the code behind it, its dependencies, the logic of the impact, the
@@ -227,7 +227,7 @@ export function IssueDeepDive({
         // The local mark already shows; the ledger write is best-effort.
       });
       setResolved(true);
-      setSolveNote("Marked solved â€” recorded in the consequence loop for this repository.");
+      setSolveNote("Marked solved — recorded in the consequence loop for this repository.");
     } finally {
       setSolving(false);
     }
@@ -249,17 +249,17 @@ export function IssueDeepDive({
         <header className="border-border flex items-center justify-between gap-4 border-b px-5 py-4">
           <div className="min-w-0">
             <p className="text-primary font-mono text-[10px] tracking-normal">
-              Issue deep dive Â· {repositoryFullName} #{issueNumber}
+              Issue deep dive · {repositoryFullName} #{issueNumber}
             </p>
             {lastSyncAt && (
               <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-emerald-300/90" aria-live="polite">
                 <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
-                Live â€” auto-refreshes every 30s Â· synced{" "}
+                Live — auto-refreshes every 30s · synced{" "}
                 {lastSyncAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
               </p>
             )}
             <h2 className="mt-1 truncate text-lg font-semibold">
-              {detail ? detail.issue.title : "Reading the issueâ€¦"}
+              {detail ? detail.issue.title : "Reading the issue…"}
             </h2>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -267,7 +267,7 @@ export function IssueDeepDive({
               <span
                 className={cn("rounded-full border px-3 py-1 text-[10px] font-bold", impactTone)}
               >
-                {detail.impact.level} impact Â· {detail.impact.runtimeDependents} dependent(s)
+                {detail.impact.level} risk · used by {detail.impact.runtimeDependents} file(s)
               </span>
             )}
             {/* One pointer-down closes it. An onClick here could be swallowed by
@@ -289,7 +289,7 @@ export function IssueDeepDive({
         {loading ? (
           <div className="text-muted-foreground flex items-center gap-2 px-5 py-20 text-sm">
             <LoaderCircle className="size-4 animate-spin" /> Reading the issue, its commits, the
-            import graph and the other repositoriesâ€¦
+            import graph and the other repositories…
           </div>
         ) : error ? (
           <div className="space-y-3 px-5 py-16 text-center">
@@ -297,7 +297,7 @@ export function IssueDeepDive({
               {error}
             </p>
             <p className="text-muted-foreground text-xs">
-              Connect GitHub and make sure this repository is analysed â€” the deep dive reads real
+              Connect GitHub and make sure this repository is analysed — the deep dive reads real
               data only.
             </p>
             <button
@@ -342,7 +342,7 @@ export function IssueDeepDive({
                 )}
               </div>
               <p className="text-muted-foreground text-[11px]">
-                opened by @{detail.issue.author} Â· {detail.issue.comments} comment(s) Â· updated{" "}
+                opened by @{detail.issue.author} · {detail.issue.comments} comment(s) · updated{" "}
                 {shortDate(detail.issue.updatedAt)}
               </p>
               {detail.issue.body && (
@@ -365,7 +365,7 @@ export function IssueDeepDive({
                       className="border-border/60 bg-background/40 rounded-lg border p-2.5"
                     >
                       <p className="font-mono text-[11px] font-semibold">
-                        {area.area} Â· {area.files.length} file(s)
+                        {area.area} · {area.files.length} file(s)
                       </p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {area.files.slice(0, 8).map((file) => (
@@ -398,7 +398,7 @@ export function IssueDeepDive({
               </h3>
               {detail.linkedCommits.length === 0 && detail.linkedPulls.length === 0 ? (
                 <p className="text-muted-foreground mt-3 text-[11px]">
-                  No commit or pull request is linked to this issue yet â€” every line here comes from
+                  No commit or pull request is linked to this issue yet — every line here comes from
                   real GitHub data.
                 </p>
               ) : (
@@ -471,13 +471,13 @@ export function IssueDeepDive({
             {/* dependencies */}
             <section className="rounded-xl border border-border p-4">
               <h3 className="flex items-center gap-2 text-sm font-semibold">
-                <ShieldAlert className="size-4" /> Dependencies & impact
+                <ShieldAlert className="size-4" /> Dependencies
               </h3>
               <p className="text-muted-foreground mt-1 text-[11px]">{detail.impact.verdict}</p>
               <div className="mt-3 grid gap-4 sm:grid-cols-2">
                 <div>
                   <p className="text-[10px] font-semibold tracking-wide uppercase">
-                    Direct dependents Â· {detail.dependencies.directCount}
+                    Files that use this · {detail.dependencies.directCount}
                   </p>
                   {detail.dependencies.direct.length ? (
                     <ul className="mt-1.5 divide-y divide-border/50">
@@ -499,12 +499,12 @@ export function IssueDeepDive({
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-muted-foreground mt-2 text-[11px]">No stored importers.</p>
+                    <p className="text-muted-foreground mt-2 text-[11px]">No other file uses this code.</p>
                   )}
                 </div>
                 <div>
                   <p className="text-[10px] font-semibold tracking-wide uppercase">
-                    Micro-dependencies Â· {detail.dependencies.micro.length}
+                    Files this code uses · {detail.dependencies.micro.length}
                   </p>
                   {detail.dependencies.micro.length ? (
                     <ul className="mt-1.5 divide-y divide-border/50">
@@ -522,7 +522,7 @@ export function IssueDeepDive({
                     </ul>
                   ) : (
                     <p className="text-muted-foreground mt-2 text-[11px]">
-                      No stored imports for this code.
+                      This code doesn't use other files.
                     </p>
                   )}
                 </div>
@@ -541,7 +541,7 @@ export function IssueDeepDive({
                   )}
                   {detail.dependencies.services.length > 0 && (
                     <div>
-                      <p className="font-semibold">Services reached</p>
+                      <p className="font-semibold">Also touches</p>
                       <p className="text-muted-foreground text-[10px]">
                         {detail.dependencies.services.slice(0, 6).join(", ")}
                       </p>
@@ -549,7 +549,7 @@ export function IssueDeepDive({
                   )}
                   {detail.dependencies.entrypoints.length > 0 && (
                     <div>
-                      <p className="font-semibold">Endpoints affected</p>
+                      <p className="font-semibold">Pages and APIs affected</p>
                       <p className="text-muted-foreground font-mono text-[10px]">
                         {detail.dependencies.entrypoints.slice(0, 4).join(", ")}
                       </p>
@@ -562,7 +562,7 @@ export function IssueDeepDive({
             {/* the logic of the impact */}
             <section className="rounded-xl border border-border p-4">
               <h3 className="flex items-center gap-2 text-sm font-semibold">
-                <ShieldCheck className="size-4" /> The logic of the impact
+                <ShieldCheck className="size-4" /> In short
               </h3>
               <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
                 The issue touches{" "}
@@ -571,40 +571,39 @@ export function IssueDeepDive({
                 </span>{" "}
                 in{" "}
                 <span className="text-foreground font-medium">{detail.areas.length} area(s)</span>.
-                Those files are imported by{" "}
+                Those files are used by{" "}
                 <span className="text-foreground font-medium">
                   {detail.dependencies.directCount}
                 </span>{" "}
-                dependent file(s), which themselves import{" "}
+                file(s), which themselves use{" "}
                 <span className="text-foreground font-medium">
                   {detail.dependencies.micro.length}
                 </span>{" "}
                 other file(s)
                 {detail.dependencies.entrypoints.length > 0
-                  ? ` â€” and the chain reaches ${detail.dependencies.entrypoints.length} page/API entry point(s)`
+                  ? ` — and it reaches ${detail.dependencies.entrypoints.length} page(s)/API(s)`
                   : ""}
                 {detail.dependencies.services.length > 0
                   ? ` and ${detail.dependencies.services.length} service(s)`
                   : ""}
-                . That is the path a failure travels along: a change in the touched code propagates
-                through its importers to those endpoints, and anything upstream of them breaks with
-                it.
+                . That's the path a problem travels: a change here can break the files that use
+                it, and the pages/APIs they power.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
-                  {detail.dependencies.directCount} direct dependents
+                  {detail.dependencies.directCount} file(s) use this
                 </span>
                 <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
-                  {detail.dependencies.micro.length} micro-dependencies
+                  {detail.dependencies.micro.length} file(s) this code uses
                 </span>
                 <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
-                  {detail.dependencies.entrypoints.length} entry points
+                  {detail.dependencies.entrypoints.length} page(s)/API(s)
                 </span>
                 <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
                   {detail.dependencies.services.length} services
                 </span>
                 <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
-                  {detail.organizationImpact.totalImporters} cross-repo importers
+                  {detail.organizationImpact.totalImporters} file(s) in other repos use this
                 </span>
               </div>
             </section>
@@ -612,7 +611,7 @@ export function IssueDeepDive({
             {/* organization impact */}
             <section className="rounded-xl border border-border p-4">
               <h3 className="flex items-center gap-2 text-sm font-semibold">
-                <Building2 className="size-4" /> Impact on the organization
+                <Building2 className="size-4" /> Other repos affected
               </h3>
               {detail.organizationImpact.repositories.length ? (
                 <div className="mt-3 space-y-3">
@@ -623,9 +622,9 @@ export function IssueDeepDive({
                     >
                       <p className="text-[11px] font-semibold">{entry.repository}</p>
                       <p className="text-muted-foreground text-[10px]">
-                        {entry.importers.length} file(s) import this code
+                        {entry.importers.length} file(s) use this code
                         {entry.sharedServices.length
-                          ? ` Â· shared services: ${entry.sharedServices.join(", ")}`
+                          ? ` · shared services: ${entry.sharedServices.join(", ")}`
                           : ""}
                       </p>
                       <ul className="mt-1.5 divide-y divide-border/50">
@@ -651,12 +650,12 @@ export function IssueDeepDive({
                     <span className="text-foreground font-semibold">
                       {detail.organizationImpact.repositories.length}
                     </span>{" "}
-                    other repository(ies) depend on this code â€” a fix must consider all of them.
+                    other repo(s) use this code — a fix must think about all of them.
                   </p>
                 </div>
               ) : (
                 <p className="text-muted-foreground mt-3 text-[11px]">
-                  No other team repository imports this code in the stored analyses.
+                  No other repo uses this code.
                 </p>
               )}
             </section>
@@ -674,7 +673,7 @@ export function IssueDeepDive({
                   </span>
                 </li>
                 <li>
-                  <span className="font-semibold">2. Update dependents:</span>{" "}
+                  <span className="font-semibold">2. Update files that use this:</span>{" "}
                   <span className="font-mono">
                     {detail.dependencies.direct
                       .slice(0, 6)
@@ -689,10 +688,10 @@ export function IssueDeepDive({
                   </span>
                 </li>
                 <li>
-                  <span className="font-semibold">4. Verify with the guard:</span> run blast_radius
-                  with the exact before/after â€” blast level here is{" "}
+                  <span className="font-semibold">4. Verify with the guard:</span> run the safety
+                  check with the exact before/after — blast level here is{" "}
                   <span className="font-semibold">{detail.impact.level}</span> (
-                  {detail.impact.runtimeDependents} runtime dependent(s)). Only a clear verdict
+                  {detail.impact.runtimeDependents} file(s) use this code). Only a clear verdict
                   means the issue is truly fixed.
                 </li>
               </ol>
@@ -704,11 +703,11 @@ export function IssueDeepDive({
                   className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
                 >
                   <CheckCircle2 className="size-3.5" />
-                  {resolved ? "Solved" : solving ? "Recordingâ€¦" : "Mark solved"}
+                  {resolved ? "Solved" : solving ? "Recording…" : "Mark solved"}
                 </button>
                 {resolved && (
                   <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400">
-                    <Clock className="size-3" /> Resolved â€” pattern stored for the next change on
+                    <Clock className="size-3" /> Resolved — pattern stored for the next change on
                     this path.
                   </span>
                 )}
@@ -719,7 +718,7 @@ export function IssueDeepDive({
               {resolved && (
                 <p className="text-muted-foreground mt-3 flex items-start gap-2 text-[11px]">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                  This resolution now shows in â€œCheck before changingâ€ whenever these files come up,
+                  This resolution now shows in “Check before changing” whenever these files come up,
                   so the same issue does not silently return.
                 </p>
               )}
@@ -730,5 +729,3 @@ export function IssueDeepDive({
     </div>
   );
 }
-
-

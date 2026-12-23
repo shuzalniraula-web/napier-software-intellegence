@@ -1,4 +1,4 @@
-﻿import { useMemo, useRef, useState, useEffect, useCallback } from "react";
+import { useMemo, useRef, useState, useEffect, useCallback } from "react";
 import { childrenOf, type GraphNode } from "@/lib/graph-data";
 import { askNykstAi } from "@/lib/ai-client";
 import { reviewChange, type ChangeReview } from "@/lib/change-intelligence";
@@ -344,22 +344,22 @@ export function VirtualCodeLab({
           `Selected graph node: ${node.label}`,
           `Scope: ${context.scope}`,
           `Node summary: ${node.summary}`,
-          "Five-pillar evidence: unavailable â€” graph structure only.",
+          "Five-pillar evidence: unavailable — graph structure only.",
         ].join("\n"),
       ...(teamBrief
         ? [
-            `SECOND CONTEXT â€” THE WHOLE TEAM (use it to avoid breaking other repositories):\n${teamBrief}`,
+            `SECOND CONTEXT — THE WHOLE TEAM (use it to avoid breaking other repositories):\n${teamBrief}`,
           ]
         : []),
       ...(preflight
         ? [
             [
-              `BEFORE YOU WRITE â€” THE CODE THAT MADE THIS PART WHAT IT IS (${preflight.path}):`,
-              preflight.code || "Current source was not returned â€” do not assume its contents.",
+              `BEFORE YOU WRITE — THE CODE THAT MADE THIS PART WHAT IT IS (${preflight.path}):`,
+              preflight.code || "Current source was not returned — do not assume its contents.",
               "",
               `COMMITS THAT TOUCHED IT: ${preflight.commits.map((c) => `${c.sha.slice(0, 8)} ${c.message}`).join(" | ") || "none stored"}`,
               `PULL REQUESTS: ${preflight.pullRequests.map((p) => `#${p.number} ${p.title} (${p.state})`).join(" | ") || "none stored"}`,
-              `USERS OF THIS FILE: ${preflight.importers.join(", ") || "none stored"}`,
+              `FILES THAT USE THIS FILE: ${preflight.importers.join(", ") || "none stored"}`,
               `WHAT THIS FILE IMPORTS: ${preflight.imports.join(", ") || "none stored"}`,
               `RECORDED ROOT CAUSE ON THIS PATH: ${preflight.rootCause}`,
             ].join("\n"),
@@ -382,7 +382,7 @@ export function VirtualCodeLab({
       if (!result.ok) {
         setGenerationError(
           result.needsKey
-            ? "No AI provider connected and free generation is unavailable on this deployment â€” this is an offline deterministic draft. Connect AI Providers for model-generated code."
+            ? "No AI provider connected and free generation is unavailable on this deployment — this is an offline deterministic draft. Connect AI Providers for model-generated code."
             : result.error,
         );
       }
@@ -552,7 +552,7 @@ export function VirtualCodeLab({
           className="bg-primary text-primary-foreground hover:bg-primary-glow flex items-center gap-1.5 rounded-md px-3 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50"
         >
           {running ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
-          {running ? "Runningâ€¦" : "Run"}
+          {running ? "Running…" : "Run"}
         </button>
       </div>
 
@@ -571,14 +571,14 @@ export function VirtualCodeLab({
             {preflightLoading ? (
               <p className="text-muted-foreground mt-2 flex items-center gap-1.5 text-[10px]">
                 <Loader2 className="size-3 animate-spin" /> Reading the file, its commits and its
-                dependenciesâ€¦
+                dependencies…
               </p>
             ) : preflight ? (
               <div className="mt-2 space-y-2 text-[10px]">
                 {preflight.code ? (
                   <details open className="border-border rounded-lg border">
                     <summary className="text-muted-foreground cursor-pointer px-2 py-1 font-semibold">
-                      Previous code Â· {preflight.code.split("\n").length} lines
+                      Previous code · {preflight.code.split("\n").length} lines
                     </summary>
                     <pre className="border-border max-h-32 overflow-auto border-t bg-black/20 p-2 font-mono text-[10px] whitespace-pre-wrap">
                       {preflight.code}
@@ -586,7 +586,7 @@ export function VirtualCodeLab({
                   </details>
                 ) : (
                   <p className="text-muted-foreground">
-                    No source was returned for this file â€” Napier will not assume its contents.
+                    No source was returned for this file — Napier will not assume its contents.
                   </p>
                 )}
                 <div>
@@ -594,7 +594,7 @@ export function VirtualCodeLab({
                   {preflight.commits.length ? (
                     preflight.commits.slice(0, 4).map((commit) => (
                       <p key={commit.sha} className="text-muted-foreground truncate font-mono">
-                        {commit.sha.slice(0, 8)} Â· {commit.message}
+                        {commit.sha.slice(0, 8)} · {commit.message}
                       </p>
                     ))
                   ) : (
@@ -608,20 +608,20 @@ export function VirtualCodeLab({
                       rel="noreferrer"
                       className="text-primary inline-flex items-center gap-1 hover:underline"
                     >
-                      <GitPullRequest className="size-2.5" /> #{pull.number} {pull.title} Â·{" "}
+                      <GitPullRequest className="size-2.5" /> #{pull.number} {pull.title} ·{" "}
                       {pull.state}
                     </a>
                   ))}
                 </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1">
                   <p>
-                    <span className="font-semibold">Importers: </span>
+                    <span className="font-semibold">Used by: </span>
                     <span className="text-muted-foreground font-mono">
                       {preflight.importers.slice(0, 4).join(", ") || "none stored"}
                     </span>
                   </p>
                   <p>
-                    <span className="font-semibold">It imports: </span>
+                    <span className="font-semibold">It uses: </span>
                     <span className="text-muted-foreground font-mono">
                       {preflight.imports.slice(0, 4).join(", ") || "none stored"}
                     </span>
@@ -660,13 +660,13 @@ export function VirtualCodeLab({
                 generate();
               }
             }}
-            placeholder="Describe what you want the code to doâ€¦  e.g. 'Add retry with exponential backoff to the API call'"
+            placeholder="Describe what you want the code to do…  e.g. 'Add retry with exponential backoff to the API call'"
             rows={3}
             className="border-border bg-surface-2 mt-3 w-full resize-none rounded-lg border p-3 text-[13px] leading-relaxed outline-none placeholder:text-muted-foreground/50"
           />
           <div className="mt-2.5 flex items-center justify-between">
             <p className="text-muted-foreground text-[10px] leading-relaxed">
-              Before writing a line, Napier reads the code that made this part what it is â€” the
+              Before writing a line, Napier reads the code that made this part what it is — the
               earlier file, the pull request and commit behind it, what imports it and what it
               reaches, and the lessons recorded on that path. The edit is written from all of that,
               then reviewed.
@@ -698,7 +698,7 @@ export function VirtualCodeLab({
               {isStreaming && (
                 <span className="text-primary flex items-center gap-1.5 text-[10px]">
                   <Loader2 className="size-3 animate-spin" />
-                  generatingâ€¦
+                  generating…
                 </span>
               )}
               {run && run.findings.length > 0 && !isStreaming && (
@@ -721,7 +721,7 @@ export function VirtualCodeLab({
                 <pre className="bg-surface-2 h-full overflow-auto p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap">
                   {displayedCode}
                   {isStreaming && (
-                    <span className="text-primary inline-block w-2 animate-pulse">â–‹</span>
+                    <span className="text-primary inline-block w-2 animate-pulse">▋</span>
                   )}
                 </pre>
                 {!isStreaming && (
@@ -744,7 +744,7 @@ export function VirtualCodeLab({
             ) : generating ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
                 <Loader2 className="text-primary size-8 animate-spin" />
-                <p className="text-muted-foreground text-sm">Generating code for {node.label}â€¦</p>
+                <p className="text-muted-foreground text-sm">Generating code for {node.label}…</p>
               </div>
             ) : (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
@@ -775,7 +775,7 @@ export function VirtualCodeLab({
                         />
                         <div className="min-w-0 flex-1">
                           <div className="text-[11px] font-medium">
-                            Line {f.line} Â· {f.title}
+                            Line {f.line} · {f.title}
                           </div>
                           <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
                             {f.why}
@@ -804,7 +804,7 @@ export function VirtualCodeLab({
             {running ? (
               <div className="text-muted-foreground flex items-center gap-2">
                 <Loader2 className="size-3.5 animate-spin" />
-                Running virtual check against {node.label}â€¦
+                Running virtual check against {node.label}…
               </div>
             ) : !exec ? (
               <p className="text-muted-foreground">
@@ -820,9 +820,9 @@ export function VirtualCodeLab({
                     key={i}
                     className={cn(
                       "animate-ticker",
-                      line.startsWith("âœ“") && "text-[var(--node-file)]",
-                      line.startsWith("âœ—") && "text-[var(--primary)]",
-                      line.startsWith("âš ") && "text-[var(--node-module)]",
+                      line.startsWith("✓") && "text-[var(--node-file)]",
+                      line.startsWith("✗") && "text-[var(--primary)]",
+                      line.startsWith("⚠") && "text-[var(--node-module)]",
                     )}
                     style={{ animationDelay: `${i * 40}ms` }}
                   >
@@ -830,7 +830,7 @@ export function VirtualCodeLab({
                   </div>
                 ))}
                 <div className="text-muted-foreground pt-1">
-                  â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                  ─────────────────────────────────────
                 </div>
                 {exec.steps.map((s, i) => (
                   <div
@@ -858,7 +858,7 @@ export function VirtualCodeLab({
                     )}
                     <span className="text-[11px]">{s.label}</span>
                     {s.detail && (
-                      <span className="text-muted-foreground text-[10px]">â€” {s.detail}</span>
+                      <span className="text-muted-foreground text-[10px]">— {s.detail}</span>
                     )}
                   </div>
                 ))}
@@ -924,7 +924,7 @@ export function VirtualCodeLab({
         )}
       </div>
 
-      {/* verdict bar â€” the production gate */}
+      {/* verdict bar — the production gate */}
       {(review || reviewing || verdict) && (
         <div
           className={cn(
@@ -954,20 +954,20 @@ export function VirtualCodeLab({
             <div className="min-w-0 flex-1">
               <div className="text-[12px] font-semibold">
                 {reviewing
-                  ? "Checking dependencies, architecture, impact and historyâ€¦"
+                  ? "Checking dependencies, architecture, impact and history…"
                   : review?.verdict === "safe"
-                    ? `Production-safe â€” ${review.score}/100`
+                    ? `Production-safe — ${review.score}/100`
                     : review?.verdict === "risk"
-                      ? "Review required â€” risk detected"
+                      ? "Review required — risk detected"
                       : review?.verdict === "breaking"
-                        ? "Would break production â€” deploy blocked"
+                        ? "Would break production — deploy blocked"
                         : verdict?.passed
                           ? `No static issue found in ${context.scope}`
                           : `Does not fit ${context.scope}`}
               </div>
               <p className="text-muted-foreground text-[10px] leading-relaxed">
                 {review
-                  ? `${review.affected.length} affected part(s) Â· ${review.reasons.length} finding(s) Â· ${review.path}`
+                  ? `${review.affected.length} affected part(s) · ${review.reasons.length} finding(s) · ${review.path}`
                   : verdict?.passed
                     ? "All structural checks passed. The five-pillar review is still running."
                     : `${run?.findings.filter((f) => f.severity === "error").length ?? 0} structural error(s) must be resolved before deploy.`}
@@ -992,7 +992,7 @@ export function VirtualCodeLab({
                 ) : (
                   <GitPullRequest className="size-3.5" />
                 )}
-                {deploying ? "Deployingâ€¦" : "Deploy to production"}
+                {deploying ? "Deploying…" : "Deploy to production"}
               </button>
             )}
             {review?.verdict === "breaking" &&
@@ -1018,7 +1018,7 @@ export function VirtualCodeLab({
         </div>
       )}
 
-      {/* Before You Change â€” the full five-pillar report */}
+      {/* Before You Change — the full five-pillar report */}
       {showReview && review && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
@@ -1172,7 +1172,7 @@ export function VirtualCodeLab({
                       )}
                       <div className="min-w-0">
                         <span className="font-medium">{item.label}</span>
-                        <span className="text-muted-foreground"> â€” {item.detail}</span>
+                        <span className="text-muted-foreground"> — {item.detail}</span>
                       </div>
                     </li>
                   ))}
@@ -1208,7 +1208,7 @@ export function VirtualCodeLab({
                         />
                       </div>
                       <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
-                        {item.kind} Â· {item.reason}
+                        {item.kind} · {item.reason}
                       </p>
                     </li>
                   ))}
@@ -1295,5 +1295,3 @@ export function VirtualCodeLab({
     </div>
   );
 }
-
-

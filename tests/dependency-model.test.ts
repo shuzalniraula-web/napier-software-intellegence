@@ -232,7 +232,7 @@ describe("dependency model (hidden chains only)", () => {
     );
     expect(model.centerLabel).toBe("Payments endpoint rejects valid Amex cards");
     expect(model.centerSub).toContain("#42");
-    expect(model.scopeNote).toContain("Anchored on 1 file(s) — files this issue touched");
+    expect(model.scopeNote).toContain("Starts from 1 linked file(s) — files this issue touched");
     expect(model.groups.map((g) => g.label)).toContain("Other repositories");
     expect(model.usedBy.map((i) => i.label)).toContain("src/lib/router.ts");
   });
@@ -251,7 +251,7 @@ describe("dependency model (hidden chains only)", () => {
       rows,
     );
     expect(model.scopeNote).toContain(
-      "No file link found in this issue — showing repository-level chains",
+      "No file link found in this issue — showing whole-repo links",
     );
     expect(model.groups.map((g) => g.label)).toContain("Indirectly coupled");
   });

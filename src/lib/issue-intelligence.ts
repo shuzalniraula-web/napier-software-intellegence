@@ -29,25 +29,24 @@ export const ISSUE_TABS: Array<{ id: IssueTabId; label: string; description: str
     id: "open",
     label: "Open",
     description:
-      "Open issues track reported problems — GitHub issues and traced problems for this code.",
+      "problems people already reported for this code — GitHub issues you can open right here.",
   },
   {
     id: "blast",
     label: "Blast Risk",
-    description:
-      "Blast risk tracks what will break next — downstream files that depend on changed symbols.",
+    description: "what breaks next — the files that use changed code and could break with it.",
   },
   {
     id: "drift",
     label: "Silent Drift",
     description:
-      "Silent drift tracks code that runs but is degrading — performance regressions, memory leaks, or rule violations.",
+      "code that still runs, but is quietly getting worse — slower, leakier, or breaking the rules.",
   },
   {
     id: "ready",
     label: "Ready & Blocked",
     description:
-      "Ready tracks verified fixes waiting to merge. Blocked tracks issues needing a human decision.",
+      "fixes that are checked and safe to merge, plus issues that need your decision first.",
   },
 ];
 

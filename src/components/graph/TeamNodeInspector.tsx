@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   ArrowUpRight,
@@ -34,26 +34,26 @@ import type { CoreAiFileEvidence } from "@/lib/core-ai";
 import { readJsonSafe } from "@/lib/safe-json";
 
 /**
- * Team Node Inspector â€” the 5 pillars, cross-repo only, and deliberately
+ * Team Node Inspector — the 5 pillars, cross-repo only, and deliberately
  * different data from the Issues tab (per-issue depth) and the
  * Consequence Memory tab (per-path lesson list):
  *
- *   1. Code Analysis â€” which contracts link Repo A to Repo B, grouped by
+ *   1. Code Analysis — which contracts link Repo A to Repo B, grouped by
  *      repo pair, from the GitHub analyses already loaded. No server
  *      round-trip: contracts are classified locally from real exports /
  *      services / resources / env vars and proven external consumers.
- *   2. Architecture â€” the live multi-repo topology between analyzed
+ *   2. Architecture — the live multi-repo topology between analyzed
  *      repos (provides/consumes), plus derived coupling. Unanalyzed
  *      repos are one quiet line, not eight empty rows.
- *   3. Impact â€” cross-repo blast radius computed by the Rust/WASM
+ *   3. Impact — cross-repo blast radius computed by the Rust/WASM
  *      engine over the merged multi-repo import graph (internal imports
  *      + proven cross-repo contract edges), grouped by affected repo.
  *      The engine verdict is labelled honestly (Rust authoritative vs
- *      TypeScript fallback) â€” never silently substituted.
- *   4. History â€” one combined timeline of commits Â· PRs Â· telemetry
+ *      TypeScript fallback) — never silently substituted.
+ *   4. History — one combined timeline of commits · PRs · telemetry
  *      signals across repos. Identical telemetry repeated on a day is
  *      collapsed into one counted row instead of flooding the panel.
- *   5. Memory â€” cross-repo rules ONLY: consequence lessons that touch a
+ *   5. Memory — cross-repo rules ONLY: consequence lessons that touch a
  *      shared contract or a path pattern present in several repos, plus
  *      a copyable agent brief. The full per-path lesson list stays in
  *      the Consequence Memory tab where it belongs.
@@ -134,7 +134,7 @@ function pathInScope(candidate: string, scope: string[]) {
   });
 }
 function shortDate(value: string): string {
-  return value ? value.slice(0, 10) : "â€”";
+  return value ? value.slice(0, 10) : "—";
 }
 function githubUrl(repository: string, path: string): string {
   return `https://github.com/${repository}/blob/HEAD/${path.split("/").map(encodeURIComponent).join("/")}`;
@@ -179,7 +179,7 @@ const TABS: PillarTab[] = [
     id: "code",
     label: "1. Code analysis",
     icon: Code,
-    eyebrow: "01 Â· Code analysis",
+    eyebrow: "01 · Code analysis",
     headline: "What does this code actually do?",
     subtitle: "Reads every connected repo and explains the links between them in plain words, with proof.",
     pills: ["Shared contracts", "Cross-repo surfaces", "Mismatch evidence", "Coverage"],
@@ -188,7 +188,7 @@ const TABS: PillarTab[] = [
     id: "architecture",
     label: "2. Architecture",
     icon: Layers,
-    eyebrow: "02 Â· Architecture",
+    eyebrow: "02 · Architecture",
     headline: "",
     subtitle: "A live map of services, data and boundaries, with broken rules marked.",
     pills: ["Service and data map", "Boundaries and contracts", "Owners", "Rule violations", "Dependencies in and out"],
@@ -197,7 +197,7 @@ const TABS: PillarTab[] = [
     id: "impact",
     label: "3. Impact",
     icon: GitBranch,
-    eyebrow: "03 Â· Impact",
+    eyebrow: "03 · Impact",
     headline: "What breaks if I change this?",
     subtitle: "Shows the blast radius of a change before a single line is written.",
     pills: ["Direct and indirect callers", "Tests that cover it", "Boundaries crossed", "Rules at stake", "Risk score"],
@@ -206,7 +206,7 @@ const TABS: PillarTab[] = [
     id: "history",
     label: "4. History",
     icon: History,
-    eyebrow: "04 Â· History",
+    eyebrow: "04 · History",
     headline: "Why does this code look the way it does?",
     subtitle: "Recovers the reason behind old code from commits, fixes and decisions.",
     pills: ["Timeline of changes", "Why each change happened", "Who knew it", "Still used or not", "Safe to remove?"],
@@ -215,15 +215,15 @@ const TABS: PillarTab[] = [
     id: "memory",
     label: "5. Memory",
     icon: Brain,
-    eyebrow: "05 Â· Memory",
+    eyebrow: "05 · Memory",
     headline: "What has happened here before?",
-    subtitle: "Decisions, failures and rules the team already learned â€” in plain words.",
+    subtitle: "Decisions, failures and rules the team already learned — in plain words.",
     pills: ["Shared decisions", "Past failures", "Rules", "Agent brief"],
   },
 ];
 
 /* ------------------------------------------------------------------ */
-/* Team Architecture facts â€” carbon copy of the single-repo            */
+/* Team Architecture facts — carbon copy of the single-repo            */
 /* ArchitecturePanel (AnalysisPanels.tsx), aggregated across every     */
 /* analyzed repo in scope. Same sections, same fields, same evidence   */
 /* links; each row is prefixed with its repository so multi-repo       */
@@ -337,7 +337,7 @@ export function TeamArchitectureFacts({
     return (
       <ArchCard title="Analysis">
         <p className="text-muted-foreground text-xs">
-          No analyzed repositories in this scope yet â€” run an analysis to see the full
+          No analyzed repositories in this scope yet — run an analysis to see the full
           architecture facts here.
         </p>
       </ArchCard>
@@ -406,7 +406,7 @@ export function TeamArchitectureFacts({
       : refs.map((r) => r.slice(0, 8)).join(", "),
   ]
     .filter(Boolean)
-    .join(" Â· ");
+    .join(" · ");
 
   const statRows: Array<[string, string, { repo: string; path: string } | undefined]> = [
     ["Source files", totalStats.sourceFiles.toLocaleString("en-US"), allFiles[0] && { repo: allFiles[0].repo, path: allFiles[0].file.path }],
@@ -571,7 +571,7 @@ export function TeamArchitectureFacts({
                 <>
                   <span>
                     Health <strong>{health.score}/100</strong>
-                    {health.label ? ` Â· ${health.label}` : ""} Â·{" "}
+                    {health.label ? ` · ${health.label}` : ""} ·{" "}
                     <span className="font-mono">{scopeLabel}</span>
                   </span>
                   <span className="text-muted-foreground">
@@ -583,39 +583,39 @@ export function TeamArchitectureFacts({
               )}
               {rustImpact && (
                 <span className="text-muted-foreground">
-                  Rust engine Â·{" "}
+                  Rust engine ·{" "}
                   <span className={rustImpact.ok ? "text-emerald-400" : "text-amber-400"}>
                     {rustImpact.ok ? "authoritative" : "unavailable (TypeScript fallback)"}
                   </span>{" "}
-                  Â· {rustImpact.total} impacted
+                  · {rustImpact.total} impacted
                 </span>
               )}
               {nodeSignal?.accuracy !== undefined && nodeSignal?.accuracy !== null && (
                 <span className="text-muted-foreground">
                   Path accuracy <strong>{nodeSignal.accuracy}%</strong>
-                  {nodeSignal.calibration ? ` Â· ${nodeSignal.calibration}` : ""}
+                  {nodeSignal.calibration ? ` · ${nodeSignal.calibration}` : ""}
                 </span>
               )}
             </span>
             <span className="text-muted-foreground block text-[10px]">
-              Workspace coverage: {snaps.length} analyzed Â· {repoTotal} repositories in scope
+              Workspace coverage: {snaps.length} analyzed · {repoTotal} repositories in scope
             </span>
           </span>
           <span className="text-primary shrink-0 font-mono text-[10px]">
-            {liveProofOpen ? "Hide proof â–²" : "Show proof â–¼"}
+            {liveProofOpen ? "Hide proof ▲" : "Show proof ▼"}
           </span>
         </button>
         {liveProofOpen && (
           <div className="space-y-3">
             <p className="text-primary font-mono text-[10px] font-semibold">
-              PROOF â€” every number above, and where it came from
+              PROOF — every number above, and where it came from
             </p>
             <div className="space-y-1">
               {snaps.map(({ repo, analysis }) => (
                 <ArchFileLink
                   key={repo}
                   href={`https://github.com/${repo}`}
-                  path={`${repoShort(repo)} Â· ${analysis.files?.length ?? 0} files Â· ${analysis.method} Â· ${analysis.ref.slice(0, 8)}`}
+                  path={`${repoShort(repo)} · ${analysis.files?.length ?? 0} files · ${analysis.method} · ${analysis.ref.slice(0, 8)}`}
                 />
               ))}
             </div>
@@ -638,19 +638,19 @@ export function TeamArchitectureFacts({
               type="button"
               disabled={!target}
               onClick={() => target && window.open(archGithubUrl(target.repo, target.path), "_blank")}
-              title={target ? `Open evidence in ${target.repo} Â· ${target.path}` : "No source evidence available"}
+              title={target ? `Open evidence in ${target.repo} · ${target.path}` : "No source evidence available"}
               className="p-2 text-left transition hover:text-primary disabled:cursor-not-allowed disabled:opacity-60"
             >
               {label} <strong className="block text-primary">{value}</strong>
               <span className="mt-1 block text-[9px] font-sans text-muted-foreground">
-                {target ? "Open evidence â†’" : "No source path"}
+                {target ? "Open evidence →" : "No source path"}
               </span>
             </button>
           ))}
         </div>
       </ArchCard>
 
-      <ArchCard title="Functions and symbols" hint={`${symbols.length} found Â· click one to trace it`}>
+      <ArchCard title="Functions and symbols" hint={`${symbols.length} found · click one to trace it`}>
         {symbols.length ? (
           <div className="flex max-h-48 flex-wrap gap-1.5 overflow-auto">
             {symbols.slice(0, 160).map((item) => (
@@ -663,9 +663,9 @@ export function TeamArchitectureFacts({
                     ? "text-primary font-semibold"
                     : "text-muted-foreground hover:text-primary",
                 )}
-                title={`${item.repo} Â· ${item.path}:${item.line}`}
+                title={`${item.repo} · ${item.path}:${item.line}`}
               >
-                {item.name} <span className="text-muted-foreground">Â· {item.kind}</span>
+                {item.name} <span className="text-muted-foreground">· {item.kind}</span>
               </button>
             ))}
           </div>
@@ -682,7 +682,7 @@ export function TeamArchitectureFacts({
                 rel="noreferrer"
                 className="font-mono text-primary hover:underline"
               >
-                {repoShort(symbol.repo)} Â· {symbol.path}:{symbol.line}
+                {repoShort(symbol.repo)} · {symbol.path}:{symbol.line}
               </a>
               <p className="font-mono">{symbol.name}</p>
             </div>
@@ -748,7 +748,7 @@ export function TeamArchitectureFacts({
                         }}
                         className="px-1 py-1 font-mono text-[10px] text-muted-foreground transition-colors hover:text-primary"
                       >
-                        {label} Â· {other?.name ?? otherRaw}
+                        {label} · {other?.name ?? otherRaw}
                       </button>
                     );
                   })}
@@ -759,7 +759,7 @@ export function TeamArchitectureFacts({
         )}
       </ArchCard>
 
-      <ArchCard title="Data flow" hint="source â†’ transform â†’ storage or use">
+      <ArchCard title="Data flow" hint="source → transform → storage or use">
         {dataFlows.length ? (
           <ArchShowMore
             items={dataFlows}
@@ -771,10 +771,10 @@ export function TeamArchitectureFacts({
                 className="block w-full p-2 text-left text-[11px] hover:text-primary"
               >
                 <span className="font-mono text-primary">
-                  {repoShort(flow.repo)} Â· {flow.path}:{flow.line}
+                  {repoShort(flow.repo)} · {flow.path}:{flow.line}
                 </span>
                 <span className="mt-1 block">
-                  {flow.source} â†’ {flow.transform} â†’ {flow.destination}
+                  {flow.source} → {flow.transform} → {flow.destination}
                 </span>
               </button>
             )}
@@ -793,9 +793,9 @@ export function TeamArchitectureFacts({
               <summary className="cursor-pointer">
                 <strong>{service.name}</strong>{" "}
                 <span className="text-muted-foreground">
-                  Â· {service.category} Â· {service.files.size} file
+                  · {service.category} · {service.files.size} file
                   {service.files.size === 1 ? "" : "s"}
-                  {service.envVars.size ? ` Â· ${[...service.envVars].join(", ")}` : ""}
+                  {service.envVars.size ? ` · ${[...service.envVars].join(", ")}` : ""}
                 </span>
               </summary>
               <div className="mt-1.5 space-y-1 pl-3">
@@ -803,7 +803,7 @@ export function TeamArchitectureFacts({
                   <ArchFileLink
                     key={`${item.repo}-${item.path}-${i}`}
                     href={archGithubUrl(item.repo, item.path, item.line)}
-                    path={`${repoShort(item.repo)} Â· ${item.path}`}
+                    path={`${repoShort(item.repo)} · ${item.path}`}
                     {...(item.line ? { line: item.line } : {})}
                     tag={item.reason}
                   />
@@ -830,8 +830,8 @@ export function TeamArchitectureFacts({
                   {resource.useFiles.size
                     ? `${resource.useFiles.size} files`
                     : "unused in code"}
-                  {resource.definedIn.size ? "" : " Â· no definition found"}
-                  {resource.repos.size > 1 ? ` Â· in ${resource.repos.size} repos` : ""}
+                  {resource.definedIn.size ? "" : " · no definition found"}
+                  {resource.repos.size > 1 ? ` · in ${resource.repos.size} repos` : ""}
                 </span>
               </div>
             )}
@@ -849,8 +849,8 @@ export function TeamArchitectureFacts({
             <ArchFileLink
               key={`${item.repo}::${item.path}`}
               href={archGithubUrl(item.repo, item.path)}
-              path={`${repoShort(item.repo)} Â· ${item.path}`}
-              tag={`${item.count} dependents`}
+              path={`${repoShort(item.repo)} · ${item.path}`}
+              tag={`${item.count} file(s) use this`}
             />
           ))
         ) : (
@@ -881,8 +881,8 @@ export function TeamArchitectureFacts({
         <ArchCard title="Circular imports">
           {cycles.slice(0, 8).map(({ repo, cycle }, i) => (
             <p key={`${repo}-${i}`} className="text-muted-foreground font-mono text-[10px]">
-              {repoShort(repo)}: {cycle.slice(0, 8).join(" â†” ")}
-              {cycle.length > 8 ? ` â€¦ (${cycle.length})` : ""}
+              {repoShort(repo)}: {cycle.slice(0, 8).join(" ↔ ")}
+              {cycle.length > 8 ? ` … (${cycle.length})` : ""}
             </p>
           ))}
         </ArchCard>
@@ -1035,7 +1035,7 @@ export function TeamNodeInspector({
     };
   }, [open, workspaceId]);
 
-  /* Shared team decisions ledger â€” fail-soft, renders only when present. */
+  /* Shared team decisions ledger — fail-soft, renders only when present. */
   useEffect(() => {
     if (!open) return;
     let active = true;
@@ -1053,7 +1053,7 @@ export function TeamNodeInspector({
     };
   }, [open, workspaceId]);
 
-  /* Legacy snapshot fetch for the selected vault file â€” one bounded
+  /* Legacy snapshot fetch for the selected vault file — one bounded
      GitHub file-evidence read, only when a file is opened. */
   useEffect(() => {
     if (!open || !selectedLegacyKey) return;
@@ -1195,7 +1195,7 @@ export function TeamNodeInspector({
     return inScope.filter((c) => c.visibility === "public");
   }, [boundaryContracts, scope.repos, nodePathsList]);
 
-  /* Contracts grouped by owner â†’ consumer-repo pair (the clean summary unit). */
+  /* Contracts grouped by owner → consumer-repo pair (the clean summary unit). */
   const contractPairs = useMemo(() => {
     const pairs = new Map<
       string,
@@ -1216,7 +1216,7 @@ export function TeamNodeInspector({
         consumers.set(consumer.repository, files);
       }
       for (const [consumerRepo, files] of consumers) {
-        const key = `${contract.owner}â†’${consumerRepo}`;
+        const key = `${contract.owner}→${consumerRepo}`;
         const entry = pairs.get(key) ?? { key, owner: contract.owner, consumer: consumerRepo, contracts: [], files: [] };
         entry.contracts.push(contract);
         for (const f of files) if (!entry.files.includes(f)) entry.files.push(f);
@@ -1310,7 +1310,7 @@ export function TeamNodeInspector({
   const analyzedFacts = repoFacts.filter((f) => f.hasAnalysis);
   const unanalyzedFacts = repoFacts.filter((f) => !f.hasAnalysis);
 
-  /* Shared surfaces grouped by repo pair: "A â†” B Â· 9 services Â· 5 tables". */
+  /* Shared surfaces grouped by repo pair: "A ↔ B · 9 services · 5 tables". */
   const pairSurfaces = useMemo(() => {
     const pairs = new Map<
       string,
@@ -1320,7 +1320,7 @@ export function TeamNodeInspector({
       if (repoA === repoB) return;
       const [a, b] = [repoA, repoB].sort();
       if (!a || !b) return;
-      const key = `${a}â†”${b}`;
+      const key = `${a}↔${b}`;
       const entry = pairs.get(key) ?? { a, b, services: [], resources: [], envs: [] };
       const bucket = kind === "service" ? entry.services : kind === "resource" ? entry.resources : entry.envs;
       if (!bucket.includes(name)) bucket.push(name);
@@ -1364,7 +1364,7 @@ export function TeamNodeInspector({
 
   /* Real cross-repo links from SHARED EXTERNAL SURFACES. The analysis
      exports nothing (exports: 0), so internal-import contracts find no
-     cross-repo edges â€” but both repos use the same Supabase tables /
+     cross-repo edges — but both repos use the same Supabase tables /
      services. Those are real, file-level evidence of a cross-repo link:
      a change to a table's usage in repo A reaches the files in repo B
      that use the same table. */
@@ -1407,7 +1407,7 @@ export function TeamNodeInspector({
       );
       // Evidence source B: the service/resource catalogue lists the files
       // that use it. Stored snapshots often carry usage here but not on the
-      // file rows â€” reading only file.services misses half the repos.
+      // file rows — reading only file.services misses half the repos.
       const serviceFiles = new Map<string, string[]>();
       for (const service of snapshot.analysis.services ?? []) {
         for (const file of service.files ?? []) {
@@ -1463,7 +1463,7 @@ export function TeamNodeInspector({
           if (i === j) continue;
           const owner = surface.usage[i]!;
           const consumer = surface.usage[j]!;
-          const key = `${owner.repository}â†’${consumer.repository}`;
+          const key = `${owner.repository}→${consumer.repository}`;
           const link =
             links.get(key) ??
             { owner: owner.repository, consumer: consumer.repository, surfaces: [], files: [] };
@@ -1483,7 +1483,7 @@ export function TeamNodeInspector({
 
   /* Exact shared-surface blast radius: the node's real files (or all
      files in scope when it has none) use surfaces that other repos also
-     use â€” those other files are the affected ones, counted exactly. */
+     use — those other files are the affected ones, counted exactly. */
   const surfaceImpact = useMemo(() => {
     const seedFiles = new Set<string>([
       ...nodePathsList,
@@ -1532,8 +1532,8 @@ export function TeamNodeInspector({
 
   /* The SAME impact engine the single-repo dossier uses (indexAnalysis +
      impactOf), applied to every analyzed repo in scope. Seeds come from
-     signal paths for that repo, the node's own analyzed paths, and â€” for
-     whole-workspace nodes â€” shared-surface files. No estimates. */
+     signal paths for that repo, the node's own analyzed paths, and — for
+     whole-workspace nodes — shared-surface files. No estimates. */
   type RepoImpact = {
     repository: string;
     report: ImpactReport;
@@ -1612,7 +1612,7 @@ export function TeamNodeInspector({
         }
       }
     }
-    // Proven cross-repo contract edges: consumer file â†’ contract's owner file.
+    // Proven cross-repo contract edges: consumer file → contract's owner file.
     for (const contract of boundaryContracts) {
       if (!contract.path) continue;
       const to = `${contract.owner}::${normalizePath(contract.path)}`;
@@ -1734,8 +1734,8 @@ export function TeamNodeInspector({
       if (repoName) fromSnapshot(repoName, focusedSnapshot.history);
     }
 
-    // Telemetry: collapse identical (repo Â· title Â· severity Â· day) signals
-    // into one counted row â€” check-run spam becomes "Ã—14 today", not 14 rows.
+    // Telemetry: collapse identical (repo · title · severity · day) signals
+    // into one counted row — check-run spam becomes "×14 today", not 14 rows.
     const collapsed = new Map<string, TimelineItem>();
     for (const signal of signals) {
       if (signal.repository_full_name && !scope.repos.has(signal.repository_full_name)) continue;
@@ -1916,7 +1916,7 @@ export function TeamNodeInspector({
       if (lesson.path && contractPaths.has(normalizePath(lesson.path))) return true;
       if (contractOwners.has(lesson.repository) || consumerRepos.has(lesson.repository)) {
         // Linked repos' lessons count as shared rules only when the lesson
-        // is proven (has outcomes) â€” watching rows stay in Consequence Memory.
+        // is proven (has outcomes) — watching rows stay in Consequence Memory.
         if (lesson.resolved > 0) return true;
       }
       if (lesson.path) {
@@ -1927,10 +1927,10 @@ export function TeamNodeInspector({
     });
   }, [allLessons, node, relevantContracts, scope.repos, snapshots]);
 
-  /* What has actually been DONE in this node's area â€” real commits, PRs,
+  /* What has actually been DONE in this node's area — real commits, PRs,
      fixes/reverts, telemetry and lessons touching its exact paths (or,
      for repo/group nodes without paths, its scoped repos). Every row
-     carries where (repo Â· path) and which (sha/PR/lesson) it came from. */
+     carries where (repo · path) and which (sha/PR/lesson) it came from. */
   type AreaEvent = {
     key: string;
     kind: "fix" | "revert" | "change" | "pull" | "broke" | "stable" | "signal";
@@ -2029,7 +2029,7 @@ export function TeamNodeInspector({
       });
     }
     for (const event of collapsedSignals.values()) {
-      push({ ...event, title: event.count > 1 ? `${event.title} Ã—${event.count}` : event.title });
+      push({ ...event, title: event.count > 1 ? `${event.title} ×${event.count}` : event.title });
     }
 
     // Lessons recorded on this exact area, with their measured outcome.
@@ -2046,7 +2046,7 @@ export function TeamNodeInspector({
         where: lesson.path ?? lesson.repository,
         title: explain.what,
         actor: "",
-        note: `${lesson.breaks}/${lesson.resolved} broke Â· caught ${lesson.caught} Â· missed ${lesson.misses} Â· confidence ${Math.round(lesson.confidence * 100)}% Â· first ${shortDate(lesson.firstAt)}`,
+        note: `${lesson.breaks}/${lesson.resolved} broke · caught ${lesson.caught} · missed ${lesson.misses} · confidence ${Math.round(lesson.confidence * 100)}% · first ${shortDate(lesson.firstAt)}`,
       });
     }
 
@@ -2098,7 +2098,7 @@ export function TeamNodeInspector({
     return { brokenLessons, kindMismatches };
   }, [allLessons, relevantContracts, repoFacts]);
 
-  /* Same internal module path present in multiple repos â€” derived
+  /* Same internal module path present in multiple repos — derived
      coupling worth verifying (vendored copy vs intentional sharing). */
   const duplicatedInternalPaths = useMemo(() => {
     const byPath = new Map<string, Set<string>>();
@@ -2157,18 +2157,18 @@ export function TeamNodeInspector({
   const agentBrief = useMemo(() => {
     if (!node) return "";
     const lines = [
-      `Napier cross-repo brief â€” ${workspaceName}`,
+      `Napier cross-repo brief — ${workspaceName}`,
       `Scope: ${scope.label} (${[...scope.repos].join(", ")})`,
       `Node: ${node.label} (${node.kind})`,
       analyzedFacts.length
         ? `Analyzed repos: ${analyzedFacts.map((f) => f.fullName).join(", ")}`
         : "Analyzed repos: none yet",
       "",
-      "Repo links (contracts â€” verify consumers before changing shape):",
+      "Repo links (contracts — verify consumers before changing shape):",
       ...(contractPairs.length
         ? contractPairs.slice(0, 8).map(
             (pair) =>
-              `- ${pair.owner} â†’ ${pair.consumer}: ${pair.contracts.map((c) => `${c.kind} â€œ${c.name}â€`).join(", ")}`,
+              `- ${pair.owner} → ${pair.consumer}: ${pair.contracts.map((c) => `${c.kind} “${c.name}”`).join(", ")}`,
           )
         : ["- No proven cross-repo contracts in current analyses."]),
       "",
@@ -2180,7 +2180,7 @@ export function TeamNodeInspector({
             .map((r) => `- ${r.repository}: ${r.count} impacted file(s)`)
         : ["- Not computed (needs analyzed repos with imports)."]),
       "",
-      "Shared rules (from cross-repo lessons â€” do not repeat these breaks):",
+      "Shared rules (from cross-repo lessons — do not repeat these breaks):",
       ...(crossRepoLessons.length
         ? crossRepoLessons.slice(0, 6).map((l) => `- [${l.kind}] ${explainLesson(l).what} ${explainLesson(l).handled}`)
         : ["- No proven cross-repo lessons yet. The per-path lesson list lives in Consequence Memory."]),
@@ -2310,7 +2310,7 @@ export function TeamNodeInspector({
         const owner = usage[0]?.repository || "";
         const consumer = usage[1]?.repository || "";
         return {
-          key: `${s?.kind}:${s?.id}:${owner}â†’${consumer}`,
+          key: `${s?.kind}:${s?.id}:${owner}→${consumer}`,
           owner,
           consumer,
           contracts: usage.map((u: any) => ({
@@ -2330,9 +2330,9 @@ export function TeamNodeInspector({
     
     return (
       <div>
-        {pillarLoading && <div className="text-muted-foreground text-xs mb-3">Loading code analysis from APIâ€¦</div>}
+        {pillarLoading && <div className="text-muted-foreground text-xs mb-3">Loading code analysis from API…</div>}
         {pillarError && <div className="text-rose-400 text-xs mb-3">Failed to load: {pillarError}</div>}
-        <Group label="Repo links â€” who consumes whom">
+        <Group label="Repo links — who consumes whom">
           {contractPairsData.length ? (
             contractPairsData.slice(0, 10).map((pair: any) => {
               const expanded = expandedPairs.has(pair.key);
@@ -2340,8 +2340,8 @@ export function TeamNodeInspector({
               return (
                 <div key={pair.key}>
                   <Row
-                    title={`${repoShort(pair.owner)} â†’ ${repoShort(pair.consumer)}`}
-                    subtitle={`${pair.contracts.length} contract${pair.contracts.length === 1 ? "" : "s"} Â· ${kinds.join(" Â· ")} Â· ${pair.owner} â†’ ${pair.consumer}`}
+                    title={`${repoShort(pair.owner)} → ${repoShort(pair.consumer)}`}
+                    subtitle={`${pair.contracts.length} contract${pair.contracts.length === 1 ? "" : "s"} · ${kinds.join(" · ")} · ${pair.owner} → ${pair.consumer}`}
                     bar={Math.round((pair.contracts.length / maxContracts) * 100)}
                   />
                   <div className="mt-2 flex flex-wrap gap-1.5">
@@ -2375,7 +2375,7 @@ export function TeamNodeInspector({
           ) : (
             <Empty>
               No proven cross-repo contracts in this scope yet. {unanalyzedFacts.length > 0
-                ? `${unanalyzedFacts.length} of ${repositories.length} repos are still unanalyzed â€” their links are unknown, not empty.`
+                ? `${unanalyzedFacts.length} of ${repositories.length} repos are still unanalyzed — their links are unknown, not empty.`
                 : "All scoped repos are analyzed; no external consumers were proven."}
             </Empty>
           )}
@@ -2400,7 +2400,7 @@ export function TeamNodeInspector({
                 <Row
                   key={`${surface.kind}:${surface.id}`}
                   title={`${surface.kind}: ${surface.name}`}
-                  subtitle={`${repos.length} repo${repos.length === 1 ? "" : "s"} (${repos.map(repoShort).join(", ")}) Â· ${fileCount} file${fileCount === 1 ? "" : "s"}`}
+                  subtitle={`${repos.length} repo${repos.length === 1 ? "" : "s"} (${repos.map(repoShort).join(", ")}) · ${fileCount} file${fileCount === 1 ? "" : "s"}`}
                   bar={Math.round((repos.length / maxRepos) * 100)}
                 />
               );
@@ -2409,14 +2409,14 @@ export function TeamNodeInspector({
         )}
 
         {surfaceLinks.length > 0 && (
-          <Group label="Shared contracts â€” exact files on each side">
+          <Group label="Shared contracts — exact files on each side">
             {surfaceLinks.slice(0, 8).map((link) => {
               const kinds = [...new Set(link.surfaces.map((s) => s.kind))];
               return (
-                <div key={`${link.owner}â†’${link.consumer}`}>
+                <div key={`${link.owner}→${link.consumer}`}>
                   <Row
-                    title={`${repoShort(link.owner)} â†’ ${repoShort(link.consumer)}`}
-                    subtitle={`${link.surfaces.length} shared surface${link.surfaces.length === 1 ? "" : "s"} (${kinds.join(" Â· ")}) Â· ${link.files.length} affected file${link.files.length === 1 ? "" : "s"} in the consuming repo`}
+                    title={`${repoShort(link.owner)} → ${repoShort(link.consumer)}`}
+                    subtitle={`${link.surfaces.length} shared surface${link.surfaces.length === 1 ? "" : "s"} (${kinds.join(" · ")}) · ${link.files.length} affected file${link.files.length === 1 ? "" : "s"} in the consuming repo`}
                     bar={Math.min(100, link.surfaces.length * 12)}
                   />
                   <div className="mt-2 flex flex-wrap gap-1.5">
@@ -2441,15 +2441,15 @@ export function TeamNodeInspector({
               {brokenContractEvidence.brokenLessons.slice(0, 4).map((lesson) => (
                 <Row
                   key={lesson.id}
-                  title={`Broke before Â· ${lesson.repository}`}
-                  subtitle={`${lesson.path ?? "whole repo"} â€” ${lesson.breaks} of ${lesson.resolved} checked changes broke (caught ${lesson.caught}, missed ${lesson.misses}).`}
+                  title={`Broke before · ${lesson.repository}`}
+                  subtitle={`${lesson.path ?? "whole repo"} — ${lesson.breaks} of ${lesson.resolved} checked changes broke (caught ${lesson.caught}, missed ${lesson.misses}).`}
                   bar={lesson.breakRatePercent}
                 />
               ))}
               {brokenContractEvidence.kindMismatches.slice(0, 3).map((mismatch) => (
                 <Row
                   key={mismatch.id}
-                  title={`Shape mismatch Â· ${mismatch.id}`}
+                  title={`Shape mismatch · ${mismatch.id}`}
                   subtitle={`Different kinds (${mismatch.kinds.join(", ")}) across ${mismatch.repos.map(repoShort).join(", ")}.`}
                 />
               ))}
@@ -2461,7 +2461,7 @@ export function TeamNodeInspector({
 
         <Callout label={contractPairsData.length ? "Rule." : "Watch out."}>
           {contractPairsData.length
-            ? `${contractPairsData.length} contract link${contractPairsData.length === 1 ? "" : "s"} cross repository boundaries here â€” verify every consumer before changing a contract's shape.`
+            ? `${contractPairsData.length} contract link${contractPairsData.length === 1 ? "" : "s"} cross repository boundaries here — verify every consumer before changing a contract's shape.`
             : "Nothing connects these repos in the current analyses, so a change here has no proven cross-repo contract path yet."}
         </Callout>
       </div>
@@ -2480,7 +2480,7 @@ export function TeamNodeInspector({
         id: `repo:${fact.fullName}`,
         label: repoShort(fact.fullName),
         kind: "domain",
-        summary: `${fact.fileCount} files Â· ${fact.internalEdges} internal edges`,
+        summary: `${fact.fileCount} files · ${fact.internalEdges} internal edges`,
         owners: [fact.contributor],
         dependencies: [],
         dependents: [],
@@ -2623,7 +2623,7 @@ export function TeamNodeInspector({
         <section>
           <div className="flex items-center justify-between gap-4 mb-4">
             <div>
-              <p className="text-[11px] font-mono font-semibold text-primary">01 Â· Service and Data Map</p>
+              <p className="text-[11px] font-mono font-semibold text-primary">01 · Service and Data Map</p>
               <h3 className="mt-1 text-lg font-semibold">What services and data flow between repositories?</h3>
               <p className="mt-1 text-muted-foreground text-sm">
                 {serviceNodes.length} shared services, {resourceNodes.length} shared data resources across {analyzedFacts.length} repos
@@ -2637,7 +2637,7 @@ export function TeamNodeInspector({
               edges={serviceDataEdges}
               radial={false}
               title="Service and Data Map"
-              subtitle={`${serviceNodes.length} services Â· ${resourceNodes.length} resources Â· ${repoNodes.length} repos`}
+              subtitle={`${serviceNodes.length} services · ${resourceNodes.length} resources · ${repoNodes.length} repos`}
               onNodeClick={(node) => {
                 // Navigate to that repo/service/resource
                 console.log("Navigate to:", node);
@@ -2652,10 +2652,10 @@ export function TeamNodeInspector({
         <section>
           <div className="flex items-center justify-between gap-4 mb-4">
             <div>
-              <p className="text-[11px] font-mono font-semibold text-primary">02 Â· Boundaries and Contracts</p>
+              <p className="text-[11px] font-mono font-semibold text-primary">02 · Boundaries and Contracts</p>
               <h3 className="mt-1 text-lg font-semibold">Cross-repository contracts and dependencies</h3>
               <p className="mt-1 text-muted-foreground text-sm">
-                {contractPairs.length} contract links Â· {contractPairs.filter(p => p.contracts.some(c => c.kind === "export")).length} exports Â· {contractPairs.filter(p => p.contracts.some(c => c.kind === "service")).length} services
+                {contractPairs.length} contract links · {contractPairs.filter(p => p.contracts.some(c => c.kind === "export")).length} exports · {contractPairs.filter(p => p.contracts.some(c => c.kind === "service")).length} services
               </p>
             </div>
           </div>
@@ -2680,7 +2680,7 @@ export function TeamNodeInspector({
         <section>
           <div className="flex items-center justify-between gap-4 mb-4">
             <div>
-              <p className="text-[11px] font-mono font-semibold text-primary">03 Â· Dependencies In and Out</p>
+              <p className="text-[11px] font-mono font-semibold text-primary">03 · Dependencies In and Out</p>
               <h3 className="mt-1 text-lg font-semibold">What this repo depends on and what depends on it</h3>
             </div>
           </div>
@@ -2703,8 +2703,8 @@ export function TeamNodeInspector({
                         <div className="mt-1 flex flex-wrap gap-1.5">
                           {consumes.slice(0, 4).map((p) => (
                             <Chip
-                              key={`${p.owner}â†’${p.consumer}`}
-                              label={`${p.contracts.map(c => c.kind).join(" Â· ")} from ${repoShort(p.owner)}`}
+                              key={`${p.owner}→${p.consumer}`}
+                              label={`${p.contracts.map(c => c.kind).join(" · ")} from ${repoShort(p.owner)}`}
                               href={p.contracts[0]?.path ? githubUrl(p.owner, p.contracts[0].path!) : undefined}
                             />
                           ))}
@@ -2715,7 +2715,7 @@ export function TeamNodeInspector({
                   })}
                 </div>
               ) : (
-                <Empty>No dependency data available â€” analyze repos to see imports.</Empty>
+                <Empty>No dependency data available — analyze repos to see imports.</Empty>
               )}
             </div>
 
@@ -2734,8 +2734,8 @@ export function TeamNodeInspector({
                         <div className="mt-1 flex flex-wrap gap-1.5">
                           {provides.slice(0, 4).map((p) => (
                             <Chip
-                              key={`${p.owner}â†’${p.consumer}`}
-                              label={`to ${repoShort(p.consumer)} Â· ${p.contracts.map(c => c.kind).join(" Â· ")}`}
+                              key={`${p.owner}→${p.consumer}`}
+                              label={`to ${repoShort(p.consumer)} · ${p.contracts.map(c => c.kind).join(" · ")}`}
                               href={p.contracts[0]?.path ? githubUrl(p.consumer, p.contracts[0].path!) : undefined}
                             />
                           ))}
@@ -2755,13 +2755,13 @@ export function TeamNodeInspector({
         {/* Cross-repo Coupling */}
         {pairSurfaces.length > 0 && (
           <section>
-            <p className="text-[11px] font-mono font-semibold text-primary mb-3">04 Â· Coupling to Watch</p>
+            <p className="text-[11px] font-mono font-semibold text-primary mb-3">04 · Coupling to Watch</p>
             <div className="space-y-2">
               {pairSurfaces.slice(0, 5).map((pair) => (
                 <Row
-                  key={`${pair.a}â†”${pair.b}`}
-                  title={`${repoShort(pair.a)} â†” ${repoShort(pair.b)}`}
-                  subtitle={`${pair.total} shared surface${pair.total === 1 ? "" : "s"} â€” a change on one side has that many ways to reach the other.`}
+                  key={`${pair.a}↔${pair.b}`}
+                  title={`${repoShort(pair.a)} ↔ ${repoShort(pair.b)}`}
+                  subtitle={`${pair.total} shared surface${pair.total === 1 ? "" : "s"} — a change on one side has that many ways to reach the other.`}
                   bar={Math.round((pair.total / Math.max(1, ...pairSurfaces.map(p => p.total))) * 100)}
                 />
               ))}
@@ -2772,13 +2772,13 @@ export function TeamNodeInspector({
         {/* Duplicated Internal Modules */}
         {duplicatedInternalPaths.length > 0 && (
           <section>
-            <p className="text-[11px] font-mono font-semibold text-primary mb-3">05 Â· Same Internal Module in Multiple Repos</p>
+            <p className="text-[11px] font-mono font-semibold text-primary mb-3">05 · Same Internal Module in Multiple Repos</p>
             <div className="space-y-2">
               {duplicatedInternalPaths.slice(0, 6).map((entry) => (
                 <Row
                   key={entry.path}
                   title={entry.path}
-                  subtitle={`Present in ${entry.repos.map(repoShort).join(", ")} â€” verify this is intentional sharing, not a copy drifting apart.`}
+                  subtitle={`Present in ${entry.repos.map(repoShort).join(", ")} — verify this is intentional sharing, not a copy drifting apart.`}
                 />
               ))}
             </div>
@@ -2787,7 +2787,7 @@ export function TeamNodeInspector({
 
         <Callout label={duplicatedInternalPaths.length ? "Rule broken." : "Rule."}>
           {duplicatedInternalPaths.length
-            ? `${duplicatedInternalPaths.length} internal module path${duplicatedInternalPaths.length === 1 ? "" : "s"} appear in more than one analyzed repo â€” review each before assuming they move together.`
+            ? `${duplicatedInternalPaths.length} internal module path${duplicatedInternalPaths.length === 1 ? "" : "s"} appear in more than one analyzed repo — review each before assuming they move together.`
             : `${sharedSurfaces.length} real shared surface${sharedSurfaces.length === 1 ? "" : "s"} connect the analyzed repos.`}
         </Callout>
       </div>
@@ -2872,7 +2872,7 @@ export function TeamNodeInspector({
               {overallLevel} impact
             </span>
             <span className="text-muted-foreground font-mono text-[10px]">
-              {crossRepoImpact.length} repo(s) Â· {signalRisk !== null ? `${signalRisk}/100 signal risk` : "from real import graph"}
+              {crossRepoImpact.length} repo(s) · {signalRisk !== null ? `${signalRisk}/100 signal risk` : "from real import graph"}
             </span>
           </div>
           <p className="mt-2 text-sm leading-relaxed">
@@ -2888,14 +2888,14 @@ export function TeamNodeInspector({
           {signalRisk !== null && (
             <p className="text-muted-foreground mt-1 text-[11px]">
               Risk from {nodeSignalRefs.length} real signal(s):{" "}
-              {nodeSignalRefs.filter((r) => ["critical", "error"].includes(r.severity)).length} error/critical Â·{" "}
-              {nodeSignalRefs.filter((r) => r.severity === "warning").length} warning Â·{" "}
+              {nodeSignalRefs.filter((r) => ["critical", "error"].includes(r.severity)).length} error/critical ·{" "}
+              {nodeSignalRefs.filter((r) => r.severity === "warning").length} warning ·{" "}
               {nodeSignalRefs.filter((r) => r.severity === "info").length} info.
             </p>
           )}
         </div>
 
-        <Group label="Directly imported by â€” file:line">
+        <Group label="Directly imported by — file:line">
           {directImports.length ? (
             directImports.slice(0, 14).map((item) => (
               <div key={`${item.repository}::${item.path}`}>
@@ -2903,19 +2903,19 @@ export function TeamNodeInspector({
                   repository={item.repository}
                   path={item.path}
                   line={item.line}
-                  tag={`${repoShort(item.repository)} Â· ${item.typeOnly ? "type only" : item.role}`}
+                  tag={`${repoShort(item.repository)} · ${item.typeOnly ? "type only" : item.role}`}
                 />
               </div>
             ))
           ) : (
-            <Empty>Nothing imports these files in the analyzed graph â€” entry point, convention-loaded, or unused.</Empty>
+            <Empty>Nothing imports these files in the analyzed graph — entry point, convention-loaded, or unused.</Empty>
           )}
           {directImports.length > 14 && (
             <Empty>+{directImports.length - 14} more directly importing files</Empty>
           )}
         </Group>
 
-        <Group label="Entry points affected â€” shortest import chain">
+        <Group label="Entry points affected — shortest import chain">
           {entrypoints.length ? (
             entrypoints.slice(0, 10).map((item) => (
               <div key={`${item.repository}::${item.path}`}>
@@ -2923,7 +2923,7 @@ export function TeamNodeInspector({
                 <p className="text-muted-foreground mt-0.5 truncate font-mono text-[10px]">
                   {chainFor(item.report, item.path)
                     .map((p) => p.split("/").pop())
-                    .join(" â†’ ")}
+                    .join(" → ")}
                 </p>
               </div>
             ))
@@ -2938,13 +2938,13 @@ export function TeamNodeInspector({
               {tests.slice(0, 16).map((item) => (
                 <Chip
                   key={`${item.repository}::${item.path}`}
-                  label={`${repoShort(item.repository)} Â· ${item.path}`}
+                  label={`${repoShort(item.repository)} · ${item.path}`}
                   href={githubUrl(item.repository, item.path)}
                 />
               ))}
             </div>
           ) : (
-            <Empty>No tests reach this code â€” verify manually.</Empty>
+            <Empty>No tests reach this code — verify manually.</Empty>
           )}
         </Group>
 
@@ -2955,7 +2955,7 @@ export function TeamNodeInspector({
                 .sort((a, b) => b[1] - a[1])
                 .slice(0, 16)
                 .map(([area, files]) => (
-                  <Chip key={area} label={`${area} Â· ${files}`} />
+                  <Chip key={area} label={`${area} · ${files}`} />
                 ))}
             </div>
           ) : (
@@ -2963,13 +2963,13 @@ export function TeamNodeInspector({
           )}
         </Group>
 
-        <Group label="Cross-repo reach â€” exact files affected">
+        <Group label="Cross-repo reach — exact files affected">
           {surfaceImpact.impacted.length ? (
             surfaceImpact.impacted.map((entry) => (
               <div key={entry.repository}>
                 <Row
                   title={entry.repository}
-                  subtitle={`${entry.files.length} file${entry.files.length === 1 ? "" : "s"} use the same shared tables/services Â· ${entry.surfaces.slice(0, 5).join(", ")}`}
+                  subtitle={`${entry.files.length} file${entry.files.length === 1 ? "" : "s"} use the same shared tables/services · ${entry.surfaces.slice(0, 5).join(", ")}`}
                   bar={Math.min(100, entry.files.length * 10)}
                 />
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -2988,7 +2988,7 @@ export function TeamNodeInspector({
           )}
         </Group>
 
-        <Group label="Depends on â€” internal imports and packages">
+        <Group label="Depends on — internal imports and packages">
           {allPackages.length ? (
             <div className="flex flex-wrap gap-1.5">
               {allPackages.slice(0, 30).map((pkg) => (
@@ -3003,7 +3003,7 @@ export function TeamNodeInspector({
               Internal imports traced per repo:{" "}
               {crossRepoImpact
                 .map((entry) => `${repoShort(entry.repository)} ${entry.report.impacted.length} reached`)
-                .join(" Â· ")}
+                .join(" · ")}
             </Empty>
           )}
         </Group>
@@ -3026,7 +3026,7 @@ export function TeamNodeInspector({
               <Row
                 key={`${entry.repository}:${entry.cycle.join(",")}`}
                 title={`Circular import across ${entry.cycle.length} files`}
-                subtitle={`${repoShort(entry.repository)} Â· ${entry.cycle.join(" â†” ")}`}
+                subtitle={`${repoShort(entry.repository)} · ${entry.cycle.join(" ↔ ")}`}
               />
             ))}
           </Group>
@@ -3034,8 +3034,8 @@ export function TeamNodeInspector({
 
         <Callout label="Why this score.">
           {nodeSignalRefs.length
-            ? `${nodeSignalRefs.length} real signal(s), ${directImports.length} direct importing file(s), ${entrypoints.length} entry point(s), ${tests.length} test(s) â€” computed from the same compiler-backed import graph the single-repo dossier uses.`
-            : `${crossRepoImpact.length} analyzed repo(s), ${totalImpacted} impacted file(s), ${entrypoints.length} entry point(s) â€” from the same compiler-backed import graph the single-repo dossier uses.`}
+            ? `${nodeSignalRefs.length} real signal(s), ${directImports.length} direct importing file(s), ${entrypoints.length} entry point(s), ${tests.length} test(s) — computed from the same compiler-backed import graph the single-repo dossier uses.`
+            : `${crossRepoImpact.length} analyzed repo(s), ${totalImpacted} impacted file(s), ${entrypoints.length} entry point(s) — from the same compiler-backed import graph the single-repo dossier uses.`}
         </Callout>
       </div>
     );
@@ -3060,8 +3060,8 @@ export function TeamNodeInspector({
       }
     }
     const fileOptions = legacyFiles.files.length
-      ? legacyFiles.files.map((f) => ({ key: f.key, label: `${f.repository} Â· ${f.path}` }))
-      : fallbackFiles.map((f) => ({ key: f.key, label: `${f.repository} Â· ${f.path}` }));
+      ? legacyFiles.files.map((f) => ({ key: f.key, label: `${f.repository} · ${f.path}` }))
+      : fallbackFiles.map((f) => ({ key: f.key, label: `${f.repository} · ${f.path}` }));
     const selectedLegacy =
       legacyFiles.files.find((f) => f.key === selectedLegacyKey) ??
       (() => {
@@ -3086,7 +3086,7 @@ export function TeamNodeInspector({
               }}
               className="border-b border-border bg-transparent w-full py-2.5 text-sm outline-none"
             >
-              <option value="">Choose a legacy fileâ€¦</option>
+              <option value="">Choose a legacy file…</option>
               {fileOptions.slice(0, 60).map((option) => (
                 <option key={option.key} value={option.key}>
                   {option.label}
@@ -3094,7 +3094,7 @@ export function TeamNodeInspector({
               ))}
             </select>
           ) : (
-            <Empty>No analyzed files in this scope yet â€” analyze a repo to list its legacy files.</Empty>
+            <Empty>No analyzed files in this scope yet — analyze a repo to list its legacy files.</Empty>
           )}
 
           {selectedLegacy && (
@@ -3109,12 +3109,12 @@ export function TeamNodeInspector({
                   {selectedLegacy.path}
                 </a>
                 <span className="text-muted-foreground font-mono text-[11px]">
-                  {selectedLegacy.firstAt ? selectedLegacy.firstAt.slice(0, 4) : "â€”"}
-                  {legacyLineCount > 0 ? ` Â· ${legacyLineCount} lines` : ""}
+                  {selectedLegacy.firstAt ? selectedLegacy.firstAt.slice(0, 4) : "—"}
+                  {legacyLineCount > 0 ? ` · ${legacyLineCount} lines` : ""}
                 </span>
               </div>
               {legacyLoading ? (
-                <Empty>Loading real snapshots from GitHubâ€¦</Empty>
+                <Empty>Loading real snapshots from GitHub…</Empty>
               ) : legacyError ? (
                 <Empty>{legacyError}</Empty>
               ) : legacyVersions.length ? (
@@ -3128,19 +3128,19 @@ export function TeamNodeInspector({
                           onClick={() => setLegacySha(version.sha)}
                           className="text-sm font-semibold hover:underline"
                         >
-                          {shortDate(version.date)} Â· {version.message.slice(0, 80)}
+                          {shortDate(version.date)} · {version.message.slice(0, 80)}
                         </button>
                       </div>
                       <p className="text-muted-foreground mt-1 font-mono text-[11px]">
-                        {version.sha.slice(0, 8)} Â· {version.author ?? "unknown"}
+                        {version.sha.slice(0, 8)} · {version.author ?? "unknown"}
                       </p>
                     </div>
                   ))}
                 </div>
               ) : (
                 <Empty>
-                  {selectedLegacy.changes} recorded change{selectedLegacy.changes === 1 ? "" : "s"} Â·{" "}
-                  {selectedLegacy.authors.length ? `by ${selectedLegacy.authors.join(", ")}` : "author unknown"} Â·{" "}
+                  {selectedLegacy.changes} recorded change{selectedLegacy.changes === 1 ? "" : "s"} ·{" "}
+                  {selectedLegacy.authors.length ? `by ${selectedLegacy.authors.join(", ")}` : "author unknown"} ·{" "}
                   {selectedLegacy.lastMessage}
                 </Empty>
               )}
@@ -3151,7 +3151,7 @@ export function TeamNodeInspector({
               )}
               {(legacyEvidence?.coChange?.length ?? 0) > 0 && (
                 <p className="text-muted-foreground mt-2 text-[11px]">
-                  Changed together with: {legacyEvidence!.coChange.slice(0, 5).map((c) => `${c.path} Ã—${c.count}`).join(" Â· ")}
+                  Changed together with: {legacyEvidence!.coChange.slice(0, 5).map((c) => `${c.path} ×${c.count}`).join(" · ")}
                 </p>
               )}
             </div>
@@ -3164,7 +3164,7 @@ export function TeamNodeInspector({
               <div key={item.key}>
                 <Row
                   title={item.title}
-                  subtitle={`${item.kind === "signal" ? "telemetry" : item.kind} Â· ${repoShort(item.repository)}${item.severity ? ` Â· ${item.severity}` : ""}${(item.count ?? 1) > 1 ? ` Â· Ã—${item.count}` : ""} Â· ${shortDate(item.at)}`}
+                  subtitle={`${item.kind === "signal" ? "telemetry" : item.kind} · ${repoShort(item.repository)}${item.severity ? ` · ${item.severity}` : ""}${(item.count ?? 1) > 1 ? ` · ×${item.count}` : ""} · ${shortDate(item.at)}`}
                   href={item.url}
                 />
               </div>
@@ -3204,19 +3204,19 @@ export function TeamNodeInspector({
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {value === "all" ? "All" : value === "commits" ? "Commits Â· PRs" : "Telemetry"}
+              {value === "all" ? "All" : value === "commits" ? "Commits · PRs" : "Telemetry"}
             </button>
           ))}
           {crossRepoTelemetry.length > 0 && (
             <span className="text-muted-foreground self-center text-[11px]">
-              Â· {crossRepoTelemetry.length} shared telemetry pattern(s)
+              · {crossRepoTelemetry.length} shared telemetry pattern(s)
             </span>
           )}
         </div>
 
         <Callout label="Rule.">
           {legacyFiles.totals.fixes + legacyFiles.totals.reverts > 0
-            ? `${legacyFiles.totals.fixes} fix and ${legacyFiles.totals.reverts} revert signal(s) in this area â€” read those commits before removing anything that still looks unused.`
+            ? `${legacyFiles.totals.fixes} fix and ${legacyFiles.totals.reverts} revert signal(s) in this area — read those commits before removing anything that still looks unused.`
             : `Identical telemetry on the same day is collapsed into one counted row; ${scope.repos.size} repo(s) are in this scope.`}
         </Callout>
       </div>
@@ -3231,13 +3231,13 @@ export function TeamNodeInspector({
             <Row
               key={event.key}
               title={event.title}
-              subtitle={`${event.kind} Â· ${event.repository} Â· ${event.where} Â· ${shortDate(event.at)}${event.actor ? ` Â· ${event.actor}` : ""}`}
+              subtitle={`${event.kind} · ${event.repository} · ${event.where} · ${shortDate(event.at)}${event.actor ? ` · ${event.actor}` : ""}`}
               href={event.url}
             />
           ))
         ) : (
           <Empty>
-            Nothing recorded for this exact area yet â€” once a commit, PR or outcome touches these paths it appears here.
+            Nothing recorded for this exact area yet — once a commit, PR or outcome touches these paths it appears here.
           </Empty>
         )}
       </Group>
@@ -3252,7 +3252,7 @@ export function TeamNodeInspector({
               <Row
                 key={decision.id}
                 title={decision.subject}
-                subtitle={`${decision.event_type} Â· @${decision.actor_github_login}${repo ? ` Â· ${repo}` : ""}${path ? ` Â· ${path}` : ""} Â· ${shortDate(decision.created_at)}`}
+                subtitle={`${decision.event_type} · @${decision.actor_github_login}${repo ? ` · ${repo}` : ""}${path ? ` · ${path}` : ""} · ${shortDate(decision.created_at)}`}
               />
             );
           })}
@@ -3265,7 +3265,7 @@ export function TeamNodeInspector({
             <Row
               key={lesson.id}
               title={explainLesson(lesson).what}
-              subtitle={`${explainLesson(lesson).handled} Â· ${lesson.repository}${lesson.path ? ` Â· ${lesson.path}` : ""} â€” ${lesson.breaks}/${lesson.resolved} broke, confidence ${Math.round(lesson.confidence * 100)}%`}
+              subtitle={`${explainLesson(lesson).handled} · ${lesson.repository}${lesson.path ? ` · ${lesson.path}` : ""} — ${lesson.breaks}/${lesson.resolved} broke, confidence ${Math.round(lesson.confidence * 100)}%`}
             />
           ))}
         </Group>
@@ -3275,7 +3275,7 @@ export function TeamNodeInspector({
         <Group label="Who did the work here">
           <div className="flex flex-wrap gap-1.5">
             {areaStats.people.map(([actor, count]) => (
-              <Chip key={actor} label={`${actor.startsWith("@") ? actor : `@${actor.replace(/^@/, "")}`} Ã—${count}`} />
+              <Chip key={actor} label={`${actor.startsWith("@") ? actor : `@${actor.replace(/^@/, "")}`} ×${count}`} />
             ))}
           </div>
         </Group>
@@ -3299,7 +3299,7 @@ export function TeamNodeInspector({
           {copied ? "Copied" : "Copy for Cursor / Claude Code"}
         </button>
         <span className="text-muted-foreground text-[11px]">
-          {areaStats.changes} changes Â· {areaStats.fixes} fixes Â· {areaStats.reverts} reverts Â· {areaStats.lessons} lessons
+          {areaStats.changes} changes · {areaStats.fixes} fixes · {areaStats.reverts} reverts · {areaStats.lessons} lessons
         </span>
       </div>
 
@@ -3328,7 +3328,7 @@ export function TeamNodeInspector({
     <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
       <DialogContent className="border-border bg-background h-[92vh] w-[min(1480px,calc(100vw-1rem))] max-w-[min(1480px,calc(100vw-1rem))] gap-0 overflow-hidden p-0 [&>button:last-child]:hidden">
         <DialogTitle className="sr-only">
-          {node.label} Â· {activeTab.label.replace(/^\d\. /, "")} (cross-repo)
+          {node.label} · {activeTab.label.replace(/^\d\. /, "")} (cross-repo)
         </DialogTitle>
         <DialogDescription className="sr-only">
           Cross-repository {activeTab.label} for {node.label} in {workspaceName}, from real GitHub analyses and telemetry.
@@ -3336,12 +3336,12 @@ export function TeamNodeInspector({
         <div className="relative flex h-full min-h-0 min-w-0 flex-col sm:flex-row">
           <aside className="min-h-0 w-full shrink-0 overflow-y-auto border-b border-border bg-surface/40 p-4 sm:w-64 sm:border-b-0 sm:border-r sm:p-5">
             <div className="border-b border-border/60 pb-4">
-              <span className="text-primary font-mono text-[10px] tracking-normal">Team dossier Â· cross-repo</span>
+              <span className="text-primary font-mono text-[10px] tracking-normal">Team dossier · cross-repo</span>
               <h3 className="mt-1.5 truncate text-base font-semibold">{node.label}</h3>
               <p className="text-muted-foreground mt-1 line-clamp-2 text-[11px] leading-relaxed">{node.summary}</p>
               <p className="text-muted-foreground mt-2 text-[11px]">
-                {scope.label} Â· {analyzedFacts.length}/{repositories.length} analyzed
-                {rustImpact ? (rustImpact.ok ? " Â· Rust ready" : " Â· Rust unavailable") : ""}
+                {scope.label} · {analyzedFacts.length}/{repositories.length} analyzed
+                {rustImpact ? (rustImpact.ok ? " · Rust ready" : " · Rust unavailable") : ""}
               </p>
             </div>
             <nav className="flex gap-1 overflow-x-auto pt-3 sm:block sm:space-y-1">
@@ -3402,5 +3402,3 @@ export function TeamNodeInspector({
     </Dialog>
   );
 }
-
-
