@@ -126,6 +126,9 @@ function GraphPage() {
   // graph"): the calm overlay shows no percentages or elapsed counters.
   const [openingStage, setOpeningStage] = useState(0);
   const [beforeYouActOpen, setBeforeYouActOpen] = useState(false);
+  // Two ways to start with an agent: check the consequence (hero, default)
+  // or hand over a task. The same modal carries both, switchable inside.
+  const [beforeYouActMode, setBeforeYouActMode] = useState<"check" | "task">("check");
   const [connectorsOpen, setConnectorsOpen] = useState(false);
   const [connectorMessage, setConnectorMessage] = useState<string | null>(null);
   const [reanalyzing, setReanalyzing] = useState(false);
@@ -860,12 +863,30 @@ function GraphPage() {
         </nav>
 
         <div className="order-3 flex min-w-0 flex-wrap items-center justify-end gap-2">
-          <button
-            onClick={() => setBeforeYouActOpen(true)}
-            className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors"
+          <div
+            className="border-border bg-surface flex min-h-8 shrink-0 items-center gap-0.5 rounded-lg border p-0.5"
+            role="group"
+            aria-label="Start with your agent"
           >
-            Check before changing <span aria-hidden="true">→</span>
-          </button>
+            <button
+              onClick={() => {
+                setBeforeYouActMode("check");
+                setBeforeYouActOpen(true);
+              }}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-7 items-center gap-1 rounded-md px-3 py-1 text-xs font-semibold shadow-sm transition-colors"
+            >
+              Check before changing <span aria-hidden="true">→</span>
+            </button>
+            <button
+              onClick={() => {
+                setBeforeYouActMode("task");
+                setBeforeYouActOpen(true);
+              }}
+              className="text-muted-foreground hover:text-foreground hover:bg-surface-2 inline-flex min-h-7 items-center rounded-md px-3 py-1 text-xs font-semibold transition-colors"
+            >
+              Task
+            </button>
+          </div>
           {snapshot && (
             <button
               onClick={() => setConnectorsOpen(true)}
@@ -1326,6 +1347,17 @@ function GraphPage() {
         open={beforeYouActOpen}
         onClose={() => setBeforeYouActOpen(false)}
         consequenceLessons={phase2?.consequence?.lessons ?? []}
+        mode={beforeYouActMode}
+        onModeChange={setBeforeYouActMode}
+        onStartTask={(task) => {
+          try {
+            localStorage.setItem("napier.task-intent", task);
+          } catch {
+            // The task can still be typed in Co Work.
+          }
+          setBeforeYouActOpen(false);
+          handleModeChange("cowork");
+        }}
       />
     </main>
   );

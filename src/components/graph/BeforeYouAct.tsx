@@ -23,17 +23,27 @@ export function BeforeYouAct({
   open,
   onClose,
   consequenceLessons,
+  mode = "check",
+  onModeChange,
+  onStartTask,
 }: {
   node: GraphNode;
   snapshot: RepositorySnapshot | null;
   open: boolean;
   onClose: () => void;
   consequenceLessons?: ConsequenceLesson[];
+  /** "check" (hero, default) or "task" — the two ways to start with an agent. */
+  mode?: "check" | "task";
+  onModeChange?: (mode: "check" | "task") => void;
+  /** Hand the typed task to the connected agent (Co Work). */
+  onStartTask?: (task: string) => void;
 }) {
   const [intent, setIntent] = useState("");
+  const [task, setTask] = useState("");
   const [envelope, setEnvelope] = useState<ContextEnvelope | null>(null);
   const [aiAnswer, setAiAnswer] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
+  const isTask = mode === "task";
 
   const preview = useMemo(
     () => buildBeforeYouActEnvelope(node, snapshot, intent, consequenceLessons ?? []),
@@ -79,10 +89,13 @@ export function BeforeYouAct({
         <header className="border-border flex items-center justify-between gap-4 border-b px-6 py-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-[10px] font-mono tracking-normal text-primary">
-              <span className="glow-ring bg-primary size-1.5 rounded-full" /> Check before changing
+              <span className="glow-ring bg-primary size-1.5 rounded-full" />{" "}
+              {isTask ? "Task" : "Check before changing"}
             </div>
             <h2 className="mt-1 truncate text-lg font-semibold">
-              Understand the consequence before touching {node.label}.
+              {isTask
+                ? `Give ${node.label} a task.`
+                : `Understand the consequence before touching ${node.label}.`}
             </h2>
           </div>
           <button
@@ -93,6 +106,86 @@ export function BeforeYouAct({
             <X className="size-4" />
           </button>
         </header>
+
+        {/* Two ways to start, Check before changing first as the hero. */}
+        <div
+          className="border-border flex items-center gap-1.5 border-b px-6 py-2.5"
+          role="tablist"
+          aria-label="Mode"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!isTask}
+            onClick={() => onModeChange?.("check")}
+            className={cn(
+              "rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors",
+              !isTask
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            Check before changing
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isTask}
+            onClick={() => onModeChange?.("task")}
+            className={cn(
+              "rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors",
+              isTask
+                ? "bg-secondary text-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            Task
+          </button>
+        </div>
+
+        {isTask ? (
+          <div className="space-y-4 p-6">
+            <div>
+              <label
+                htmlFor="task-input"
+                className="text-muted-foreground text-[10px] font-mono tracking-normal"
+              >
+                What should the agent do?
+              </label>
+              <textarea
+                id="task-input"
+                value={task}
+                onChange={(event) => setTask(event.target.value)}
+                rows={4}
+                placeholder={`e.g. “Fix the failing import in ${node.label}”`}
+                className="border-border bg-surface text-foreground placeholder:text-muted-foreground mt-2 w-full resize-y rounded-xl border px-4 py-3 text-sm outline-none focus:border-primary"
+                autoFocus
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onStartTask?.(task.trim())}
+                disabled={!task.trim()}
+                className="bg-primary text-primary-foreground rounded-xl px-5 py-2.5 text-sm font-semibold transition-transform active:scale-[0.97] disabled:opacity-50"
+              >
+                Start task in Co Work <ArrowRight className="ml-1 inline size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onModeChange?.("check")}
+                className="text-muted-foreground hover:text-foreground text-xs underline-offset-2 hover:underline"
+              >
+                Not sure yet? Check the consequence first
+              </button>
+            </div>
+            <p className="text-muted-foreground text-[11px] leading-relaxed">
+              Your connected agent picks the task up in Co Work, with this node&apos;s evidence
+              attached. Nothing runs until you send it there.
+            </p>
+          </div>
+        ) : (
+        <>
 
         <div className="border-border bg-card/40 grid gap-3 border-b p-5 lg:grid-cols-[1fr_auto]">
           <div>
@@ -140,6 +233,8 @@ export function BeforeYouAct({
             />
           )}
         </div>
+        </>
+        )}
       </div>
     </div>
   );

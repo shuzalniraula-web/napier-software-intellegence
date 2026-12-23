@@ -139,6 +139,20 @@ export function CoworkAgents({
   const realRepository = snapshot?.repository?.full_name ?? "";
   const [owner, repo] = realRepository.split("/");
 
+  // Task mode hands its task over here: prefill the composer once, then clear
+  // the intent so it is never re-applied on a later mount.
+  useEffect(() => {
+    try {
+      const task = localStorage.getItem("napier.task-intent");
+      if (!task) return;
+      localStorage.removeItem("napier.task-intent");
+      setQuestion(task);
+      requestAnimationFrame(() => composerRef.current?.focus());
+    } catch {
+      // Intent is a hint; typing still works.
+    }
+  }, []);
+
   useEffect(() => {
     try {
       const stored = localStorage.getItem(PROFILE_KEY);
