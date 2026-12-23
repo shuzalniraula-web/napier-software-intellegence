@@ -592,18 +592,19 @@ export function IssueWorkspace({
             )}
           </Section>
 
-          {selected ? (
           <section className="border-border bg-card/50 min-w-0 rounded-xl border">
             <div className="border-border flex items-center justify-between gap-2 border-b p-3">
-              <p className="min-w-0 truncate font-mono text-[11px] font-semibold">{selected}</p>
-              <a
-                href={`${detail.codeLink.replace(/\/$/, "")}/${selected}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-primary inline-flex shrink-0 items-center gap-1 text-[10px]"
-              >
-                On GitHub <ExternalLink className="size-3" />
-              </a>
+              <p className="min-w-0 truncate font-mono text-[11px] font-semibold">{selected ?? "No file selected"}</p>
+              {selected && (
+                <a
+                  href={`${detail.codeLink.replace(/\/$/, "")}/${selected}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-primary inline-flex shrink-0 items-center gap-1 text-[10px]"
+                >
+                  On GitHub <ExternalLink className="size-3" />
+                </a>
+              )}
             </div>
             {!source ? (
               <p className="text-muted-foreground p-4 text-[11px]">
@@ -629,12 +630,25 @@ export function IssueWorkspace({
               </div>
             )}
           </section>
-          ) : allFiles.length ? (
-            <p className="text-muted-foreground px-1 text-[11px]">
-              Pick a file above to read its code here.
-            </p>
-          ) : null}
 
+          {(depLoading || depError || depModel) && (
+            <section className="border-border bg-card/50 relative h-[560px] overflow-hidden rounded-xl border">
+              {depLoading ? (
+                <div className="grid h-full place-items-center">
+                  <p className="text-muted-foreground flex items-center gap-2 text-[11px]">
+                    <LoaderCircle className="size-4 animate-spin" /> Tracing this issue's
+                    dependencies…
+                  </p>
+                </div>
+              ) : depError ? (
+                <p role="alert" className="text-destructive p-4 text-[11px]">
+                  {depError}
+                </p>
+              ) : depModel ? (
+                <DependencyRibbon model={depModel} onClose={() => setDepModel(null)} />
+              ) : null}
+            </section>
+          )}
         </div>
 
         {/* RIGHT — dependencies, impact, root cause, history, logic, fix */}
@@ -650,9 +664,10 @@ export function IssueWorkspace({
               Fix it
             </h2>
             <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
-              Napier reads the issue, the real source on the left, everything that depends on the
-              touched files, and the recorded history. The answer is checked against the real
-              source before it's called a fix.
+              Napier sends the issue, the real source on the left, its {detail.dependencies.directCount}{" "}
+              dependents, {detail.dependencies.entrypoints.length} endpoints, {detail.dependencies.services.length}{" "}
+              services, and the recorded history to the model. The answer is parsed and diffed against
+              the real source before it is called a fix.
             </p>
             <button
               type="button"
@@ -688,51 +703,6 @@ export function IssueWorkspace({
               <p className="mt-2 text-[11px] text-amber-300">{fixed.error}</p>
             )}
           </section>
-        </div>
-
-        {/* ONE graph place: full width, for whatever issue is open. */}
-        <div className="border-border bg-card/50 relative h-[520px] overflow-hidden rounded-xl border lg:col-span-2">
-          {depLoading ? (
-            <div className="grid h-full place-items-center">
-              <p className="text-muted-foreground flex items-center gap-2 text-[11px]">
-                <LoaderCircle className="size-4 animate-spin" /> Tracing this issue's
-                connections…
-              </p>
-            </div>
-          ) : depError ? (
-            <p role="alert" className="text-destructive p-4 text-[11px]">
-              {depError}
-            </p>
-          ) : depModel ? (
-            depModel.total > 0 ? (
-              <DependencyRibbon model={depModel} onClose={() => setDepModel(null)} />
-            ) : (
-              <div className="grid h-full place-items-center px-6 text-center">
-                <div>
-                  <p className="text-sm font-medium">The graph for this issue</p>
-                  <p className="text-muted-foreground mt-1 text-[11px]">
-                    No connections found yet for this issue.
-                  </p>
-                </div>
-              </div>
-            )
-          ) : (
-            <div className="grid h-full place-items-center px-6 text-center">
-              <div>
-                <p className="text-sm font-medium">The graph for this issue</p>
-                <p className="text-muted-foreground mt-1 text-[11px]">
-                  Closed. Open it again to see how this issue connects to the code.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => void loadDependencies(detail)}
-                  className="border-border hover:border-primary/40 mt-3 rounded-full border px-4 py-1.5 text-[11px] font-medium transition-colors"
-                >
-                  Show the graph
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </main>
