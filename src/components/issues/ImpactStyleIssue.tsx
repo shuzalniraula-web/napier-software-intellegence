@@ -110,14 +110,7 @@ function Card({ icon: Icon, title, children }: { icon: typeof ShieldCheck; title
   );
 }
 
-export function ImpactStyleIssue({
-  view,
-  hideHeader = false,
-}: {
-  view: IssueView;
-  /** The embedding page already shows title + risk; skip the repeated header card. */
-  hideHeader?: boolean;
-}) {
+export function ImpactStyleIssue({ view }: { view: IssueView }) {
   const primary = view.paths[0] ?? view.areas[0]?.files[0] ?? "";
   const places = [...new Set(view.paths.length ? view.paths : view.areas.flatMap((a) => a.files))];
   const levels = places.map((path) => classify(path));
@@ -125,14 +118,8 @@ export function ImpactStyleIssue({
   const levelIcon = levels[0]?.icon ?? FileCode2;
   const LevelIcon = levelIcon;
 
-  const nothingDepends =
-    view.dependents.length === 0 && view.micro.length === 0;
-  const quietStats =
-    view.recurrence === 0 && view.dependentsCount === 0 && view.tests.length === 0;
-
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4">
-      {!hideHeader && (
       <header className="border-border bg-background/40 rounded-2xl border p-5">
         <p className="text-muted-foreground font-mono text-[10px]">
           Issue · {view.repository} #{view.number}
@@ -163,14 +150,8 @@ export function ImpactStyleIssue({
           </span>
         </div>
       </header>
-      )}
 
       {/* WHERE IT LIVES — the one addition to the Impact template */}
-      {places.length === 0 ? (
-        <p className="text-muted-foreground px-1 text-[11px]">
-          No file was mapped to this issue yet.
-        </p>
-      ) : (
       <Card icon={LevelIcon} title="Where it is">
         <p className="flex items-center gap-2">
           <span className="text-foreground rounded-full border border-border px-2 py-0.5 text-[10px] font-bold">
@@ -197,51 +178,42 @@ export function ImpactStyleIssue({
           </p>
         )}
       </Card>
-      )}
 
-      {view.rootCause ? (
       <Card icon={ShieldCheck} title="Why it broke">
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-foreground">{view.rootCause.title}</p>
-          <p>{view.rootCause.lesson}</p>
-          <p className="text-[10px]">
-            Learned kind: {view.rootCause.kind} · confidence {Math.round(view.rootCause.confidence * 100)}% ·
-            break rate {Math.round(view.rootCause.breakRate * 100)}%
-          </p>
-        </div>
+        {view.rootCause ? (
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-foreground">{view.rootCause.title}</p>
+            <p>{view.rootCause.lesson}</p>
+            <p className="text-[10px]">
+              Learned kind: {view.rootCause.kind} · confidence {Math.round(view.rootCause.confidence * 100)}% ·
+              break rate {Math.round(view.rootCause.breakRate * 100)}%
+            </p>
+          </div>
+        ) : (
+          <p>No consequence lesson is recorded for this path yet — the root cause becomes visible here the first time a real outcome is observed.</p>
+        )}
       </Card>
-      ) : (
-        <p className="text-muted-foreground px-1 text-[11px]">
-          No recorded cause yet — it will appear here after the first real outcome is recorded.
-        </p>
-      )}
 
-      {view.failures.length ? (
       <Card icon={Clock} title="When it happened">
-        <ol className="space-y-2">
-          {view.failures.slice(0, 12).map((failure, index) => (
-            <li key={`${failure.at}-${index}`} className="border-border/60 bg-background/40 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2">
-              <span className="text-muted-foreground font-mono text-[10px]">{shortWhen(failure.at)}</span>
-              <span className={cn("rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase", failure.severity === "critical" ? "border-rose-500/40 text-rose-400" : "border-amber-500/40 text-amber-400")}>
-                {failure.severity}
-              </span>
-              <span className="text-[11px]">{failure.summary}</span>
-              <span className="text-muted-foreground ml-auto font-mono text-[9px]">via {failure.eventType}{failure.source ? ` · ${failure.source}` : ""}</span>
-            </li>
-          ))}
-        </ol>
+        {view.failures.length ? (
+          <ol className="space-y-2">
+            {view.failures.slice(0, 12).map((failure, index) => (
+              <li key={`${failure.at}-${index}`} className="border-border/60 bg-background/40 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2">
+                <span className="text-muted-foreground font-mono text-[10px]">{shortWhen(failure.at)}</span>
+                <span className={cn("rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase", failure.severity === "critical" ? "border-rose-500/40 text-rose-400" : "border-amber-500/40 text-amber-400")}>
+                  {failure.severity}
+                </span>
+                <span className="text-[11px]">{failure.summary}</span>
+                <span className="text-muted-foreground ml-auto font-mono text-[9px]">via {failure.eventType}{failure.source ? ` · ${failure.source}` : ""}</span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p>No individual failure events are stored.</p>
+        )}
       </Card>
-      ) : (
-        <p className="text-muted-foreground px-1 text-[11px]">
-          No past failures recorded for this path.
-        </p>
-      )}
 
       <Card icon={ShieldAlert} title="What depends on it">
-        {nothingDepends ? (
-          <p>Nothing else uses this code, and this code doesn't use other files.</p>
-        ) : (
-          <>
         <p className="text-[11px]">
           {view.dependentsCount} file(s) use this code; this code uses {view.micro.length} other
           file(s). That's the path a break follows.
@@ -284,8 +256,6 @@ export function ImpactStyleIssue({
             )}
           </div>
         </div>
-          </>
-        )}
         {view.cycles.length > 0 && (
           <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
             <p className="text-[10px] font-semibold text-amber-400">Circular uses — harder to change</p>
@@ -310,13 +280,11 @@ export function ImpactStyleIssue({
         </p>
       </Card>
 
-      {view.commits.length === 0 && view.pulls.length === 0 ? (
-        <p className="text-muted-foreground px-1 text-[11px]">
-          No commits or pull requests touched this path yet.
-        </p>
-      ) : (
       <Card icon={FileCode2} title="The code">
-        <div className="grid gap-5 lg:grid-cols-2">
+        {view.commits.length === 0 && view.pulls.length === 0 ? (
+          <p>No stored commits or pull requests touched this path yet.</p>
+        ) : (
+          <div className="grid gap-5 lg:grid-cols-2">
             <div>
               <p className="text-[10px] font-semibold tracking-wide uppercase">Commits · {view.commits.length}</p>
               <ul className="mt-2 space-y-1.5">
@@ -345,13 +313,10 @@ export function ImpactStyleIssue({
               </ul>
             </div>
           </div>
+        )}
       </Card>
-      )}
 
       <Card icon={Wrench} title="Stop it happening again">
-        {quietStats ? (
-          <p>Never broke before · nothing else uses this code · no tests stored for this path.</p>
-        ) : (
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="border-border/60 bg-background/40 rounded-lg border p-3">
             <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wide uppercase"><Repeat className="size-3.5" /> Broke before</p>
@@ -369,7 +334,6 @@ export function ImpactStyleIssue({
             <p className="text-muted-foreground mt-1 font-mono text-[10px]">{view.tests.slice(0, 4).join(", ") || "none stored"}</p>
           </div>
         </div>
-        )}
         <div className="mt-4">
           <p className="text-[10px] font-semibold tracking-wide uppercase">Before you change it</p>
           <ol className="mt-2 space-y-1.5">

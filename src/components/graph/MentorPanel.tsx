@@ -197,6 +197,8 @@ const sevTone: Record<string, string> = {
   Critical: "var(--primary)",
 };
 
+/* ---------------- evidence ---------------- */
+
 export interface Evidence {
   kind: "node" | "file" | "incident" | "metric";
   label: string;
@@ -204,9 +206,12 @@ export interface Evidence {
   node?: GraphNode;
 }
 
-/* ---------------- evidence ---------------- */
-
-
+const EV_TONE: Record<Evidence["kind"], string> = {
+  node: "var(--node-capability)",
+  file: "var(--node-file)",
+  incident: "var(--primary)",
+  metric: "var(--node-module)",
+};
 
 /** Sample descendant nodes / file paths this insight was derived from. */
 function evidenceSources(node: GraphNode, kids: GraphNode[]) {
@@ -364,6 +369,56 @@ function trackersFor(
       ],
     },
   ];
+}
+
+/* ---------------- evidence strip ---------------- */
+
+function EvidenceStrip({
+  items,
+  onOpen,
+  label = "Source evidence",
+}: {
+  items: Evidence[];
+  onOpen: (n: GraphNode) => void;
+  label?: string;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div className="mt-2.5">
+      <div className="text-muted-foreground text-[9px] tracking-normal">{label}</div>
+      <div className="mt-1.5 flex flex-wrap gap-1">
+        {items.map((e, i) => {
+          const inner = (
+            <>
+              <span
+                className="size-1 shrink-0 rounded-full"
+                style={{ background: EV_TONE[e.kind] }}
+              />
+              <span className="truncate">{e.label}</span>
+            </>
+          );
+          return e.node ? (
+            <button
+              key={`${e.label}-${i}`}
+              onClick={() => onOpen(e.node!)}
+              title={`${e.kind} · click to open in graph`}
+              className="border-border bg-surface-2 hover:bg-secondary flex max-w-[150px] items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] transition-colors"
+            >
+              {inner}
+            </button>
+          ) : (
+            <span
+              key={`${e.label}-${i}`}
+              title={e.kind}
+              className="border-border bg-surface flex max-w-[150px] items-center gap-1 rounded-full border px-2 py-0.5 text-[10px]"
+            >
+              {inner}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 /* ---------------- panel ---------------- */
@@ -2922,7 +2977,7 @@ function MentorPanelInner({
   // unreachable the panel says so explicitly instead of inventing depth.
   const [depths, setDepths] = useState<Map<string, IssueDepthWire>>(new Map());
   const [depthError, setDepthError] = useState<string | null>(null);
-
+  const [depthBackend, setDepthBackend] = useState<string | null>(null);
   useEffect(() => {
     if (!repositorySnapshot) {
       setDepths(new Map());
@@ -2945,6 +3000,7 @@ function MentorPanelInner({
       .then((data) => {
         if (controller.signal.aborted) return;
         setDepths(new Map(data.depths.map((d) => [d.issueId, d.depth])));
+        setDepthBackend(data.backend ?? "rust");
         setDepthError(null);
       })
       .catch((cause: unknown) => {
@@ -3217,17 +3273,6 @@ function MentorPanelInner({
                   )}
                 </span>
               </div>
-              {(() => {
-                const info = ISSUE_TABS.find(
-                  (t) => t.id === (selectedIssue.tab === "blocked" ? "ready" : selectedIssue.tab),
-                );
-                return info ? (
-                  <p className="text-muted-foreground mt-1.5 text-[10px] leading-relaxed">
-                    <span className="font-semibold text-foreground">{info.label} tracks</span>{" "}
-                    {info.description}
-                  </p>
-                ) : null;
-              })()}
               <h1 className="mt-2 text-lg font-semibold leading-snug">
                 {issueDetail?.issue.title ?? selectedIssue.title}
                 {selectedIssue.number ? ` #${selectedIssue.number}` : ""}
@@ -3493,6 +3538,11 @@ function MentorPanelInner({
               >
                 {issueTab === "open" && (
                   <div className="border-border bg-surface rounded-lg border px-3 py-2.5">
+                    {depthBackend && !depthError && (
+                      <p className="mb-2 font-mono text-[9px] text-muted-foreground">
+                        Deeper details refresh automatically
+                      </p>
+                    )}
                     {depthError && (
                       <p
                         role="alert"
@@ -3654,6 +3704,11 @@ function MentorPanelInner({
                         </>
                       );
                     })()}
+                    <EvidenceStrip
+                      label="Area evidence · selected node (not per issue)"
+                      items={trackers.find((t) => t.id === "problems")?.evidence ?? []}
+                      onOpen={onOpen}
+                    />
                   </div>
                 )}
 
