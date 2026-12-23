@@ -15,7 +15,11 @@ import {
   History,
   Loader2,
   LoaderCircle,
+  MapPin,
+  Repeat,
   ShieldAlert,
+  ShieldCheck,
+  Wrench,
 } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion, type Variants } from "motion/react";
 import { SPRING_BOUNCY, SPRING_SHEET, SPRING_TACTILE } from "@/lib/motion";
@@ -913,7 +917,31 @@ type SelectedIssueView = {
   url?: string | undefined;
   files: string[];
   facts: string[];
+  /** The classify id, so the Rust-computed depth for this issue can be shown. */
+  issueId?: string | undefined;
 };
+
+/** One plain card in the inline issue detail (same shape as the workspace page). */
+function IssueCard({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: typeof ShieldAlert;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="border-border bg-card/50 rounded-xl border p-4">
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
+        <Icon className="size-4" /> {title}
+      </h3>
+      <div className="text-muted-foreground mt-2 space-y-2 text-[11px] leading-relaxed">
+        {children}
+      </div>
+    </section>
+  );
+}
 
 function issueNumberOf(id: string, url?: string): string | undefined {
   const fromUrl = (url ?? "").match(/\/(?:issues|pull)\/(\d+)/)?.[1];
@@ -932,6 +960,7 @@ function blastIssueView(issue: IntelligenceIssue): SelectedIssueView {
     number: issueNumberOf(issue.id),
     severity: issue.severity,
     evidence: issue.evidence,
+    issueId: issue.id,
     files: blast ? [blast.originFile, ...blast.affectedNodes.map((n) => n.filePath)] : [],
     facts: blast
       ? [
@@ -956,6 +985,7 @@ function driftIssueView(issue: IntelligenceIssue): SelectedIssueView {
     number: issueNumberOf(issue.id),
     severity: issue.severity,
     evidence: drift?.detail ?? issue.evidence,
+    issueId: issue.id,
     files: drift ? [drift.file] : [],
     facts: drift
       ? [
@@ -981,6 +1011,7 @@ function readyIssueView(issue: IntelligenceIssue, blocked: boolean): SelectedIss
     number: issueNumberOf(issue.id),
     severity: issue.severity,
     evidence: issue.evidence,
+    issueId: issue.id,
     files: issue.file ? [issue.file] : [],
     facts: blocked
       ? blocker
@@ -3631,86 +3662,194 @@ function MentorPanelInner({
               )}
             </section>
 
-            {/* Dependency ribbon — auto-opened, same as team workspace Issues */}
-            {depModel ? (
-              <section className="border-border bg-card/50 rounded-xl border p-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <h3 className="flex items-center gap-2 text-sm font-semibold">
-                    <ShieldAlert className="size-4" /> Dependencies
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      depClosedRef.current = true;
-                      setDepModel(null);
-                    }}
-                    className="text-muted-foreground hover:text-foreground text-[11px] underline"
-                  >
-                    Close ribbon
-                  </button>
-                </div>
-                <DependencyRibbon
-                  model={depModel}
-                  onClose={() => {
-                    depClosedRef.current = true;
-                    setDepModel(null);
-                  }}
-                  fullIssueHref={issueDetail?.issue.url || selectedIssue.url}
-                  fullIssueLabel="Open full issue on GitHub"
-                />
-              </section>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  depClosedRef.current = false;
-                  setDepModel(buildRibbon(selectedIssue));
-                }}
-                className="border-border hover:border-primary/40 rounded-full border px-4 py-2 text-xs font-medium transition-colors"
-              >
-                Show dependencies
-              </button>
-            )}
+            {(() => {
+              // One detail for every issue type: the same cards the workspace
+              // page shows, filled from whatever is honestly known here.
+              const depth = selectedIssue.issueId ? depths.get(selectedIssue.issueId) : undefined;
+              const paths = issueDetail?.touchedPaths.length
+                ? issueDetail.touchedPaths
+                : selectedIssue.files;
+              const direct =
+                issueDetail?.dependencies.directCount ??
+                depth?.dependencies.count ??
+                depModel?.usedBy.length ??
+                0;
+              const tests = issueDetail?.dependencies.tests ?? depth?.dependencies.tests ?? [];
+              const services = issueDetail?.dependencies.services ?? depth?.dependencies.services ?? [];
+              const entrypoints =
+                issueDetail?.dependencies.entrypoints ?? depth?.dependencies.entrypoints ?? [];
+              const otherRepos =
+                issueDetail?.organizationImpact.repositories.length ??
+                depth?.organization.repositories.length ??
+                0;
+              const recurrences = depth?.failure.recurrences ?? 0;
+              const why = [
+                selectedIssue.evidence,
+                ...(depth ? [depth.failure.evidence] : []),
+              ].filter((line): line is string => Boolean(line && line.trim()));
+              const when = [
+                issueDetail
+                  ? `opened ${new Date(issueDetail.issue.createdAt).toLocaleDateString()} · updated ${new Date(issueDetail.issue.updatedAt).toLocaleDateString()}`
+                  : null,
+                ...(depth?.failure.incidents ?? []),
+              ].filter((line): line is string => Boolean(line));
+              const checklist = [
+                direct > 0
+                  ? `Update the ${direct} file(s) that use this code first.`
+                  : "Nothing else uses this code yet.",
+                tests.length
+                  ? `Run the ${tests.length} covering test(s) before changing it.`
+                  : "No covering test stored — write one before changing.",
+                "Run the safety check with your exact before/after before committing.",
+                "Record the real outcome after the change lands, so it learns.",
+              ];
+              return (
+                <>
+                  <IssueCard icon={MapPin} title="Where it is">
+                    {paths.length ? (
+                      <p className="font-mono text-[10px] break-all">{paths.join(", ")}</p>
+                    ) : (
+                      <p>No file was mapped to this issue yet.</p>
+                    )}
+                    {depth?.areas.length ? (
+                      <p className="text-[10px]">
+                        {depth.areas.length} area(s): {depth.areas.map((a) => a.area).join(", ")}
+                      </p>
+                    ) : null}
+                  </IssueCard>
 
-            {/* Files behind this issue (plain text — clicking never jumps to the graph) */}
-            {(issueDetail?.touchedPaths.length || selectedIssue.files.length) > 0 && (
-              <section className="border-border bg-card/50 rounded-xl border p-4">
-                <h3 className="flex items-center gap-2 text-sm font-semibold">
-                  <FileCode2 className="size-4" /> Files behind this issue
-                </h3>
-                <p className="text-muted-foreground mt-2 font-mono text-[11px] leading-relaxed break-all">
-                  {(issueDetail?.touchedPaths.length ? issueDetail.touchedPaths : selectedIssue.files).join(", ")}
-                </p>
-              </section>
-            )}
+                  <IssueCard icon={ShieldCheck} title="Why it broke">
+                    {why.length ? (
+                      why.map((line, i) => <p key={i}>{line}</p>)
+                    ) : (
+                      <p>No cause recorded yet.</p>
+                    )}
+                  </IssueCard>
 
-            {/* Linked commits and PRs (when the full detail loaded) */}
-            {issueDetail && (issueDetail.linkedCommits.length > 0 || issueDetail.linkedPulls.length > 0) && (
-              <section className="border-border bg-card/50 rounded-xl border p-4">
-                <h3 className="flex items-center gap-2 text-sm font-semibold">
-                  <GitCommit className="size-4" /> The code behind this issue
-                </h3>
-                <div className="mt-3 space-y-3">
-                  {issueDetail.linkedCommits.map((commit) => (
-                    <div key={commit.sha} className="border-border/60 bg-background/40 rounded-lg border p-3">
-                      <a href={commit.url} target="_blank" rel="noreferrer" className="font-mono text-[11px] hover:text-primary">
-                        {commit.sha}
-                      </a>
-                      <span className="text-muted-foreground ml-2 text-[10px]">{new Date(commit.date).toLocaleDateString()}</span>
-                      <p className="mt-1 text-xs">{commit.message}</p>
+                  <IssueCard icon={History} title="When it happened">
+                    {when.length ? (
+                      when.map((line, i) => <p key={i}>{line}</p>)
+                    ) : (
+                      <p>No failure events stored.</p>
+                    )}
+                  </IssueCard>
+
+                  <IssueCard icon={ShieldAlert} title="What depends on it">
+                    <p>
+                      {direct} file(s) use this code
+                      {tests.length ? ` · ${tests.length} covering test(s)` : ""}
+                      {otherRepos ? ` · ${otherRepos} other repo(s) use it` : ""}.
+                    </p>
+                    {services.length > 0 && <p>Also touches: {services.join(", ")}</p>}
+                    {entrypoints.length > 0 && (
+                      <p className="font-mono text-[10px]">Pages and APIs: {entrypoints.join(", ")}</p>
+                    )}
+                    {issueDetail?.impact.verdict && (
+                      <p className="border-border border-t pt-2">
+                        <span className="text-foreground font-semibold">In short: </span>
+                        {issueDetail.impact.verdict}
+                      </p>
+                    )}
+                  </IssueCard>
+
+                  {/* The one graph place for this issue */}
+                  {depModel ? (
+                    <section className="border-border bg-card/50 rounded-xl border p-4">
+                      <div className="mb-3 flex items-center justify-between">
+                        <h3 className="flex items-center gap-2 text-sm font-semibold">
+                          <ShieldAlert className="size-4" /> Connections
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            depClosedRef.current = true;
+                            setDepModel(null);
+                          }}
+                          className="text-muted-foreground hover:text-foreground text-[11px] underline"
+                        >
+                          Close
+                        </button>
+                      </div>
+                      <div className="relative h-[380px] overflow-hidden rounded-lg">
+                        <DependencyRibbon
+                          model={depModel}
+                          onClose={() => {
+                            depClosedRef.current = true;
+                            setDepModel(null);
+                          }}
+                          fullIssueHref={issueDetail?.issue.url || selectedIssue.url}
+                          fullIssueLabel="Open full issue on GitHub"
+                        />
+                      </div>
+                    </section>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        depClosedRef.current = false;
+                        setDepModel(buildRibbon(selectedIssue));
+                      }}
+                      className="border-border hover:border-primary/40 self-start rounded-full border px-4 py-2 text-xs font-medium transition-colors"
+                    >
+                      Show the graph
+                    </button>
+                  )}
+
+                  <IssueCard icon={Wrench} title="Stop it happening again">
+                    <p>
+                      Broke before {recurrences} time(s) · what could break: {direct} · tests
+                      covering this: {tests.length}
+                    </p>
+                    <div>
+                      <p className="text-foreground font-semibold">Before you change it</p>
+                      <ol className="mt-1 space-y-1">
+                        {checklist.map((item, i) => (
+                          <li key={i} className="flex gap-2">
+                            <span className="text-primary font-mono">{i + 1}.</span> {item}
+                          </li>
+                        ))}
+                      </ol>
                     </div>
-                  ))}
-                  {issueDetail.linkedPulls.map((pull) => (
-                    <div key={pull.number} className="border-border/60 bg-background/40 rounded-lg border p-3">
-                      <a href={pull.url} target="_blank" rel="noreferrer" className="text-[11px] font-medium hover:text-primary">
-                        <GitPullRequest className="mr-1 inline size-3" />#{pull.number} {pull.title}
-                      </a>
-                      <span className="text-muted-foreground ml-2 text-[10px]">{pull.state}</span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
+                  </IssueCard>
+
+                  {issueDetail &&
+                    (issueDetail.linkedCommits.length > 0 || issueDetail.linkedPulls.length > 0) && (
+                      <IssueCard icon={GitCommit} title="The code behind this issue">
+                        {issueDetail.linkedCommits.map((commit) => (
+                          <div key={commit.sha}>
+                            <a
+                              href={commit.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="hover:text-primary font-mono text-[11px]"
+                            >
+                              {commit.sha.slice(0, 10)}
+                            </a>
+                            <span className="ml-2 text-[10px]">
+                              {new Date(commit.date).toLocaleDateString()}
+                            </span>
+                            <p className="mt-0.5 text-xs">{commit.message}</p>
+                          </div>
+                        ))}
+                        {issueDetail.linkedPulls.map((pull) => (
+                          <div key={pull.number}>
+                            <a
+                              href={pull.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="hover:text-primary text-[11px] font-medium"
+                            >
+                              <GitPullRequest className="mr-1 inline size-3" />#{pull.number}{" "}
+                              {pull.title}
+                            </a>
+                            <span className="ml-2 text-[10px]">{pull.state}</span>
+                          </div>
+                        ))}
+                      </IssueCard>
+                    )}
+                </>
+              );
+            })()}
           </div>
         )}
 
@@ -3933,6 +4072,7 @@ function MentorPanelInner({
                                 severity: issue.severity,
                                 evidence: issue.evidence,
                                 url: issue.url,
+                                issueId: issue.id,
                                 files:
                                   "likelyFiles" in issue && Array.isArray(issue.likelyFiles)
                                     ? issue.likelyFiles
