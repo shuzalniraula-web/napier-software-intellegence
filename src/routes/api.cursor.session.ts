@@ -4,6 +4,7 @@ import { cloneTokenForRepository } from "@/lib/github-app-installations.server";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import { currentUserId } from "@/lib/agent-connections.server";
 import { CURSOR_TICKET_TTL_SECONDS, mintCursorTicket } from "@/lib/cursor-ticket";
+import { isSandboxNetworkError, sandboxUnreachable } from "@/lib/sandbox";
 
 /**
  * Native Cursor workspace sessions (control plane entry).
@@ -131,6 +132,7 @@ export const Route = createFileRoute("/api/cursor/session")({
           // Preserve the 401 thrown by requireGithubToken instead of
           // degrading it to a generic 400 the UI can't explain.
           if (error instanceof Response) return error;
+          if (isSandboxNetworkError(error)) return sandboxUnreachable(sandboxConfig()?.url);
           return githubError(error);
         }
       },
@@ -154,6 +156,7 @@ export const Route = createFileRoute("/api/cursor/session")({
           // Preserve the 401 thrown by requireGithubToken instead of
           // degrading it to a generic 400 the UI can't explain.
           if (error instanceof Response) return error;
+          if (isSandboxNetworkError(error)) return sandboxUnreachable(sandboxConfig()?.url);
           return githubError(error);
         }
       },

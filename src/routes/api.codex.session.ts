@@ -4,6 +4,7 @@ import { cloneTokenForRepository } from "@/lib/github-app-installations.server";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import { currentUserId } from "@/lib/agent-connections.server";
 import { CODEX_TICKET_TTL_SECONDS, mintCodexTicket } from "@/lib/codex-ticket";
+import { isSandboxNetworkError, sandboxUnreachable } from "@/lib/sandbox";
 
 /**
  * Native Codex workspace sessions (control plane entry).
@@ -127,6 +128,7 @@ export const Route = createFileRoute("/api/codex/session")({
           });
         } catch (error) {
           if (error instanceof Response) return error;
+          if (isSandboxNetworkError(error)) return sandboxUnreachable(sandboxConfig()?.url);
           return githubError(error);
         }
       },
@@ -148,6 +150,7 @@ export const Route = createFileRoute("/api/codex/session")({
           return json(payload, { status });
         } catch (error) {
           if (error instanceof Response) return error;
+          if (isSandboxNetworkError(error)) return sandboxUnreachable(sandboxConfig()?.url);
           return githubError(error);
         }
       },

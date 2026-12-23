@@ -12,6 +12,7 @@ import {
   resolveFreeModelCredential,
 } from "@/lib/agent-connections.server";
 import { loadUserKey } from "@/lib/byok.server";
+import { isSandboxNetworkError, sandboxUnreachable } from "@/lib/sandbox";
 
 /**
  * Proxy to the native Rust agent runner (napier-worker/server on a sandbox host).
@@ -214,6 +215,7 @@ export const Route = createFileRoute("/api/issues/agent")({
           const payload: unknown = await readUpstream(upstream);
           return json(payload, { status: upstream.status });
         } catch (error) {
+          if (isSandboxNetworkError(error)) return sandboxUnreachable(sandboxConfig()?.url);
           return githubError(error);
         }
       },
@@ -235,6 +237,7 @@ export const Route = createFileRoute("/api/issues/agent")({
           const payload: unknown = await readUpstream(upstream);
           return json(payload, { status: upstream.status });
         } catch (error) {
+          if (isSandboxNetworkError(error)) return sandboxUnreachable(sandboxConfig()?.url);
           return githubError(error);
         }
       },
