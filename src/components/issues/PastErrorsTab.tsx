@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -14,12 +14,12 @@ import { ImpactStyleIssue, type IssueView } from "@/components/issues/ImpactStyl
 import { useLiveRefresh } from "@/lib/use-live-refresh";
 
 /**
- * Past errors — the ledger's own record, with the same Impact-style detail.
+ * Past errors â€” the ledger's own record, with the same Impact-style detail.
  *
  * Each row is a real recorded outcome. Click one and the full template renders:
  * where it lives, root cause, when and how, dependencies, impact, the code,
  * recurrence, blast preview, tests and the checklist. A row with no remembered
- * fix says UNSOLVED in red — it is never quietly counted as fixed.
+ * fix says UNSOLVED in red â€” it is never quietly counted as fixed.
  *
  * `repository` scopes it to the repo whose issue is open, so this works in a
  * single repository and inside a team workspace with no different code path.
@@ -119,9 +119,9 @@ function buildView(error: RecordedError, evidence: Evidence | null, dependents: 
     lastAt: error.at,
     checklist: [
       `Open ${path || "the affected file"} and read the recorded output lines.`,
-      dependents ? `Update the ${dependents} file(s) that use this before changing it.` : "Check what uses this file before changing it.",
+      dependents ? `Update ${dependents} dependent file(s) before changing this file.` : "Check the importers before changing this file.",
       "Run blast_radius with the exact before/after before committing.",
-      error.fixed ? "The fix is recorded — verify the outcome after it lands." : "UNSOLVED: no fix is stored. Write one and record the real outcome.",
+      error.fixed ? "The fix is recorded â€” verify the outcome after it lands." : "UNSOLVED: no fix is stored. Write one and record the real outcome.",
     ],
   };
 }
@@ -197,12 +197,12 @@ export function PastErrorsTab({ repository }: { repository: string }) {
         <History className="text-primary size-4" />
         <h2 className="text-sm font-semibold">Past errors</h2>
         <span className="text-muted-foreground text-[10px]">
-          {repository || "the whole system"} · from the stored outcome ledger
+          {repository || "the whole system"} Â· from the stored outcome ledger
         </span>
         {lastSyncAt && (
           <span className="flex items-center gap-1.5 text-[10px] text-emerald-300/90" aria-live="polite">
             <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
-            Live · {lastSyncAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+            Live Â· {lastSyncAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
           </span>
         )}
         <button type="button" onClick={() => void load()} className="text-muted-foreground hover:text-foreground ml-auto inline-flex items-center gap-1 text-[10px]">
@@ -212,7 +212,7 @@ export function PastErrorsTab({ repository }: { repository: string }) {
 
       {loading ? (
         <p className="text-muted-foreground mt-3 flex items-center gap-2 text-[11px]">
-          <LoaderCircle className="size-3.5 animate-spin" /> Reading recorded errors…
+          <LoaderCircle className="size-3.5 animate-spin" /> Reading recorded errorsâ€¦
         </p>
       ) : payload && !payload.success ? (
         <p role="alert" className="mt-3 text-[11px] text-rose-400">{payload.error}</p>
@@ -238,20 +238,20 @@ export function PastErrorsTab({ repository }: { repository: string }) {
                         {error.fixed ? <CheckCircle2 className="size-3.5" /> : <AlertTriangle className="size-3.5" />}
                       </span>
                       <span className={cn("min-w-0 flex-1 text-[11px] font-medium", error.fixed ? "text-emerald-200" : "text-rose-200")}>{error.summary}</span>
-                      <span className="text-muted-foreground text-[9px]">{error.source} · {new Date(error.at).toLocaleDateString()}</span>
+                      <span className="text-muted-foreground text-[9px]">{error.source} Â· {new Date(error.at).toLocaleDateString()}</span>
                       <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[9px] font-bold", error.fixed ? "border-emerald-500/40 text-emerald-400" : "border-rose-500/50 bg-rose-500/15 text-rose-300")}>
-                        {error.fixed ? `FIXED · ${error.fix?.origin ?? "memory"}` : "UNSOLVED"}
+                        {error.fixed ? `FIXED Â· ${error.fix?.origin ?? "memory"}` : "UNSOLVED"}
                       </span>
                       <ChevronDown className={cn("text-muted-foreground size-3 shrink-0 transition-transform", isOpen && "rotate-180")} />
                     </button>
                     {error.fixed && error.fix && (
                       <p className="border-t border-border/50 px-3 py-1.5 text-[10px] text-emerald-400">
-                        Fix: {error.fix.origin}{error.fix.provider ? ` (${error.fix.provider})` : ""} · {error.fix.changedLines} line(s) · reused {error.fix.reuseCount}×
+                        Fix: {error.fix.origin}{error.fix.provider ? ` (${error.fix.provider})` : ""} Â· {error.fix.changedLines} line(s) Â· reused {error.fix.reuseCount}Ã—
                       </p>
                     )}
                     {!error.fixed && (
                       <p className="border-t border-rose-500/20 px-3 py-1.5 text-[10px] text-rose-300">
-                        UNSOLVED — no saved fix. Click to open the full impact detail and write one.
+                        UNSOLVED â€” no saved fix. Click to open the full impact detail and write one.
                       </p>
                     )}
                     {isOpen && (
@@ -280,3 +280,5 @@ export function PastErrorsTab({ repository }: { repository: string }) {
     </section>
   );
 }
+
+

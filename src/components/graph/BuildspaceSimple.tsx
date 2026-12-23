@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+﻿import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CheckCircle2, CircleAlert, Loader2, Network, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -10,8 +10,8 @@ import type { AgentRunHistoryEntry } from "./MentorPanel";
  * Buildspace, simplicity-first.
  *
  * One calm surface: the runner (headline, pills, prompt, run) and nothing
- * else competing with it. Everything optional — plan, files, model
- * library, recent runs, Virtual Code Lab — lives behind a single quiet
+ * else competing with it. Everything optional â€” plan, files, model
+ * library, recent runs, Virtual Code Lab â€” lives behind a single quiet
  * link row; at most one panel is open at a time, expanding smoothly.
  * Power is one click away, never in your face.
  */
@@ -166,7 +166,7 @@ export function BuildspaceSimple({
   const steps = [
     "Napier clones the repository into a disposable sandbox workspace",
     "Your coding agent edits the clone on YOUR connected credential, with this plan as context",
-    "Napier captures the exact diff — nothing merges automatically",
+    "Napier captures the exact diff â€” nothing merges automatically",
     "Sandbox gates run (setup, typecheck/build, tests) against the diff",
     "The orchestrator verdict decides: Ready only if every gate passes",
   ];
@@ -225,7 +225,7 @@ export function BuildspaceSimple({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search files…"
+            placeholder="Search filesâ€¦"
             aria-label="Search files"
             spellCheck={false}
             className="w-full bg-transparent text-[11px] outline-none"
@@ -256,15 +256,15 @@ export function BuildspaceSimple({
             </div>
           ))}
           {filteredFiles.length === 0 && (
-            <p className="text-muted-foreground px-1 text-[11px]">No file matches “{query}”.</p>
+            <p className="text-muted-foreground px-1 text-[11px]">No file matches â€œ{query}â€.</p>
           )}
         </div>
         {selectedPath && (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-muted-foreground flex-1 text-[10px]">
-                {importers.length} users that depend · {selectedFile?.services.length ?? 0}{" "}
-                service(s) · role {selectedFile?.role ?? "unknown"}
+                {importers.length} users that depend Â· {selectedFile?.services.length ?? 0}{" "}
+                service(s) Â· role {selectedFile?.role ?? "unknown"}
               </p>
               {onJumpToPath && (
                 <button
@@ -281,7 +281,7 @@ export function BuildspaceSimple({
                 role="status"
                 className="text-muted-foreground flex items-center gap-2 text-[11px]"
               >
-                <Loader2 className="text-primary size-4 animate-spin" /> Loading {selectedPath}…
+                <Loader2 className="text-primary size-4 animate-spin" /> Loading {selectedPath}â€¦
               </p>
             )}
             {content?.status === "error" && (
@@ -314,7 +314,7 @@ export function BuildspaceSimple({
               <CircleAlert className="text-muted-foreground size-3.5 shrink-0" />
             )}
             <span className="flex-1">
-              {entry.agent} · {entry.appliedPatch ? "patch produced" : "no change"}
+              {entry.agent} Â· {entry.appliedPatch ? "patch produced" : "no change"}
             </span>
             <span className="text-muted-foreground text-[9px]">
               {entry.credentialSource === "free"
@@ -326,7 +326,7 @@ export function BuildspaceSimple({
                     : entry.credentialSource === "operator"
                       ? "operator key"
                       : ""}
-              {entry.gates.length ? ` · gates ${passed}/${entry.gates.length}` : ""}
+              {entry.gates.length ? ` Â· gates ${passed}/${entry.gates.length}` : ""}
             </span>
           </li>
         );
@@ -400,3 +400,5 @@ export function BuildspaceSimple({
     </div>
   );
 }
+
+

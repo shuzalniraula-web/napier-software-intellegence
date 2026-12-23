@@ -1,4 +1,4 @@
-import {
+﻿import {
   AlertTriangle,
   ArrowRight,
   CalendarClock,
@@ -22,8 +22,8 @@ import { cn } from "@/lib/utils";
  * The Impact page's exact shape, applied to one open issue.
  *
  * Same order, same cards, same wording where the evidence is the same:
- *   where it lives → root cause → when and how → dependencies and logic
- *   → the code → so it never happens again → deterministic checklist
+ *   where it lives â†’ root cause â†’ when and how â†’ dependencies and logic
+ *   â†’ the code â†’ so it never happens again â†’ deterministic checklist
  *
  * The one addition is "Where it lives", because an issue in data, source,
  * infrastructure or tests is fixed in a different place. That classification
@@ -59,14 +59,14 @@ export type IssueView = {
     breakRate: number;
   } | null;
   failures: Array<{ at: string; summary: string; severity: string; eventType: string; source: string }>;
-  recurrence: number;
+  Broke before: number;
   firstAt: string | null;
   lastAt: string | null;
   checklist: string[];
 };
 
 function shortWhen(value?: string | null) {
-  if (!value) return "no date recorded";
+  if (!value) return "date unavailable";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value.slice(0, 10) : date.toLocaleDateString();
 }
@@ -122,7 +122,7 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
     <div className="mx-auto w-full max-w-5xl space-y-4">
       <header className="border-border bg-background/40 rounded-2xl border p-5">
         <p className="text-muted-foreground font-mono text-[10px]">
-          Issue · {view.repository} #{view.number}
+          Issue Â· {view.repository} #{view.number}
         </p>
         <h1 className="mt-1 text-lg font-semibold leading-snug">{view.title}</h1>
         <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
@@ -140,24 +140,24 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
             {view.impactLevel || "unknown"} risk
           </span>
           <span className="flex items-center gap-1.5">
-            <Repeat className="size-3.5" /> broke {view.recurrence} time(s) before
+            <Repeat className="size-3.5" /> {view.Broke before} recorded failure(s)
           </span>
           <span className="flex items-center gap-1.5">
-            <CalendarClock className="size-3.5" /> first {shortWhen(view.firstAt)} · last {shortWhen(view.lastAt)}
+            <CalendarClock className="size-3.5" /> first {shortWhen(view.firstAt)} Â· last {shortWhen(view.lastAt)}
           </span>
           <span className="flex items-center gap-1.5">
-            <ShieldAlert className="size-3.5" /> {view.dependentsCount} file(s) use this
+            <ShieldAlert className="size-3.5" /> {view.dependentsCount} dependent file(s)
           </span>
         </div>
       </header>
 
-      {/* WHERE IT LIVES — the one addition to the Impact template */}
+      {/* WHERE IT LIVES â€” the one addition to the Impact template */}
       <Card icon={LevelIcon} title="Where it is">
         <p className="flex items-center gap-2">
           <span className="text-foreground rounded-full border border-border px-2 py-0.5 text-[10px] font-bold">
             {level}
           </span>
-          <span>{levels[0]?.why ?? "We couldn't find which files this issue is about."}</span>
+          <span>{levels[0]?.why ?? "No path was mapped to this issue."}</span>
         </p>
         {places.length > 0 ? (
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
@@ -169,11 +169,11 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
             ))}
           </ul>
         ) : (
-          <p>No files were linked to this issue.</p>
+          <p>No file or data path was recorded for this issue.</p>
         )}
         {levels.length > 1 && (
           <p className="text-[10px]">
-            It also spans {[...new Set(levels.map((l) => l.label))].slice(1).join(", ")} — fix every
+            It also spans {[...new Set(levels.map((l) => l.label))].slice(1).join(", ")} â€” fix every
             place, not just the first one.
           </p>
         )}
@@ -185,12 +185,12 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
             <p className="text-sm font-medium text-foreground">{view.rootCause.title}</p>
             <p>{view.rootCause.lesson}</p>
             <p className="text-[10px]">
-              Lesson: {view.rootCause.kind} · confidence {Math.round(view.rootCause.confidence * 100)}% ·
-              broke after {Math.round(view.rootCause.breakRate * 100)}% of changes
+              Learned kind: {view.rootCause.kind} Â· confidence {Math.round(view.rootCause.confidence * 100)}% Â·
+              break rate {Math.round(view.rootCause.breakRate * 100)}%
             </p>
           </div>
         ) : (
-          <p>Nothing recorded yet — the reason will show up here after the first real fix is tracked.</p>
+          <p>No consequence lesson is recorded for this path yet â€” the root cause becomes visible here the first time a real outcome is observed.</p>
         )}
       </Card>
 
@@ -204,24 +204,24 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
                   {failure.severity}
                 </span>
                 <span className="text-[11px]">{failure.summary}</span>
-                <span className="text-muted-foreground ml-auto font-mono text-[9px]">via {failure.eventType}{failure.source ? ` · ${failure.source}` : ""}</span>
+                <span className="text-muted-foreground ml-auto font-mono text-[9px]">via {failure.eventType}{failure.source ? ` Â· ${failure.source}` : ""}</span>
               </li>
             ))}
           </ol>
         ) : (
-          <p>No past problems recorded here.</p>
+          <p>No individual failure events are stored.</p>
         )}
       </Card>
 
       <Card icon={ShieldAlert} title="What depends on it">
         <p className="text-[11px]">
-          If this code changes, {view.dependentsCount} file(s) that use it could break. This code
-          uses {view.micro.length} other file(s).
+          Changing this code reaches {view.dependentsCount} dependent file(s); the code itself imports{" "}
+          {view.micro.length} other file(s). That is the path a break follows.
         </p>
         <div className="mt-3 grid gap-5 lg:grid-cols-2">
           <div>
             <p className="text-[10px] font-semibold tracking-wide uppercase">
-              Files that use this · {view.dependents.length}
+              Direct dependents Â· {view.dependents.length}
             </p>
             {view.dependents.length ? (
               <ul className="mt-2 divide-y divide-border/50">
@@ -229,18 +229,18 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
                   <li key={`${edge.path}-${i}`} className="flex items-center justify-between gap-2 py-1.5">
                     <PathLink repository={view.repository} path={edge.path} line={edge.line} />
                     <span className="text-muted-foreground shrink-0 rounded-full border border-border px-2 py-0.5 text-[9px]">
-                      {edge.role}{edge.line ? ` · line ${edge.line}` : ""}
+                      {edge.role}{edge.line ? ` Â· line ${edge.line}` : ""}
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-[11px]">No other file uses this code.</p>
+              <p className="mt-2 text-[11px]">Nothing in the stored analysis imports this file.</p>
             )}
           </div>
           <div>
             <p className="text-[10px] font-semibold tracking-wide uppercase">
-              Files this code uses · {view.micro.length}
+              Micro-dependencies Â· {view.micro.length}
             </p>
             {view.micro.length ? (
               <ul className="mt-2 divide-y divide-border/50">
@@ -252,31 +252,31 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-[11px]">This code doesn't use other files.</p>
+              <p className="mt-2 text-[11px]">No stored imports for this code.</p>
             )}
           </div>
         </div>
         {view.cycles.length > 0 && (
           <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
-            <p className="text-[10px] font-semibold text-amber-400">Import cycles — harder to change</p>
+            <p className="text-[10px] font-semibold text-amber-400">Import cycles â€” harder to change</p>
             {view.cycles.map((cycle, i) => (
-              <p key={i} className="text-muted-foreground mt-1 font-mono text-[10px]">{cycle.join(" → ")}</p>
+              <p key={i} className="text-muted-foreground mt-1 font-mono text-[10px]">{cycle.join(" â†’ ")}</p>
             ))}
           </div>
         )}
         {(view.services.length > 0 || view.entrypoints.length > 0) && (
           <div className="mt-4 grid gap-3 text-[11px] sm:grid-cols-2">
             {view.services.length > 0 && (
-              <p><span className="text-foreground font-semibold">Also touches: </span>{view.services.join(", ")}</p>
+              <p><span className="text-foreground font-semibold">Services reached: </span>{view.services.join(", ")}</p>
             )}
             {view.entrypoints.length > 0 && (
-              <p><span className="text-foreground font-semibold">Pages and APIs affected: </span><span className="font-mono">{view.entrypoints.join(", ")}</span></p>
+              <p><span className="text-foreground font-semibold">Endpoints affected: </span><span className="font-mono">{view.entrypoints.join(", ")}</span></p>
             )}
           </div>
         )}
         <p className="mt-3 border-t border-border pt-3 text-[11px]">
-          <span className="text-foreground font-semibold">In short: </span>
-          {view.verdict || "That's the path a problem here would travel."}
+          <span className="text-foreground font-semibold">The logic: </span>
+          {view.verdict || "The chain above is the route a failure takes from this issue to the rest of the system."}
         </p>
       </Card>
 
@@ -286,28 +286,28 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
         ) : (
           <div className="grid gap-5 lg:grid-cols-2">
             <div>
-              <p className="text-[10px] font-semibold tracking-wide uppercase">Commits · {view.commits.length}</p>
+              <p className="text-[10px] font-semibold tracking-wide uppercase">Commits Â· {view.commits.length}</p>
               <ul className="mt-2 space-y-1.5">
                 {view.commits.slice(0, 10).map((commit) => (
                   <li key={commit.sha} className="text-[11px]">
                     <a href={commit.url} target="_blank" rel="noreferrer" className="font-mono text-primary hover:underline">{commit.sha.slice(0, 8)}</a>{" "}
                     {commit.message}<span className="text-muted-foreground ml-2 text-[10px]">{shortWhen(commit.date)}</span>
                     {commit.files.filter((f) => places.includes(f)).map((f) => (
-                      <button key={f} type="button" className="text-muted-foreground hover:text-primary mt-0.5 block text-left font-mono text-[10px]">↳ {f}</button>
+                      <button key={f} type="button" className="text-muted-foreground hover:text-primary mt-0.5 block text-left font-mono text-[10px]">â†³ {f}</button>
                     ))}
                   </li>
                 ))}
               </ul>
             </div>
             <div>
-              <p className="text-[10px] font-semibold tracking-wide uppercase">Pull requests · {view.pulls.length}</p>
+              <p className="text-[10px] font-semibold tracking-wide uppercase">Pull requests Â· {view.pulls.length}</p>
               <ul className="mt-2 space-y-1.5">
                 {view.pulls.map((pull) => (
                   <li key={pull.number} className="text-[11px]">
                     <a href={pull.url} target="_blank" rel="noreferrer" className="hover:text-primary">
                       <GitPullRequest className="mr-1 inline size-3" />#{pull.number} {pull.title}
                     </a>
-                    <span className="text-muted-foreground ml-2 text-[10px]">{pull.state}{pull.merged ? " · merged" : ""}</span>
+                    <span className="text-muted-foreground ml-2 text-[10px]">{pull.state}{pull.merged ? " Â· merged" : ""}</span>
                   </li>
                 ))}
               </ul>
@@ -320,13 +320,13 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="border-border/60 bg-background/40 rounded-lg border p-3">
             <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wide uppercase"><Repeat className="size-3.5" /> Broke before</p>
-            <p className="mt-1.5 text-2xl font-bold">{view.recurrence}<span className="text-muted-foreground ml-1 text-xs font-normal">time(s)</span></p>
-            <p className="text-muted-foreground mt-1 text-[10px]">First {shortWhen(view.firstAt)} · last {shortWhen(view.lastAt)}</p>
+            <p className="mt-1.5 text-2xl font-bold">{view.Broke before}<span className="text-muted-foreground ml-1 text-xs font-normal">time(s)</span></p>
+            <p className="text-muted-foreground mt-1 text-[10px]">First {shortWhen(view.firstAt)} Â· last {shortWhen(view.lastAt)}</p>
           </div>
           <div className="border-border/60 bg-background/40 rounded-lg border p-3">
-            <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wide uppercase"><ShieldAlert className="size-3.5" /> What could break</p>
+            <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wide uppercase"><ShieldAlert className="size-3.5" /> Blast radius preview</p>
             <p className="mt-1.5 text-2xl font-bold">{view.dependentsCount}</p>
-            <p className="text-muted-foreground mt-1 text-[10px]">file(s) that use this could break if you change it — check with the guard first, using your exact before/after.</p>
+            <p className="text-muted-foreground mt-1 text-[10px]">runtime dependent(s) break if you change this â€” run the guard with your exact before/after first.</p>
           </div>
           <div className="border-border/60 bg-background/40 rounded-lg border p-3">
             <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wide uppercase"><CheckCircle2 className="size-3.5" /> Tests covering this path</p>
@@ -354,3 +354,5 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
     </div>
   );
 }
+
+

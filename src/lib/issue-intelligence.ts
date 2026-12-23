@@ -28,25 +28,26 @@ export const ISSUE_TABS: Array<{ id: IssueTabId; label: string; description: str
   {
     id: "open",
     label: "Open",
-    description: "Reported problems in this area. Click one to open it.",
+    description:
+      "Problems already reported — open GitHub issues and traced problems for this area.",
   },
   {
     id: "blast",
     label: "Blast Risk",
     description:
-      "Hasn't broken yet — but will break next when something it relies on changes. Click one to see what it touches.",
+      "What hasn't crashed yet, but will break next because an upstream dependency or contract changed.",
   },
   {
     id: "drift",
     label: "Silent Drift",
     description:
-      "Still runs fine (200 OK, no crash), but slowly getting worse underneath. Click one to see what's drifting.",
+      "Code that runs with 200 OK (no crash), but is quietly degrading — slowing down, leaking memory, or breaking architectural rules.",
   },
   {
     id: "ready",
     label: "Ready & Blocked",
     description:
-      "Ready: a fix passed all checks and can merge. Blocked: needs a human architectural decision first.",
+      "Ready (verified fix waiting for 1-click merge) vs. Blocked (needs a human architectural decision).",
   },
 ];
 

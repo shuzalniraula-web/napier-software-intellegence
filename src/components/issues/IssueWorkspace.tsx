@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -32,10 +32,10 @@ import { PastErrorsTab } from "@/components/issues/PastErrorsTab";
 /**
  * One issue, one workspace.
  *
- * Left: the problem itself — the issue, the files it lives in, and the real
+ * Left: the problem itself â€” the issue, the files it lives in, and the real
  * source of the file you select, with the offending lines marked.
  *
- * Right: everything that explains it — who depends on the code, what a change
+ * Right: everything that explains it â€” who depends on the code, what a change
  * reaches, what history says broke here before, the root cause, the logic, and
  * a fix generated with all of that as context.
  *
@@ -169,17 +169,17 @@ function buildIssueView(
   const recurrence = legacy?.breakCount ?? 0;
   const dates = (legacy?.outages ?? []).map((outage) => outage.date).filter(Boolean).sort();
   const checklist = [
-    `Update the ${detail.dependencies.directCount} file(s) that use this code — every one depends on it.`,
+    `Update ${detail.dependencies.directCount} dependent file(s) â€” every one imports code in this path.`,
     detail.dependencies.tests.length
       ? `Run the ${detail.dependencies.tests.length} covering test file(s) before you change it.`
-      : "No covering test is stored for this path — write one before changing it.",
+      : "No covering test is stored for this path â€” write one before changing it.",
     recurrence
-      ? `This path failed ${recurrence} time(s) before — run the safety check with your exact before/after before committing.`
-      : "Run the safety check with your exact before/after before committing.",
+      ? `This path failed ${recurrence} time(s) before â€” run the safety check with your exact before/after before committing.`
+      : "run the safety check with your exact before/after before committing.",
     "Record the real outcome after the change lands, so the loop learns from it.",
     sourceCode.trim()
       ? "Read the file on the left with the offending lines marked, then change only what the issue names."
-      : "Open the file on GitHub from the left panel — no source was returned for inline reading.",
+      : "Open the file on GitHub from the left panel â€” no source was returned for inline reading.",
   ];
   return {
     repository: detail.issue.repositoryFullName,
@@ -208,7 +208,7 @@ function buildIssueView(
               ? "This path has broken more than the baseline allows"
               : "History disagrees with a confident guard here",
           lesson:
-            `${legacy.changeCount ?? 0} changes to this path broke something after Napier called them safe. Raise scrutiny here — the recorded break rate is ${legacy.breakRatePercent ?? 0}%.`,
+            `${legacy.changeCount ?? 0} changes to this path broke something after Napier called them safe. Raise scrutiny here â€” the recorded break rate is ${legacy.breakRatePercent ?? 0}%.`,
           kind: legacy.riskLevel ?? "unproven",
           confidence: 0,
           breakRate: legacy.breakRate ?? 0,
@@ -302,7 +302,7 @@ export function IssueWorkspace({
   // tick leaves the file you're reading untouched.
   useLiveRefresh(() => void loadDetail(true), 30_000);
 
-  // The dependency ribbon lives in the blank lower-left under the source —
+  // The dependency ribbon lives in the blank lower-left under the source â€”
   // loaded automatically with the issue, no button, no overview detour.
   const loadDependencies = useCallback(
     async (d: Detail) => {
@@ -319,7 +319,7 @@ export function IssueWorkspace({
         } | null;
         if (!ctx)
           throw new Error(
-            "Dependencies failed to load — the server returned an error page instead of data. Please try again.",
+            "Dependencies failed to load â€” the server returned an error page instead of data. Please try again.",
           );
         if (!response.ok) throw new Error(apiErrorMessage(ctx, response.status));
         setDepModel(
@@ -413,7 +413,7 @@ export function IssueWorkspace({
 
   const generateFix = async () => {
     if (!selected || !source.trim()) {
-      setError("Open a file with source first — the fix needs the real code as context.");
+      setError("Open a file with source first â€” the fix needs the real code as context.");
       return;
     }
     setFixing(true);
@@ -429,19 +429,19 @@ export function IssueWorkspace({
             severity: (detail?.impact.level ?? "Moderate").toLowerCase(),
             filePath: selected,
             codeContext: source,
-            // Everything the panel knows, sent as background — the model sees
+            // Everything the panel knows, sent as background â€” the model sees
             // why this file matters before it edits it. The validator still
             // diffs only against the real source above.
             extraContext: [
               `Issue: ${detail?.issue.title ?? ""}`,
               `Issue body: ${(detail?.issue.body ?? "").slice(0, 800)}`,
-              `Files that use this (${detail?.dependencies.directCount ?? 0}): ${(detail?.dependencies.direct ?? []).slice(0, 12).map((e) => `${e.path}${e.line ? `:${e.line}` : ""}`).join(", ") || "none recorded"}`,
-              `Files this code uses: ${(detail?.dependencies.micro ?? []).slice(0, 12).map((e) => e.path).join(", ") || "none recorded"}`,
-              `Pages/APIs that reach this: ${(detail?.dependencies.entrypoints ?? []).slice(0, 10).join(", ") || "none recorded"}`,
+              `Direct dependents (${detail?.dependencies.directCount ?? 0}): ${(detail?.dependencies.direct ?? []).slice(0, 12).map((e) => `${e.path}${e.line ? `:${e.line}` : ""}`).join(", ") || "none recorded"}`,
+              `Micro-dependencies: ${(detail?.dependencies.micro ?? []).slice(0, 12).map((e) => e.path).join(", ") || "none recorded"}`,
+              `Entry points: ${(detail?.dependencies.entrypoints ?? []).slice(0, 10).join(", ") || "none recorded"}`,
               `Services: ${(detail?.dependencies.services ?? []).slice(0, 10).join(", ") || "none recorded"}`,
               `Tests that cover this: ${(detail?.dependencies.tests ?? []).slice(0, 10).join(", ") || "none recorded"}`,
-              `Risk: ${detail?.impact.level ?? "unknown"}, ${detail?.impact.runtimeDependents ?? 0} files use this code. ${detail?.impact.verdict ?? ""}`,
-              `Other repositories using this code: ${(detail?.organizationImpact.repositories ?? []).map((r) => `${r.repository} (${r.importers.length} file(s))`).join("; ") || "none recorded"}`,
+              `Impact: ${detail?.impact.level ?? "unknown"}, ${detail?.impact.runtimeDependents ?? 0} runtime dependents. ${detail?.impact.verdict ?? ""}`,
+              `Other repositories importing this code: ${(detail?.organizationImpact.repositories ?? []).map((r) => `${r.repository} (${r.importers.length} importers)`).join("; ") || "none recorded"}`,
               `Recorded history on this path: ${evidence?.legacy ? `${evidence.legacy.changeCount ?? 0} changes, ${evidence.legacy.breakCount ?? 0} breaks, ${evidence.legacy.breakRatePercent ?? 0}% break rate${evidence.legacy.riskLevel ? `, ${evidence.legacy.riskLevel} risk` : ""}` : "no outcomes recorded"}`,
               `Past failures: ${(evidence?.legacy?.outages ?? []).map((o) => `${o.date}: ${o.summary}`).join("; ") || "none recorded"}`,
               `Last change: ${evidence?.legacy?.latestChange ? `${evidence.legacy.latestChange.message} (${evidence.legacy.latestChange.sha.slice(0, 8)})` : "not recorded"}`,
@@ -488,7 +488,7 @@ export function IssueWorkspace({
       setApplied(
         data.github?.applied
           ? `Committed and opened a pull request: ${data.github.pullRequest?.url ?? data.github.status}`
-          : data.github?.error ?? data.error ?? "Not written — review the response.",
+          : data.github?.error ?? data.error ?? "Not written â€” review the response.",
       );
     } catch (cause) {
       setApplied(cause instanceof Error ? cause.message : "Apply failed.");
@@ -501,7 +501,7 @@ export function IssueWorkspace({
     return (
       <main className="bg-background flex min-h-screen items-center justify-center">
         <p className="text-muted-foreground flex items-center gap-2 text-sm">
-          <LoaderCircle className="size-4 animate-spin" /> Reading the issue, its code and its history…
+          <LoaderCircle className="size-4 animate-spin" /> Reading the issue, its code and its historyâ€¦
         </p>
       </main>
     );
@@ -530,12 +530,12 @@ export function IssueWorkspace({
           {repository} #{number}
         </span>
         <span className={cn("rounded-full border px-2.5 py-1 text-[10px] font-bold", TONE[detail.impact.level])}>
-          {detail.impact.level} impact · used by {detail.impact.runtimeDependents} file(s)
+          {detail.impact.level} impact Â· {detail.impact.runtimeDependents} dependents
         </span>
         {lastSyncAt && (
           <span className="flex items-center gap-1.5 text-[11px] text-emerald-300/90" aria-live="polite">
             <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
-            Live · synced {lastSyncAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+            Live Â· synced {lastSyncAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
           </span>
         )}
         <a href={detail.issue.url} target="_blank" rel="noreferrer" className="text-primary ml-auto inline-flex items-center gap-1 text-[11px]">
@@ -544,7 +544,7 @@ export function IssueWorkspace({
       </header>
 
       <div className="mx-auto grid w-full max-w-[1600px] flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,42%)_minmax(0,58%)] lg:p-6">
-        {/* LEFT — the problem and the code that caused it */}
+        {/* LEFT â€” the problem and the code that caused it */}
         <div className="min-w-0 space-y-4">
           <section className="border-border bg-card/50 rounded-xl border p-4">
             <div className="flex flex-wrap items-center gap-2">
@@ -557,7 +557,7 @@ export function IssueWorkspace({
             </div>
             <h1 className="mt-2 text-lg font-semibold leading-snug">{detail.issue.title}</h1>
             <p className="text-muted-foreground mt-1 text-[10px]">
-              opened by @{detail.issue.author} · {detail.issue.comments} comment(s) · updated{" "}
+              opened by @{detail.issue.author} Â· {detail.issue.comments} comment(s) Â· updated{" "}
               {new Date(detail.issue.updatedAt).toLocaleDateString()}
             </p>
             {detail.issue.body && (
@@ -567,7 +567,7 @@ export function IssueWorkspace({
             )}
           </section>
 
-          <Section icon={FileCode2} title="Files behind this issue — click one to read its code">
+          <Section icon={FileCode2} title="Files behind this issue â€” click one to read its code">
             {allFiles.length ? (
               <div className="flex flex-wrap gap-1.5">
                 {allFiles.map((path) => (
@@ -588,7 +588,7 @@ export function IssueWorkspace({
                 ))}
               </div>
             ) : (
-              <p>No files linked to this issue yet.</p>
+              <p>No files were mapped to this issue.</p>
             )}
           </Section>
 
@@ -637,7 +637,7 @@ export function IssueWorkspace({
                 <div className="grid h-full place-items-center">
                   <p className="text-muted-foreground flex items-center gap-2 text-[11px]">
                     <LoaderCircle className="size-4 animate-spin" /> Tracing this issue's
-                    dependencies…
+                    dependenciesâ€¦
                   </p>
                 </div>
               ) : depError ? (
@@ -651,7 +651,7 @@ export function IssueWorkspace({
           )}
         </div>
 
-        {/* RIGHT — dependencies, impact, root cause, history, logic, fix */}
+        {/* RIGHT â€” dependencies, impact, root cause, history, logic, fix */}
         <div className="min-w-0 space-y-4">
           <ImpactStyleIssue view={buildIssueView(detail, evidence, source)} />
 
@@ -664,10 +664,10 @@ export function IssueWorkspace({
               Fix it
             </h2>
             <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
-              Napier sends the issue, the real source on the left, the {detail.dependencies.directCount}{" "}
-              file(s) that use it, {detail.dependencies.entrypoints.length} page(s)/API(s) it reaches,{" "}
-              {detail.dependencies.services.length} service(s), and the recorded history to the model.
-              The answer is checked against the real source before it is called a fix.
+              Napier sends the issue, the real source on the left, its {detail.dependencies.directCount}{" "}
+              dependents, {detail.dependencies.entrypoints.length} endpoints, {detail.dependencies.services.length}{" "}
+              services, and the recorded history to the model. The answer is parsed and diffed against
+              the real source before it is called a fix.
             </p>
             <button
               type="button"
@@ -676,13 +676,13 @@ export function IssueWorkspace({
               className="bg-primary text-primary-foreground mt-3 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-50"
             >
               {fixing ? <LoaderCircle className="size-3.5 animate-spin" /> : <Wrench className="size-3.5" />}
-              {fixing ? "Generating a fix…" : "Fix now"}
+              {fixing ? "Generating a fixâ€¦" : "Fix now"}
             </button>
             {fixed?.generationSucceeded && fixed.fixedCode && (
               <div className="mt-3 space-y-2">
                 <p className="flex items-center gap-1.5 text-[11px] text-emerald-400">
-                  <CheckCircle2 className="size-3.5" /> Validated fix · {fixed.changedLines ?? 0} line(s) changed
-                  {fixed.provider ? ` · ${fixed.provider}` : ""}
+                  <CheckCircle2 className="size-3.5" /> Validated fix Â· {fixed.changedLines ?? 0} line(s) changed
+                  {fixed.provider ? ` Â· ${fixed.provider}` : ""}
                 </p>
                 <pre className="border-border max-h-56 overflow-auto rounded-lg border bg-black/20 p-2 font-mono text-[10px] whitespace-pre-wrap">
                   {fixed.diff || fixed.fixedCode}
@@ -694,7 +694,7 @@ export function IssueWorkspace({
                   className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-50"
                 >
                   {applying ? <LoaderCircle className="size-3.5 animate-spin" /> : <GitPullRequest className="size-3.5" />}
-                  {applying ? "Opening the pull request…" : "Apply and open a PR"}
+                  {applying ? "Opening the pull requestâ€¦" : "Apply and open a PR"}
                 </button>
                 {applied && <p className="text-[11px]">{applied}</p>}
               </div>
@@ -708,3 +708,5 @@ export function IssueWorkspace({
     </main>
   );
 }
+
+

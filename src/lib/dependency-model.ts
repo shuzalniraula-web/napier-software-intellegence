@@ -402,7 +402,7 @@ export function buildDependencyModel(
     if (indirect.length) {
       groups.push({
         id: "indirect",
-        label: "Connected indirectly",
+        label: "Indirectly coupled",
         items: indirect.map(([repo, hops]) => ({
           id: repo,
           label: shortRepoLabel(repo, allRepoFulls),
@@ -413,7 +413,7 @@ export function buildDependencyModel(
       });
     }
 
-    // Shares data with: tables this repo uses that other repos also use.
+    // Shared data coupling: tables this repo uses that other repos also use.
     const myResourceNames = new Map<string, string>();
     if (mine) {
       for (const p of targetByRepo.get(wholeRepo) ?? []) {
@@ -447,7 +447,7 @@ export function buildDependencyModel(
     }
     coupling.sort((a, b) => a.label.localeCompare(b.label));
     if (coupling.length) {
-      groups.push({ id: "data-coupling", label: "Shares data with", items: coupling });
+      groups.push({ id: "data-coupling", label: "Shared data coupling", items: coupling });
     }
   } else if (targetByRepo.size === 1) {
     // ---- subset of one repository: import-chain propagation ----
@@ -653,7 +653,7 @@ export function buildDependencyModel(
       if (otherDomain.length) {
         groups.push({
           id: "cross-domain",
-          label: "Other parts of the app",
+          label: "Other domains",
           items: otherDomain.map(([p, hops]) => ({
             id: p,
             label: p,
@@ -671,7 +671,7 @@ export function buildDependencyModel(
       if (deepHere.length) {
         groups.push({
           id: "deep-chain",
-          label: "Long chain here",
+          label: "Deep chain here",
           items: deepHere.map(([p, hops]) => ({
             id: p,
             label: p,
@@ -681,7 +681,7 @@ export function buildDependencyModel(
         });
       }
 
-      // Shares data with: tables these files use in other domains.
+      // Shared data coupling: tables these files use in other domains.
       const couplingByResource = new Map<string, { name: string; domains: Set<string> }>();
       for (const p of targets) {
         const file = ix.files.get(p);
@@ -704,7 +704,7 @@ export function buildDependencyModel(
       if (couplingByResource.size) {
         groups.push({
           id: "data-coupling",
-          label: "Shares data with",
+          label: "Shared data coupling",
           items: [...couplingByResource.entries()]
             .sort((a, b) => a[1].name.localeCompare(b[1].name))
             .map(([id, { name, domains }]) => ({
@@ -733,7 +733,7 @@ export function buildDependencyModel(
         repoFull: repo,
       });
     }
-    // Shares data with beyond this subset.
+    // Shared data coupling beyond this subset.
     const targetResourceIds = new Map<string, string>();
     for (const [repo, paths] of targetByRepo) {
       const ix = indexOf(repo);
@@ -767,7 +767,7 @@ export function buildDependencyModel(
     }
     coupling.sort((a, b) => a.label.localeCompare(b.label));
     if (coupling.length) {
-      groups.push({ id: "data-coupling", label: "Shares data with", items: coupling });
+      groups.push({ id: "data-coupling", label: "Shared data coupling", items: coupling });
     }
   }
 
@@ -814,7 +814,7 @@ export function buildDependencyModel(
     total: groups.reduce((sum, g) => sum + g.items.length, 0),
     hasAnalysis: analyses.size > 0,
     scopeNote:
-      "Only the less obvious connections — across parts of the app and across repos. The obvious ones are in the dossier (Impact tab).",
+      "Hidden chains only — cross-domain and cross-repository propagation through imports and shared data. Direct dependencies and infrastructure inventories are in the i dossier (Impact).",
   };
 }
 
@@ -888,8 +888,8 @@ export function buildIssueDependencyModel(
   model.centerSub = `${anchor.repoFull} · #${anchor.number} · ${anchor.state}`;
   model.scopeNote = `${
     anchors.length
-      ? `Based on ${anchors.length} real file(s) — ${reason}. `
-      : "No files linked to this issue — showing links for the whole repo. "
+      ? `Anchored on ${anchors.length} file(s) — ${reason}. `
+      : "No file link found in this issue — showing repository-level chains. "
   }${model.scopeNote}`;
   return model;
 }

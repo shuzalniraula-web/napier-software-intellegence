@@ -311,12 +311,12 @@ export function DependencyRibbon({
             {model.total > 0 ? (
               <>
                 <span className="font-semibold">{model.total}</span>{" "}
-                {model.total === 1 ? "connection" : "connections"}, in {groups.length}{" "}
-                {groups.length === 1 ? "group" : "groups"}. Thicker ribbon = more inside.
-                Click a group to see it.
+                {model.total === 1 ? "dependency" : "dependencies"}, grouped into{" "}
+                {groups.length}. Ribbon thickness shows how many are inside. Click a group
+                to open it.
               </>
             ) : (
-              "No connections found for this yet."
+              "No dependencies found in the analyzed data for this node."
             )}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -325,7 +325,7 @@ export function DependencyRibbon({
               : ""}
             {model.hasAnalysis
               ? model.scopeNote
-              : "No saved analysis yet — showing basic links only."}
+              : "No saved analysis for this node — showing graph edges only."}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
