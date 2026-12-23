@@ -256,7 +256,7 @@ export function PastErrorsTab({ repository }: { repository: string }) {
                     )}
                     {isOpen && (
                       <div className="border-t border-border p-3">
-                        <ImpactStyleIssue view={buildView(error, evidence[error.id] ?? null, dependents[error.id] ?? 0)} />
+                        <ImpactStyleIssue view={buildView(error, evidence[error.id] ?? null, dependents[error.id] ?? 0)} hideHeader />
                         {error.codeLinks.length > 0 && (
                           <div className="mt-3 flex flex-wrap gap-1.5">
                             {error.codeLinks.map((link) => (

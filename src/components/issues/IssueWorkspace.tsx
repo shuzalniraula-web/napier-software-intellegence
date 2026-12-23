@@ -592,6 +592,7 @@ export function IssueWorkspace({
             )}
           </Section>
 
+          {selected ? (
           <section className="border-border bg-card/50 min-w-0 rounded-xl border">
             <div className="border-border flex items-center justify-between gap-2 border-b p-3">
               <p className="min-w-0 truncate font-mono text-[11px] font-semibold">{selected ?? "No file selected"}</p>
@@ -630,9 +631,19 @@ export function IssueWorkspace({
               </div>
             )}
           </section>
+          ) : allFiles.length > 0 ? (
+            <p className="text-muted-foreground px-1 text-[11px]">
+              Select a file above to read its code here.
+            </p>
+          ) : null}
 
           {(depLoading || depError || depModel) && (
-            <section className="border-border bg-card/50 relative h-[560px] overflow-hidden rounded-xl border">
+            <section
+              className={cn(
+                "border-border bg-card/50 relative overflow-hidden rounded-xl border",
+                depModel && depModel.total > 0 ? "h-[440px]" : "",
+              )}
+            >
               {depLoading ? (
                 <div className="grid h-full place-items-center">
                   <p className="text-muted-foreground flex items-center gap-2 text-[11px]">
@@ -645,7 +656,13 @@ export function IssueWorkspace({
                   {depError}
                 </p>
               ) : depModel ? (
-                <DependencyRibbon model={depModel} onClose={() => setDepModel(null)} />
+                depModel.total > 0 ? (
+                  <DependencyRibbon model={depModel} onClose={() => setDepModel(null)} />
+                ) : (
+                  <p className="text-muted-foreground p-4 text-[11px]">
+                    No connections found for this issue yet.
+                  </p>
+                )
               ) : null}
             </section>
           )}
@@ -653,7 +670,7 @@ export function IssueWorkspace({
 
         {/* RIGHT — dependencies, impact, root cause, history, logic, fix */}
         <div className="min-w-0 space-y-4">
-          <ImpactStyleIssue view={buildIssueView(detail, evidence, source)} />
+          <ImpactStyleIssue view={buildIssueView(detail, evidence, source)} hideHeader />
 
           {/* Past errors sit directly below the open issue, with the same
               Impact-style detail behind each row. */}
@@ -664,10 +681,9 @@ export function IssueWorkspace({
               Fix it
             </h2>
             <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
-              Napier sends the issue, the real source on the left, its {detail.dependencies.directCount}{" "}
-              dependents, {detail.dependencies.entrypoints.length} endpoints, {detail.dependencies.services.length}{" "}
-              services, and the recorded history to the model. The answer is parsed and diffed against
-              the real source before it is called a fix.
+              Napier sends the issue, the real source on the left, everything that depends on the
+              touched files, and the recorded history to the model. The answer is checked against
+              the real source before it's called a fix.
             </p>
             <button
               type="button"
@@ -678,6 +694,11 @@ export function IssueWorkspace({
               {fixing ? <LoaderCircle className="size-3.5 animate-spin" /> : <Wrench className="size-3.5" />}
               {fixing ? "Generating a fix…" : "Fix now"}
             </button>
+            {!source.trim() && (
+              <p className="text-muted-foreground mt-2 text-[11px]">
+                Pick a file with source above first — the fix is written against its real code.
+              </p>
+            )}
             {fixed?.generationSucceeded && fixed.fixedCode && (
               <div className="mt-3 space-y-2">
                 <p className="flex items-center gap-1.5 text-[11px] text-emerald-400">
