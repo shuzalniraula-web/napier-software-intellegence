@@ -3205,6 +3205,16 @@ function MentorPanelInner({
     );
 
   function openIssueView(view: SelectedIssueView) {
+    // Real GitHub issue in a known workspace: open its full evidence page
+    // (files + source, Where/Why/When, dependents, ribbon, fix) — the
+    // complete clarity view. Synthetic classify findings (no GitHub
+    // number) fall through to the rich inline detail below, never the graph.
+    if (teamWorkspaceId && deepRepository && view.number) {
+      window.location.assign(
+        `/issues/${teamWorkspaceId}/${view.number}?repo=${encodeURIComponent(deepRepository)}`,
+      );
+      return;
+    }
     depClosedRef.current = false;
     setSelectedIssue(view);
     setIssueDetail(null);

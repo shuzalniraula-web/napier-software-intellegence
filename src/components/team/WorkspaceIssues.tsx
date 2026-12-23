@@ -680,6 +680,13 @@ export function WorkspaceIssues({
         >
           <ArrowLeft className="size-3.5" /> All issues
         </button>
+        <a
+          href={`/issues/${workspaceId}/${selected.number}?repo=${encodeURIComponent(selected.repo)}`}
+          className="text-muted-foreground hover:text-foreground ml-3 inline-flex items-center gap-1 text-xs transition-colors"
+          title="Open the full evidence page: files and source, where it is, why it broke, when it happened, what depends on it"
+        >
+          Open full evidence page <ArrowUpRight className="size-3.5" />
+        </a>
 
         {detailLoading ? (
           <div className="text-muted-foreground flex items-center gap-2 py-16 text-xs">
