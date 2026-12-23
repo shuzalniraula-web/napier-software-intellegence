@@ -350,7 +350,7 @@ function trackersFor(
       tone: "var(--node-service)",
       headline: incidents.length
         ? `${incidents.length} closed issue${incidents.length === 1 ? "" : "s"} recorded on this path.`
-        : "No closed issues recorded here.",
+        : "No closed issues recorded on this path.",
       detail: incidents.map((i) => `${i.pattern} ┬╖ ${i.when}`),
       evidence: [
         ...incidents.map((i) => ({ kind: "incident" as const, label: `${i.pattern} (${i.when})` })),
@@ -779,7 +779,7 @@ function IssueDepthBlock({
                   ))
                 ) : (
                   <p className="text-muted-foreground mt-0.5 text-[10px]">
-                    No other team repository imports this code in the stored analyses.
+                    No other repo uses this code.
                   </p>
                 )}
               </div>
@@ -4185,7 +4185,7 @@ function MentorPanelInner({
                                   ))
                                 ) : (
                                   <li className="text-muted-foreground text-[11px]">
-                                    Nothing tracked.
+                                    Nothing tracked here.
                                   </li>
                                 )}
                               </ul>
@@ -4473,5 +4473,11 @@ export function MentorPanel(props: ComponentProps<typeof MentorPanelInner>) {
     </SafeBoundary>
   );
 }
+
+
+
+
+
+
 
 
