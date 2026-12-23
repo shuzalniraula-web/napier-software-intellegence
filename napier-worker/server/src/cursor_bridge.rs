@@ -41,6 +41,70 @@ pub const CURSOR_HOOKS_DIR: &str = "/usr/local/lib/napier-cursor-hooks";
 const MAX_SESSIONS: usize = 32;
 const LOG_CHUNKS_CAP: usize = 200;
 
+/// The Cursor CLI binary name, resolved once per spawn:
+/// CURSOR_AGENT_BIN wins when set; otherwise the installer's default
+/// location (~/.local/bin/cursor-agent) when it exists; otherwise a PATH
+/// lookup of `cursor-agent`.
+fn cursor_agent_program() -> String {
+    if let Ok(value) = std::env::var("CURSOR_AGENT_BIN") {
+        let trimmed = value.trim();
+        if !trimmed.is_empty() {
+            return trimmed.to_string();
+        }
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        let candidate = Path::new(&home).join(".local").join("bin").join("cursor-agent");
+        if candidate.exists() {
+            return candidate.to_string_lossy().into_owned();
+        }
+    }
+    "cursor-agent".to_string()
+}
+
+fn path_dirs() -> Vec<PathBuf> {
+    std::env::var("PATH")
+        .unwrap_or_default()
+        .split(if cfg!(windows) { ';' } else { ':' })
+        .filter(|dir| !dir.trim().is_empty())
+        .map(PathBuf::from)
+        .collect()
+}
+
+/// Pre-flight: resolve the binary BEFORE spawning, so a missing install is
+/// one clear message (what was checked, where, and how to install) instead
+/// of a PTY spawn crash.
+fn cursor_agent_preflight() -> Result<String, (StatusCode, String)> {
+    let program = cursor_agent_program();
+    let is_path = program.contains('/') || program.contains('\\');
+    if is_path {
+        if Path::new(&program).exists() {
+            return Ok(program);
+        }
+        return Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!(
+                "cursor-agent was not found at CURSOR_AGENT_BIN={program}. Install it with `curl -fsSL https://cursor.com/install | bash`, or point CURSOR_AGENT_BIN at the real executable."
+            ),
+        ));
+    }
+    let dirs = path_dirs();
+    let found = dirs.iter().any(|dir| {
+        dir.join(&program).exists()
+            || dir.join(format!("{program}.cmd")).exists()
+            || dir.join(format!("{program}.exe")).exists()
+    });
+    if found {
+        return Ok(program);
+    }
+    Err((
+        StatusCode::SERVICE_UNAVAILABLE,
+        format!(
+            "cursor-agent is not installed on this host and was not found in PATH ({}). Install it with `curl -fsSL https://cursor.com/install | bash`, or set CURSOR_AGENT_BIN to the executable.",
+            std::env::var("PATH").unwrap_or_default()
+        ),
+    ))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CursorPhase {
     /// `cursor-agent login` is running, waiting for browser approval.
@@ -317,7 +381,10 @@ fn apply_cursor_env(
 
 /// Runs `cursor-agent status --format json` in the workspace HOME.
 async fn cursor_authenticated(home: &Path, data_dir: &Path) -> bool {
-    let mut cmd = napier_orchestrator::sandbox::tokio_command("cursor-agent");
+    let Ok(program) = cursor_agent_preflight() else {
+        return false;
+    };
+    let mut cmd = napier_orchestrator::sandbox::tokio_command(&program);
     cmd.args(["status", "--format", "json"])
         .env_clear()
         .env("HOME", home)
@@ -402,7 +469,8 @@ fn spawn_pty_process(
             )
         })?;
 
-    let mut cmd = crate::pty_command("cursor-agent");
+    let program = cursor_agent_preflight()?;
+    let mut cmd = crate::pty_command(&program);
     cmd.args(args);
     cmd.cwd(&session.repo);
     apply_cursor_env(
@@ -420,7 +488,7 @@ fn spawn_pty_process(
         (
             StatusCode::SERVICE_UNAVAILABLE,
             format!(
-                "could not start cursor-agent CLI ({e}) — install it on this host (Docker mode, or curl https://cursor.com/install | bash on Linux)"
+                "could not start cursor-agent at `{program}` ({e}) — reinstall it with `curl -fsSL https://cursor.com/install | bash` or set CURSOR_AGENT_BIN."
             ),
         )
     })?;

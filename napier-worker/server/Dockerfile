@@ -13,6 +13,12 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 # The agent CLIs the bridges spawn. Logins persist when /root is a volume.
 RUN npm install -g @anthropic-ai/claude-code @openai/codex opencode-ai
+# Cursor's CLI installs beside its own index.js; /root is shadowed by a
+# volume at runtime, so install into /opt/cursor and keep that on PATH.
+# It also probes /usr/local/bin/node first, so link the Debian node there.
+RUN ln -sf /usr/bin/node /usr/local/bin/node \
+  && HOME=/opt/cursor sh -c 'curl -fsSL https://cursor.com/install | bash'
+ENV PATH="/opt/cursor/.local/bin:${PATH}"
 COPY --from=build /app/target/release/napier-issues-serve /usr/local/bin/napier-issues-serve
 ENV PORT=8080
 EXPOSE 8080
