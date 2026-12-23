@@ -9,7 +9,6 @@ import type { DependencyModel, DepGroup, DepItem } from "@/lib/dependency-model"
  * All data comes from buildDependencyModel (stored analysis only).
  */
 
-const W = 1200;
 const MIN_H = 560;
 const USED_X = 24;
 const USED_W = 190;
@@ -219,6 +218,8 @@ export function DependencyRibbon({
 
   // Grouped-mode item column (selected group only), centered on the group.
   let groupedItems: React.ReactNode = null;
+  let groupedStartY = 0;
+  let groupedStackH = 0;
   if (mode === "grouped" && selected) {
     const gi = groups.indexOf(selected);
     const vis = selected.items.slice(0, ITEMS_VISIBLE_GROUPED);
@@ -226,6 +227,8 @@ export function DependencyRibbon({
     const rows = vis.length + (more > 0 ? 1 : 0);
     const stackH = rows * ITEM_H + Math.max(0, rows - 1) * ITEM_GAP;
     const startY = Math.max(28, Math.min(groupCy(gi) - stackH / 2, H - 28 - stackH));
+    groupedStartY = startY;
+    groupedStackH = stackH;
     groupedItems = (
       <>
         <text x={ITEM_X} y={startY - 14} className="fill-muted-foreground text-[10px] font-semibold tracking-widest">
@@ -255,8 +258,11 @@ export function DependencyRibbon({
   // Everything mode: every group's items stacked in one column.
   let allItems: React.ReactNode = null;
   let allItemY = new Map<string, number>();
+  let allStartY = 0;
+  let allEndY = 0;
   if (mode === "all") {
     let y = 44;
+    allStartY = y;
     const nodes: React.ReactNode[] = [];
     groups.forEach((g, gi) => {
       nodes.push(
@@ -277,6 +283,7 @@ export function DependencyRibbon({
       }
       y += 10;
     });
+    allEndY = y;
     allItems = (
       <>
         {groups.map((g, gi) => {
@@ -302,6 +309,32 @@ export function DependencyRibbon({
   }
 
   const centerLines = wrapLabel(model.centerLabel);
+
+  // Auto-fit: crop the viewBox to what is actually drawn, so the graph fills
+  // the available space at any container size instead of floating tiny in a
+  // fixed 1200-wide canvas. A minimum window stops a sparse graph from
+  // over-zooming into giant text.
+  const xs = [USED_X, CENTER_CX - CENTER_R, GROUP_X];
+  xs.push(mode === "all" || selected ? ITEM_X + ITEM_W : GROUP_X + GROUP_W);
+  const ys = [
+    usedStartY,
+    usedStartY + usedStackH,
+    groupStartY,
+    groupStartY + groupStackH,
+    cy - CENTER_R,
+    cy + CENTER_R,
+  ];
+  if (mode === "grouped" && selected) ys.push(groupedStartY, groupedStartY + groupedStackH);
+  if (mode === "all") ys.push(allStartY, allEndY);
+  const pad = 28;
+  const minX = Math.min(...xs) - pad;
+  const maxX = Math.max(...xs) + pad;
+  const minY = Math.min(...ys) - pad;
+  const maxY = Math.max(...ys) + pad;
+  const vbW = Math.max(maxX - minX, 760);
+  const vbH = Math.max(maxY - minY, 320);
+  const vbX = (minX + maxX) / 2 - vbW / 2;
+  const vbY = (minY + maxY) / 2 - vbH / 2;
 
   return (
     <div className="animate-rise bg-background absolute inset-0 z-40 flex flex-col">
@@ -372,7 +405,7 @@ export function DependencyRibbon({
         </div>
       </div>
 
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full flex-1" preserveAspectRatio="xMidYMid meet" role="img" aria-label={`Dependencies of ${model.centerLabel}`}>
+      <svg viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`} className="h-full w-full flex-1" preserveAspectRatio="xMidYMid meet" role="img" aria-label={`Dependencies of ${model.centerLabel}`}>
         {/* column headers */}
         <text x={USED_X} y={Math.max(24, usedStartY - 16)} className="fill-muted-foreground text-[10px] font-semibold tracking-widest">
           {model.usedByTitle.toUpperCase()}
