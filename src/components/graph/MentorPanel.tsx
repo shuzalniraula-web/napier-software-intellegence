@@ -3705,6 +3705,44 @@ function MentorPanelInner({
                   .flatMap((snap) => (snap?.analysis?.files ?? []).map((f) => f.path)),
               );
               const inAnalysis = paths.some((path) => analyzedPaths.has(path));
+              // Everything the Rust depth engine returned, for the full picture.
+              const areaFiles = depth?.areas ?? [];
+              const failingPaths = depth?.failure.paths ?? [];
+              const cycles = depth?.dependencies.cycles ?? [];
+              const transitive = depth?.dependencies.transitive ?? [];
+              const layers = (depth?.architecture ?? []).filter((entry) => entry.layer);
+              const legacy = depth?.legacy;
+              const orgRepos = depth?.organization.repositories ?? [];
+              // The code behind this issue: workspace detail + depth history,
+              // one list, no duplicates.
+              const commits = [
+                ...(issueDetail?.linkedCommits ?? []).map((c) => ({
+                  sha: c.sha,
+                  message: c.message,
+                  date: c.date,
+                  url: c.url,
+                })),
+                ...(depth?.history ?? []).map((c) => ({
+                  sha: c.sha,
+                  message: c.message,
+                  date: c.date,
+                  url: c.url ?? "",
+                })),
+              ].filter((c, i, all) => all.findIndex((x) => x.sha === c.sha) === i);
+              const pulls = [
+                ...(issueDetail?.linkedPulls ?? []).map((p) => ({
+                  number: p.number,
+                  title: p.title,
+                  state: `${p.state}${p.merged ? " · merged" : ""}`,
+                  url: p.url,
+                })),
+                ...(depth?.pullRequests ?? []).map((p) => ({
+                  number: String(p.number),
+                  title: p.title,
+                  state: `${p.state}${p.mergedAt ? " · merged" : ""}`,
+                  url: p.url ?? "",
+                })),
+              ].filter((p, i, all) => all.findIndex((x) => x.number === p.number) === i);
               const checklist = [
                 direct > 0
                   ? `Update the ${direct} file(s) that use this code first.`
@@ -3725,11 +3763,14 @@ function MentorPanelInner({
                     ) : (
                       <p>No file was mapped to this issue yet.</p>
                     )}
-                    {depth?.areas.length ? (
-                      <p className="text-[10px]">
-                        {depth.areas.length} area(s): {depth.areas.map((a) => a.area).join(", ")}
-                      </p>
-                    ) : null}
+                    {areaFiles.map((area) => (
+                      <div key={area.area}>
+                        <p className="text-foreground text-[10px] font-semibold">
+                          {area.area} · {area.files.length} file(s)
+                        </p>
+                        <p className="font-mono text-[10px] break-all">{area.files.join(", ")}</p>
+                      </div>
+                    ))}
                   </IssueCard>
 
                   <IssueCard icon={ShieldCheck} title="Why it broke">
@@ -3737,6 +3778,12 @@ function MentorPanelInner({
                       why.map((line, i) => <p key={i}>{line}</p>)
                     ) : (
                       <p>No cause recorded yet.</p>
+                    )}
+                    {failingPaths.length > 0 && (
+                      <p className="text-[10px]">
+                        <span className="text-foreground font-semibold">Failing paths: </span>
+                        {failingPaths.join(", ")}
+                      </p>
                     )}
                   </IssueCard>
 
@@ -3766,6 +3813,51 @@ function MentorPanelInner({
                     {services.length > 0 && <p>Also touches: {services.join(", ")}</p>}
                     {entrypoints.length > 0 && (
                       <p className="font-mono text-[10px]">Pages and APIs: {entrypoints.join(", ")}</p>
+                    )}
+                    {orgRepos.map((entry) => (
+                      <div key={entry.repository}>
+                        <p className="text-foreground text-[10px] font-semibold">
+                          {entry.repository} · {entry.importers.length} file(s)
+                        </p>
+                        {entry.importers.length > 0 && (
+                          <p className="font-mono text-[10px] break-all">
+                            {entry.importers.slice(0, 12).join(", ")}
+                            {entry.importers.length > 12
+                              ? ` +${entry.importers.length - 12} more`
+                              : ""}
+                          </p>
+                        )}
+                        {entry.services.length > 0 && (
+                          <p className="text-[10px]">shared services: {entry.services.join(", ")}</p>
+                        )}
+                      </div>
+                    ))}
+                    {cycles.length > 0 && (
+                      <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2">
+                        <p className="text-[10px] font-semibold text-amber-400">
+                          Circular uses · {cycles.length}
+                        </p>
+                        {cycles.map((cycle, i) => (
+                          <p key={i} className="mt-0.5 font-mono text-[10px]">
+                            {cycle.join(" → ")}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                    {transitive.length > 0 && (
+                      <div>
+                        <p className="text-foreground text-[10px] font-semibold">
+                          One hop further · {transitive.length}
+                        </p>
+                        <ul className="mt-0.5 space-y-0.5">
+                          {transitive.map((edge) => (
+                            <li key={edge.path} className="font-mono text-[10px]">
+                              {edge.path}{" "}
+                              <span className="text-muted-foreground">via {edge.via}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                     )}
                     {inAnalysis && issueDetail?.impact.verdict && (
                       <p className="border-border border-t pt-2">
@@ -3823,6 +3915,23 @@ function MentorPanelInner({
                       Broke before {recurrences} time(s) · what could break: {direct} · tests
                       covering this: {tests.length}
                     </p>
+                    {legacy && (legacy.firstSeen || legacy.commitsTouching > 0) && (
+                      <div className="border-border border-t pt-2">
+                        <p className="text-foreground font-semibold">History of this code</p>
+                        <p>
+                          {legacy.firstSeen
+                            ? `First seen ${new Date(legacy.firstSeen).toLocaleDateString()} · `
+                            : ""}
+                          {legacy.commitsTouching} commit(s) touched it
+                        </p>
+                        {legacy.coChanged.length > 0 && (
+                          <p className="text-[10px]">
+                            Usually changes with:{" "}
+                            {legacy.coChanged.map((entry) => `${entry.path} ×${entry.count}`).join(", ")}
+                          </p>
+                        )}
+                      </div>
+                    )}
                     <div>
                       <p className="text-foreground font-semibold">Before you change it</p>
                       <ol className="mt-1 space-y-1">
@@ -3835,11 +3944,26 @@ function MentorPanelInner({
                     </div>
                   </IssueCard>
 
-                  {issueDetail &&
-                    (issueDetail.linkedCommits.length > 0 || issueDetail.linkedPulls.length > 0) && (
-                      <IssueCard icon={GitCommit} title="The code behind this issue">
-                        {issueDetail.linkedCommits.map((commit) => (
-                          <div key={commit.sha}>
+                  {layers.length > 0 && (
+                    <IssueCard icon={FileCode2} title="Architecture layers">
+                      <ul className="space-y-0.5">
+                        {layers.map((entry) => (
+                          <li key={entry.path} className="flex items-center justify-between gap-2">
+                            <span className="truncate font-mono text-[10px]">{entry.path}</span>
+                            <span className="border-border shrink-0 rounded-full border px-2 py-0.5 text-[9px]">
+                              {entry.layer}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </IssueCard>
+                  )}
+
+                  {(commits.length > 0 || pulls.length > 0) && (
+                    <IssueCard icon={GitCommit} title="The code behind this issue">
+                      {commits.map((commit) => (
+                        <div key={commit.sha}>
+                          {commit.url ? (
                             <a
                               href={commit.url}
                               target="_blank"
@@ -3848,14 +3972,18 @@ function MentorPanelInner({
                             >
                               {commit.sha.slice(0, 10)}
                             </a>
-                            <span className="ml-2 text-[10px]">
-                              {new Date(commit.date).toLocaleDateString()}
-                            </span>
-                            <p className="mt-0.5 text-xs">{commit.message}</p>
-                          </div>
-                        ))}
-                        {issueDetail.linkedPulls.map((pull) => (
-                          <div key={pull.number}>
+                          ) : (
+                            <span className="font-mono text-[11px]">{commit.sha.slice(0, 10)}</span>
+                          )}
+                          <span className="ml-2 text-[10px]">
+                            {new Date(commit.date).toLocaleDateString()}
+                          </span>
+                          <p className="mt-0.5 text-xs">{commit.message}</p>
+                        </div>
+                      ))}
+                      {pulls.map((pull) => (
+                        <div key={pull.number}>
+                          {pull.url ? (
                             <a
                               href={pull.url}
                               target="_blank"
@@ -3865,11 +3993,17 @@ function MentorPanelInner({
                               <GitPullRequest className="mr-1 inline size-3" />#{pull.number}{" "}
                               {pull.title}
                             </a>
-                            <span className="ml-2 text-[10px]">{pull.state}</span>
-                          </div>
-                        ))}
-                      </IssueCard>
-                    )}
+                          ) : (
+                            <span className="text-[11px] font-medium">
+                              <GitPullRequest className="mr-1 inline size-3" />#{pull.number}{" "}
+                              {pull.title}
+                            </span>
+                          )}
+                          <span className="ml-2 text-[10px]">{pull.state}</span>
+                        </div>
+                      ))}
+                    </IssueCard>
+                  )}
                 </>
               );
             })()}
