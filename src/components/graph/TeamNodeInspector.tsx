@@ -850,7 +850,7 @@ export function TeamArchitectureFacts({
               key={`${item.repo}::${item.path}`}
               href={archGithubUrl(item.repo, item.path)}
               path={`${repoShort(item.repo)} · ${item.path}`}
-              tag={`${item.count} importers`}
+              tag={`${item.count} dependents`}
             />
           ))
         ) : (

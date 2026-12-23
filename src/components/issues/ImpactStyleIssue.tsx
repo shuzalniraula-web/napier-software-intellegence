@@ -66,7 +66,7 @@ export type IssueView = {
 };
 
 function shortWhen(value?: string | null) {
-  if (!value) return "date unavailable";
+  if (!value) return "no date recorded";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value.slice(0, 10) : date.toLocaleDateString();
 }
@@ -140,13 +140,13 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
             {view.impactLevel || "unknown"} risk
           </span>
           <span className="flex items-center gap-1.5">
-            <Repeat className="size-3.5" /> {view.recurrence} recorded failure(s)
+            <Repeat className="size-3.5" /> broke {view.recurrence} time(s) before
           </span>
           <span className="flex items-center gap-1.5">
             <CalendarClock className="size-3.5" /> first {shortWhen(view.firstAt)} · last {shortWhen(view.lastAt)}
           </span>
           <span className="flex items-center gap-1.5">
-            <ShieldAlert className="size-3.5" /> {view.dependentsCount} dependent file(s)
+            <ShieldAlert className="size-3.5" /> {view.dependentsCount} file(s) use this
           </span>
         </div>
       </header>
@@ -157,7 +157,7 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
           <span className="text-foreground rounded-full border border-border px-2 py-0.5 text-[10px] font-bold">
             {level}
           </span>
-          <span>{levels[0]?.why ?? "No path was mapped to this issue."}</span>
+          <span>{levels[0]?.why ?? "We couldn't find which files this issue is about."}</span>
         </p>
         {places.length > 0 ? (
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
@@ -169,7 +169,7 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
             ))}
           </ul>
         ) : (
-          <p>No file or data path was recorded for this issue.</p>
+          <p>No files were linked to this issue.</p>
         )}
         {levels.length > 1 && (
           <p className="text-[10px]">
@@ -185,12 +185,12 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
             <p className="text-sm font-medium text-foreground">{view.rootCause.title}</p>
             <p>{view.rootCause.lesson}</p>
             <p className="text-[10px]">
-              Learned kind: {view.rootCause.kind} · confidence {Math.round(view.rootCause.confidence * 100)}% ·
-              break rate {Math.round(view.rootCause.breakRate * 100)}%
+              Lesson: {view.rootCause.kind} · confidence {Math.round(view.rootCause.confidence * 100)}% ·
+              broke after {Math.round(view.rootCause.breakRate * 100)}% of changes
             </p>
           </div>
         ) : (
-          <p>No consequence lesson is recorded for this path yet — the root cause becomes visible here the first time a real outcome is observed.</p>
+          <p>Nothing recorded yet — the reason will show up here after the first real fix is tracked.</p>
         )}
       </Card>
 
@@ -209,19 +209,19 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
             ))}
           </ol>
         ) : (
-          <p>No individual failure events are stored.</p>
+          <p>No past problems recorded here.</p>
         )}
       </Card>
 
       <Card icon={ShieldAlert} title="What depends on it">
         <p className="text-[11px]">
-          Changing this code reaches {view.dependentsCount} dependent file(s); the code itself imports{" "}
-          {view.micro.length} other file(s). That is the path a break follows.
+          If this code changes, {view.dependentsCount} file(s) that use it could break. This code
+          uses {view.micro.length} other file(s).
         </p>
         <div className="mt-3 grid gap-5 lg:grid-cols-2">
           <div>
             <p className="text-[10px] font-semibold tracking-wide uppercase">
-              Direct dependents · {view.dependents.length}
+              Files that use this · {view.dependents.length}
             </p>
             {view.dependents.length ? (
               <ul className="mt-2 divide-y divide-border/50">
@@ -235,12 +235,12 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-[11px]">Nothing in the stored analysis imports this file.</p>
+              <p className="mt-2 text-[11px]">No other file uses this code.</p>
             )}
           </div>
           <div>
             <p className="text-[10px] font-semibold tracking-wide uppercase">
-              Micro-dependencies · {view.micro.length}
+              Files this code uses · {view.micro.length}
             </p>
             {view.micro.length ? (
               <ul className="mt-2 divide-y divide-border/50">
@@ -252,7 +252,7 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-[11px]">No stored imports for this code.</p>
+              <p className="mt-2 text-[11px]">This code doesn't use other files.</p>
             )}
           </div>
         </div>
@@ -267,16 +267,16 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
         {(view.services.length > 0 || view.entrypoints.length > 0) && (
           <div className="mt-4 grid gap-3 text-[11px] sm:grid-cols-2">
             {view.services.length > 0 && (
-              <p><span className="text-foreground font-semibold">Services reached: </span>{view.services.join(", ")}</p>
+              <p><span className="text-foreground font-semibold">Also touches: </span>{view.services.join(", ")}</p>
             )}
             {view.entrypoints.length > 0 && (
-              <p><span className="text-foreground font-semibold">Endpoints affected: </span><span className="font-mono">{view.entrypoints.join(", ")}</span></p>
+              <p><span className="text-foreground font-semibold">Pages and APIs affected: </span><span className="font-mono">{view.entrypoints.join(", ")}</span></p>
             )}
           </div>
         )}
         <p className="mt-3 border-t border-border pt-3 text-[11px]">
-          <span className="text-foreground font-semibold">The logic: </span>
-          {view.verdict || "The chain above is the route a failure takes from this issue to the rest of the system."}
+          <span className="text-foreground font-semibold">In short: </span>
+          {view.verdict || "That's the path a problem here would travel."}
         </p>
       </Card>
 
@@ -319,14 +319,14 @@ export function ImpactStyleIssue({ view }: { view: IssueView }) {
       <Card icon={Wrench} title="Stop it happening again">
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="border-border/60 bg-background/40 rounded-lg border p-3">
-            <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wide uppercase"><Repeat className="size-3.5" /> Recurrence</p>
+            <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wide uppercase"><Repeat className="size-3.5" /> Broke before</p>
             <p className="mt-1.5 text-2xl font-bold">{view.recurrence}<span className="text-muted-foreground ml-1 text-xs font-normal">time(s)</span></p>
             <p className="text-muted-foreground mt-1 text-[10px]">First {shortWhen(view.firstAt)} · last {shortWhen(view.lastAt)}</p>
           </div>
           <div className="border-border/60 bg-background/40 rounded-lg border p-3">
-            <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wide uppercase"><ShieldAlert className="size-3.5" /> Blast radius preview</p>
+            <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wide uppercase"><ShieldAlert className="size-3.5" /> What could break</p>
             <p className="mt-1.5 text-2xl font-bold">{view.dependentsCount}</p>
-            <p className="text-muted-foreground mt-1 text-[10px]">runtime dependent(s) break if you change this — run the guard with your exact before/after first.</p>
+            <p className="text-muted-foreground mt-1 text-[10px]">file(s) that use this could break if you change it — check with the guard first, using your exact before/after.</p>
           </div>
           <div className="border-border/60 bg-background/40 rounded-lg border p-3">
             <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wide uppercase"><CheckCircle2 className="size-3.5" /> Tests covering this path</p>

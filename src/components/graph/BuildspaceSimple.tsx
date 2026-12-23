@@ -263,7 +263,7 @@ export function BuildspaceSimple({
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-muted-foreground flex-1 text-[10px]">
-                {importers.length} direct importer(s) · {selectedFile?.services.length ?? 0}{" "}
+                {importers.length} users that depend · {selectedFile?.services.length ?? 0}{" "}
                 service(s) · role {selectedFile?.role ?? "unknown"}
               </p>
               {onJumpToPath && (

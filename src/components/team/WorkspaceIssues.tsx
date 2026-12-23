@@ -844,19 +844,19 @@ export function WorkspaceIssues({
                 }
               />
               <BigCard
-                label="Direct dependents"
+                label="Files that use this"
                 value={String(detail.dependencies.directCount)}
-                sub="Files that import the touched code"
+                sub="Files that use the touched code"
               />
               <BigCard
                 label="Impact"
                 value={detail.impact.level}
-                sub={`${detail.impact.runtimeDependents} runtime dependent${detail.impact.runtimeDependents === 1 ? "" : "s"} reach it`}
+                sub={`${detail.impact.runtimeDependents} file${detail.impact.runtimeDependents === 1 ? "" : "s"} could be affected`}
               />
             </div>
 
             <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
-              <Label>How the impact travels</Label>
+              <Label>How a problem spreads</Label>
               <p className="text-muted-foreground mt-2 text-[13px] leading-relaxed">
                 Touches{" "}
                 <span className="text-foreground font-medium">
@@ -864,17 +864,17 @@ export function WorkspaceIssues({
                 </span>{" "}
                 in{" "}
                 <span className="text-foreground font-medium">{detail.areas.length} area(s)</span> ·
-                imported by{" "}
+                used by{" "}
                 <span className="text-foreground font-medium">
                   {detail.dependencies.directCount}
                 </span>{" "}
-                dependent(s) · which import{" "}
+                file(s) · and it uses{" "}
                 <span className="text-foreground font-medium">
                   {detail.dependencies.micro.length}
                 </span>{" "}
                 more
                 {detail.dependencies.entrypoints.length > 0
-                  ? ` · reaches ${detail.dependencies.entrypoints.length} entry point(s)`
+                  ? ` · reaches ${detail.dependencies.entrypoints.length} page(s)/API(s)`
                   : ""}
                 {detail.dependencies.services.length > 0
                   ? ` · ${detail.dependencies.services.length} service(s)`
@@ -888,11 +888,11 @@ export function WorkspaceIssues({
             </section>
 
             <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
-              <Label>Dependencies — who breaks, what it depends on</Label>
+              <Label>What could break, and what it needs</Label>
               <div className="mt-3 grid gap-5 sm:grid-cols-2">
                 <div>
                   <p className="text-[11px] font-semibold">
-                    Direct dependents · {detail.dependencies.directCount}
+                    Files that use this · {detail.dependencies.directCount}
                   </p>
                   {detail.dependencies.direct.length ? (
                     <ul className="mt-1 divide-y divide-border/50">
@@ -906,14 +906,13 @@ export function WorkspaceIssues({
                     </ul>
                   ) : (
                     <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
-                      No stored importers — nothing in the analysis imports this file. Tap a
-                      dependent anywhere to open that exact code.
+                      No other file uses this code. Tap a file anywhere to open that exact code.
                     </p>
                   )}
                 </div>
                 <div>
                   <p className="text-[11px] font-semibold">
-                    Micro-dependencies · {detail.dependencies.micro.length}
+                    Files this code uses · {detail.dependencies.micro.length}
                   </p>
                   {detail.dependencies.micro.length ? (
                     <ul className="mt-1 divide-y divide-border/50">
@@ -927,7 +926,7 @@ export function WorkspaceIssues({
                     </ul>
                   ) : (
                     <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
-                      No stored imports for this code.
+                      This code doesn't use other files.
                     </p>
                   )}
                 </div>
@@ -946,7 +945,7 @@ export function WorkspaceIssues({
                   )}
                   {detail.dependencies.services.length > 0 && (
                     <div>
-                      <p className="font-semibold">Services reached</p>
+                      <p className="font-semibold">Also touches</p>
                       <p className="text-muted-foreground mt-0.5 text-[10px]">
                         {detail.dependencies.services.join(", ")}
                       </p>
@@ -954,7 +953,7 @@ export function WorkspaceIssues({
                   )}
                   {detail.dependencies.entrypoints.length > 0 && (
                     <div>
-                      <p className="font-semibold">Endpoints affected</p>
+                      <p className="font-semibold">Pages and APIs affected</p>
                       <p className="text-muted-foreground mt-0.5 font-mono text-[10px] break-all">
                         {detail.dependencies.entrypoints.join(", ")}
                       </p>
@@ -1038,14 +1037,14 @@ export function WorkspaceIssues({
             </section>
 
             <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
-              <Label>Impact on the organization</Label>
+              <Label>Other repos affected</Label>
               {detail.organizationImpact.repositories.length ? (
                 <div className="mt-3 space-y-4">
                   {detail.organizationImpact.repositories.map((entry) => (
                     <div key={entry.repository}>
                       <p className="text-[12px] font-semibold">{entry.repository}</p>
                       <p className="text-muted-foreground text-[11px]">
-                        {entry.importers.length} file(s) import this code
+                        {entry.importers.length} file(s) use this code
                         {entry.sharedServices.length
                           ? ` · shared services: ${entry.sharedServices.join(", ")}`
                           : ""}
@@ -1061,13 +1060,13 @@ export function WorkspaceIssues({
                     <span className="font-semibold">
                       {detail.organizationImpact.totalImporters}
                     </span>{" "}
-                    file(s) across {detail.organizationImpact.repositories.length} other
-                    repository(ies) depend on this code — a fix must consider all of them.
+                    file(s) in {detail.organizationImpact.repositories.length} other repo(s) use
+                    this code — a fix must think about all of them.
                   </p>
                 </div>
               ) : (
                 <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
-                  No other team repository imports this code in the stored analyses.
+                  No other repo uses this code.
                 </p>
               )}
             </section>
@@ -1113,10 +1112,10 @@ export function WorkspaceIssues({
                         </span>
                       </li>
                       <li>
-                        <span className="font-semibold">4. Verify with the guard:</span> run
-                        blast_radius with the exact before/after of every changed file. Blast level
+                        <span className="font-semibold">4. Verify with the guard:</span> run the
+                        safety check with the exact before/after of every changed file. Blast level
                         here is <span className="font-semibold">{detail.impact.level}</span> —{" "}
-                        {detail.impact.runtimeDependents} runtime dependent(s). Only a clear verdict
+                        {detail.impact.runtimeDependents} file(s) use this code. Only a clear verdict
                         means the issue is truly fixed.
                       </li>
                     </ol>

@@ -119,7 +119,7 @@ function buildView(error: RecordedError, evidence: Evidence | null, dependents: 
     lastAt: error.at,
     checklist: [
       `Open ${path || "the affected file"} and read the recorded output lines.`,
-      dependents ? `Update ${dependents} dependent file(s) before changing this file.` : "Check the importers before changing this file.",
+      dependents ? `Update the ${dependents} file(s) that use this before changing it.` : "Check what uses this file before changing it.",
       "Run blast_radius with the exact before/after before committing.",
       error.fixed ? "The fix is recorded — verify the outcome after it lands." : "UNSOLVED: no fix is stored. Write one and record the real outcome.",
     ],

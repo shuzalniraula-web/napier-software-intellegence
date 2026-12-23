@@ -471,13 +471,13 @@ export function IssueDeepDive({
             {/* dependencies */}
             <section className="rounded-xl border border-border p-4">
               <h3 className="flex items-center gap-2 text-sm font-semibold">
-                <ShieldAlert className="size-4" /> Dependencies & impact
+                <ShieldAlert className="size-4" /> Dependencies
               </h3>
               <p className="text-muted-foreground mt-1 text-[11px]">{detail.impact.verdict}</p>
               <div className="mt-3 grid gap-4 sm:grid-cols-2">
                 <div>
                   <p className="text-[10px] font-semibold tracking-wide uppercase">
-                    Direct dependents · {detail.dependencies.directCount}
+                    Files that use this · {detail.dependencies.directCount}
                   </p>
                   {detail.dependencies.direct.length ? (
                     <ul className="mt-1.5 divide-y divide-border/50">
@@ -499,12 +499,12 @@ export function IssueDeepDive({
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-muted-foreground mt-2 text-[11px]">No stored importers.</p>
+                    <p className="text-muted-foreground mt-2 text-[11px]">No other file uses this code.</p>
                   )}
                 </div>
                 <div>
                   <p className="text-[10px] font-semibold tracking-wide uppercase">
-                    Micro-dependencies · {detail.dependencies.micro.length}
+                    Files this code uses · {detail.dependencies.micro.length}
                   </p>
                   {detail.dependencies.micro.length ? (
                     <ul className="mt-1.5 divide-y divide-border/50">
@@ -541,7 +541,7 @@ export function IssueDeepDive({
                   )}
                   {detail.dependencies.services.length > 0 && (
                     <div>
-                      <p className="font-semibold">Services reached</p>
+                      <p className="font-semibold">Also touches</p>
                       <p className="text-muted-foreground text-[10px]">
                         {detail.dependencies.services.slice(0, 6).join(", ")}
                       </p>
@@ -549,7 +549,7 @@ export function IssueDeepDive({
                   )}
                   {detail.dependencies.entrypoints.length > 0 && (
                     <div>
-                      <p className="font-semibold">Endpoints affected</p>
+                      <p className="font-semibold">Pages and APIs affected</p>
                       <p className="text-muted-foreground font-mono text-[10px]">
                         {detail.dependencies.entrypoints.slice(0, 4).join(", ")}
                       </p>
@@ -562,7 +562,7 @@ export function IssueDeepDive({
             {/* the logic of the impact */}
             <section className="rounded-xl border border-border p-4">
               <h3 className="flex items-center gap-2 text-sm font-semibold">
-                <ShieldCheck className="size-4" /> The logic of the impact
+                <ShieldCheck className="size-4" /> In short
               </h3>
               <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
                 The issue touches{" "}
@@ -571,40 +571,39 @@ export function IssueDeepDive({
                 </span>{" "}
                 in{" "}
                 <span className="text-foreground font-medium">{detail.areas.length} area(s)</span>.
-                Those files are imported by{" "}
+                Those files are used by{" "}
                 <span className="text-foreground font-medium">
                   {detail.dependencies.directCount}
                 </span>{" "}
-                dependent file(s), which themselves import{" "}
+                file(s), which themselves use{" "}
                 <span className="text-foreground font-medium">
                   {detail.dependencies.micro.length}
                 </span>{" "}
                 other file(s)
                 {detail.dependencies.entrypoints.length > 0
-                  ? ` — and the chain reaches ${detail.dependencies.entrypoints.length} page/API entry point(s)`
+                  ? ` — and it reaches ${detail.dependencies.entrypoints.length} page(s)/API(s)`
                   : ""}
                 {detail.dependencies.services.length > 0
                   ? ` and ${detail.dependencies.services.length} service(s)`
                   : ""}
-                . That is the path a failure travels along: a change in the touched code propagates
-                through its importers to those endpoints, and anything upstream of them breaks with
-                it.
+                . That's the path a problem travels: a change here can break the files that use
+                it, and the pages/APIs they power.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
-                  {detail.dependencies.directCount} direct dependents
+                  {detail.dependencies.directCount} file(s) use this
                 </span>
                 <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
-                  {detail.dependencies.micro.length} micro-dependencies
+                  {detail.dependencies.micro.length} file(s) this code uses
                 </span>
                 <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
-                  {detail.dependencies.entrypoints.length} entry points
+                  {detail.dependencies.entrypoints.length} page(s)/API(s)
                 </span>
                 <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
                   {detail.dependencies.services.length} services
                 </span>
                 <span className="rounded-full border border-border px-2.5 py-1 text-[10px]">
-                  {detail.organizationImpact.totalImporters} cross-repo importers
+                  {detail.organizationImpact.totalImporters} file(s) in other repos use this
                 </span>
               </div>
             </section>
@@ -612,7 +611,7 @@ export function IssueDeepDive({
             {/* organization impact */}
             <section className="rounded-xl border border-border p-4">
               <h3 className="flex items-center gap-2 text-sm font-semibold">
-                <Building2 className="size-4" /> Impact on the organization
+                <Building2 className="size-4" /> Other repos affected
               </h3>
               {detail.organizationImpact.repositories.length ? (
                 <div className="mt-3 space-y-3">
@@ -623,7 +622,7 @@ export function IssueDeepDive({
                     >
                       <p className="text-[11px] font-semibold">{entry.repository}</p>
                       <p className="text-muted-foreground text-[10px]">
-                        {entry.importers.length} file(s) import this code
+                        {entry.importers.length} file(s) use this code
                         {entry.sharedServices.length
                           ? ` · shared services: ${entry.sharedServices.join(", ")}`
                           : ""}
@@ -689,10 +688,10 @@ export function IssueDeepDive({
                   </span>
                 </li>
                 <li>
-                  <span className="font-semibold">4. Verify with the guard:</span> run blast_radius
-                  with the exact before/after — blast level here is{" "}
+                  <span className="font-semibold">4. Verify with the guard:</span> run the safety
+                  check with the exact before/after — blast level here is{" "}
                   <span className="font-semibold">{detail.impact.level}</span> (
-                  {detail.impact.runtimeDependents} runtime dependent(s)). Only a clear verdict
+                  {detail.impact.runtimeDependents} file(s) use this code). Only a clear verdict
                   means the issue is truly fixed.
                 </li>
               </ol>

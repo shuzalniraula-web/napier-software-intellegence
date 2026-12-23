@@ -359,7 +359,7 @@ export function VirtualCodeLab({
               "",
               `COMMITS THAT TOUCHED IT: ${preflight.commits.map((c) => `${c.sha.slice(0, 8)} ${c.message}`).join(" | ") || "none stored"}`,
               `PULL REQUESTS: ${preflight.pullRequests.map((p) => `#${p.number} ${p.title} (${p.state})`).join(" | ") || "none stored"}`,
-              `IMPORTERS OF THIS FILE: ${preflight.importers.join(", ") || "none stored"}`,
+              `USERS OF THIS FILE: ${preflight.importers.join(", ") || "none stored"}`,
               `WHAT THIS FILE IMPORTS: ${preflight.imports.join(", ") || "none stored"}`,
               `RECORDED ROOT CAUSE ON THIS PATH: ${preflight.rootCause}`,
             ].join("\n"),

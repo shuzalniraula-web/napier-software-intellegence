@@ -169,13 +169,13 @@ function buildIssueView(
   const recurrence = legacy?.breakCount ?? 0;
   const dates = (legacy?.outages ?? []).map((outage) => outage.date).filter(Boolean).sort();
   const checklist = [
-    `Update ${detail.dependencies.directCount} dependent file(s) — every one imports code in this path.`,
+    `Update the ${detail.dependencies.directCount} file(s) that use this code — every one depends on it.`,
     detail.dependencies.tests.length
       ? `Run the ${detail.dependencies.tests.length} covering test file(s) before you change it.`
       : "No covering test is stored for this path — write one before changing it.",
     recurrence
-      ? `This path failed ${recurrence} time(s) before — run blast_radius with the exact before/after before committing.`
-      : "Run blast_radius with the exact before/after before committing.",
+      ? `This path failed ${recurrence} time(s) before — run the safety check with your exact before/after before committing.`
+      : "Run the safety check with your exact before/after before committing.",
     "Record the real outcome after the change lands, so the loop learns from it.",
     sourceCode.trim()
       ? "Read the file on the left with the offending lines marked, then change only what the issue names."
@@ -435,13 +435,13 @@ export function IssueWorkspace({
             extraContext: [
               `Issue: ${detail?.issue.title ?? ""}`,
               `Issue body: ${(detail?.issue.body ?? "").slice(0, 800)}`,
-              `Direct dependents (${detail?.dependencies.directCount ?? 0}): ${(detail?.dependencies.direct ?? []).slice(0, 12).map((e) => `${e.path}${e.line ? `:${e.line}` : ""}`).join(", ") || "none recorded"}`,
-              `Micro-dependencies: ${(detail?.dependencies.micro ?? []).slice(0, 12).map((e) => e.path).join(", ") || "none recorded"}`,
-              `Entry points: ${(detail?.dependencies.entrypoints ?? []).slice(0, 10).join(", ") || "none recorded"}`,
+              `Files that use this (${detail?.dependencies.directCount ?? 0}): ${(detail?.dependencies.direct ?? []).slice(0, 12).map((e) => `${e.path}${e.line ? `:${e.line}` : ""}`).join(", ") || "none recorded"}`,
+              `Files this code uses: ${(detail?.dependencies.micro ?? []).slice(0, 12).map((e) => e.path).join(", ") || "none recorded"}`,
+              `Pages/APIs that reach this: ${(detail?.dependencies.entrypoints ?? []).slice(0, 10).join(", ") || "none recorded"}`,
               `Services: ${(detail?.dependencies.services ?? []).slice(0, 10).join(", ") || "none recorded"}`,
               `Tests that cover this: ${(detail?.dependencies.tests ?? []).slice(0, 10).join(", ") || "none recorded"}`,
-              `Impact: ${detail?.impact.level ?? "unknown"}, ${detail?.impact.runtimeDependents ?? 0} runtime dependents. ${detail?.impact.verdict ?? ""}`,
-              `Other repositories importing this code: ${(detail?.organizationImpact.repositories ?? []).map((r) => `${r.repository} (${r.importers.length} importers)`).join("; ") || "none recorded"}`,
+              `Risk: ${detail?.impact.level ?? "unknown"}, ${detail?.impact.runtimeDependents ?? 0} files use this code. ${detail?.impact.verdict ?? ""}`,
+              `Other repositories using this code: ${(detail?.organizationImpact.repositories ?? []).map((r) => `${r.repository} (${r.importers.length} file(s))`).join("; ") || "none recorded"}`,
               `Recorded history on this path: ${evidence?.legacy ? `${evidence.legacy.changeCount ?? 0} changes, ${evidence.legacy.breakCount ?? 0} breaks, ${evidence.legacy.breakRatePercent ?? 0}% break rate${evidence.legacy.riskLevel ? `, ${evidence.legacy.riskLevel} risk` : ""}` : "no outcomes recorded"}`,
               `Past failures: ${(evidence?.legacy?.outages ?? []).map((o) => `${o.date}: ${o.summary}`).join("; ") || "none recorded"}`,
               `Last change: ${evidence?.legacy?.latestChange ? `${evidence.legacy.latestChange.message} (${evidence.legacy.latestChange.sha.slice(0, 8)})` : "not recorded"}`,
@@ -530,7 +530,7 @@ export function IssueWorkspace({
           {repository} #{number}
         </span>
         <span className={cn("rounded-full border px-2.5 py-1 text-[10px] font-bold", TONE[detail.impact.level])}>
-          {detail.impact.level} impact · {detail.impact.runtimeDependents} dependents
+          {detail.impact.level} impact · used by {detail.impact.runtimeDependents} file(s)
         </span>
         {lastSyncAt && (
           <span className="flex items-center gap-1.5 text-[11px] text-emerald-300/90" aria-live="polite">
@@ -588,7 +588,7 @@ export function IssueWorkspace({
                 ))}
               </div>
             ) : (
-              <p>No files were mapped to this issue.</p>
+              <p>No files linked to this issue yet.</p>
             )}
           </Section>
 
@@ -664,10 +664,10 @@ export function IssueWorkspace({
               Fix it
             </h2>
             <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
-              Napier sends the issue, the real source on the left, its {detail.dependencies.directCount}{" "}
-              dependents, {detail.dependencies.entrypoints.length} endpoints, {detail.dependencies.services.length}{" "}
-              services, and the recorded history to the model. The answer is parsed and diffed against
-              the real source before it is called a fix.
+              Napier sends the issue, the real source on the left, the {detail.dependencies.directCount}{" "}
+              file(s) that use it, {detail.dependencies.entrypoints.length} page(s)/API(s) it reaches,{" "}
+              {detail.dependencies.services.length} service(s), and the recorded history to the model.
+              The answer is checked against the real source before it is called a fix.
             </p>
             <button
               type="button"
