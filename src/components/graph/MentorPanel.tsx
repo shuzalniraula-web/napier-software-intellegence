@@ -3683,20 +3683,34 @@ function MentorPanelInner({
                 depth?.organization.repositories.length ??
                 0;
               const recurrences = depth?.failure.recurrences ?? 0;
-              const why = [
+              // The same line can arrive from several sources (issue body,
+              // Rust depth, impact verdict) — show each fact once.
+              const unique = (lines: Array<string | null | undefined>) => [
+                ...new Set(lines.filter((line): line is string => Boolean(line && line.trim()))),
+              ];
+              const why = unique([
                 selectedIssue.evidence,
-                ...(depth ? [depth.failure.evidence] : []),
-              ].filter((line): line is string => Boolean(line && line.trim()));
-              const when = [
+                depth?.failure.evidence,
+              ]);
+              const when = unique([
                 issueDetail
                   ? `opened ${new Date(issueDetail.issue.createdAt).toLocaleDateString()} · updated ${new Date(issueDetail.issue.updatedAt).toLocaleDateString()}`
                   : null,
                 ...(depth?.failure.incidents ?? []),
-              ].filter((line): line is string => Boolean(line));
+              ]);
+              // A file that is not in the stored analysis cannot be counted:
+              // "0 dependents" would be a false fact. Say what is true.
+              const analyzedPaths = new Set(
+                [...(teamSnapshots ?? []), ...(repositorySnapshot ? [repositorySnapshot] : [])]
+                  .flatMap((snap) => (snap?.analysis?.files ?? []).map((f) => f.path)),
+              );
+              const inAnalysis = paths.some((path) => analyzedPaths.has(path));
               const checklist = [
                 direct > 0
                   ? `Update the ${direct} file(s) that use this code first.`
-                  : "Nothing else uses this code yet.",
+                  : inAnalysis
+                    ? "Nothing else uses this code yet."
+                    : "Re-analyze the repository so we can see what uses this code.",
                 tests.length
                   ? `Run the ${tests.length} covering test(s) before changing it.`
                   : "No covering test stored — write one before changing.",
@@ -3735,16 +3749,25 @@ function MentorPanelInner({
                   </IssueCard>
 
                   <IssueCard icon={ShieldAlert} title="What depends on it">
-                    <p>
-                      {direct} file(s) use this code
-                      {tests.length ? ` · ${tests.length} covering test(s)` : ""}
-                      {otherRepos ? ` · ${otherRepos} other repo(s) use it` : ""}.
-                    </p>
+                    {!paths.length ? (
+                      <p>No file is mapped to this issue yet, so there is nothing to count.</p>
+                    ) : !inAnalysis ? (
+                      <p>
+                        This file is not in the stored analysis yet, so we can't count what
+                        depends on it. Re-analyze the repository and the dependents appear here.
+                      </p>
+                    ) : (
+                      <p>
+                        {direct} file(s) use this code
+                        {tests.length ? ` · ${tests.length} covering test(s)` : ""}
+                        {otherRepos ? ` · ${otherRepos} other repo(s) use it` : ""}.
+                      </p>
+                    )}
                     {services.length > 0 && <p>Also touches: {services.join(", ")}</p>}
                     {entrypoints.length > 0 && (
                       <p className="font-mono text-[10px]">Pages and APIs: {entrypoints.join(", ")}</p>
                     )}
-                    {issueDetail?.impact.verdict && (
+                    {inAnalysis && issueDetail?.impact.verdict && (
                       <p className="border-border border-t pt-2">
                         <span className="text-foreground font-semibold">In short: </span>
                         {issueDetail.impact.verdict}
