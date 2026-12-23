@@ -52,6 +52,7 @@ import {
   type ClassifyResponse,
   type ClosedIssueWire,
   type ClosedResponseWire,
+  type IntelligenceIssue,
   type IssueDepthWire,
   type IssueTabId,
   type SourceForClassify,
@@ -903,6 +904,103 @@ function IssuePathButton({
 const SYSTEM_GROUP_HEADER_CLASS =
   "text-muted-foreground pt-1 font-mono text-[9px] font-semibold tracking-wider uppercase";
 
+/** Unified inline detail view for a clicked issue — same for every tab. */
+type SelectedIssueView = {
+  tab: "open" | "blast" | "drift" | "ready" | "blocked";
+  title: string;
+  number?: string | undefined;
+  severity?: string | undefined;
+  evidence?: string | undefined;
+  url?: string | undefined;
+  files: string[];
+  facts: string[];
+};
+
+function issueNumberOf(id: string, url?: string): string | undefined {
+  const fromUrl = (url ?? "").match(/\/(?:issues|pull)\/(\d+)/)?.[1];
+  if (fromUrl) return fromUrl;
+  // Only a purely numeric id is a GitHub number — classify ids like
+  // "blast-1" must never be mistaken for issue #1.
+  return /^\d+$/.test(id ?? "") ? id : undefined;
+}
+
+function blastIssueView(issue: IntelligenceIssue): SelectedIssueView {
+  const blast = issue.blast;
+  const maxHop = blast ? blast.affectedNodes.reduce((m, n) => Math.max(m, n.hopDistance), 0) : 0;
+  const direct = blast ? blast.affectedNodes.filter((n) => n.hopDistance === 1).length : 0;
+  return {
+    tab: "blast",
+    title: blast ? `${blast.originSymbol} — blast risk` : issue.title,
+    number: issueNumberOf(issue.id),
+    severity: issue.severity,
+    evidence: issue.evidence,
+    files: blast ? [blast.originFile, ...blast.affectedNodes.map((n) => n.filePath)] : [],
+    facts: blast
+      ? [
+          `Changed symbol ${blast.originSymbol} in ${blast.originFile} (${blast.changeType.replace(/_/g, " ")})${blast.originCommit ? ` · commit ${blast.originCommit.slice(0, 7)}` : ""}`,
+          `${blast.totalImpactedFiles} file(s) depend on it within ${maxHop} hop(s)${direct ? ` · ${direct} direct (hop 1, highest risk)` : ""} and can break without being edited.`,
+          ...blast.affectedNodes
+            .slice(0, 8)
+            .map((n) => `hop ${n.hopDistance}: ${n.filePath} — ${n.breakageReason}`),
+        ]
+      : [],
+  };
+}
+
+function driftIssueView(issue: IntelligenceIssue): SelectedIssueView {
+  const drift = issue.drift;
+  return {
+    tab: "drift",
+    title: drift ? humanDriftType(drift.driftType) : issue.title,
+    number: issueNumberOf(issue.id),
+    severity: issue.severity,
+    evidence: drift?.detail ?? issue.evidence,
+    files: drift ? [drift.file] : [],
+    facts: drift
+      ? [
+          `Rule ${drift.violatedRuleId}${drift.baselineValue !== undefined ? ` · baseline ${drift.baselineValue} → current ${drift.currentValue}` : ""}`,
+          drift.detail,
+          ...(drift.bisectFirstBadCommit
+            ? [`First bad commit: ${drift.bisectFirstBadCommit.slice(0, 7)}`]
+            : []),
+        ]
+      : [],
+  };
+}
+
+function readyIssueView(issue: IntelligenceIssue, blocked: boolean): SelectedIssueView {
+  const proof = issue.resolution?.verificationProof;
+  const blocker = issue.resolution?.blocker;
+  const gate = (label: string, passed?: boolean) => `${passed ? "✓" : "✗"} ${label}`;
+  return {
+    tab: blocked ? "blocked" : "ready",
+    title: issue.title,
+    number: issueNumberOf(issue.id),
+    severity: issue.severity,
+    evidence: issue.evidence,
+    files: issue.file ? [issue.file] : [],
+    facts: blocked
+      ? blocker
+        ? [
+            `Blocked: ${blocker.blockerType.replace(/_/g, " ")} — ${blocker.summary}`,
+            ...blocker.options.map((o) => `${o.label} — ${o.impactSummary}`),
+            ...(blocker.downstreamImpactedFiles > 0
+              ? [`Downstream impact: ${blocker.downstreamImpactedFiles} file(s)`]
+              : []),
+          ]
+        : []
+      : proof
+        ? [
+            "Why ready: a candidate fix passed all four verification gates, so it can be merged after review.",
+            gate("Typecheck / build", proof.typecheckOrBuildPassed),
+            gate("Tests", proof.testsPassed),
+            gate("Downstream blast clear", proof.downstreamBlastClear),
+            gate("Zero new drift", proof.zeroNewDrift),
+          ]
+        : [],
+  };
+}
+
 function systemGroupedRows<T>(
   issues: T[],
   grouped: boolean,
@@ -917,11 +1015,11 @@ function systemGroupedRows<T>(
 
 function BlastRiskList({
   data,
-  onJumpToPath,
+  onOpenIssue,
   grouped = false,
 }: {
   data: ClassifyResponse;
-  onJumpToPath?: ((path: string) => void) | undefined;
+  onOpenIssue?: ((issue: IntelligenceIssue) => void) | undefined;
   grouped?: boolean;
 }) {
   const rows = systemGroupedRows(data.blastRisk, grouped, (issue) => ({
@@ -943,8 +1041,8 @@ function BlastRiskList({
   return (
     <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-2">
       <p className="text-muted-foreground font-mono text-[9px]">
-        Showing all {data.blastRisk.length} blast risk group(s) · every exposed file listed, no
-        truncation
+        Showing all {data.blastRisk.length} blast risk group(s) · click a finding to open it here
+        with its dependencies · every exposed file listed, no truncation
       </p>
       {rows.map((row) => {
         if (row.kind === "header")
@@ -964,20 +1062,23 @@ function BlastRiskList({
             variants={cardIn}
             whileHover={{ y: -1 }}
             transition={SPRING_TACTILE}
-            className="border-border bg-surface hover:border-primary/30 rounded-lg border px-3 py-2.5 transition-colors"
+            onClick={() => onOpenIssue?.(issue)}
+            className="border-border bg-surface hover:border-primary/30 cursor-pointer rounded-lg border px-3 py-2.5 transition-colors"
+            title="Open this finding here, with its dependencies"
           >
             <div className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
+              <button
+                type="button"
+                onClick={() => onOpenIssue?.(issue)}
+                className="min-w-0 flex-1 truncate text-left text-[12px] font-medium hover:underline"
+                title="Open this finding here, with its dependencies"
+              >
                 {report.originSymbol}
-              </span>
+              </button>
               <SeverityBadge severity={issue.severity} />
             </div>
             <div className="mt-0.5 flex min-w-0 items-center gap-1">
-              <IssuePathButton
-                path={report.originFile}
-                onJumpToPath={onJumpToPath}
-                title={`Open the code that changed (${report.originSymbol}) in the graph`}
-              />
+              <IssuePathButton path={report.originFile} title={report.originFile} />
               <span className="text-muted-foreground shrink-0 font-mono text-[10px]">
                 · {report.changeType.replace(/_/g, " ")}
                 {report.originCommit ? ` · ${report.originCommit.slice(0, 7)}` : ""}
@@ -994,7 +1095,7 @@ function BlastRiskList({
                 ? `${directCount} file(s) import this directly (hop 1, highest risk); `
                 : ""}
               {report.totalImpactedFiles} file(s) depend on it within {maxHop} hop(s) and can break
-              without being edited. Click any file below to open it in the graph:
+              without being edited. Click this finding to see it with its dependencies:
             </p>
             <ul className="mt-1 space-y-1">
               {report.affectedNodes.map((node) => (
@@ -1012,11 +1113,7 @@ function BlastRiskList({
                   >
                     hop {node.hopDistance}
                   </span>
-                  <IssuePathButton
-                    path={node.filePath}
-                    onJumpToPath={onJumpToPath}
-                    title={`Open in the graph — ${node.breakageReason}`}
-                  />
+                  <IssuePathButton path={node.filePath} title={node.breakageReason} />
                   <span className="flex shrink-0 flex-col items-end gap-0.5">
                     <span className="text-muted-foreground font-mono text-[9px]">
                       {Math.round(node.confidence * 100)}%
@@ -1050,11 +1147,11 @@ function humanDriftType(driftType: string) {
 
 function SilentDriftList({
   data,
-  onJumpToPath,
+  onOpenIssue,
   grouped = false,
 }: {
   data: ClassifyResponse;
-  onJumpToPath?: ((path: string) => void) | undefined;
+  onOpenIssue?: ((issue: IntelligenceIssue) => void) | undefined;
   grouped?: boolean;
 }) {
   const rows = systemGroupedRows(data.silentDrift, grouped, (issue) => ({
@@ -1077,7 +1174,8 @@ function SilentDriftList({
   return (
     <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-2">
       <p className="text-muted-foreground font-mono text-[9px]">
-        Showing all {data.silentDrift.length} silent drift finding(s) · no truncation
+        Showing all {data.silentDrift.length} silent drift finding(s) · click a finding to open
+        it here with its dependencies · no truncation
       </p>
       {rows.map((row) => {
         if (row.kind === "header")
@@ -1095,16 +1193,23 @@ function SilentDriftList({
             variants={cardIn}
             whileHover={{ y: -1 }}
             transition={SPRING_TACTILE}
-            className="border-border bg-surface hover:border-[var(--attention)]/40 rounded-lg border px-3 py-2.5 transition-colors"
+            onClick={() => onOpenIssue?.(issue)}
+            className="border-border bg-surface hover:border-[var(--attention)]/40 cursor-pointer rounded-lg border px-3 py-2.5 transition-colors"
+            title="Open this finding here, with its dependencies"
           >
             <div className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
+              <button
+                type="button"
+                onClick={() => onOpenIssue?.(issue)}
+                className="min-w-0 flex-1 truncate text-left text-[12px] font-medium hover:underline"
+                title="Open this finding here, with its dependencies"
+              >
                 {humanDriftType(drift.driftType)}
-              </span>
+              </button>
               <SeverityBadge severity={issue.severity} />
             </div>
             <div className="mt-0.5 flex min-w-0 items-center gap-1">
-              <IssuePathButton path={drift.file} onJumpToPath={onJumpToPath} />
+              <IssuePathButton path={drift.file} />
               <span className="text-muted-foreground shrink-0 font-mono text-[10px]">
                 · rule {drift.violatedRuleId}
                 {drift.baselineValue !== undefined
@@ -1116,8 +1221,8 @@ function SilentDriftList({
             <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
               <span className="font-semibold text-foreground">Impact: </span>
               {drift.baselineValue !== undefined
-                ? `Measured ${drift.baselineValue} before, ${drift.currentValue} now — this regression is measured against the stored baseline, not guessed. Nothing may have crashed yet, but this is where future failures grow. Click the file above to inspect it.`
-                : `Nothing may have crashed yet, but this pattern is degrading underneath working code. Click the file above to inspect it.`}
+                ? `Measured ${drift.baselineValue} before, ${drift.currentValue} now — this regression is measured against the stored baseline, not guessed. Nothing may have crashed yet, but this is where future failures grow. Click this finding to see it with its dependencies.`
+                : `Nothing may have crashed yet, but this pattern is degrading underneath working code. Click this finding to see it with its dependencies.`}
             </p>
           </motion.div>
         );
@@ -1128,11 +1233,11 @@ function SilentDriftList({
 
 function ReadyBlockedList({
   data,
-  onJumpToPath,
+  onOpenIssue,
   grouped = false,
 }: {
   data: ClassifyResponse;
-  onJumpToPath?: ((path: string) => void) | undefined;
+  onOpenIssue?: ((issue: IntelligenceIssue, blocked: boolean) => void) | undefined;
   grouped?: boolean;
 }) {
   const toInput = (issue: ClassifyResponse["ready"][number]): IssueGroupInput => ({
@@ -1176,9 +1281,18 @@ function ReadyBlockedList({
               variants={cardIn}
               whileHover={{ y: -1 }}
               transition={SPRING_TACTILE}
-              className="border-emerald-500/30 bg-surface hover:border-emerald-500/50 rounded-lg border px-3 py-2.5 transition-colors"
+              onClick={() => onOpenIssue?.(issue, false)}
+              className="border-emerald-500/30 bg-surface hover:border-emerald-500/50 cursor-pointer rounded-lg border px-3 py-2.5 transition-colors"
+              title="Open this issue here, with its dependencies"
             >
-              <p className="text-[12px] font-medium">{issue.title}</p>
+              <button
+                type="button"
+                onClick={() => onOpenIssue?.(issue, false)}
+                className="text-left text-[12px] font-medium hover:underline"
+                title="Open this issue here, with its dependencies"
+              >
+                {issue.title}
+              </button>
               <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
                 <span className="font-semibold text-foreground">Why ready: </span>
                 a candidate fix passed all four verification gates below, so it can be merged
@@ -1187,7 +1301,7 @@ function ReadyBlockedList({
               {issue.file && (
                 <div className="mt-1 flex min-w-0 items-center gap-1">
                   <span className="text-muted-foreground shrink-0 text-[10px]">Code:</span>
-                  <IssuePathButton path={issue.file} onJumpToPath={onJumpToPath} />
+                  <IssuePathButton path={issue.file} />
                 </div>
               )}
               <ul className="mt-1.5 space-y-0.5">
@@ -1216,7 +1330,7 @@ function ReadyBlockedList({
                 ))}
               </ul>
               {issue.resolution?.verifiedPatchDiff && (
-                <details className="mt-2">
+                <details className="mt-2" onClick={(event) => event.stopPropagation()}>
                   <summary className="text-primary cursor-pointer text-[10px] hover:underline">
                     Verified patch (1-click merge)
                   </summary>
@@ -1256,12 +1370,19 @@ function ReadyBlockedList({
                 variants={cardIn}
                 whileHover={{ y: -1 }}
                 transition={SPRING_TACTILE}
-                className="border-border bg-surface hover:border-rose-400/40 rounded-lg border px-3 py-2.5 transition-colors"
+                onClick={() => onOpenIssue?.(issue, true)}
+                className="border-border bg-surface hover:border-rose-400/40 cursor-pointer rounded-lg border px-3 py-2.5 transition-colors"
+                title="Open this issue here, with its dependencies"
               >
                 <div className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
+                  <button
+                    type="button"
+                    onClick={() => onOpenIssue?.(issue, true)}
+                    className="min-w-0 flex-1 truncate text-left text-[12px] font-medium hover:underline"
+                    title="Open this issue here, with its dependencies"
+                  >
                     {issue.title}
-                  </span>
+                  </button>
                   {blocker && (
                     <span className="border-rose-400/30 bg-rose-400/10 text-rose-300 rounded-full border px-2 py-0.5 font-mono text-[9px]">
                       {blocker.blockerType}
@@ -1282,7 +1403,7 @@ function ReadyBlockedList({
                     {issue.file && (
                       <div className="mt-1 flex min-w-0 items-center gap-1">
                         <span className="text-muted-foreground shrink-0 text-[10px]">Code:</span>
-                        <IssuePathButton path={issue.file} onJumpToPath={onJumpToPath} />
+                        <IssuePathButton path={issue.file} />
                       </div>
                     )}
                     <ul className="mt-1.5 space-y-1">
@@ -1309,7 +1430,7 @@ function ReadyBlockedList({
                 {!blocker && issue.file && (
                   <div className="mt-1 flex min-w-0 items-center gap-1">
                     <span className="text-muted-foreground shrink-0 text-[10px]">Code:</span>
-                    <IssuePathButton path={issue.file} onJumpToPath={onJumpToPath} />
+                    <IssuePathButton path={issue.file} />
                   </div>
                 )}
               </motion.div>
@@ -2967,18 +3088,15 @@ function MentorPanelInner({
   const [openDepth, setOpenDepth] = useState<string | null>(issues[0]?.id ?? null);
   const [issueViewMode, setIssueViewMode] = useState<"repo" | "system">("repo");
 
-  // Inline issue detail + dependency ribbon (same pattern as team workspace Issues)
-  const [selectedIssue, setSelectedIssue] = useState<{
-    repo: string;
-    number: string;
-    title: string;
-  } | null>(null);
+  // Inline issue detail + dependency ribbon (same pattern as team workspace
+  // Issues): clicking ANY issue in ANY tab (Open / Blast Risk / Silent
+  // Drift / Ready & Blocked) opens this in-panel view — never a navigation
+  // to the overview graph or another page.
+  const [selectedIssue, setSelectedIssue] = useState<SelectedIssueView | null>(null);
   const [issueDetail, setIssueDetail] = useState<IssueDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState("");
   const [depModel, setDepModel] = useState<DependencyModel | null>(null);
-  const [depLoading, setDepLoading] = useState(false);
-  const [depError, setDepError] = useState("");
+  const depClosedRef = useRef(false);
   const selectedRef = useRef(selectedIssue);
   selectedRef.current = selectedIssue;
 
@@ -3055,76 +3173,84 @@ function MentorPanelInner({
     [liveIssues, issues, repositorySnapshot],
   );
 
-  // Inline issue detail + dependency ribbon (same pattern as team workspace Issues)
-  async function openIssue(issue: {
-    id: string;
-    title: string;
-    url: string;
-    likelyFiles: string[];
-    area?: string;
-    severity?: string;
-  }) {
-    const repo = repositorySnapshot?.repository?.full_name ?? "";
-    const number =
-      issue.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ??
-      issue.id.match(/(\d+)/)?.[1] ??
-      "";
-    if (!repo || !number) return;
-    setSelectedIssue({ repo, number, title: issue.title });
+  // Inline issue detail + dependency ribbon (same pattern as team workspace
+  // Issues): built synchronously from the clicked issue + stored snapshots
+  // so it always opens instantly; the team detail endpoint (when a
+  // workspace is known) then enriches it with commits/PRs/body — a failure
+  // there never blocks the view.
+  const ribbonRows = () => {
+    const byRepo = new Map<string, { repository_full_name: string; context: unknown }>();
+    for (const snap of [
+      ...(teamSnapshots ?? []),
+      ...(repositorySnapshot ? [repositorySnapshot] : []),
+    ]) {
+      const full = snap?.repository?.full_name ?? "";
+      if (full)
+        byRepo.set(full, { repository_full_name: full, context: { analysis: snap?.analysis } });
+    }
+    return [...byRepo.values()];
+  };
+  const buildRibbon = (view: SelectedIssueView, extra: string[] = [], body?: string) =>
+    buildIssueDependencyModel(
+      {
+        title: view.title,
+        number: view.number ?? "",
+        state: "open",
+        repoFull: deepRepository,
+        touched: view.files,
+        extra,
+        body: body ?? view.evidence ?? "",
+      },
+      ribbonRows(),
+    );
+
+  function openIssueView(view: SelectedIssueView) {
+    depClosedRef.current = false;
+    setSelectedIssue(view);
     setIssueDetail(null);
-    setDetailError("");
-    setDetailLoading(true);
-    try {
-      const response = await fetch(
-        `/api/self/issues-live?repo=${encodeURIComponent(repo)}&number=${encodeURIComponent(number)}`,
-        { cache: "no-store" },
-      );
-      const data = response.ok ? await response.json() : null;
-      if (!data?.success) throw new Error("Issue not found");
-      const detail = data.issue as IssueDetail;
-      setIssueDetail(detail);
-      // Auto-open dependency ribbon
-      if (repositorySnapshot && teamWorkspaceId) {
-        const ctxRes = await fetch(
-          `/api/team/workspaces/${encodeURIComponent(teamWorkspaceId)}/context`,
-          { cache: "no-store" },
-        );
-        const ctx = (await ctxRes.json().catch(() => null)) as {
-          repositories?: Array<{ repository_full_name: string; context: unknown }>;
-        } | null;
-        if (ctx?.repositories) {
-          setDepModel(
-            buildIssueDependencyModel(
-              {
-                title: detail.issue.title,
-                number: detail.issue.number,
-                state: detail.issue.state,
-                repoFull: detail.issue.repositoryFullName,
-                touched: detail.touchedPaths,
-                extra: [
-                  ...detail.linkedPulls.flatMap((p) => p.files),
-                  ...detail.linkedCommits.flatMap((c) => c.files),
-                ],
-                body: detail.issue.body,
-              },
-              ctx.repositories,
-            ),
+    setDetailLoading(false);
+    setDepModel(buildRibbon(view));
+    // Enrichment only (never blocks the inline view): full GitHub detail
+    // from the workspace endpoint when we know the workspace.
+    if (teamWorkspaceId && view.number && deepRepository) {
+      const issueNumber = view.number;
+      setDetailLoading(true);
+      void (async () => {
+        try {
+          const response = await fetch(
+            `/api/team/workspaces/${encodeURIComponent(teamWorkspaceId)}/issues?repo=${encodeURIComponent(deepRepository)}&number=${encodeURIComponent(issueNumber)}`,
+            { cache: "no-store" },
           );
+          if (!response.ok) return;
+          const data = (await response.json()) as IssueDetail;
+          if (!data?.issue) return;
+          setIssueDetail(data);
+          if (!depClosedRef.current) {
+            setDepModel(
+              buildRibbon(
+                view,
+                [
+                  ...data.linkedPulls.flatMap((p) => p.files),
+                  ...data.linkedCommits.flatMap((c) => c.files),
+                ],
+                data.issue.body,
+              ),
+            );
+          }
+        } catch {
+          // Keep the local inline view exactly as-is.
+        } finally {
+          setDetailLoading(false);
         }
-      }
-    } catch (cause) {
-      setDetailError(cause instanceof Error ? cause.message : "Could not load this issue.");
-    } finally {
-      setDetailLoading(false);
+      })();
     }
   }
 
-  // Close issue detail
   function closeIssue() {
+    depClosedRef.current = false;
     setSelectedIssue(null);
     setIssueDetail(null);
     setDepModel(null);
-    setDepError("");
   }
 
   // Depth is computed by the Rust engine (POST /depth) from the stored
@@ -3398,7 +3524,7 @@ function MentorPanelInner({
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-5">
         {/* Inline issue detail (same pattern as team workspace Issues) */}
-        {selectedIssue && issueDetail && (
+        {selectedIssue && (
           <div className="animate-rise space-y-4" role="region" aria-label="Issue detail">
             <button
               type="button"
@@ -3409,116 +3535,124 @@ function MentorPanelInner({
             </button>
             <section className="border-border bg-card/50 rounded-xl border p-4">
               <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={cn(
-                    "rounded-full px-2 py-0.5 text-[10px]",
-                    issueDetail.issue.state === "open"
-                      ? "bg-emerald-500/10 text-emerald-400"
-                      : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {issueDetail.issue.state}
+                <span className="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-[10px] font-semibold">
+                  {selectedIssue.tab === "open"
+                    ? "Open issue"
+                    : selectedIssue.tab === "blast"
+                      ? "Blast Risk"
+                      : selectedIssue.tab === "drift"
+                        ? "Silent Drift"
+                        : selectedIssue.tab === "ready"
+                          ? "Ready"
+                          : "Blocked"}
                 </span>
-                {issueDetail.issue.labels.map((label) => (
+                {(issueDetail?.issue.state ?? selectedIssue.severity) && (
+                  <span className="border-border rounded-full border px-2 py-0.5 text-[10px]">
+                    {issueDetail?.issue.state ?? selectedIssue.severity}
+                  </span>
+                )}
+                {issueDetail?.issue.labels.map((label) => (
                   <span key={label} className="border-border rounded-full border px-2 py-0.5 text-[10px]">
                     {label}
                   </span>
                 ))}
-                {issueDetail.issue.url && (
+                {(issueDetail?.issue.url || selectedIssue.url) && (
                   <a
-                    href={issueDetail.issue.url}
+                    href={issueDetail?.issue.url || selectedIssue.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-primary inline-flex items-center gap-1 text-[10px]"
+                    className="text-primary ml-auto inline-flex items-center gap-1 text-[10px]"
                   >
                     Open on GitHub <ExternalLink className="size-3" />
                   </a>
                 )}
               </div>
-              <h1 className="mt-2 text-lg font-semibold leading-snug">{issueDetail.issue.title}</h1>
-              <p className="text-muted-foreground mt-1 text-[10px]">
-                opened by @{issueDetail.issue.author} · {issueDetail.issue.comments} comment(s) · updated{" "}
-                {new Date(issueDetail.issue.updatedAt).toLocaleDateString()}
-              </p>
-              {issueDetail.issue.body && (
-                <p className="text-muted-foreground mt-3 max-h-40 overflow-y-auto whitespace-pre-wrap text-[11px] leading-relaxed">
-                  {issueDetail.issue.body}
+              <h1 className="mt-2 text-lg font-semibold leading-snug">
+                {issueDetail?.issue.title ?? selectedIssue.title}
+                {selectedIssue.number ? ` #${selectedIssue.number}` : ""}
+              </h1>
+              {issueDetail ? (
+                <p className="text-muted-foreground mt-1 text-[10px]">
+                  opened by @{issueDetail.issue.author} · {issueDetail.issue.comments} comment(s) · updated{" "}
+                  {new Date(issueDetail.issue.updatedAt).toLocaleDateString()}
                 </p>
+              ) : detailLoading ? (
+                <p className="text-muted-foreground mt-1 flex items-center gap-2 text-[10px]">
+                  <LoaderCircle className="size-3 animate-spin" /> Loading full GitHub detail…
+                </p>
+              ) : null}
+              {(issueDetail?.issue.body || selectedIssue.evidence) && (
+                <p className="text-muted-foreground mt-3 max-h-40 overflow-y-auto whitespace-pre-wrap text-[11px] leading-relaxed">
+                  {issueDetail?.issue.body || selectedIssue.evidence}
+                </p>
+              )}
+              {selectedIssue.facts.length > 0 && (
+                <ul className="mt-3 space-y-1.5">
+                  {selectedIssue.facts.map((fact, i) => (
+                    <li key={i} className="text-[11px] leading-relaxed">
+                      <span className="font-semibold text-foreground">· </span>
+                      <span className="text-muted-foreground">{fact}</span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </section>
 
-            {/* Dependency ribbon */}
-            {(depLoading || depError || depModel) && (
+            {/* Dependency ribbon — auto-opened, same as team workspace Issues */}
+            {depModel ? (
               <section className="border-border bg-card/50 rounded-xl border p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-semibold flex items-center gap-2">
-                    <ShieldAlert className="size-4" /> Dependencies & impact
+                <div className="mb-3 flex items-center justify-between">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold">
+                    <ShieldAlert className="size-4" /> Dependencies &amp; impact
                   </h3>
                   <button
                     type="button"
-                    onClick={() => setDepModel(null)}
+                    onClick={() => {
+                      depClosedRef.current = true;
+                      setDepModel(null);
+                    }}
                     className="text-muted-foreground hover:text-foreground text-[11px] underline"
                   >
                     Close ribbon
                   </button>
                 </div>
-                {depLoading && (
-                  <p className="text-muted-foreground flex items-center gap-2 text-sm">
-                    <LoaderCircle className="size-4 animate-spin" /> Loading dependencies…
-                  </p>
-                )}
-                {depError && (
-                  <p role="alert" className="text-sm text-rose-400">
-                    {depError}
-                  </p>
-                )}
-                {depModel && (
-                  <DependencyRibbon
-                    model={depModel}
-                    onClose={() => setDepModel(null)}
-                    fullIssueHref={issueDetail.issue.url}
-                    fullIssueLabel="Open full issue on GitHub"
-                  />
-                )}
+                <DependencyRibbon
+                  model={depModel}
+                  onClose={() => {
+                    depClosedRef.current = true;
+                    setDepModel(null);
+                  }}
+                  fullIssueHref={issueDetail?.issue.url || selectedIssue.url}
+                  fullIssueLabel="Open full issue on GitHub"
+                />
               </section>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  depClosedRef.current = false;
+                  setDepModel(buildRibbon(selectedIssue));
+                }}
+                className="border-border hover:border-primary/40 rounded-full border px-4 py-2 text-xs font-medium transition-colors"
+              >
+                Show dependencies
+              </button>
             )}
 
-            {/* File evidence / code behind the issue */}
-            {issueDetail.touchedPaths.length > 0 && (
+            {/* Files behind this issue (plain text — clicking never jumps to the graph) */}
+            {(issueDetail?.touchedPaths.length || selectedIssue.files.length) > 0 && (
               <section className="border-border bg-card/50 rounded-xl border p-4">
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
-                  <FileCode2 className="size-4" /> Files touched by this issue
+                  <FileCode2 className="size-4" /> Files behind this issue
                 </h3>
-                <div className="mt-3 space-y-2">
-                  {issueDetail.areas.map((area) => (
-                    <div key={area.area} className="border-border/60 bg-background/40 rounded-lg border p-2.5">
-                      <p className="font-mono text-[11px] font-semibold">
-                        {area.area} · {area.files.length} file(s)
-                      </p>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {area.files.slice(0, 8).map((file) => (
-                          <a
-                            key={file}
-                            href={issueDetail.codeLink.replace(/\/[^/]*$/, `/${file}`)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] hover:text-primary"
-                          >
-                            {file.split("/").pop()}
-                          </a>
-                        ))}
-                        {area.files.length > 8 && (
-                          <span className="text-muted-foreground text-[10px]">+{area.files.length - 8} more</span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <p className="text-muted-foreground mt-2 font-mono text-[11px] leading-relaxed break-all">
+                  {(issueDetail?.touchedPaths.length ? issueDetail.touchedPaths : selectedIssue.files).join(", ")}
+                </p>
               </section>
             )}
 
-            {/* Linked commits and PRs */}
-            {(issueDetail.linkedCommits.length > 0 || issueDetail.linkedPulls.length > 0) && (
+            {/* Linked commits and PRs (when the full detail loaded) */}
+            {issueDetail && (issueDetail.linkedCommits.length > 0 || issueDetail.linkedPulls.length > 0) && (
               <section className="border-border bg-card/50 rounded-xl border p-4">
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
                   <GitCommit className="size-4" /> The code behind this issue
@@ -3531,11 +3665,6 @@ function MentorPanelInner({
                       </a>
                       <span className="text-muted-foreground ml-2 text-[10px]">{new Date(commit.date).toLocaleDateString()}</span>
                       <p className="mt-1 text-xs">{commit.message}</p>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {commit.files.slice(0, 6).map((file) => (
-                          <a key={file} href={issueDetail.codeLink.replace(/\/[^/]*$/, `/${file}`)} target="_blank" rel="noreferrer" className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] hover:text-primary">{file}</a>
-                        ))}
-                      </div>
                     </div>
                   ))}
                   {issueDetail.linkedPulls.map((pull) => (
@@ -3544,11 +3673,6 @@ function MentorPanelInner({
                         <GitPullRequest className="mr-1 inline size-3" />#{pull.number} {pull.title}
                       </a>
                       <span className="text-muted-foreground ml-2 text-[10px]">{pull.state}</span>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {pull.files.slice(0, 6).map((file) => (
-                          <a key={file} href={issueDetail.codeLink.replace(/\/[^/]*$/, `/${file}`)} target="_blank" rel="noreferrer" className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] hover:text-primary">{file}</a>
-                        ))}
-                      </div>
                     </div>
                   ))}
                 </div>
@@ -3749,9 +3873,8 @@ function MentorPanelInner({
                       return (
                         <>
                           <p className="text-muted-foreground mb-2 font-mono text-[9px]">
-                            Showing all {displayIssues.length} open issue(s) · click a title for the
-                            full issue page · click a file in the depth block to open it in the
-                            graph
+                            Showing all {displayIssues.length} open issue(s) · click an issue to open
+                            it here with its dependencies — nothing leaves this panel
                           </p>
                           <motion.div
                             variants={listStagger}
@@ -3770,20 +3893,40 @@ function MentorPanelInner({
                                   </div>
                                 );
                               const issue = row.issue;
-                              const number =
-                                issue.url.match(/\/(?:issues|pull)\/(\d+)/)?.[1] ??
-                                issue.id.match(/(\d+)/)?.[1] ??
-                                "";
-                              const issueDepthData = depths.get(issue.id);
-                              const demo = DEMO_ISSUES.find((item) => item.title === issue.title);
-                              const target =
-                                teamWorkspaceId && deepRepository && number
-                                  ? `/issues/${teamWorkspaceId}/${number}?repo=${encodeURIComponent(deepRepository)}`
-                                  : demo
-                                    ? `/issues/demo/${demo.number}`
-                                    : "/team";
+                                                            const issueDepthData = depths.get(issue.id);
+                              const depthPart = issueDepthData?.areas?.[0];
+                              const openView: SelectedIssueView = {
+                                tab: "open",
+                                title: issue.title,
+                                number: issueNumberOf(issue.id, issue.url),
+                                severity: issue.severity,
+                                evidence: issue.evidence,
+                                url: issue.url,
+                                files:
+                                  "likelyFiles" in issue && Array.isArray(issue.likelyFiles)
+                                    ? issue.likelyFiles
+                                    : [],
+                                facts: issueDepthData
+                                  ? [
+                                      depthPart
+                                        ? `${depthPart.area} · ${depthPart.files.length} file(s) · ${issueDepthData.dependencies.count} importer(s) · ${issueDepthData.status.level} blast`
+                                        : issueDepthData.failure.evidence,
+                                      ...(issueDepthData.organization.repositories.length
+                                        ? [
+                                            `${issueDepthData.organization.repositories.length} other repo(s) import this code`,
+                                          ]
+                                        : []),
+                                    ]
+                                  : [],
+                              };
                               return (
-                                <motion.div key={issue.id} variants={rowIn}>
+                                <motion.div
+                                  key={issue.id}
+                                  variants={rowIn}
+                                  onClick={() => openIssueView(openView)}
+                                  className="cursor-pointer"
+                                  title="Open this issue here, with its dependencies"
+                                >
                                   <div className="flex items-center gap-2">
                                     <span
                                       className="mt-0.5 size-1.5 shrink-0 rounded-full"
@@ -3791,46 +3934,15 @@ function MentorPanelInner({
                                         background: sevTone[issue.severity] ?? "var(--primary)",
                                       }}
                                     />
-                                    {(() => {
-                                      // A router Link inside this overlay was not
-                                      // navigating — the click never reached the router.
-                                      // A plain window navigation always opens the page.
-                                      return (
-                                        <button
-                                          type="button"
-                                          onPointerDown={(event) => {
-                                            event.stopPropagation();
-                                            if (event.button !== 0) return;
-                                            // Clicking an issue (either type) opens its
-                                            // dependency ribbon right here — no (^) button.
-                                            if (
-                                              onOpenIssueDependencies &&
-                                              !demo &&
-                                              deepRepository &&
-                                              number &&
-                                              onOpenIssueDependencies({
-                                                title: issue.title,
-                                                number,
-                                                state: "open",
-                                                repoFull: deepRepository,
-                                                files:
-                                                  "likelyFiles" in issue &&
-                                                  Array.isArray(issue.likelyFiles)
-                                                    ? issue.likelyFiles
-                                                    : [],
-                                                url: issue.url ?? "",
-                                              })
-                                            )
-                                              return;
-                                            window.location.assign(target);
-                                          }}
-                                          className="text-primary min-w-0 flex-1 truncate text-left text-[11px] hover:underline"
-                                          title="Open the full issue detail"
-                                        >
-                                          {issue.title} →
-                                        </button>
-                                      );
-                                    })()}
+                                    <button
+                                        type="button"
+                                        onClick={() => openIssueView(openView)}
+                                        className="text-primary min-w-0 flex-1 truncate text-left text-[11px] hover:underline"
+                                        title="Open this issue here, with its dependencies"
+                                      >
+                                        {issue.title}
+                                      </button>
+                                      
                                   </div>
                                   <p
                                     className="text-muted-foreground mt-1 truncate text-[10px] leading-relaxed"
@@ -3866,16 +3978,17 @@ function MentorPanelInner({
                                     );
                                   })()}
                                   {issueDepthData && (
-                                    <IssueDepthBlock
-                                      issue={issue}
-                                      depth={issueDepthData}
-                                      expanded={openDepth === issue.id}
-                                      onToggle={() =>
-                                        setOpenDepth(openDepth === issue.id ? null : issue.id)
-                                      }
-                                      onOpenDeep={() => window.location.assign(target)}
-                                      {...(onJumpToPath ? { onJumpToPath } : {})}
-                                    />
+                                    <div onClick={(event) => event.stopPropagation()}>
+                                      <IssueDepthBlock
+                                        issue={issue}
+                                        depth={issueDepthData}
+                                        expanded={openDepth === issue.id}
+                                        onToggle={() =>
+                                          setOpenDepth(openDepth === issue.id ? null : issue.id)
+                                        }
+                                        onOpenDeep={() => openIssueView(openView)}
+                                      />
+                                    </div>
                                   )}
                                 </motion.div>
                               );
@@ -3897,7 +4010,7 @@ function MentorPanelInner({
                     <BlastRiskList
                       data={classifyState.data}
                       grouped={issueViewMode === "system"}
-                      {...(onJumpToPath ? { onJumpToPath } : {})}
+                      onOpenIssue={(issue) => openIssueView(blastIssueView(issue))}
                     />
                   ) : classifyState.status === "idle" ? (
                     <TabEmpty>
@@ -3911,7 +4024,7 @@ function MentorPanelInner({
                     <SilentDriftList
                       data={classifyState.data}
                       grouped={issueViewMode === "system"}
-                      {...(onJumpToPath ? { onJumpToPath } : {})}
+                      onOpenIssue={(issue) => openIssueView(driftIssueView(issue))}
                     />
                   ) : classifyState.status === "idle" ? (
                     <TabEmpty>
@@ -3925,7 +4038,9 @@ function MentorPanelInner({
                     <ReadyBlockedList
                       data={classifyState.data}
                       grouped={issueViewMode === "system"}
-                      {...(onJumpToPath ? { onJumpToPath } : {})}
+                      onOpenIssue={(issue, blocked) =>
+                        openIssueView(readyIssueView(issue, blocked))
+                      }
                     />
                   ) : classifyState.status === "idle" ? (
                     <TabEmpty>
@@ -4037,7 +4152,7 @@ function MentorPanelInner({
                                     : "Rust/WASM engine"}{" "}
                                   · deterministic, no model call
                                 </p>
-                                <ClosedList data={closedState.data} onJumpToPath={onJumpToPath} />
+                                <ClosedList data={closedState.data} />
                                 {closedState.data.limitations.length > 0 && (
                                   <ul className="mt-2 list-disc space-y-0.5 pl-4">
                                     {closedState.data.limitations.map((limitation) => (
