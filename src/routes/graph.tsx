@@ -1299,63 +1299,33 @@ function GraphPage() {
           />
         )}
 
-        {workspaceMode === "buildspace" && (
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-            <div className="border-border bg-background/95 flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
-              <span className="text-muted-foreground text-[11px]">Start with your agent</span>
-              <div
-                className="border-border bg-surface flex min-h-8 shrink-0 items-center gap-0.5 rounded-lg border p-0.5"
-                role="group"
-                aria-label="Start with your agent"
-              >
-                <button
-                  onClick={() => {
-                    setBeforeYouActMode("check");
-                    setBeforeYouActOpen(true);
-                  }}
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-7 items-center gap-1 rounded-md px-3 py-1 text-xs font-semibold shadow-sm transition-colors"
-                >
-                  Check before changing <span aria-hidden="true">?</span>
-                </button>
-                <button
-                  onClick={() => {
-                    setBeforeYouActMode("task");
-                    setBeforeYouActOpen(true);
-                  }}
-                  className="text-muted-foreground hover:text-foreground hover:bg-surface-2 inline-flex min-h-7 items-center rounded-md px-3 py-1 text-xs font-semibold transition-colors"
-                >
-                  Task
-                </button>
-              </div>
-            </div>
-            <MentorPanel
-              node={inspected}
-              role={role}
-              related={
-                inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
-              }
-              onOpen={drill}
-              onJumpToPath={jumpToPath}
-              hideCodeTab
-              defaultTab="ask"
-              expanded={true}
-              {...(snapshot ? { repositoryProblems: orderedProblems } : {})}
-              {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
-              {...(teamSnapshots.length ? { teamSnapshots } : {})}
-              {...(teamBrief ? { teamBrief } : {})}
-              {...(teams[0] ? { teamWorkspaceId: teams[0].workspaceId } : {})}
-              {...(teams[0]
-                ? { perspectiveId: perspectiveForRole(teams[0].role) as TeamPerspectiveId }
-                : {})}
-              {...(teams[0]?.repositories.length
-                ? {
-                    teamRepositoryNames: teams[0].repositories.map(
-                      (repo) => repo.repository_full_name,
-                    ),
-                  }
-                : {})}
-            />
-          </div>
+        {workspaceMode === "buildspace" && (snapshot || demoMode) && (
+          <MentorPanel
+            node={inspected}
+            role={role}
+            related={
+              inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
+            }
+            onOpen={drill}
+            onJumpToPath={jumpToPath}
+            activeWorkspaceTab="code"
+            expanded={true}
+            {...(snapshot ? { repositoryProblems: orderedProblems } : {})}
+            {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
+            {...(teamSnapshots.length ? { teamSnapshots } : {})}
+            {...(teamBrief ? { teamBrief } : {})}
+            {...(teams[0] ? { teamWorkspaceId: teams[0].workspaceId } : {})}
+            {...(teams[0]
+              ? { perspectiveId: perspectiveForRole(teams[0].role) as TeamPerspectiveId }
+              : {})}
+            {...(teams[0]?.repositories.length
+              ? {
+                  teamRepositoryNames: teams[0].repositories.map(
+                    (repo) => repo.repository_full_name,
+                  ),
+                }
+              : {})}
+          />
         )}
 
         {workspaceMode === "scorecard" && (snapshot || demoMode) && (
