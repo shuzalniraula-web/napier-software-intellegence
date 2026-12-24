@@ -28,9 +28,10 @@ export function NykstHealthPanel({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     let active = true;
-    // These numbers belong to one company. A visitor who has not connected has
-    // no company to measure, so nothing is shown until they do — never the
-    // most recently analysed repository, which belongs to someone else.
+    // These numbers belong to one company. Stored analyses are readable
+    // without a GitHub connection (the endpoint falls back to the latest
+    // stored ingestion), so the most recently analysed repository is used
+    // until the visitor connects their own.
     (async () => {
       const latest = await fetch("/api/integrations/github/latest")
         .then((response) =>
