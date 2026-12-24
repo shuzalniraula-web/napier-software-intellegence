@@ -588,8 +588,19 @@ function GraphPage() {
 
   // The graph shows its own value in-page, so the floating dock is hidden here.
   const singleRepoHealth = useMemo(() => {
-    if (phase2 || !snapshot || !activeDossier || !dossierPaths.length) return null;
-    return liveStateFromSnapshot(snapshot.payload, dossierPaths);
+    if (phase2 || !snapshot) return null;
+    if (activeDossier && dossierPaths.length)
+      return liveStateFromSnapshot(snapshot.payload, dossierPaths);
+    // No node open (e.g. the Scorecard tab): measure the whole repository
+    // from its real top-level areas instead of showing nothing.
+    const topSeeds = [
+      ...new Set(
+        (snapshot.payload.analysis?.files ?? [])
+          .map((f) => f.path.split("/")[0])
+          .filter((s): s is string => Boolean(s)),
+      ),
+    ];
+    return topSeeds.length ? liveStateFromSnapshot(snapshot.payload, topSeeds) : null;
   }, [phase2, snapshot, activeDossier, dossierPaths]);
 
   const openIds = useMemo(() => new Set(path.map((n) => n.id)), [path]);

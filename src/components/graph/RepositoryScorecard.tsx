@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { SPRING_TACTILE } from "@/lib/motion";
-import type { CalibratedArea } from "@/lib/calibrated-risk";
+import { calibrationForPaths, type CalibratedArea } from "@/lib/calibrated-risk";
 import type { Phase2Snapshot } from "@/lib/phase2";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import type { PartHealth } from "@/lib/part-health";
@@ -198,28 +198,23 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
 
   useEffect(() => {
     if (!phase2) {
-      setData(null);
+      // Single-repo health is real snapshot-derived data — show it even
+      // without a team workspace's phase-2 record.
+      setData({ health: singleRepoHealth ?? null, calibration: null, learning: null });
       setLoading(false);
       return;
     }
 
-    const health = singleRepoHealth ?? phase2.health[0] ?? null;
+    // Repository health = weakest part, not whichever part was listed first.
+    const health =
+      [...(phase2.health ?? [])].sort((a, b) => a.score - b.score)[0] ?? singleRepoHealth ?? null;
 
-    const paths = repositorySnapshot
-      ? ([repositorySnapshot.files?.[0]?.path].filter(Boolean) as string[])
-      : [];
+    const paths =
+      repositorySnapshot?.analysis?.files.map((f) => f.path) ??
+      (repositorySnapshot?.files ?? []).flatMap((f) => (f.path ? [f.path] : []));
 
-    const calibration = phase2.risk
-      ? (() => {
-          const areas = phase2.risk.areas;
-          if (paths.length === 0) return areas[0] ?? null;
-          return (
-            areas.find((a) => a.path && paths.some((p) => a.path && p.startsWith(a.path))) ??
-            areas.find((a) => !a.path) ??
-            null
-          );
-        })()
-      : null;
+    const calibration =
+      calibrationForPaths(phase2.risk ?? null, paths) ?? phase2.risk?.areas[0] ?? null;
 
     setData({
       health,
@@ -245,8 +240,9 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
   const hasLearning = Boolean(learning);
   const hasConsequence = Boolean(consequence?.summary);
 
-  const healthScore = health?.score ?? 100;
-  const healthLabel = health?.label ?? "healthy";
+  // No health record means NO score — never a fabricated perfect 100.
+  const healthScore = health?.score;
+  const healthLabel = health?.label;
   const healthColor =
     healthLabel === "healthy"
       ? "text-emerald-500"
@@ -337,6 +333,8 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
         <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
           Live health
         </h3>
+        {health ? (
+          <>
         <motion.button
           type="button"
           onClick={() => toggle("health")}
@@ -368,6 +366,13 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
           </p>
         </motion.button>
         <ExplainPanel selected={selected} ids={["health"]} />
+          </>
+        ) : (
+          <div className="border-border bg-surface rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+            No health signals yet. Connect a repository and run an analysis — health is measured
+            from real commits, pull requests and issues, never assumed.
+          </div>
+        )}
       </section>
 
       {hasLearning && learning && (
