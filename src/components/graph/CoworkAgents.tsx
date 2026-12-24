@@ -1313,7 +1313,7 @@ export function CoworkAgents({
                       className="bg-primary/15 absolute inset-0 rounded-full"
                     />
                   )}
-                  <span className="relative z-10">{mode === "economy" ? "Economy" : "Deep"}</span>
+                  <span className="relative z-10">{mode === "economy" ? "Economy" : "Deep mode"}</span>
                 </button>
               ))}
             </div>

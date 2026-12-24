@@ -1299,38 +1299,62 @@ function GraphPage() {
           />
         )}
 
-        {workspaceMode === "buildspace" && snapshot && !demoMode && (
+        {workspaceMode === "buildspace" && (
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
             <div className="border-border bg-background/95 flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
-              <button
-                type="button"
-                onClick={() => setBeforeYouActMode((m) => (m === "check" ? "task" : "check"))}
-                className="border-border bg-surface hover:bg-surface-2 inline-flex min-h-8 items-center gap-2 rounded-lg border px-3 py-1.5 text-[11px] transition-colors"
-                aria-label="Switch mode"
-                title="Click to switch mode"
+              <span className="text-muted-foreground text-[11px]">Start with your agent</span>
+              <div
+                className="border-border bg-surface flex min-h-8 shrink-0 items-center gap-0.5 rounded-lg border p-0.5"
+                role="group"
+                aria-label="Start with your agent"
               >
-                <span className="text-muted-foreground">Mode</span>
-                <span className="text-foreground font-semibold">
-                  {beforeYouActMode === "check" ? "Check before changing" : "Task"}
-                </span>
-                <ChevronDown className="text-muted-foreground size-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setBeforeYouActOpen(true)}
-                className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-8 items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-semibold shadow-sm transition-colors"
-              >
-                Open
-              </button>
+                <button
+                  onClick={() => {
+                    setBeforeYouActMode("check");
+                    setBeforeYouActOpen(true);
+                  }}
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-7 items-center gap-1 rounded-md px-3 py-1 text-xs font-semibold shadow-sm transition-colors"
+                >
+                  Check before changing <span aria-hidden="true">?</span>
+                </button>
+                <button
+                  onClick={() => {
+                    setBeforeYouActMode("task");
+                    setBeforeYouActOpen(true);
+                  }}
+                  className="text-muted-foreground hover:text-foreground hover:bg-surface-2 inline-flex min-h-7 items-center rounded-md px-3 py-1 text-xs font-semibold transition-colors"
+                >
+                  Task
+                </button>
+              </div>
             </div>
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-              <p className="text-muted-foreground max-w-sm text-sm leading-relaxed">
-                Pick a mode, then open it to work with your agent on this repository.
-              </p>
-              <p className="text-muted-foreground text-[11px]">
-                Current mode: <span className="text-foreground font-medium">{beforeYouActMode === "check" ? "Check before changing" : "Task"}</span>
-              </p>
-            </div>
+            <MentorPanel
+              node={inspected}
+              role={role}
+              related={
+                inspected.expandable ? childrenOf(inspected).filter((n) => canView(role, n)) : []
+              }
+              onOpen={drill}
+              onJumpToPath={jumpToPath}
+              hideCodeTab
+              defaultTab="ask"
+              expanded={true}
+              {...(snapshot ? { repositoryProblems: orderedProblems } : {})}
+              {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
+              {...(teamSnapshots.length ? { teamSnapshots } : {})}
+              {...(teamBrief ? { teamBrief } : {})}
+              {...(teams[0] ? { teamWorkspaceId: teams[0].workspaceId } : {})}
+              {...(teams[0]
+                ? { perspectiveId: perspectiveForRole(teams[0].role) as TeamPerspectiveId }
+                : {})}
+              {...(teams[0]?.repositories.length
+                ? {
+                    teamRepositoryNames: teams[0].repositories.map(
+                      (repo) => repo.repository_full_name,
+                    ),
+                  }
+                : {})}
+            />
           </div>
         )}
 
