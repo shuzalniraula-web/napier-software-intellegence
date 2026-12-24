@@ -480,11 +480,11 @@ function IssueDepthBlock({
     chips.push(`since ${new Date(depth.legacy.firstSeen).toLocaleDateString()}`);
   if (depth.legacy.commitsTouching > 0)
     chips.push(`${depth.legacy.commitsTouching} commit(s) touching`);
-  if (depth.failure.recurrences > 0) chips.push(`failed before ×${depth.failure.recurrences}`);
+  if (depth.failure.recurrences > 0) chips.push(`broke before ×${depth.failure.recurrences}`);
   if (depth.dependencies.cycles.length)
-    chips.push(`${depth.dependencies.cycles.length} import cycle(s)`);
+    chips.push(`${depth.dependencies.cycles.length} circle(s) of files using each other`);
   if (depth.dependencies.transitive.length)
-    chips.push(`${depth.dependencies.transitive.length} hop-2 importer(s)`);
+    chips.push(`${depth.dependencies.transitive.length} more file(s) one step further`);
   return (
     <div className="border-border/70 mt-2 overflow-hidden rounded-lg border">
       <motion.button
@@ -496,9 +496,9 @@ function IssueDepthBlock({
         className="bg-background/40 flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left text-[10px] font-semibold outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
         aria-expanded={expanded}
       >
-        <span className="text-primary">Where · why · dependencies · impact</span>
+        <span className="text-primary">Where it is · why it broke · what depends on it</span>
         <span className="text-muted-foreground ml-auto font-normal">
-          {depth.areas.length} area(s) · {depth.dependencies.count} importer(s)
+          {depth.areas.length} part(s) of the project · {depth.dependencies.count} file(s) use it
         </span>
         <ChevronDown
           className={cn(
@@ -532,7 +532,7 @@ function IssueDepthBlock({
               )}
               <div>
                 <p className="text-[9px] font-semibold tracking-wide uppercase">
-                  Where the problem is — click a file to open it in the graph
+                  Where the problem is
                 </p>
                 {depth.areas.length ? (
                   depth.areas.map((area) => (
@@ -547,27 +547,27 @@ function IssueDepthBlock({
               </div>
               <div>
                 <p className="text-[9px] font-semibold tracking-wide uppercase">
-                  What the issue is · where it fails
+                  Why it broke
                 </p>
                 <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
                   {depth.failure.evidence}
                 </p>
                 {depth.failure.paths.length > 0 && (
                   <p className="mt-1 text-[10px]">
-                    <span className="text-muted-foreground">Failing paths: </span>
+                    <span className="text-muted-foreground">Where it fails: </span>
                     {pathList(depth.failure.paths)}
                   </p>
                 )}
                 {depth.failure.incidents.length > 0 && (
                   <p className="text-primary mt-0.5 text-[10px]">
-                    Failed before ×{depth.failure.recurrences}:{" "}
+                    Broke before ×{depth.failure.recurrences}:{" "}
                     {depth.failure.incidents.slice(0, 3).join(" · ")}
                   </p>
                 )}
               </div>
               <div>
                 <p className="text-[9px] font-semibold tracking-wide uppercase">
-                  How it became an issue · recent changes to these files
+                  Recent changes to these files
                 </p>
                 {depth.history.length ? (
                   <ul className="mt-0.5 space-y-0.5">
@@ -632,7 +632,7 @@ function IssueDepthBlock({
               </div>
               <div>
                 <p className="text-[9px] font-semibold tracking-wide uppercase">
-                  Legacy · age, churn, co-change
+                  History of this code
                 </p>
                 {depth.legacy.commitsTouching > 0 || depth.legacy.firstSeen ? (
                   <div className="mt-0.5 space-y-0.5 text-[10px]">
@@ -651,7 +651,7 @@ function IssueDepthBlock({
                     {depth.legacy.coChanged.length > 0 && (
                       <p>
                         <span className="text-muted-foreground">
-                          Always changes with (≥2 shared commits):{" "}
+                          Always changes together with:{" "}
                         </span>
                         {depth.legacy.coChanged.map((entry, index) => (
                           <span key={entry.path}>
@@ -671,7 +671,7 @@ function IssueDepthBlock({
               </div>
               <div>
                 <p className="text-[9px] font-semibold tracking-wide uppercase">
-                  Architecture · dependencies
+                  What depends on it
                 </p>
                 {depth.architecture.some((a) => a.layer) && (
                   <div className="mt-0.5 space-y-0.5">
@@ -696,12 +696,12 @@ function IssueDepthBlock({
                   ))
                 ) : (
                   <p className="text-muted-foreground mt-0.5 text-[10px]">
-                    No stored importers for this file.
+                    No other file uses this code in what we stored.
                   </p>
                 )}
                 {depth.dependencies.transitive.length > 0 && (
                   <p className="mt-1 text-[10px] leading-relaxed">
-                    <span className="text-muted-foreground">One more hop out: </span>
+                    <span className="text-muted-foreground">One step further out: </span>
                     {depth.dependencies.transitive.map((entry, index) => (
                       <span key={entry.path}>
                         {index > 0 ? ", " : ""}
@@ -717,7 +717,9 @@ function IssueDepthBlock({
                   <div className="mt-1 space-y-0.5">
                     {depth.dependencies.cycles.slice(0, 3).map((cycle, cycleIndex) => (
                       <p key={cycleIndex} className="text-[10px] leading-relaxed">
-                        <span className="text-muted-foreground">Import cycle: </span>
+                        <span className="text-muted-foreground">
+                          Files using each other in a circle:{" "}
+                        </span>
                         {cycle.map((path, pathIndex) => (
                           <span key={path}>
                             {pathIndex > 0 ? " → " : ""}
@@ -734,7 +736,7 @@ function IssueDepthBlock({
                   <div className="mt-1 space-y-0.5 text-[10px]">
                     {depth.dependencies.entrypoints.length > 0 && (
                       <p>
-                        <span className="text-muted-foreground">Entrypoints: </span>
+                        <span className="text-muted-foreground">Pages and APIs: </span>
                         {pathList(depth.dependencies.entrypoints)}
                       </p>
                     )}
@@ -755,7 +757,7 @@ function IssueDepthBlock({
               </div>
               <div>
                 <p className="text-[9px] font-semibold tracking-wide uppercase">
-                  The logic of the impact
+                  Why we think so
                 </p>
                 <p className="text-muted-foreground mt-0.5 text-[10px] leading-relaxed">
                   {depth.logic}
@@ -763,22 +765,22 @@ function IssueDepthBlock({
               </div>
               <div>
                 <p className="text-[9px] font-semibold tracking-wide uppercase">
-                  Impact on the codebase · the organization
+                  How far it reaches
                 </p>
                 <p className="text-muted-foreground mt-0.5 text-[10px]">
-                  {depth.status.level} blast · {depth.status.services} service(s) ·{" "}
+                  {depth.status.level} risk · touches {depth.status.services} service(s) ·{" "}
                   {depth.status.teams} team(s)
                 </p>
                 {depth.organization.repositories.length ? (
                   depth.organization.repositories.slice(0, 4).map((repo) => (
                     <p key={repo.repository} className="text-muted-foreground mt-0.5 text-[10px]">
-                      {repo.repository} · {repo.importers.length} importer(s)
+                      {repo.repository} · {repo.importers.length} file(s) use it
                       {repo.services.length ? ` · ${repo.services.join(", ")}` : ""}
                     </p>
                   ))
                 ) : (
                   <p className="text-muted-foreground mt-0.5 text-[10px]">
-                    No other team repository imports this code in the stored analyses.
+                    No other project uses this code in what we stored.
                   </p>
                 )}
               </div>
@@ -791,7 +793,7 @@ function IssueDepthBlock({
                 onClick={onOpenDeep}
                 className="text-primary inline-flex cursor-pointer items-center gap-1 text-[10px] hover:underline"
               >
-                Open full detail page <ChevronRight className="size-3" />
+                Open the full detail <ChevronRight className="size-3" />
               </motion.button>
             </div>
           </motion.div>
@@ -903,7 +905,9 @@ function IssuePathButton({
 const SYSTEM_GROUP_HEADER_CLASS =
   "text-muted-foreground pt-1 font-mono text-[9px] font-semibold tracking-wider uppercase";
 
-/** Unified inline detail view for a clicked issue — same for every tab. */
+/** Unified inline detail view for a clicked issue — same for every tab.
+ *  One clean structure for all five types: header facts + the same cards,
+ *  with each type's own specifics in one labelled place (never repeated). */
 type SelectedIssueView = {
   tab: "open" | "blast" | "drift" | "ready" | "blocked";
   title: string;
@@ -912,12 +916,30 @@ type SelectedIssueView = {
   evidence?: string | undefined;
   url?: string | undefined;
   files: string[];
-  facts: string[];
   /** The classify id, so the Rust-computed depth for this issue can be shown. */
   issueId?: string | undefined;
   /** Blast risk only: the file that changed, and the files that could break. */
   blastOrigin?: string | undefined;
   blastAffected?: Array<{ filePath: string; hopDistance: number; breakageReason: string }> | undefined;
+  /** Blast risk only: plain summary of the change and how far it reaches. */
+  blastSummary?: string | undefined;
+  /** Silent drift only: what we measured, in plain words. */
+  driftMeasured?: string | undefined;
+  /** Silent drift only: short id of the commit where it first went wrong. */
+  driftFirstBad?: string | undefined;
+  /** Ready only: the four checks a fix passed, pass/fail each. */
+  readyGates?: Array<{ label: string; passed: boolean }> | undefined;
+  /** Ready only: the verified code change itself, when one is stored. */
+  readyPatchDiff?: string | undefined;
+  /** Blocked only: why a person must decide, and the choices on the table. */
+  blockedInfo?:
+    | {
+        typeLabel: string;
+        summary: string;
+        options: Array<{ id: string; label: string; impact: string }>;
+        downstreamFiles: number;
+      }
+    | undefined;
 };
 
 /** One plain card in the inline issue detail (same shape as the workspace page). */
@@ -955,7 +977,7 @@ function blastIssueView(issue: IntelligenceIssue): SelectedIssueView {
   const direct = blast ? blast.affectedNodes.filter((n) => n.hopDistance === 1).length : 0;
   return {
     tab: "blast",
-    title: blast ? `${blast.originSymbol} — blast risk` : issue.title,
+    title: blast ? `What could break if ${blast.originSymbol} changes` : issue.title,
     number: issueNumberOf(issue.id),
     severity: issue.severity,
     evidence: issue.evidence,
@@ -968,19 +990,14 @@ function blastIssueView(issue: IntelligenceIssue): SelectedIssueView {
           breakageReason: n.breakageReason,
         }))
       : undefined,
+    blastSummary: blast
+      ? `${blast.originSymbol} was ${blast.changeType.replace(/_/g, " ")} in ${blast.originFile}${
+          blast.originCommit ? ` (commit ${blast.originCommit.slice(0, 7)})` : ""
+        }. ${blast.totalImpactedFiles} file(s) use it and could break when it changes${
+          direct ? ` — ${direct} of them use it directly` : ""
+        }.`
+      : undefined,
     files: blast ? [blast.originFile, ...blast.affectedNodes.map((n) => n.filePath)] : [],
-    facts: blast
-      ? [
-          `Changed symbol ${blast.originSymbol} in ${blast.originFile} (${blast.changeType.replace(/_/g, " ")})${blast.originCommit ? ` · commit ${blast.originCommit.slice(0, 7)}` : ""}`,
-          `${blast.totalImpactedFiles} file(s) use it and could break when it changes${direct ? ` — ${direct} of them use it directly` : ""}.`,
-          ...blast.affectedNodes
-            .slice(0, 8)
-            .map(
-              (n) =>
-                `${n.filePath} — ${n.hopDistance === 1 ? "uses it directly" : `connected through ${n.hopDistance} steps`} · ${n.breakageReason}`,
-            ),
-        ]
-      : [],
   };
 }
 
@@ -994,24 +1011,18 @@ function driftIssueView(issue: IntelligenceIssue): SelectedIssueView {
     evidence: drift?.detail ?? issue.evidence,
     issueId: issue.id,
     files: drift ? [drift.file] : [],
-    facts: drift
-      ? [
-          drift.baselineValue !== undefined
-            ? `Was ${drift.baselineValue}, now ${drift.currentValue} — rule ${drift.violatedRuleId}.`
-            : `Rule broken: ${drift.violatedRuleId}.`,
-          drift.detail,
-          ...(drift.bisectFirstBadCommit
-            ? [`First went wrong in commit ${drift.bisectFirstBadCommit.slice(0, 7)}`]
-            : []),
-        ]
-      : [],
+    driftMeasured: drift
+      ? drift.baselineValue !== undefined
+        ? `Was ${drift.baselineValue}, now ${drift.currentValue} — measured against what we saved before, not guessed. Rule it breaks: ${drift.violatedRuleId.replace(/_/g, " ")}.`
+        : `Rule it breaks: ${drift.violatedRuleId.replace(/_/g, " ")}.`
+      : undefined,
+    driftFirstBad: drift?.bisectFirstBadCommit?.slice(0, 7),
   };
 }
 
 function readyIssueView(issue: IntelligenceIssue, blocked: boolean): SelectedIssueView {
   const proof = issue.resolution?.verificationProof;
   const blocker = issue.resolution?.blocker;
-  const gate = (label: string, passed?: boolean) => `${passed ? "✓" : "✗"} ${label}`;
   return {
     tab: blocked ? "blocked" : "ready",
     title: issue.title,
@@ -1020,25 +1031,27 @@ function readyIssueView(issue: IntelligenceIssue, blocked: boolean): SelectedIss
     evidence: issue.evidence,
     issueId: issue.id,
     files: issue.file ? [issue.file] : [],
-    facts: blocked
-      ? blocker
-        ? [
-            `Blocked: ${blocker.blockerType.replace(/_/g, " ")} — ${blocker.summary}`,
-            ...blocker.options.map((o) => `${o.label} — ${o.impactSummary}`),
-            ...(blocker.downstreamImpactedFiles > 0
-              ? [`${blocker.downstreamImpactedFiles} file(s) downstream could be affected`]
-              : []),
-          ]
-        : []
-      : proof
-        ? [
-            "Why it's ready: a fix passed all four checks, so it can be merged after review.",
-            gate("Build passes", proof.typecheckOrBuildPassed),
-            gate("Tests pass", proof.testsPassed),
-            gate("Nothing downstream breaks", proof.downstreamBlastClear),
-            gate("No new problems", proof.zeroNewDrift),
-          ]
-        : [],
+    readyGates: proof
+      ? [
+          { label: "Build passes", passed: proof.typecheckOrBuildPassed },
+          { label: "Tests pass", passed: proof.testsPassed },
+          { label: "Nothing further along breaks", passed: proof.downstreamBlastClear },
+          { label: "No new problems", passed: proof.zeroNewDrift },
+        ]
+      : undefined,
+    readyPatchDiff: issue.resolution?.verifiedPatchDiff,
+    blockedInfo: blocker
+      ? {
+          typeLabel: blocker.blockerType.replace(/_/g, " "),
+          summary: blocker.summary,
+          options: blocker.options.map((o) => ({
+            id: o.id,
+            label: o.label,
+            impact: o.impactSummary,
+          })),
+          downstreamFiles: blocker.downstreamImpactedFiles,
+        }
+      : undefined,
   };
 }
 
@@ -1081,8 +1094,8 @@ function BlastRiskList({
   return (
     <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-2">
       <p className="text-muted-foreground font-mono text-[9px]">
-        {data.blastRisk.length} finding(s) — click one to open it here · every file that could
-        break is listed
+        {data.blastRisk.length} warning(s) — click one to open it here. Every file that could
+        break is listed.
       </p>
       {rows.map((row) => {
         if (row.kind === "header")
@@ -1154,7 +1167,10 @@ function BlastRiskList({
                     {node.hopDistance === 1 ? "direct" : `${node.hopDistance} steps`}
                   </span>
                   <IssuePathButton path={node.filePath} title={node.breakageReason} />
-                  <span className="flex shrink-0 flex-col items-end gap-0.5">
+                  <span
+                    className="flex shrink-0 flex-col items-end gap-0.5"
+                    title={`How sure we are this file could break: ${Math.round(node.confidence * 100)}%`}
+                  >
                     <span className="text-muted-foreground font-mono text-[9px]">
                       {Math.round(node.confidence * 100)}%
                     </span>
@@ -1211,7 +1227,7 @@ function SilentDriftList({
   return (
     <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-2">
       <p className="text-muted-foreground font-mono text-[9px]">
-        {data.silentDrift.length} finding(s) — click one to open it here
+        {data.silentDrift.length} warning(s) — click one to open it here
       </p>
       {rows.map((row) => {
         if (row.kind === "header")
@@ -1295,7 +1311,7 @@ function ReadyBlockedList({
     return [
       ["Build passes", proof.typecheckOrBuildPassed],
       ["Tests pass", proof.testsPassed],
-      ["Nothing downstream breaks", proof.downstreamBlastClear],
+      ["Nothing further along breaks", proof.downstreamBlastClear],
       ["No new problems", proof.zeroNewDrift],
     ] as const;
   };
@@ -1426,7 +1442,7 @@ function ReadyBlockedList({
                   </button>
                   {blocker && (
                     <span className="border-rose-400/30 bg-rose-400/10 text-rose-300 rounded-full border px-2 py-0.5 font-mono text-[9px]">
-                      {blocker.blockerType}
+                      {blocker.blockerType.replace(/_/g, " ")}
                     </span>
                   )}
                 </div>
@@ -1462,7 +1478,8 @@ function ReadyBlockedList({
                     </ul>
                     {blocker.downstreamImpactedFiles > 0 && (
                       <p className="text-muted-foreground mt-1 font-mono text-[9px]">
-                        downstream impact: {blocker.downstreamImpactedFiles} file(s)
+                        Files further along that could be affected:{" "}
+                        {blocker.downstreamImpactedFiles}
                       </p>
                     )}
                   </>
@@ -2854,6 +2871,24 @@ function MentorPanelInner({
   const depClosedRef = useRef(false);
   const selectedRef = useRef(selectedIssue);
   selectedRef.current = selectedIssue;
+  // The panel scrolls inside its own box. Opening an issue must land at the
+  // TOP of the detail (not wherever the list was scrolled to), and Back
+  // returns to the exact list spot the user clicked from.
+  const panelScrollRef = useRef<HTMLDivElement>(null);
+  const savedScrollTopRef = useRef(0);
+  const wasIssueOpenRef = useRef(false);
+  useEffect(() => {
+    const box = panelScrollRef.current;
+    if (!box) return;
+    if (selectedIssue) {
+      wasIssueOpenRef.current = true;
+      box.scrollTop = 0;
+    } else if (wasIssueOpenRef.current) {
+      wasIssueOpenRef.current = false;
+      box.scrollTop = savedScrollTopRef.current;
+    }
+    // Runs after commit, so the content height is already the new view's.
+  }, [selectedIssue]);
 
   // Connecting GitHub must visibly change this panel. The snapshot's issues
   // can be stale or absent, so with a connected repository we read GitHub
@@ -2966,6 +3001,7 @@ function MentorPanelInner({
     // inside that detail. Synthetic findings (no GitHub number) simply
     // skip the enrichment fetch below and show their own facts.
     depClosedRef.current = false;
+    savedScrollTopRef.current = panelScrollRef.current?.scrollTop ?? 0;
     setSelectedIssue(view);
     setIssueDetail(null);
     setDetailLoading(false);
@@ -3067,6 +3103,11 @@ function MentorPanelInner({
     const to = ISSUE_TABS.findIndex((t) => t.id === next);
     setTabDir(to >= from ? 1 : -1);
     setIssueTab(next);
+    // A new list starts at its top: the box keeps its scroll position
+    // otherwise, hiding the new list's first rows.
+    requestAnimationFrame(() => {
+      if (panelScrollRef.current) panelScrollRef.current.scrollTop = 0;
+    });
   };
   const [classifyState, setClassifyState] = useState<
     | { status: "idle" }
@@ -3258,7 +3299,7 @@ function MentorPanelInner({
         )}
       </div>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-5">
+      <div ref={panelScrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-5">
         {/* Inline issue detail (same pattern as team workspace Issues) */}
         {selectedIssue && (
           <div className="animate-rise space-y-4" role="region" aria-label="Issue detail">
@@ -3321,20 +3362,15 @@ function MentorPanelInner({
                   <LoaderCircle className="size-3 animate-spin" /> Loading full GitHub detail…
                 </p>
               ) : null}
-              {(issueDetail?.issue.body || selectedIssue.evidence) && (
+              {/* The issue's own words, once. For findings (Blast / Drift /
+                  Ready / Blocked) the evidence sentence lives in the
+                  "Why …" card below instead of being repeated here. */}
+              {(issueDetail?.issue.body ||
+                (selectedIssue.tab === "open" ? selectedIssue.evidence : undefined)) && (
                 <p className="text-muted-foreground mt-3 max-h-40 overflow-y-auto whitespace-pre-wrap text-[11px] leading-relaxed">
-                  {issueDetail?.issue.body || selectedIssue.evidence}
+                  {issueDetail?.issue.body ||
+                    (selectedIssue.tab === "open" ? selectedIssue.evidence : undefined)}
                 </p>
-              )}
-              {selectedIssue.tab !== "blast" && selectedIssue.facts.length > 0 && (
-                <ul className="mt-3 space-y-1.5">
-                  {selectedIssue.facts.map((fact, i) => (
-                    <li key={i} className="text-[11px] leading-relaxed">
-                      <span className="font-semibold text-foreground">· </span>
-                      <span className="text-muted-foreground">{fact}</span>
-                    </li>
-                  ))}
-                </ul>
               )}
             </section>
 
@@ -3364,10 +3400,17 @@ function MentorPanelInner({
               const unique = (lines: Array<string | null | undefined>) => [
                 ...new Set(lines.filter((line): line is string => Boolean(line && line.trim()))),
               ];
+              // What the header already said is never repeated in "Why …".
+              const headerText =
+                issueDetail?.issue.body ||
+                (selectedIssue.tab === "open" ? selectedIssue.evidence : undefined);
               const why = unique([
-                selectedIssue.evidence,
+                // Open issues: the header shows the GitHub text, so "Why it
+                // broke" carries only the deeper recorded cause. Findings:
+                // their evidence sentence lives here, exactly once.
+                selectedIssue.tab === "open" ? undefined : selectedIssue.evidence,
                 depth?.failure.evidence,
-              ]);
+              ]).filter((line) => line !== headerText);
               const when = unique([
                 issueDetail
                   ? `opened ${new Date(issueDetail.issue.createdAt).toLocaleDateString()} · updated ${new Date(issueDetail.issue.updatedAt).toLocaleDateString()}`
@@ -3421,21 +3464,24 @@ function MentorPanelInner({
               ].filter((p, i, all) => all.findIndex((x) => x.number === p.number) === i);
               const checklist = [
                 direct > 0
-                  ? `Update the ${direct} file(s) that use this code first.`
+                  ? `Update the ${direct} file(s) that use this code first, or check with them before changing it.`
                   : inAnalysis
-                    ? "Nothing else uses this code yet."
-                    : "Re-analyze the repository so we can see what uses this code.",
+                    ? "Nothing else uses this code, so a careful change is safer."
+                    : "Re-analyze the repository first, so we can see what uses this code.",
                 tests.length
-                  ? `Run the ${tests.length} covering test(s) before changing it.`
-                  : "No covering test stored — write one before changing.",
-                "Run the safety check with your exact before/after before committing.",
-                "Record the real outcome after the change lands, so it learns.",
+                  ? `Run the ${tests.length} test(s) that cover this code before changing it.`
+                  : "Write a test for this code first — none is stored yet.",
+                "Run “Check before changing” with your exact edits before committing.",
+                "After the change lands, record what happened so Napier learns from it.",
               ];
               return (
                 <>
                   <IssueCard icon={MapPin} title="Where it is">
                     {selectedIssue.blastOrigin ? (
                       <div className="space-y-1.5">
+                        {selectedIssue.blastSummary && (
+                          <p className="text-foreground/90">{selectedIssue.blastSummary}</p>
+                        )}
                         <p>
                           <span className="text-foreground font-semibold">Changed here: </span>
                           <span className="truncate font-mono text-[10px] break-all">
@@ -3462,7 +3508,13 @@ function MentorPanelInner({
                         ))}
                       </div>
                     ) : paths.length ? (
-                      <p className="font-mono text-[10px] break-all">{paths.join(", ")}</p>
+                      <div className="space-y-0.5">
+                        {paths.map((path) => (
+                          <p key={path} className="font-mono text-[10px] break-all">
+                            {path}
+                          </p>
+                        ))}
+                      </div>
                     ) : (
                       <p>No file was mapped to this issue yet.</p>
                     )}
@@ -3471,22 +3523,115 @@ function MentorPanelInner({
                         <p className="text-foreground text-[10px] font-semibold">
                           {area.area} · {area.files.length} file(s)
                         </p>
-                        <p className="font-mono text-[10px] break-all">{area.files.join(", ")}</p>
+                        <div className="space-y-0.5">
+                          {area.files.map((path) => (
+                            <p key={path} className="font-mono text-[10px] break-all">
+                              {path}
+                            </p>
+                          ))}
+                        </div>
                       </div>
                     ))}
                   </IssueCard>
 
-                  <IssueCard icon={ShieldCheck} title="Why it broke">
-                    {why.length ? (
-                      why.map((line, i) => <p key={i}>{line}</p>)
-                    ) : (
-                      <p>No cause recorded yet.</p>
-                    )}
-                    {failingPaths.length > 0 && (
-                      <p className="text-[10px]">
-                        <span className="text-foreground font-semibold">Failing paths: </span>
-                        {failingPaths.join(", ")}
+                  <IssueCard
+                    icon={ShieldCheck}
+                    title={
+                      selectedIssue.tab === "ready"
+                        ? "Why it's ready"
+                        : selectedIssue.tab === "blocked"
+                          ? "Why it's blocked"
+                          : selectedIssue.tab === "blast"
+                            ? "Why we flagged it"
+                            : selectedIssue.tab === "drift"
+                              ? "What's going wrong"
+                              : "Why it broke"
+                    }
+                  >
+                    {why.map((line, i) => (
+                      <p key={i}>{line}</p>
+                    ))}
+                    {selectedIssue.tab === "drift" && selectedIssue.driftMeasured && (
+                      <p>
+                        <span className="text-foreground font-semibold">What we measured: </span>
+                        {selectedIssue.driftMeasured}
                       </p>
+                    )}
+                    {selectedIssue.tab === "drift" && selectedIssue.driftFirstBad && (
+                      <p>First went wrong in commit {selectedIssue.driftFirstBad}.</p>
+                    )}
+                    {selectedIssue.tab === "ready" && selectedIssue.readyGates && (
+                      <ul className="space-y-1">
+                        {selectedIssue.readyGates.map((gate) => (
+                          <li key={gate.label} className="flex items-center gap-1.5">
+                            {gate.passed ? (
+                              <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" />
+                            ) : (
+                              <CircleAlert className="size-3.5 shrink-0 text-rose-400" />
+                            )}
+                            <span className={gate.passed ? "" : "text-muted-foreground"}>
+                              {gate.label}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {selectedIssue.tab === "ready" && selectedIssue.readyPatchDiff && (
+                      <details>
+                        <summary className="text-primary cursor-pointer text-[11px] hover:underline">
+                          See the exact code changes
+                        </summary>
+                        <pre className="bg-background/60 mt-1 max-h-48 overflow-auto rounded border border-border p-2 font-mono text-[9px] leading-relaxed">
+                          {selectedIssue.readyPatchDiff}
+                        </pre>
+                      </details>
+                    )}
+                    {selectedIssue.tab === "blocked" && selectedIssue.blockedInfo && (
+                      <>
+                        {selectedIssue.blockedInfo.options.length > 0 && (
+                          <div>
+                            <p className="text-foreground font-semibold">Choices:</p>
+                            <ul className="mt-1 space-y-1">
+                              {selectedIssue.blockedInfo.options.map((option) => (
+                                <li key={option.id}>
+                                  <span className="text-foreground font-medium">
+                                    {option.label}
+                                  </span>{" "}
+                                  — {option.impact}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {selectedIssue.blockedInfo.downstreamFiles > 0 && (
+                          <p>
+                            Files further along that could be affected:{" "}
+                            {selectedIssue.blockedInfo.downstreamFiles}
+                          </p>
+                        )}
+                      </>
+                    )}
+                    {why.length === 0 &&
+                      !selectedIssue.driftMeasured &&
+                      !selectedIssue.readyGates &&
+                      !selectedIssue.blockedInfo && (
+                        <p>
+                          {selectedIssue.tab === "ready"
+                            ? "No check results stored for this yet."
+                            : selectedIssue.tab === "blocked"
+                              ? "No reason recorded yet — a person needs to look at this one."
+                              : "No cause recorded yet."}
+                        </p>
+                      )}
+                    {failingPaths.length > 0 && (
+                      <div className="space-y-0.5">
+                        <p className="text-foreground font-semibold">Where it fails:</p>
+                        {failingPaths.map((path) => (
+                          <p key={path} className="font-mono text-[10px] break-all">
+                            {path}
+                          </p>
+                        ))}
+                      </div>
                     )}
                   </IssueCard>
 
@@ -3494,7 +3639,7 @@ function MentorPanelInner({
                     {when.length ? (
                       when.map((line, i) => <p key={i}>{line}</p>)
                     ) : (
-                      <p>No failure events stored.</p>
+                      <p>No dates stored for this yet.</p>
                     )}
                   </IssueCard>
 
@@ -3509,36 +3654,42 @@ function MentorPanelInner({
                     ) : (
                       <p>
                         {direct} file(s) use this code
-                        {tests.length ? ` · ${tests.length} covering test(s)` : ""}
-                        {otherRepos ? ` · ${otherRepos} other repo(s) use it` : ""}.
+                        {tests.length ? ` · ${tests.length} test(s) cover it` : ""}
+                        {otherRepos ? ` · ${otherRepos} other project(s) use it too` : ""}.
                       </p>
                     )}
-                    {services.length > 0 && <p>Also touches: {services.join(", ")}</p>}
+                    {services.length > 0 && (
+                      <p>Also touches these shared parts: {services.join(", ")}</p>
+                    )}
                     {entrypoints.length > 0 && (
                       <p className="font-mono text-[10px]">Pages and APIs: {entrypoints.join(", ")}</p>
                     )}
                     {orgRepos.map((entry) => (
                       <div key={entry.repository}>
                         <p className="text-foreground text-[10px] font-semibold">
-                          {entry.repository} · {entry.importers.length} file(s)
+                          In {entry.repository}: {entry.importers.length} file(s) use it
                         </p>
-                        {entry.importers.length > 0 && (
-                          <p className="font-mono text-[10px] break-all">
-                            {entry.importers.slice(0, 12).join(", ")}
-                            {entry.importers.length > 12
-                              ? ` +${entry.importers.length - 12} more`
-                              : ""}
+                        {entry.importers.slice(0, 12).map((path) => (
+                          <p key={path} className="font-mono text-[10px] break-all">
+                            {path}
+                          </p>
+                        ))}
+                        {entry.importers.length > 12 && (
+                          <p className="text-[10px]">
+                            …and {entry.importers.length - 12} more file(s)
                           </p>
                         )}
                         {entry.services.length > 0 && (
-                          <p className="text-[10px]">shared services: {entry.services.join(", ")}</p>
+                          <p className="text-[10px]">
+                            Shared parts: {entry.services.join(", ")}
+                          </p>
                         )}
                       </div>
                     ))}
                     {cycles.length > 0 && (
                       <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2">
                         <p className="text-[10px] font-semibold text-amber-400">
-                          Circular uses · {cycles.length}
+                          Files that use each other in a circle · {cycles.length}
                         </p>
                         {cycles.map((cycle, i) => (
                           <p key={i} className="mt-0.5 font-mono text-[10px]">
@@ -3550,13 +3701,13 @@ function MentorPanelInner({
                     {transitive.length > 0 && (
                       <div>
                         <p className="text-foreground text-[10px] font-semibold">
-                          One hop further · {transitive.length}
+                          One step further · {transitive.length}
                         </p>
                         <ul className="mt-0.5 space-y-0.5">
                           {transitive.map((edge) => (
                             <li key={edge.path} className="font-mono text-[10px]">
                               {edge.path}{" "}
-                              <span className="text-muted-foreground">via {edge.via}</span>
+                              <span className="text-muted-foreground">— reached through {edge.via}</span>
                             </li>
                           ))}
                         </ul>
@@ -3615,8 +3766,9 @@ function MentorPanelInner({
 
                   <IssueCard icon={Wrench} title="Stop it happening again">
                     <p>
-                      Broke before {recurrences} time(s) · what could break: {direct} · tests
-                      covering this: {tests.length}
+                      {recurrences > 0
+                        ? `This code broke before, ${recurrences} time(s).`
+                        : "We have no record of this code breaking before."}
                     </p>
                     {legacy && (legacy.firstSeen || legacy.commitsTouching > 0) && (
                       <div className="border-border border-t pt-2">
@@ -3629,7 +3781,7 @@ function MentorPanelInner({
                         </p>
                         {legacy.coChanged.length > 0 && (
                           <p className="text-[10px]">
-                            Usually changes with:{" "}
+                            Usually changes together with:{" "}
                             {legacy.coChanged.map((entry) => `${entry.path} ×${entry.count}`).join(", ")}
                           </p>
                         )}
@@ -3648,7 +3800,7 @@ function MentorPanelInner({
                   </IssueCard>
 
                   {layers.length > 0 && (
-                    <IssueCard icon={FileCode2} title="Architecture layers">
+                    <IssueCard icon={FileCode2} title="Where it sits in the project">
                       <ul className="space-y-0.5">
                         {layers.map((entry) => (
                           <li key={entry.path} className="flex items-center justify-between gap-2">
@@ -3923,8 +4075,7 @@ function MentorPanelInner({
                                   </div>
                                 );
                               const issue = row.issue;
-                                                            const issueDepthData = depths.get(issue.id);
-                              const depthPart = issueDepthData?.areas?.[0];
+                              const issueDepthData = depths.get(issue.id);
                               const openView: SelectedIssueView = {
                                 tab: "open",
                                 title: issue.title,
@@ -3937,18 +4088,6 @@ function MentorPanelInner({
                                   "likelyFiles" in issue && Array.isArray(issue.likelyFiles)
                                     ? issue.likelyFiles
                                     : [],
-                                facts: issueDepthData
-                                  ? [
-                                      depthPart
-                                        ? `${depthPart.area} · ${depthPart.files.length} file(s) · ${issueDepthData.dependencies.count} file(s) use this · ${issueDepthData.status.level} risk`
-                                        : issueDepthData.failure.evidence,
-                                      ...(issueDepthData.organization.repositories.length
-                                        ? [
-                                            `${issueDepthData.organization.repositories.length} other repo(s) use this code`,
-                                          ]
-                                        : []),
-                                    ]
-                                  : [],
                               };
                               return (
                                 <motion.div

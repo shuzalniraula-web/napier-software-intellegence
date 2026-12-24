@@ -521,6 +521,8 @@ export function WorkspaceIssues({
     selUpdatedRef.current = issue.issue_updated_at ?? "";
     // A (re)open — click or upstream change — shows the ribbon again.
     depAutoOpenedForRef.current = null;
+    // Land at the top of the detail, wherever the list was scrolled to.
+    window.scrollTo(0, 0);
     setSelected({
       repo: issue.repository_full_name,
       number: issue.issue_number,
@@ -675,18 +677,16 @@ export function WorkspaceIssues({
             selUpdatedRef.current = "";
             setSelected(null);
             setDetail(null);
+            window.scrollTo(0, 0);
           }}
-          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-xs transition-colors"
+          aria-label="Back to all issues"
+          className="text-foreground hover:border-primary/40 inline-flex items-center gap-2 text-xs font-medium transition-colors"
         >
-          <ArrowLeft className="size-3.5" /> All issues
+          <span className="border-border bg-surface inline-flex size-7 items-center justify-center rounded-full border">
+            <ArrowLeft className="size-3.5" />
+          </span>
+          Back
         </button>
-        <a
-          href={`/issues/${workspaceId}/${selected.number}?repo=${encodeURIComponent(selected.repo)}`}
-          className="text-muted-foreground hover:text-foreground ml-3 inline-flex items-center gap-1 text-xs transition-colors"
-          title="Open the full evidence page: files and source, where it is, why it broke, when it happened, what depends on it"
-        >
-          Open full evidence page <ArrowUpRight className="size-3.5" />
-        </a>
 
         {detailLoading ? (
           <div className="text-muted-foreground flex items-center gap-2 py-16 text-xs">
