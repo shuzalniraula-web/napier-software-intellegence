@@ -81,6 +81,7 @@ import { Route as ApiIssuesSourcesRouteImport } from './routes/api.issues.source
 import { Route as ApiMcpToolsRouteImport } from './routes/api.mcp.tools'
 import { Route as ApiNykstEvidenceRouteImport } from './routes/api.nykst.evidence'
 import { Route as ApiPrecommitGuardRouteImport } from './routes/api.precommit.guard'
+import { Route as ApiSandboxHealthRouteImport } from './routes/api.sandbox.health'
 import { Route as ApiSelfAnalyzeRouteImport } from './routes/api.self.analyze'
 import { Route as ApiSelfBugsRouteImport } from './routes/api.self.bugs'
 import { Route as ApiSelfErrorsRouteImport } from './routes/api.self.errors'
@@ -532,6 +533,11 @@ const ApiNykstEvidenceRoute = ApiNykstEvidenceRouteImport.update({
 const ApiPrecommitGuardRoute = ApiPrecommitGuardRouteImport.update({
   id: '/api/precommit/guard',
   path: '/api/precommit/guard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSandboxHealthRoute = ApiSandboxHealthRouteImport.update({
+  id: '/api/sandbox/health',
+  path: '/api/sandbox/health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSelfAnalyzeRoute = ApiSelfAnalyzeRouteImport.update({
@@ -1121,6 +1127,7 @@ export interface FileRoutesByFullPath {
   '/api/mcp/tools': typeof ApiMcpToolsRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
+  '/api/sandbox/health': typeof ApiSandboxHealthRoute
   '/api/self/analyze': typeof ApiSelfAnalyzeRoute
   '/api/self/bugs': typeof ApiSelfBugsRoute
   '/api/self/errors': typeof ApiSelfErrorsRoute
@@ -1283,6 +1290,7 @@ export interface FileRoutesByTo {
   '/api/mcp/tools': typeof ApiMcpToolsRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
+  '/api/sandbox/health': typeof ApiSandboxHealthRoute
   '/api/self/analyze': typeof ApiSelfAnalyzeRoute
   '/api/self/bugs': typeof ApiSelfBugsRoute
   '/api/self/errors': typeof ApiSelfErrorsRoute
@@ -1447,6 +1455,7 @@ export interface FileRoutesById {
   '/api/mcp/tools': typeof ApiMcpToolsRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
+  '/api/sandbox/health': typeof ApiSandboxHealthRoute
   '/api/self/analyze': typeof ApiSelfAnalyzeRoute
   '/api/self/bugs': typeof ApiSelfBugsRoute
   '/api/self/errors': typeof ApiSelfErrorsRoute
@@ -1612,6 +1621,7 @@ export interface FileRouteTypes {
     | '/api/mcp/tools'
     | '/api/nykst/evidence'
     | '/api/precommit/guard'
+    | '/api/sandbox/health'
     | '/api/self/analyze'
     | '/api/self/bugs'
     | '/api/self/errors'
@@ -1774,6 +1784,7 @@ export interface FileRouteTypes {
     | '/api/mcp/tools'
     | '/api/nykst/evidence'
     | '/api/precommit/guard'
+    | '/api/sandbox/health'
     | '/api/self/analyze'
     | '/api/self/bugs'
     | '/api/self/errors'
@@ -1937,6 +1948,7 @@ export interface FileRouteTypes {
     | '/api/mcp/tools'
     | '/api/nykst/evidence'
     | '/api/precommit/guard'
+    | '/api/sandbox/health'
     | '/api/self/analyze'
     | '/api/self/bugs'
     | '/api/self/errors'
@@ -2097,6 +2109,7 @@ export interface RootRouteChildren {
   ApiIssuesSourcesRoute: typeof ApiIssuesSourcesRoute
   ApiNykstEvidenceRoute: typeof ApiNykstEvidenceRoute
   ApiPrecommitGuardRoute: typeof ApiPrecommitGuardRoute
+  ApiSandboxHealthRoute: typeof ApiSandboxHealthRoute
   ApiSelfAnalyzeRoute: typeof ApiSelfAnalyzeRoute
   ApiSelfBugsRoute: typeof ApiSelfBugsRoute
   ApiSelfErrorsRoute: typeof ApiSelfErrorsRoute
@@ -2657,6 +2670,13 @@ declare module '@tanstack/react-router' {
       path: '/api/precommit/guard'
       fullPath: '/api/precommit/guard'
       preLoaderRoute: typeof ApiPrecommitGuardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sandbox/health': {
+      id: '/api/sandbox/health'
+      path: '/api/sandbox/health'
+      fullPath: '/api/sandbox/health'
+      preLoaderRoute: typeof ApiSandboxHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/self/analyze': {
@@ -3548,6 +3568,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIssuesSourcesRoute: ApiIssuesSourcesRoute,
   ApiNykstEvidenceRoute: ApiNykstEvidenceRoute,
   ApiPrecommitGuardRoute: ApiPrecommitGuardRoute,
+  ApiSandboxHealthRoute: ApiSandboxHealthRoute,
   ApiSelfAnalyzeRoute: ApiSelfAnalyzeRoute,
   ApiSelfBugsRoute: ApiSelfBugsRoute,
   ApiSelfErrorsRoute: ApiSelfErrorsRoute,

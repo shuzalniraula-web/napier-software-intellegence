@@ -1,0 +1,101 @@
+﻿import { useEffect, useState } from "react";
+import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, Server } from "lucide-react";
+
+type Health = {
+  ok: boolean;
+  stage?: string;
+  status?: number;
+  error?: string;
+  errorCode?: string;
+  targetHost?: string;
+  configured?: boolean;
+};
+
+const BRIDGE_KEY = "napier.bridgeUrl";
+
+export function readLocalBridgeUrl(): string {
+  try { return localStorage.getItem(BRIDGE_KEY) ?? ""; } catch { return ""; }
+}
+export function saveLocalBridgeUrl(value: string) {
+  try {
+    const v = value.trim();
+    if (v) localStorage.setItem(BRIDGE_KEY, v);
+    else localStorage.removeItem(BRIDGE_KEY);
+  } catch { /* ignore */ }
+}
+
+export function SandboxHealthBanner() {
+  const [health, setHealth] = useState<Health | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [bridgeUrl, setBridgeUrl] = useState("");
+  const [showBridge, setShowBridge] = useState(false);
+
+  const load = async (probe?: string) => {
+    setLoading(true);
+    try {
+      const q = probe ? `?url=${encodeURIComponent(probe)}` : "";
+      const res = await fetch(`/api/sandbox/health${q}`, { cache: "no-store" });
+      const data = (await res.json().catch(() => null)) as Health | null;
+      setHealth(data ?? { ok: false, error: `Health check returned HTTP ${res.status}.`, status: res.status });
+    } catch (e) {
+      setHealth({ ok: false, error: e instanceof Error ? e.message : "Health check failed." });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { setBridgeUrl(readLocalBridgeUrl()); void load(); }, []);
+
+  const unhealthy = !loading && health && !health.ok;
+  const ok = !loading && health?.ok;
+
+  return (
+    <div className={`rounded-xl border px-3 py-2 text-[11px] ${ok ? "border-emerald-500/20 bg-emerald-500/5" : unhealthy ? "border-amber-500/30 bg-amber-500/5" : "border-border bg-surface/40"}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        {loading ? <Loader2 className="text-muted-foreground size-3.5 animate-spin" /> : ok ? <CheckCircle2 className="size-3.5 text-emerald-500" /> : <AlertTriangle className="size-3.5 text-amber-500" />}
+        <span className="font-medium text-foreground">Agent sandbox</span>
+        {loading ? <span className="text-muted-foreground">Checking connection…</span>
+          : ok ? <span className="text-muted-foreground">Connected{health?.targetHost ? ` (${health.targetHost})` : ""}. Agents are ready to run.</span>
+          : <span className="text-muted-foreground">{health?.error || "Sandbox is not reachable."}</span>}
+        <button type="button" onClick={() => void load()} className="text-muted-foreground hover:text-foreground ml-auto inline-flex items-center gap-1">
+          <RefreshCw className="size-3" /> Check
+        </button>
+        <button type="button" onClick={() => setShowBridge((v) => !v)} className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+          <Server className="size-3" /> {showBridge ? "Hide bridge" : "Bridge URL"}
+        </button>
+      </div>
+      {unhealthy && (
+        <p className="text-muted-foreground mt-1.5 leading-relaxed">
+          {health?.stage === "dns_or_proxy"
+            ? "Fix: set NAPIER_SANDBOX_URL to a reachable sandbox/bridge (or a tunnel URL like https://<name>.trycloudflare.com), then redeploy / retry. Error 1016 means the hostname does not resolve."
+            : health?.stage === "not_configured"
+              ? "Fix: run `wrangler secret put NAPIER_SANDBOX_URL` and `wrangler secret put NAPIER_SANDBOX_KEY` with your sandbox server URL/key, then redeploy."
+              : health?.stage === "auth"
+                ? "Fix: make sure NAPIER_SANDBOX_KEY matches the sandbox server's SANDBOX_SHARED_SECRET."
+                : "Start the sandbox server and make sure NAPIER_SANDBOX_URL points to it."}
+        </p>
+      )}
+      {showBridge && (
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <label className="flex min-w-[260px] flex-1 flex-col gap-1">
+            <span className="text-muted-foreground">Local/tunnel bridge URL (optional)</span>
+            <input
+              value={bridgeUrl}
+              onChange={(e) => setBridgeUrl(e.target.value)}
+              placeholder="https://your-tunnel.trycloudflare.com"
+              className="border-border bg-background text-foreground rounded-md border px-2 py-1.5 text-[11px]"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => { saveLocalBridgeUrl(bridgeUrl); void load(bridgeUrl || undefined); }}
+            className="border-border bg-background hover:bg-surface-2 rounded-md border px-2.5 py-1.5 text-[11px] font-medium"
+          >
+            Save & test
+          </button>
+          <span className="text-muted-foreground">Use a public tunnel URL (https://...) to your sandbox/bridge. Then set NAPIER_SANDBOX_URL + NAPIER_SANDBOX_KEY on the server to that same bridge. localhost works only when running Napier locally.</span>
+        </div>
+      )}
+    </div>
+  );
+}

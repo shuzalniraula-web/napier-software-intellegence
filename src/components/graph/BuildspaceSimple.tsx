@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { SafeBoundary } from "@/components/SafeBoundary";
 import { FreeModelLibrary } from "@/components/FreeModelLibrary";
 import type { AgentRunHistoryEntry } from "./MentorPanel";
+import { SandboxHealthBanner } from "./SandboxHealthBanner";
 
 /**
  * Buildspace, simplicity-first.
