@@ -2800,6 +2800,7 @@ function MentorPanelInner({
   perspectiveId,
   className,
   activeWorkspaceTab,
+  defaultTab,
   hideCodeTab,
   expanded = false,
   onOpenBuildspace,
@@ -2820,6 +2821,7 @@ function MentorPanelInner({
   perspectiveId?: string;
   className?: string;
   activeWorkspaceTab?: "brief" | "ask" | "code";
+  defaultTab?: "brief" | "ask" | "code";
   hideCodeTab?: boolean;
   expanded?: boolean;
   /** Co Work synthesis handoff: switch the workspace to Buildspace. */
@@ -2858,7 +2860,7 @@ function MentorPanelInner({
     }));
   }, [node, repositoryProblems]);
   const canCode = voice === "technical";
-  const [tab, setTab] = useState<"brief" | "ask" | "code">("brief");
+  const [tab, setTab] = useState<"brief" | "ask" | "code">(defaultTab ?? "brief");
   const visibleTab = activeWorkspaceTab ?? tab;
   const [menu, setMenu] = useState(false);
   const [thread, setThread] = useState<{ q: string; a: string; evidence: Evidence[] }[]>([]);

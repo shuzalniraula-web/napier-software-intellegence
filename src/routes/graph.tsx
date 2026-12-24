@@ -1337,6 +1337,7 @@ function GraphPage() {
               onOpen={drill}
               onJumpToPath={jumpToPath}
               hideCodeTab
+              defaultTab="ask"
               expanded={true}
               {...(snapshot ? { repositoryProblems: orderedProblems } : {})}
               {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
