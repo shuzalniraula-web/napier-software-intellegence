@@ -919,6 +919,9 @@ type SelectedIssueView = {
   facts: string[];
   /** The classify id, so the Rust-computed depth for this issue can be shown. */
   issueId?: string | undefined;
+  /** Blast risk only: the file that changed, and the files that could break. */
+  blastOrigin?: string | undefined;
+  blastAffected?: Array<{ filePath: string; hopDistance: number; breakageReason: string }> | undefined;
 };
 
 /** One plain card in the inline issue detail (same shape as the workspace page). */
@@ -961,6 +964,14 @@ function blastIssueView(issue: IntelligenceIssue): SelectedIssueView {
     severity: issue.severity,
     evidence: issue.evidence,
     issueId: issue.id,
+    blastOrigin: blast?.originFile,
+    blastAffected: blast
+      ? blast.affectedNodes.map((n) => ({
+          filePath: n.filePath,
+          hopDistance: n.hopDistance,
+          breakageReason: n.breakageReason,
+        }))
+      : undefined,
     files: blast ? [blast.originFile, ...blast.affectedNodes.map((n) => n.filePath)] : [],
     facts: blast
       ? [
@@ -3650,7 +3661,7 @@ function MentorPanelInner({
                   {issueDetail?.issue.body || selectedIssue.evidence}
                 </p>
               )}
-              {selectedIssue.facts.length > 0 && (
+              {selectedIssue.tab !== "blast" && selectedIssue.facts.length > 0 && (
                 <ul className="mt-3 space-y-1.5">
                   {selectedIssue.facts.map((fact, i) => (
                     <li key={i} className="text-[11px] leading-relaxed">
@@ -3758,7 +3769,34 @@ function MentorPanelInner({
               return (
                 <>
                   <IssueCard icon={MapPin} title="Where it is">
-                    {paths.length ? (
+                    {selectedIssue.blastOrigin ? (
+                      <div className="space-y-1.5">
+                        <p>
+                          <span className="text-foreground font-semibold">Changed here: </span>
+                          <span className="truncate font-mono text-[10px] break-all">
+                            {selectedIssue.blastOrigin}
+                          </span>
+                        </p>
+                        {(selectedIssue.blastAffected ?? []).map((node) => (
+                          <p key={`${node.filePath}-${node.hopDistance}`} className="flex gap-2">
+                            <span
+                              className={cn(
+                                "mt-0.5 h-fit shrink-0 rounded px-1 py-px font-mono text-[9px] font-semibold",
+                                node.hopDistance === 1
+                                  ? "bg-primary/15 text-primary"
+                                  : "bg-surface-2 text-muted-foreground",
+                              )}
+                            >
+                              {node.hopDistance === 1 ? "direct" : `${node.hopDistance} steps`}
+                            </span>
+                            <span className="min-w-0">
+                              <span className="font-mono text-[10px] break-all">{node.filePath}</span>
+                              <span className="text-muted-foreground"> — {node.breakageReason}</span>
+                            </span>
+                          </p>
+                        ))}
+                      </div>
+                    ) : paths.length ? (
                       <p className="font-mono text-[10px] break-all">{paths.join(", ")}</p>
                     ) : (
                       <p>No file was mapped to this issue yet.</p>
@@ -4523,25 +4561,6 @@ function MentorPanelInner({
                 );
               })}
 
-            {related.length > 0 && (
-              <div className="pt-2">
-                <h3 className="text-muted-foreground text-[10px] tracking-normal">
-                  Go deeper · {related.length}
-                </h3>
-                <ul className="mt-2 space-y-1">
-                  {related.slice(0, 8).map((c) => (
-                    <li key={c.id}>
-                      <button
-                        onClick={() => onOpen(c)}
-                        className="text-muted-foreground hover:text-foreground hover:bg-surface w-full truncate rounded-md px-2 py-1 text-left text-sm transition-colors"
-                      >
-                        {c.label}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
           </MotionConfig>
         )}
 
