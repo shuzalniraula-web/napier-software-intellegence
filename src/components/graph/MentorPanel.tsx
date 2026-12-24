@@ -949,14 +949,17 @@ type SelectedIssueView = {
 function IssueCard({
   icon: Icon,
   title,
+  id,
   children,
 }: {
   icon: typeof ShieldAlert;
   title: string;
+  /** Jump-link target from the detail's "Inside this issue" strip. */
+  id?: string | undefined;
   children: React.ReactNode;
 }) {
   return (
-    <section className="border-border bg-card/50 rounded-xl border p-4">
+    <section id={id} className="border-border bg-card/50 scroll-mt-2 rounded-xl border p-4">
       <h3 className="flex items-center gap-2 text-sm font-semibold">
         <Icon className="size-4" /> {title}
       </h3>
@@ -3541,9 +3544,55 @@ function MentorPanelInner({
                 "Run “Check before changing” with your exact edits before committing.",
                 "After the change lands, record what happened so Napier learns from it.",
               ];
+              const whyTitle =
+                selectedIssue.tab === "ready"
+                  ? "Why it's ready"
+                  : selectedIssue.tab === "blocked"
+                    ? "Why it's blocked"
+                    : selectedIssue.tab === "blast"
+                      ? "Why we flagged it"
+                      : selectedIssue.tab === "drift"
+                        ? "What's going wrong"
+                        : "Why it broke";
+              // Every section of this detail, one click away from the top —
+              // the panel scrolls on its own, so without this strip users
+              // never discover the cards below the fold.
+              const jumpLinks: Array<{ label: string; target: string }> = [
+                { label: "Where it is", target: "issue-where" },
+                { label: whyTitle, target: "issue-why" },
+                { label: "When it happened", target: "issue-when" },
+                { label: "What depends on it", target: "issue-depends" },
+                ...(depModel ? [{ label: "Connections", target: "issue-connections" }] : []),
+                { label: "Stop it happening again", target: "issue-stop" },
+                ...(layers.length
+                  ? [{ label: "Where it sits in the project", target: "issue-layers" }]
+                  : []),
+                ...(commits.length || pulls.length
+                  ? [{ label: "The code behind this issue", target: "issue-code" }]
+                  : []),
+              ];
               return (
                 <>
-                  <IssueCard icon={MapPin} title="Where it is">
+                  <div className="flex flex-wrap items-center gap-1.5" aria-label="Inside this issue">
+                    <span className="text-muted-foreground text-[10px] font-semibold">
+                      Inside this issue:
+                    </span>
+                    {jumpLinks.map((link) => (
+                      <button
+                        key={link.target}
+                        type="button"
+                        onClick={() =>
+                          document
+                            .getElementById(link.target)
+                            ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                        }
+                        className="border-border bg-surface hover:border-primary/40 rounded-full border px-2.5 py-1 text-[10px] font-medium transition-colors"
+                      >
+                        {link.label}
+                      </button>
+                    ))}
+                  </div>
+                  <IssueCard icon={MapPin} title="Where it is" id="issue-where">
                     {selectedIssue.blastOrigin ? (
                       <div className="space-y-1.5">
                         {selectedIssue.blastSummary && (
@@ -3601,20 +3650,7 @@ function MentorPanelInner({
                     ))}
                   </IssueCard>
 
-                  <IssueCard
-                    icon={ShieldCheck}
-                    title={
-                      selectedIssue.tab === "ready"
-                        ? "Why it's ready"
-                        : selectedIssue.tab === "blocked"
-                          ? "Why it's blocked"
-                          : selectedIssue.tab === "blast"
-                            ? "Why we flagged it"
-                            : selectedIssue.tab === "drift"
-                              ? "What's going wrong"
-                              : "Why it broke"
-                    }
-                  >
+                  <IssueCard icon={ShieldCheck} title={whyTitle} id="issue-why">
                     {why.map((line, i) => (
                       <p key={i}>{line}</p>
                     ))}
@@ -3704,7 +3740,7 @@ function MentorPanelInner({
                     )}
                   </IssueCard>
 
-                  <IssueCard icon={History} title="When it happened">
+                  <IssueCard icon={History} title="When it happened" id="issue-when">
                     {when.length ? (
                       when.map((line, i) => <p key={i}>{line}</p>)
                     ) : (
@@ -3712,7 +3748,7 @@ function MentorPanelInner({
                     )}
                   </IssueCard>
 
-                  <IssueCard icon={ShieldAlert} title="What depends on it">
+                  <IssueCard icon={ShieldAlert} title="What depends on it" id="issue-depends">
                     {!paths.length ? (
                       <p>No file is mapped to this issue yet, so there is nothing to count.</p>
                     ) : !inAnalysis ? (
@@ -3792,7 +3828,7 @@ function MentorPanelInner({
 
                   {/* The one graph place for this issue */}
                   {depModel ? (
-                    <section className="border-border bg-card/50 rounded-xl border p-4">
+                    <section id="issue-connections" className="border-border bg-card/50 scroll-mt-2 rounded-xl border p-4">
                       <div className="mb-3 flex items-center justify-between">
                         <h3 className="flex items-center gap-2 text-sm font-semibold">
                           <ShieldAlert className="size-4" /> Connections
@@ -3833,7 +3869,7 @@ function MentorPanelInner({
                     </button>
                   )}
 
-                  <IssueCard icon={Wrench} title="Stop it happening again">
+                  <IssueCard icon={Wrench} title="Stop it happening again" id="issue-stop">
                     <p>
                       {recurrences > 0
                         ? `This code broke before, ${recurrences} time(s).`
@@ -3869,7 +3905,7 @@ function MentorPanelInner({
                   </IssueCard>
 
                   {layers.length > 0 && (
-                    <IssueCard icon={FileCode2} title="Where it sits in the project">
+                    <IssueCard icon={FileCode2} title="Where it sits in the project" id="issue-layers">
                       <ul className="space-y-0.5">
                         {layers.map((entry) => (
                           <li key={entry.path} className="flex items-center justify-between gap-2">
@@ -3884,7 +3920,7 @@ function MentorPanelInner({
                   )}
 
                   {(commits.length > 0 || pulls.length > 0) && (
-                    <IssueCard icon={GitCommit} title="The code behind this issue">
+                    <IssueCard icon={GitCommit} title="The code behind this issue" id="issue-code">
                       {commits.map((commit) => (
                         <div key={commit.sha}>
                           {commit.url ? (
