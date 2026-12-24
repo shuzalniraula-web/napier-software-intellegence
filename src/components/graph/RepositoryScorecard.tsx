@@ -270,6 +270,55 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
         </p>
       </header>
 
+      {/* Real measured health first — the one number every connected repo
+          has. Accuracy below only exists once CI-verified outcomes do. */}
+      <section className="space-y-3">
+        <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+          Live health
+        </h3>
+        {health ? (
+          <>
+        <motion.button
+          type="button"
+          onClick={() => toggle("health")}
+          aria-expanded={selected === "health"}
+          whileTap={{ scale: 0.99 }}
+          transition={SPRING_TACTILE}
+          className={cn(
+            "border-border bg-surface hover:border-primary/40 w-full rounded-xl border p-4 text-left transition-colors",
+            selected === "health" && "border-primary/50 bg-primary/5",
+          )}
+        >
+          <div className="flex items-center gap-3">
+            <span className={`text-3xl font-bold ${healthColor}`}>{healthScore}</span>
+            <span className="text-sm font-medium">
+              {healthLabel === "healthy"
+                ? "Healthy"
+                : healthLabel === "watch"
+                  ? "Needs attention"
+                  : "At risk"}
+            </span>
+          </div>
+          {health?.signals !== undefined && (
+            <p className="text-muted-foreground mt-1 text-[11px]">
+              Based on {health.signals} real signal(s) from commits, PRs and issues
+              {health.path ? ` · weakest area: ${health.path}` : ""}
+            </p>
+          )}
+          <p className="text-primary mt-1.5 text-[9px] font-medium">
+            {selected === "health" ? "Tap to close" : "Tap to understand →"}
+          </p>
+        </motion.button>
+        <ExplainPanel selected={selected} ids={["health"]} />
+          </>
+        ) : (
+          <div className="border-border bg-surface rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+            No health signals yet. Connect a repository and run an analysis — health is measured
+            from real commits, pull requests and issues, never assumed.
+          </div>
+        )}
+      </section>
+
       {hasRiskData && accuracyPercent !== null ? (
         <>
           <section className="space-y-3">
@@ -328,52 +377,6 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
           </div>
         </section>
       )}
-
-      <section className="space-y-3">
-        <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
-          Live health
-        </h3>
-        {health ? (
-          <>
-        <motion.button
-          type="button"
-          onClick={() => toggle("health")}
-          aria-expanded={selected === "health"}
-          whileTap={{ scale: 0.99 }}
-          transition={SPRING_TACTILE}
-          className={cn(
-            "border-border bg-surface hover:border-primary/40 w-full rounded-xl border p-4 text-left transition-colors",
-            selected === "health" && "border-primary/50 bg-primary/5",
-          )}
-        >
-          <div className="flex items-center gap-3">
-            <span className={`text-3xl font-bold ${healthColor}`}>{healthScore}</span>
-            <span className="text-sm font-medium">
-              {healthLabel === "healthy"
-                ? "Healthy"
-                : healthLabel === "watch"
-                  ? "Needs attention"
-                  : "At risk"}
-            </span>
-          </div>
-          {health?.signals !== undefined && (
-            <p className="text-muted-foreground mt-1 text-[11px]">
-              Based on {health.signals} signal(s) from commits, PRs, and issues
-            </p>
-          )}
-          <p className="text-primary mt-1.5 text-[9px] font-medium">
-            {selected === "health" ? "Tap to close" : "Tap to understand →"}
-          </p>
-        </motion.button>
-        <ExplainPanel selected={selected} ids={["health"]} />
-          </>
-        ) : (
-          <div className="border-border bg-surface rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-            No health signals yet. Connect a repository and run an analysis — health is measured
-            from real commits, pull requests and issues, never assumed.
-          </div>
-        )}
-      </section>
 
       {hasLearning && learning && (
         <section className="space-y-3">

@@ -592,13 +592,16 @@ function GraphPage() {
     if (activeDossier && dossierPaths.length)
       return liveStateFromSnapshot(snapshot.payload, dossierPaths);
     // No node open (e.g. the Scorecard tab): measure the whole repository
-    // from its real top-level areas instead of showing nothing.
+    // from its real top-level areas instead of showing nothing. File seeds
+    // ride along so open issues naming a file also count as signals.
+    const analyzedPaths = (snapshot.payload.analysis?.files ?? []).map((f) => f.path);
     const topSeeds = [
-      ...new Set(
-        (snapshot.payload.analysis?.files ?? [])
-          .map((f) => f.path.split("/")[0])
+      ...new Set([
+        ...analyzedPaths
+          .map((p) => p.split("/")[0])
           .filter((s): s is string => Boolean(s)),
-      ),
+        ...analyzedPaths,
+      ]),
     ];
     return topSeeds.length ? liveStateFromSnapshot(snapshot.payload, topSeeds) : null;
   }, [phase2, snapshot, activeDossier, dossierPaths]);
