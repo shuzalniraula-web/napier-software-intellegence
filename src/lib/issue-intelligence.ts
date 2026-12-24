@@ -830,6 +830,7 @@ async function postDepthOnce(
 export async function fetchDepth(
   request: Record<string, unknown>,
   signal?: AbortSignal,
+  options?: { onDepth?: (issueId: string, depth: IssueDepthWire) => void },
 ): Promise<DepthResponseWire> {
   const issues = (Array.isArray(request["openIssues"]) ? request["openIssues"] : []) as Array<
     Record<string, unknown>
@@ -859,6 +860,11 @@ export async function fetchDepth(
       }
       successes += 1;
       depths.push(...(result.payload.depths ?? []));
+      // Deliver each batch as it lands: with many issues the caller used
+      // to wait for ALL batches before seeing any depth at all.
+      for (const entry of result.payload.depths ?? []) {
+        options?.onDepth?.(entry.issueId, entry.depth);
+      }
       for (const note of result.payload.limitations ?? []) {
         if (!limitations.includes(note)) limitations.push(note);
       }

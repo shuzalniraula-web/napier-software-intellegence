@@ -345,8 +345,7 @@ export function DependencyRibbon({
               <>
                 <span className="font-semibold">{model.total}</span>{" "}
                 {model.total === 1 ? "connection" : "connections"} in {groups.length}{" "}
-                {groups.length === 1 ? "group" : "groups"} — thicker line means more inside.
-                Click a group to open it.
+                {groups.length === 1 ? "group" : "groups"} — click a group to see what's inside.
               </>
             ) : (
               "No connections found for this yet."

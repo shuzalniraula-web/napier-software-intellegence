@@ -918,6 +918,9 @@ type SelectedIssueView = {
   files: string[];
   /** The classify id, so the Rust-computed depth for this issue can be shown. */
   issueId?: string | undefined;
+  /** The issue's own file(s) the depth engine should analyse (for Blast
+   *  Risk just the changed file, not every file that could break). */
+  depthFiles?: string[] | undefined;
   /** Blast risk only: the file that changed, and the files that could break. */
   blastOrigin?: string | undefined;
   blastAffected?: Array<{ filePath: string; hopDistance: number; breakageReason: string }> | undefined;
@@ -998,6 +1001,7 @@ function blastIssueView(issue: IntelligenceIssue): SelectedIssueView {
         }.`
       : undefined,
     files: blast ? [blast.originFile, ...blast.affectedNodes.map((n) => n.filePath)] : [],
+    depthFiles: blast ? [blast.originFile] : [],
   };
 }
 
@@ -1011,6 +1015,7 @@ function driftIssueView(issue: IntelligenceIssue): SelectedIssueView {
     evidence: drift?.detail ?? issue.evidence,
     issueId: issue.id,
     files: drift ? [drift.file] : [],
+    depthFiles: drift ? [drift.file] : [],
     driftMeasured: drift
       ? drift.baselineValue !== undefined
         ? `Was ${drift.baselineValue}, now ${drift.currentValue} — measured against what we saved before, not guessed. Rule it breaks: ${drift.violatedRuleId.replace(/_/g, " ")}.`
@@ -1031,6 +1036,7 @@ function readyIssueView(issue: IntelligenceIssue, blocked: boolean): SelectedIss
     evidence: issue.evidence,
     issueId: issue.id,
     files: issue.file ? [issue.file] : [],
+    depthFiles: issue.file ? [issue.file] : [],
     readyGates: proof
       ? [
           { label: "Build passes", passed: proof.typecheckOrBuildPassed },
@@ -3074,7 +3080,16 @@ function MentorPanelInner({
       return;
     }
     const controller = new AbortController();
-    fetchDepth(request, controller.signal)
+    fetchDepth(request, controller.signal, {
+      onDepth: (issueId, depth) => {
+        if (controller.signal.aborted) return;
+        setDepths((prev) => {
+          const next = new Map(prev);
+          next.set(issueId, depth);
+          return next;
+        });
+      },
+    })
       .then((data) => {
         if (controller.signal.aborted) return;
         setDepths(new Map(data.depths.map((d) => [d.issueId, d.depth])));
@@ -3089,6 +3104,56 @@ function MentorPanelInner({
       });
     return () => controller.abort();
   }, [panelIssues, node, repositorySnapshot, teamSnapshots, deepRepository]);
+
+  // Findings (Blast Risk / Silent Drift / Ready / Blocked) are classified by
+  // id, so the upfront depth pass above — which only sends Open issues —
+  // never computes depth for them; their detail cards (when, what depends,
+  // history, layers) stayed hollow. Fetch depth for the ONE finding the
+  // user opened, on demand, and keep it in a side map so the upfront pass
+  // replacing `depths` cannot wipe it.
+  const [extraDepths, setExtraDepths] = useState<Map<string, IssueDepthWire>>(new Map());
+  const extraDepthRequestedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const view = selectedIssue;
+    if (!view?.issueId || !repositorySnapshot) return;
+    const issueId = view.issueId;
+    const depthFiles = view.depthFiles ?? view.files;
+    if (!depthFiles.length) return;
+    if (depths.has(issueId) || extraDepthRequestedRef.current.has(issueId)) return;
+    const request = buildDepthRequest({
+      repository: deepRepository || repositorySnapshot.repository?.full_name || "",
+      snapshot: repositorySnapshot,
+      node,
+      openIssues: [
+        {
+          id: issueId,
+          title: view.title,
+          evidence: view.evidence ?? view.title,
+          likelyFiles: depthFiles,
+        },
+      ],
+      ...(teamSnapshots?.length ? { teamSnapshots } : {}),
+    });
+    if (!request) return;
+    extraDepthRequestedRef.current.add(issueId);
+    const controller = new AbortController();
+    fetchDepth(request, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setExtraDepths((prev) => {
+          const next = new Map(prev);
+          for (const entry of data.depths) next.set(entry.issueId, entry.depth);
+          return next;
+        });
+        setDepthBackend(data.backend ?? "rust");
+      })
+      .catch(() => {
+        // Background detail fetch: leave the finding's own facts standing,
+        // and allow a retry the next time it is opened.
+        extraDepthRequestedRef.current.delete(issueId);
+      });
+    return () => controller.abort();
+  }, [selectedIssue, repositorySnapshot, node, deepRepository, teamSnapshots, depths]);
 
 
   const [focusedIssue, setFocusedIssue] = useState<string | null>(null);
@@ -3377,7 +3442,9 @@ function MentorPanelInner({
             {(() => {
               // One detail for every issue type: the same cards the workspace
               // page shows, filled from whatever is honestly known here.
-              const depth = selectedIssue.issueId ? depths.get(selectedIssue.issueId) : undefined;
+              const depth = selectedIssue.issueId
+                ? (depths.get(selectedIssue.issueId) ?? extraDepths.get(selectedIssue.issueId))
+                : undefined;
               const paths = issueDetail?.touchedPaths.length
                 ? issueDetail.touchedPaths
                 : selectedIssue.files;
@@ -3620,7 +3687,9 @@ function MentorPanelInner({
                             ? "No check results stored for this yet."
                             : selectedIssue.tab === "blocked"
                               ? "No reason recorded yet — a person needs to look at this one."
-                              : "No cause recorded yet."}
+                              : selectedIssue.tab === "open"
+                                ? "No deeper cause recorded yet — the note at the top is all we have."
+                                : "No cause recorded yet."}
                         </p>
                       )}
                     {failingPaths.length > 0 && (
@@ -4085,6 +4154,10 @@ function MentorPanelInner({
                                 url: issue.url,
                                 issueId: issue.id,
                                 files:
+                                  "likelyFiles" in issue && Array.isArray(issue.likelyFiles)
+                                    ? issue.likelyFiles
+                                    : [],
+                                depthFiles:
                                   "likelyFiles" in issue && Array.isArray(issue.likelyFiles)
                                     ? issue.likelyFiles
                                     : [],
