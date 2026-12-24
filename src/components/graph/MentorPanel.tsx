@@ -3592,9 +3592,13 @@ function MentorPanelInner({
             <button
               type="button"
               onClick={closeIssue}
-              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-xs transition-colors"
+              aria-label="Back to issues"
+              className="text-foreground hover:border-primary/40 inline-flex items-center gap-2 text-xs font-medium transition-colors"
             >
-              <ArrowLeft className="size-3.5" /> Back to issues
+              <span className="border-border bg-surface inline-flex size-7 items-center justify-center rounded-full border">
+                <ArrowLeft className="size-3.5" />
+              </span>
+              Back
             </button>
             <section className="border-border bg-card/50 rounded-xl border p-4">
               <div className="flex flex-wrap items-center gap-2">
@@ -3619,28 +3623,16 @@ function MentorPanelInner({
                     {label}
                   </span>
                 ))}
-                <span className="ml-auto inline-flex items-center gap-3">
-                  {teamWorkspaceId && deepRepository && selectedIssue.number && (
-                    <a
-                      href={`/issues/${teamWorkspaceId}/${selectedIssue.number}?repo=${encodeURIComponent(deepRepository)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-primary inline-flex items-center gap-1 text-[10px] hover:underline"
-                    >
-                      Full evidence page <ExternalLink className="size-3" />
-                    </a>
-                  )}
-                  {(issueDetail?.issue.url || selectedIssue.url) && (
-                    <a
-                      href={issueDetail?.issue.url || selectedIssue.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-primary inline-flex items-center gap-1 text-[10px] hover:underline"
-                    >
-                      Open on GitHub <ExternalLink className="size-3" />
-                    </a>
-                  )}
-                </span>
+                {(issueDetail?.issue.url || selectedIssue.url) && (
+                  <a
+                    href={issueDetail?.issue.url || selectedIssue.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-primary ml-auto inline-flex items-center gap-1 text-[10px] hover:underline"
+                  >
+                    Open on GitHub <ExternalLink className="size-3" />
+                  </a>
+                )}
               </div>
               <h1 className="mt-2 text-lg font-semibold leading-snug">
                 {issueDetail?.issue.title ?? selectedIssue.title}

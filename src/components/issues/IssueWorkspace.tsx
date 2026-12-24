@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -237,6 +237,12 @@ export function IssueWorkspace({
   repository: string;
   number: string;
 }) {
+  const navigate = useNavigate();
+  // One step back, to wherever the user opened this issue from.
+  const goBack = () => {
+    if (window.history.length > 1) window.history.back();
+    else void navigate({ to: "/graph" });
+  };
   const [detail, setDetail] = useState<Detail | null>(null);
   const [evidence, setEvidence] = useState<EvidenceReport | null>(null);
   const [file, setFile] = useState<FileEvidence | null>(null);
@@ -523,9 +529,17 @@ export function IssueWorkspace({
   return (
     <main className="bg-background text-foreground flex min-h-screen flex-col">
       <header className="border-border bg-background/95 sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b px-4 py-3 backdrop-blur sm:px-6">
-        <Link to="/graph" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs">
-          <ArrowLeft className="size-3" /> Graph
-        </Link>
+        <button
+          type="button"
+          onClick={goBack}
+          aria-label="Back"
+          className="text-foreground hover:border-primary/40 inline-flex items-center gap-2 text-xs font-medium transition-colors"
+        >
+          <span className="border-border bg-surface inline-flex size-7 items-center justify-center rounded-full border">
+            <ArrowLeft className="size-3.5" />
+          </span>
+          Back
+        </button>
         <span className="text-muted-foreground font-mono text-[10px]">
           {repository} #{number}
         </span>
