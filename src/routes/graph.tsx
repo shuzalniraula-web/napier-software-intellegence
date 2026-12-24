@@ -962,26 +962,6 @@ function GraphPage() {
         </div>
       </header>
 
-      {connectionUnavailable && (
-        <div
-          role="alert"
-          className="border-primary/25 bg-primary/5 flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-[11px]"
-        >
-          <span className="text-muted-foreground">
-            {snapshot
-              ? `Your GitHub connection is not available — showing the saved analysis from ${snapshot.repository_full_name}. Reconnect to refresh it from live data.`
-              : "Your GitHub connection is not available. Reconnect to load your saved repository analysis — nothing has been deleted."}
-          </span>
-          <a
-            href="/api/integrations/github/start?step=authorize"
-            className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md px-3 py-1 text-xs font-semibold shadow-sm transition-colors"
-          >
-            <Github className="size-3" />
-            Reconnect GitHub
-          </a>
-        </div>
-      )}
-
       {/* Mobile workspace tabs — shown only on small screens. */}
       <div className="border-border bg-background/95 md:hidden">
         <WorkspaceRailMobile view={workspaceMode} onChange={handleModeChange} />
@@ -989,6 +969,35 @@ function GraphPage() {
 
       <div className="flex min-h-0 flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
         <WorkspaceRail view={workspaceMode} onChange={handleModeChange} />
+
+        {connectionUnavailable && (
+          <div
+            role="alert"
+            className="border-primary/25 bg-primary/5 flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-[11px]"
+          >
+            <span className="text-muted-foreground">
+              {snapshot
+                ? `Your GitHub connection is not available — showing the saved analysis from ${snapshot.repository_full_name}. Reconnect to refresh it from live data.`
+                : "Your GitHub connection is not available. Reconnect to load your saved repository analysis — nothing has been deleted."}
+            </span>
+            <a
+              href="/api/integrations/github/start?step=authorize"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md px-3 py-1 text-xs font-semibold shadow-sm transition-colors"
+            >
+              <Github className="size-3" />
+              Reconnect GitHub
+            </a>
+            <button
+              type="button"
+              onClick={() => setConnectionUnavailable(false)}
+              aria-label="Dismiss connection notice"
+              title="Dismiss"
+              className="text-muted-foreground hover:text-foreground inline-flex min-h-7 shrink-0 items-center justify-center rounded-md px-2 py-1 transition-colors"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        )}
 
         {workspaceMode === "overview" && (
           <>
