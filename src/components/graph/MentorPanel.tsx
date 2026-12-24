@@ -49,6 +49,7 @@ import {
   classifySeedPaths,
   fetchDepth,
   ISSUE_TABS,
+  layerForRole,
   type CandidateForClassify,
   type ClassifyResponse,
   type IntelligenceIssue,
@@ -921,6 +922,11 @@ type SelectedIssueView = {
   /** The issue's own file(s) the depth engine should analyse (for Blast
    *  Risk just the changed file, not every file that could break). */
   depthFiles?: string[] | undefined;
+  /** Real GitHub meta carried from the clicked row, when known. */
+  createdAt?: string | undefined;
+  updatedAt?: string | undefined;
+  author?: string | undefined;
+  comments?: number | undefined;
   /** Blast risk only: the file that changed, and the files that could break. */
   blastOrigin?: string | undefined;
   blastAffected?: Array<{ filePath: string; hopDistance: number; breakageReason: string }> | undefined;
@@ -2844,6 +2850,9 @@ function MentorPanelInner({
       url: problem.url ?? "",
       evidence: problem.evidence ?? "",
       likelyFiles: problem.likelyFiles ?? [],
+      ...(problem.createdAt ? { createdAt: problem.createdAt } : {}),
+      ...(problem.updatedAt ? { updatedAt: problem.updatedAt } : {}),
+      ...(problem.comments ? { comments: problem.comments } : {}),
     }));
   }, [node, repositoryProblems]);
   const canCode = voice === "technical";
@@ -2930,6 +2939,9 @@ function MentorPanelInner({
           url: String(item["url"] ?? ""),
           evidence: String(item["evidence"] ?? ""),
           likelyFiles: [],
+          ...(String(item["createdAt"] ?? "") ? { createdAt: String(item["createdAt"]) } : {}),
+          ...(String(item["updatedAt"] ?? "") ? { updatedAt: String(item["updatedAt"]) } : {}),
+          ...(Number(item["comments"] ?? 0) > 0 ? { comments: Number(item["comments"]) } : {}),
         }));
         // Signature-skip unchanged ticks: replacing the array every 30s
         // would re-fire classify/depth/closed effects and flicker the
@@ -3429,6 +3441,22 @@ function MentorPanelInner({
                 <p className="text-muted-foreground mt-1 flex items-center gap-2 text-[10px]">
                   <LoaderCircle className="size-3 animate-spin" /> Loading full GitHub detail…
                 </p>
+              ) : selectedIssue.author ||
+                selectedIssue.createdAt ||
+                selectedIssue.updatedAt ||
+                selectedIssue.comments ? (
+                <p className="text-muted-foreground mt-1 text-[10px]">
+                  {selectedIssue.author ? <>opened by @{selectedIssue.author} · </> : null}
+                  {selectedIssue.createdAt ? (
+                    <>opened {new Date(selectedIssue.createdAt).toLocaleDateString()} · </>
+                  ) : null}
+                  {selectedIssue.comments ? (
+                    <>{selectedIssue.comments} comment(s) · </>
+                  ) : null}
+                  {selectedIssue.updatedAt ? (
+                    <>updated {new Date(selectedIssue.updatedAt).toLocaleDateString()}</>
+                  ) : null}
+                </p>
               ) : null}
               {/* The issue's own words, once. For findings (Blast / Drift /
                   Ready / Blocked) the evidence sentence lives in the
@@ -3451,12 +3479,97 @@ function MentorPanelInner({
               const paths = issueDetail?.touchedPaths.length
                 ? issueDetail.touchedPaths
                 : selectedIssue.files;
+              // Real snapshot facts for THIS issue's own file(s), available
+              // synchronously — used whenever the async depth engine has
+              // not answered yet (or cannot), so no card shows invented
+              // zeros while waiting.
+              const primaryFiles = (selectedIssue.depthFiles ?? selectedIssue.files).map((p) =>
+                p.replace(/^\.\//, ""),
+              );
+              const matchesPrimary = (target: string) => {
+                const clean = target.replace(/^\.\//, "");
+                return (
+                  primaryFiles.includes(clean) ||
+                  primaryFiles.some((p) => clean.endsWith(p) || p.endsWith(clean))
+                );
+              };
+              const snapshotByRepo = new Map<string, NonNullable<typeof repositorySnapshot>>();
+              for (const snap of [
+                ...(teamSnapshots ?? []),
+                ...(repositorySnapshot ? [repositorySnapshot] : []),
+              ]) {
+                if (!snap) continue;
+                const full = snap.repository?.full_name ?? "";
+                const key = full || `__anon_${snapshotByRepo.size}`;
+                if (!snapshotByRepo.has(key)) snapshotByRepo.set(key, snap);
+              }
+              const localAnalyzed = [...snapshotByRepo.values()].flatMap((snap) =>
+                (snap.analysis?.files ?? []).map((f) => ({
+                  path: f.path,
+                  role: f.role,
+                  imports: f.imports,
+                })),
+              );
+              const localUsers = localAnalyzed.filter(
+                (f) =>
+                  !matchesPrimary(f.path) &&
+                  (f.imports ?? []).some(
+                    (ref) => ref.target && ref.kind === "internal" && matchesPrimary(ref.target),
+                  ),
+              );
+              const localTestPaths = localUsers
+                .filter((f) => String(f.role).includes("test"))
+                .map((f) => f.path);
+              const localClosedMentions = [...snapshotByRepo.values()].flatMap((snap) =>
+                (snap.issues ?? []).filter((rec) => {
+                  if (String(rec["state"] ?? "").toLowerCase() !== "closed") return false;
+                  const haystack =
+                    `${String(rec["title"] ?? "")} ${String(rec["body"] ?? "")}`.toLowerCase();
+                  return primaryFiles.some((p) => haystack.includes(p.toLowerCase()));
+                }),
+              ).length;
+              const localTouchingCommits = [...snapshotByRepo.values()].flatMap((snap) =>
+                (snap.history?.commits ?? []).filter((c) =>
+                  (c.files ?? []).some((f) => matchesPrimary(f)),
+                ),
+              );
+              const localTouchingPulls = [...snapshotByRepo.values()].flatMap((snap) =>
+                (snap.history?.pullRequests ?? []).filter((pr) =>
+                  (pr.files ?? []).some((f) => matchesPrimary(f)),
+                ),
+              );
+              const coChangeCounts = new Map<string, number>();
+              for (const commit of localTouchingCommits) {
+                for (const f of commit.files ?? []) {
+                  if (!matchesPrimary(f)) coChangeCounts.set(f, (coChangeCounts.get(f) ?? 0) + 1);
+                }
+              }
+              const localLegacy = {
+                firstSeen: localTouchingCommits.length
+                  ? (localTouchingCommits.map((c) => c.date).filter(Boolean).sort()[0] ?? null)
+                  : null,
+                commitsTouching: localTouchingCommits.length,
+                coChanged: [...coChangeCounts.entries()]
+                  .filter(([, n]) => n >= 2)
+                  .sort((a, b) => b[1] - a[1])
+                  .slice(0, 5)
+                  .map(([path, count]) => ({ path, count })),
+              };
+              const localLayers = primaryFiles.flatMap((path) => {
+                const file = localAnalyzed.find(
+                  (f) => f.path === path || f.path.endsWith(path) || path.endsWith(f.path),
+                );
+                const layer = file ? layerForRole(file.role) : undefined;
+                return layer && file ? [{ path: file.path, layer }] : [];
+              });
               const direct =
                 issueDetail?.dependencies.directCount ??
                 depth?.dependencies.count ??
+                (primaryFiles.length ? localUsers.length : undefined) ??
                 depModel?.usedBy.length ??
                 0;
-              const tests = issueDetail?.dependencies.tests ?? depth?.dependencies.tests ?? [];
+              const tests =
+                issueDetail?.dependencies.tests ?? depth?.dependencies.tests ?? localTestPaths;
               const services = issueDetail?.dependencies.services ?? depth?.dependencies.services ?? [];
               const entrypoints =
                 issueDetail?.dependencies.entrypoints ?? depth?.dependencies.entrypoints ?? [];
@@ -3464,7 +3577,7 @@ function MentorPanelInner({
                 issueDetail?.organizationImpact.repositories.length ??
                 depth?.organization.repositories.length ??
                 0;
-              const recurrences = depth?.failure.recurrences ?? 0;
+              const recurrences = depth?.failure.recurrences ?? localClosedMentions;
               // The same line can arrive from several sources (issue body,
               // Rust depth, impact verdict) — show each fact once.
               const unique = (lines: Array<string | null | undefined>) => [
@@ -3484,7 +3597,16 @@ function MentorPanelInner({
               const when = unique([
                 issueDetail
                   ? `opened ${new Date(issueDetail.issue.createdAt).toLocaleDateString()} · updated ${new Date(issueDetail.issue.updatedAt).toLocaleDateString()}`
-                  : null,
+                  : [
+                      selectedIssue.createdAt
+                        ? `opened ${new Date(selectedIssue.createdAt).toLocaleDateString()}`
+                        : null,
+                      selectedIssue.updatedAt
+                        ? `updated ${new Date(selectedIssue.updatedAt).toLocaleDateString()}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || null,
                 ...(depth?.failure.incidents ?? []),
               ]);
               // A file that is not in the stored analysis cannot be counted:
@@ -3499,8 +3621,11 @@ function MentorPanelInner({
               const failingPaths = depth?.failure.paths ?? [];
               const cycles = depth?.dependencies.cycles ?? [];
               const transitive = depth?.dependencies.transitive ?? [];
-              const layers = (depth?.architecture ?? []).filter((entry) => entry.layer);
-              const legacy = depth?.legacy;
+              const depthLayers = (depth?.architecture ?? []).filter((entry) => entry.layer);
+              const layers = depthLayers.length ? depthLayers : localLayers;
+              const legacy =
+                depth?.legacy ??
+                (localLegacy.commitsTouching > 0 || localLegacy.firstSeen ? localLegacy : undefined);
               const orgRepos = depth?.organization.repositories ?? [];
               // The code behind this issue: workspace detail + depth history,
               // one list, no duplicates.
@@ -3517,6 +3642,12 @@ function MentorPanelInner({
                   date: c.date,
                   url: c.url ?? "",
                 })),
+                ...localTouchingCommits.map((c) => ({
+                  sha: c.sha,
+                  message: c.message,
+                  date: c.date,
+                  url: c.url ?? "",
+                })),
               ].filter((c, i, all) => all.findIndex((x) => x.sha === c.sha) === i);
               const pulls = [
                 ...(issueDetail?.linkedPulls ?? []).map((p) => ({
@@ -3526,6 +3657,12 @@ function MentorPanelInner({
                   url: p.url,
                 })),
                 ...(depth?.pullRequests ?? []).map((p) => ({
+                  number: String(p.number),
+                  title: p.title,
+                  state: `${p.state}${p.mergedAt ? " · merged" : ""}`,
+                  url: p.url ?? "",
+                })),
+                ...localTouchingPulls.map((p) => ({
                   number: String(p.number),
                   title: p.title,
                   state: `${p.state}${p.mergedAt ? " · merged" : ""}`,
@@ -4197,6 +4334,26 @@ function MentorPanelInner({
                                   "likelyFiles" in issue && Array.isArray(issue.likelyFiles)
                                     ? issue.likelyFiles
                                     : [],
+                                createdAt:
+                                  "createdAt" in issue && typeof issue.createdAt === "string"
+                                    ? issue.createdAt
+                                    : undefined,
+                                updatedAt:
+                                  "updatedAt" in issue && typeof issue.updatedAt === "string"
+                                    ? issue.updatedAt
+                                    : undefined,
+                                author:
+                                  "owner" in issue &&
+                                  typeof issue.owner === "string" &&
+                                  issue.owner &&
+                                  issue.owner !== "unknown" &&
+                                  issue.owner !== "Unassigned"
+                                    ? issue.owner
+                                    : undefined,
+                                comments:
+                                  "comments" in issue && typeof issue.comments === "number"
+                                    ? issue.comments
+                                    : undefined,
                               };
                               return (
                                 <motion.div

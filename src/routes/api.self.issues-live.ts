@@ -23,6 +23,11 @@ type LiveIssue = {
   evidence: string;
   likelyFiles: string[];
   state: string;
+  /** Real GitHub timestamps/count, forwarded so the detail can show when
+   *  the issue actually happened without a workspace round-trip. */
+  createdAt: string;
+  updatedAt: string;
+  comments: number;
 };
 
 function text(value: unknown) {
@@ -86,6 +91,9 @@ export const Route = createFileRoute("/api/self/issues-live")({
               evidence: safeTruncate(body, 240) || labels.join(", ") || "No description on GitHub.",
               likelyFiles: [],
               state: text(record["state"]) || "open",
+              createdAt: text(record["created_at"]),
+              updatedAt: text(record["updated_at"]),
+              comments: Number(record["comments"] ?? 0) || 0,
             };
           });
 

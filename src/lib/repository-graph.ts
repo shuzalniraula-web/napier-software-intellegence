@@ -46,6 +46,10 @@ export type ProblemTrace = {
   area: string;
   severity: string;
   owner: string;
+  /** Real GitHub timestamps from the stored issue record, when present. */
+  createdAt?: string;
+  updatedAt?: string;
+  comments?: number;
 };
 
 function text(value: unknown) {
@@ -272,11 +276,15 @@ export function traceRepositoryProblems(snapshot: RepositorySnapshot): ProblemTr
       typeof rawUser === "object" && rawUser !== null && "login" in rawUser
         ? text(rawUser.login)
         : "";
+    const commentCount = Number(issue["comments"] ?? 0);
     return {
       id: text(issue["id"]) || text(issue["number"]) || `issue-${index + 1}`,
       title,
       state: text(issue["state"]) || "open",
       ...(text(issue["html_url"]) ? { url: text(issue["html_url"]) } : {}),
+      ...(text(issue["created_at"]) ? { createdAt: text(issue["created_at"]) } : {}),
+      ...(text(issue["updated_at"]) ? { updatedAt: text(issue["updated_at"]) } : {}),
+      ...(Number.isFinite(commentCount) && commentCount > 0 ? { comments: commentCount } : {}),
       likelyFiles,
       evidence: likelyFiles.length
         ? `Issue language overlaps ${likelyFiles.length} repository path${likelyFiles.length === 1 ? "" : "s"}.`

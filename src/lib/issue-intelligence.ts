@@ -384,9 +384,23 @@ export function buildDepthRequest(input: {
   //  - team edges: only edges suffix-matching a likely path can hit
   const likelyFiles = [...new Set(input.openIssues.flatMap((i) => cleanList(i.likelyFiles)))];
   const likelySet = new Set(likelyFiles);
-  const allEdges = depthEdges(
+  const graphEdges = depthEdges(
     input.snapshot.dependency_graph?.edges as Array<DepthEdgeLike> | undefined,
   );
+  // Snapshots ingested without a dependency graph would otherwise give the
+  // engine no edges at all — zero importers, cycles and transitive files
+  // for every issue, even though the analysis itself knows every import.
+  // Derive the same edges from the analyzed files' imports in that case.
+  const allEdges =
+    graphEdges.length > 0
+      ? graphEdges
+      : depthEdges(
+          analysis.files.flatMap((file) =>
+            file.imports
+              .filter((ref) => ref.kind === "internal" && ref.target)
+              .map((ref) => ({ from: file.path, to: ref.target as string, kind: "internal" })),
+          ),
+        );
   const directImporters = new Set(
     allEdges.filter((e) => e.to && likelySet.has(e.to)).map((e) => e.from),
   );
