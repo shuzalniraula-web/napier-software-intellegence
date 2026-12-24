@@ -970,7 +970,7 @@ function GraphPage() {
       <div className="flex min-h-0 flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
         <WorkspaceRail view={workspaceMode} onChange={handleModeChange} />
 
-        {connectionUnavailable && (
+        {connectionUnavailable && workspaceMode === "buildspace" && (
           <div
             role="alert"
             className="border-primary/25 bg-primary/5 flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-[11px]"
@@ -1332,7 +1332,7 @@ function GraphPage() {
             }
             onOpen={drill}
             onJumpToPath={jumpToPath}
-            activeWorkspaceTab="code"
+            hideCodeTab
             expanded={true}
             {...(snapshot ? { repositoryProblems: orderedProblems } : {})}
             {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}

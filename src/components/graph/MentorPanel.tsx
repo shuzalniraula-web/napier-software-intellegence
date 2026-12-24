@@ -2800,6 +2800,7 @@ function MentorPanelInner({
   perspectiveId,
   className,
   activeWorkspaceTab,
+  hideCodeTab,
   expanded = false,
   onOpenBuildspace,
   onOpenIssueDependencies,
@@ -2819,6 +2820,7 @@ function MentorPanelInner({
   perspectiveId?: string;
   className?: string;
   activeWorkspaceTab?: "brief" | "ask" | "code";
+  hideCodeTab?: boolean;
   expanded?: boolean;
   /** Co Work synthesis handoff: switch the workspace to Buildspace. */
   onOpenBuildspace?: (() => void) | undefined;
@@ -3322,7 +3324,7 @@ function MentorPanelInner({
     setMenu(false);
   };
 
-  const tabs = canCode ? (["brief", "ask", "code"] as const) : (["brief", "ask"] as const);
+  const tabs = canCode && !hideCodeTab ? (["brief", "ask", "code"] as const) : (["brief", "ask"] as const);
   const TAB_LABEL: Record<string, string> = {
     brief: "Issues",
     ask: "Co Work",
