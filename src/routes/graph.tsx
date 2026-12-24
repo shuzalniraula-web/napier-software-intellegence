@@ -135,6 +135,9 @@ function GraphPage() {
   const [reanalyzeError, setReanalyzeError] = useState<string | null>(null);
   const [intelOpen, setIntelOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  // The stored analysis exists but the GitHub token is missing or was rejected:
+  // say so plainly and offer the reconnect, instead of pretending nothing is here.
+  const [connectionUnavailable, setConnectionUnavailable] = useState(false);
 
   const activePathIds = graphView === "system" ? systemPathIds : pathIds;
   const setActivePathIds = graphView === "system" ? setSystemPathIds : setPathIds;
@@ -211,6 +214,7 @@ function GraphPage() {
       setOrgSlug("acme");
       setProvider("demo");
       setSnapshot(null);
+      setConnectionUnavailable(false);
       return;
     }
 
@@ -236,12 +240,25 @@ function GraphPage() {
     if (p) setProvider(p);
     fetch("/api/integrations/github/latest")
       .then(async (response) => {
+        if (response.status === 401 || response.status === 409) {
+          // No connection, or a dead one: surface it so the page can offer a
+          // reconnect. The stored analysis is not exposed without a valid token.
+          const payload = (await response.json().catch(() => null)) as { code?: string } | null;
+          if (
+            payload?.code === "github_token_expired" ||
+            payload?.code === "github_not_connected"
+          ) {
+            if (active) setConnectionUnavailable(true);
+          }
+          return null;
+        }
         if (!response.ok) return null;
         const payload = (await response.json()) as { ingestion?: IngestionSnapshot | null };
         return payload.ingestion ?? null;
       })
       .then((ingestion) => {
         if (!active) return;
+        if (ingestion) setConnectionUnavailable(false);
         setOpeningStage(2);
         setSnapshot(ingestion);
         setOpeningStage(3);
@@ -278,10 +295,21 @@ function GraphPage() {
       if (demoMode) return;
       try {
         const response = await fetch("/api/integrations/github/latest", { cache: "no-store" });
+        if (response.status === 401 || response.status === 409) {
+          const payload = (await response.json().catch(() => null)) as { code?: string } | null;
+          if (
+            payload?.code === "github_token_expired" ||
+            payload?.code === "github_not_connected"
+          ) {
+            setConnectionUnavailable(true);
+          }
+          return;
+        }
         if (!response.ok) return;
         const payload = (await response.json()) as { ingestion?: IngestionSnapshot | null };
         const ingestion = payload.ingestion ?? null;
         if (!ingestion) return;
+        setConnectionUnavailable(false);
         setGraphSyncedAt(new Date());
         setSnapshot((prev) => {
           if (!prev) return silent ? prev : ingestion;
@@ -941,6 +969,25 @@ function GraphPage() {
           </span>
         </div>
       </header>
+
+      {connectionUnavailable && (
+        <div
+          role="alert"
+          className="border-primary/25 bg-primary/5 flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-[11px]"
+        >
+          <span className="text-muted-foreground">
+            Your GitHub connection is not available. Reconnect to load your saved repository
+            analysis — nothing has been deleted.
+          </span>
+          <a
+            href="/api/integrations/github/start?step=authorize"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md px-3 py-1 text-xs font-semibold shadow-sm transition-colors"
+          >
+            <Github className="size-3" />
+            Reconnect GitHub
+          </a>
+        </div>
+      )}
 
       {/* Mobile workspace tabs — shown only on small screens. */}
       <div className="border-border bg-background/95 md:hidden">
