@@ -41,6 +41,7 @@ import { Route as ApiMcpTokensRouteImport } from './routes/api.mcp-tokens'
 import { Route as ApiPreRegistrationRouteImport } from './routes/api.pre-registration'
 import { Route as ApiSaferRouteImport } from './routes/api.safer'
 import { Route as ArtifactIdRouteImport } from './routes/artifact.$id'
+import { Route as BuildspaceRecentChangeRouteImport } from './routes/buildspace.recent-change'
 import { Route as CompanyReportRouteImport } from './routes/company.report'
 import { Route as TeamIndexRouteImport } from './routes/team.index'
 import { Route as TeamWorkspaceIdRouteImport } from './routes/team.$workspaceId'
@@ -328,6 +329,11 @@ const ApiSaferRoute = ApiSaferRouteImport.update({
 const ArtifactIdRoute = ArtifactIdRouteImport.update({
   id: '/artifact/$id',
   path: '/artifact/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BuildspaceRecentChangeRoute = BuildspaceRecentChangeRouteImport.update({
+  id: '/buildspace/recent-change',
+  path: '/buildspace/recent-change',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CompanyReportRoute = CompanyReportRouteImport.update({
@@ -1075,6 +1081,7 @@ export interface FileRoutesByFullPath {
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/safer': typeof ApiSaferRoute
   '/artifact/$id': typeof ArtifactIdRoute
+  '/buildspace/recent-change': typeof BuildspaceRecentChangeRoute
   '/company/report': typeof CompanyReportRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team/': typeof TeamIndexRoute
@@ -1236,6 +1243,7 @@ export interface FileRoutesByTo {
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/safer': typeof ApiSaferRoute
   '/artifact/$id': typeof ArtifactIdRoute
+  '/buildspace/recent-change': typeof BuildspaceRecentChangeRoute
   '/company/report': typeof CompanyReportRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team': typeof TeamIndexRoute
@@ -1399,6 +1407,7 @@ export interface FileRoutesById {
   '/api/pre-registration': typeof ApiPreRegistrationRoute
   '/api/safer': typeof ApiSaferRoute
   '/artifact/$id': typeof ArtifactIdRoute
+  '/buildspace/recent-change': typeof BuildspaceRecentChangeRoute
   '/company/report': typeof CompanyReportRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team/': typeof TeamIndexRoute
@@ -1563,6 +1572,7 @@ export interface FileRouteTypes {
     | '/api/pre-registration'
     | '/api/safer'
     | '/artifact/$id'
+    | '/buildspace/recent-change'
     | '/company/report'
     | '/team/$workspaceId'
     | '/team/'
@@ -1724,6 +1734,7 @@ export interface FileRouteTypes {
     | '/api/pre-registration'
     | '/api/safer'
     | '/artifact/$id'
+    | '/buildspace/recent-change'
     | '/company/report'
     | '/team/$workspaceId'
     | '/team'
@@ -1886,6 +1897,7 @@ export interface FileRouteTypes {
     | '/api/pre-registration'
     | '/api/safer'
     | '/artifact/$id'
+    | '/buildspace/recent-change'
     | '/company/report'
     | '/team/$workspaceId'
     | '/team/'
@@ -2049,6 +2061,7 @@ export interface RootRouteChildren {
   ApiPreRegistrationRoute: typeof ApiPreRegistrationRoute
   ApiSaferRoute: typeof ApiSaferRoute
   ArtifactIdRoute: typeof ArtifactIdRoute
+  BuildspaceRecentChangeRoute: typeof BuildspaceRecentChangeRoute
   ApiAdminActivationRoute: typeof ApiAdminActivationRoute
   ApiAiChangeReviewRoute: typeof ApiAiChangeReviewRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
@@ -2364,6 +2377,13 @@ declare module '@tanstack/react-router' {
       path: '/artifact/$id'
       fullPath: '/artifact/$id'
       preLoaderRoute: typeof ArtifactIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/buildspace/recent-change': {
+      id: '/buildspace/recent-change'
+      path: '/buildspace/recent-change'
+      fullPath: '/buildspace/recent-change'
+      preLoaderRoute: typeof BuildspaceRecentChangeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/company/report': {
@@ -3492,6 +3512,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPreRegistrationRoute: ApiPreRegistrationRoute,
   ApiSaferRoute: ApiSaferRoute,
   ArtifactIdRoute: ArtifactIdRoute,
+  BuildspaceRecentChangeRoute: BuildspaceRecentChangeRoute,
   ApiAdminActivationRoute: ApiAdminActivationRoute,
   ApiAiChangeReviewRoute: ApiAiChangeReviewRoute,
   ApiAiChatRoute: ApiAiChatRoute,

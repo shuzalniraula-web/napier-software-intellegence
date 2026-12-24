@@ -11,7 +11,7 @@ import type { AgentRunHistoryEntry } from "./MentorPanel";
  *
  * One calm surface: the runner (headline, pills, prompt, run) and nothing
  * else competing with it. Everything optional — plan, files, model
- * library, recent runs, Virtual Code Lab — lives behind a single quiet
+ * library, and recent runs — lives behind a single quiet
  * link row; at most one panel is open at a time, expanding smoothly.
  * Power is one click away, never in your face.
  */
@@ -48,7 +48,7 @@ export function groupFilesByDirectory(
     }));
 }
 
-type SectionId = "plan" | "files" | "models" | "history" | "lab";
+type SectionId = "plan" | "files" | "models" | "history";
 
 type FileContentState =
   | { status: "loading" }
@@ -59,7 +59,6 @@ const SECTION_LINKS: Array<{ id: SectionId; label: string }> = [
   { id: "plan", label: "Plan & context" },
   { id: "files", label: "Files & impact" },
   { id: "models", label: "Free & provider models" },
-  { id: "lab", label: "Virtual Code Lab" },
 ];
 
 export function BuildspaceSimple({
@@ -75,7 +74,6 @@ export function BuildspaceSimple({
   onJumpToPath,
   onUseFreeModel,
   agentPanel,
-  virtualLab,
 }: {
   repositoryFullName: string;
   branch: string | null;
@@ -90,17 +88,14 @@ export function BuildspaceSimple({
   /** Preselect a free OpenCode model in the runner (workspace library). */
   onUseFreeModel?: ((modelId: string) => void) | undefined;
   agentPanel: ReactNode;
-  virtualLab: ReactNode;
 }) {
   const [section, setSection] = useState<SectionId | null>(null);
-  const [labOpened, setLabOpened] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedPath, setSelectedPath] = useState<string | null>(initialPath ?? null);
   const [content, setContent] = useState<FileContentState | null>(null);
 
   const toggleSection = (id: SectionId) => {
     setSection((current) => (current === id ? null : id));
-    if (id === "lab") setLabOpened(true);
   };
 
   const filteredFiles = useMemo(() => {
@@ -173,6 +168,16 @@ export function BuildspaceSimple({
 
   const planBody = (
     <div className="space-y-3">
+      {repositoryFullName ? (
+        <a
+          href={`/buildspace/recent-change?repo=${encodeURIComponent(repositoryFullName)}`}
+          className="border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-[11px] font-semibold transition-colors"
+        >
+          Recent change
+        </a>
+      ) : (
+        <p className="text-muted-foreground text-[11px]">Connect GitHub to see recent changes.</p>
+      )}
       {target ? (
         <div>
           <p className="text-[12px] font-medium">{target.title}</p>
@@ -338,15 +343,14 @@ export function BuildspaceSimple({
     plan: planBody,
     files: filesBody,
     models: <FreeModelLibrary compact {...(onUseFreeModel ? { onUseFreeModel } : {})} />,
-    history: historyBody,
-    lab: labOpened ? <SafeBoundary label="Virtual Code Lab">{virtualLab}</SafeBoundary> : null,
+    history: historyBody,
   };
 
   const links: SectionId[] = [
     ...SECTION_LINKS.map((l) => l.id),
     ...(history.length > 0 ? (["history"] as SectionId[]) : []),
   ].sort((a, b) => {
-    const order: SectionId[] = ["plan", "files", "models", "history", "lab"];
+    const order: SectionId[] = ["plan", "files", "models", "history"];
     return order.indexOf(a) - order.indexOf(b);
   });
   const linkLabel = (id: SectionId) =>

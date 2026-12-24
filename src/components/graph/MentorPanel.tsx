@@ -4586,14 +4586,6 @@ function MentorPanelInner({
                         onCandidate={setAgentCandidate}
                       />
                     }
-                    virtualLab={
-                      <VirtualCodeLab
-                        node={node}
-                        {...(repositorySnapshot ? { snapshot: repositorySnapshot } : {})}
-                        {...(teamSnapshots?.length ? { teamSnapshots } : {})}
-                        {...(teamBrief ? { teamBrief } : {})}
-                      />
-                    }
                   />
                 )
               ) : (
