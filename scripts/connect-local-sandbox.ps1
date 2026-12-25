@@ -84,6 +84,33 @@ foreach ($c in $cliChecks) {
   else      { Write-Host "  MISSING $($c.Name)  install: $($c.Hint)" -ForegroundColor Yellow }
 }
 
+# OpenCode local DB repair: a corrupted/migrated opencode.db makes every
+# interactive opencode command fail with "Database is not empty and has
+# no session table" (auth list/models/login all dead). Napier runs use an
+# isolated HOME and are unaffected, but the operator's own `opencode`
+# connect/login on this PC stays broken until the DB is reset. Detect the
+# exact error, back the DB files up outside the data dir, and let the CLI
+# recreate a fresh one on next run. Never deletes without a backup.
+if (Get-Command opencode -ErrorAction SilentlyContinue) {
+  try {
+    $ocOut = & opencode auth list 2>&1 | Out-String
+    if ($ocOut -match "Database is not empty") {
+      $ocDbDir = Join-Path $env:USERPROFILE ".local\share\opencode"
+      $ocBackup = Join-Path $StateDir ("opencode-db-backup-" + (Get-Date -Format "yyyyMMddHHmmss"))
+      New-Item -ItemType Directory -Force -Path $ocBackup | Out-Null
+      $moved = $false
+      foreach ($f in @("opencode.db", "opencode.db-wal", "opencode.db-shm")) {
+        $src = Join-Path $ocDbDir $f
+        if (Test-Path $src) {
+          try { Move-Item $src (Join-Path $ocBackup $f) -Force -ErrorAction Stop; $moved = $true }
+          catch { Write-Host "  opencode DB repair: could not move $f (is OpenCode running? close it and rerun): $($_.Exception.Message)" -ForegroundColor Yellow }
+        }
+      }
+      if ($moved) { Write-Host "  opencode DB was corrupted - backed up to $ocBackup and removed; OpenCode will recreate it fresh." -ForegroundColor Green }
+    }
+  } catch { }
+}
+
 # ---------------------------------------------------------------- secret
 if (-not $Secret) { $Secret = $env:NAPIER_SANDBOX_KEY }
 if (-not $Secret) { $Secret = $env:SANDBOX_SHARED_SECRET }

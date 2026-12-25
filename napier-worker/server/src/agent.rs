@@ -923,6 +923,58 @@ pub fn clean_free_answer(raw: &str) -> String {
     lines.join("\n").trim().to_string()
 }
 
+/// Choose which free model a run should actually pin: the requested one
+/// when the installed CLI still offers it, otherwise the always-present
+/// `opencode/big-pickle`, otherwise the first live `opencode/*` model.
+/// Free catalogs churn (models retire/rename between CLI releases);
+/// a stale pick must degrade to a working model, never dead-end a run
+/// with a "model not found" CLI error.
+fn pick_live_free_model(requested: &str, live: &[String]) -> String {
+    if live.iter().any(|m| m == requested) {
+        return requested.to_string();
+    }
+    if live.iter().any(|m| m == "opencode/big-pickle") {
+        return "opencode/big-pickle".to_string();
+    }
+    live.first().cloned().unwrap_or_else(|| requested.to_string())
+}
+
+/// Ask the installed CLI which `opencode/*` models it currently offers
+/// (`opencode models opencode`, isolated fresh HOME like every other
+/// OpenCode run here). Best-effort: any failure returns None and the
+/// caller keeps the requested model (the CLI remains the final judge).
+async fn live_opencode_models() -> Option<Vec<String>> {
+    let root = crate::unique_temp_dir("napier-oc-models");
+    let home = root.join("home");
+    for sub in ["data", "config", "cache"] {
+        tokio::fs::create_dir_all(home.join(sub)).await.ok()?;
+    }
+    tokio::fs::create_dir_all(&root).await.ok()?;
+    let mut command = sandbox::tokio_command("opencode");
+    command
+        .args(["models", "opencode"])
+        .env("HOME", &home)
+        .env("XDG_DATA_HOME", home.join("data"))
+        .env("XDG_CONFIG_HOME", home.join("config"))
+        .env("XDG_CACHE_HOME", home.join("cache"));
+    clear_credential_env(&mut command);
+    let output = tokio::time::timeout(Duration::from_secs(60), command.output())
+        .await
+        .ok()?
+        .ok()?;
+    let text = String::from_utf8_lossy(&output.stdout).to_string();
+    let _ = tokio::fs::remove_dir_all(&root).await;
+    let models: Vec<String> = text
+        .lines()
+        .map(|l| crate::claude_bridge::strip_ansi(l.trim()))
+        .filter_map(|l| {
+            let l = l.trim().to_string();
+            l.starts_with("opencode/").then_some(l)
+        })
+        .collect();
+    (!models.is_empty()).then_some(models)
+}
+
 /// Runs OpenCode's free tier (`opencode/big-pickle`) headlessly with NO
 /// credential in the environment. The CLI's free models answer keyless
 /// (verified locally against the installed CLI); the direct Zen API
@@ -1039,10 +1091,24 @@ pub async fn run_agent(
     // Resolve the credential plan up front: the user's own connected
     // credential when forwarded, otherwise the operator key. A malformed
     // user credential is a 400 here, never a silent operator fallback.
-    let plan = match &req.user_credential {
+    let mut plan = match &req.user_credential {
         Some(credential) => plan_user_credential(kind, credential)?,
         None => CredentialPlan::Operator,
     };
+    // Free OpenCode models retire/rename between CLI releases: verify the
+    // requested pick against the installed CLI and fall back to a live
+    // model instead of failing the run with "model not found".
+    if let CredentialPlan::OpenCodeFree { model } = &mut plan {
+        if let Some(live) = live_opencode_models().await {
+            let resolved = pick_live_free_model(model, &live);
+            if resolved != *model {
+                eprintln!(
+                    "[napier-agent] free model {model} is not offered by the installed CLI; falling back to {resolved}"
+                );
+                *model = resolved;
+            }
+        }
+    }
     let has_user_credential = !matches!(plan, CredentialPlan::Operator);
     if let Some(env_name) = kind.required_env(cfg, has_user_credential) {
         let guidance = if kind.accepts_user_credential() {
@@ -1584,6 +1650,33 @@ mod tests {
         assert_eq!(clean_free_answer(raw), "const x = 1;");
         assert_eq!(clean_free_answer("\n\nhello\n\n"), "hello");
         assert_eq!(clean_free_answer("  \n"), "");
+    }
+
+    #[test]
+    fn stale_free_model_falls_back_to_a_live_one() {
+        let live = vec![
+            "opencode/big-pickle".to_string(),
+            "opencode/hy4-flash-free".to_string(),
+        ];
+        // Still offered -> kept.
+        assert_eq!(
+            pick_live_free_model("opencode/hy4-flash-free", &live),
+            "opencode/hy4-flash-free"
+        );
+        // Retired pick -> big-pickle.
+        assert_eq!(
+            pick_live_free_model("opencode/glm-5-free", &live),
+            "opencode/big-pickle"
+        );
+        // No big-pickle live -> first live model; empty list -> requested.
+        assert_eq!(
+            pick_live_free_model("opencode/glm-5-free", &live[1..]),
+            "opencode/hy4-flash-free"
+        );
+        assert_eq!(
+            pick_live_free_model("opencode/glm-5-free", &[]),
+            "opencode/glm-5-free"
+        );
     }
 
     #[test]
