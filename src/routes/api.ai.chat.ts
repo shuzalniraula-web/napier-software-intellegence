@@ -126,13 +126,7 @@ export const Route = createFileRoute("/api/ai/chat")({
             { status: 429 },
           );
         const userId = await currentUserId(request);
-        if (!userId)
-          return Response.json(
-            { error: "Connect your organization to use AI features.", needsKey: false },
-            { status: 401 },
-          );
-
-        const personalKey = await loadUserKey(userId);
+        const personalKey = userId ? await loadUserKey(userId) : null;
         const key = personalKey ?? platformGeminiKey();
 
         // A local runtime is unreachable from a Cloudflare Worker, so tell the
