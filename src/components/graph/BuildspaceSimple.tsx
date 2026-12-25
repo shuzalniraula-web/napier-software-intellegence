@@ -359,6 +359,7 @@ export function BuildspaceSimple({
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5 pt-2">
+      <SandboxHealthBanner />
       <SafeBoundary label="Coding agent">{agentPanel}</SafeBoundary>
 
       <div className="space-y-3">

@@ -814,6 +814,58 @@ fn require_sandbox(
     })
 }
 
+/// Agent id -> CLI binary the sandbox must have on PATH (or, for Cursor,
+/// pointed at by CURSOR_AGENT_BIN) to run that agent natively.
+const AGENT_BINS: [(&str, &str); 6] = [
+    ("claude", "claude"),
+    ("codex", "codex"),
+    ("cursor", "cursor-agent"),
+    ("gemini", "gemini"),
+    ("qwen", "qwen"),
+    ("opencode", "opencode"),
+];
+
+fn cli_found_in(name: &str, dirs: &[std::path::PathBuf]) -> bool {
+    // Windows PATH hits are usually `name.exe` / `name.cmd` / `name.ps1`
+    // shims (npm + the Cursor installer); elsewhere the bare name.
+    let exts: &[&str] = if cfg!(windows) {
+        &["", ".exe", ".cmd", ".ps1", ".bat"]
+    } else {
+        &[""]
+    };
+    dirs.iter().any(|dir| {
+        exts.iter()
+            .any(|ext| dir.join(format!("{name}{ext}")).is_file())
+    })
+}
+
+fn cli_on_path(name: &str) -> bool {
+    let Some(path) = std::env::var_os("PATH") else {
+        return false;
+    };
+    let dirs: Vec<std::path::PathBuf> = std::env::split_paths(&path).collect();
+    cli_found_in(name, &dirs)
+}
+
+/// Per-agent CLI presence on this host, reported by /health so the
+/// Buildspace banner can say "ready" vs "cli_missing + install hint"
+/// instead of failing only when an agent tab is opened.
+fn agent_clis() -> serde_json::Value {
+    let mut map = serde_json::Map::new();
+    for (agent, bin) in AGENT_BINS {
+        let found = if agent == "cursor" {
+            std::env::var_os("CURSOR_AGENT_BIN")
+                .map(|p| std::path::PathBuf::from(p).is_file())
+                .unwrap_or(false)
+                || cli_on_path(bin)
+        } else {
+            cli_on_path(bin)
+        };
+        map.insert(agent.to_string(), serde_json::Value::Bool(found));
+    }
+    serde_json::Value::Object(map)
+}
+
 async fn health_handler(State(state): State<ServerState>) -> Json<serde_json::Value> {
     let cfg = &state.cfg;
     Json(serde_json::json!({
@@ -824,6 +876,7 @@ async fn health_handler(State(state): State<ServerState>) -> Json<serde_json::Va
         "sandboxExecution": cfg!(feature = "sandbox") && cfg.shared_secret.is_some(),
         "sandboxConfigured": cfg.shared_secret.is_some(),
         "agents": ["claude", "codex", "cursor", "gemini", "qwen", "opencode"],
+        "clis": agent_clis(),
         "agentKeysConfigured": {
             "anthropic": cfg.anthropic_api_key.is_some(),
             "openai": cfg.openai_api_key.is_some(),
@@ -888,6 +941,7 @@ async fn root_handler(
         "treeSitterSourceScan": cfg!(feature = "tree-sitter"),
         "sandboxConfigured": cfg.shared_secret.is_some(),
         "agents": ["claude", "codex", "cursor", "gemini", "qwen", "opencode"],
+        "clis": agent_clis(),
     }))
     .into_response()
 }
@@ -1212,6 +1266,24 @@ mod tests {
     use axum::body::Body;
     use axum::http::Request;
     use tower::ServiceExt;
+
+    #[test]
+    fn cli_found_in_checks_bare_and_windows_shim_names() {
+        let dir = std::env::temp_dir().join(format!(
+            "napier-cli-test-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let bare = if cfg!(windows) {
+            dir.join("claude.cmd")
+        } else {
+            dir.join("claude")
+        };
+        std::fs::write(&bare, b"stub").expect("cli stub file");
+        assert!(cli_found_in("claude", std::slice::from_ref(&dir)));
+        assert!(!cli_found_in("codex", std::slice::from_ref(&dir)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn sandbox_key_fails_closed() {

@@ -9,6 +9,16 @@ type Health = {
   errorCode?: string;
   targetHost?: string;
   configured?: boolean;
+  sandbox?: { clis?: Record<string, boolean> };
+};
+
+const AGENT_LABELS: Record<string, string> = {
+  claude: "Claude Code",
+  codex: "Codex",
+  cursor: "Cursor",
+  gemini: "Gemini CLI",
+  qwen: "Qwen Code",
+  opencode: "OpenCode",
 };
 
 const BRIDGE_KEY = "napier.bridgeUrl";
@@ -48,6 +58,10 @@ export function SandboxHealthBanner() {
 
   const unhealthy = !loading && health && !health.ok;
   const ok = !loading && health?.ok;
+  const clis = ok ? health?.sandbox?.clis : undefined;
+  const missingClis = clis
+    ? Object.entries(clis).filter(([, found]) => !found).map(([agent]) => AGENT_LABELS[agent] ?? agent)
+    : [];
 
   return (
     <div className={`rounded-xl border px-3 py-2 text-[11px] ${ok ? "border-emerald-500/20 bg-emerald-500/5" : unhealthy ? "border-amber-500/30 bg-amber-500/5" : "border-border bg-surface/40"}`}>
@@ -55,7 +69,7 @@ export function SandboxHealthBanner() {
         {loading ? <Loader2 className="text-muted-foreground size-3.5 animate-spin" /> : ok ? <CheckCircle2 className="size-3.5 text-emerald-500" /> : <AlertTriangle className="size-3.5 text-amber-500" />}
         <span className="font-medium text-foreground">Agent sandbox</span>
         {loading ? <span className="text-muted-foreground">Checking connection…</span>
-          : ok ? <span className="text-muted-foreground">Connected{health?.targetHost ? ` (${health.targetHost})` : ""}. Agents are ready to run.</span>
+          : ok ? <span className="text-muted-foreground">Connected{health?.targetHost ? ` (${health.targetHost})` : ""}. {missingClis.length ? `${missingClis.join(", ")} not found on the sandbox host yet — install the CLI there, then click Check.` : "All agent tools are ready to run."}</span>
           : <span className="text-muted-foreground">{health?.error || "Sandbox is not reachable."}</span>}
         <button type="button" onClick={() => void load()} className="text-muted-foreground hover:text-foreground ml-auto inline-flex items-center gap-1">
           <RefreshCw className="size-3" /> Check
