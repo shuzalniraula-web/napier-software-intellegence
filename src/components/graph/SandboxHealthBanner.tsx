@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, Server } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 type Health = {
   ok: boolean;
@@ -64,22 +65,33 @@ export function SandboxHealthBanner() {
     : [];
 
   return (
-    <div className={`rounded-xl border px-3 py-2 text-[11px] ${ok ? "border-emerald-500/20 bg-emerald-500/5" : unhealthy ? "border-amber-500/30 bg-amber-500/5" : "border-border bg-surface/40"}`}>
-      <div className="flex flex-wrap items-center gap-2">
-        {loading ? <Loader2 className="text-muted-foreground size-3.5 animate-spin" /> : ok ? <CheckCircle2 className="size-3.5 text-emerald-500" /> : <AlertTriangle className="size-3.5 text-amber-500" />}
-        <span className="font-medium text-foreground">Agent sandbox</span>
+    <div className="text-[11px]">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        {loading ? (
+          <Loader2 className="text-muted-foreground size-3.5 shrink-0 animate-spin" />
+        ) : (
+          <span
+            className={cn(
+              "size-1.5 shrink-0 rounded-full",
+              ok ? "bg-emerald-500" : unhealthy ? "bg-amber-400" : "bg-muted-foreground/50",
+            )}
+          />
+        )}
+        <span className="font-medium text-foreground/90">Agent sandbox</span>
         {loading ? <span className="text-muted-foreground">Checking connection…</span>
           : ok ? <span className="text-muted-foreground">Connected{health?.targetHost ? ` (${health.targetHost})` : ""}. {missingClis.length ? `${missingClis.join(", ")} not found on the sandbox host yet — install the CLI there, then click Check.` : "All agent tools are ready to run."}</span>
           : <span className="text-muted-foreground">{health?.error || "Sandbox is not reachable."}</span>}
-        <button type="button" onClick={() => void load()} className="text-muted-foreground hover:text-foreground ml-auto inline-flex items-center gap-1">
-          <RefreshCw className="size-3" /> Check
-        </button>
-        <button type="button" onClick={() => setShowBridge((v) => !v)} className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
-          <Server className="size-3" /> {showBridge ? "Hide bridge" : "Bridge URL"}
-        </button>
+        <span className="ml-auto inline-flex items-center gap-3">
+          <button type="button" onClick={() => void load()} className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 underline-offset-4 hover:underline">
+            <RefreshCw className="size-3" /> Check
+          </button>
+          <button type="button" onClick={() => setShowBridge((v) => !v)} className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline">
+            {showBridge ? "Hide bridge" : "Bridge URL"}
+          </button>
+        </span>
       </div>
       {unhealthy && (
-        <p className="text-muted-foreground mt-1.5 leading-relaxed">
+        <p className="text-muted-foreground mt-2.5 border-l border-amber-400/40 pl-3 leading-relaxed">
           {health?.stage === "dns_or_proxy"
             ? "Fix: set NAPIER_SANDBOX_URL to a reachable sandbox/bridge (or a tunnel URL like https://<name>.trycloudflare.com), then redeploy / retry. Error 1016 means the hostname does not resolve."
             : health?.stage === "not_configured"
@@ -90,24 +102,24 @@ export function SandboxHealthBanner() {
         </p>
       )}
       {showBridge && (
-        <div className="mt-2 flex flex-wrap items-end gap-2">
+        <div className="mt-3 flex flex-wrap items-end gap-x-3 gap-y-2">
           <label className="flex min-w-[260px] flex-1 flex-col gap-1">
-            <span className="text-muted-foreground">Local/tunnel bridge URL (optional)</span>
+            <span className="text-muted-foreground text-[10px] tracking-wide">Local/tunnel bridge URL (optional)</span>
             <input
               value={bridgeUrl}
               onChange={(e) => setBridgeUrl(e.target.value)}
               placeholder="https://your-tunnel.trycloudflare.com"
-              className="border-border bg-background text-foreground rounded-md border px-2 py-1.5 text-[11px]"
+              className="border-border/70 focus:border-primary/60 bg-transparent text-foreground border-b py-1.5 text-[11px] outline-none transition-colors"
             />
           </label>
           <button
             type="button"
             onClick={() => { saveLocalBridgeUrl(bridgeUrl); void load(bridgeUrl || undefined); }}
-            className="border-border bg-background hover:bg-surface-2 rounded-md border px-2.5 py-1.5 text-[11px] font-medium"
+            className="text-primary py-1.5 text-[11px] font-medium underline-offset-4 hover:underline"
           >
             Save & test
           </button>
-          <span className="text-muted-foreground">Use a public tunnel URL (https://...) to your sandbox/bridge. Then set NAPIER_SANDBOX_URL + NAPIER_SANDBOX_KEY on the server to that same bridge. localhost works only when running Napier locally.</span>
+          <span className="text-muted-foreground/80 basis-full text-[10px] leading-relaxed">Use a public tunnel URL (https://...) to your sandbox/bridge. Then set NAPIER_SANDBOX_URL + NAPIER_SANDBOX_KEY on the server to that same bridge. localhost works only when running Napier locally.</span>
         </div>
       )}
     </div>

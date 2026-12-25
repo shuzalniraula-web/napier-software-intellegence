@@ -358,12 +358,12 @@ export function BuildspaceSimple({
     id === "history" ? "Recent runs" : (SECTION_LINKS.find((l) => l.id === id)?.label ?? id);
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-5 pt-2">
+    <div className="mx-auto w-full max-w-[640px] space-y-9 px-1 pt-6 pb-6">
       <SandboxHealthBanner />
       <SafeBoundary label="Coding agent">{agentPanel}</SafeBoundary>
 
-      <div className="space-y-3">
-        <nav aria-label="Buildspace details" className="flex flex-wrap justify-center gap-1">
+      <div className="space-y-5">
+        <nav aria-label="Buildspace details" className="flex flex-wrap gap-x-5 gap-y-1">
           {links.map((id) => (
             <button
               key={id}
@@ -371,9 +371,9 @@ export function BuildspaceSimple({
               onClick={() => toggleSection(id)}
               aria-expanded={section === id}
               className={cn(
-                "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors",
+                "relative py-1 text-[12px] transition-colors",
                 section === id
-                  ? "bg-primary/10 text-foreground"
+                  ? "text-foreground after:bg-foreground after:absolute after:inset-x-0 after:-bottom-px after:h-px after:content-['']"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -392,15 +392,13 @@ export function BuildspaceSimple({
               transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
               className="overflow-hidden"
             >
-              <div className="border-border bg-surface rounded-2xl border p-4 sm:p-5">
-                {sectionBodies[section]}
-              </div>
+              <div className="border-border/60 border-t pt-5">{sectionBodies[section]}</div>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
 
-      <p className="text-muted-foreground/70 text-center text-[9px]">
+      <p className="text-muted-foreground/60 text-[10px] tracking-wide">
         Runs happen in Napier&apos;s sandbox. Diffs must pass all four gates.
       </p>
     </div>

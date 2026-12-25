@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+﻿import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -135,24 +135,24 @@ const ISSUE_KINDS = [
   ["Unbounded retry loop", "Reliability", "Critical"],
   ["Secrets read at module scope", "Security", "High"],
   ["Hot path allocates per request", "Performance", "Medium"],
-  ["Ownership unclear — no CODEOWNERS entry", "Governance", "Low"],
+  ["Ownership unclear â€” no CODEOWNERS entry", "Governance", "Low"],
 ] as const;
 
 /** Plain-language consequence of each issue class, for non-technical roles. */
 const BUSINESS_MEANING: Record<string, string> = {
-  "Cyclic dependency detected": "Teams block each other — shipping here is slower than it looks.",
+  "Cyclic dependency detected": "Teams block each other â€” shipping here is slower than it looks.",
   "Missing test coverage on error paths": "Failures reach customers before anyone notices.",
   "Deprecated API still referenced": "Carrying old work that will force an unplanned migration.",
   "Unbounded retry loop": "One slow partner can take this area down entirely.",
   "Secrets read at module scope":
-    "Credential exposure risk — a compliance finding waiting to happen.",
+    "Credential exposure risk â€” a compliance finding waiting to happen.",
   "Hot path allocates per request": "Higher infrastructure spend and slower response for users.",
-  "Ownership unclear — no CODEOWNERS entry": "No accountable team — incidents here have no owner.",
+  "Ownership unclear â€” no CODEOWNERS entry": "No accountable team â€” incidents here have no owner.",
 };
 
 /**
  * Demo-mode issues. The demo org has no connected repository, so it cannot read
- * one — but a demo click must still land somewhere real. These reference
+ * one â€” but a demo click must still land somewhere real. These reference
  * Napier's own public repository, whose analysis is already stored, so the
  * detail page shows real paths, real dependencies, real recorded history and
  * real recorded errors rather than a mock.
@@ -191,7 +191,7 @@ function issuesOf(
   _n: GraphNode,
 ): (IssueLike & { severity: string; url: string; evidence: string; likelyFiles: string[] })[] {
   // Synthetic issue classes were removed. Without a connected repository the
-  // tracker is simply empty — Napier does not invent problems.
+  // tracker is simply empty â€” Napier does not invent problems.
   return [];
 }
 
@@ -318,7 +318,7 @@ function trackersFor(
       count: `${open.length}`,
       tone: open.length ? "var(--primary)" : "var(--node-file)",
       // The card used to repeat the first issue in the headline, again in
-      // the detail list, and again in the clickable list below — three
+      // the detail list, and again in the clickable list below â€” three
       // copies of one row. Only the clickable list renders it now.
       headline: open.length ? `${open.length} open issue(s)` : "Nothing open in this area.",
       detail: [],
@@ -447,9 +447,9 @@ function IssueDepthBlock({
   onToggle: () => void;
   onOpenDeep: () => void;
   /** Jump the graph to a file path (click-to-code). Absent where no graph
-   *  navigation exists — paths then render as plain text, never fake links. */
+   *  navigation exists â€” paths then render as plain text, never fake links. */
   onJumpToPath?: (path: string) => void;
-  /** Real stored actions only — never generic advice. */
+  /** Real stored actions only â€” never generic advice. */
   action?: React.ReactNode;
 }) {
   const PathLink = ({ path }: { path: string }) =>
@@ -481,7 +481,7 @@ function IssueDepthBlock({
     chips.push(`since ${new Date(depth.legacy.firstSeen).toLocaleDateString()}`);
   if (depth.legacy.commitsTouching > 0)
     chips.push(`${depth.legacy.commitsTouching} commit(s) touching`);
-  if (depth.failure.recurrences > 0) chips.push(`broke before ×${depth.failure.recurrences}`);
+  if (depth.failure.recurrences > 0) chips.push(`broke before Ã—${depth.failure.recurrences}`);
   if (depth.dependencies.cycles.length)
     chips.push(`${depth.dependencies.cycles.length} circle(s) of files using each other`);
   if (depth.dependencies.transitive.length)
@@ -561,7 +561,7 @@ function IssueDepthBlock({
                 )}
                 {depth.failure.incidents.length > 0 && (
                   <p className="text-primary mt-0.5 text-[10px]">
-                    Broke before ×{depth.failure.recurrences}:{" "}
+                    Broke before Ã—{depth.failure.recurrences}:{" "}
                     {depth.failure.incidents.slice(0, 3).join(" · ")}
                   </p>
                 )}
@@ -658,7 +658,7 @@ function IssueDepthBlock({
                           <span key={entry.path}>
                             {index > 0 ? ", " : ""}
                             <PathLink path={entry.path} />{" "}
-                            <span className="text-muted-foreground">×{entry.count}</span>
+                            <span className="text-muted-foreground">Ã—{entry.count}</span>
                           </span>
                         ))}
                       </p>
@@ -906,7 +906,7 @@ function IssuePathButton({
 const SYSTEM_GROUP_HEADER_CLASS =
   "text-muted-foreground pt-1 font-mono text-[9px] font-semibold tracking-wider uppercase";
 
-/** Unified inline detail view for a clicked issue — same for every tab.
+/** Unified inline detail view for a clicked issue â€” same for every tab.
  *  One clean structure for all five types: header facts + the same cards,
  *  with each type's own specifics in one labelled place (never repeated). */
 type SelectedIssueView = {
@@ -979,7 +979,7 @@ function IssueCard({
 function issueNumberOf(id: string, url?: string): string | undefined {
   const fromUrl = (url ?? "").match(/\/(?:issues|pull)\/(\d+)/)?.[1];
   if (fromUrl) return fromUrl;
-  // Only a purely numeric id is a GitHub number — classify ids like
+  // Only a purely numeric id is a GitHub number â€” classify ids like
   // "blast-1" must never be mistaken for issue #1.
   return /^\d+$/.test(id ?? "") ? id : undefined;
 }
@@ -1006,7 +1006,7 @@ function blastIssueView(issue: IntelligenceIssue): SelectedIssueView {
       ? `${blast.originSymbol} was ${blast.changeType.replace(/_/g, " ")} in ${blast.originFile}${
           blast.originCommit ? ` (commit ${blast.originCommit.slice(0, 7)})` : ""
         }. ${blast.totalImpactedFiles} file(s) use it and could break when it changes${
-          direct ? ` — ${direct} of them use it directly` : ""
+          direct ? ` â€” ${direct} of them use it directly` : ""
         }.`
       : undefined,
     files: blast ? [blast.originFile, ...blast.affectedNodes.map((n) => n.filePath)] : [],
@@ -1027,7 +1027,7 @@ function driftIssueView(issue: IntelligenceIssue): SelectedIssueView {
     depthFiles: drift ? [drift.file] : [],
     driftMeasured: drift
       ? drift.baselineValue !== undefined
-        ? `Was ${drift.baselineValue}, now ${drift.currentValue} — measured against what we saved before, not guessed. Rule it breaks: ${drift.violatedRuleId.replace(/_/g, " ")}.`
+        ? `Was ${drift.baselineValue}, now ${drift.currentValue} â€” measured against what we saved before, not guessed. Rule it breaks: ${drift.violatedRuleId.replace(/_/g, " ")}.`
         : `Rule it breaks: ${drift.violatedRuleId.replace(/_/g, " ")}.`
       : undefined,
     driftFirstBad: drift?.bisectFirstBadCommit?.slice(0, 7),
@@ -1103,13 +1103,13 @@ function BlastRiskList({
   if (!data.blastRisk.length)
     return (
       <TabEmpty>
-        Nothing at risk here — no other file depends on the changed code in this area.
+        Nothing at risk here â€” no other file depends on the changed code in this area.
       </TabEmpty>
     );
   return (
     <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-2">
       <p className="text-muted-foreground font-mono text-[9px]">
-        {data.blastRisk.length} warning(s) — click one to open it here. Every file that could
+        {data.blastRisk.length} warning(s) â€” click one to open it here. Every file that could
         break is listed.
       </p>
       {rows.map((row) => {
@@ -1162,7 +1162,7 @@ function BlastRiskList({
             <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
               <span className="font-semibold text-foreground">What could break: </span>
               {report.totalImpactedFiles} file(s) use this code
-              {directCount > 0 ? ` — ${directCount} of them use it directly` : ""} and could break
+              {directCount > 0 ? ` â€” ${directCount} of them use it directly` : ""} and could break
               when it changes. Click to see it with its dependencies:
             </p>
             <ul className="mt-1 space-y-1">
@@ -1237,12 +1237,12 @@ function SilentDriftList({
   }));
   if (!data.silentDrift.length)
     return (
-      <TabEmpty>No silent drift found — nothing is quietly getting worse in this area.</TabEmpty>
+      <TabEmpty>No silent drift found â€” nothing is quietly getting worse in this area.</TabEmpty>
     );
   return (
     <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-2">
       <p className="text-muted-foreground font-mono text-[9px]">
-        {data.silentDrift.length} warning(s) — click one to open it here
+        {data.silentDrift.length} warning(s) â€” click one to open it here
       </p>
       {rows.map((row) => {
         if (row.kind === "header")
@@ -1291,7 +1291,7 @@ function SilentDriftList({
             <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
               <span className="font-semibold text-foreground">What we measured: </span>
               {drift.baselineValue !== undefined
-                ? `Was ${drift.baselineValue}, now ${drift.currentValue} — measured against what we stored before, not guessed. Nothing has crashed yet, but this is where future problems grow. Click to see it with its dependencies.`
+                ? `Was ${drift.baselineValue}, now ${drift.currentValue} â€” measured against what we stored before, not guessed. Nothing has crashed yet, but this is where future problems grow. Click to see it with its dependencies.`
                 : `Nothing has crashed yet, but this is slowly getting worse underneath working code. Click to see it with its dependencies.`}
             </p>
           </motion.div>
@@ -1415,7 +1415,7 @@ function ReadyBlockedList({
             );
           })
         ) : (
-          <TabEmpty>Nothing ready yet — no fix has passed all four checks.</TabEmpty>
+          <TabEmpty>Nothing ready yet â€” no fix has passed all four checks.</TabEmpty>
         )}
       </section>
 
@@ -1468,7 +1468,7 @@ function ReadyBlockedList({
                     </p>
                     <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
                       <span className="font-semibold text-foreground">Why blocked: </span>
-                      {blocker.blockerType.replace(/_/g, " ")} — we can't verify a fix for this
+                      {blocker.blockerType.replace(/_/g, " ")} â€” we can't verify a fix for this
                       yet, so a person needs to decide. Options below.
                     </p>
                     {issue.file && (
@@ -1487,7 +1487,7 @@ function ReadyBlockedList({
                           className="text-[10px] leading-relaxed"
                         >
                           <span className="font-medium">{option.label}</span>
-                          <span className="text-muted-foreground"> — {option.impactSummary}</span>
+                          <span className="text-muted-foreground"> â€” {option.impactSummary}</span>
                         </motion.li>
                       ))}
                     </ul>
@@ -1509,7 +1509,7 @@ function ReadyBlockedList({
             );
           })
         ) : (
-          <TabEmpty>Nothing blocked — no decision needed here.</TabEmpty>
+          <TabEmpty>Nothing blocked â€” no decision needed here.</TabEmpty>
         )}
       </section>
     </motion.div>
@@ -1583,7 +1583,7 @@ const AGENT_CONNECT_HELP: Record<
     },
     custom_endpoint: {
       steps:
-        "Point Claude Code at your own Anthropic-compatible endpoint with your token — for example a free-tier gateway key (OpenRouter free models and similar). Napier sends only the URL + token to your sandbox; the gateway must speak the Anthropic Messages API.",
+        "Point Claude Code at your own Anthropic-compatible endpoint with your token â€” for example a free-tier gateway key (OpenRouter free models and similar). Napier sends only the URL + token to your sandbox; the gateway must speak the Anthropic Messages API.",
       placeholder: "Endpoint token",
       link: "https://openrouter.ai",
       linkLabel: "OpenRouter (free models)",
@@ -1592,7 +1592,7 @@ const AGENT_CONNECT_HELP: Record<
   codex: {
     subscription: {
       steps:
-        "Paste a ChatGPT/Codex access token for trusted automation — or run `codex login` on your own machine and paste the full contents of ~/.codex/auth.json. That sign-in uses your ChatGPT plan inside Buildspace.",
+        "Paste a ChatGPT/Codex access token for trusted automation â€” or run `codex login` on your own machine and paste the full contents of ~/.codex/auth.json. That sign-in uses your ChatGPT plan inside Buildspace.",
       placeholder: "Codex access token, or the contents of ~/.codex/auth.json",
       link: "https://developers.openai.com/codex/auth",
       linkLabel: "OpenAI Codex auth docs",
@@ -1605,7 +1605,7 @@ const AGENT_CONNECT_HELP: Record<
     },
     free_local: {
       steps:
-        "Runs Codex on a local Ollama model on the sandbox machine — no OpenAI key, no payment. The sandbox needs Ollama running with a 128k-context model (Codex requests are ~85k tokens; e.g. create llama3.1:8b-128k with PARAMETER num_ctx 131072). Slower than cloud, fully private.",
+        "Runs Codex on a local Ollama model on the sandbox machine â€” no OpenAI key, no payment. The sandbox needs Ollama running with a 128k-context model (Codex requests are ~85k tokens; e.g. create llama3.1:8b-128k with PARAMETER num_ctx 131072). Slower than cloud, fully private.",
       placeholder: "llama3.1:8b",
       link: "https://ollama.com",
       linkLabel: "Get Ollama",
@@ -1623,7 +1623,7 @@ const AGENT_CONNECT_HELP: Record<
   opencode: {
     api_key: {
       steps:
-        "Choose a provider and paste its API key — or pick OpenCode Free: the $0 models (big-pickle, muse-ember-1.1-free, hy4-flash-free, iceman-free and friends) need no key at all and are rate-limited by OpenCode. Subscription tokens cannot be used through OpenCode (Anthropic disallows Claude subscription use via third-party tools).",
+        "Choose a provider and paste its API key â€” or pick OpenCode Free: the $0 models (big-pickle, muse-ember-1.1-free, hy4-flash-free, iceman-free and friends) need no key at all and are rate-limited by OpenCode. Subscription tokens cannot be used through OpenCode (Anthropic disallows Claude subscription use via third-party tools).",
       placeholder: "Paste the chosen provider's API key",
       link: "https://opencode.ai/docs/providers/",
       linkLabel: "OpenCode providers",
@@ -1660,11 +1660,11 @@ type AgentConnectionWire = {
  * Runs an external coding agent (Claude Code / Codex / Cursor / Gemini / Qwen / OpenCode) inside
  * Napier's native sandbox server against a disposable clone, with this
  * issue's evidence and blast context in the prompt. The returned diff is
- * handed to the orchestrator as a candidate — it becomes Ready only if
+ * handed to the orchestrator as a candidate â€” it becomes Ready only if
  * Napier's four gates actually pass. Nothing here runs in the browser.
  *
  * Users connect their OWN paid credential (Claude subscription token, Codex
- * access token / auth.json, Cursor API key, or an API key) — stored
+ * access token / auth.json, Cursor API key, or an API key) â€” stored
  * encrypted server-side and forwarded only for their own runs. Without a
  * connection the operator key is used when configured; otherwise the run
  * fails closed naming what is missing.
@@ -1741,7 +1741,7 @@ function AgentRunnerCard({
     if (focusSignal > 0) promptRef.current?.focus();
   }, [focusSignal]);
 
-  // The user's own connected agent credentials (status only — Napier never
+  // The user's own connected agent credentials (status only â€” Napier never
   // sends a stored credential back to the browser).
   const [connections, setConnections] = useState<AgentConnectionWire[] | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
@@ -1806,7 +1806,7 @@ function AgentRunnerCard({
   }, [agent]);
 
   // Model-library intent (dashboard/workspace picker): preselect agent,
-  // provider and free model once, then clear it. A hint only — never fatal.
+  // provider and free model once, then clear it. A hint only â€” never fatal.
   useEffect(() => {
     try {
       const raw = localStorage.getItem("napier.model-intent");
@@ -1825,7 +1825,7 @@ function AgentRunnerCard({
         setFreeModel(intent.model);
       }
     } catch {
-      // Storage/JSON failures just mean "no intent" — defaults apply.
+      // Storage/JSON failures just mean "no intent" â€” defaults apply.
     }
     // Mount-only by design (intent is consumed once).
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1998,12 +1998,12 @@ function AgentRunnerCard({
   // name the agent, open its connect form, and tell the user the next step.
   const humanizeRunError = (message: string): string => {
     if (/No credential for/i.test(message)) {
-      // Simple Buildspace has no connect form by design — keys live in API
+      // Simple Buildspace has no connect form by design â€” keys live in API
       // Settings (one place), Claude subscription lives in its workspace.
       if (agent === "claude" && onOpenNativeClaude) onOpenNativeClaude();
       else if (agent === "cursor" && onOpenNativeCursor) onOpenNativeCursor();
       else openApiSettings();
-      return `${message} — connect ${AGENT_LABELS[agent]} in API Settings${
+      return `${message} â€” connect ${AGENT_LABELS[agent]} in API Settings${
         agent === "claude"
           ? " or open the Claude workspace"
           : agent === "cursor"
@@ -2018,7 +2018,7 @@ function AgentRunnerCard({
     if (running) return;
     if (!repositoryFullName) {
       setError(
-        "No repository connected yet — open Overview, connect a GitHub repository, then press Run free here and the agent codes against its clone.",
+        "No repository connected yet â€” open Overview, connect a GitHub repository, then press Run free here and the agent codes against its clone.",
       );
       return;
     }
@@ -2035,7 +2035,7 @@ function AgentRunnerCard({
           cloneUrl: `https://github.com/${repositoryFullName}`,
           agent,
           ...(issueId ? { issueId } : {}),
-          // OpenCode Free selected: tell the proxy which $0 model to run —
+          // OpenCode Free selected: tell the proxy which $0 model to run â€”
           // it synthesizes the keyless credential server-side when no
           // saved connection exists yet, so Run works immediately.
           ...(isFreeOpenCode ? { freeModel } : {}),
@@ -2134,24 +2134,22 @@ function AgentRunnerCard({
         <p className="text-muted-foreground text-[11px] leading-relaxed">
           Connect your own paid Claude, Codex, Cursor, Gemini, Qwen or OpenCode credential and the
           agent codes in Napier&apos;s sandbox clone on YOUR plan, with this issue&apos;s evidence
-          and blast context — not in your browser. Its diff becomes Ready only after Napier&apos;s
+          and blast context â€” not in your browser. Its diff becomes Ready only after Napier&apos;s
           four gates pass; the agent gets no shortcut.
         </p>
       )}
       <>
         {simple && repositoryFullName && (
-          <div className="space-y-1.5 pt-4 text-center">
-            <p className="text-muted-foreground font-mono text-[9px] tracking-[0.22em] uppercase">
+          <div className="space-y-2">
+            <p className="text-muted-foreground font-mono text-[10px] tracking-[0.18em] uppercase">
               Buildspace
             </p>
-            <h3 className="text-[24px] leading-tight font-semibold tracking-tight">
+            <h3 className="text-[28px] leading-[1.15] font-semibold tracking-tight text-balance">
               What should we build?
             </h3>
-            {selected && (
-              <p className="text-muted-foreground mx-auto max-w-md truncate text-[11px]">
-                For: {selected.title}
-              </p>
-            )}
+            <p className="text-muted-foreground max-w-lg text-[13px] leading-relaxed">
+              Describe the work. Pick an agent. Napier runs it in a sandbox and only calls it ready when the gates pass.
+            </p>
           </div>
         )}
         {simple ? (
@@ -2161,7 +2159,7 @@ function AgentRunnerCard({
                 {connectionError}
               </p>
             )}
-            <div className="flex items-center justify-center gap-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
               {selectedConnection ? (
                 <>
                   <p className="text-primary">
@@ -2172,19 +2170,19 @@ function AgentRunnerCard({
                     type="button"
                     onClick={() => void disconnectAgent()}
                     disabled={connectionBusy}
-                    className="text-muted-foreground hover:text-foreground shrink-0 font-medium disabled:opacity-60"
+                    className="text-muted-foreground hover:text-foreground shrink-0 underline-offset-4 hover:underline disabled:opacity-60"
                   >
                     Disconnect
                   </button>
                 </>
               ) : isFreeOpenCode ? (
                 <p className="text-muted-foreground">
-                  Free models — no key, no connect step. Type below and press Run free.
+                  Free models â€” no key, no connect step. Type below and press Run free.
                 </p>
               ) : (
                 <p className="text-muted-foreground">
                   {agent === "opencode"
-                    ? "Pick a provider below — free models need no key."
+                    ? "Pick a provider below â€” free models need no key."
                     : `Uses your ${AGENT_LABELS[agent]} key from API Settings${
                         agent === "claude" ? " or the Claude workspace" : ""
                       }.`}
@@ -2196,10 +2194,10 @@ function AgentRunnerCard({
                 ref={connectionBannerRef}
                 role={connectionMessage.tone === "error" ? "alert" : "status"}
                 className={cn(
-                  "rounded-lg border px-2.5 py-1.5 text-center text-[11px] leading-relaxed",
+                  "border-l-2 pl-3 text-[11px] leading-relaxed",
                   connectionMessage.tone === "error"
-                    ? "border-rose-400/40 bg-rose-400/10 text-rose-200"
-                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200",
+                    ? "border-rose-400/60 text-rose-300"
+                    : "border-emerald-500/60 text-emerald-300",
                 )}
               >
                 {connectionMessage.text}
@@ -2207,18 +2205,18 @@ function AgentRunnerCard({
             )}
           </div>
         ) : (
-          <div className="border-border bg-background/40 space-y-2 rounded-lg border px-3 py-2.5">
+          <div className="border-border/60 space-y-3 border-t pt-4">
             <div className="flex items-center gap-2">
-              <p className="flex-1 text-[11px] font-semibold">
+              <p className="flex-1 text-[12px] font-medium text-foreground/90">
                 Your {AGENT_LABELS[agent]} connection
               </p>
               {simple && (
                 <button
                   type="button"
                   onClick={() => setShowConnect(false)}
-                  className="text-muted-foreground hover:text-foreground text-[10px] font-medium"
+                  className="text-muted-foreground hover:text-foreground text-[11px] underline-offset-4 hover:underline"
                 >
-                  Less
+                  Hide
                 </button>
               )}
             </div>
@@ -2237,7 +2235,7 @@ function AgentRunnerCard({
                   type="button"
                   onClick={() => void testConnection()}
                   disabled={connectionBusy || testingConnection}
-                  className="border-border hover:border-primary/40 rounded-lg border px-2.5 py-1 text-[10px] font-medium disabled:opacity-60"
+                  className="text-muted-foreground hover:text-foreground text-[11px] underline-offset-4 hover:underline disabled:opacity-60"
                 >
                   {testingConnection ? "Testing…" : "Test connection"}
                 </button>
@@ -2245,7 +2243,7 @@ function AgentRunnerCard({
                   <button
                     type="button"
                     onClick={onOpenNativeClaude}
-                    className="border-primary/40 text-primary hover:bg-primary/10 rounded-lg border px-2.5 py-1 text-[10px] font-semibold"
+                    className="text-primary text-[11px] font-medium underline-offset-4 hover:underline"
                   >
                     Native workspace
                   </button>
@@ -2254,7 +2252,7 @@ function AgentRunnerCard({
                   <button
                     type="button"
                     onClick={onOpenNativeCursor}
-                    className="border-primary/40 text-primary hover:bg-primary/10 rounded-lg border px-2.5 py-1 text-[10px] font-semibold"
+                    className="text-primary text-[11px] font-medium underline-offset-4 hover:underline"
                   >
                     Native workspace
                   </button>
@@ -2263,7 +2261,7 @@ function AgentRunnerCard({
                   type="button"
                   onClick={() => void disconnectAgent()}
                   disabled={connectionBusy}
-                  className="border-border hover:border-primary/40 rounded-lg border px-2.5 py-1 text-[10px] font-medium disabled:opacity-60"
+                  className="text-muted-foreground hover:text-foreground text-[11px] underline-offset-4 hover:underline disabled:opacity-60"
                 >
                   Disconnect
                 </button>
@@ -2271,7 +2269,7 @@ function AgentRunnerCard({
             ) : (
               <>
                 <p className="text-muted-foreground text-[10px] leading-relaxed">
-                  Not connected — runs will use Napier&apos;s operator key for this agent if one is
+                  Not connected â€” runs will use Napier&apos;s operator key for this agent if one is
                   configured, otherwise they fail closed. Connect yours to code on your own plan:
                 </p>
                 {connectHelp && (
@@ -2293,10 +2291,10 @@ function AgentRunnerCard({
                               aria-checked={credentialKind === kind.id}
                               onClick={() => setCredentialKind(kind.id)}
                               className={cn(
-                                "rounded-lg border px-2.5 py-1 text-[10px] font-semibold",
+                                "border-b py-1 text-[11px] transition-colors",
                                 credentialKind === kind.id
-                                  ? "border-primary/60 bg-primary/10 text-foreground"
-                                  : "border-border text-muted-foreground hover:text-foreground",
+                                  ? "border-foreground text-foreground"
+                                  : "border-transparent text-muted-foreground hover:text-foreground",
                               )}
                             >
                               {kind.label}
@@ -2320,7 +2318,7 @@ function AgentRunnerCard({
                         value={opencodeProvider}
                         onChange={(e) => setOpencodeProvider(e.target.value)}
                         aria-label="OpenCode provider"
-                        className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+                        className="border-border/70 focus:border-foreground/40 border-b bg-transparent py-1.5 text-[12px] outline-none transition-colors"
                       >
                         {OPENCODE_PROVIDER_OPTIONS.map((provider) => (
                           <option key={provider.id} value={provider.id}>
@@ -2337,7 +2335,7 @@ function AgentRunnerCard({
                           value={freeModel}
                           onChange={(e) => setFreeModel(e.target.value)}
                           aria-label="Free OpenCode model"
-                          className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+                          className="border-border/70 focus:border-foreground/40 w-full border-b bg-transparent py-2 text-[12px] outline-none transition-colors"
                         >
                           {OPENCODE_FREE_SHORTLIST.map((id) => (
                             <option key={id} value={id}>
@@ -2349,7 +2347,7 @@ function AgentRunnerCard({
                           )}
                         </select>
                         <p className="text-muted-foreground text-[11px] leading-relaxed">
-                          No key needed — this free model runs as-is, rate-limited by OpenCode.
+                          No key needed â€” this free model runs as-is, rate-limited by OpenCode.
                         </p>
                       </div>
                     ) : isFreeLocal ? (
@@ -2361,10 +2359,10 @@ function AgentRunnerCard({
                           autoComplete="off"
                           placeholder="llama3.1:8b-128k"
                           aria-label="Local Ollama model"
-                          className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
+                          className="border-border/70 focus:border-foreground/40 w-full border-b bg-transparent py-2 font-mono text-[11px] outline-none transition-colors"
                         />
                         <p className="text-muted-foreground text-[11px] leading-relaxed">
-                          No key, no payment — runs on this machine&apos;s Ollama. Needs a
+                          No key, no payment â€” runs on this machine&apos;s Ollama. Needs a
                           large-context model pulled there (Codex requests are ~85k tokens).
                         </p>
                       </div>
@@ -2377,7 +2375,7 @@ function AgentRunnerCard({
                           autoComplete="off"
                           placeholder="https://your-gateway.example.com"
                           aria-label="Custom endpoint URL"
-                          className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
+                          className="border-border/70 focus:border-foreground/40 w-full border-b bg-transparent py-2 font-mono text-[11px] outline-none transition-colors"
                         />
                         <input
                           value={credentialInput}
@@ -2387,7 +2385,7 @@ function AgentRunnerCard({
                           autoComplete="off"
                           placeholder={connectHelp.placeholder}
                           aria-label="Custom endpoint token"
-                          className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
+                          className="border-border/70 focus:border-foreground/40 w-full border-b bg-transparent py-2 font-mono text-[11px] outline-none transition-colors"
                         />
                       </div>
                     ) : agent === "codex" && credentialKind === "subscription" ? (
@@ -2399,7 +2397,7 @@ function AgentRunnerCard({
                         autoComplete="off"
                         placeholder={connectHelp.placeholder}
                         aria-label={`${AGENT_LABELS[agent]} subscription credential`}
-                        className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
+                        className="border-border/70 focus:border-foreground/40 w-full border-b bg-transparent py-2 font-mono text-[11px] outline-none transition-colors"
                       />
                     ) : (
                       <input
@@ -2410,17 +2408,17 @@ function AgentRunnerCard({
                         autoComplete="off"
                         placeholder={connectHelp.placeholder}
                         aria-label={`${AGENT_LABELS[agent]} credential`}
-                        className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 font-mono text-[10px] outline-none"
+                        className="border-border/70 focus:border-foreground/40 w-full border-b bg-transparent py-2 font-mono text-[11px] outline-none transition-colors"
                       />
                     )}
                     <button
                       type="button"
                       onClick={() => void connectAgent()}
                       disabled={connectionBusy || !canConnect}
-                      className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60"
+                      className="text-primary inline-flex items-center gap-1.5 text-[12px] font-medium underline-offset-4 hover:underline disabled:opacity-50"
                     >
                       {connectionBusy && <Loader2 className="size-3.5 animate-spin" />}
-                      Connect {AGENT_LABELS[agent]}
+                      Connect {AGENT_LABELS[agent]} →
                     </button>
                     <p className="text-muted-foreground text-[9px] leading-relaxed">
                       Stored encrypted on Napier&apos;s server, shown back only as its last 4
@@ -2442,10 +2440,10 @@ function AgentRunnerCard({
                 ref={connectionBannerRef}
                 role={connectionMessage.tone === "error" ? "alert" : "status"}
                 className={cn(
-                  "rounded-lg border px-2.5 py-1.5 text-[11px] leading-relaxed",
+                  "border-l-2 pl-3 text-[11px] leading-relaxed",
                   connectionMessage.tone === "error"
-                    ? "border-rose-400/40 bg-rose-400/10 text-rose-200"
-                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200",
+                    ? "border-rose-400/60 text-rose-300"
+                    : "border-emerald-500/60 text-emerald-300",
                 )}
               >
                 {connectionMessage.text}
@@ -2456,110 +2454,117 @@ function AgentRunnerCard({
         {simple && (
           <div className="space-y-2">
             <div
-              className="flex flex-wrap justify-center gap-1.5"
+              className="flex flex-wrap gap-x-4 gap-y-1"
               role="radiogroup"
               aria-label="Coding agent"
             >
-              {AGENT_IDS.map((id) => (
-                <motion.button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={agent === id}
-                  data-motion-tactile=""
-                  whileTap={{ scale: 0.96 }}
-                  transition={SPRING_TACTILE}
-                  onClick={() => {
-                    setAgent(id);
-                    // Clicking a provider you use opens its connection
-                    // form straight away — no second hunt for "Connect".
-                    if (!connections?.some((c) => c.agent === id)) setShowConnect(true);
-                  }}
-                  className={cn(
-                    "relative rounded-full px-3.5 py-1.5 text-[11px] font-semibold transition-colors",
-                    agent === id
-                      ? "text-foreground"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {agent === id && (
-                    <motion.span
-                      layoutId="agent-pill-active"
-                      transition={SPRING_BOUNCY}
-                      className="border-primary/60 bg-primary/10 absolute inset-0 rounded-full border"
-                    />
-                  )}
-                  <span className="relative z-10 flex items-center">
+              {AGENT_IDS.map((id) => {
+                const active = agent === id;
+                const connected = connections?.some((c) => c.agent === id);
+                return (
+                  <motion.button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    data-motion-tactile=""
+                    whileTap={{ scale: 0.97 }}
+                    transition={SPRING_TACTILE}
+                    onClick={() => {
+                      setAgent(id);
+                      if (!connected) setShowConnect(true);
+                    }}
+                    className={cn(
+                      "relative inline-flex items-center gap-1.5 py-1 text-[12px] transition-colors",
+                      active ? "text-foreground" : "text-muted-foreground/80 hover:text-foreground",
+                    )}
+                  >
                     {AGENT_LABELS[id]}
-                    {connections?.some((c) => c.agent === id) && (
+                    {connected && (
                       <span
-                        className="bg-primary glow-ring ml-1.5 inline-block size-1.5 rounded-full"
+                        className={cn("inline-block size-1 rounded-full", active ? "bg-primary" : "bg-primary/50")}
                         aria-label="connected"
                       />
                     )}
-                  </span>
-                </motion.button>
-              ))}
+                    {active && (
+                      <motion.span
+                        layoutId="agent-pill-active"
+                        transition={SPRING_BOUNCY}
+                        className="bg-foreground absolute inset-x-0 -bottom-px h-px"
+                      />
+                    )}
+                  </motion.button>
+                );
+              })}
             </div>
             {agent === "opencode" && (
-              <div className="mx-auto flex w-full max-w-md flex-wrap items-center justify-center gap-2">
-                <select
-                  value={opencodeProvider}
-                  onChange={(e) => setOpencodeProvider(e.target.value)}
-                  aria-label="OpenCode provider"
-                  className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
-                >
-                  {OPENCODE_PROVIDER_OPTIONS.map((provider) => (
-                    <option key={provider.id} value={provider.id}>
-                      {provider.id === "opencode-free"
-                        ? provider.label
-                        : `${provider.label} API key`}
-                    </option>
-                  ))}
-                </select>
-                {isFreeOpenCode && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px]">
+                <label className="text-muted-foreground inline-flex items-center gap-2">
+                  <span className="text-[10px] tracking-wide uppercase">Provider</span>
                   <select
-                    value={freeModel}
-                    onChange={(e) => setFreeModel(e.target.value)}
-                    aria-label="Free OpenCode model"
-                    className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+                    value={opencodeProvider}
+                    onChange={(e) => setOpencodeProvider(e.target.value)}
+                    aria-label="OpenCode provider"
+                    className="border-border/70 text-foreground focus:border-foreground/40 border-b bg-transparent py-1 pr-1 outline-none"
                   >
-                    {OPENCODE_FREE_SHORTLIST.map((id) => (
-                      <option key={id} value={id}>
-                        {OPENCODE_FREE_MODELS.find((m) => m.id === id)?.name ?? id}
+                    {OPENCODE_PROVIDER_OPTIONS.map((provider) => (
+                      <option key={provider.id} value={provider.id}>
+                        {provider.id === "opencode-free"
+                          ? provider.label
+                          : `${provider.label} API key`}
                       </option>
                     ))}
-                    {!OPENCODE_FREE_SHORTLIST.includes(freeModel) && (
-                      <option value={freeModel}>{freeModel}</option>
-                    )}
                   </select>
+                </label>
+                {isFreeOpenCode && (
+                  <label className="text-muted-foreground inline-flex items-center gap-2">
+                    <span className="text-[10px] tracking-wide uppercase">Model</span>
+                    <select
+                      value={freeModel}
+                      onChange={(e) => setFreeModel(e.target.value)}
+                      aria-label="Free OpenCode model"
+                      className="border-border/70 text-foreground focus:border-foreground/40 border-b bg-transparent py-1 pr-1 outline-none"
+                    >
+                      {OPENCODE_FREE_SHORTLIST.map((id) => (
+                        <option key={id} value={id}>
+                          {OPENCODE_FREE_MODELS.find((m) => m.id === id)?.name ?? id}
+                        </option>
+                      ))}
+                      {!OPENCODE_FREE_SHORTLIST.includes(freeModel) && (
+                        <option value={freeModel}>{freeModel}</option>
+                      )}
+                    </select>
+                  </label>
                 )}
               </div>
             )}
             {agent === "cursor" && onOpenNativeCursor && (
-              <div className="flex justify-center">
+              <div>
                 <button
                   type="button"
                   onClick={onOpenNativeCursor}
-                  className="border-primary/40 text-primary hover:bg-primary/10 rounded-full border px-3.5 py-1.5 text-[11px] font-semibold"
+                  className="text-primary text-[12px] font-medium underline-offset-4 hover:underline"
                 >
-                  Connect Cursor — use your subscription
+                  Connect Cursor â€” use your subscription →
                 </button>
               </div>
             )}
             {repositoryFullName && issues.length > 1 && (
-              <select
-                value={issueId}
-                onChange={(e) => setIssueId(e.target.value)}
-                aria-label="Issue for the agent to fix"
-                className="border-border bg-surface-2 mx-auto block w-full max-w-md rounded-lg border px-2 py-1.5 text-[11px] outline-none"
-              >
-                {issues.map((issue) => (
-                  <option key={issue.id} value={issue.id}>
-                    {issue.title}
-                  </option>
-                ))}
-              </select>
+              <label className="text-muted-foreground flex items-center gap-3 text-[11px]">
+                <span className="text-[10px] shrink-0 tracking-wide uppercase">Issue</span>
+                <select
+                  value={issueId}
+                  onChange={(e) => setIssueId(e.target.value)}
+                  aria-label="Issue for the agent to fix"
+                  className="border-border/70 text-foreground focus:border-foreground/40 min-w-0 flex-1 border-b bg-transparent py-1 outline-none"
+                >
+                  {issues.map((issue) => (
+                    <option key={issue.id} value={issue.id}>
+                      {issue.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
           </div>
         )}
@@ -2576,7 +2581,7 @@ function AgentRunnerCard({
                   value={agent}
                   onChange={(e) => setAgent(e.target.value as AgentId)}
                   aria-label="Coding agent"
-                  className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+                  className="border-border/70 focus:border-foreground/40 border-b bg-transparent py-1.5 text-[12px] outline-none transition-colors"
                 >
                   {AGENT_IDS.map((id) => (
                     <option key={id} value={id}>
@@ -2589,7 +2594,7 @@ function AgentRunnerCard({
                     value={issueId}
                     onChange={(e) => setIssueId(e.target.value)}
                     aria-label="Issue for the agent to fix"
-                    className="border-border bg-surface-2 min-w-0 flex-1 rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+                    className="border-border/70 focus:border-foreground/40 min-w-0 flex-1 border-b bg-transparent py-1.5 text-[12px] outline-none transition-colors"
                   >
                     {issues.map((issue) => (
                       <option key={issue.id} value={issue.id}>
@@ -2601,7 +2606,7 @@ function AgentRunnerCard({
               </div>
             )}
             {simple ? (
-              <div className="border-border bg-surface-2 focus-within:border-primary/50 rounded-2xl border p-2 transition-colors">
+              <div className="border-border/70 focus-within:border-foreground/30 border-b pb-3 transition-colors">
                 <textarea
                   ref={promptRef}
                   value={prompt}
@@ -2613,19 +2618,19 @@ function AgentRunnerCard({
                     }
                   }}
                   rows={3}
-                  placeholder={selected ? `Fix: ${selected.title}` : "What should the agent do?"}
+                  placeholder={selected ? `Fix: ${selected.title}` : "Describe what to build or fix…"}
                   aria-label="Agent instructions"
-                  className="w-full resize-none bg-transparent px-2 pt-1.5 text-[13px] leading-relaxed outline-none"
+                  className="placeholder:text-muted-foreground/50 w-full resize-none bg-transparent py-2 text-[15px] leading-relaxed outline-none"
                 />
-                <div className="flex items-center gap-2 px-1 pb-1">
-                  <p className="text-muted-foreground min-w-0 flex-1 truncate text-[10px]">
+                <div className="flex items-center justify-between gap-4 pt-1">
+                  <p className="text-muted-foreground/80 min-w-0 truncate text-[10px] tracking-wide">
                     {selected
                       ? `For: ${selected.title}`
                       : repositoryFullName
                         ? isFreeOpenCode
-                          ? "Free OpenCode · Enter to send · four gates decide"
+                          ? "Free OpenCode · Enter to run · four gates decide"
                           : "Sandbox clone · four gates decide"
-                        : "No repo connected yet — connect one in Overview, then Run works here"}
+                        : "Connect a repository in Overview to run against your code"}
                   </p>
                   <motion.button
                     type="button"
@@ -2634,15 +2639,15 @@ function AgentRunnerCard({
                     transition={SPRING_TACTILE}
                     onClick={() => void run()}
                     disabled={running}
-                    className="bg-primary text-primary-foreground inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-[12px] font-semibold disabled:opacity-60"
+                    className="text-primary inline-flex shrink-0 items-center gap-2 text-[13px] font-medium disabled:opacity-50"
                   >
                     {running ? (
                       <Loader2 className="size-3.5 animate-spin" />
                     ) : (
-                      <Bot className="size-3.5" />
+                      <span className="bg-primary inline-block size-1.5 rounded-full" />
                     )}
                     {running
-                      ? "Agent running…"
+                      ? "Running…"
                       : isFreeOpenCode
                         ? "Run free"
                         : `Run ${AGENT_LABELS[agent]}`}
@@ -2658,7 +2663,7 @@ function AgentRunnerCard({
                   rows={2}
                   placeholder={selected ? `Fix: ${selected.title}` : "What should the agent do?"}
                   aria-label="Agent instructions"
-                  className="border-border bg-surface-2 w-full rounded-lg border px-2 py-1.5 text-[11px] outline-none"
+                  className="border-border/70 focus:border-foreground/40 w-full border-b bg-transparent py-2 text-[12px] outline-none transition-colors"
                 />
                 <motion.button
                   type="button"
@@ -2700,7 +2705,7 @@ function AgentRunnerCard({
               >
                 <p className="text-[11px] font-medium">
                   {result.appliedPatch
-                    ? "Agent produced a change — sent to the orchestrator as a candidate."
+                    ? "Agent produced a change â€” sent to the orchestrator as a candidate."
                     : "Agent finished without changing any files."}
                 </p>
                 {result.credentialSource && (
@@ -2744,7 +2749,7 @@ function AgentRunnerCard({
                 {!result.appliedPatch && result.outputTail && (
                   <div className="space-y-1">
                     <p className="text-[11px] font-medium text-amber-200">
-                      The agent made no change. Its output — this is usually the provider&apos;s
+                      The agent made no change. Its output â€” this is usually the provider&apos;s
                       real error:
                     </p>
                     <pre className="border-rose-400/30 bg-rose-400/5 max-h-56 overflow-auto rounded-lg border px-2.5 py-2 font-mono text-[9px] leading-relaxed whitespace-pre-wrap">
@@ -2884,7 +2889,7 @@ function MentorPanelInner({
 
   // Inline issue detail + dependency ribbon (same pattern as team workspace
   // Issues): clicking ANY issue in ANY tab (Open / Blast Risk / Silent
-  // Drift / Ready & Blocked) opens this in-panel view — never a navigation
+  // Drift / Ready & Blocked) opens this in-panel view â€” never a navigation
   // to the overview graph or another page.
   const [selectedIssue, setSelectedIssue] = useState<SelectedIssueView | null>(null);
   const [issueDetail, setIssueDetail] = useState<IssueDetail | null>(null);
@@ -2914,7 +2919,7 @@ function MentorPanelInner({
 
   // Connecting GitHub must visibly change this panel. The snapshot's issues
   // can be stale or absent, so with a connected repository we read GitHub
-  // directly — no workspace membership needed — and prefer those rows.
+  // directly â€” no workspace membership needed â€” and prefer those rows.
   const [liveIssues, setLiveIssues] = useState<typeof issues>([]);
   const [liveSyncedAt, setLiveSyncedAt] = useState<Date | null>(null);
   const liveSigRef = useRef("");
@@ -2977,7 +2982,7 @@ function MentorPanelInner({
 
   // Displayed rows: live GitHub rows when present, enriched with the
   // snapshot's file evidence so depth works for the rows actually shown
-  // after connecting — not just for snapshot rows.
+  // after connecting â€” not just for snapshot rows.
   const panelIssues = useMemo(
     () =>
       enrichLiveIssueFiles(
@@ -2991,7 +2996,7 @@ function MentorPanelInner({
   // Inline issue detail + dependency ribbon (same pattern as team workspace
   // Issues): built synchronously from the clicked issue + stored snapshots
   // so it always opens instantly; the team detail endpoint (when a
-  // workspace is known) then enriches it with commits/PRs/body — a failure
+  // workspace is known) then enriches it with commits/PRs/body â€” a failure
   // there never blocks the view.
   const ribbonRows = () => {
     const byRepo = new Map<string, { repository_full_name: string; context: unknown }>();
@@ -3020,7 +3025,7 @@ function MentorPanelInner({
     );
 
   function openIssueView(view: SelectedIssueView) {
-    // Every issue — real GitHub or classified finding, single-repo or team —
+    // Every issue â€” real GitHub or classified finding, single-repo or team â€”
     // opens the same inline detail right here, with its dependency ribbon.
     // Nothing navigates away; the full evidence page is one explicit link
     // inside that detail. Synthetic findings (no GitHub number) simply
@@ -3075,7 +3080,7 @@ function MentorPanelInner({
   }
 
   // Depth is computed by the Rust engine (POST /depth) from the stored
-  // analysis — TypeScript renders it, never substitutes for it. While it
+  // analysis â€” TypeScript renders it, never substitutes for it. While it
   // loads, rows simply have no depth line yet; if the engine is
   // unreachable the panel says so explicitly instead of inventing depth.
   const [depths, setDepths] = useState<Map<string, IssueDepthWire>>(new Map());
@@ -3125,7 +3130,7 @@ function MentorPanelInner({
   }, [panelIssues, node, repositorySnapshot, teamSnapshots, deepRepository]);
 
   // Findings (Blast Risk / Silent Drift / Ready / Blocked) are classified by
-  // id, so the upfront depth pass above — which only sends Open issues —
+  // id, so the upfront depth pass above â€” which only sends Open issues â€”
   // never computes depth for them; their detail cards (when, what depends,
   // history, layers) stayed hollow. Fetch depth for the ONE finding the
   // user opened, on demand, and keep it in a side map so the upfront pass
@@ -3178,7 +3183,7 @@ function MentorPanelInner({
   const [focusedIssue, setFocusedIssue] = useState<string | null>(null);
 
   /* Rust issue engine (napier-issues worker): the four Issue views are
-     classified server-side in Rust. The selected tab is sticky — clicking
+     classified server-side in Rust. The selected tab is sticky â€” clicking
      Blast Risk stays on Blast Risk until another tab is clicked. */
   const [issueTab, setIssueTab] = useState<IssueTabId>("open");
   const [tabDir, setTabDir] = useState(1);
@@ -3201,7 +3206,7 @@ function MentorPanelInner({
   >({ status: "idle" });
   const [sourcesNote, setSourcesNote] = useState<string | null>(null);
   // A verified agent diff from Buildspace, fed to the orchestrator as a
-  // candidate on the next classify — Ready only if all four gates pass.
+  // candidate on the next classify â€” Ready only if all four gates pass.
   const [agentCandidate, setAgentCandidate] = useState<CandidateForClassify | null>(null);
   // Simple Buildspace state: chosen agent (controlled pills) + run history
   // for the optional "Recent runs" disclosure.
@@ -3239,7 +3244,7 @@ function MentorPanelInner({
       return;
     }
     const controller = new AbortController();
-    // Keep the last classification visible while a live refetch runs —
+    // Keep the last classification visible while a live refetch runs â€”
     // resetting to loading would blank the Blast/Drift/Ready counts.
     setClassifyState((prev) => (prev.status === "done" ? prev : { status: "loading" }));
     setSourcesNote(null);
@@ -3263,12 +3268,12 @@ function MentorPanelInner({
           if (Array.isArray(data?.sources)) sources = data.sources;
           if (data?.error) note = `Source fetch: ${data.error}`;
           else if (data?.skipped?.length)
-            note = `${data.skipped.length} seed file(s) skipped by the source fetch (unsupported type, too large, or unreadable) — the scan covers the rest.`;
+            note = `${data.skipped.length} seed file(s) skipped by the source fetch (unsupported type, too large, or unreadable) â€” the scan covers the rest.`;
           else if (!res.ok)
-            note = `Source fetch failed (HTTP ${res.status}) — tree-sitter scan will not run for this area.`;
+            note = `Source fetch failed (HTTP ${res.status}) â€” tree-sitter scan will not run for this area.`;
         } catch {
           if (controller.signal.aborted) return;
-          note = "Source fetch failed — tree-sitter scan will not run for this area.";
+          note = "Source fetch failed â€” tree-sitter scan will not run for this area.";
         }
       }
       if (controller.signal.aborted) return;
@@ -3303,7 +3308,7 @@ function MentorPanelInner({
     [voice, node, related, issues, resolvedIds, repositorySnapshot],
   );
 
-  // What the selected issue tab tracks, in one short line under the tabs —
+  // What the selected issue tab tracks, in one short line under the tabs â€”
   // updates the moment another tab is clicked, with how many are here now.
   const activeIssueTab = ISSUE_TABS.find((t) => t.id === issueTab);
   const activeIssueCount =
@@ -3484,7 +3489,7 @@ function MentorPanelInner({
                 ? issueDetail.touchedPaths
                 : selectedIssue.files;
               // Real snapshot facts for THIS issue's own file(s), available
-              // synchronously — used whenever the async depth engine has
+              // synchronously â€” used whenever the async depth engine has
               // not answered yet (or cannot), so no card shows invented
               // zeros while waiting.
               const primaryFiles = (selectedIssue.depthFiles ?? selectedIssue.files).map((p) =>
@@ -3583,7 +3588,7 @@ function MentorPanelInner({
                 0;
               const recurrences = depth?.failure.recurrences ?? localClosedMentions;
               // The same line can arrive from several sources (issue body,
-              // Rust depth, impact verdict) — show each fact once.
+              // Rust depth, impact verdict) â€” show each fact once.
               const unique = (lines: Array<string | null | undefined>) => [
                 ...new Set(lines.filter((line): line is string => Boolean(line && line.trim()))),
               ];
@@ -3681,7 +3686,7 @@ function MentorPanelInner({
                     : "Re-analyze the repository first, so we can see what uses this code.",
                 tests.length
                   ? `Run the ${tests.length} test(s) that cover this code before changing it.`
-                  : "Write a test for this code first — none is stored yet.",
+                  : "Write a test for this code first â€” none is stored yet.",
                 "Run “Check before changing” with your exact edits before committing.",
                 "After the change lands, record what happened so Napier learns from it.",
               ];
@@ -3695,7 +3700,7 @@ function MentorPanelInner({
                       : selectedIssue.tab === "drift"
                         ? "What's going wrong"
                         : "Why it broke";
-              // Every section of this detail, one click away from the top —
+              // Every section of this detail, one click away from the top â€”
               // the panel scrolls on its own, so without this strip users
               // never discover the cards below the fold.
               const jumpLinks: Array<{ label: string; target: string }> = [
@@ -3759,7 +3764,7 @@ function MentorPanelInner({
                             </span>
                             <span className="min-w-0">
                               <span className="font-mono text-[10px] break-all">{node.filePath}</span>
-                              <span className="text-muted-foreground"> — {node.breakageReason}</span>
+                              <span className="text-muted-foreground"> â€” {node.breakageReason}</span>
                             </span>
                           </p>
                         ))}
@@ -3841,7 +3846,7 @@ function MentorPanelInner({
                                   <span className="text-foreground font-medium">
                                     {option.label}
                                   </span>{" "}
-                                  — {option.impact}
+                                  â€” {option.impact}
                                 </li>
                               ))}
                             </ul>
@@ -3863,9 +3868,9 @@ function MentorPanelInner({
                           {selectedIssue.tab === "ready"
                             ? "No check results stored for this yet."
                             : selectedIssue.tab === "blocked"
-                              ? "No reason recorded yet — a person needs to look at this one."
+                              ? "No reason recorded yet â€” a person needs to look at this one."
                               : selectedIssue.tab === "open"
-                                ? "No deeper cause recorded yet — the note at the top is all we have."
+                                ? "No deeper cause recorded yet â€” the note at the top is all we have."
                                 : "No cause recorded yet."}
                         </p>
                       )}
@@ -3953,7 +3958,7 @@ function MentorPanelInner({
                           {transitive.map((edge) => (
                             <li key={edge.path} className="font-mono text-[10px]">
                               {edge.path}{" "}
-                              <span className="text-muted-foreground">— reached through {edge.via}</span>
+                              <span className="text-muted-foreground">â€” reached through {edge.via}</span>
                             </li>
                           ))}
                         </ul>
@@ -4028,7 +4033,7 @@ function MentorPanelInner({
                         {legacy.coChanged.length > 0 && (
                           <p className="text-[10px]">
                             Usually changes together with:{" "}
-                            {legacy.coChanged.map((entry) => `${entry.path} ×${entry.count}`).join(", ")}
+                            {legacy.coChanged.map((entry) => `${entry.path} Ã—${entry.count}`).join(", ")}
                           </p>
                         )}
                       </div>
@@ -4116,7 +4121,7 @@ function MentorPanelInner({
             {liveSyncedAt && (
               <p className="flex items-center gap-1.5 text-[11px] text-emerald-300/90" aria-live="polite">
                 <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
-                Live — auto-refreshes every 30s · synced{" "}
+                Live â€” auto-refreshes every 30s · synced{" "}
                 {liveSyncedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
               </p>
             )}
@@ -4138,7 +4143,7 @@ function MentorPanelInner({
                         : tab.id === "drift"
                           ? classifyState.data.silentDrift.length
                           : classifyState.data.ready.length + classifyState.data.blocked.length
-                      : "—";
+                      : "â€”";
                 return (
                   <motion.button
                     key={tab.id}
@@ -4245,7 +4250,7 @@ function MentorPanelInner({
                   Couldn't check Blast Risk, Silent Drift or Ready &amp; Blocked right now.
                 </span>{" "}
                 <span className="text-muted-foreground">
-                  Open issues below still work — they come straight from GitHub. We never invent
+                  Open issues below still work â€” they come straight from GitHub. We never invent
                   numbers, so those three stay empty until the check runs again. ({classifyState.message})
                 </span>
               </motion.div>
@@ -4302,7 +4307,7 @@ function MentorPanelInner({
                       return (
                         <>
                           <p className="text-muted-foreground mb-2 font-mono text-[9px]">
-                            {displayIssues.length} open issue(s) — click one to open it right here
+                            {displayIssues.length} open issue(s) â€” click one to open it right here
                           </p>
                           <motion.div
                             variants={listStagger}
@@ -4396,7 +4401,7 @@ function MentorPanelInner({
                                   {(() => {
                                     // One real line of depth under each issue: which
                                     // part of the codebase, how big it is, how far a
-                                    // change reaches and how risky — all measured
+                                    // change reaches and how risky â€” all measured
                                     // from the stored analysis, never assumed.
                                     const depth = depths.get(issue.id);
                                     if (!depth) return null;
@@ -4457,7 +4462,7 @@ function MentorPanelInner({
                     />
                   ) : classifyState.status === "idle" ? (
                     <TabEmpty>
-                      No blast risk yet — connect a repository to see what breaks when you change
+                      No blast risk yet â€” connect a repository to see what breaks when you change
                       code here.
                     </TabEmpty>
                   ) : null)}
@@ -4471,7 +4476,7 @@ function MentorPanelInner({
                     />
                   ) : classifyState.status === "idle" ? (
                     <TabEmpty>
-                      No silent drift yet — connect a repository to see what is quietly getting
+                      No silent drift yet â€” connect a repository to see what is quietly getting
                       worse under working code.
                     </TabEmpty>
                   ) : null)}
@@ -4487,7 +4492,7 @@ function MentorPanelInner({
                     />
                   ) : classifyState.status === "idle" ? (
                     <TabEmpty>
-                      Nothing ready or blocked yet — connect a repository to see checked fixes and
+                      Nothing ready or blocked yet â€” connect a repository to see checked fixes and
                       decisions waiting for you.
                     </TabEmpty>
                   ) : null)}
@@ -4537,7 +4542,7 @@ function MentorPanelInner({
                             const origin = blast?.originFile ?? b.file ?? b.title;
                             const detail = blast
                               ? `${blast.originFile} (${blast.originSymbol}) → ${blast.totalImpactedFiles} file(s) at risk`
-                              : `${origin} — ${b.evidence}`;
+                              : `${origin} â€” ${b.evidence}`;
                             return detail;
                           })
                         : []
@@ -4674,7 +4679,7 @@ function MentorPanelInner({
                     aria-label={`Delete ${c.title}`}
                     className="text-muted-foreground hover:text-foreground text-[11px]"
                   >
-                    ✕
+                    âœ•
                   </button>
                 </div>
               ))}
@@ -4716,7 +4721,7 @@ function MentorPanelInner({
         </div>
       )}
       </div>
-      {/* The deep dive for the clicked issue — one screen, every fact. */}
+      {/* The deep dive for the clicked issue â€” one screen, every fact. */}
       {deepIssue && teamWorkspaceId && deepRepository && (
         <IssueDeepDive
           workspaceId={teamWorkspaceId}
@@ -4741,3 +4746,4 @@ export function MentorPanel(props: ComponentProps<typeof MentorPanelInner>) {
     </SafeBoundary>
   );
 }
+
