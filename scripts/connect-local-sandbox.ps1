@@ -68,6 +68,46 @@ function Get-HealthJson($url) {
   return $null
 }
 
+# ---------------------------------------------------------------- OpenCode CLI isolation
+# The npm OpenCode CLI (1.x) and the OpenCode desktop app's bundled CLI
+# (2.x) share ~/.local/share/opencode/opencode.db by default but expect
+# different schemas: once the desktop migrates that DB, every CLI command
+# dies with "Database is not empty and has no session table". Killing the
+# desktop does not stick (its backend respawns). Permanent fix: a tiny
+# `opencode` wrapper first on PATH that points XDG_DATA_HOME at a
+# CLI-dedicated data dir (fresh DB, CLI-only) unless the caller already
+# set XDG_DATA_HOME (Napier sandbox runs always set their own isolated
+# HOME/XDG per run, so they are unaffected). The desktop app invokes its
+# bundled CLI by absolute path and keeps using the original DB.
+try {
+  $ocWrapperBin = Join-Path $env:USERPROFILE ".local\share\opencode-cli-bin"
+  $ocWrapperData = Join-Path $env:USERPROFILE ".local\share\opencode-cli-data"
+  New-Item -ItemType Directory -Force -Path $ocWrapperBin, $ocWrapperData | Out-Null
+  @'
+@echo off
+if not defined XDG_DATA_HOME set "XDG_DATA_HOME=%USERPROFILE%\.local\share\opencode-cli-data"
+"%APPDATA%\npm\node_modules\opencode-ai\bin\opencode.exe" %*
+exit /b %ERRORLEVEL%
+'@ | Set-Content -Encoding ascii (Join-Path $ocWrapperBin "opencode.cmd")
+  @'
+if (-not $env:XDG_DATA_HOME) {
+  $env:XDG_DATA_HOME = Join-Path $env:USERPROFILE ".local\share\opencode-cli-data"
+}
+& "$env:APPDATA\npm\node_modules\opencode-ai\bin\opencode.exe" @args
+exit $LASTEXITCODE
+'@ | Set-Content -Encoding ascii (Join-Path $ocWrapperBin "opencode.ps1")
+  $envKey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey("Environment")
+  $rawPath = [string]$envKey.GetValue("Path", "", [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+  if ($envKey.GetValueNames() -contains "Path") { $pathKind = $envKey.GetValueKind("Path") } else { $pathKind = [Microsoft.Win32.RegistryValueKind]::ExpandString }
+  # Absolute entry (not a %VAR% literal): PowerShell command resolution
+  # does not expand %USERPROFILE%-style PATH entries, cmd does.
+  $entries = $rawPath -split ";" | Where-Object { $_ -and $_ -notlike "*opencode-cli-bin*" }
+  $newRaw = (@($ocWrapperBin) + $entries) -join ";"
+  if ($newRaw -ne $rawPath) { $envKey.SetValue("Path", $newRaw, $pathKind) }
+  $envKey.Dispose()
+  if ($env:PATH -notlike "*$ocWrapperBin*") { $env:PATH = "$ocWrapperBin;" + $env:PATH }
+} catch { Write-Host "  OpenCode wrapper setup skipped: $($_.Exception.Message)" -ForegroundColor Yellow }
+
 # ---------------------------------------------------------------- CLIs
 Step "Agent CLIs on this PC"
 $cliChecks = @(

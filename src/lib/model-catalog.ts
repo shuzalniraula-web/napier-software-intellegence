@@ -14,14 +14,25 @@ export type CatalogModel = {
   context: number | null;
 };
 
-/** OpenCode $0 models — these run in Napier with NO key (OpenCode Free). */
+/**
+ * OpenCode $0 models — these run in Napier with NO key (OpenCode Free).
+ * Union of the installed CLI's live `opencode models opencode` listings
+ * (verified 2026-12-25, two listings differed slightly as the provider
+ * rotates its free set): the sandbox re-checks the pick against the
+ * live CLI at run time and falls back to a live model if it retired.
+ */
 export const OPENCODE_FREE_MODELS: CatalogModel[] = [
   { id: "opencode/big-pickle", name: "Big Pickle", context: 200000 },
+  { id: "opencode/beam-free", name: "Beam Free", context: null },
   { id: "opencode/muse-ember-1.1-free", name: "Muse Ember 1.1 Free", context: null },
   { id: "opencode/hy4-flash-free", name: "HY4 Flash Free", context: null },
   { id: "opencode/iceman-free", name: "Iceman Free", context: null },
   { id: "opencode/deepseek-v4.1-flash-free", name: "DeepSeek V4.1 Flash Free", context: null },
   { id: "opencode/flint-v1.1-free", name: "Flint 1.1 Free", context: null },
+  { id: "opencode/flint-40b-free", name: "Flint 40B Free", context: null },
+  { id: "opencode/glm-5.3-flash-free", name: "GLM-5.3 Flash Free", context: null },
+  { id: "opencode/inkling-2-small-free", name: "Inkling 2 Small Free", context: null },
+  { id: "opencode/longcat-2.5-free", name: "Longcat 2.5 Free", context: null },
   { id: "opencode/mimo-v2.6-flash-free", name: "MiMo V2.6 Flash Free", context: null },
   { id: "opencode/nemotron-3.5-lightning-free", name: "Nemotron 3.5 Lightning Free", context: null },
   { id: "opencode/nemotron-3.5-super-vl-free", name: "Nemotron 3.5 Super VL Free", context: null },
@@ -158,11 +169,16 @@ export const NVIDIA_MODELS: Array<CatalogModel & { free: boolean }> = [
 /** Curated shortlist shown first in pickers (full ids, opencode/ prefix). */
 export const OPENCODE_FREE_SHORTLIST: string[] = [
   "opencode/big-pickle",
+  "opencode/beam-free",
   "opencode/muse-ember-1.1-free",
   "opencode/hy4-flash-free",
   "opencode/iceman-free",
   "opencode/deepseek-v4.1-flash-free",
   "opencode/flint-v1.1-free",
+  "opencode/flint-40b-free",
+  "opencode/glm-5.3-flash-free",
+  "opencode/inkling-2-small-free",
+  "opencode/longcat-2.5-free",
   "opencode/mimo-v2.6-flash-free",
   "opencode/nemotron-3.5-lightning-free",
   "opencode/nemotron-3.5-super-vl-free",
