@@ -61,6 +61,77 @@ fn cursor_agent_program() -> String {
     "cursor-agent".to_string()
 }
 
+/// Pick the newest installed CLI version dir by its
+/// YYYY.MM.DD[-HH-MM-SS]-commit name (the same ordering the official
+/// PowerShell launcher uses).
+fn pick_latest_version_dir(candidates: &[PathBuf]) -> Option<PathBuf> {
+    fn version_key(name: &str) -> (i64, i64, i64, String) {
+        let date = name.split('-').next().unwrap_or(name);
+        let parts: Vec<i64> = date.split('.').filter_map(|p| p.parse().ok()).collect();
+        (
+            parts.first().copied().unwrap_or(0),
+            parts.get(1).copied().unwrap_or(0),
+            parts.get(2).copied().unwrap_or(0),
+            name.to_string(),
+        )
+    }
+    candidates
+        .iter()
+        .max_by_key(|p| {
+            version_key(
+                p.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .as_deref()
+                    .unwrap_or(""),
+            )
+        })
+        .cloned()
+}
+
+/// Windows PTY fix: the official Windows launcher chain is
+/// cursor-agent.cmd -> powershell.exe -File cursor-agent.ps1 -> node.exe.
+/// Under ConPTY with a cleared environment, that PowerShell dies at
+/// startup ("The type initializer for
+/// 'System.Management.Automation.Utils' threw an exception", verified
+/// live) before any login output. The launcher itself only execs
+/// `node.exe <version>/index.js <args>`, so on Windows the PTY spawn
+/// resolves that exact pair directly and skips PowerShell entirely.
+/// Returns (node.exe, index.js) when a complete install is found.
+fn cursor_direct_node() -> Option<(PathBuf, PathBuf)> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Ok(value) = std::env::var("CURSOR_AGENT_BIN") {
+        if let Some(parent) = Path::new(value.trim()).parent() {
+            dirs.push(parent.to_path_buf());
+        }
+    }
+    dirs.extend(path_dirs());
+    if let Some(home) = std::env::var_os("HOME") {
+        dirs.push(Path::new(&home).join(".local").join("bin"));
+    }
+    for dir in dirs {
+        // Running from inside a version dir (the ps1's first branch).
+        if dir.join("node.exe").exists() && dir.join("index.js").exists() {
+            return Some((dir.join("node.exe"), dir.join("index.js")));
+        }
+        let versions = dir.join("versions");
+        if !versions.is_dir() {
+            continue;
+        }
+        let candidates: Vec<PathBuf> = std::fs::read_dir(&versions)
+            .ok()?
+            .filter_map(|e| e.ok())
+            .map(|e| e.path())
+            .filter(|p| {
+                p.is_dir() && p.join("node.exe").exists() && p.join("index.js").exists()
+            })
+            .collect();
+        if let Some(version_dir) = pick_latest_version_dir(&candidates) {
+            return Some((version_dir.join("node.exe"), version_dir.join("index.js")));
+        }
+    }
+    None
+}
+
 fn path_dirs() -> Vec<PathBuf> {
     std::env::var("PATH")
         .unwrap_or_default()
@@ -118,9 +189,15 @@ pub fn detect_cursor_login_url(text: &str) -> Option<String> {
     const PREFIX: &str = "https://cursor.com/loginDeepControl";
     let start = text.find(PREFIX)?;
     let tail = &text[start..];
-    let end = tail
+    let mut end = tail
         .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | ')' | ']'))
         .unwrap_or(tail.len());
+    // The TUI prints "...&supportsSelectedTeamLogin=truePress q to show a
+    // QR code..." with no separator, which would glue "Press" onto the
+    // URL's last param. Cut at that exact hint phrase.
+    if let Some(hint) = tail.find("Press q") {
+        end = end.min(hint);
+    }
     let url = &tail[..end];
     if url.len() > PREFIX.len() {
         Some(url.to_string())
@@ -352,6 +429,20 @@ impl CursorSession {
 
 pub type CursorSessions = Arc<Mutex<HashMap<String, Arc<CursorSession>>>>;
 
+/// Per-user APPDATA/LOCALAPPDATA under the isolated home. The Windows
+/// cursor-agent build stores its login under %LOCALAPPDATA% (not HOME /
+/// USERPROFILE / CURSOR_DATA_DIR): forwarding the operator's real
+/// APPDATA/LOCALAPPDATA made every Napier user's status check read the
+/// OPERATOR's Cursor login (verified live: a fresh workspace reported
+/// authenticated as the host account). Pinning both roots inside the
+/// per-user home gives each user their own login prompt and storage.
+fn per_user_appdata(home: &Path) -> (PathBuf, PathBuf) {
+    (
+        home.join("AppData").join("Roaming"),
+        home.join("AppData").join("Local"),
+    )
+}
+
 fn apply_cursor_env(
     cmd: &mut CommandBuilder,
     home: &Path,
@@ -368,9 +459,22 @@ fn apply_cursor_env(
     if let Ok(path) = std::env::var("PATH") {
         cmd.env("PATH", path);
     }
-    for key in ["SystemRoot", "TEMP", "TMP", "APPDATA", "LOCALAPPDATA"] {
+    for key in ["SystemRoot", "TEMP", "TMP"] {
         if let Ok(value) = std::env::var(key) {
             cmd.env(key, value);
+        }
+    }
+    if cfg!(windows) {
+        let (appdata, localappdata) = per_user_appdata(home);
+        let _ = std::fs::create_dir_all(&appdata);
+        let _ = std::fs::create_dir_all(localappdata.join("cursor-compile-cache"));
+        cmd.env("APPDATA", &appdata);
+        cmd.env("LOCALAPPDATA", &localappdata);
+    } else {
+        for key in ["APPDATA", "LOCALAPPDATA"] {
+            if let Ok(value) = std::env::var(key) {
+                cmd.env(key, value);
+            }
         }
     }
     // Windows homedir resolution reads USERPROFILE, not HOME: point it at
@@ -393,9 +497,26 @@ async fn cursor_authenticated(home: &Path, data_dir: &Path) -> bool {
     if let Ok(path) = std::env::var("PATH") {
         cmd.env("PATH", path);
     }
-    for key in ["SystemRoot", "TEMP", "TMP", "APPDATA", "LOCALAPPDATA"] {
+    for key in ["SystemRoot", "TEMP", "TMP"] {
         if let Ok(value) = std::env::var(key) {
             cmd.env(key, value);
+        }
+    }
+    if cfg!(windows) {
+        // Windows cursor-agent reads its login from %LOCALAPPDATA% /
+        // %APPDATA%: pin both into the per-user home (see per_user_appdata)
+        // or this status check reports the OPERATOR's Cursor account for
+        // every Napier user.
+        let (appdata, localappdata) = per_user_appdata(home);
+        let _ = std::fs::create_dir_all(&appdata);
+        let _ = std::fs::create_dir_all(localappdata.join("cursor-compile-cache"));
+        cmd.env("APPDATA", &appdata);
+        cmd.env("LOCALAPPDATA", &localappdata);
+    } else {
+        for key in ["APPDATA", "LOCALAPPDATA"] {
+            if let Ok(value) = std::env::var(key) {
+                cmd.env(key, value);
+            }
         }
     }
     // Same Windows isolation as apply_cursor_env: the status check must
@@ -470,7 +591,22 @@ fn spawn_pty_process(
         })?;
 
     let program = cursor_agent_preflight()?;
-    let mut cmd = crate::pty_command(&program);
+    // Windows: bypass the .cmd -> PowerShell launcher under ConPTY (the
+    // PowerShell shim dies with a cleared env; see cursor_direct_node).
+    let mut cmd = if cfg!(windows) {
+        match cursor_direct_node() {
+            Some((node_bin, index_js)) => {
+                let mut c = portable_pty::CommandBuilder::new(
+                    node_bin.to_string_lossy().into_owned(),
+                );
+                c.arg(index_js.to_string_lossy().into_owned());
+                c
+            }
+            None => crate::pty_command(&program),
+        }
+    } else {
+        crate::pty_command(&program)
+    };
     cmd.args(args);
     cmd.cwd(&session.repo);
     apply_cursor_env(
@@ -972,6 +1108,45 @@ mod tests {
             Some("https://cursor.com/loginDeepControl?challenge=abc&uuid=def&mode=login&redirectTarget=cli")
         );
         assert_eq!(detect_cursor_login_url("nothing here"), None);
+        // TUI hint glued to the URL without a separator must be trimmed.
+        assert_eq!(
+            detect_cursor_login_url(
+                "https://cursor.com/loginDeepControl?challenge=x&supportsSelectedTeamLogin=truePress q to show a QR code"
+            )
+            .as_deref(),
+            Some("https://cursor.com/loginDeepControl?challenge=x&supportsSelectedTeamLogin=true")
+        );
+    }
+
+    #[test]
+    fn picks_latest_cli_version_dir() {
+        let candidates = vec![
+            PathBuf::from("versions/2026.12.23-045d656"),
+            PathBuf::from("versions/2026.9.1-aaaaaa"),
+            PathBuf::from("versions/2027.1.2-bbbbbb"),
+        ];
+        assert_eq!(
+            pick_latest_version_dir(&candidates)
+                .unwrap()
+                .file_name()
+                .unwrap()
+                .to_string_lossy(),
+            "2027.1.2-bbbbbb"
+        );
+        assert!(pick_latest_version_dir(&[]).is_none());
+    }
+
+    #[test]
+    fn per_user_appdata_lives_inside_home() {
+        // Regression: forwarding the operator's APPDATA/LOCALAPPDATA made
+        // every user's status check read the host's Cursor login on
+        // Windows. Both roots must stay inside the isolated home.
+        let home = Path::new("/isolated/home");
+        let (appdata, localappdata) = per_user_appdata(home);
+        assert!(appdata.starts_with(home));
+        assert!(localappdata.starts_with(home));
+        assert!(appdata.ends_with("Roaming"));
+        assert!(localappdata.ends_with("Local"));
     }
 
     #[test]
