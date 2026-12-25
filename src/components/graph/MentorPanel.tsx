@@ -2140,16 +2140,13 @@ function AgentRunnerCard({
       )}
       <>
         {simple && repositoryFullName && (
-          <div className="space-y-2">
-            <p className="text-muted-foreground font-mono text-[10px] tracking-[0.18em] uppercase">
+          <div className="space-y-3">
+            <p className="text-muted-foreground/70 font-mono text-[10px] tracking-[0.2em] uppercase">
               Buildspace
             </p>
-            <h3 className="text-[28px] leading-[1.15] font-semibold tracking-tight text-balance">
+            <h3 className="text-[32px] leading-[1.1] font-semibold tracking-tight text-balance sm:text-[36px]">
               What should we build?
             </h3>
-            <p className="text-muted-foreground max-w-lg text-[13px] leading-relaxed">
-              Describe the work. Pick an agent. Napier runs it in a sandbox and only calls it ready when the gates pass.
-            </p>
           </div>
         )}
         {simple ? (
@@ -2477,9 +2474,9 @@ function AgentRunnerCard({
           </div>
         )}
         {simple && (
-          <div className="space-y-2">
+          <div className="space-y-4">
             <div
-              className="flex flex-wrap gap-x-4 gap-y-1"
+              className="flex flex-wrap gap-x-5 gap-y-2"
               role="radiogroup"
               aria-label="Coding agent"
             >
@@ -2631,7 +2628,7 @@ function AgentRunnerCard({
               </div>
             )}
             {simple ? (
-              <div className="border-border/70 focus-within:border-foreground/30 border-b pb-3 transition-colors">
+              <div className="group border-border/60 focus-within:border-foreground/25 border-b pb-4 transition-colors">
                 <textarea
                   ref={promptRef}
                   value={prompt}
@@ -2642,40 +2639,38 @@ function AgentRunnerCard({
                       void run();
                     }
                   }}
-                  rows={3}
+                  rows={4}
                   placeholder={selected ? `Fix: ${selected.title}` : "Describe what to build or fix…"}
                   aria-label="Agent instructions"
-                  className="placeholder:text-muted-foreground/50 w-full resize-none bg-transparent py-2 text-[15px] leading-relaxed outline-none"
+                  className="placeholder:text-muted-foreground/35 w-full resize-none bg-transparent py-3 text-[16px] leading-[1.7] outline-none sm:text-[17px]"
                 />
-                <div className="flex items-center justify-between gap-4 pt-1">
-                  <p className="text-muted-foreground/80 min-w-0 truncate text-[10px] tracking-wide">
+                <div className="flex items-center justify-between gap-4 pt-2">
+                  <p className="text-muted-foreground/60 min-w-0 truncate text-[10px] tracking-wide">
                     {selected
                       ? `For: ${selected.title}`
                       : repositoryFullName
                         ? isFreeOpenCode
-                          ? "Free OpenCode · Enter to run · four gates decide"
-                          : "Sandbox clone · four gates decide"
-                        : "Connect a repository in Overview to run against your code"}
+                          ? "Free OpenCode · Enter to run"
+                          : "Sandbox run · verified by gates"
+                        : "Connect a repository in Overview to run"}
                   </p>
                   <motion.button
                     type="button"
                     data-motion-tactile=""
-                    whileTap={{ scale: 0.97 }}
+                    whileTap={{ scale: 0.98 }}
                     transition={SPRING_TACTILE}
                     onClick={() => void run()}
                     disabled={running}
-                    className="text-primary inline-flex shrink-0 items-center gap-2 text-[13px] font-medium disabled:opacity-50"
+                    className="bg-foreground text-background hover:bg-foreground/90 inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-[12px] font-medium disabled:opacity-50"
                   >
                     {running ? (
                       <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <span className="bg-primary inline-block size-1.5 rounded-full" />
-                    )}
+                    ) : null}
                     {running
                       ? "Running…"
                       : isFreeOpenCode
                         ? "Run free"
-                        : `Run ${AGENT_LABELS[agent]}`}
+                        : "Run"}
                   </motion.button>
                 </div>
               </div>
@@ -2802,7 +2797,7 @@ function AgentRunnerCard({
       </>
     </>
   );
-  if (embedded) return <div className={simple ? "space-y-5" : "space-y-2.5"}>{body}</div>;
+  if (embedded) return <div className={simple ? "space-y-8" : "space-y-2.5"}>{body}</div>;
   return (
     <motion.div
       variants={cardIn}

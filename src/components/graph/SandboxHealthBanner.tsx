@@ -35,7 +35,7 @@ export function saveLocalBridgeUrl(value: string) {
   } catch { /* ignore */ }
 }
 
-export function SandboxHealthBanner() {
+export function SandboxHealthBanner({ minimal = false }: { minimal?: boolean }) {
   const [health, setHealth] = useState<Health | null>(null);
   const [loading, setLoading] = useState(true);
   const [bridgeUrl, setBridgeUrl] = useState("");
@@ -64,8 +64,12 @@ export function SandboxHealthBanner() {
     ? Object.entries(clis).filter(([, found]) => !found).map(([agent]) => AGENT_LABELS[agent] ?? agent)
     : [];
 
+  if (minimal && ok && !missingClis.length && !showBridge) {
+    return null;
+  }
+
   return (
-    <div className="text-[11px]">
+    <div className={cn("text-[11px]", minimal && "text-muted-foreground/80")}>
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         {loading ? (
           <Loader2 className="text-muted-foreground size-3.5 shrink-0 animate-spin" />
@@ -73,19 +77,19 @@ export function SandboxHealthBanner() {
           <span
             className={cn(
               "size-1.5 shrink-0 rounded-full",
-              ok ? "bg-emerald-500" : unhealthy ? "bg-amber-400" : "bg-muted-foreground/50",
+              ok ? "bg-emerald-500/80" : unhealthy ? "bg-amber-400" : "bg-muted-foreground/50",
             )}
           />
         )}
-        <span className="font-medium text-foreground/90">Agent sandbox</span>
-        {loading ? <span className="text-muted-foreground">Checking connection…</span>
-          : ok ? <span className="text-muted-foreground">Connected{health?.targetHost ? ` (${health.targetHost})` : ""}. {missingClis.length ? `${missingClis.join(", ")} not found on the sandbox host yet — install the CLI there, then click Check.` : "All agent tools are ready to run."}</span>
+        <span className={cn("font-medium", minimal ? "text-muted-foreground" : "text-foreground/90")}>Sandbox</span>
+        {loading ? <span className="text-muted-foreground">Checking…</span>
+          : ok ? <span className="text-muted-foreground">Connected{!minimal && health?.targetHost ? ` (${health.targetHost})` : ""}{missingClis.length ? `. ${missingClis.join(", ")} missing on host.` : ""}</span>
           : <span className="text-muted-foreground">{health?.error || "Sandbox is not reachable."}</span>}
         <span className="ml-auto inline-flex items-center gap-3">
-          <button type="button" onClick={() => void load()} className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 underline-offset-4 hover:underline">
+          <button type="button" onClick={() => void load()} className="text-muted-foreground/70 hover:text-foreground inline-flex items-center gap-1 underline-offset-4 hover:underline">
             <RefreshCw className="size-3" /> Check
           </button>
-          <button type="button" onClick={() => setShowBridge((v) => !v)} className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline">
+          <button type="button" onClick={() => setShowBridge((v) => !v)} className="text-muted-foreground/70 hover:text-foreground underline-offset-4 hover:underline">
             {showBridge ? "Hide bridge" : "Bridge URL"}
           </button>
         </span>
