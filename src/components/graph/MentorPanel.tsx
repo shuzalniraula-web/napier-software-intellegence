@@ -2502,7 +2502,11 @@ function AgentRunnerCard({
                     type="button"
                     onClick={() => {
                       setAgent(id);
-                      if (!connected) setShowConnect(true);
+                      if (!connected) {
+                        if (id === "claude" && onOpenNativeClaude) onOpenNativeClaude();
+                        else if (id === "cursor" && onOpenNativeCursor) onOpenNativeCursor();
+                        else setShowConnect(true);
+                      }
                     }}
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] transition-colors",
@@ -2561,6 +2565,17 @@ function AgentRunnerCard({
                     </select>
                   </label>
                 )}
+              </div>
+            )}
+            {agent === "claude" && onOpenNativeClaude && (
+              <div>
+                <button
+                  type="button"
+                  onClick={onOpenNativeClaude}
+                  className="text-primary text-[12px] font-medium underline-offset-4 hover:underline"
+                >
+                  Connect Claude Code — use your subscription →
+                </button>
               </div>
             )}
             {agent === "cursor" && onOpenNativeCursor && (
