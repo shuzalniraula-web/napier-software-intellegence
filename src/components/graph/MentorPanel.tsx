@@ -1724,7 +1724,6 @@ function AgentRunnerCard({
     onAgentChange?.(next);
   };
   const [showConnect, setShowConnect] = useState(false);
-  const [showAgentPicker, setShowAgentPicker] = useState(false);
   const [issueId, setIssueId] = useState(issues[0]?.id ?? "");
   const [prompt, setPrompt] = useState("");
   const [running, setRunning] = useState(false);
@@ -2492,64 +2491,37 @@ function AgentRunnerCard({
         )}
         {simple && (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[12px]">
-              <span className="text-muted-foreground/60">Agent</span>
-              <span className="text-foreground inline-flex items-center gap-2 font-medium">
-                {AGENT_LABELS[agent]}
-                {connections?.some((c) => c.agent === agent) && (
-                  <span className="bg-primary/80 inline-block size-1 rounded-full" aria-label="connected" />
-                )}
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowAgentPicker((v) => !v)}
-                className="text-muted-foreground/70 hover:text-foreground underline-offset-4 hover:underline"
-              >
-                {showAgentPicker ? "Done" : "Change"}
-              </button>
-              {selectedConnection ? (
-                <span className="text-muted-foreground/60 text-[11px]">your subscription connected</span>
-              ) : isFreeOpenCode ? (
-                <span className="text-muted-foreground/60 text-[11px]">free, no key</span>
-              ) : null}
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
+              <span className="text-muted-foreground/60 mr-2 text-[11px] tracking-wide">Agent</span>
+              {AGENT_IDS.map((id) => {
+                const active = agent === id;
+                const connected = connections?.some((c) => c.agent === id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setAgent(id);
+                      if (!connected) setShowConnect(true);
+                    }}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] transition-colors",
+                      active
+                        ? "bg-foreground text-background"
+                        : "text-muted-foreground hover:text-foreground hover:bg-foreground/5",
+                    )}
+                  >
+                    {AGENT_LABELS[id]}
+                    {connected && (
+                      <span
+                        className={cn("inline-block size-1 rounded-full", active ? "bg-background/80" : "bg-primary/80")}
+                        aria-label="connected"
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
-
-            <AnimatePresence initial={false}>
-              {showAgentPicker && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                  className="overflow-hidden"
-                >
-                  <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
-                    {AGENT_IDS.map((id) => {
-                      const active = agent === id;
-                      const connected = connections?.some((c) => c.agent === id);
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          onClick={() => {
-                            setAgent(id);
-                            setShowAgentPicker(false);
-                            if (!connected) setShowConnect(true);
-                          }}
-                          className={cn(
-                            "inline-flex items-center gap-1.5 text-[12px] transition-colors",
-                            active ? "text-foreground" : "text-muted-foreground/70 hover:text-foreground",
-                          )}
-                        >
-                          {AGENT_LABELS[id]}
-                          {connected && <span className="bg-primary/70 inline-block size-1 rounded-full" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
             {agent === "opencode" && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px]">
                 <label className="text-muted-foreground inline-flex items-center gap-2">
