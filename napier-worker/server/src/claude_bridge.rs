@@ -35,7 +35,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::broadcast;
 
 type HmacSha256 = Hmac<Sha256>;
@@ -418,6 +418,7 @@ pub struct ClaudeSession {
     /// (which still contains the dead URL text) cannot re-broadcast it
     /// in a tight detect/clear loop with the error recovery below.
     failed_url: Arc<Mutex<Option<String>>>,
+    auth_url_at: Arc<Mutex<Option<Instant>>>,
     authenticated: Arc<AtomicBool>,
     /// First-run onboarding prompts already auto-advanced this session.
     auto_advanced: Arc<Mutex<HashSet<String>>>,
@@ -536,6 +537,7 @@ fn spawn_claude(
         log: Arc::new(Mutex::new(VecDeque::new())),
         auth_url: Arc::new(Mutex::new(None)),
         failed_url: Arc::new(Mutex::new(None)),
+        auth_url_at: Arc::new(Mutex::new(None)),
         auto_advanced: Arc::new(Mutex::new(HashSet::new())),
         authenticated: Arc::new(AtomicBool::new(is_authenticated(home))),
         events_path,
@@ -580,6 +582,8 @@ fn spawn_claude(
                                 if stored.as_deref() != Some(url.as_str()) {
                                     *stored = Some(url.clone());
                                     drop(stored);
+                                    *session.auth_url_at.lock().expect("auth url at lock") =
+                                        Some(Instant::now());
                                     // A fresh URL begins a fresh attempt: the
                                     // next rejection must be recoverable again.
                                     session
@@ -821,9 +825,26 @@ pub async fn session_start_handler(
     let session_id = session_id_for(&user_key);
 
     // Reuse a live session for this user (their login persists in ~/.claude).
+    // Exception: an unauthenticated session whose sign-in link is older
+    // than ~8 minutes holds an expired code — kill and respawn so the
+    // user gets a fresh link instead of a dead one.
     {
-        let map = state.claude_sessions.lock().expect("sessions lock");
-        if let Some(existing) = map.get(&session_id) {
+        let mut map = state.claude_sessions.lock().expect("sessions lock");
+        let expired = match map.get(&session_id) {
+            Some(e) if e.running() && !e.authenticated.load(Ordering::Relaxed) => e
+                .auth_url_at
+                .lock()
+                .expect("auth url at lock")
+                .map(|t| t.elapsed() > Duration::from_secs(8 * 60))
+                .unwrap_or(false),
+            _ => false,
+        };
+        if expired {
+            if let Some(old) = map.remove(&session_id) {
+                let mut child = old.child.lock().expect("child lock");
+                let _ = child.kill();
+            }
+        } else if let Some(existing) = map.get(&session_id) {
             if existing.running() {
                 return Ok(Json(session_view(existing)));
             }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "motion/react";
 import { Bot, ExternalLink, Loader2, X } from "lucide-react";
@@ -32,6 +32,7 @@ export function ConnectClaudeModal({
 }) {
   const [code, setCode] = useState("");
   const [justSent, setJustSent] = useState(false);
+  const codeInputRef = useRef<HTMLInputElement | null>(null);
 
   // A changed link means a fresh attempt (previous code concluded) —
   // clear the "sent" state so the hint resets for the new code.
@@ -116,6 +117,11 @@ export function ConnectClaudeModal({
             href={authUrl}
             target="_blank"
             rel="noreferrer"
+            onClick={() => {
+              // One tap: approval happens on Claude's page; bring focus
+              // back to Napier's paste field ready for the code.
+              window.setTimeout(() => codeInputRef.current?.focus(), 60);
+            }}
             className="bg-primary text-primary-foreground flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold"
           >
             Sign in with Claude <ExternalLink className="size-3.5" />
@@ -139,8 +145,20 @@ export function ConnectClaudeModal({
           </label>
           <input
             id="claude-auth-code"
+            ref={codeInputRef}
             value={code}
             onChange={(e) => setCode(e.target.value)}
+            onPaste={(e) => {
+              const pasted = e.clipboardData.getData("text").trim();
+              // Claude codes include a '#state' suffix; auto-submit a complete
+              // paste so connecting is one action (paste) instead of two.
+              if (pasted && pasted.includes("#") && pasted.length > 20 && !submitting) {
+                e.preventDefault();
+                onSubmitCode(pasted);
+                setCode("");
+                setJustSent(true);
+              }
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter") submit();
             }}

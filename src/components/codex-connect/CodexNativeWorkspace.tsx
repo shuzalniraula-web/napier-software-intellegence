@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowUpRight, CheckCircle2, Loader2, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { motion } from "motion/react";
+import { SPRING_TACTILE } from "@/lib/motion";
 
 /**
  * Native Codex workspace: the user's own ChatGPT/Codex sign-in, running
@@ -39,6 +41,7 @@ export function CodexNativeWorkspace({
   const [starting, setStarting] = useState(false);
   const [authUrl, setAuthUrl] = useState<string | null>(null);
   const [deviceCode, setDeviceCode] = useState<string | null>(null);
+  const [codeCopied, setCodeCopied] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const [prompt, setPrompt] = useState("");
@@ -173,6 +176,15 @@ export function CodexNativeWorkspace({
       setError(cause instanceof Error ? cause.message : "Could not start your Codex workspace.");
     }
   }, [connectSocket, repositoryFullName, setPhaseBoth]);
+
+  // One-tap feel: start the session the moment the workspace opens so the
+  // only action left is the single provider-approval tap.
+  const autoStartedRef = useRef(false);
+  useEffect(() => {
+    if (autoStartedRef.current) return;
+    autoStartedRef.current = true;
+    void startSession();
+  }, [startSession]);
 
   const sendPrompt = () => {
     const text = prompt.trim();
@@ -346,32 +358,59 @@ export function CodexNativeWorkspace({
       </header>
 
       {phase === "waiting-auth" && (
-        <div className="border-b border-border/60 space-y-2 px-4 py-3">
-          <p className="text-[12px] leading-relaxed">
-            Sign in with your ChatGPT/Codex account to continue.{" "}
-            {authUrl ? (
-              <a
-                href={authUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="text-primary inline-flex items-center gap-1 hover:underline"
+        <div className="border-b border-border/60 px-4 py-4">
+          {authUrl ? (
+            <div className="flex flex-col items-start gap-2.5">
+              <motion.button
+                type="button"
+                data-motion-tactile=""
+                whileTap={{ scale: 0.96 }}
+                transition={SPRING_TACTILE}
+                onClick={() => {
+                  window.open(authUrl, "_blank");
+                  if (deviceCode) {
+                    void navigator.clipboard
+                      .writeText(deviceCode)
+                      .then(() => setCodeCopied(true))
+                      .catch(() => {
+                        // Clipboard unavailable; code stays visible below.
+                      });
+                  }
+                }}
+                className="bg-foreground text-background inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-semibold shadow-lg transition-transform hover:scale-[1.03] active:scale-95"
               >
-                Open the Codex sign-in page <ArrowUpRight className="size-3" />
-              </a>
-            ) : (
-              <span className="text-muted-foreground">
-                Waiting for Codex to print its sign-in link…
-              </span>
-            )}
-          </p>
-          {deviceCode && (
-            <p className="text-[12px] leading-relaxed">
-              On that page, enter this one-time code:{" "}
-              <span className="border-border bg-surface-2 inline-block rounded-md border px-2 py-0.5 font-mono text-[14px] font-semibold tracking-widest">
-                {deviceCode}
-              </span>{" "}
-              <span className="text-muted-foreground">(expires in ~15 minutes)</span>
-            </p>
+                Connect Codex with ChatGPT <ArrowUpRight className="size-3.5" />
+              </motion.button>
+              <p className="text-muted-foreground max-w-lg text-[12px] leading-relaxed">
+                One tap opens OpenAI&apos;s page
+                {deviceCode
+                  ? codeCopied
+                    ? " and copies your one-time code — just paste it there (Ctrl+V), sign in, and approve."
+                    : " — paste the one-time code below there, sign in, and approve."
+                  : " — sign in and approve there."}{" "}
+                You&apos;ll come back here automatically connected. Nothing to install.
+              </p>
+              {deviceCode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard
+                      .writeText(deviceCode)
+                      .then(() => setCodeCopied(true))
+                      .catch(() => {});
+                  }}
+                  className="border-border bg-surface-2 inline-flex items-center gap-2.5 rounded-xl border px-3 py-1.5 font-mono text-[15px] font-semibold tracking-widest transition-colors hover:border-foreground/30"
+                  aria-label={`Copy one-time code ${deviceCode}`}
+                >
+                  {deviceCode}
+                  <span className="text-muted-foreground font-sans text-[10px] font-normal tracking-normal">
+                    {codeCopied ? "Copied" : "Tap to copy · ~15 min"}
+                  </span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-[12px]">Waiting for Codex to print its sign-in link…</p>
           )}
         </div>
       )}
@@ -384,7 +423,7 @@ export function CodexNativeWorkspace({
           </p>
         )}
         {feed.map((item, i) =>
-          item.kind === "you" ? (
+          item.kind === "output" && phase === "waiting-auth" ? null : item.kind === "you" ? (
             <p key={i} className="text-[12px]">
               <span className="text-primary font-semibold">You: </span>
               {item.text}

@@ -34,7 +34,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::broadcast;
 
 const MAX_SESSIONS: usize = 32;
@@ -182,6 +182,7 @@ pub struct CodexSession {
     log: Arc<Mutex<VecDeque<String>>>,
     auth_url: Arc<Mutex<Option<String>>>,
     device_code: Arc<Mutex<Option<String>>>,
+    device_code_at: Arc<Mutex<Option<Instant>>>,
     authenticated: Arc<AtomicBool>,
 }
 
@@ -272,6 +273,9 @@ fn spawn_reader(session: Arc<CodexSession>, mut reader: Box<dyn Read + Send>) {
                         if stored.as_deref() != Some(code.as_str()) {
                             *stored = Some(code);
                             changed = true;
+                            drop(stored);
+                            *session.device_code_at.lock().expect("device code at lock") =
+                                Some(Instant::now());
                         }
                     }
                     if changed {
@@ -414,6 +418,7 @@ fn create_session(
         log: Arc::new(Mutex::new(VecDeque::new())),
         auth_url: Arc::new(Mutex::new(None)),
         device_code: Arc::new(Mutex::new(None)),
+        device_code_at: Arc::new(Mutex::new(None)),
         authenticated: Arc::new(AtomicBool::new(authenticated)),
     })
 }
@@ -497,9 +502,26 @@ pub async fn session_start_handler(
     let user_key = sanitize_user_key(&req.user_key).map_err(|(c, m)| api_err(c, m))?;
     let session_id = session_id_for(&user_key);
 
+    // Reuse a live session unless its device code has expired (~15 min
+    // per OpenAI): kill and respawn so the user gets a fresh code
+    // instead of a dead one.
     {
-        let map = state.codex_sessions.lock().expect("sessions lock");
-        if let Some(existing) = map.get(&session_id) {
+        let mut map = state.codex_sessions.lock().expect("sessions lock");
+        let expired = match map.get(&session_id) {
+            Some(e) if e.running() && !e.authenticated.load(Ordering::Relaxed) => e
+                .device_code_at
+                .lock()
+                .expect("device code at lock")
+                .map(|t| t.elapsed() > Duration::from_secs(13 * 60))
+                .unwrap_or(false),
+            _ => false,
+        };
+        if expired {
+            if let Some(old) = map.remove(&session_id) {
+                let mut child = old.child.lock().expect("child lock");
+                let _ = child.kill();
+            }
+        } else if let Some(existing) = map.get(&session_id) {
             if existing.running() {
                 return Ok(Json(session_view(existing)));
             }

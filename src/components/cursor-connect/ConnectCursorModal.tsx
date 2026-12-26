@@ -92,8 +92,8 @@ export function ConnectCursorModal({
               2
             </span>
             <span className="text-muted-foreground">
-              Nothing to paste back — Cursor confirms the login automatically and this window
-              closes. Your login persists in this workspace.
+              Nothing to paste back and nothing to download — approve once and you&apos;re
+              automatically connected here in Napier. Your login persists in this workspace.
             </span>
           </li>
         </ol>
