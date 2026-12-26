@@ -99,6 +99,14 @@ export function classifyUpstreamFailure(status: number, bodyText: string): {
   if (lower.includes("command not found") || lower.includes("not installed")) {
     return { stage: "cli_missing", ...(errorCode ? { errorCode } : {}), message: text || "A required CLI is not installed on the sandbox host." };
   }
+  if (/could not start .* cli|install .* in the image|cursor\.com\/install|binary not found/.test(lower)) {
+    return {
+      stage: "cli_missing",
+      ...(errorCode ? { errorCode } : {}),
+      message:
+        "The requested agent CLI is not installed on the sandbox host, so this agent cannot start yet. This is a sandbox-host setup issue (not your login) — reconnect the sandbox and retry.",
+    };
+  }
   return {
     stage: "upstream_error",
     ...(errorCode ? { errorCode } : {}),
@@ -164,10 +172,20 @@ export async function readSandboxJson(
       : typeof obj["message"] === "string"
         ? obj["message"]
         : `Sandbox request failed (HTTP ${response.status}).`;
+  // Bridge JSON errors often carry raw host-admin install instructions
+  // ("install @anthropic-ai/claude-code in the image", "curl https://
+  // cursor.com/install | bash"). End users cannot act on those — they
+  // describe the SANDBOX HOST's setup, not the user's login. Classify
+  // them as cli_missing with a friendly message and keep the upstream
+  // text in a separate field for diagnosis.
+  const cliMissing =
+    /not installed|command not found|cli_missing|could not start .* cli|install .* in the image|cursor\.com\/install|was not found at|binary not found/i.test(
+      message,
+    );
   const stage: SandboxStage =
     response.status === 401 || response.status === 403
       ? "auth"
-      : /not installed|command not found|cli_missing/i.test(message)
+      : cliMissing
         ? "cli_missing"
         : "upstream_error";
   return {
@@ -176,8 +194,11 @@ export async function readSandboxJson(
     error: {
       ...obj,
       ok: false,
-      error: message,
-      stage: (obj["stage"] as string) || stage,
+      error: cliMissing
+        ? "The requested agent CLI is not installed on the sandbox host, so this agent cannot start yet. This is a sandbox-host setup issue (not your login) — reconnect the sandbox and retry."
+        : message,
+      ...(cliMissing ? { upstreamError: message } : {}),
+      stage: cliMissing ? "cli_missing" : (obj["stage"] as string) || stage,
       status: response.status,
       ...(targetHost ? { targetHost } : {}),
       ...(opts?.source ? { source: opts.source } : {}),

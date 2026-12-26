@@ -201,6 +201,24 @@ if ($RestartServer -and $health) {
   $health = $null
 }
 
+# Stale-server guard: a server built before CLI reporting answers /health
+# without a "clis" field. On this machine that is the old Dec-2023-era
+# `napier-sandbox` Docker container squatting port $Port (restart policy
+# resurrects it): it lacks newer CLIs (gemini/qwen), newer bridge fixes,
+# and often a different SANDBOX_SHARED_SECRET — so agent connects fail
+# with "install the CLI in the image" even though the host has them.
+# The current server ALWAYS sends "clis", so its absence is proof of
+# staleness: remove that one named container and start the native server.
+if ($health -and $null -eq $health.clis) {
+  Write-Host "Stale sandbox answering on port $Port (no CLI reporting) - removing stale napier-sandbox Docker container if present, then starting current native server ..." -ForegroundColor Yellow
+  $dockerCmd = (Get-Command docker -ErrorAction SilentlyContinue).Source
+  if ($dockerCmd) {
+    & $dockerCmd rm -f napier-sandbox 2>$null | Out-Null
+  }
+  Start-Sleep -Seconds 2
+  $health = $null
+}
+
 if (-not $health) {
   Write-Host "Not responding - building (cargo, incremental) and starting napier-issues-serve ..."
   # Resolve cargo explicitly: registry PATH refresh above does not always
