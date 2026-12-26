@@ -403,23 +403,6 @@ export function BuildspaceSimple({
     <MotionConfig reducedMotion="user">
     <div className="relative mx-auto flex w-full max-w-[1040px] flex-col gap-10 px-5 pt-10 pb-20 sm:px-8 sm:pt-14">
       <SandboxHealthBanner minimal />
-      {lesson && !lessonDismissed && (
-        <motion.p
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ ...SPRING_BOUNCY, delay: 0.05 }}
-          className="bg-foreground/[0.045] text-foreground/80 relative z-10 flex items-start gap-3 rounded-2xl px-5 py-4 text-[12px] leading-relaxed"
-        >
-          <span className="min-w-0 flex-1">{lesson}</span>
-          <button
-            type="button"
-            onClick={() => setLessonDismissed(true)}
-            className="text-muted-foreground hover:text-foreground shrink-0 text-[11px] underline-offset-4 hover:underline"
-          >
-            Got it
-          </button>
-        </motion.p>
-      )}
       <motion.div
         className="relative z-10"
         initial={{ opacity: 0, y: 12 }}

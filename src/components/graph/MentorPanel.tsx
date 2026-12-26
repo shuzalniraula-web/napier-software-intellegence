@@ -2765,23 +2765,7 @@ function AgentRunnerCard({
                 </button>
               </div>
             )}
-            {repositoryFullName && issues.length > 1 && (
-              <label className="text-muted-foreground flex items-center gap-3 text-[11px]">
-                <span className="text-[10px] shrink-0 tracking-wide uppercase">Issue</span>
-                <select
-                  value={issueId}
-                  onChange={(e) => setIssueId(e.target.value)}
-                  aria-label="Issue for the agent to fix"
-                  className="border-border/70 text-foreground focus:border-foreground/40 min-w-0 flex-1 border-b bg-transparent py-1 outline-none"
-                >
-                  {issues.map((issue) => (
-                    <option key={issue.id} value={issue.id}>
-                      {issue.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+
           </div>
         )}
         {!repositoryFullName && !simple ? (
@@ -2850,20 +2834,11 @@ function AgentRunnerCard({
                     }
                   }}
                   rows={3}
-                  placeholder={selected ? `Fix: ${selected.title}` : "Describe what to build or fix…"}
+                  placeholder="Describe what to build or fix…"
                   aria-label="Agent instructions"
                   className="min-h-[96px] w-full resize-none bg-transparent py-1 text-[15px] leading-[1.7] text-white/90 outline-none placeholder:text-white/28 sm:text-[17px]"
                 />
-                <div className="flex items-end justify-between gap-4 pt-2">
-                  <p className="min-w-0 truncate pb-2 text-[10px] tracking-wide text-white/35">
-                    {selected
-                      ? `For: ${selected.title}`
-                      : repositoryFullName
-                        ? isFreeOpenCode
-                          ? "Free · Enter to run · verified by Napier gates"
-                          : `${AGENT_LABELS[agent]} + Napier context · verified before ready`
-                        : "Connect a repository in Overview to run"}
-                  </p>
+                <div className="flex items-end justify-end gap-4 pt-2">
                   <motion.button
                     type="button"
                     data-motion-tactile=""
