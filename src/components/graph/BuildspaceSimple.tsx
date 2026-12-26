@@ -92,7 +92,6 @@ export function BuildspaceSimple({
   agentPanel: ReactNode;
 }) {
   const [section, setSection] = useState<SectionId | null>(null);
-  const spotlightRef = useRef<HTMLDivElement | null>(null);
   // Return-visit lesson: one honest line from the real consequence
   // ledger ("Napier learned from N real outcomes in this repo"), shown
   // only when the ledger actually holds data for this repository.
@@ -402,20 +401,7 @@ export function BuildspaceSimple({
 
   return (
     <MotionConfig reducedMotion="user">
-    <div
-      className="relative mx-auto flex w-full max-w-[920px] flex-col gap-12 px-6 pt-14 pb-16 sm:px-10"
-      onMouseMove={(e) => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        e.currentTarget.style.setProperty("--mx-px", `${e.clientX - rect.left}px`);
-        e.currentTarget.style.setProperty("--my-px", `${e.clientY - rect.top}px`);
-        if (spotlightRef.current) spotlightRef.current.setAttribute("data-pointer", "on");
-      }}
-      onMouseLeave={() => {
-        if (spotlightRef.current) spotlightRef.current.removeAttribute("data-pointer");
-      }}
-    >
-      <div aria-hidden="true" className="napier-ambient-drift" />
-      <div aria-hidden="true" ref={spotlightRef} className="napier-buildspace-spotlight" />
+    <div className="relative mx-auto flex w-full max-w-[1040px] flex-col gap-10 px-5 pt-10 pb-20 sm:px-8 sm:pt-14">
       <SandboxHealthBanner minimal />
       {lesson && !lessonDismissed && (
         <motion.p
