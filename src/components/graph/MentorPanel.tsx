@@ -2179,9 +2179,6 @@ function AgentRunnerCard({
                 <p className="text-muted-foreground/60 font-mono text-[10px] tracking-[0.24em] uppercase">
                   Buildspace
                 </p>
-                <h3 className="text-[36px] leading-[1.08] font-semibold tracking-tight text-balance sm:text-[46px]">
-                  What should we build?
-                </h3>
               </motion.div>
             )}
           </AnimatePresence>
