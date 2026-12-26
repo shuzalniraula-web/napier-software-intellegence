@@ -124,48 +124,86 @@ export function GraphCanvas({
   const points = useMemo(() => {
     const nodeW = dense ? 200 : 260;
     const nodeH = dense ? 46 : 56;
-    const padX = 18;
-    const padY = 14;
+    const padX = 28;
+    const padY = 22;
+    const clampPoint = (p: { x: number; y: number }) => {
+      p.x = Math.max(nodeW / 2 + 18, Math.min(W - nodeW / 2 - 18, p.x));
+      p.y = Math.max(nodeH / 2 + 18, Math.min(H - nodeH / 2 - 18, p.y));
+      // Keep clear of the center node (wide exclusion so edges/labels don't clash).
+      const ex = 270;
+      const ey = 145;
+      const nearCenterX = Math.abs(p.x - cx) < ex;
+      const nearCenterY = Math.abs(p.y - cy) < ey;
+      if (nearCenterX && nearCenterY) {
+        const pushLeft = p.x < cx ? -1 : 1;
+        const pushUp = p.y < cy ? -1 : 1;
+        const dxEdge = (ex - Math.abs(p.x - cx)) * pushLeft;
+        const dyEdge = (ey - Math.abs(p.y - cy)) * pushUp;
+        if (Math.abs(dxEdge) < Math.abs(dyEdge)) p.x += dxEdge;
+        else p.y += dyEdge;
+      }
+      p.x = Math.max(nodeW / 2 + 18, Math.min(W - nodeW / 2 - 18, p.x));
+      p.y = Math.max(nodeH / 2 + 18, Math.min(H - nodeH / 2 - 18, p.y));
+    };
     const relax = (items: Array<{ node: GraphNode; x: number; y: number }>) => {
       const pts = items.map((p) => ({ ...p }));
-      for (let iter = 0; iter < 28; iter += 1) {
+      for (const p of pts) clampPoint(p);
+      for (let iter = 0; iter < 60; iter += 1) {
         let moved = false;
         for (let i = 0; i < pts.length; i += 1) {
           for (let j = i + 1; j < pts.length; j += 1) {
             const a = pts[i]!;
             const b = pts[j]!;
-            const dx = b.x - a.x;
-            const dy = b.y - a.y;
+            let dx = b.x - a.x;
+            let dy = b.y - a.y;
+            if (dx === 0 && dy === 0) { dx = (j % 2 === 0 ? 1 : -1); dy = (i % 2 === 0 ? -1 : 1); }
             const minDx = nodeW + padX;
             const minDy = nodeH + padY;
             const overlapX = minDx - Math.abs(dx);
             const overlapY = minDy - Math.abs(dy);
             if (overlapX > 0 && overlapY > 0) {
               moved = true;
+              // Push apart on the cheaper axis, with a small nudge on the other
+              // to avoid re-colliding in the next pass.
               if (overlapX < overlapY) {
-                const shift = (overlapX / 2 + 0.5) * (dx === 0 ? (j % 2 === 0 ? 1 : -1) : Math.sign(dx));
-                a.x -= shift; b.x += shift;
+                const shift = overlapX / 2 + 1;
+                const s = dx === 0 ? (j % 2 === 0 ? 1 : -1) : Math.sign(dx);
+                a.x -= shift * s;
+                b.x += shift * s;
+                a.y -= Math.sign(dy || (i % 2 === 0 ? -1 : 1)) * 0.5;
+                b.y += Math.sign(dy || (i % 2 === 0 ? -1 : 1)) * 0.5;
               } else {
-                const shift = (overlapY / 2 + 0.5) * (dy === 0 ? (j % 2 === 0 ? 1 : -1) : Math.sign(dy));
-                a.y -= shift; b.y += shift;
+                const shift = overlapY / 2 + 1;
+                const s = dy === 0 ? (j % 2 === 0 ? 1 : -1) : Math.sign(dy);
+                a.y -= shift * s;
+                b.y += shift * s;
+                a.x -= Math.sign(dx || (j % 2 === 0 ? 1 : -1)) * 0.5;
+                b.x += Math.sign(dx || (j % 2 === 0 ? 1 : -1)) * 0.5;
               }
             }
           }
-          const p = pts[i]!;
-          p.x = Math.max(nodeW / 2 + 16, Math.min(W - nodeW / 2 - 16, p.x));
-          p.y = Math.max(nodeH / 2 + 16, Math.min(H - nodeH / 2 - 16, p.y));
-          const nearCenterX = Math.abs(p.x - cx) < 250;
-          const nearCenterY = Math.abs(p.y - cy) < 125;
-          if (nearCenterX && nearCenterY) {
-            const pushLeft = p.x < cx ? -1 : 1;
-            const pushUp = p.y < cy ? -1 : 1;
-            const dxEdge = (250 - Math.abs(p.x - cx)) * pushLeft;
-            const dyEdge = (125 - Math.abs(p.y - cy)) * pushUp;
-            if (Math.abs(dxEdge) < Math.abs(dyEdge)) p.x += dxEdge;
-            else p.y += dyEdge;
+        }
+        for (const p of pts) clampPoint(p);
+        if (!moved) break;
+      }
+      // Final deterministic pass: if anything still overlaps (after clamping
+      // pushed nodes back), force-separate by vertical stacking.
+      for (let pass = 0; pass < 8; pass += 1) {
+        let any = false;
+        for (let i = 0; i < pts.length; i += 1) {
+          for (let j = i + 1; j < pts.length; j += 1) {
+            const a = pts[i]!;
+            const b = pts[j]!;
+            const overlapX = nodeW + padX - Math.abs(b.x - a.x);
+            const overlapY = nodeH + padY - Math.abs(b.y - a.y);
+            if (overlapX > 0 && overlapY > 0) {
+              any = true;
+              b.y += overlapY + 2;
+              clampPoint(b);
+            }
           }
         }
-        if (!moved) break;
+        if (!any) break;
       }
       return pts;
     };
