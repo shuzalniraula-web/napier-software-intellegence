@@ -44,34 +44,37 @@ function Svg({
   );
 }
 
-/** The system at a glance: one ring, itself at the center, one live node. */
+/** Overview: a clean 2x2 workspace grid. */
 export function OverviewIcon(props: WorkspaceIconProps) {
   return (
     <Svg {...props}>
-      <circle cx="12" cy="12" r="7" />
-      <circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none" />
-      <circle cx="16.95" cy="7.05" r="1.6" fill="currentColor" stroke="none" />
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.8" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.8" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.8" />
+      <rect x="13.5" y="13.5" width="7" height="7" rx="1.8" />
     </Svg>
   );
 }
 
-/** Attention without alarm: a quiet "i" inside a ring. */
+/** Issues: a clean, balanced alert circle. */
 export function IssuesIcon(props: WorkspaceIconProps) {
   return (
     <Svg {...props}>
-      <circle cx="12" cy="12" r="7.5" />
-      <path d="M12 9v4.2" />
-      <circle cx="12" cy="16" r="1.25" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 7.25v5.25" />
+      <circle cx="12" cy="15.75" r="0.85" fill="currentColor" stroke="none" />
     </Svg>
   );
 }
 
-/** Collaboration: two rings, interlocked — the brand motif. */
+/** Co Work: two people, simple and professional. */
 export function CoworkIcon(props: WorkspaceIconProps) {
   return (
     <Svg {...props}>
-      <circle cx="9.6" cy="12" r="5.4" />
-      <circle cx="14.4" cy="12" r="5.4" />
+      <path d="M16 19v-1a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v1" />
+      <circle cx="10" cy="8" r="3" />
+      <path d="M21 19v-1a2.5 2.5 0 0 0-2-2.45" />
+      <path d="M15.5 5.1a3 3 0 0 1 0 5.8" />
     </Svg>
   );
 }
