@@ -1,4 +1,4 @@
-# Napier — Software Intelligence for Your Company
+# Napier — Software Intelligence 
 
 **See what a change will break before it ships.**
 
