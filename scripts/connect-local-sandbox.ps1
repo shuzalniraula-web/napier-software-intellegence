@@ -162,6 +162,16 @@ if (-not $SkipSecrets -and -not $Secret) {
   Write-Host "No secret given. Set env NAPIER_SANDBOX_KEY or pass -Secret. Aborting secrets step." -ForegroundColor Red
   $SkipSecrets = $true
 }
+# Persist for the watchdog (scripts/watch-sandbox.ps1): quick tunnels
+# expire server-side without warning, and unattended recovery needs the
+# same secret to repoint the Worker. Local file in the per-user TEMP
+# state dir only — never commit it (StateDir is outside the repo).
+if ($Secret) {
+  try {
+    New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
+    $Secret.Trim() | Set-Content -Encoding ascii (Join-Path $StateDir "sandbox-secret.txt")
+  } catch { }
+}
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $WorkerDir = Join-Path $RepoRoot "napier-worker"
