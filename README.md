@@ -1,4 +1,4 @@
-# Nykst
+# Napier 
 
 **The operating system for your company's software.**
 
