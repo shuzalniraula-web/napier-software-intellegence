@@ -2169,15 +2169,27 @@ function AgentRunnerCard({
             {!running && !result && (
               <motion.div
                 key="buildspace-hero"
-                exit={{ opacity: 0, scale: 0.9, filter: "blur(6px)", height: 0 }}
+                exit={{ opacity: 0, scale: 0.94, filter: "blur(8px)", height: 0 }}
                 transition={SPRING_BOUNCY}
-                className="space-y-2 overflow-hidden text-center"
+                className="overflow-hidden pb-2 text-center"
               >
-                <div className="flex justify-center">
-                  <DottedOrb className="h-[180px] w-[180px] sm:h-[214px] sm:w-[214px]" />
+                <div className="relative mx-auto flex justify-center">
+                  <div
+                    aria-hidden="true"
+                    className="absolute top-1/2 left-1/2 h-[260px] w-[260px] -translate-x-1/2 -translate-y-1/2 rounded-full"
+                    style={{
+                      background:
+                        "radial-gradient(ellipse at center, rgba(99,102,241,0.28) 0%, rgba(56,189,248,0.12) 35%, rgba(15,23,42,0) 72%)",
+                      filter: "blur(10px)",
+                    }}
+                  />
+                  <DottedOrb className="relative h-[200px] w-[200px] sm:h-[240px] sm:w-[240px]" />
                 </div>
-                <p className="text-muted-foreground/60 font-mono text-[10px] tracking-[0.24em] uppercase">
-                  Buildspace
+                <h2 className="mt-6 font-[var(--font-display)] text-[34px] font-semibold tracking-[-0.03em] text-white/95 sm:text-[46px]">
+                  What should we build?
+                </h2>
+                <p className="mt-2 text-[13px] text-white/45 sm:text-[14px]">
+                  Describe it. Napier runs it in your workspace and verifies the result.
                 </p>
               </motion.div>
             )}
@@ -2705,7 +2717,23 @@ function AgentRunnerCard({
               </div>
             )}
             {simple ? (
-              <div className="group bg-surface-2/40 focus-within:border-foreground/20 hover:border-foreground/10 relative rounded-[28px] border border-foreground/10 p-6 pb-4 shadow-[0_40px_120px_-40px_rgba(0,0,0,0.75)] backdrop-blur transition-all duration-300 focus-within:shadow-[0_48px_140px_-40px_rgba(0,0,0,0.85)]">
+              <div
+                className="group relative rounded-[26px] border border-white/10 p-5 pb-4 backdrop-blur-xl transition-all duration-300 focus-within:border-indigo-400/35"
+                style={{
+                  background:
+                    "linear-gradient(180deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0.025) 100%)",
+                  boxShadow:
+                    "0 0 0 1px rgba(255,255,255,0.03), 0 30px 90px -28px rgba(0,0,0,0.85), 0 0 60px -20px rgba(99,102,241,0.35)",
+                }}
+              >
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-10 -top-px h-px"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, transparent, rgba(129,140,248,0.7), rgba(56,189,248,0.45), transparent)",
+                  }}
+                />
                 <textarea
                   ref={promptRef}
                   value={prompt}
@@ -2716,13 +2744,13 @@ function AgentRunnerCard({
                       void run();
                     }
                   }}
-                  rows={4}
+                  rows={3}
                   placeholder={selected ? `Fix: ${selected.title}` : "Describe what to build or fix…"}
                   aria-label="Agent instructions"
-                  className="placeholder:text-muted-foreground/40 min-h-[104px] w-full resize-none bg-transparent py-1 text-[16px] leading-[1.65] outline-none sm:text-[18px]"
+                  className="min-h-[96px] w-full resize-none bg-transparent py-1 text-[15px] leading-[1.7] text-white/90 outline-none placeholder:text-white/28 sm:text-[17px]"
                 />
-                <div className="flex items-end justify-between gap-4 pt-1">
-                  <p className="text-muted-foreground/60 min-w-0 truncate pb-2 text-[10px] tracking-wide">
+                <div className="flex items-end justify-between gap-4 pt-2">
+                  <p className="min-w-0 truncate pb-2 text-[10px] tracking-wide text-white/35">
                     {selected
                       ? `For: ${selected.title}`
                       : repositoryFullName
@@ -2740,7 +2768,8 @@ function AgentRunnerCard({
                     onClick={() => void run()}
                     disabled={running}
                     aria-label={running ? "Running" : isFreeOpenCode ? "Run free" : `Run ${AGENT_LABELS[agent]}`}
-                    className="bg-foreground text-background grid size-10 shrink-0 place-items-center rounded-full shadow-[0_10px_30px_-8px_rgba(0,0,0,0.7)] disabled:opacity-50"
+                    className="grid size-10 shrink-0 place-items-center rounded-full text-white shadow-[0_10px_30px_-8px_rgba(99,102,241,0.8)] disabled:opacity-50"
+                    style={{ background: "linear-gradient(135deg, #818cf8 0%, #6366f1 45%, #38bdf8 100%)" }}
                   >
                     {running ? (
                       <Loader2 className="size-4 animate-spin" />

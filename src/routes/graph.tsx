@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { GraphCanvas, type NodeSignal } from "@/components/graph/GraphCanvas";
 import { DependencyRibbon } from "@/components/graph/DependencyRibbon";
 import { buildDependencyModel } from "@/lib/dependency-model";
@@ -797,13 +798,27 @@ function GraphPage() {
       </main>
     );
 
+  const isBuildspace = workspaceMode === "buildspace" && (snapshot || demoMode);
   return (
-    <main className="graph-shell bg-background flex min-h-screen flex-col overflow-hidden lg:h-screen">
+    <main
+      className={cn(
+        "flex min-h-screen flex-col overflow-hidden lg:h-screen",
+        isBuildspace ? "text-foreground" : "graph-shell bg-background",
+      )}
+      style={
+        isBuildspace
+          ? {
+              background:
+                "radial-gradient(ellipse 70% 50% at 50% -10%, rgba(99,102,241,0.28) 0%, rgba(30,27,75,0.0) 60%), radial-gradient(ellipse 50% 40% at 80% 20%, rgba(56,189,248,0.10) 0%, transparent 60%), linear-gradient(180deg, #0a0d1a 0%, #0b1020 45%, #080b14 100%)",
+            }
+          : undefined
+      }
+    >
       {/* The way back must always be reachable. Panels on this page open as overlays
           with a click-to-close backdrop, and that backdrop was swallowing the
           first click aimed at the close button — so leaving took two tries. The
           header now sits above every overlay. */}
-      <header className="border-border bg-background/95 relative z-[9999] flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 backdrop-blur-xl sm:px-5">
+      <header className={cn("relative z-[9999] flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 backdrop-blur-xl sm:px-5", isBuildspace ? "border-white/6 bg-[#0a0d1a]/70" : "border-border bg-background/95")}>
         <div className="order-1 mr-auto flex items-center gap-2.5">
           {/* A router Link here let an open overlay's backdrop eat the first
               click, so leaving took two or three tries. A plain button that
