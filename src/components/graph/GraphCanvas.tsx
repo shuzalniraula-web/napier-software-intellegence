@@ -483,7 +483,7 @@ export function GraphCanvas({
                 </g>
               )}
 
-              {/* Original 'i' badge button on each child node */}
+              {/* 'i' inspect badge (opens core 5 pillars) */}
               <g
                 transform={`translate(${w / 2 - 24}, 0)`}
                 className="cursor-pointer group/info"
@@ -492,6 +492,7 @@ export function GraphCanvas({
                   onInspect(p.node);
                 }}
               >
+                <title>Inspect details (5 pillars)</title>
                 <circle
                   cx={0}
                   cy={0}
