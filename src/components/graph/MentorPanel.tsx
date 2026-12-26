@@ -2174,12 +2174,12 @@ function AgentRunnerCard({
                 className="space-y-2 overflow-hidden text-center"
               >
                 <div className="flex justify-center">
-                  <DottedOrb />
+                  <DottedOrb className="h-[180px] w-[180px] sm:h-[214px] sm:w-[214px]" />
                 </div>
                 <p className="text-muted-foreground/60 font-mono text-[10px] tracking-[0.24em] uppercase">
                   Buildspace
                 </p>
-                <h3 className="text-[32px] leading-[1.1] font-semibold tracking-tight text-balance sm:text-[38px]">
+                <h3 className="text-[36px] leading-[1.08] font-semibold tracking-tight text-balance sm:text-[46px]">
                   What should we build?
                 </h3>
               </motion.div>
@@ -2530,7 +2530,7 @@ function AgentRunnerCard({
         )}
         {simple && (
           <div className="space-y-3">
-            <div className="border-border/60 bg-surface-2/60 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded-full border p-1 shadow-sm">
+            <div className="bg-foreground/[0.045] mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded-full p-1">
               {AGENT_IDS.map((id) => {
                 const active = agent === id;
                 const connected = connections?.some((c) => c.agent === id);
@@ -2708,7 +2708,7 @@ function AgentRunnerCard({
               </div>
             )}
             {simple ? (
-              <div className="group border-border/70 bg-surface-2/70 focus-within:border-foreground/35 hover:border-foreground/20 relative rounded-[24px] border p-4 pb-3 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.6)] backdrop-blur transition-all duration-300 focus-within:shadow-[0_28px_80px_-24px_rgba(0,0,0,0.75)]">
+              <div className="group bg-surface-2/40 focus-within:border-foreground/20 hover:border-foreground/10 relative rounded-[28px] border border-foreground/10 p-6 pb-4 shadow-[0_40px_120px_-40px_rgba(0,0,0,0.75)] backdrop-blur transition-all duration-300 focus-within:shadow-[0_48px_140px_-40px_rgba(0,0,0,0.85)]">
                 <textarea
                   ref={promptRef}
                   value={prompt}
@@ -2719,10 +2719,10 @@ function AgentRunnerCard({
                       void run();
                     }
                   }}
-                  rows={3}
+                  rows={4}
                   placeholder={selected ? `Fix: ${selected.title}` : "Describe what to build or fix…"}
                   aria-label="Agent instructions"
-                  className="placeholder:text-muted-foreground/40 w-full resize-none bg-transparent py-1 text-[16px] leading-[1.6] outline-none sm:text-[17px]"
+                  className="placeholder:text-muted-foreground/40 min-h-[104px] w-full resize-none bg-transparent py-1 text-[16px] leading-[1.65] outline-none sm:text-[18px]"
                 />
                 <div className="flex items-end justify-between gap-4 pt-1">
                   <p className="text-muted-foreground/60 min-w-0 truncate pb-2 text-[10px] tracking-wide">
@@ -3467,10 +3467,11 @@ function MentorPanelInner({
         className
           ? cn("flex", className)
           : expanded
-            ? "flex w-full flex-1 border-l-0"
+            ? "flex w-full flex-1 min-w-0 border-l-0 bg-transparent"
             : "hidden w-[328px] border-l lg:flex",
       )}
     >
+      {!activeWorkspaceTab && (
       <div className="border-border border-b px-5 py-4">
         <div className="flex items-center gap-2">
           <span className="glow-ring bg-primary block size-1.5 rounded-full" />
@@ -3507,7 +3508,14 @@ function MentorPanelInner({
         )}
       </div>
 
-      <div ref={panelScrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-5">
+      )}
+      <div
+        ref={panelScrollRef}
+        className={cn(
+          "min-h-0 flex-1 space-y-3 overflow-y-auto",
+          activeWorkspaceTab ? "px-0 py-0" : "px-5 py-5",
+        )}
+      >
         {/* Inline issue detail (same pattern as team workspace Issues) */}
         {selectedIssue && (
           <div className="animate-rise space-y-4" role="region" aria-label="Issue detail">

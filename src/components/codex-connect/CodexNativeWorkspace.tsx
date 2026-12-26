@@ -299,7 +299,7 @@ export function CodexNativeWorkspace({
   };
 
   return (
-    <section className="animate-napier-enter border-border bg-card rounded-2xl border">
+    <section className="animate-napier-enter border-border/60 bg-card/60 mx-auto my-8 w-full max-w-5xl rounded-3xl border">
       <header className="border-border/60 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
         <div className="flex items-center gap-3">
           <button

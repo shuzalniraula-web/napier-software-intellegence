@@ -403,7 +403,7 @@ export function BuildspaceSimple({
   return (
     <MotionConfig reducedMotion="user">
     <div
-      className="relative mx-auto flex w-full max-w-[680px] flex-col gap-10 px-1 pt-10 pb-10"
+      className="relative mx-auto flex w-full max-w-[920px] flex-col gap-12 px-6 pt-14 pb-16 sm:px-10"
       onMouseMove={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
         e.currentTarget.style.setProperty("--mx-px", `${e.clientX - rect.left}px`);
@@ -422,7 +422,7 @@ export function BuildspaceSimple({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ ...SPRING_BOUNCY, delay: 0.05 }}
-          className="border-foreground/15 bg-foreground/5 text-foreground/80 relative z-10 flex items-start gap-3 rounded-xl border px-4 py-3 text-[12px] leading-relaxed"
+          className="bg-foreground/[0.045] text-foreground/80 relative z-10 flex items-start gap-3 rounded-2xl px-5 py-4 text-[12px] leading-relaxed"
         >
           <span className="min-w-0 flex-1">{lesson}</span>
           <button
@@ -451,7 +451,7 @@ export function BuildspaceSimple({
       >
         <nav
           aria-label="Buildspace details"
-          className="border-border/60 bg-surface-2/60 flex w-fit max-w-full flex-wrap items-center gap-1 rounded-full border p-1 shadow-sm"
+          className="bg-foreground/[0.045] flex w-fit max-w-full flex-wrap items-center gap-1 rounded-full p-1"
         >
           {links.map((id) => (
             <motion.button
@@ -516,7 +516,7 @@ export function BuildspaceSimple({
               className="overflow-hidden"
             >
               <div className="space-y-2 pt-1">
-                <pre className="border-border/60 bg-surface-2 overflow-x-auto rounded-xl border p-4 font-mono text-[11px] leading-relaxed">
+                <pre className="bg-foreground/[0.04] overflow-x-auto rounded-2xl p-5 font-mono text-[11px] leading-relaxed">
                   {GATE_SNIPPET}
                 </pre>
                 <button

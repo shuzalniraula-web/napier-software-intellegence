@@ -399,7 +399,7 @@ export function NativeCursorWorkspace({
             : "Not connected";
 
   return (
-    <div className="animate-napier-enter mx-auto w-full max-w-3xl space-y-3 py-2">
+    <div className="animate-napier-enter mx-auto w-full max-w-5xl space-y-3 px-6 py-8 sm:px-10">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
