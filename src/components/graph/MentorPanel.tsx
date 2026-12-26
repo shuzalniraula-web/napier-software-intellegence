@@ -1681,6 +1681,76 @@ export type AgentRunHistoryEntry = {
   at: string;
 };
 
+﻿type GreetingKind = "holiday" | "attention" | "first" | "clear" | "late" | "morning" | "afternoon" | "evening";
+
+function pickGreeting(kind: GreetingKind, seed: number): string {
+  const pools: Record<GreetingKind, string[]> = {
+    holiday: [
+      "Merry Christmas. Please don't deploy on the 25th.",
+      "Happy holidays. May your builds be green and your merges boring.",
+    ],
+    attention: [
+      "One thing needs a look. Not scary, just honest.",
+      "We found something. Better here than in production.",
+    ],
+    first: ["Welcome. Let's meet your codebase."],
+    clear: [
+      "All clear. Suspiciously quiet. We checked twice.",
+      "Nothing is on fire. Enjoy it.",
+    ],
+    late: [
+      "Still up? Let's make sure tonight's changes don't ruin tomorrow.",
+      "Night owl. Good time to merge, bad time to guess.",
+      "The code sleeps. We don't. Welcome back.",
+    ],
+    morning: [
+      "Morning. Your system is still standing. Let's keep it that way.",
+      "Coffee first, merge second.",
+      "Early start. Let's see what changed overnight.",
+    ],
+    afternoon: [
+      "Good afternoon. Anything breaking? Let's check before it does.",
+      "Halfway through the day. Let's make the second half boring, in the best way.",
+    ],
+    evening: [
+      "Evening. Last check before you ship?",
+      "Ship it, or sleep on it. Either way, we've got your back.",
+    ],
+  };
+  const list = pools[kind];
+  return list[Math.abs(seed) % list.length] ?? list[0]!;
+}
+
+function buildspaceGreeting(opts: { hasAttention: boolean; isClear: boolean; firstVisit: boolean }): string {
+  const now = new Date();
+  const month = now.getMonth(); // 0=Jan
+  const day = now.getDate();
+  const hour = now.getHours();
+  const dayKey = `${now.getFullYear()}-${month}-${day}`;
+  let seed = 0;
+  for (let i = 0; i < dayKey.length; i++) seed = (seed * 31 + dayKey.charCodeAt(i)) | 0;
+
+  // Holiday (kept light, real dates).
+  if (month === 11 && day === 25) return pickGreeting("holiday", seed);
+  if (month === 11 && day === 31) return pickGreeting("holiday", seed + 1);
+  if (month === 0 && day === 1) return "New year, clean slate. Let's keep main green.";
+
+  // Mood-matched: serious state wins over jokes.
+  if (opts.hasAttention) return pickGreeting("attention", seed);
+  if (opts.firstVisit) return pickGreeting("first", seed);
+
+  // Time of day.
+  let timeKind: GreetingKind = "afternoon";
+  if (hour >= 0 && hour < 5) timeKind = "late";
+  else if (hour < 12) timeKind = "morning";
+  else if (hour < 18) timeKind = "afternoon";
+  else timeKind = "evening";
+
+  // Occasionally show the "all clear" line when things are calm.
+  if (opts.isClear && (Math.abs(seed) % 3 === 0)) return pickGreeting("clear", seed);
+  return pickGreeting(timeKind, seed);
+}
+
 function AgentRunnerCard({
   repositoryFullName,
   issues,
@@ -1736,6 +1806,19 @@ function AgentRunnerCard({
   const [statusText, setStatusText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AgentRunWire | null>(null);
+  const [greetingOff, setGreetingOff] = useState<boolean>(() => {
+    try { return localStorage.getItem("napier.buildspace.greeting") === "off"; } catch { return false; }
+  });
+  const greeting = useMemo(() => {
+    let firstVisit = false;
+    try {
+      firstVisit = !localStorage.getItem("napier.buildspace.visited");
+      if (firstVisit) localStorage.setItem("napier.buildspace.visited", "1");
+    } catch { /* ignore */ }
+    const hasAttention = Boolean(error) || Boolean(result?.gates?.some((g) => !g.passed));
+    const isClear = !error && issues.length === 0 && (!result || result.gates.every((g) => g.passed));
+    return buildspaceGreeting({ hasAttention, isClear, firstVisit });
+  }, [error, result, issues]);
   const pollRef = useRef<number | null>(null);
   const promptRef = useRef<HTMLTextAreaElement | null>(null);
   const didAutoSelectAgentRef = useRef(false);
@@ -2185,12 +2268,34 @@ function AgentRunnerCard({
                   />
                   <DottedOrb className="relative h-[200px] w-[200px] sm:h-[240px] sm:w-[240px]" />
                 </div>
-                <h2 className="mt-6 font-[var(--font-display)] text-[34px] font-semibold tracking-[-0.03em] text-white/95 sm:text-[46px]">
-                  What should we build?
-                </h2>
-                <p className="mt-2 text-[13px] text-white/45 sm:text-[14px]">
-                  Describe it. Napier runs it in your workspace and verifies the result.
-                </p>
+                {!greetingOff ? (
+                  <>
+                    <h2 className="mx-auto mt-6 max-w-3xl font-[var(--font-display)] text-[28px] font-semibold tracking-[-0.03em] text-balance text-white/95 sm:text-[40px]">
+                      {greeting}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        try { localStorage.setItem("napier.buildspace.greeting", "off"); } catch { /* ignore */ }
+                        setGreetingOff(true);
+                      }}
+                      className="mt-3 text-[11px] text-white/30 transition-colors hover:text-white/60"
+                    >
+                      Hide greeting
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try { localStorage.setItem("napier.buildspace.greeting", "on"); } catch { /* ignore */ }
+                      setGreetingOff(false);
+                    }}
+                    className="mt-6 text-[11px] text-white/30 transition-colors hover:text-white/60"
+                  >
+                    Show greeting
+                  </button>
+                )}
               </motion.div>
             )}
           </AnimatePresence>
