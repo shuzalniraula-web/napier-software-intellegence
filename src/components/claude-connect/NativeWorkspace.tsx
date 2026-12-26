@@ -269,6 +269,115 @@ export function NativeWorkspace({
     setBusy(true);
   };
 
+  // Napier loop buttons: check the workspace diff with the guard, and
+  // record the verdict as a reviewed proposal Napier learns from.
+  const [loopBusy, setLoopBusy] = useState(false);
+  type DiffFile = { path: string; before: string; after: string };
+  type GuardResult = { path: string; verdict: string; reasons?: string[] };
+  const fetchDiffFiles = async (): Promise<DiffFile[]> => {
+    if (!sessionId) throw new Error("No active workspace session yet.");
+    const res = await fetch(
+      `/api/workspace/diff?agent=claude&sessionId=${encodeURIComponent(sessionId)}`,
+    );
+    const data = (await res.json().catch(() => null)) as {
+      files?: DiffFile[];
+      error?: string;
+    } | null;
+    if (!res.ok)
+      throw new Error(data?.error ?? `Could not read this workspace's changes (HTTP ${res.status}).`);
+    return data?.files ?? [];
+  };
+  const runGuard = async (files: DiffFile[]) => {
+    const res = await fetch("/api/precommit/guard", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ repository: repositoryFullName, changes: files }),
+    });
+    const data = (await res.json().catch(() => null)) as {
+      verdict?: string;
+      message?: string;
+      reason?: string;
+      results?: GuardResult[];
+      breaks?: Array<{ path: string }>;
+    } | null;
+    if (!data) throw new Error(`Guard check failed (HTTP ${res.status}).`);
+    return data;
+  };
+  const guardSummary = (g: Awaited<ReturnType<typeof runGuard>>): string => {
+    if (g.verdict === "block") {
+      const who = g.breaks?.slice(0, 3).map((b) => b.path).join(", ");
+      return `Impact check BLOCKED: ${g.reason ?? "Napier blocked this change."}${who ? ` Breaks: ${who}.` : ""}`;
+    }
+    const lines = (g.results ?? []).map(
+      (r) => `${r.path}: ${r.verdict}${r.reasons?.[0] ? ` - ${r.reasons[0]}` : ""}`,
+    );
+    return lines.length
+      ? `Impact check (${g.verdict ?? "done"}):\n${lines.join("\n")}`
+      : (g.message ?? "Impact check done.");
+  };
+  const checkImpact = async () => {
+    if (loopBusy) return;
+    setLoopBusy(true);
+    try {
+      const files = await fetchDiffFiles();
+      if (!files.length) {
+        pushSystem(
+          "No changes in this workspace yet - ask Claude to make a change, then check its impact.",
+          "muted",
+        );
+        return;
+      }
+      const g = await runGuard(files);
+      pushSystem(guardSummary(g), g.verdict === "block" ? "error" : "ok");
+    } catch (cause) {
+      pushSystem(cause instanceof Error ? cause.message : "Impact check failed.", "error");
+    } finally {
+      setLoopBusy(false);
+    }
+  };
+  const proposeChange = async () => {
+    if (loopBusy) return;
+    setLoopBusy(true);
+    try {
+      const files = await fetchDiffFiles();
+      if (!files.length) {
+        pushSystem("No changes to propose yet - ask Claude to make a change first.", "muted");
+        return;
+      }
+      const g = await runGuard(files);
+      const allPaths = files.map((f) => f.path);
+      const ref = `claude-workspace-${Date.now()}`;
+      const reviews = (g.results ?? []).map((r) => ({
+        ref,
+        path: r.path,
+        paths: allPaths,
+        verdict: r.verdict === "block" ? "breaking" : r.verdict === "warn" ? "risk" : "safe",
+        reasons: r.reasons ?? [],
+      }));
+      const res = await fetch("/api/consequence/pour", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          repositoryFullName,
+          source: "buildspace-claude-workspace",
+          reviews,
+        }),
+      });
+      const poured = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        reviewsRecorded?: number;
+      } | null;
+      pushSystem(
+        `${guardSummary(g)}\nProposal ${poured?.success ? `recorded in Napier memory (${poured.reviewsRecorded ?? reviews.length} file review(s)) - Napier will learn from the real CI outcome.` : "checked but not recorded (no workspace connected to this repo yet)."}`,
+        g.verdict === "block" ? "error" : "ok",
+      );
+    } catch (cause) {
+      pushSystem(cause instanceof Error ? cause.message : "Propose change failed.", "error");
+    } finally {
+      setLoopBusy(false);
+    }
+  };
+
   const rollback = async () => {
     if (!sessionId) return;
     try {
@@ -342,6 +451,26 @@ export function NativeWorkspace({
             >
               <RotateCcw className="size-3" /> Roll back last prompt
             </button>
+          )}
+          {phase === "connected" && sessionId && (
+            <>
+              <button
+                type="button"
+                onClick={() => void checkImpact()}
+                disabled={loopBusy}
+                className="border-border hover:border-primary/40 inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] font-medium disabled:opacity-60"
+              >
+                {loopBusy ? "Checking..." : "Check impact"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void proposeChange()}
+                disabled={loopBusy}
+                className="border-primary/40 text-primary hover:bg-primary/10 inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] font-semibold disabled:opacity-60"
+              >
+                Propose change
+              </button>
+            </>
           )}
         </span>
       </div>

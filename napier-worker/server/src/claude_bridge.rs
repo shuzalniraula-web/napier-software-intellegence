@@ -732,6 +732,92 @@ pub async fn session_start_handler(
     Ok(Json(session_view(&session)))
 }
 
+/// Changed files in a workspace repo with HEAD (before) and worktree
+/// (after) contents — the exact shape the Worker guard endpoint
+/// consumes. Oversized/binary changes are skipped and flagged, never
+/// silently passed off as checked.
+pub(crate) async fn workspace_diff_files(repo: &Path) -> Value {
+    async fn git_text(repo: &Path, args: &[&str]) -> Option<String> {
+        tokio::process::Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args(args)
+            .output()
+            .await
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+    }
+    let status = git_text(repo, &["status", "--porcelain"])
+        .await
+        .unwrap_or_default();
+    let mut paths: Vec<String> = Vec::new();
+    for line in status.lines() {
+        if line.len() < 4 {
+            continue;
+        }
+        let mut p = line[3..].trim().to_string();
+        if let Some(idx) = p.rfind(" -> ") {
+            p = p[idx + 4..].to_string();
+        }
+        if p.is_empty() || p.ends_with('/') {
+            continue;
+        }
+        paths.push(p);
+    }
+    let total = paths.len();
+    let mut files = Vec::new();
+    let mut truncated = false;
+    for path in paths.iter().take(50) {
+        let after_bytes = tokio::fs::read(repo.join(path)).await.unwrap_or_default();
+        if after_bytes.iter().take(8192).any(|b| *b == 0) {
+            truncated = true; // binary change: reported, not checked
+            continue;
+        }
+        let before = git_text(repo, &["show", &format!("HEAD:{path}")])
+            .await
+            .unwrap_or_default();
+        let cap = 120_000usize;
+        let mut after = String::from_utf8_lossy(&after_bytes).into_owned();
+        let mut before_c = before;
+        if after.len() > cap {
+            after = after.chars().take(cap).collect();
+            truncated = true;
+        }
+        if before_c.len() > cap {
+            before_c = before_c.chars().take(cap).collect();
+            truncated = true;
+        }
+        files.push(json!({ "path": path, "before": before_c, "after": after }));
+    }
+    if total > 50 {
+        truncated = true;
+    }
+    let stat = git_text(repo, &["diff", "HEAD", "--stat"])
+        .await
+        .unwrap_or_default();
+    json!({
+        "files": files,
+        "stat": stat.chars().take(4000).collect::<String>(),
+        "truncated": truncated,
+        "changed": total,
+    })
+}
+
+pub async fn diff_handler(
+    State(state): State<crate::ServerState>,
+    headers: axum::http::HeaderMap,
+    AxumPath(session_id): AxumPath<String>,
+) -> ApiResult<Value> {
+    crate::require_sandbox(&state.cfg, &headers)?;
+    let session = {
+        let map = state.claude_sessions.lock().expect("sessions lock");
+        map.get(&session_id).cloned()
+    }
+    .ok_or_else(|| api_err(StatusCode::NOT_FOUND, "unknown Claude session"))?;
+    Ok(Json(workspace_diff_files(&session.repo).await))
+}
+
 pub async fn session_status_handler(
     State(state): State<crate::ServerState>,
     headers: axum::http::HeaderMap,

@@ -91,6 +91,47 @@ export function BuildspaceSimple({
   agentPanel: ReactNode;
 }) {
   const [section, setSection] = useState<SectionId | null>(null);
+  // Return-visit lesson: one honest line from the real consequence
+  // ledger ("Napier learned from N real outcomes in this repo"), shown
+  // only when the ledger actually holds data for this repository.
+  const [lesson, setLesson] = useState<string | null>(null);
+  const [lessonDismissed, setLessonDismissed] = useState(false);
+  const [showGate, setShowGate] = useState(false);
+  const [gateCopied, setGateCopied] = useState(false);
+  const GATE_SNIPPET = [
+    "# Guard every push with Napier (once per repo):",
+    "# 1. Create a token on Napier's MCP page",
+    "# 2. Add it as NYKST_TOKEN in your repo's GitHub secrets",
+    "# 3. Add gate/github-actions.yml from the Napier repo as",
+    "#    .github/workflows/nykst-gate.yml and require that check",
+    "# Optional local pre-push hook:",
+    "node gate/install-hook.mjs",
+  ].join("\n");
+  useEffect(() => {
+    if (!repositoryFullName) return;
+    let cancelled = false;
+    fetch(`/api/consequence/pour?repository=${encodeURIComponent(repositoryFullName)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        const outcomes = Number(data.outcomes ?? 0);
+        const reviews = Number(data.reviews ?? 0);
+        if (!data.available || (outcomes === 0 && reviews === 0)) return;
+        const latest = Array.isArray(data.recent) ? data.recent[0] : null;
+        const detail = latest?.path
+          ? ` Latest: ${latest.event ?? "recorded"} on ${latest.path}${latest.verdict ? ` (${latest.verdict})` : ""}.`
+          : "";
+        setLesson(
+          `Napier learned from ${outcomes} real outcome${outcomes === 1 ? "" : "s"} (${reviews} checked change${reviews === 1 ? "" : "s"}) in this repo.${detail}`,
+        );
+      })
+      .catch(() => {
+        // Lesson line is a bonus, never a blocker.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [repositoryFullName]);
   const [query, setQuery] = useState("");
   const [selectedPath, setSelectedPath] = useState<string | null>(initialPath ?? null);
   const [content, setContent] = useState<FileContentState | null>(null);
@@ -360,6 +401,18 @@ export function BuildspaceSimple({
   return (
     <div className="mx-auto flex w-full max-w-[680px] flex-col gap-10 px-1 pt-10 pb-10">
       <SandboxHealthBanner minimal />
+      {lesson && !lessonDismissed && (
+        <p className="border-primary/30 bg-primary/5 text-foreground/80 flex items-start gap-3 rounded-xl border px-4 py-3 text-[12px] leading-relaxed">
+          <span className="min-w-0 flex-1">{lesson}</span>
+          <button
+            type="button"
+            onClick={() => setLessonDismissed(true)}
+            className="text-muted-foreground hover:text-foreground shrink-0 text-[11px] underline-offset-4 hover:underline"
+          >
+            Got it
+          </button>
+        </p>
+      )}
       <SafeBoundary label="Coding agent">{agentPanel}</SafeBoundary>
 
       <div className="space-y-4">
@@ -395,6 +448,41 @@ export function BuildspaceSimple({
             </motion.div>
           )}
         </AnimatePresence>
+      </div>
+
+      <div className="space-y-3">
+        <button
+          type="button"
+          onClick={() => setShowGate((v) => !v)}
+          aria-expanded={showGate}
+          className="text-muted-foreground/70 hover:text-foreground text-[12px] transition-colors underline-offset-4 hover:underline"
+        >
+          Guard every push with the Napier CI gate
+        </button>
+        {showGate && (
+          <div className="space-y-2">
+            <pre className="border-border/60 bg-surface-2 overflow-x-auto rounded-xl border p-4 font-mono text-[11px] leading-relaxed">
+              {GATE_SNIPPET}
+            </pre>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard
+                  .writeText(GATE_SNIPPET)
+                  .then(() => {
+                    setGateCopied(true);
+                    window.setTimeout(() => setGateCopied(false), 2000);
+                  })
+                  .catch(() => {
+                    // Clipboard unavailable; snippet remains selectable.
+                  });
+              }}
+              className="text-primary text-[12px] font-medium underline-offset-4 hover:underline"
+            >
+              {gateCopied ? "Copied" : "Copy snippet"}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

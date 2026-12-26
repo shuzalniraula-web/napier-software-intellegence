@@ -1229,6 +1229,10 @@ pub fn router(cfg: GatesConfig) -> Router {
             "/claude/session/{session_id}/rollback",
             post(claude_bridge::rollback_handler),
         )
+        .route(
+            "/claude/session/{session_id}/diff",
+            get(claude_bridge::diff_handler),
+        )
         .route("/claude/ws/{session_id}", get(claude_bridge::ws_handler))
         .route(
             "/cursor/session",
@@ -1242,11 +1246,19 @@ pub fn router(cfg: GatesConfig) -> Router {
             "/cursor/session/{session_id}/rollback",
             post(cursor_bridge::rollback_handler),
         )
+        .route(
+            "/cursor/session/{session_id}/diff",
+            get(cursor_bridge::diff_handler),
+        )
         .route("/cursor/ws/{session_id}", get(cursor_bridge::ws_handler))
         .route("/codex/session", post(codex_bridge::session_start_handler))
         .route(
             "/codex/session/{session_id}/status",
             get(codex_bridge::session_status_handler),
+        )
+        .route(
+            "/codex/session/{session_id}/diff",
+            get(codex_bridge::diff_handler),
         )
         .route("/codex/ws/{session_id}", get(codex_bridge::ws_handler))
         .with_state(ServerState {

@@ -966,6 +966,22 @@ pub async fn session_start_handler(
     Ok(Json(session_view(&session)))
 }
 
+pub async fn diff_handler(
+    State(state): State<crate::ServerState>,
+    headers: axum::http::HeaderMap,
+    AxumPath(session_id): AxumPath<String>,
+) -> ApiResult<Value> {
+    crate::require_sandbox(&state.cfg, &headers)?;
+    let session = {
+        let map = state.cursor_sessions.lock().expect("sessions lock");
+        map.get(&session_id).cloned()
+    }
+    .ok_or_else(|| api_err(StatusCode::NOT_FOUND, "unknown Cursor session"))?;
+    Ok(Json(
+        crate::claude_bridge::workspace_diff_files(&session.repo).await,
+    ))
+}
+
 pub async fn session_status_handler(
     State(state): State<crate::ServerState>,
     headers: axum::http::HeaderMap,

@@ -3286,7 +3286,26 @@ function MentorPanelInner({
   // Simple Buildspace state: chosen agent (controlled pills) + run history
   // for the optional "Recent runs" disclosure.
   const [buildspaceHistory, setBuildspaceHistory] = useState<AgentRunHistoryEntry[]>([]);
-  const [buildspaceAgent, setBuildspaceAgent] = useState<AgentId>("claude");
+  // Primary agent memory: Buildspace opens on the agent this user last
+  // chose (persisted), so returning users land ready-to-work instead of
+  // re-picking every visit. All agents stay one click away in the pills.
+  const [buildspaceAgent, setBuildspaceAgent] = useState<AgentId>(() => {
+    try {
+      const saved = localStorage.getItem("napier.primaryAgent");
+      if (saved && (AGENT_IDS as string[]).includes(saved)) return saved as AgentId;
+    } catch {
+      // storage unavailable (SSR/private mode): default below
+    }
+    return "claude";
+  });
+  const handleBuildspaceAgentChange = (next: AgentId) => {
+    setBuildspaceAgent(next);
+    try {
+      localStorage.setItem("napier.primaryAgent", next);
+    } catch {
+      // ignore
+    }
+  };
   const [showNativeClaude, setShowNativeClaude] = useState(false);
   const [showNativeCursor, setShowNativeCursor] = useState(false);
   const [showNativeCodex, setShowNativeCodex] = useState(false);
@@ -4655,7 +4674,7 @@ function MentorPanelInner({
                         embedded
                         simple
                         agentValue={buildspaceAgent}
-                        onAgentChange={setBuildspaceAgent}
+                        onAgentChange={handleBuildspaceAgentChange}
                         onOpenNativeClaude={() => setShowNativeClaude(true)}
                         onOpenNativeCursor={() => setShowNativeCursor(true)}
                         onOpenNativeCodex={() => setShowNativeCodex(true)}
