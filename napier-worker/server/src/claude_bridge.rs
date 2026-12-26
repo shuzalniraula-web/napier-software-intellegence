@@ -30,7 +30,7 @@ use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::Sha256;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -135,7 +135,13 @@ pub fn detect_auth_url(text: &str) -> Option<String> {
     let end = tail
         .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | ')' | ']'))
         .unwrap_or(tail.len());
-    let url = &tail[..end];
+    let mut url = tail[..end].trim_end_matches('.');
+    // PTY rendering strips spaces, gluing the following prompt text
+    // onto the URL ("...FVEPastecodehereifprompted"). The OAuth URL
+    // itself ends before that glued instruction.
+    if let Some(idx) = url.find("Pastecodehere") {
+        url = &url[..idx];
+    }
     if url.len() > PREFIX.len() {
         Some(url.to_string())
     } else {
@@ -407,6 +413,8 @@ pub struct ClaudeSession {
     log: Arc<Mutex<VecDeque<String>>>,
     auth_url: Arc<Mutex<Option<String>>>,
     authenticated: Arc<AtomicBool>,
+    /// First-run onboarding prompts already auto-advanced this session.
+    auto_advanced: Arc<Mutex<HashSet<String>>>,
     events_path: PathBuf,
 }
 
@@ -521,6 +529,7 @@ fn spawn_claude(
         tx,
         log: Arc::new(Mutex::new(VecDeque::new())),
         auth_url: Arc::new(Mutex::new(None)),
+        auto_advanced: Arc::new(Mutex::new(HashSet::new())),
         authenticated: Arc::new(AtomicBool::new(is_authenticated(home))),
         events_path,
     });
@@ -557,6 +566,33 @@ fn spawn_claude(
                                 *stored = Some(url.clone());
                                 drop(stored);
                                 session.broadcast(json!({ "type": "auth_url", "url": url }));
+                            }
+                        }
+                        // First-run onboarding auto-advance: a fresh
+                        // CLAUDE_CONFIG_DIR stops at the theme picker,
+                        // then the login-method menu — neither prints the
+                        // sign-in URL, so the connect modal waited forever
+                        // ("Waiting for Claude's sign-in link..."). Press
+                        // Enter for the defaults (Auto theme, Claude
+                        // account) once per prompt per session. PTY text
+                        // arrives space-stripped, so match glued forms.
+                        for (key, markers) in [
+                            ("theme", ["Choosethetextstyle", "Choose the text style"]),
+                            ("login-method", ["Selectloginmethod", "Select login method"]),
+                        ] {
+                            if markers.iter().any(|m| tail.contains(m)) {
+                                let fresh = {
+                                    let mut done =
+                                        session.auto_advanced.lock().expect("auto-advanced lock");
+                                    done.insert(key.to_string())
+                                };
+                                if fresh {
+                                    let _ = session.write_input("\r");
+                                    session.broadcast(json!({
+                                        "type": "output",
+                                        "text": "\r\n[Napier: auto-advanced Claude onboarding prompt]\r\n",
+                                    }));
+                                }
                             }
                         }
                     }
@@ -1037,6 +1073,13 @@ mod tests {
             Some("https://claude.ai/oauth/authorize?code=true&client_id=x&state=9")
         );
         assert_eq!(detect_auth_url("no login here"), None);
+        // Space-stripped PTY glue: prompt text fused onto the URL end.
+        let glued =
+            "Use the URL below to sign in https://claude.ai/oauth/authorize?z-sDGOFN3srHdsUwOcIffa9g01DkI3zmgaokoy9Pz4FVEPastecodehereifprompted>";
+        assert_eq!(
+            detect_auth_url(glued).as_deref(),
+            Some("https://claude.ai/oauth/authorize?z-sDGOFN3srHdsUwOcIffa9g01DkI3zmgaokoy9Pz4FVE")
+        );
     }
 
     #[test]
