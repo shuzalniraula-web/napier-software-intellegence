@@ -2209,7 +2209,7 @@ function AgentRunnerCard({
                   <button
                     type="button"
                     onClick={() => setShowConnect((v) => !v)}
-                    className="text-primary text-[11px] font-medium underline-offset-4 hover:underline"
+                    className="text-foreground text-[11px] font-medium underline-offset-4 hover:underline"
                   >
                     {showConnect ? "Hide connect" : `Connect ${AGENT_LABELS[agent]}`}
                   </button>
@@ -2297,7 +2297,7 @@ function AgentRunnerCard({
                   <button
                     type="button"
                     onClick={onOpenNativeClaude}
-                    className="text-primary text-[11px] font-medium underline-offset-4 hover:underline"
+                    className="text-foreground text-[11px] font-medium underline-offset-4 hover:underline"
                   >
                     Native workspace
                   </button>
@@ -2306,7 +2306,7 @@ function AgentRunnerCard({
                   <button
                     type="button"
                     onClick={onOpenNativeCursor}
-                    className="text-primary text-[11px] font-medium underline-offset-4 hover:underline"
+                    className="text-foreground text-[11px] font-medium underline-offset-4 hover:underline"
                   >
                     Native workspace
                   </button>
@@ -2315,7 +2315,7 @@ function AgentRunnerCard({
                   <button
                     type="button"
                     onClick={onOpenNativeCodex}
-                    className="text-primary text-[11px] font-medium underline-offset-4 hover:underline"
+                    className="text-foreground text-[11px] font-medium underline-offset-4 hover:underline"
                   >
                     Native workspace
                   </button>
@@ -2535,17 +2535,24 @@ function AgentRunnerCard({
                       }
                     }}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] transition-colors",
+                      "relative inline-flex items-center gap-1.5 px-1 py-1.5 text-[12px] transition-colors",
                       active
-                        ? "bg-foreground text-background"
-                        : "text-muted-foreground hover:text-foreground hover:bg-foreground/5",
+                        ? "text-foreground"
+                        : "text-muted-foreground/80 hover:text-foreground",
                     )}
                   >
                     {AGENT_LABELS[id]}
                     {connected && (
                       <span
-                        className={cn("inline-block size-1 rounded-full", active ? "bg-background/80" : "bg-primary/80")}
+                        className="bg-emerald-500/80 inline-block size-1 rounded-full"
                         aria-label="connected"
+                      />
+                    )}
+                    {active && (
+                      <motion.span
+                        layoutId="agent-active-underline"
+                        transition={SPRING_BOUNCY}
+                        className="bg-foreground absolute inset-x-1 -bottom-px h-px"
                       />
                     )}
                   </button>
@@ -2598,7 +2605,7 @@ function AgentRunnerCard({
                 <button
                   type="button"
                   onClick={onOpenNativeClaude}
-                  className="text-primary text-[12px] font-medium underline-offset-4 hover:underline"
+                  className="text-foreground text-[12px] font-medium underline-offset-4 hover:underline"
                 >
                   Connect Claude Code — use your subscription →
                 </button>
@@ -2609,7 +2616,7 @@ function AgentRunnerCard({
                 <button
                   type="button"
                   onClick={onOpenNativeCursor}
-                  className="text-primary text-[12px] font-medium underline-offset-4 hover:underline"
+                  className="text-foreground text-[12px] font-medium underline-offset-4 hover:underline"
                 >
                   Connect Cursor — use your subscription →
                 </button>
@@ -2620,7 +2627,7 @@ function AgentRunnerCard({
                 <button
                   type="button"
                   onClick={onOpenNativeCodex}
-                  className="text-primary text-[12px] font-medium underline-offset-4 hover:underline"
+                  className="text-foreground text-[12px] font-medium underline-offset-4 hover:underline"
                 >
                   Connect Codex — use your ChatGPT/Codex account →
                 </button>

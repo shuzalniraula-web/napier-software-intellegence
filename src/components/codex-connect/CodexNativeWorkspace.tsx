@@ -330,7 +330,7 @@ export function CodexNativeWorkspace({
               type="button"
               onClick={() => void proposeChange()}
               disabled={loopBusy}
-              className="border-primary/40 text-primary hover:bg-primary/10 rounded-lg border px-2.5 py-1 text-[10px] font-semibold disabled:opacity-60"
+              className="border-foreground/25 text-foreground hover:bg-foreground/5 rounded-lg border px-2.5 py-1 text-[10px] font-semibold disabled:opacity-60"
             >
               Propose change
             </button>

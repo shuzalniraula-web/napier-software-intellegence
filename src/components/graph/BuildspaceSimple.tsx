@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { CheckCircle2, CircleAlert, Loader2, Network, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SPRING_BOUNCY, SPRING_SHEET } from "@/lib/motion";
 import { SafeBoundary } from "@/components/SafeBoundary";
 import { FreeModelLibrary } from "@/components/FreeModelLibrary";
 import type { AgentRunHistoryEntry } from "./MentorPanel";
@@ -399,10 +400,16 @@ export function BuildspaceSimple({
     id === "history" ? "Recent runs" : (SECTION_LINKS.find((l) => l.id === id)?.label ?? id);
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="mx-auto flex w-full max-w-[680px] flex-col gap-10 px-1 pt-10 pb-10">
       <SandboxHealthBanner minimal />
       {lesson && !lessonDismissed && (
-        <p className="border-primary/30 bg-primary/5 text-foreground/80 flex items-start gap-3 rounded-xl border px-4 py-3 text-[12px] leading-relaxed">
+        <motion.p
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...SPRING_BOUNCY, delay: 0.05 }}
+          className="border-foreground/15 bg-foreground/5 text-foreground/80 flex items-start gap-3 rounded-xl border px-4 py-3 text-[12px] leading-relaxed"
+        >
           <span className="min-w-0 flex-1">{lesson}</span>
           <button
             type="button"
@@ -411,11 +418,22 @@ export function BuildspaceSimple({
           >
             Got it
           </button>
-        </p>
+        </motion.p>
       )}
-      <SafeBoundary label="Coding agent">{agentPanel}</SafeBoundary>
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ ...SPRING_BOUNCY, delay: 0.08 }}
+      >
+        <SafeBoundary label="Coding agent">{agentPanel}</SafeBoundary>
+      </motion.div>
 
-      <div className="space-y-4">
+      <motion.div
+        className="space-y-4"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ ...SPRING_BOUNCY, delay: 0.16 }}
+      >
         <nav aria-label="Buildspace details" className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="text-muted-foreground/60 text-[10px] tracking-[0.16em] uppercase">Details</span>
           {links.map((id) => (
@@ -441,14 +459,14 @@ export function BuildspaceSimple({
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+              transition={SPRING_SHEET}
               className="overflow-hidden"
             >
               <div className="border-border/50 border-t pt-5">{sectionBodies[section]}</div>
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
+      </motion.div>
 
       <div className="space-y-3">
         <button
@@ -459,31 +477,42 @@ export function BuildspaceSimple({
         >
           Guard every push with the Napier CI gate
         </button>
-        {showGate && (
-          <div className="space-y-2">
-            <pre className="border-border/60 bg-surface-2 overflow-x-auto rounded-xl border p-4 font-mono text-[11px] leading-relaxed">
-              {GATE_SNIPPET}
-            </pre>
-            <button
-              type="button"
-              onClick={() => {
-                void navigator.clipboard
-                  .writeText(GATE_SNIPPET)
-                  .then(() => {
-                    setGateCopied(true);
-                    window.setTimeout(() => setGateCopied(false), 2000);
-                  })
-                  .catch(() => {
-                    // Clipboard unavailable; snippet remains selectable.
-                  });
-              }}
-              className="text-primary text-[12px] font-medium underline-offset-4 hover:underline"
+        <AnimatePresence initial={false}>
+          {showGate && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={SPRING_SHEET}
+              className="overflow-hidden"
             >
-              {gateCopied ? "Copied" : "Copy snippet"}
-            </button>
-          </div>
-        )}
+              <div className="space-y-2 pt-1">
+                <pre className="border-border/60 bg-surface-2 overflow-x-auto rounded-xl border p-4 font-mono text-[11px] leading-relaxed">
+                  {GATE_SNIPPET}
+                </pre>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard
+                      .writeText(GATE_SNIPPET)
+                      .then(() => {
+                        setGateCopied(true);
+                        window.setTimeout(() => setGateCopied(false), 2000);
+                      })
+                      .catch(() => {
+                        // Clipboard unavailable; snippet remains selectable.
+                      });
+                  }}
+                  className="text-foreground text-[12px] font-medium underline-offset-4 hover:underline"
+                >
+                  {gateCopied ? "Copied" : "Copy snippet"}
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
+    </MotionConfig>
   );
 }
