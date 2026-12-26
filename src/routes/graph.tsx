@@ -943,9 +943,6 @@ function GraphPage() {
         <WorkspaceRailMobile view={workspaceMode} onChange={handleModeChange} />
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
-        <WorkspaceRail view={workspaceMode} onChange={handleModeChange} />
-
         {connectionUnavailable && workspaceMode === "buildspace" && (
           <div
             role="alert"
@@ -974,6 +971,9 @@ function GraphPage() {
             </button>
           </div>
         )}
+
+      <div className="flex min-h-0 flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
+        <WorkspaceRail view={workspaceMode} onChange={handleModeChange} />
 
         {workspaceMode === "overview" && (
           <>
