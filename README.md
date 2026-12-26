@@ -1,61 +1,107 @@
-# Napier 
+# Napier — Software Intelligence for Your Company
 
-**The operating system for your company's software.**
+**See what a change will break before it ships.**
 
-Nykst builds one living model of everything your teams build — dependencies, architecture, legacy code, decisions, incidents, owners, signals and changes — so you can know the consequences before you change anything.
+Napier builds one living system model of your company's software — code,
+dependencies, architecture, history, decisions, incidents, owners and signals —
+so teams (and the AI agents they already use) know the consequences *before*
+they change anything.
 
-It is programmable workflow infrastructure for engineering teams and companies: it senses, remembers, reasons, predicts, acts, learns and governs in one loop.
+Programmable workflow infrastructure for engineering teams: it maps, reasons,
+guards, remembers what actually happened, and serves that memory back to every
+agent through MCP.
 
-[Live product →](https://nykst-software-intellegence.shuzalniraula.workers.dev/)
+**Live product:** https://napier-software-intelligence.shuzalniraula.workers.dev/
+
+> Naming note: the product is **Napier**. Some internal names still use the
+> legacy `nykst_` prefix (MCP tool names, `NYKST_*` env vars, the `gate/`
+> package). Those are kept for compatibility with existing agent/CI setups —
+> they are the same product.
 
 ## What it does
 
-- Connects GitHub, Gmail, Jira and coding agents into one company graph
-- Reads real code with compiler-level analysis: code, architecture, impact, history and memory
-- Answers `why is this code like this?` with citations from commits, PRs, decisions and signals in under two minutes
-- Runs unlimited named Co Work agents with role lenses, Economy batching and a keyless offline mode
-- Reviews changes before deployment, blocks unsafe ones, and produces guarded drafts, PR comments and Slack posts
-- **Remembers what actually happened**: every reviewed change is joined to the real CI or deploy outcome, turned into a confidence-scored lesson, and fed back into the next guard decision
-- **Serves that memory to every agent** through `nykst_consequence` (MCP), so a Claude Code or Codex session starts from what the company already paid for
-- Records every guarded decision in a hash-linked, append-only ledger
-- Inherits one risk budget across all workspaces in a company graph
-- Measures efficiency, economy and value from real events (`GET /api/company/evaluation`)
-- Produces a one-page, evidence-only company EEV report at `/company/report`
-- Enforces the safety guard server-side before any PR can be created
-- **Enforces itself in the pipeline**: `nykst gate` (in `gate/`) runs the blast-radius check on the exact before/after contents of every changed file as a required CI job or a local pre-push hook — a blocked change fails the build or the push, and no repository needs a web UI to onboard (the first run maps itself)
+- **Connects GitHub** (OAuth / GitHub App), plus **Slack, Jira and Gmail**
+  connectors, into one company graph.
+- **Reads real code with deterministic Rust engines** — dependency graph,
+  blast radius, silent drift, issue depth, closed-issue dossiers, cycles,
+  entrypoints, tests and architecture layers. No fabricated health scores:
+  the Scorecard is computed from real commit/PR/issue signals, and when there
+  is no data it shows an honest empty state.
+- **Five workspace views** for a connected repo: Overview, Issues, Co Work,
+  Buildspace, Scorecard.
+- **Buildspace — run your own coding agents inside Napier.** Connect the one
+  subscription/API key you already have and run it in Napier's sandbox clone
+  with repo evidence and blast context attached:
+  - **Claude Code** — native subscription workspace (browser sign-in, login
+    persists in the workspace)
+  - **Cursor** — native subscription workspace
+  - **Codex CLI, Gemini CLI, Qwen Code** — connect your credential, then run
+  - **OpenCode** — provider API keys, or **OpenCode Free models with no key
+    at all** (e.g. Big Pickle, with live fallback if a free model retires)
 
-Note: Nykst does **not** claim to run tests or deploy. CI is authoritative.
+  A diff only becomes *Ready* after Napier's four gates pass. Napier never
+  claims it deployed your change — your CI is authoritative.
+- **Reviews changes before they merge**: server-side safety guard before any
+  PR can be created, guarded drafts, PR comments and Slack posts.
+- **Enforces itself in the pipeline**: `nykst gate` (`gate/`) runs the
+  blast-radius check on the exact before/after contents of every changed
+  file as a required CI job or a local pre-push hook. A blocked change fails
+  the build or the push — no web UI needed to onboard.
+- **Co Work agents** with role lenses, Economy batching and Deep mode, plus
+  an offline mode.
+- **Measures real value** from real events (`GET /api/company/evaluation`)
+  and produces a one-page, evidence-only company report at `/company/report`.
 
 ## The Neural Consequence Layer
 
-The one thing a coding agent cannot build for itself: a shared, outcome-verified memory of
-**what this company actually paid for**.
+The one thing a coding agent cannot build for itself: a shared,
+outcome-verified memory of **what this company actually paid for**.
 
 ```
 review (guard verdict + score)
-   → real CI / deploy outcome        ← GitHub webhook, exact changed files
-   → attributed to that path         ← exact ref, then causal path match
-   → lesson with confidence          ← Wilson lower bound + recency decay
-   → next guard score adjusted       ← learned multiplier, per path
-   → next agent inherits it          ← nykst_consequence (MCP) + Co Work context
+   -> real CI / deploy outcome        <- GitHub webhook, exact changed files
+   -> attributed to that path         <- exact ref, then causal path match
+   -> lesson with confidence          <- Wilson lower bound + recency decay
+   -> next guard score adjusted       <- learned multiplier, per path
+   -> next agent inherits it          <- nykst_consequence (MCP) + Co Work context
 ```
 
-Every number comes from an observed review and an observed outcome. Nothing is invented, and
-when there is not enough evidence Nykst says so and stays neutral.
+Every number comes from an observed review and an observed outcome. Nothing
+is invented, and when there is not enough evidence Napier says so and stays
+neutral (`unproven`).
 
 | Module | Role |
 |---|---|
 | `src/lib/neural-consequence.ts` | Pure reasoning: lesson extraction, confidence, forecast, guard retune |
-| `src/lib/consequence-ledger.ts` | Prediction↔outcome join with exact / causal / repository attribution |
+| `src/lib/consequence-ledger.ts` | Prediction/outcome join with exact / causal / repository attribution |
 | `src/lib/consequence-memory.server.ts` | Persisted lesson store, workspace forecasts, refresh on outcome |
 | `src/lib/production-signals.ts` | Extracts the exact files each GitHub event touched |
 
-Lesson kinds: `protected-path`, `blind-spot`, `over-guard`, `stable-path`, `unproven`.
-Only the first four change behaviour; `unproven` means the guard stays neutral.
+Lesson kinds: `protected-path`, `blind-spot`, `over-guard`, `stable-path`,
+`unproven`. Only the first four change behaviour.
 
-## Technology Engineering allocation — Non-negotiable responsibility
+## MCP — Napier memory for any agent
 
-This allocation is exact, enforced by `npm run verify:stack` in CI, and cannot drift without a failing build.
+Napier exposes **11 MCP tools** over HTTP (`/api/mcp`, tool list at
+`/api/mcp/tools`) in `src/lib/mcp.server.ts`, so Claude Code, Codex, Cursor
+or any MCP client starts from the company's memory:
+
+`nykst_begin`, `list_repositories`, `get_architecture`, `get_impact`,
+`find_usages`, `search_files`, `nykst_blast_radius`, `nykst_consequence`,
+`nykst_latest_artifact`, `nykst_share_finding`, `nykst_propose_change`.
+
+MCP is *not* the same as Buildspace: MCP gives an external agent Napier's
+tools/memory, while Buildspace actually runs the agent CLI in Napier's
+sandbox (see below).
+
+## Technology — corrected and honest
+
+> **Read this first:** the percentages below are an *engineering
+> responsibility allocation*, enforced by `npm run verify:stack` — they are
+> **not** GitHub's language-byte share. Tracked bytes are TypeScript-dominant
+> (~91%; measured 2026-12-12 in `TECH-STACK.md`) because the product UI,
+> server routes and tests live there. The Rust/Go share is small in bytes
+> but authoritative in role: few lines, deterministic verdicts and services.
 
 | Technology | Allocation | Responsibility |
 |---|---|---|
@@ -70,42 +116,138 @@ This allocation is exact, enforced by `npm run verify:stack` in CI, and cannot d
 | Security, testing and reliability engineering | 3% | System-wide assurance |
 | **Total** | **100%** | |
 
-Full details: [TECH-STACK.md](TECH-STACK.md) · Automation: [AUTOMATION.md](AUTOMATION.md)
+Full contract, wiring checks and interface boundaries: [TECH-STACK.md](TECH-STACK.md).
 
-## Engine benchmark — measured, not claimed
+### What actually runs in production today
 
-[BENCHMARK.md](BENCHMARK.md) is generated by `npm run benchmark:engines` (also run in CI). It runs the compiled Rust engine and an equivalent TypeScript harness over this repository, checks that their blast-radius outputs are byte-identical, and publishes both outputs and measured timings side by side.
+| Piece | Where | Notes |
+|---|---|---|
+| Main app | Cloudflare Worker `napier-software-intelligence` | TanStack Start + Nitro (cloudflare preset), React 19, Vite, Tailwind CSS v4, Radix UI, Motion. Built with `npm run build`, deployed with Wrangler. |
+| Rust engines (WASM) | Cloudflare Worker `napier-issues` (`napier-worker/worker`) | classify / blast / drift / depth / closed verdicts via the `NAPIER_RUST` service binding. `requireRust: true` — no silent TypeScript fallback; if the engine is unavailable the verdict is withheld and labelled. |
+| Rust sandbox server | `napier-worker/server` (`napier-issues-serve`, port 8080) | Native binary: tree-sitter source scan, sandbox gates, Buildspace agent runner, native Claude/Cursor/Codex PTY bridges, and the keyless `/free-gen` endpoint. Configured for Fly.io in `fly.toml` (app `napier-software-intellegence-ticwwa`, region `sin`) — until that Fly deployment is active/billed, run it on any host you control or locally behind a Cloudflare Tunnel (see sandbox section below). |
+| Go backend | `go-backend/` | Job/MCP-analyze services and depth/closed orchestration (`/api/depth`, `/api/closed` -> Rust). Runs as a sidecar on the Fly sandbox host (port 8081); from the Cloudflare Worker it is env-gated via `GO_BACKEND_URL` and its status is reported honestly. |
+| PostgreSQL | Supabase (`supabase/migrations/`) | Authoritative model: workspaces, repos, issues, memory, ledger. pgvector there is also the Qdrant fallback. |
+| ClickHouse | `clickhouse/` + `src/lib/analytics.server.ts` | **Optional/env-gated** (`CLICKHOUSE_URL`); falls back to Supabase and reports which backend answered. Local stack in `docker-compose.yml`. |
+| Qdrant | `qdrant/` + `src/lib/vector-stores.server.ts` | **Optional/env-gated** (`QDRANT_URL`); falls back to Supabase pgvector. |
+| Redis | `src/lib/redis.server.ts` (Upstash REST) | **Optional/env-gated** (`UPSTASH_REDIS_REST_URL`/`TOKEN`); unconfigured means a clean cache miss, reported as `none` — never a silent in-memory substitute. |
+| Python ML | `python-ml/evaluate_fixes.py` | CI evaluation only (false-positive/negative rates, guard thresholds). Not part of the production request path. |
+| Agent CLIs (sandbox host) | Fly image / local sandbox host | Claude Code, Codex, Cursor Agent, Gemini CLI, Qwen Code, OpenCode installed on the sandbox host only. Users bring their own subscriptions/keys; Napier does not provide them. |
 
-The visible impact verdict in the graph dossier is now produced by Rust/WASM with `requireRust: true` end to end — no TypeScript level is substituted when the engine is unavailable; the verdict is withheld and shown as such. The Redis cache adapter is wired into company metrics and the infrastructure panel; it activates with `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, and reports `none` honestly when unconfigured. `npm run verify:stack` fails if either wiring is removed.
+Local full stack (postgres, redis, clickhouse, qdrant, rust-engine,
+go-backend): `docker compose up -d` — see [TECH-STACK.md](TECH-STACK.md).
 
-> GitHub's language bar counts source bytes, not engineering responsibility, so it stays TypeScript-dominant — that is expected and honest. Vendored TypeScript declarations and generated route files are excluded through `.gitattributes` so they are not misattributed to this project. The 100% allocation is documented in [TECH-STACK.md](TECH-STACK.md) and enforced by `npm run verify:stack`; see also [BENCHMARK.md](BENCHMARK.md) for measured Rust output.
+## Buildspace sandbox — required for agent runs
+
+Buildspace agent runs (including OpenCode Free and keyless chat fallback)
+execute on a **reachable Rust sandbox server**, never in the browser or the
+Cloudflare Worker. Configure the Worker with two secrets:
+
+```bash
+wrangler secret put NAPIER_SANDBOX_URL   # e.g. https://<your-sandbox-app>.fly.dev
+wrangler secret put NAPIER_SANDBOX_KEY   # same value as the sandbox SANDBOX_SHARED_SECRET
+```
+
+Health/diagnosis: `GET /api/sandbox/health` reports a stage — `ready`,
+`not_configured`, `dns_or_proxy` (Cloudflare 1016/530: the hostname does not
+resolve), `auth`, `cli_missing`, `network`, or `upstream_error`.
+
+- **Stable/public:** deploy `napier-worker/server` on Fly (see
+  [napier-worker/README.md](napier-worker/README.md) and `fly.toml`) and point
+  the secrets above at that stable URL.
+- **Local development (Windows):** run `scripts\connect-local-sandbox.bat` —
+  it starts `napier-issues-serve`, opens a Cloudflare Tunnel, updates the
+  Worker secrets and verifies health. Tunnel (`*.trycloudflare.com`) URLs are
+  **ephemeral**: if the tunnel restarts the URL changes and the old one dies
+  with error 1016 until you re-run the script. Keep the PC awake and both
+  processes running while using agents.
+
+Without a reachable sandbox, graph/code analysis still works, but agent runs
+fail closed with a structured error naming the problem.
+
+## Configuration
+
+Public vars live in `wrangler.jsonc` (`SUPABASE_URL`,
+`SUPABASE_PUBLISHABLE_KEY`, `GITHUB_CLIENT_ID`, `GITHUB_APP_SLUG`,
+`GITHUB_REDIRECT_URI`, `NAPIER_RUST_URL`, `NYKST_ADMIN_GITHUB_ID`).
+Secrets (never commit values): `SUPABASE_SERVICE_ROLE_KEY`,
+`GITHUB_CLIENT_SECRET` (or `CLIENT_SECRET`), `NYKST_BYOK_SECRET` (encrypts
+BYOK keys and Buildspace agent connections), `NAPIER_SANDBOX_URL`,
+`NAPIER_SANDBOX_KEY`, and optionally `GO_BACKEND_URL`, `CLICKHOUSE_URL`,
+`QDRANT_URL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`.
+See [LAUNCH.md](LAUNCH.md) for the full runbook and
+[GITHUB-APP-SETUP.md](GITHUB-APP-SETUP.md) for the GitHub App.
 
 ## Run it
 
+Prerequisites: Node.js + npm, Bun (for `npm test`), and — only for the
+Rust/Go checks — Cargo and Go.
+
 ```bash
 npm install
-npm run dev
-npm test                 # 331 TypeScript tests
-npm run verify:stack     # assert the exact 100% allocation and every layer
-npm run verify:rust      # build + test the Rust engine (30%)
+npm run dev              # Vite dev server
+npm test                 # 496 tests across 85 files (Bun test, verified 2026-12-26)
+npx tsc --noEmit         # typecheck
+npm run verify:stack     # exact 100% allocation + every layer wired
+npm run verify:rust      # build + test the Rust engines (30%)
 npm run verify:go        # build + test the Go backend (20%)
-npm run ship             # build → Cloudflare deploy → live verification
+npm run verify:all       # stack + rust + go + tests + typecheck
+npm run ship             # build -> Cloudflare deploy -> live verification
 ```
 
-No AI key is required for the core value. The Rust engine and Go backend build and test automatically in CI on every push; see [AUTOMATION.md](AUTOMATION.md).
+No AI key is required for the core analysis value. Chat/code intelligence
+uses a user BYOK key, an operator platform key, or — with no key — the
+sandbox's OpenCode free models via `/free-gen`. CI builds and tests the
+Rust and Go layers on every push; see [AUTOMATION.md](AUTOMATION.md).
+
+## Engine benchmark — measured, not claimed
+
+[BENCHMARK.md](BENCHMARK.md) is generated by `npm run benchmark:engines`.
+It runs the compiled Rust engine and an equivalent TypeScript harness over
+this repository, checks that their blast-radius outputs are identical, and
+publishes outputs and timings side by side. Re-run the command to reproduce
+it with current numbers instead of trusting the committed snapshot.
 
 ## Supabase migrations
 
-Apply in order from `supabase/migrations/`. The latest additions are:
+Apply in order from `supabase/migrations/`. Recent additions include:
 
-- `20261128000000_workspace_policies.sql`
-- `20261128010000_decision_ledger.sql`
-- `20261128020000_company_graph.sql`
-- `20261128030000_workspace_memory_vectors.sql`
-- `20261128040000_worker_jobs.sql`
-- `20261202000000_neural_consequence_memory.sql` ← consequence lesson store
+- `20261202000000_neural_consequence_memory.sql` — consequence lesson store
+- `20261203000000_industry_memory.sql`
+- `20261213000000_user_agent_connections.sql` — encrypted per-user agent credentials
+- `20261214000000_opencode_agent_connections.sql`,
+  `20261214000000_team_org_units.sql`
+- `20261215000000_gemini_qwen_agent_connections.sql`
+- `20261216000000_agent_connections_all_agents.sql`
+- `20261217000000_terms_acceptances.sql`
+- `20261218000000_github_app_installations.sql`
+- `20261219000000_consequence_memories.sql`,
+  `20261219010000_history_backfill_tables.sql`
 
-The consequence layer works **before** its migration is applied: lessons are derived from the raw
-review/outcome stream, and the migration only makes that memory durable and queryable.
+The consequence layer works **before** its migration is applied: lessons are
+derived from the raw review/outcome stream, and the migration only makes
+that memory durable and queryable.
 
-`LAUNCH.md` has the full runbook and optional service configuration.
+## Honest limitations
+
+- Napier does **not** claim to run your tests or deploy your code. Sandbox
+  gates run the configured gate commands in a disposable clone for proof,
+  but your CI remains authoritative for merging and shipping.
+- Buildspace agent runs need a reachable sandbox host and **your own**
+  provider subscription/API key (except OpenCode Free models). Napier is the
+  workspace, memory and guard layer on top of the agent — it does not
+  replace Claude/Codex/Gemini/etc. accounts.
+- ClickHouse, Qdrant, Redis and the Go backend are env-gated adapters:
+  when their env vars are absent Napier falls back explicitly and reports
+  it at `/api/company/infrastructure` — it never pretends they ran.
+- The membership checkout in this deployment is simulated in-browser; no
+  real card is charged and no payment data is stored.
+
+## More docs
+
+- [TECH-STACK.md](TECH-STACK.md) — technology contract and deployment topology
+- [AUTOMATION.md](AUTOMATION.md) — CI automation
+- [BENCHMARK.md](BENCHMARK.md) — generated Rust vs TypeScript benchmark
+- [LAUNCH.md](LAUNCH.md) — launch runbook and optional service config
+- [GITHUB-APP-SETUP.md](GITHUB-APP-SETUP.md) — GitHub App setup
+- [gate/README.md](gate/README.md) — `nykst gate` CI/pre-push enforcement
+- [napier-worker/README.md](napier-worker/README.md) — Rust engines and sandbox server

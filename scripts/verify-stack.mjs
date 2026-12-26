@@ -235,7 +235,7 @@ const WIRING = [
   },
   {
     file: "src/routes/api.issues.depth.ts",
-    marker: "ISSUES_WORKER_URL}/depth",
+    marker: 'fetchRustWorker(context, "/depth"',
     label: "Panel reaches Rust depth through the Cloudflare wasm worker",
   },
   {
@@ -250,7 +250,7 @@ const WIRING = [
   },
   {
     file: "src/routes/api.issues.closed.ts",
-    marker: "ISSUES_WORKER_URL}/closed",
+    marker: 'fetchRustWorker(context, "/closed"',
     label: "Panel reaches closed-issue Rust path through the Cloudflare wasm worker",
   },
   {
