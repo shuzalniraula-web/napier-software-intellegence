@@ -130,7 +130,9 @@ pub fn strip_ansi(text: &str) -> String {
 /// Detects Claude's OAuth authorize URL in raw PTY output.
 pub fn detect_auth_url(text: &str) -> Option<String> {
     const PREFIX: &str = "https://claude.ai/oauth/authorize";
-    let start = text.find(PREFIX)?;
+    // LAST occurrence: after a rejected code the rolling tail still
+    // contains the dead URL earlier; the fresh retry URL is the last one.
+    let start = text.rfind(PREFIX)?;
     let tail = &text[start..];
     let end = tail
         .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | ')' | ']'))
@@ -412,6 +414,10 @@ pub struct ClaudeSession {
     tx: broadcast::Sender<String>,
     log: Arc<Mutex<VecDeque<String>>>,
     auth_url: Arc<Mutex<Option<String>>>,
+    /// A URL whose code was rejected: kept so the rolling output tail
+    /// (which still contains the dead URL text) cannot re-broadcast it
+    /// in a tight detect/clear loop with the error recovery below.
+    failed_url: Arc<Mutex<Option<String>>>,
     authenticated: Arc<AtomicBool>,
     /// First-run onboarding prompts already auto-advanced this session.
     auto_advanced: Arc<Mutex<HashSet<String>>>,
@@ -529,6 +535,7 @@ fn spawn_claude(
         tx,
         log: Arc::new(Mutex::new(VecDeque::new())),
         auth_url: Arc::new(Mutex::new(None)),
+        failed_url: Arc::new(Mutex::new(None)),
         auto_advanced: Arc::new(Mutex::new(HashSet::new())),
         authenticated: Arc::new(AtomicBool::new(is_authenticated(home))),
         events_path,
@@ -561,11 +568,99 @@ fn spawn_claude(
                             tail = tail.split_off(tail.len() - 8192);
                         }
                         if let Some(url) = detect_auth_url(&tail) {
-                            let mut stored = session.auth_url.lock().expect("auth url lock");
-                            if stored.as_deref() != Some(url.as_str()) {
-                                *stored = Some(url.clone());
-                                drop(stored);
-                                session.broadcast(json!({ "type": "auth_url", "url": url }));
+                            let is_failed = session
+                                .failed_url
+                                .lock()
+                                .expect("failed url lock")
+                                .as_deref()
+                                == Some(url.as_str());
+                            if !is_failed {
+                                let mut stored =
+                                    session.auth_url.lock().expect("auth url lock");
+                                if stored.as_deref() != Some(url.as_str()) {
+                                    *stored = Some(url.clone());
+                                    drop(stored);
+                                    // A fresh URL begins a fresh attempt: the
+                                    // next rejection must be recoverable again.
+                                    session
+                                        .auto_advanced
+                                        .lock()
+                                        .expect("auto-advanced lock")
+                                        .remove("oauth-error");
+                                    session.broadcast(json!({ "type": "auth_url", "url": url }));
+                                }
+                            }
+                        }
+                        // Rejected code (incomplete / expired / already
+                        // used): Claude prints "OAuth error: That code
+                        // wasn't accepted... Press Enter to retry". Recover
+                        // automatically — clear the dead URL, reset the
+                        // auto-advance flags so the retry path re-enters
+                        // through the menus, press Enter, and surface the
+                        // reason. The next auth_url broadcast updates the
+                        // modal link with no user action.
+                        // Positional guard: only recover when the error
+                        // text appears AFTER the last printed URL (the
+                        // rolling tail retains both; a fresh URL printed
+                        // after an old error must not be killed by it).
+                        let err_at = tail
+                            .rfind("OAuth error")
+                            .or_else(|| tail.rfind("OAutherror:"));
+                        let url_at = tail.rfind("https://claude.ai/oauth/authorize");
+                        if err_at.is_some_and(|e| url_at.is_none_or(|u| e > u)) {
+                            let fresh = {
+                                let mut done =
+                                    session.auto_advanced.lock().expect("auto-advanced lock");
+                                let f = done.insert("oauth-error".to_string());
+                                done.remove("theme");
+                                done.remove("login-method");
+                                f
+                            };
+                            if fresh {
+                                *session.auth_url.lock().expect("auth url lock") = None;
+                                *session.failed_url.lock().expect("failed url lock") = None;
+                                // Forget the dead attempt entirely: the
+                                // retry reprints the (same) authorize URL,
+                                // and a cleared tail + marker lets it be
+                                // detected and broadcast as fresh (a new
+                                // approval issues a new code for it).
+                                tail.clear();
+                                session.broadcast(json!({
+                                    "type": "error",
+                                    "message": "That code wasn't accepted (incomplete, expired, or already used). Napier is fetching a fresh sign-in link…",
+                                }));
+                                session.broadcast(json!({
+                                    "type": "status",
+                                    "authenticated": false,
+                                    "authUrl": null,
+                                }));
+                                session.broadcast(json!({
+                                    "type": "output",
+                                    "text": "\r\n[Napier: code rejected — requesting a fresh sign-in link]\r\n",
+                                }));
+                                // Delayed, persistent retry Enter: sent
+                                // immediately it is buffered before the
+                                // retry screen mounts and lost (verified
+                                // live). Retry every 1.2s, but stop as soon
+                                // as a fresh URL is stored — so we never
+                                // submit an empty code at the paste prompt.
+                                // The login-method auto-advance fires when
+                                // the menu reappears in between.
+                                let session_retry = session.clone();
+                                std::thread::spawn(move || {
+                                    for _ in 0..5 {
+                                        std::thread::sleep(Duration::from_millis(1200));
+                                        let has_url = session_retry
+                                            .auth_url
+                                            .lock()
+                                            .expect("auth url lock")
+                                            .is_some();
+                                        if has_url {
+                                            break;
+                                        }
+                                        let _ = session_retry.write_input("\r");
+                                    }
+                                });
                             }
                         }
                         // First-run onboarding auto-advance: a fresh

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "motion/react";
 import { Bot, ExternalLink, Loader2, X } from "lucide-react";
@@ -31,6 +31,13 @@ export function ConnectClaudeModal({
   onRetry: () => void;
 }) {
   const [code, setCode] = useState("");
+  const [justSent, setJustSent] = useState(false);
+
+  // A changed link means a fresh attempt (previous code concluded) —
+  // clear the "sent" state so the hint resets for the new code.
+  useEffect(() => {
+    setJustSent(false);
+  }, [authUrl]);
 
   if (!open || typeof document === "undefined") return null;
 
@@ -39,6 +46,7 @@ export function ConnectClaudeModal({
     if (!trimmed || submitting) return;
     onSubmitCode(trimmed);
     setCode("");
+    setJustSent(true);
   };
 
   return createPortal(
@@ -94,8 +102,11 @@ export function ConnectClaudeModal({
               2
             </span>
             <span className="text-muted-foreground">
-              Claude shows a code — paste it below and press Connect. It goes straight into your
-              Claude session.
+              After you approve, Claude shows a one-time code in this browser tab — copy the{" "}
+              <span className="text-foreground font-medium">whole code</span> (including any{" "}
+              <span className="font-mono">#…</span> part) and paste it below within a few minutes.
+              It works once, only for the link above. This window stays open and connects
+              automatically — you don&apos;t need to install or download anything.
             </span>
           </li>
         </ol>
@@ -149,6 +160,13 @@ export function ConnectClaudeModal({
             {submitting && <Loader2 className="size-4 animate-spin" />}
             Connect Claude Code
           </button>
+          {justSent && (
+            <p className="text-muted-foreground text-[11px] leading-relaxed" role="status">
+              {submitting
+                ? "Code sent to your Claude session — keep this window open while Claude confirms…"
+                : "Claude didn't accept that code (it may have expired or been used). Napier is fetching a fresh link above — approve it again and paste the new code."}
+            </p>
+          )}
         </div>
 
         <p className="text-muted-foreground text-center text-[10px] leading-relaxed">

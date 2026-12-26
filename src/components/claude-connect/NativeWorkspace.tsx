@@ -185,12 +185,16 @@ export function NativeWorkspace({
           setAuthUrl(parsed.url);
           setPhaseBoth("waiting-auth");
           setModalOpen(true);
+          // A fresh link means the previous attempt concluded (e.g.
+          // its code was rejected) — re-enable the Connect button.
+          setCodeSubmitting(false);
         } else if (parsed.type === "output") {
           appendOutput(parsed.text ?? "");
         } else if (parsed.type === "hook" && parsed.event) {
           handleHookEvent(parsed.event);
         } else if (parsed.type === "error" && parsed.message) {
           pushSystem(parsed.message, "error");
+          setCodeSubmitting(false);
         }
       };
       ws.onclose = () => {
