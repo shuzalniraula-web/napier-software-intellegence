@@ -122,6 +122,54 @@ export function GraphCanvas({
 
   const dense = children.length > DENSE_THRESHOLD;
   const points = useMemo(() => {
+    const nodeW = dense ? 200 : 260;
+    const nodeH = dense ? 46 : 56;
+    const padX = 18;
+    const padY = 14;
+    const relax = (items: Array<{ node: GraphNode; x: number; y: number }>) => {
+      const pts = items.map((p) => ({ ...p }));
+      for (let iter = 0; iter < 28; iter += 1) {
+        let moved = false;
+        for (let i = 0; i < pts.length; i += 1) {
+          for (let j = i + 1; j < pts.length; j += 1) {
+            const a = pts[i]!;
+            const b = pts[j]!;
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const minDx = nodeW + padX;
+            const minDy = nodeH + padY;
+            const overlapX = minDx - Math.abs(dx);
+            const overlapY = minDy - Math.abs(dy);
+            if (overlapX > 0 && overlapY > 0) {
+              moved = true;
+              if (overlapX < overlapY) {
+                const shift = (overlapX / 2 + 0.5) * (dx === 0 ? (j % 2 === 0 ? 1 : -1) : Math.sign(dx));
+                a.x -= shift; b.x += shift;
+              } else {
+                const shift = (overlapY / 2 + 0.5) * (dy === 0 ? (j % 2 === 0 ? 1 : -1) : Math.sign(dy));
+                a.y -= shift; b.y += shift;
+              }
+            }
+          }
+          const p = pts[i]!;
+          p.x = Math.max(nodeW / 2 + 16, Math.min(W - nodeW / 2 - 16, p.x));
+          p.y = Math.max(nodeH / 2 + 16, Math.min(H - nodeH / 2 - 16, p.y));
+          const nearCenterX = Math.abs(p.x - cx) < 250;
+          const nearCenterY = Math.abs(p.y - cy) < 125;
+          if (nearCenterX && nearCenterY) {
+            const pushLeft = p.x < cx ? -1 : 1;
+            const pushUp = p.y < cy ? -1 : 1;
+            const dxEdge = (250 - Math.abs(p.x - cx)) * pushLeft;
+            const dyEdge = (125 - Math.abs(p.y - cy)) * pushUp;
+            if (Math.abs(dxEdge) < Math.abs(dyEdge)) p.x += dxEdge;
+            else p.y += dyEdge;
+          }
+        }
+        if (!moved) break;
+      }
+      return pts;
+    };
+
     if (dense) {
       // Grid of slots around the center, nearest first, so the most important
       // children (they arrive sorted) sit closest to the node they belong to.
@@ -137,21 +185,23 @@ export function GraphCanvas({
       slots.sort(
         (a, b) => Math.hypot((a.x - cx) / 1.4, a.y - cy) - Math.hypot((b.x - cx) / 1.4, b.y - cy),
       );
-      return children.slice(0, slots.length).map((child, i) => ({ node: child, ...slots[i]! }));
+      return relax(children.slice(0, slots.length).map((child, i) => ({ node: child, ...slots[i]! })));
     }
     const n = Math.max(children.length, 1);
-    const radiusX = Math.min(n > 8 ? 470 : 410, W * 0.36);
-    const radiusY = Math.min(n > 8 ? 330 : 285, H * 0.4);
+    const radiusX = Math.min(n > 8 ? 540 : 470, W * 0.41);
+    const radiusY = Math.min(n > 8 ? 380 : 330, H * 0.43);
 
-    return children.map((child, i) => {
-      const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
-      return {
-        node: child,
-        x: cx + Math.cos(angle) * radiusX,
-        y: cy + Math.sin(angle) * radiusY,
-      };
-    });
-  }, [children, cx, cy, dense]);
+    return relax(
+      children.map((child, i) => {
+        const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
+        return {
+          node: child,
+          x: cx + Math.cos(angle) * radiusX,
+          y: cy + Math.sin(angle) * radiusY,
+        };
+      }),
+    );
+  }, [children, cx, cy, dense, W, H]);
   const hiddenCount = children.length - points.length;
 
   return (
