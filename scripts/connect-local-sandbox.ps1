@@ -282,9 +282,21 @@ if (Test-Path $TunnelUrlFile) {
     # Stale-path guard: tunnel answers but from an older server (no "clis")
     # while the direct local server reports CLIs -> restart tunnel below.
     $stale = ($probe -and $null -eq $probe.clis -and $null -ne $health.clis)
+    # Dead-tunnel guard: Cloudflare expires quick tunnels server-side
+    # while the local cloudflared process stays alive retrying forever
+    # ("Unauthorized: Tunnel not found" in cloudflared-err.log) — the
+    # site then fails with 1016 even though this PC looks healthy.
+    # A saved URL that no longer answers /health is dead: kill the
+    # tracked cloudflared instead of leaving a zombie retry loop beside
+    # the fresh tunnel started below.
+    $dead = -not $probe
     if ($probe -and -not $stale) { $tunnelUrl = $saved; Write-Host "Reusing live tunnel: $tunnelUrl" -ForegroundColor Green }
-    elseif ($stale) {
-      Write-Host "Saved tunnel reaches a stale server - restarting it ..."
+    elseif ($stale -or $dead) {
+      if ($dead) {
+        Write-Host "Saved tunnel no longer answers (expired server-side, HTTP 1016) - restarting it ..."
+      } else {
+        Write-Host "Saved tunnel reaches a stale server - restarting it ..."
+      }
       if (Test-Path $TunnelPidFile) {
         $oldPid = (Get-Content $TunnelPidFile -Raw).Trim()
         $oldProc = Get-Process -Id $oldPid -ErrorAction SilentlyContinue
