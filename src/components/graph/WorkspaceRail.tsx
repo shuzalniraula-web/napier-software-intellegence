@@ -39,7 +39,7 @@ export function WorkspaceRail({
   return (
     <nav
       aria-label="Workspace views"
-      className="border-border bg-card/40 hidden w-[184px] shrink-0 flex-col border-r px-2.5 py-4 backdrop-blur md:flex"
+      className="hidden w-[184px] shrink-0 flex-col border-r border-white/[0.06] bg-white/[0.02] px-2.5 py-4 backdrop-blur md:flex"
     >
       <p className="text-muted-foreground/70 px-2 pb-3 font-mono text-[9px] tracking-[0.22em] uppercase">
         Workspace
@@ -96,7 +96,7 @@ export function WorkspaceRailMobile({
     <div
       role="tablist"
       aria-label="Workspace views"
-      className="border-border bg-surface/90 md:hidden flex items-center gap-1 rounded-xl border p-1"
+      className="md:hidden flex items-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.04] p-1 backdrop-blur"
     >
       {ITEMS.map((item) => {
         const active = view === item.id;
