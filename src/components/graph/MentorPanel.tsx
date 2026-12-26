@@ -40,6 +40,7 @@ import { SafeBoundary } from "@/components/SafeBoundary";
 import { openApiSettings } from "@/lib/ai-client";
 import { NativeWorkspace } from "@/components/claude-connect/NativeWorkspace";
 import { NativeCursorWorkspace } from "@/components/cursor-connect/NativeCursorWorkspace";
+import { CodexNativeWorkspace } from "@/components/codex-connect/CodexNativeWorkspace";
 import { IssueDeepDive } from "@/components/team/IssueDeepDive";
 import { enrichLiveIssueFiles } from "@/lib/issue-depth";
 import {
@@ -1692,6 +1693,7 @@ function AgentRunnerCard({
   onAgentChange,
   onOpenNativeClaude,
   onOpenNativeCursor,
+  onOpenNativeCodex,
 }: {
   repositoryFullName: string;
   issues: Array<{ id: string; title: string; file?: string; evidence: string }>;
@@ -1716,6 +1718,8 @@ function AgentRunnerCard({
   onOpenNativeClaude?: (() => void) | undefined;
   /** Opens the native PTY-backed Cursor workspace (simple mode, Cursor pill). */
   onOpenNativeCursor?: (() => void) | undefined;
+  /** Opens the native PTY-backed Codex workspace (simple mode, Codex pill). */
+  onOpenNativeCodex?: (() => void) | undefined;
 }) {
   const [internalAgent, setInternalAgent] = useState<AgentId>("claude");
   const agent: AgentId = agentValue ?? internalAgent;
@@ -2018,13 +2022,16 @@ function AgentRunnerCard({
       // Settings (one place), Claude subscription lives in its workspace.
       if (agent === "claude" && onOpenNativeClaude) onOpenNativeClaude();
       else if (agent === "cursor" && onOpenNativeCursor) onOpenNativeCursor();
+      else if (agent === "codex" && onOpenNativeCodex) onOpenNativeCodex();
       else openApiSettings();
       return `${message} — connect ${AGENT_LABELS[agent]} in API Settings${
         agent === "claude"
           ? " or open the Claude workspace"
           : agent === "cursor"
             ? " or Connect Cursor to use your subscription natively"
-            : ""
+            : agent === "codex"
+              ? " or open the Codex workspace to sign in with your ChatGPT/Codex account"
+              : ""
       }, then run again.`;
     }
     return message;
@@ -2224,6 +2231,15 @@ function AgentRunnerCard({
                       Open Cursor workspace
                     </button>
                   )}
+                  {agent === "codex" && onOpenNativeCodex && (
+                    <button
+                      type="button"
+                      onClick={onOpenNativeCodex}
+                      className="text-muted-foreground hover:text-foreground text-[11px] underline-offset-4 hover:underline"
+                    >
+                      Open Codex workspace
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -2290,6 +2306,15 @@ function AgentRunnerCard({
                   <button
                     type="button"
                     onClick={onOpenNativeCursor}
+                    className="text-primary text-[11px] font-medium underline-offset-4 hover:underline"
+                  >
+                    Native workspace
+                  </button>
+                )}
+                {agent === "codex" && onOpenNativeCodex && (
+                  <button
+                    type="button"
+                    onClick={onOpenNativeCodex}
                     className="text-primary text-[11px] font-medium underline-offset-4 hover:underline"
                   >
                     Native workspace
@@ -2505,6 +2530,7 @@ function AgentRunnerCard({
                       if (!connected) {
                         if (id === "claude" && onOpenNativeClaude) onOpenNativeClaude();
                         else if (id === "cursor" && onOpenNativeCursor) onOpenNativeCursor();
+                        else if (id === "codex" && onOpenNativeCodex) onOpenNativeCodex();
                         else setShowConnect(true);
                       }
                     }}
@@ -2586,6 +2612,17 @@ function AgentRunnerCard({
                   className="text-primary text-[12px] font-medium underline-offset-4 hover:underline"
                 >
                   Connect Cursor — use your subscription →
+                </button>
+              </div>
+            )}
+            {agent === "codex" && onOpenNativeCodex && (
+              <div>
+                <button
+                  type="button"
+                  onClick={onOpenNativeCodex}
+                  className="text-primary text-[12px] font-medium underline-offset-4 hover:underline"
+                >
+                  Connect Codex — use your ChatGPT/Codex account →
                 </button>
               </div>
             )}
@@ -3252,6 +3289,7 @@ function MentorPanelInner({
   const [buildspaceAgent, setBuildspaceAgent] = useState<AgentId>("claude");
   const [showNativeClaude, setShowNativeClaude] = useState(false);
   const [showNativeCursor, setShowNativeCursor] = useState(false);
+  const [showNativeCodex, setShowNativeCodex] = useState(false);
   const [runnerKey, setRunnerKey] = useState(0);
 
   useEffect(() => {
@@ -4554,6 +4592,11 @@ function MentorPanelInner({
                     repositoryFullName={deepRepository}
                     onClose={() => setShowNativeCursor(false)}
                   />
+                ) : showNativeCodex ? (
+                  <CodexNativeWorkspace
+                    repositoryFullName={deepRepository}
+                    onClose={() => setShowNativeCodex(false)}
+                  />
                 ) : (
                   <BuildspaceSimple
                     repositoryFullName={deepRepository}
@@ -4615,6 +4658,7 @@ function MentorPanelInner({
                         onAgentChange={setBuildspaceAgent}
                         onOpenNativeClaude={() => setShowNativeClaude(true)}
                         onOpenNativeCursor={() => setShowNativeCursor(true)}
+                        onOpenNativeCodex={() => setShowNativeCodex(true)}
                         onRunComplete={(entry) =>
                           setBuildspaceHistory((prev) => [entry, ...prev].slice(0, 20))
                         }
