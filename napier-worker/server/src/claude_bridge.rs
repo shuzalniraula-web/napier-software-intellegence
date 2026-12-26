@@ -45,9 +45,27 @@ const MAX_SESSIONS: usize = 32;
 const LOG_CHUNKS_CAP: usize = 200;
 
 pub fn workspaces_base() -> PathBuf {
-    std::env::var("CLAUDE_WORKSPACES_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("/tmp/napier-claude-workspaces"))
+    if let Ok(v) = std::env::var("CLAUDE_WORKSPACES_DIR") {
+        return PathBuf::from(v);
+    }
+    // Windows: the POSIX "/tmp/..." default becomes a DRIVE-RELATIVE path
+    // (rooted on the current drive, no letter). The agent CLIs (Node)
+    // resolve auth/config locations under such a HOME/APPDATA differently
+    // than Rust's fs APIs do — verified live: `cursor-agent status` with
+    // HOME=/tmp/... reports "unauthenticated" while the same home spelled
+    // C:\tmp\... reports authenticated, so a completed browser login was
+    // never detected and the workspace spun on "waiting for sign-in".
+    // An absolute drive-lettered base fixes every bridge (Claude/Cursor/
+    // Codex share it) and keeps the same on-disk location users already
+    // logged into.
+    #[cfg(windows)]
+    {
+        PathBuf::from(r"C:\tmp\napier-claude-workspaces")
+    }
+    #[cfg(not(windows))]
+    {
+        PathBuf::from("/tmp/napier-claude-workspaces")
+    }
 }
 
 pub(crate) fn sanitize_user_key(raw: &str) -> Result<String, (StatusCode, String)> {

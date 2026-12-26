@@ -488,8 +488,33 @@ async fn cursor_authenticated(home: &Path, data_dir: &Path) -> bool {
     let Ok(program) = cursor_agent_preflight() else {
         return false;
     };
-    let mut cmd = napier_orchestrator::sandbox::tokio_command(&program);
-    cmd.args(["status", "--format", "json"])
+    // Windows: NEVER route this through the .cmd -> PowerShell launcher.
+    // With env_clear() the PowerShell shim dies at startup ("The type
+    // initializer for 'System.Management.Automation.Utils' threw an
+    // exception", verified live in the server log) — the status check
+    // then fails forever, a completed browser login is never detected,
+    // and the workspace spins on "waiting for sign-in" after Cursor
+    // already said "You're all set". Run the same direct node entry the
+    // PTY spawn uses (cursor_direct_node) so no PowerShell is involved.
+    let mut cmd = if cfg!(windows) {
+        match cursor_direct_node() {
+            Some((node_bin, index_js)) => {
+                let mut c = tokio::process::Command::new(node_bin);
+                c.arg(index_js).arg("status").arg("--format").arg("json");
+                c
+            }
+            None => {
+                let mut c = napier_orchestrator::sandbox::tokio_command(&program);
+                c.args(["status", "--format", "json"]);
+                c
+            }
+        }
+    } else {
+        let mut c = napier_orchestrator::sandbox::tokio_command(&program);
+        c.args(["status", "--format", "json"]);
+        c
+    };
+    cmd
         .env_clear()
         .env("HOME", home)
         .env("CURSOR_DATA_DIR", data_dir)
@@ -522,12 +547,56 @@ async fn cursor_authenticated(home: &Path, data_dir: &Path) -> bool {
     // Same Windows isolation as apply_cursor_env: the status check must
     // read the per-user home, not the operator profile.
     cmd.env("USERPROFILE", home);
+    if std::env::var_os("CURSOR_STATUS_DEBUG").is_some() {
+        eprintln!(
+            "[napier-cursor] status env home={} data_dir={} cwd={} path_has_cursor={}",
+            home.display(),
+            data_dir.display(),
+            std::env::current_dir()
+                .map(|p| p.display().to_string())
+                .unwrap_or_default(),
+            std::env::var("PATH").unwrap_or_default().contains("cursor-agent")
+        );
+    }
     let output = tokio::time::timeout(Duration::from_secs(15), cmd.output()).await;
     match output {
         Ok(Ok(out)) if out.status.success() => {
-            parse_status_json(&String::from_utf8_lossy(&out.stdout))
+            let text = String::from_utf8_lossy(&out.stdout).into_owned();
+            let authed = parse_status_json(&text);
+            if !authed {
+                // Diagnostic: was it a clean "not authenticated" answer, or
+                // unparseable output (shim noise before the JSON)?
+                eprintln!(
+                    "[napier-cursor] status check exit=ok authed=false stdout_len={} head={:?}",
+                    text.len(),
+                    &text.chars().take(48).collect::<String>()
+                );
+            }
+            authed
         }
-        _ => false,
+        Ok(Ok(out)) => {
+            eprintln!(
+                "[napier-cursor] status check exit={} stderr_tail={:?}",
+                out.status,
+                String::from_utf8_lossy(&out.stderr)
+                    .chars()
+                    .rev()
+                    .take(300)
+                    .collect::<String>()
+                    .chars()
+                    .rev()
+                    .collect::<String>()
+            );
+            false
+        }
+        Ok(Err(e)) => {
+            eprintln!("[napier-cursor] status check spawn failed: {e}");
+            false
+        }
+        Err(_) => {
+            eprintln!("[napier-cursor] status check timed out after 15s");
+            false
+        }
     }
 }
 
