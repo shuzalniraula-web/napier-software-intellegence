@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   Bot,
   CheckCircle2,
   ChevronDown,
@@ -35,6 +36,7 @@ import type { ProblemTrace, RepositorySnapshot } from "@/lib/repository-graph";
 import { CoworkAgents } from "./CoworkAgents";
 import { VirtualCodeLab } from "./VirtualCodeLab";
 import { BuildspaceSimple, type AnalyzedFileLike } from "./BuildspaceSimple";
+import { DottedOrb } from "./DottedOrb";
 import { OPENCODE_FREE_MODELS, OPENCODE_FREE_SHORTLIST } from "@/lib/model-catalog";
 import { SafeBoundary } from "@/components/SafeBoundary";
 import { openApiSettings } from "@/lib/ai-client";
@@ -2163,14 +2165,26 @@ function AgentRunnerCard({
       )}
       <>
         {simple && repositoryFullName && (
-          <div className="space-y-3">
-            <p className="text-muted-foreground/70 font-mono text-[10px] tracking-[0.2em] uppercase">
-              Buildspace
-            </p>
-            <h3 className="text-[32px] leading-[1.1] font-semibold tracking-tight text-balance sm:text-[36px]">
-              What should we build?
-            </h3>
-          </div>
+          <AnimatePresence initial={false}>
+            {!running && !result && (
+              <motion.div
+                key="buildspace-hero"
+                exit={{ opacity: 0, scale: 0.9, filter: "blur(6px)", height: 0 }}
+                transition={SPRING_BOUNCY}
+                className="space-y-2 overflow-hidden text-center"
+              >
+                <div className="flex justify-center">
+                  <DottedOrb />
+                </div>
+                <p className="text-muted-foreground/60 font-mono text-[10px] tracking-[0.24em] uppercase">
+                  Buildspace
+                </p>
+                <h3 className="text-[32px] leading-[1.1] font-semibold tracking-tight text-balance sm:text-[38px]">
+                  What should we build?
+                </h3>
+              </motion.div>
+            )}
+          </AnimatePresence>
         )}
         {simple ? (
           <div className="space-y-1.5">
@@ -2516,8 +2530,7 @@ function AgentRunnerCard({
         )}
         {simple && (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
-              <span className="text-muted-foreground/60 mr-2 text-[11px] tracking-wide">Agent</span>
+            <div className="border-border/60 bg-surface-2/60 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded-full border p-1 shadow-sm">
               {AGENT_IDS.map((id) => {
                 const active = agent === id;
                 const connected = connections?.some((c) => c.agent === id);
@@ -2535,26 +2548,31 @@ function AgentRunnerCard({
                       }
                     }}
                     className={cn(
-                      "relative inline-flex items-center gap-1.5 px-1 py-1.5 text-[12px] transition-colors",
+                      "relative rounded-full px-3 py-1.5 text-[12px] transition-colors",
                       active
-                        ? "text-foreground"
-                        : "text-muted-foreground/80 hover:text-foreground",
+                        ? "text-background"
+                        : "text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    {AGENT_LABELS[id]}
-                    {connected && (
-                      <span
-                        className="bg-emerald-500/80 inline-block size-1 rounded-full"
-                        aria-label="connected"
-                      />
-                    )}
                     {active && (
                       <motion.span
-                        layoutId="agent-active-underline"
+                        layoutId="agent-pill-fill"
                         transition={SPRING_BOUNCY}
-                        className="bg-foreground absolute inset-x-1 -bottom-px h-px"
+                        className="bg-foreground absolute inset-0 rounded-full"
                       />
                     )}
+                    <span className="relative z-10 flex items-center gap-1.5">
+                      {AGENT_LABELS[id]}
+                      {connected && (
+                        <span
+                          className={cn(
+                            "inline-block size-1 rounded-full",
+                            active ? "bg-emerald-400" : "bg-emerald-500/80",
+                          )}
+                          aria-label="connected"
+                        />
+                      )}
+                    </span>
                   </button>
                 );
               })}
@@ -2690,7 +2708,7 @@ function AgentRunnerCard({
               </div>
             )}
             {simple ? (
-              <div className="group border-border/60 focus-within:border-foreground/25 border-b pb-4 transition-colors">
+              <div className="group border-border/70 bg-surface-2/70 focus-within:border-foreground/35 hover:border-foreground/20 relative rounded-[24px] border p-4 pb-3 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.6)] backdrop-blur transition-all duration-300 focus-within:shadow-[0_28px_80px_-24px_rgba(0,0,0,0.75)]">
                 <textarea
                   ref={promptRef}
                   value={prompt}
@@ -2701,13 +2719,13 @@ function AgentRunnerCard({
                       void run();
                     }
                   }}
-                  rows={4}
+                  rows={3}
                   placeholder={selected ? `Fix: ${selected.title}` : "Describe what to build or fix…"}
                   aria-label="Agent instructions"
-                  className="placeholder:text-muted-foreground/35 w-full resize-none bg-transparent py-3 text-[16px] leading-[1.7] outline-none sm:text-[17px]"
+                  className="placeholder:text-muted-foreground/40 w-full resize-none bg-transparent py-1 text-[16px] leading-[1.6] outline-none sm:text-[17px]"
                 />
-                <div className="flex items-center justify-between gap-4 pt-2">
-                  <p className="text-muted-foreground/60 min-w-0 truncate text-[10px] tracking-wide">
+                <div className="flex items-end justify-between gap-4 pt-1">
+                  <p className="text-muted-foreground/60 min-w-0 truncate pb-2 text-[10px] tracking-wide">
                     {selected
                       ? `For: ${selected.title}`
                       : repositoryFullName
@@ -2719,20 +2737,19 @@ function AgentRunnerCard({
                   <motion.button
                     type="button"
                     data-motion-tactile=""
-                    whileTap={{ scale: 0.98 }}
-                    transition={SPRING_TACTILE}
+                    whileHover={{ scale: 1.08 }}
+                    whileTap={{ scale: 0.92 }}
+                    transition={SPRING_BOUNCY}
                     onClick={() => void run()}
                     disabled={running}
-                    className="bg-foreground text-background hover:bg-foreground/90 inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-[12px] font-medium disabled:opacity-50"
+                    aria-label={running ? "Running" : isFreeOpenCode ? "Run free" : `Run ${AGENT_LABELS[agent]}`}
+                    className="bg-foreground text-background grid size-10 shrink-0 place-items-center rounded-full shadow-[0_10px_30px_-8px_rgba(0,0,0,0.7)] disabled:opacity-50"
                   >
                     {running ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : null}
-                    {running
-                      ? "Running…"
-                      : isFreeOpenCode
-                        ? "Run free"
-                        : "Run"}
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <ArrowUp className="size-4" strokeWidth={2.4} />
+                    )}
                   </motion.button>
                 </div>
               </div>

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { CheckCircle2, CircleAlert, Loader2, Network, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { SPRING_BOUNCY, SPRING_SHEET } from "@/lib/motion";
+import { SPRING_BOUNCY, SPRING_SHEET, SPRING_TACTILE } from "@/lib/motion";
 import { SafeBoundary } from "@/components/SafeBoundary";
 import { FreeModelLibrary } from "@/components/FreeModelLibrary";
 import type { AgentRunHistoryEntry } from "./MentorPanel";
@@ -92,6 +92,7 @@ export function BuildspaceSimple({
   agentPanel: ReactNode;
 }) {
   const [section, setSection] = useState<SectionId | null>(null);
+  const spotlightRef = useRef<HTMLDivElement | null>(null);
   // Return-visit lesson: one honest line from the real consequence
   // ledger ("Napier learned from N real outcomes in this repo"), shown
   // only when the ledger actually holds data for this repository.
@@ -401,14 +402,27 @@ export function BuildspaceSimple({
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="mx-auto flex w-full max-w-[680px] flex-col gap-10 px-1 pt-10 pb-10">
+    <div
+      className="relative mx-auto flex w-full max-w-[680px] flex-col gap-10 px-1 pt-10 pb-10"
+      onMouseMove={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty("--mx-px", `${e.clientX - rect.left}px`);
+        e.currentTarget.style.setProperty("--my-px", `${e.clientY - rect.top}px`);
+        if (spotlightRef.current) spotlightRef.current.setAttribute("data-pointer", "on");
+      }}
+      onMouseLeave={() => {
+        if (spotlightRef.current) spotlightRef.current.removeAttribute("data-pointer");
+      }}
+    >
+      <div aria-hidden="true" className="napier-ambient-drift" />
+      <div aria-hidden="true" ref={spotlightRef} className="napier-buildspace-spotlight" />
       <SandboxHealthBanner minimal />
       {lesson && !lessonDismissed && (
         <motion.p
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ ...SPRING_BOUNCY, delay: 0.05 }}
-          className="border-foreground/15 bg-foreground/5 text-foreground/80 flex items-start gap-3 rounded-xl border px-4 py-3 text-[12px] leading-relaxed"
+          className="border-foreground/15 bg-foreground/5 text-foreground/80 relative z-10 flex items-start gap-3 rounded-xl border px-4 py-3 text-[12px] leading-relaxed"
         >
           <span className="min-w-0 flex-1">{lesson}</span>
           <button
@@ -421,6 +435,7 @@ export function BuildspaceSimple({
         </motion.p>
       )}
       <motion.div
+        className="relative z-10"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ ...SPRING_BOUNCY, delay: 0.08 }}
@@ -429,26 +444,40 @@ export function BuildspaceSimple({
       </motion.div>
 
       <motion.div
-        className="space-y-4"
+        className="relative z-10 space-y-4"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ ...SPRING_BOUNCY, delay: 0.16 }}
       >
-        <nav aria-label="Buildspace details" className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span className="text-muted-foreground/60 text-[10px] tracking-[0.16em] uppercase">Details</span>
+        <nav
+          aria-label="Buildspace details"
+          className="border-border/60 bg-surface-2/60 flex w-fit max-w-full flex-wrap items-center gap-1 rounded-full border p-1 shadow-sm"
+        >
           {links.map((id) => (
-            <button
+            <motion.button
               key={id}
               type="button"
+              data-motion-tactile=""
+              whileTap={{ scale: 0.97 }}
+              transition={SPRING_TACTILE}
               onClick={() => toggleSection(id)}
               aria-expanded={section === id}
               className={cn(
-                "text-[12px] transition-colors underline-offset-4 hover:underline",
-                section === id ? "text-foreground" : "text-muted-foreground/70 hover:text-foreground",
+                "relative rounded-full px-3 py-1.5 text-[12px] transition-colors",
+                section === id
+                  ? "text-background"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {linkLabel(id)}
-            </button>
+              {section === id && (
+                <motion.span
+                  layoutId="buildspace-details-pill"
+                  transition={SPRING_BOUNCY}
+                  className="bg-foreground absolute inset-0 rounded-full"
+                />
+              )}
+              <span className="relative z-10">{linkLabel(id)}</span>
+            </motion.button>
           ))}
         </nav>
 
@@ -468,7 +497,7 @@ export function BuildspaceSimple({
         </AnimatePresence>
       </motion.div>
 
-      <div className="space-y-3">
+      <div className="relative z-10 space-y-3">
         <button
           type="button"
           onClick={() => setShowGate((v) => !v)}
