@@ -23,8 +23,8 @@ type FeedItem =
   | { kind: "system"; text: string; tone: "muted" | "ok" | "error" };
 
 type BridgeEvent =
-  | { type: "status"; authenticated?: boolean; authUrl?: string | null }
-  | { type: "auth_url"; url?: string }
+  | { type: "status"; authenticated?: boolean; authUrl?: string | null; deviceCode?: string | null }
+  | { type: "auth_url"; url?: string; deviceCode?: string | null }
   | { type: "output"; text?: string }
   | { type: "error"; message?: string };
 
@@ -38,6 +38,7 @@ export function CodexNativeWorkspace({
   const [phase, setPhase] = useState<Phase>("idle");
   const [starting, setStarting] = useState(false);
   const [authUrl, setAuthUrl] = useState<string | null>(null);
+  const [deviceCode, setDeviceCode] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const [prompt, setPrompt] = useState("");
@@ -83,7 +84,12 @@ export function CodexNativeWorkspace({
   }, []);
 
   const connectSocket = useCallback(
-    (wsUrl: string, alreadyAuthed: boolean, initialAuthUrl: string | null) => {
+    (
+      wsUrl: string,
+      alreadyAuthed: boolean,
+      initialAuthUrl: string | null,
+      initialDeviceCode: string | null = null,
+    ) => {
       setStarting(false);
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
@@ -92,6 +98,7 @@ export function CodexNativeWorkspace({
       } else {
         setPhaseBoth("waiting-auth");
         if (initialAuthUrl) setAuthUrl(initialAuthUrl);
+        if (initialDeviceCode) setDeviceCode(initialDeviceCode);
       }
       ws.onmessage = (message) => {
         let parsed: BridgeEvent;
@@ -107,9 +114,11 @@ export function CodexNativeWorkspace({
           } else if (phaseRef.current !== "connected") {
             setPhaseBoth("waiting-auth");
             if (parsed.authUrl) setAuthUrl(parsed.authUrl);
+            if (parsed.deviceCode) setDeviceCode(parsed.deviceCode);
           }
-        } else if (parsed.type === "auth_url" && parsed.url) {
-          setAuthUrl(parsed.url);
+        } else if (parsed.type === "auth_url" && (parsed.url || parsed.deviceCode)) {
+          if (parsed.url) setAuthUrl(parsed.url);
+          if (parsed.deviceCode) setDeviceCode(parsed.deviceCode);
           setPhaseBoth("waiting-auth");
         } else if (parsed.type === "output") {
           appendOutput(parsed.text ?? "");
@@ -148,6 +157,7 @@ export function CodexNativeWorkspace({
         wsUrl?: string;
         authenticated?: boolean;
         authUrl?: string | null;
+        deviceCode?: string | null;
         error?: string;
       } | null;
       if (!res.ok || !data?.wsUrl || !data?.sessionId) {
@@ -156,7 +166,7 @@ export function CodexNativeWorkspace({
         );
       }
       setSessionId(data.sessionId);
-      connectSocket(data.wsUrl, Boolean(data.authenticated), data.authUrl ?? null);
+      connectSocket(data.wsUrl, Boolean(data.authenticated), data.authUrl ?? null, data.deviceCode ?? null);
     } catch (cause) {
       setStarting(false);
       setPhaseBoth("error");
@@ -207,7 +217,7 @@ export function CodexNativeWorkspace({
       </header>
 
       {phase === "waiting-auth" && (
-        <div className="border-b border-border/60 px-4 py-3">
+        <div className="border-b border-border/60 space-y-2 px-4 py-3">
           <p className="text-[12px] leading-relaxed">
             Sign in with your ChatGPT/Codex account to continue.{" "}
             {authUrl ? (
@@ -221,11 +231,19 @@ export function CodexNativeWorkspace({
               </a>
             ) : (
               <span className="text-muted-foreground">
-                If no link appears, choose “Sign in with ChatGPT” in the terminal below and open the
-                URL it prints.
+                Waiting for Codex to print its sign-in link…
               </span>
             )}
           </p>
+          {deviceCode && (
+            <p className="text-[12px] leading-relaxed">
+              On that page, enter this one-time code:{" "}
+              <span className="border-border bg-surface-2 inline-block rounded-md border px-2 py-0.5 font-mono text-[14px] font-semibold tracking-widest">
+                {deviceCode}
+              </span>{" "}
+              <span className="text-muted-foreground">(expires in ~15 minutes)</span>
+            </p>
+          )}
         </div>
       )}
 

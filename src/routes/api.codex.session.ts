@@ -53,7 +53,7 @@ export const Route = createFileRoute("/api/codex/session")({
             "codex.session.create",
           );
           if (!upstream.ok) return json(upstream.error, { status: upstream.status });
-          const data = upstream.data as { sessionId?: unknown; authenticated?: unknown; authUrl?: unknown };
+          const data = upstream.data as { sessionId?: unknown; authenticated?: unknown; authUrl?: unknown; deviceCode?: unknown };
           const sessionId = typeof data.sessionId === "string" ? data.sessionId : "";
           if (!sessionId)
             return json({ ok: false, error: "Codex bridge did not return a session id.", stage: "upstream_error" }, { status: 502 });
@@ -65,6 +65,7 @@ export const Route = createFileRoute("/api/codex/session")({
             sessionId,
             authenticated: Boolean(data.authenticated),
             authUrl: typeof data.authUrl === "string" ? data.authUrl : null,
+            deviceCode: typeof data.deviceCode === "string" ? data.deviceCode : null,
             wsUrl: `${wsBase}/codex/ws/${encodeURIComponent(sessionId)}?exp=${exp}&ticket=${ticket}`,
           });
         } catch (error) {
