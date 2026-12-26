@@ -22,7 +22,7 @@ import {
 export type RailView = "overview" | "issues" | "cowork" | "buildspace" | "scorecard";
 
 const ITEMS: Array<{ id: RailView; label: string; icon: WorkspaceIcon }> = [
-  { id: "overview", label: "Overview", icon: OverviewIcon },
+  { id: "overview", label: "Graph", icon: OverviewIcon },
   { id: "issues", label: "Issues", icon: IssuesIcon },
   { id: "cowork", label: "Co Work", icon: CoworkIcon },
   { id: "buildspace", label: "Buildspace", icon: BuildspaceIcon },

@@ -44,14 +44,16 @@ function Svg({
   );
 }
 
-/** Overview: a clean 2x2 workspace grid. */
+/** Graph: minimal nodes connected by edges. */
 export function OverviewIcon(props: WorkspaceIconProps) {
   return (
     <Svg {...props}>
-      <rect x="3.5" y="3.5" width="7" height="7" rx="1.8" />
-      <rect x="13.5" y="3.5" width="7" height="7" rx="1.8" />
-      <rect x="3.5" y="13.5" width="7" height="7" rx="1.8" />
-      <rect x="13.5" y="13.5" width="7" height="7" rx="1.8" />
+      <circle cx="6" cy="6.5" r="2.25" />
+      <circle cx="18" cy="6.5" r="2.25" />
+      <circle cx="12" cy="17.5" r="2.25" />
+      <path d="M8.1 7.6l7.8 0" />
+      <path d="M7.2 8.5l3.6 6.8" />
+      <path d="M16.8 8.5l-3.6 6.8" />
     </Svg>
   );
 }
