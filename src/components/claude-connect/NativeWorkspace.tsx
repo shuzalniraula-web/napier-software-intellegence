@@ -58,6 +58,7 @@ export function NativeWorkspace({
   const [phase, setPhase] = useState<Phase>("idle");
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [authUrl, setAuthUrl] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [codeSubmitting, setCodeSubmitting] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -183,6 +184,7 @@ export function NativeWorkspace({
           }
         } else if (parsed.type === "auth_url" && parsed.url) {
           setAuthUrl(parsed.url);
+          setAuthError(null);
           setPhaseBoth("waiting-auth");
           setModalOpen(true);
           // A fresh link means the previous attempt concluded (e.g.
@@ -194,6 +196,11 @@ export function NativeWorkspace({
           handleHookEvent(parsed.event);
         } else if (parsed.type === "error" && parsed.message) {
           pushSystem(parsed.message, "error");
+          // Surface auth-related CLI errors inside the sign-in modal too,
+          // so the user sees the exact reason (expired/rejected/malformed).
+          if (phaseRef.current !== "connected") {
+            setAuthError(parsed.message);
+          }
           setCodeSubmitting(false);
         }
       };
@@ -210,8 +217,9 @@ export function NativeWorkspace({
     [appendOutput, handleHookEvent, pushSystem, setPhaseBoth],
   );
 
-  const startSession = useCallback(async () => {
+  const startSession = useCallback(async (force = false) => {
     setError(null);
+    setAuthError(null);
     setPhaseBoth("starting");
     try {
       wsRef.current?.close();
@@ -220,6 +228,7 @@ export function NativeWorkspace({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           ...(repositoryFullName ? { cloneUrl: `https://github.com/${repositoryFullName}` } : {}),
+          ...(force ? { force: true } : {}),
         }),
       });
       const data = (await res.json().catch(() => null)) as {
@@ -258,6 +267,7 @@ export function NativeWorkspace({
       setError("Claude session socket is not connected. Restart sign-in.");
       return;
     }
+    setAuthError(null);
     setCodeSubmitting(true);
     ws.send(JSON.stringify({ type: "auth_code", code }));
     pushSystem("Authentication code sent to Claude…", "muted");
@@ -551,10 +561,10 @@ export function NativeWorkspace({
               </button>
               <button
                 type="button"
-                onClick={() => void startSession()}
+                onClick={() => void startSession(true)}
                 className="text-muted-foreground hover:text-foreground text-[10px] font-medium"
               >
-                Restart
+                Restart sign-in
               </button>
             </div>
           )}
@@ -689,9 +699,10 @@ export function NativeWorkspace({
         open={modalOpen && phase !== "connected"}
         authUrl={authUrl}
         submitting={codeSubmitting}
+        error={authError}
         onSubmitCode={submitCode}
         onClose={() => setModalOpen(false)}
-        onRetry={() => void startSession()}
+        onRetry={() => void startSession(true)}
       />
     </div>
   );

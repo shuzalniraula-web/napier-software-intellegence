@@ -156,7 +156,27 @@ fn credentials_path(home: &Path) -> PathBuf {
 }
 
 fn is_authenticated(home: &Path) -> bool {
-    credentials_path(home).exists()
+    // Primary: OAuth credentials file written by the Claude CLI on
+    // successful login (Linux/headless sandbox writes this under the
+    // isolated HOME/CLAUDE_CONFIG_DIR).
+    if credentials_path(home).exists() {
+        return true;
+    }
+    // Fallbacks for CLI versions/layouts that persist auth differently:
+    // a credentials file at the HOME root, or an oauthAccount/refreshToken
+    // marker in the config json the CLI maintains.
+    if home.join(".credentials.json").exists() {
+        return true;
+    }
+    for name in [".claude.json", ".claude/.claude.json"] {
+        let p = home.join(name);
+        if let Ok(text) = std::fs::read_to_string(&p) {
+            if text.contains("\"oauthAccount\"") || text.contains("\"refreshToken\"") {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Verifies a WS ticket minted by the main worker:
@@ -788,6 +808,10 @@ pub struct ClaudeSessionRequest {
     /// repo's workspace. Falls back to the server's GITHUB_TOKEN.
     #[serde(default)]
     pub clone_token: Option<String>,
+    /// Force a fresh session (kills any existing unauthenticated/stuck one).
+    /// Used by the "Restart sign-in" action.
+    #[serde(default)]
+    pub force: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -827,9 +851,11 @@ pub async fn session_start_handler(
     // Reuse a live session for this user (their login persists in ~/.claude).
     // Exception: an unauthenticated session whose sign-in link is older
     // than ~8 minutes holds an expired code — kill and respawn so the
-    // user gets a fresh link instead of a dead one.
+    // user gets a fresh link instead of a dead one. A forced restart
+    // (user clicked "Restart sign-in") also kills any unauthenticated session.
     {
         let mut map = state.claude_sessions.lock().expect("sessions lock");
+        let force_restart = req.force;
         let expired = match map.get(&session_id) {
             Some(e) if e.running() && !e.authenticated.load(Ordering::Relaxed) => e
                 .auth_url_at
@@ -839,7 +865,13 @@ pub async fn session_start_handler(
                 .unwrap_or(false),
             _ => false,
         };
-        if expired {
+        let should_kill = match map.get(&session_id) {
+            Some(e) if e.running() && !e.authenticated.load(Ordering::Relaxed) => {
+                force_restart || expired
+            }
+            _ => false,
+        };
+        if should_kill {
             if let Some(old) = map.remove(&session_id) {
                 let mut child = old.child.lock().expect("child lock");
                 let _ = child.kill();

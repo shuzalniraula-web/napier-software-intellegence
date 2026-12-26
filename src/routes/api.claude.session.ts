@@ -27,13 +27,14 @@ export const Route = createFileRoute("/api/claude/session")({
           const userId = await currentUserId(request);
           if (!userId)
             return json({ ok: false, error: "Your GitHub session has expired. Reconnect GitHub, then retry." }, { status: 401 });
-          const body = (await request.json().catch(() => null)) as { cloneUrl?: unknown } | null;
+          const body = (await request.json().catch(() => null)) as { cloneUrl?: unknown; force?: unknown } | null;
           const cloneUrl =
             typeof body?.cloneUrl === "string" && CLONE_RE.test(body.cloneUrl) && !body.cloneUrl.includes("@")
               ? body.cloneUrl
               : undefined;
           if (typeof body?.cloneUrl === "string" && body.cloneUrl && !cloneUrl)
             return json({ ok: false, error: "cloneUrl must be a plain https://github.com/owner/repo URL." }, { status: 400 });
+          const force = body?.force === true;
 
           const cloneToken = cloneUrl
             ? await cloneTokenForRepository(cloneUrl.replace("https://github.com/", ""), githubToken(request))
@@ -47,6 +48,7 @@ export const Route = createFileRoute("/api/claude/session")({
                 userKey: `gh-${userId}`,
                 ...(cloneUrl ? { cloneUrl } : {}),
                 ...(cloneToken ? { cloneToken } : {}),
+                ...(force ? { force: true } : {}),
               }),
               timeoutMs: 120_000,
             },

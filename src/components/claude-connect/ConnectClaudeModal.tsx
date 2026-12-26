@@ -5,6 +5,14 @@ import { Bot, ExternalLink, Loader2, X } from "lucide-react";
 import { bouncyOverlay } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
+function safeHost(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return "claude.ai";
+  }
+}
+
 /**
  * One-click "Connect Claude Code" modal.
  *
@@ -19,6 +27,7 @@ export function ConnectClaudeModal({
   open,
   authUrl,
   submitting,
+  error,
   onSubmitCode,
   onClose,
   onRetry,
@@ -26,6 +35,7 @@ export function ConnectClaudeModal({
   open: boolean;
   authUrl: string | null;
   submitting: boolean;
+  error?: string | null;
   onSubmitCode: (code: string) => void;
   onClose: () => void;
   onRetry: () => void;
@@ -113,19 +123,25 @@ export function ConnectClaudeModal({
         </ol>
 
         {authUrl ? (
-          <a
-            href={authUrl}
-            target="_blank"
-            rel="noreferrer"
-            onClick={() => {
-              // One tap: approval happens on Claude's page; bring focus
-              // back to Napier's paste field ready for the code.
-              window.setTimeout(() => codeInputRef.current?.focus(), 60);
-            }}
-            className="bg-primary text-primary-foreground flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold"
-          >
-            Sign in with Claude <ExternalLink className="size-3.5" />
-          </a>
+          <div className="space-y-1.5">
+            <a
+              href={authUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => {
+                // One tap: approval happens on Claude's page; bring focus
+                // back to Napier's paste field ready for the code.
+                window.setTimeout(() => codeInputRef.current?.focus(), 60);
+              }}
+              className="bg-primary text-primary-foreground flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold"
+            >
+              Sign in with Claude <ExternalLink className="size-3.5" />
+            </a>
+            <p className="text-muted-foreground truncate text-center text-[10px]" title={authUrl}>
+              Real Claude Code sign-in link (from your workspace CLI):{" "}
+              <span className="font-mono">{safeHost(authUrl)}</span>
+            </p>
+          </div>
         ) : (
           <button
             type="button"
@@ -178,11 +194,19 @@ export function ConnectClaudeModal({
             {submitting && <Loader2 className="size-4 animate-spin" />}
             Connect Claude Code
           </button>
+          {error && !submitting && (
+            <p
+              role="alert"
+              className="rounded-lg border border-rose-400/40 bg-rose-400/10 px-3 py-2 text-[11px] leading-relaxed text-rose-200"
+            >
+              {error}
+            </p>
+          )}
           {justSent && (
             <p className="text-muted-foreground text-[11px] leading-relaxed" role="status">
               {submitting
                 ? "Code sent to your Claude session — keep this window open while Claude confirms…"
-                : "Claude didn't accept that code (it may have expired or been used). Napier is fetching a fresh link above — approve it again and paste the new code."}
+                : "That code wasn't accepted. Napier is fetching a fresh sign-in link above — approve it again and paste the new code (include the whole code, including any #… part)."}
             </p>
           )}
         </div>
