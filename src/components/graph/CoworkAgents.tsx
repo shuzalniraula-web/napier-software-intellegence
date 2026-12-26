@@ -887,7 +887,7 @@ export function CoworkAgents({
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={SPRING_TACTILE}
-              className="border-primary/30 bg-primary/5 min-w-0 rounded-xl border p-3.5"
+              className="min-w-0 rounded-2xl bg-white/[0.04] p-4"
             >
               <div className="flex items-center gap-2">
                 {run.synthesisStatus === "running" ? (
@@ -934,7 +934,7 @@ export function CoworkAgents({
                 <button
                   type="button"
                   onClick={onOpenBuildspace}
-                  className="border-primary/40 text-primary hover:bg-primary/10 mt-3 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors"
+                  className="mt-3 text-[12px] font-medium text-white/80 underline-offset-4 transition-colors hover:text-white hover:underline"
                 >
                   Open in Buildspace →
                 </button>
@@ -978,7 +978,7 @@ export function CoworkAgents({
               transition={{ ...SPRING_TACTILE, delay: index * 0.04 }}
               className="space-y-2"
             >
-              <div className="bg-secondary text-foreground ml-5 rounded-lg px-3 py-2 text-[11px]">
+              <div className="ml-8 rounded-2xl bg-white/[0.06] px-3.5 py-2.5 text-[12px] text-white/90">
                 {turn.q}
               </div>
               <button
@@ -990,7 +990,7 @@ export function CoworkAgents({
                     evidence: turn.evidence.map((e) => e.label),
                   })
                 }
-                className="border-border bg-background/60 hover:border-primary/40 block w-full rounded-xl border p-2.5 text-left transition-colors"
+                className="block w-full rounded-xl bg-white/[0.03] p-3 text-left transition-colors hover:bg-white/[0.06]"
                 aria-label="Open the full answer artifact"
               >
                 <span className="text-muted-foreground line-clamp-2 text-[11px] leading-relaxed">
@@ -1098,7 +1098,7 @@ export function CoworkAgents({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 4 }}
               transition={SPRING_TACTILE}
-              className="border-border bg-card/95 absolute right-0 bottom-full left-0 z-20 mb-2 max-h-[min(420px,55vh)] overflow-y-auto rounded-2xl border p-3 shadow-2xl backdrop-blur"
+              className="absolute right-0 bottom-full left-0 z-20 mb-2 max-h-[min(420px,55vh)] overflow-y-auto rounded-2xl border border-white/10 bg-[#0f1422]/95 p-3 shadow-xl backdrop-blur"
               aria-label="Agents"
             >
               <div className="flex items-center justify-between gap-3 px-1 pb-2">
@@ -1251,7 +1251,7 @@ export function CoworkAgents({
             </motion.section>
           )}
         </AnimatePresence>
-        <div className="border-border bg-surface/95 focus-within:border-primary/50 rounded-2xl border p-2 shadow-lg backdrop-blur transition-colors">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-2 backdrop-blur transition-colors focus-within:border-white/20">
           <textarea
             ref={composerRef}
             value={question}
