@@ -813,28 +813,48 @@ export function CoworkAgents({
     );
 
   return (
-    <div className="flex min-h-[480px] flex-1 flex-col gap-4">
-      <div className="flex items-center gap-2 px-1">
-        <p className="text-[13px] font-semibold tracking-tight">Co Work</p>
-        <p
-          className="text-muted-foreground min-w-0 flex-1 truncate text-[10px]"
-          title={evidenceSummary}
-        >
-          {evidenceSummary} · {profiles.length} agent{profiles.length === 1 ? "" : "s"}
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            openApiSettings();
-          }}
-          className="text-muted-foreground hover:text-foreground flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px]"
-        >
-          <KeyRound className="size-3" />
-          {keyStatus.configured
-            ? `${keyStatus.provider ?? "Provider"} ····${keyStatus.last4 ?? ""}`
-            : "AI Providers"}
-        </button>
-      </div>
+    <div className="flex flex-1 flex-col gap-4">
+      {!isEmpty ? (
+        <div className="flex items-center gap-2 px-1">
+          <p className="text-[13px] font-semibold tracking-tight">Co Work</p>
+          <p
+            className="text-muted-foreground min-w-0 flex-1 truncate text-[10px]"
+            title={evidenceSummary}
+          >
+            {evidenceSummary} · {profiles.length} agent{profiles.length === 1 ? "" : "s"}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              openApiSettings();
+            }}
+            className="text-muted-foreground hover:text-foreground flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px]"
+          >
+            <KeyRound className="size-3" />
+            {keyStatus.configured
+              ? `${keyStatus.provider ?? "Provider"} ····${keyStatus.last4 ?? ""}`
+              : "AI Providers"}
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 px-1">
+          <p className="min-w-0 flex-1 truncate text-[11px] text-white/35" title={evidenceSummary}>
+            {evidenceSummary}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              openApiSettings();
+            }}
+            className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-white/45 transition-colors hover:text-white"
+          >
+            <KeyRound className="size-3" />
+            {keyStatus.configured
+              ? `${keyStatus.provider ?? "Provider"} ····${keyStatus.last4 ?? ""}`
+              : "AI Providers"}
+          </button>
+        </div>
+      )}
 
       {error && (
         <p
@@ -1029,23 +1049,6 @@ export function CoworkAgents({
         </motion.section>
       )}
 
-      {/* Idle hint only — vanishes the moment typing or a run starts, so
-          the composer docks calmly at the bottom like Claude's. */}
-      <AnimatePresence initial={false}>
-        {!run && thread.length === 0 && !question.trim() && (
-          <motion.p
-            key="idle-hint"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.25 }}
-            className="text-muted-foreground my-auto px-1 py-10 text-center text-[12px]"
-          >
-            Ask anything about {node.label} — agents answer from repository evidence.
-          </motion.p>
-        )}
-      </AnimatePresence>
-
       {thread.length > 0 && (
         <div className="space-y-3 border-t border-border pt-3">
           <p className="text-muted-foreground text-[9px] font-mono tracking-normal">
@@ -1171,6 +1174,11 @@ export function CoworkAgents({
           document.body,
         )}
 
+      {/* Chat mode only: fills leftover height so the composer docks at the
+          bottom of the scroll area. Empty stage has no spacer — headline and
+          prompt stay at the top, always reachable without scrolling. */}
+      {!isEmpty && <div aria-hidden="true" className="flex-1" />}
+
       {isEmpty && (
         <motion.div
           initial={{ opacity: 0, y: 10 }}
@@ -1182,7 +1190,7 @@ export function CoworkAgents({
             What will we make?
           </h2>
           <p className="mt-2 text-[13px] text-white/40">
-            {profiles.length} agents · ready when you are
+            {profiles.length} agents · answers from repository evidence
           </p>
         </motion.div>
       )}
@@ -1661,7 +1669,8 @@ export function CoworkAgents({
               )}
             </button>
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 px-1">
+        </div>
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 px-1">
             <button
               type="button"
               onClick={() => {
@@ -1721,7 +1730,6 @@ export function CoworkAgents({
               <span className="text-[10px] text-white/25">Enter to run · Shift+Enter for a new line</span>
             )}
           </div>
-        </div>
       </form>
     </div>
   );

@@ -3619,7 +3619,7 @@ function MentorPanelInner({
         ref={panelScrollRef}
         className={cn(
           "min-h-0 flex-1 space-y-3 overflow-y-auto",
-          activeWorkspaceTab ? "px-0 py-0" : "px-5 py-5",
+          activeWorkspaceTab ? "px-0 pt-0 pb-4" : "px-5 py-5",
         )}
       >
         {/* Inline issue detail (same pattern as team workspace Issues) */}
