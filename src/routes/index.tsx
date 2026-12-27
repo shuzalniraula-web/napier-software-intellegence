@@ -1,5 +1,5 @@
 ﻿import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -89,7 +89,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sa
 `;
 
 function Landing() {
-  const [startOpen, setStartOpen] = useState(false);
   useEffect(() => {
     document.documentElement.classList.add("js");
     const $ = (id: string) => document.getElementById(id);
@@ -212,11 +211,11 @@ function Landing() {
 
       <nav>
         <div className="wrap flex items-center justify-between h-16">
-          <a href="#top" className="flex items-center gap-3"><span className="logo">N</span><span style={{ color: "var(--ink)", fontSize: "18px", fontWeight: 800 }}>Napier</span></a>
+          <a href="#top" className="flex items-center gap-3"><span style={{ color: "var(--ink)", fontSize: "18px", fontWeight: 800 }}>Napier</span></a>
           <div className="hidden md:flex gap-8"><a href="#approach">Product</a><a href="#teams">Solutions</a><a href="/membership">Membership</a></div>
           <div className="flex items-center gap-3">
             <a href="/graph" className="btn !py-2 !px-4 text-sm" style={{ background: "transparent", color: "var(--ind)", boxShadow: "inset 0 0 0 1px #cfcaf8" }}>Log in</a>
-            <button type="button" onClick={() => setStartOpen(true)} className="btn !py-2 !px-4 text-sm">Start for free</button>
+            <a href="/graph" className="btn !py-2 !px-4 text-sm">Start for free</a>
           </div>
         </div>
       </nav>
@@ -307,30 +306,6 @@ function Landing() {
         </div>
       </section>
       <footer className="wrap py-10 text-center text-sm" style={{ color: "var(--mut)" }}>Napier · Software Intelligence</footer>
-      {startOpen && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(33,27,78,.18)", backdropFilter: "blur(6px)", display: "grid", placeItems: "center", padding: 20 }} onClick={() => setStartOpen(false)}>
-          <div className="card" style={{ width: "min(560px,100%)", padding: 28 }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
-              <div>
-                <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: "var(--ind)", marginBottom: 10 }}>Get started</p>
-                <h3 style={{ fontSize: 28, margin: 0, color: "var(--ink)" }}>Choose how to begin</h3>
-                <p style={{ marginTop: 10, color: "var(--mut)", fontSize: 15, lineHeight: 1.7 }}>Connect a single repository, or set up a team workspace.</p>
-              </div>
-              <button type="button" onClick={() => setStartOpen(false)} aria-label="Close" style={{ border: 0, background: "transparent", color: "var(--mut)", fontSize: 22, cursor: "pointer", lineHeight: 1 }}>×</button>
-            </div>
-            <div style={{ display: "grid", gap: 12, marginTop: 24 }}>
-              <a href="/graph" className="card" style={{ padding: 20, textDecoration: "none", border: "1px solid #eceafc", boxShadow: "none", display: "block" }}>
-                <div style={{ fontWeight: 700, color: "var(--ink)", fontSize: 16 }}>Connect a repository</div>
-                <div style={{ marginTop: 6, color: "var(--mut)", fontSize: 14, lineHeight: 1.7 }}>Map one repository and see what a change will affect.</div>
-              </a>
-              <a href="/team" className="card" style={{ padding: 20, textDecoration: "none", border: "1px solid #eceafc", boxShadow: "none", display: "block" }}>
-                <div style={{ fontWeight: 700, color: "var(--ink)", fontSize: 16 }}>Team workspace</div>
-                <div style={{ marginTop: 6, color: "var(--mut)", fontSize: 14, lineHeight: 1.7 }}>Bring repositories, people, and decisions into one shared space.</div>
-              </a>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
