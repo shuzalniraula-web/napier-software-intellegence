@@ -18,7 +18,6 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { tryAutoReload } from "@/lib/load-error";
 import { PressPhysics } from "@/components/PressPhysics";
 import { ApiSettingsListener } from "@/components/graph/ApiSettings";
-import { NykstDock } from "@/components/NykstDock";
 import { markNavigated } from "@/lib/entrance";
 import { trackOnce } from "@/lib/analytics";
 
@@ -166,13 +165,8 @@ function RootComponent() {
     markNavigated();
   }, [location.pathname]);
 
-  // Features belongs to the main dashboard and nowhere else. The graph carries
-  // its own value in the page itself (a dock would cover the map), and the team
-  // workspace and an individual workspace each have their own full navigation —
-  // a floating Features pill there is a second, competing menu. The embedded
-  // companion lives inside the floating widget, so a dock there would nest.
-  const path = location.pathname;
-  const showDock = path === "/";
+  // The floating "Features" pill was removed from the landing page: it sat
+  // over the hero and covered the nav, and the landing has its own nav.
 
   useEffect(() => {
     trackOnce("app-opened", "app_opened");
@@ -188,7 +182,6 @@ function RootComponent() {
           which the entrance animation already owns. Moving between pages just
           needs a quiet 400ms fade so the destination still arrives softly. */}
       <PressPhysics />
-      {showDock && <NykstDock />}
       <ApiSettingsListener />
     </QueryClientProvider>
   );

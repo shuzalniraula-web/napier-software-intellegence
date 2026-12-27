@@ -40,7 +40,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sa
 .js .napier-copy .rv{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
 .js .napier-copy .rv.in{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.napier-copy *,.napier-copy *::before,.napier-copy *::after{animation:none!important;transition:none!important}}
-.napier-copy nav{position:fixed;top:0;left:0;right:0;z-index:40;background:rgba(7,11,20,0.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,255,255,0.06);transition:background .3s ease,backdrop-filter .3s ease}
+.napier-copy nav{position:fixed;top:0;left:0;right:0;z-index:40;background:transparent;border-bottom:none;transition:background .3s ease}
 .napier-copy nav.scrolled{background:rgba(7,11,20,0.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .napier-copy nav a{color:#F3F2EE;font-weight:500;font-size:14px}
 .napier-copy nav a:hover{color:#fff}
@@ -292,13 +292,13 @@ function Landing() {
     <div className="napier-copy">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
 
-      <nav>
+      <nav id="site-nav">
         <div className="wrap flex items-center justify-between h-16">
-          <a href="#top" className="flex items-center gap-3"><span style={{ color: "var(--ink)", fontSize: "18px", fontWeight: 800 }}>Napier</span></a>
+          <a href="#top" className="brand-link">Napier</a>
           <div className="hidden md:flex gap-8"><a href="#approach">Product</a><a href="#teams">Solutions</a><a href="/membership">Membership</a><a href="/careers">Careers</a></div>
           <div className="flex items-center gap-3">
-            <a href="/start" className="btn !py-2 !px-4 text-sm" style={{ background: "transparent", color: "var(--ind)", boxShadow: "inset 0 0 0 1px #cfcaf8" }}>Log in</a>
-            <a href="/start" className="btn !py-2 !px-4 text-sm">Start for free</a>
+            <a href="/start" className="nav-login">Log in</a>
+            <a href="/start" className="nav-start">Start for free</a>
           </div>
         </div>
       </nav>
