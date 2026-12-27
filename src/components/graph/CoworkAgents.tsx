@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertCircle,
+  ArrowUp,
   Check,
   ChevronDown,
   ChevronRight,
@@ -9,8 +10,8 @@ import {
   Circle,
   KeyRound,
   Loader2,
+  MoreHorizontal,
   Plus,
-  Play,
   SlidersHorizontal,
   Trash2,
   X,
@@ -33,6 +34,7 @@ import {
   type KeyStatus,
 } from "@/lib/ai-client";
 import { cn } from "@/lib/utils";
+import { nodePaths, scopeSnapshotToNode } from "@/lib/node-evidence";
 import { AnimatePresence, motion } from "motion/react";
 import { SPRING_BOUNCY, SPRING_TACTILE } from "@/lib/motion";
 import { track, trackOnce } from "@/lib/analytics";
@@ -129,6 +131,17 @@ export function CoworkAgents({
   const [runCount, setRunCount] = useState(0);
   const [teamMode, setTeamMode] = useState(Boolean(teamWorkspaceId && teamRepositoryNames?.length));
   const [runMode, setRunMode] = useState<"economy" | "deep">("economy");
+  // Prompt menu (the "…" card): agents, Jarvis, files, schedule, check-with-me.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  // Jarvis = coordinator synthesis that mixes every agent report into one answer.
+  const [jarvis, setJarvisState] = useState(true);
+  // Check with me = pause after Jarvis for review (default). Off hands the
+  // plan straight to Buildspace when synthesis completes.
+  const [checkWithMe, setCheckWithMeState] = useState(true);
+  const [prefsReady, setPrefsReady] = useState(false);
+  const handedOffRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const [openArtifact, setOpenArtifact] = useState<{
@@ -179,6 +192,34 @@ export function CoworkAgents({
   }, [profiles, profilesReady]);
 
   useEffect(() => {
+    try {
+      setJarvisState(localStorage.getItem("Napier.cowork.jarvis.v1") !== "off");
+      setCheckWithMeState(localStorage.getItem("Napier.cowork.check.v1") !== "off");
+    } catch {
+      // Defaults stay on; the toggles still work for this session.
+    }
+    setPrefsReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!prefsReady) return;
+    try {
+      localStorage.setItem("Napier.cowork.jarvis.v1", jarvis ? "on" : "off");
+    } catch {
+      // Session-only preference is fine.
+    }
+  }, [jarvis, prefsReady]);
+
+  useEffect(() => {
+    if (!prefsReady) return;
+    try {
+      localStorage.setItem("Napier.cowork.check.v1", checkWithMe ? "on" : "off");
+    } catch {
+      // Session-only preference is fine.
+    }
+  }, [checkWithMe, prefsReady]);
+
+  useEffect(() => {
     let active = true;
     const refresh = () => void fetchKeyStatus().then((status) => active && setKeyStatus(status));
     refresh();
@@ -200,6 +241,37 @@ export function CoworkAgents({
     const files = snapshot?.analysis?.files.length ?? snapshot?.files?.length ?? 0;
     return `${realRepository || "No repository connected"} · ${files.toLocaleString()} indexed file paths`;
   }, [realRepository, snapshot]);
+  // Empty stage (the screenshot look): headline + pill prompt up top. Once a
+  // run or thread exists, the same prompt docks at the bottom like a chat.
+  const isEmpty = thread.length === 0 && !run;
+  const scopedFilePaths = useMemo(() => {
+    const scoped = snapshot ? scopeSnapshotToNode(snapshot, node) : null;
+    const analyzed = (scoped?.analysis?.files ?? snapshot?.analysis?.files ?? []).flatMap((f) =>
+      typeof f.path === "string" && f.path ? [f.path] : [],
+    );
+    if (analyzed.length) return analyzed;
+    const inScope = new Set(nodePaths(node));
+    const listed = (snapshot?.files ?? []).flatMap((f) =>
+      typeof f.path === "string" && f.path ? [f.path] : [],
+    );
+    const filtered = inScope.size ? listed.filter((p) => inScope.has(p)) : listed;
+    return filtered.length
+      ? filtered
+      : related.flatMap((n) =>
+          typeof n.detail?.path === "string" && n.detail.path ? [n.detail.path] : [],
+        );
+  }, [snapshot, node, related]);
+
+  // "Check with me" off: once Jarvis completes, hand the plan straight to
+  // Buildspace — once per run, never mid-run.
+  useEffect(() => {
+    if (checkWithMe || !onOpenBuildspace || !run) return;
+    if (run.status === "running" || run.synthesisStatus !== "complete") return;
+    const key = `${runCount}:${run.question}`;
+    if (handedOffRef.current === key) return;
+    handedOffRef.current = key;
+    onOpenBuildspace();
+  }, [checkWithMe, onOpenBuildspace, run, runCount]);
   // Real provider-reported usage only (streamed cumulatively by the
   // server). 0 until a provider reports actual counts — never estimated.
   const [tokensUsed, setTokensUsed] = useState(0);
@@ -263,6 +335,7 @@ export function CoworkAgents({
       agents: profiles.length,
       team: Boolean(teamMode && teamWorkspaceId),
       mode: runMode,
+      jarvis,
     });
     const initialAgents: AgentState[] = profiles.map((profile) => ({
       id: profile.id,
@@ -272,7 +345,7 @@ export function CoworkAgents({
     setRun({
       question: task,
       agents: initialAgents,
-      synthesisStatus: profiles.length >= 2 ? "waiting" : "skipped",
+      synthesisStatus: jarvis && profiles.length >= 2 ? "waiting" : "skipped",
       sources: [],
       unavailableSources: [],
       provider: keyStatus.provider ?? "your provider",
@@ -316,7 +389,7 @@ export function CoworkAgents({
             .join("\n"),
         ),
         ...(finalSynthesis
-          ? [`\n[COORDINATOR SYNTHESIS]\n${finalSynthesis}`]
+          ? [`\n[JARVIS SYNTHESIS]\n${finalSynthesis}`]
           : finalSynthesisError
             ? [`\n[SYNTHESIS NOT AVAILABLE]\n${finalSynthesisError}`]
             : []),
@@ -387,20 +460,22 @@ export function CoworkAgents({
           };
         });
         for (const report of reports) answers.set(report.id, report);
-        finalSynthesis = [
-          "Offline coordination complete: deterministic evidence from the connected graph snapshot.",
-          `Scope: ${data.scope ?? node.label}`,
-          `Source files in scope: ${
-            finalSources
-              .slice(0, 6)
-              .map((source) => source.path)
-              .join(", ") || "none"
-          }`,
-          ...(teamBrief
-            ? [`WHOLE-TEAM CONTEXT (no model used):\n${teamBrief.slice(0, 2_000)}`]
-            : []),
-          "No model was used and no claim was generated beyond the supplied evidence. Connect AI Providers to let the same agents reason over this context with a model.",
-        ].join("\n");
+        finalSynthesis = jarvis
+          ? [
+              "Offline coordination complete: deterministic evidence from the connected graph snapshot.",
+              `Scope: ${data.scope ?? node.label}`,
+              `Source files in scope: ${
+                finalSources
+                  .slice(0, 6)
+                  .map((source) => source.path)
+                  .join(", ") || "none"
+              }`,
+              ...(teamBrief
+                ? [`WHOLE-TEAM CONTEXT (no model used):\n${teamBrief.slice(0, 2_000)}`]
+                : []),
+              "No model was used and no claim was generated beyond the supplied evidence. Connect AI Providers to let the same agents reason over this context with a model.",
+            ].join("\n")
+          : "";
         setRun((current) =>
           current
             ? {
@@ -418,8 +493,8 @@ export function CoworkAgents({
                     : agent;
                 }),
                 sources: finalSources,
-                synthesisStatus: "complete",
-                synthesis: finalSynthesis,
+                synthesisStatus: jarvis ? "complete" : "skipped",
+                ...(jarvis ? { synthesis: finalSynthesis } : {}),
                 status: "complete",
                 provider: "Deterministic pillar analysis (no API key)",
               }
@@ -463,6 +538,7 @@ export function CoworkAgents({
             question: task,
             agents: profiles,
             mode: runMode,
+            synthesize: jarvis,
             perspectiveId: perspectiveId ?? "staff_architect",
           },
           (frame) => {
@@ -519,14 +595,18 @@ export function CoworkAgents({
                     }
                   : current,
               );
-            } else if (frame.type === "synthesis_result") {
+            } else if (frame.type === "synthesis_result" && jarvis) {
               finalSynthesis = typeof frame.answer === "string" ? frame.answer : "";
               finalSynthesisError = typeof frame.error === "string" ? frame.error : "";
               setRun((current) =>
                 current
                   ? {
                       ...current,
-                      synthesisStatus: finalSynthesis ? "complete" : "failed",
+                      synthesisStatus: finalSynthesis
+                        ? "complete"
+                        : frame.skipped === true
+                          ? "skipped"
+                          : "failed",
                       ...(finalSynthesis ? { synthesis: finalSynthesis } : {}),
                     }
                   : current,
@@ -573,6 +653,7 @@ export function CoworkAgents({
             : [],
           agents: profiles,
           mode: runMode,
+          synthesize: jarvis,
         },
         (frame) => {
           if (frame.type === "usage") {
@@ -653,9 +734,9 @@ export function CoworkAgents({
                   }
                 : current,
             );
-          } else if (frame.type === "synthesis_started") {
+          } else if (frame.type === "synthesis_started" && jarvis) {
             setRun((current) => (current ? { ...current, synthesisStatus: "running" } : current));
-          } else if (frame.type === "synthesis_result") {
+          } else if (frame.type === "synthesis_result" && jarvis) {
             finalSynthesis = typeof frame.answer === "string" ? frame.answer : "";
             finalSynthesisError = typeof frame.error === "string" ? frame.error : "";
             setRun((current) =>
@@ -899,7 +980,7 @@ export function CoworkAgents({
                 ) : (
                   <Circle className="text-muted-foreground size-3.5" />
                 )}
-                <span className="text-[11px] font-semibold">Coordinator synthesis</span>
+                <span className="text-[11px] font-semibold">Jarvis synthesis</span>
                 <span className="text-muted-foreground ml-auto text-[9px]">
                   {run.synthesisStatus}
                 </span>
@@ -1090,7 +1171,27 @@ export function CoworkAgents({
           document.body,
         )}
 
-      <form onSubmit={submit} className="sticky bottom-3 z-10 mt-auto">
+      {isEmpty && (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={SPRING_TACTILE}
+          className="px-4 pt-10 pb-3 text-center sm:pt-14"
+        >
+          <h2 className="font-[var(--font-display)] text-[34px] font-semibold tracking-[-0.03em] text-white/95 sm:text-[44px]">
+            What will we make?
+          </h2>
+          <p className="mt-2 text-[13px] text-white/40">
+            {profiles.length} agents · ready when you are
+          </p>
+        </motion.div>
+      )}
+      <form
+        onSubmit={submit}
+        className={
+          isEmpty ? "relative z-10 mx-auto w-full max-w-2xl px-3" : "sticky bottom-3 z-10 mt-auto"
+        }
+      >
         <AnimatePresence>
           {editing && (
             <motion.section
@@ -1098,7 +1199,10 @@ export function CoworkAgents({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 4 }}
               transition={SPRING_TACTILE}
-              className="absolute right-0 bottom-full left-0 z-20 mb-2 max-h-[min(420px,55vh)] overflow-y-auto rounded-2xl border border-white/10 bg-[#0f1422]/95 p-3 shadow-xl backdrop-blur"
+              className={cn(
+                "z-20 max-h-[min(420px,55vh)] overflow-y-auto rounded-2xl border border-white/10 bg-[#0f1422]/95 p-3 shadow-xl backdrop-blur",
+                isEmpty ? "absolute top-full right-0 left-0 mt-3" : "absolute right-0 bottom-full left-0 mb-2",
+              )}
               aria-label="Agents"
             >
               <div className="flex items-center justify-between gap-3 px-1 pb-2">
@@ -1251,18 +1355,313 @@ export function CoworkAgents({
             </motion.section>
           )}
         </AnimatePresence>
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-2 backdrop-blur transition-colors focus-within:border-white/20">
-          <textarea
-            ref={composerRef}
-            value={question}
-            onChange={(event) => setQuestion(event.target.value)}
-            placeholder={`Give ${profiles.length} agent${profiles.length === 1 ? "" : "s"} a task about ${node.label}…`}
-            rows={Math.min(6, Math.max(2, question.split("\n").length))}
-            maxLength={4000}
-            className="w-full resize-none bg-transparent px-2 pt-1 text-[13px] leading-relaxed outline-none"
-            aria-label="Task for Co Work agents"
+        {menuOpen && (
+          <button
+            type="button"
+            aria-label="Close Co Work options"
+            onClick={() => {
+              setMenuOpen(false);
+              setFilesOpen(false);
+              setScheduleOpen(false);
+            }}
+            className="fixed inset-0 z-20 cursor-default bg-transparent"
           />
-          <div className="flex flex-wrap items-center gap-1.5 px-1 pb-1">
+        )}
+        <AnimatePresence>
+          {menuOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: isEmpty ? -6 : 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: isEmpty ? -4 : 4 }}
+              transition={SPRING_TACTILE}
+              className={cn(
+                "absolute left-0 z-30 w-[min(324px,calc(100vw-1.5rem))]",
+                isEmpty ? "top-full mt-3" : "bottom-full mb-3",
+              )}
+            >
+              <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#171b33]/95 shadow-2xl shadow-black/50 backdrop-blur-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditing(true);
+                    setMenuOpen(false);
+                    setFilesOpen(false);
+                    setScheduleOpen(false);
+                    setError(null);
+                  }}
+                  className="flex w-full items-center justify-between px-4 py-3.5 text-left text-[14px] text-white/85 transition-colors hover:bg-white/5"
+                >
+                  <span>Agents</span>
+                  <span className="flex items-center gap-1 text-[13px] text-white/45">
+                    {profiles.length}
+                    <ChevronRight className="size-3.5" />
+                  </span>
+                </button>
+
+                <div className="flex w-full items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-white/5">
+                  <button
+                    type="button"
+                    onClick={() => setJarvisState(!jarvis)}
+                    aria-pressed={jarvis}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <span className="block text-[14px] text-white/85">Jarvis</span>
+                    <span className="mt-0.5 block text-[10px] leading-snug text-white/35">
+                      Coordinator — mixes every agent report into one answer
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Toggle Jarvis synthesis"
+                    aria-pressed={jarvis}
+                    onClick={() => setJarvisState(!jarvis)}
+                    className={cn(
+                      "relative h-5 w-9 shrink-0 rounded-full transition-colors",
+                      jarvis ? "bg-indigo-400" : "bg-white/15",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "absolute top-0.5 size-4 rounded-full bg-white transition-all",
+                        jarvis ? "left-[18px]" : "left-0.5",
+                      )}
+                    />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilesOpen((value) => !value);
+                    setScheduleOpen(false);
+                  }}
+                  aria-expanded={filesOpen}
+                  className="flex w-full items-center justify-between px-4 py-3.5 text-left text-[14px] text-white/85 transition-colors hover:bg-white/5"
+                >
+                  <span>Files</span>
+                  <ChevronRight
+                    className={cn(
+                      "size-3.5 text-white/45 transition-transform",
+                      filesOpen && "rotate-90",
+                    )}
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScheduleOpen((value) => !value);
+                    setFilesOpen(false);
+                  }}
+                  aria-expanded={scheduleOpen}
+                  className="flex w-full items-center justify-between px-4 py-3.5 text-left text-[14px] text-white/85 transition-colors hover:bg-white/5"
+                >
+                  <span>Schedule</span>
+                  <span className="flex items-center gap-1 text-[13px] text-white/45">
+                    {runMode === "deep" ? "Now · Deep" : "Now"}
+                    <ChevronRight
+                      className={cn("size-3.5 transition-transform", scheduleOpen && "rotate-90")}
+                    />
+                  </span>
+                </button>
+
+                <div className="flex w-full items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-white/5">
+                  <button
+                    type="button"
+                    onClick={() => setCheckWithMeState(!checkWithMe)}
+                    aria-pressed={checkWithMe}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <span className="block text-[14px] text-white/85">Check with me</span>
+                    <span className="mt-0.5 block text-[10px] leading-snug text-white/35">
+                      {checkWithMe
+                        ? "Pause after Jarvis for your review"
+                        : "Hand the plan straight to Buildspace"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Toggle check with me after Jarvis"
+                    aria-pressed={checkWithMe}
+                    onClick={() => setCheckWithMeState(!checkWithMe)}
+                    className={cn(
+                      "relative h-5 w-9 shrink-0 rounded-full transition-colors",
+                      checkWithMe ? "bg-indigo-400" : "bg-white/15",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "absolute top-0.5 size-4 rounded-full bg-white transition-all",
+                        checkWithMe ? "left-[18px]" : "left-0.5",
+                      )}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {filesOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={SPRING_TACTILE}
+                  className="mt-2 rounded-2xl border border-white/10 bg-[#171b33]/95 p-3 shadow-2xl shadow-black/50 backdrop-blur-xl"
+                >
+                  <p className="px-1 text-[12px] font-semibold text-white/85">
+                    Files in scope
+                    {scopedFilePaths.length > 0 && (
+                      <span className="ml-1.5 font-normal text-white/40">
+                        {scopedFilePaths.length}
+                      </span>
+                    )}
+                  </p>
+                  {scopedFilePaths.length ? (
+                    <ul className="mt-2 max-h-44 space-y-1 overflow-y-auto px-1">
+                      {scopedFilePaths.slice(0, 14).map((path) => (
+                        <li
+                          key={path}
+                          title={path}
+                          className="truncate font-mono text-[11px] text-white/55"
+                        >
+                          {path}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-1.5 px-1 text-[11px] leading-relaxed text-white/40">
+                      Connect a repository to see the files the agents will read.
+                    </p>
+                  )}
+                  <p className="mt-2 px-1 text-[10px] leading-snug text-white/30">
+                    Agents cite these exact paths from repository evidence.
+                  </p>
+                </motion.div>
+              )}
+
+              {scheduleOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={SPRING_TACTILE}
+                  className="mt-2 rounded-2xl border border-white/10 bg-[#171b33]/95 p-3 shadow-2xl shadow-black/50 backdrop-blur-xl"
+                >
+                  <p className="px-1 text-[12px] font-semibold text-white/85">When agents run</p>
+                  <div className="mt-2 space-y-1">
+                    {(
+                      [
+                        [
+                          "economy",
+                          "Now · Economy",
+                          "One batched call with the five-pillar evidence — fastest",
+                        ],
+                        [
+                          "deep",
+                          "Now · Deep",
+                          "A separate call per agent — maximum depth, higher cost",
+                        ],
+                      ] as const
+                    ).map(([mode, label, desc]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => {
+                          setRunMode(mode);
+                          setScheduleOpen(false);
+                        }}
+                        aria-pressed={runMode === mode}
+                        className={cn(
+                          "flex w-full items-start justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors",
+                          runMode === mode ? "bg-indigo-400/15" : "hover:bg-white/5",
+                        )}
+                      >
+                        <span>
+                          <span className="block text-[13px] font-medium text-white/85">
+                            {label}
+                          </span>
+                          <span className="mt-0.5 block text-[10px] leading-snug text-white/35">
+                            {desc}
+                          </span>
+                        </span>
+                        {runMode === mode && (
+                          <Check className="mt-0.5 size-4 shrink-0 text-indigo-300" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <div
+          className={cn(
+            "border-white/12 bg-[#141830]/90 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl transition-colors focus-within:border-indigo-300/40",
+            question.includes("\n") ? "rounded-[26px] border" : "rounded-full border",
+          )}
+        >
+          <div className="flex items-center gap-1 px-1.5 py-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen((value) => !value);
+                if (menuOpen) {
+                  setFilesOpen(false);
+                  setScheduleOpen(false);
+                }
+              }}
+              aria-label={menuOpen ? "Close Co Work options" : "Co Work options: agents, Jarvis, files, schedule"}
+              aria-expanded={menuOpen}
+              title="Agents, Jarvis, files, schedule"
+              className={cn(
+                "grid size-9 shrink-0 place-items-center rounded-full text-white/60 transition-colors hover:bg-white/5 hover:text-white",
+                menuOpen && "bg-white/10 text-white",
+              )}
+            >
+              <MoreHorizontal className="size-5" />
+            </button>
+            <textarea
+              ref={composerRef}
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void submit();
+                }
+              }}
+              placeholder={
+                isEmpty
+                  ? "What should we do?"
+                  : `Ask ${profiles.length} agent${profiles.length === 1 ? "" : "s"} about ${node.label}…`
+              }
+              rows={Math.min(6, Math.max(1, question.split("\n").length))}
+              maxLength={4000}
+              className="max-h-36 min-h-6 flex-1 resize-none bg-transparent px-1.5 py-1.5 text-[15px] leading-relaxed text-white/90 outline-none placeholder:text-white/30"
+              aria-label="Task for Co Work agents"
+            />
+            <button
+              type="submit"
+              disabled={!canRun}
+              aria-label={run?.status === "running" ? "Running" : "Run agents"}
+              title={
+                !realRepository
+                  ? "Connect and ingest a real GitHub repository first"
+                  : keyStatus.configured
+                    ? "Run selected Co Work agents with your provider"
+                    : "Run agents on deterministic pillar evidence (no key needed)"
+              }
+              className="grid size-10 shrink-0 place-items-center rounded-full text-indigo-950 shadow-[0_8px_24px_-8px_rgba(129,140,248,0.9)] transition-transform hover:scale-105 disabled:opacity-35 disabled:hover:scale-100"
+              style={{
+                background: "linear-gradient(135deg, #c7d2fe 0%, #a5b4fc 45%, #f5d0fe 100%)",
+              }}
+            >
+              {run?.status === "running" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <ArrowUp className="size-5" strokeWidth={2.4} />
+              )}
+            </button>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 px-1">
             <button
               type="button"
               onClick={() => {
@@ -1283,7 +1682,7 @@ export function CoworkAgents({
               <Plus className="ml-0.5 size-3.5 opacity-70" />
             </button>
             <div
-              className="border-border bg-background inline-flex rounded-full border p-0.5 text-[10px]"
+              className="inline-flex rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[10px] backdrop-blur"
               role="radiogroup"
               aria-label="Token mode"
             >
@@ -1318,25 +1717,9 @@ export function CoworkAgents({
               ))}
             </div>
             <span className="flex-1" />
-            <button
-              type="submit"
-              disabled={!canRun}
-              className="bg-primary text-primary-foreground flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-semibold disabled:opacity-40"
-              title={
-                !realRepository
-                  ? "Connect and ingest a real GitHub repository first"
-                  : keyStatus.configured
-                    ? "Run selected Co Work agents with your provider"
-                    : "Run agents on deterministic pillar evidence (no key needed)"
-              }
-            >
-              {run?.status === "running" ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Play className="size-3.5" />
-              )}
-              Run
-            </button>
+            {isEmpty && (
+              <span className="text-[10px] text-white/25">Enter to run · Shift+Enter for a new line</span>
+            )}
           </div>
         </div>
       </form>

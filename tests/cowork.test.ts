@@ -153,6 +153,20 @@ describe("Co Work request limits", () => {
     }
   });
 
+  test("Jarvis synthesis defaults on and can be turned off explicitly", () => {
+    const fallback = validateCoworkRequest(requestBase);
+    expect(fallback.ok && fallback.value.synthesize).toBe(true);
+    const off = validateCoworkRequest({ ...requestBase, synthesize: false });
+    expect(off.ok && off.value.synthesize).toBe(false);
+    const teamOff = validateTeamCoworkRequest({
+      question: "Review this workspace",
+      repositoryNames: ["octo/repo"],
+      agents: DEFAULT_COWORK_AGENTS,
+      synthesize: false,
+    });
+    expect(teamOff.ok && teamOff.value.synthesize).toBe(false);
+  });
+
   test("accepts an unbounded agent roster and keeps per-agent validation", () => {
     const many = Array.from({ length: 444 }, (_, index) => ({
       ...DEFAULT_COWORK_AGENTS[0],

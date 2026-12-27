@@ -444,13 +444,22 @@ export const Route = createFileRoute("/api/ai/cowork")({
                         reports.push({ id: agent.id, name: agent.name, ok: false, error: message });
                       }
                     }
-                    send({ type: "synthesis_started" });
-                    send({
-                      type: "synthesis_result",
-                      ok: true,
-                      answer: economySynthesis(input.agents, parsed),
-                      provider: personalKey.provider,
-                    });
+                    if (input.synthesize) {
+                      send({ type: "synthesis_started" });
+                      send({
+                        type: "synthesis_result",
+                        ok: true,
+                        answer: economySynthesis(input.agents, parsed),
+                        provider: personalKey.provider,
+                      });
+                    } else {
+                      send({
+                        type: "synthesis_result",
+                        ok: false,
+                        skipped: true,
+                        error: "Jarvis synthesis is off.",
+                      });
+                    }
                   } catch (error) {
                     const message =
                       error instanceof AiKeyError
@@ -462,7 +471,8 @@ export const Route = createFileRoute("/api/ai/cowork")({
                       send({ type: "agent_result", id: agent.id, ok: false, error: message });
                       reports.push({ id: agent.id, name: agent.name, ok: false, error: message });
                     }
-                    send({ type: "synthesis_result", ok: false, error: message });
+                    if (input.synthesize)
+                      send({ type: "synthesis_result", ok: false, error: message });
                   }
                 } else {
                   await runWithConcurrency(
@@ -516,7 +526,7 @@ export const Route = createFileRoute("/api/ai/cowork")({
                   const successful = reports.filter(
                     (report): report is typeof report & { ok: true; answer: string } => report.ok,
                   );
-                  if (successful.length >= 2) {
+                  if (successful.length >= 2 && input.synthesize) {
                     send({ type: "synthesis_started" });
                     try {
                       const synthesisInput = JSON.stringify({
@@ -559,9 +569,11 @@ export const Route = createFileRoute("/api/ai/cowork")({
                       type: "synthesis_result",
                       ok: false,
                       skipped: true,
-                      error: successful.length
-                        ? "One agent completed; a cross-agent synthesis needs at least two reports."
-                        : "No agent produced a report to synthesize.",
+                      error: !input.synthesize
+                        ? "Jarvis synthesis is off."
+                        : successful.length
+                          ? "One agent completed; a cross-agent synthesis needs at least two reports."
+                          : "No agent produced a report to synthesize.",
                     });
                   }
                 }

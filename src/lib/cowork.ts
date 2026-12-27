@@ -101,6 +101,8 @@ type CoworkRequest = {
   agents: CoworkAgentProfile[];
   memoryTurns: { q: string; a: string }[];
   mode: CoworkRunMode;
+  /** Jarvis coordinator synthesis after the agents report. Defaults on. */
+  synthesize: boolean;
 };
 
 type ValidationResult = { ok: true; value: CoworkRequest } | { ok: false; error: string };
@@ -110,6 +112,8 @@ export type TeamCoworkRequest = {
   repositoryNames: string[];
   agents: CoworkAgentProfile[];
   mode: CoworkRunMode;
+  /** Jarvis coordinator synthesis after the agents report. Defaults on. */
+  synthesize: boolean;
 };
 
 type TeamValidationResult = { ok: true; value: TeamCoworkRequest } | { ok: false; error: string };
@@ -143,6 +147,7 @@ export function validateCoworkRequest(input: unknown): ValidationResult {
 
   const question = cleanText(input["question"], 4000);
   const mode: CoworkRunMode = input["mode"] === "economy" ? "economy" : "deep";
+  const synthesize = input["synthesize"] !== false;
   const repositoryFullName = cleanText(input["repositoryFullName"], 220);
   const nodeId = cleanText(input["nodeId"], 4096);
   if (!question) return { ok: false, error: "Write a task for the agents first." };
@@ -216,7 +221,7 @@ export function validateCoworkRequest(input: unknown): ValidationResult {
 
   return {
     ok: true,
-    value: { question, repositoryFullName, nodeId, relatedNodeIds, agents, memoryTurns, mode },
+    value: { question, repositoryFullName, nodeId, relatedNodeIds, agents, memoryTurns, mode, synthesize },
   };
 }
 
@@ -225,6 +230,7 @@ export function validateTeamCoworkRequest(input: unknown): TeamValidationResult 
   if (!isRecord(input)) return { ok: false, error: "Invalid workspace Co Work request." };
   const question = cleanText(input["question"], 4000);
   const mode: CoworkRunMode = input["mode"] === "economy" ? "economy" : "deep";
+  const synthesize = input["synthesize"] !== false;
   if (!question) return { ok: false, error: "Write a task for the agents first." };
   const rawRepositories = input["repositoryNames"];
   const MAX_TEAM_COWORK_REPOSITORIES = 100;
@@ -255,7 +261,7 @@ export function validateTeamCoworkRequest(input: unknown): TeamValidationResult 
   if (!validatedAgents.ok) return validatedAgents;
   return {
     ok: true,
-    value: { question, repositoryNames, agents: validatedAgents.value.agents, mode },
+    value: { question, repositoryNames, agents: validatedAgents.value.agents, mode, synthesize },
   };
 }
 

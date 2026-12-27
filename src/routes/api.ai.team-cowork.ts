@@ -588,14 +588,23 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                           send({ type: "agent_result", ...report, provider: key.provider });
                         }
                       }
-                      send({ type: "synthesis_started" });
-                      synthesis = economySynthesis(input.agents, parsed);
-                      send({
-                        type: "synthesis_result",
-                        ok: true,
-                        answer: synthesis,
-                        provider: key.provider,
-                      });
+                      if (input.synthesize) {
+                        send({ type: "synthesis_started" });
+                        synthesis = economySynthesis(input.agents, parsed);
+                        send({
+                          type: "synthesis_result",
+                          ok: true,
+                          answer: synthesis,
+                          provider: key.provider,
+                        });
+                      } else {
+                        send({
+                          type: "synthesis_result",
+                          ok: false,
+                          skipped: true,
+                          error: "Jarvis synthesis is off.",
+                        });
+                      }
                     } catch (cause) {
                       const message =
                         cause instanceof AiKeyError
@@ -613,7 +622,8 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                         reports.push(report);
                         send({ type: "agent_result", ...report, provider: key.provider });
                       }
-                      send({ type: "synthesis_result", ok: false, error: message });
+                      if (input.synthesize)
+                        send({ type: "synthesis_result", ok: false, error: message });
                     }
                   } else {
                     // Agents work in bounded waves, so an unlimited roster never opens a provider
@@ -678,7 +688,7 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                       (item): item is typeof item & { answer: string } =>
                         item.ok && Boolean(item.answer),
                     );
-                    if (successfulDeep.length >= 2 && !signal.aborted) {
+                    if (successfulDeep.length >= 2 && !signal.aborted && input.synthesize) {
                       send({ type: "synthesis_started" });
                       try {
                         synthesis = await chatCounted(
@@ -718,9 +728,11 @@ export const Route = createFileRoute("/api/ai/team-cowork")({
                         type: "synthesis_result",
                         ok: false,
                         skipped: true,
-                        error: successfulDeep.length
-                          ? "A synthesis needs at least two completed reports."
-                          : "No agent produced a report to synthesize.",
+                        error: !input.synthesize
+                          ? "Jarvis synthesis is off."
+                          : successfulDeep.length
+                            ? "A synthesis needs at least two completed reports."
+                            : "No agent produced a report to synthesize.",
                       });
                     }
                   }
