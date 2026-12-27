@@ -215,7 +215,7 @@ function Landing() {
           <div className="hidden md:flex gap-8"><a href="#approach">Product</a><a href="#teams">Solutions</a><a href="/membership">Membership</a></div>
           <div className="flex items-center gap-3">
             <a href="/graph" className="btn !py-2 !px-4 text-sm" style={{ background: "transparent", color: "var(--ind)", boxShadow: "inset 0 0 0 1px #cfcaf8" }}>Log in</a>
-            <a href="/graph" className="btn !py-2 !px-4 text-sm">Start for free</a>
+            <a href="/start" className="btn !py-2 !px-4 text-sm">Start for free</a>
           </div>
         </div>
       </nav>
