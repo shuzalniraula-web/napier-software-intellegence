@@ -25,9 +25,14 @@ export const Route = createFileRoute("/")({
 
 const CSS = `
 :root{--ink:#211b4e;--mut:#635e85;--ind:#4f3ff0;--bg:#e0f3fe;--amb:#ffb547}
-html{scroll-behavior:smooth;scroll-padding-top:72px}
+html{scroll-behavior:smooth;scroll-padding-top:72px;scroll-snap-type:y mandatory}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sans',system-ui,sans-serif;overflow-x:hidden;line-height:1.6}
 .napier-copy{background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sans',system-ui,sans-serif;line-height:1.6}
+.napier-copy header,.napier-copy section,.napier-copy footer{min-height:100svh;scroll-snap-align:start;scroll-snap-stop:always}
+.napier-copy section,.napier-copy footer{display:flex;flex-direction:column;justify-content:center}
+.napier-copy header.hero{display:grid;align-content:center}
+.napier-copy .wrap{max-width:1120px;margin:0 auto;padding:0 20px;width:100%}
+.napier-copy nav{scroll-snap-align:none;min-height:0!important;display:block}
 .napier-copy h1,.napier-copy h2,.napier-copy h3{line-height:1.12;letter-spacing:-.025em;font-weight:800;margin:0}
 .napier-copy p{margin:0;color:var(--mut)}
 .napier-copy .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
@@ -238,24 +243,27 @@ function Landing() {
       </section>
 
       <section id="teams" className="wrap py-16">
-        <h2 className="h2 rv">Built for serious engineering teams</h2>
-        <p className="rv mt-3 max-w-2xl">One connected view for large codebases, many contributors and changes that cannot afford to fail.</p>
-
-        <div className="card rv mt-10 p-6 md:p-10 grid lg:grid-cols-3 gap-8 items-center">
-          <div className="space-y-3" id="tabs">
-            <button className="tab" aria-pressed="true"><b>01 · System memory</b><small>Repos, pull requests and incidents</small></button>
-            <button className="tab" aria-pressed="false"><b>02 · Connection graph</b><small>Services, contracts and owners</small></button>
-            <button className="tab" aria-pressed="false"><b>03 · Change guard</b><small>Impact checks before merge</small></button>
+        <div>
+          <h2 className="h2 rv">Built for serious engineering teams</h2>
+          <p className="rv mt-3 max-w-2xl">One connected view for large codebases, many contributors and changes that cannot afford to fail.</p>
+          <div className="card rv mt-10 p-6 md:p-10 grid lg:grid-cols-3 gap-8 items-center">
+            <div className="space-y-3" id="tabs">
+              <button className="tab" aria-pressed="true"><b>01 · System memory</b><small>Repos, pull requests and incidents</small></button>
+              <button className="tab" aria-pressed="false"><b>02 · Connection graph</b><small>Services, contracts and owners</small></button>
+              <button className="tab" aria-pressed="false"><b>03 · Change guard</b><small>Impact checks before merge</small></button>
+            </div>
+            <div className="stack" aria-hidden="true">
+              <div className="disc on" style={{ top: "35px", zIndex: 3 }}>MEMORY</div>
+              <div className="disc" style={{ top: "92px", zIndex: 2 }}>GRAPH</div>
+              <div className="disc" style={{ top: "149px", zIndex: 1 }}>GUARD</div>
+            </div>
+            <div aria-live="polite"><h3 id="dh" className="text-2xl">Nothing learned is lost</h3><p id="dp" className="mt-3">Code, reviews and incidents feed one memory that stays current, so hard-won lessons outlive any single sprint or person.</p></div>
           </div>
-          <div className="stack" aria-hidden="true">
-            <div className="disc on" style={{ top: "35px", zIndex: 3 }}>MEMORY</div>
-            <div className="disc" style={{ top: "92px", zIndex: 2 }}>GRAPH</div>
-            <div className="disc" style={{ top: "149px", zIndex: 1 }}>GUARD</div>
-          </div>
-          <div aria-live="polite"><h3 id="dh" className="text-2xl">Nothing learned is lost</h3><p id="dp" className="mt-3">Code, reviews and incidents feed one memory that stays current, so hard-won lessons outlive any single sprint or person.</p></div>
         </div>
+      </section>
 
-        <div className="card rv mt-8 p-6 md:p-10 grid md:grid-cols-[1fr_1.3fr_1fr] gap-6 items-center">
+      <section className="wrap py-16">
+        <div className="card rv p-6 md:p-10 grid md:grid-cols-[1fr_1.3fr_1fr] gap-6 items-center">
           <div className="space-y-3"><h3 className="text-lg mb-4">Without a shared map</h3><div className="chip">Tribal knowledge</div><div className="chip">Outdated diagrams</div><div className="chip">Guesswork in review</div><div className="chip">Repeat incidents</div></div>
           <div className="text-center">
             <b style={{ color: "var(--ind)", fontSize: "24px" }}>Napier</b>
@@ -269,8 +277,10 @@ function Landing() {
           </div>
           <div><h3 className="text-lg mb-3" style={{ color: "var(--ind)" }}>With Napier</h3><div className="out"><i>✓</i>Visible blast radius</div><div className="out"><i>✓</i>Current architecture</div><div className="out"><i>✓</i>Focused reviews</div><div className="out"><i>✓</i>Lessons that carry forward</div></div>
         </div>
+      </section>
 
-        <div className="card rv mt-8 p-6 md:p-10 grid lg:grid-cols-2 gap-10 items-center">
+      <section className="wrap py-16">
+        <div className="card rv p-6 md:p-10 grid lg:grid-cols-2 gap-10 items-center">
           <div className="space-y-9">
             <div className="q"><h3 className="text-xl">Who else depends on this?</h3><p className="mt-2">See every downstream service, API and contract before you edit a shared piece of code.</p></div>
             <div className="q"><h3 className="text-xl">Has this failed before?</h3><p className="mt-2">Past causes and fixes appear next to the code they touched, right when they matter.</p></div>
@@ -279,6 +289,7 @@ function Landing() {
           <div className="orb"><h3 style={{ fontSize: "clamp(23px,3vw,34px)" }}>Answers before the merge</h3><p className="mt-4">Engineers and AI agents ask the same map and get the same verified answer.</p></div>
         </div>
       </section>
+
 
       <section id="why" className="wrap py-16">
         <div className="stage rv" id="stage">
