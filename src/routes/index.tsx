@@ -207,8 +207,11 @@ function Landing() {
       <nav>
         <div className="wrap flex items-center justify-between h-16">
           <a href="#top" className="flex items-center gap-3"><span className="logo">N</span><span style={{ color: "var(--ink)", fontSize: "18px", fontWeight: 800 }}>Napier</span></a>
-          <div className="hidden md:flex gap-8"><a href="#approach">Our approach</a><a href="#teams">For engineering teams</a><a href="#why">Why Napier</a></div>
-          <a href="#why" className="btn !py-2 !px-4 text-sm">See the difference</a>
+          <div className="hidden md:flex gap-8"><a href="#approach">Product</a><a href="#teams">Solutions</a><a href="/membership">Membership</a></div>
+          <div className="flex items-center gap-3">
+            <a href="/graph" className="btn !py-2 !px-4 text-sm" style={{ background: "transparent", color: "var(--ind)", boxShadow: "inset 0 0 0 1px #cfcaf8" }}>Log in</a>
+            <a href="/team" className="btn !py-2 !px-4 text-sm">Start for free</a>
+          </div>
         </div>
       </nav>
 
