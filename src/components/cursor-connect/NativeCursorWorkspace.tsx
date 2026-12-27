@@ -73,6 +73,15 @@ export function NativeCursorWorkspace({
   const wsRef = useRef<WebSocket | null>(null);
   const phaseRef = useRef<Phase>("idle");
   const feedEndRef = useRef<HTMLDivElement | null>(null);
+  const returnedRef = useRef(false);
+
+  const returnToBuildspace = useCallback(() => {
+    if (returnedRef.current) return;
+    returnedRef.current = true;
+    window.setTimeout(() => {
+      onClose();
+    }, 1200);
+  }, [onClose]);
 
   const setPhaseBoth = useCallback((next: Phase) => {
     phaseRef.current = next;
@@ -172,7 +181,8 @@ export function NativeCursorWorkspace({
           if (parsed.authenticated) {
             setPhaseBoth("connected");
             setModalOpen(false);
-            pushSystem("Cursor connected — your subscription, your workspace.", "ok");
+            pushSystem("Cursor connected — returning to Buildspace…", "ok");
+            returnToBuildspace();
           } else if (phaseRef.current !== "connected") {
             setPhaseBoth("waiting-auth");
             if (parsed.authUrl) {

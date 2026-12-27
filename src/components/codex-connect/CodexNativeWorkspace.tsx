@@ -50,6 +50,15 @@ export function CodexNativeWorkspace({
   const wsRef = useRef<WebSocket | null>(null);
   const phaseRef = useRef<Phase>("idle");
   const feedEndRef = useRef<HTMLDivElement | null>(null);
+  const returnedRef = useRef(false);
+
+  const returnToBuildspace = useCallback(() => {
+    if (returnedRef.current) return;
+    returnedRef.current = true;
+    window.setTimeout(() => {
+      onClose();
+    }, 1200);
+  }, [onClose]);
 
   const setPhaseBoth = useCallback((next: Phase) => {
     phaseRef.current = next;
@@ -113,7 +122,8 @@ export function CodexNativeWorkspace({
         if (parsed.type === "status") {
           if (parsed.authenticated) {
             setPhaseBoth("connected");
-            pushSystem("Codex connected — your account, your workspace.", "ok");
+            pushSystem("Codex connected — returning to Buildspace…", "ok");
+            returnToBuildspace();
           } else if (phaseRef.current !== "connected") {
             setPhaseBoth("waiting-auth");
             if (parsed.authUrl) setAuthUrl(parsed.authUrl);

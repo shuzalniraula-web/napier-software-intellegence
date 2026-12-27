@@ -72,6 +72,15 @@ export function NativeWorkspace({
   const wsRef = useRef<WebSocket | null>(null);
   const phaseRef = useRef<Phase>("idle");
   const feedEndRef = useRef<HTMLDivElement | null>(null);
+  const returnedRef = useRef(false);
+
+  const returnToBuildspace = useCallback(() => {
+    if (returnedRef.current) return;
+    returnedRef.current = true;
+    window.setTimeout(() => {
+      onClose();
+    }, 1200);
+  }, [onClose]);
 
   const setPhaseBoth = useCallback((next: Phase) => {
     phaseRef.current = next;
@@ -172,7 +181,8 @@ export function NativeWorkspace({
             setPhaseBoth("connected");
             setModalOpen(false);
             setCodeSubmitting(false);
-            pushSystem("Claude Code connected — your subscription, your workspace.", "ok");
+            pushSystem("Claude Code connected — returning to Buildspace…", "ok");
+            returnToBuildspace();
           } else if (phaseRef.current !== "connected") {
             setPhaseBoth("waiting-auth");
             if (parsed.authUrl) {
