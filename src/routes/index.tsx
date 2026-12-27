@@ -44,11 +44,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sa
 .napier-copy nav.scrolled{background:rgba(7,11,20,0.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .napier-copy nav a{color:#F3F2EE;font-weight:500;font-size:14px}
 .napier-copy nav a:hover{color:#fff}
-.napier-copy .brand-link{color:#F3F2EE !important;font-size:18px;font-weight:700;letter-spacing:-0.01em}
-.napier-copy .nav-login{display:inline-flex;align-items:center;justify-content:center;padding:10px 20px;border-radius:9999px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:#F3F2EE !important;font-size:14px;font-weight:500}
-.napier-copy .nav-login:hover{background:rgba(255,255,255,0.06);color:#fff !important}
-.napier-copy .nav-start{display:inline-flex;align-items:center;justify-content:center;padding:10px 20px;border-radius:9999px;background:#FFFFFF;color:#070B14 !important;font-size:14px;font-weight:600}
-.napier-copy .nav-start:hover{background:#F3F2EE;color:#070B14 !important;transform:none;box-shadow:none}
+.napier-copy .brand-link{color:#FFFFFF !important;font-size:18px;font-weight:700;letter-spacing:-0.01em}
+.napier-copy .nav-login{display:inline-flex;align-items:center;justify-content:center;padding:10px 20px;border-radius:9999px;border:1px solid #FFFFFF;background:transparent;color:#FFFFFF !important;font-size:14px;font-weight:500}
+.napier-copy .nav-login:hover{background:rgba(255,255,255,0.08);color:#FFFFFF !important}
+.napier-copy .nav-start{display:inline-flex;align-items:center;justify-content:center;padding:10px 20px;border-radius:9999px;background:#FFFFFF;color:#0A0A0A !important;font-size:14px;font-weight:600}
+.napier-copy .nav-start:hover{background:#F3F2EE;color:#0A0A0A !important;transform:none;box-shadow:none}
+/* hide injected badges/widgets */
+#lovable-badge,[id*="lovable-badge"],[class*="lovable-badge"],a[href*="lovable.dev"][style*="position: fixed"],a[href*="lovable.dev"][style*="position:fixed"]{display:none!important;visibility:hidden!important;pointer-events:none!important}
 .napier-copy .btn{display:inline-block;background:var(--ind);color:#fff;font-weight:700;border-radius:14px;padding:13px 22px;transition:transform .25s,box-shadow .25s}
 .napier-copy .btn:hover{transform:translateY(-2px);box-shadow:0 14px 28px -12px var(--ind)}
 @keyframes float{50%{transform:translateY(-7px)}}
