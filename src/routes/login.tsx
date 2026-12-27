@@ -51,21 +51,39 @@ function LoginPage() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
 
   useEffect(() => {
+    // Surface errors returned by Supabase redirect (e.g. redirect_to not allowlisted).
+    const params = new URLSearchParams(window.location.search);
+    const urlError =
+      params.get("error_description") || params.get("error") || params.get("error_code");
+    if (urlError) {
+      setError(decodeURIComponent(urlError.replace(/\+/g, " ")));
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+
     let active = true;
     let sub: { subscription: { unsubscribe: () => void } } | null = null;
     try {
       const sb = getSupabase();
-      if (!sb) return;
-      void sb.auth.getUser().then(({ data }) => {
+      if (!sb) {
+        setError("Sign-in is not configured on this deployment yet.");
+        return;
+      }
+      void sb.auth.getUser().then(({ data, error }) => {
         if (!active) return;
+        if (error) {
+          // Ignore missing-session noise; show real errors.
+          const msg = error.message || "";
+          if (msg && !/session missing|auth session missing/i.test(msg)) setError(msg);
+          return;
+        }
         setUserEmail(data.user?.email ?? null);
       });
       const res = sb.auth.onAuthStateChange((_event, session) => {
         setUserEmail(session?.user?.email ?? null);
       });
       sub = res.data;
-    } catch {
-      // Supabase env not configured in this deployment.
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Sign-in is not configured on this deployment yet.");
     }
     return () => {
       active = false;
@@ -80,14 +98,23 @@ function LoginPage() {
     setError(null);
     setNotice(null);
     try {
-      const { error } = await getSupabase()!.auth.signInWithOAuth({
+      const sb = getSupabase();
+      if (!sb) throw new Error("Sign-in is not configured on this deployment yet.");
+      const { data, error } = await sb.auth.signInWithOAuth({
         provider,
-        options: { redirectTo: redirectTo() },
+        options: {
+          redirectTo: redirectTo(),
+          skipBrowserRedirect: true,
+        },
       });
       if (error) throw error;
-      // Browser navigates away to provider.
+      const url = data?.url;
+      if (!url) throw new Error("Sign-in could not start. Check that this provider is enabled in Supabase Auth.");
+      window.location.assign(url);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not start sign-in.");
+      const message = cause instanceof Error ? cause.message : "Could not start sign-in.";
+      // Make the real cause visible (never a blank/generic failure).
+      setError(message || "Could not start sign-in.");
       setBusy(null);
     }
   };
@@ -100,7 +127,9 @@ function LoginPage() {
     setError(null);
     setNotice(null);
     try {
-      const { error } = await getSupabase()!.auth.signInWithOtp({
+      const sb = getSupabase();
+      if (!sb) throw new Error("Sign-in is not configured on this deployment yet.");
+      const { error } = await sb.auth.signInWithOtp({
         email: value,
         options: { emailRedirectTo: redirectTo() },
       });
@@ -116,7 +145,12 @@ function LoginPage() {
   const signOut = async () => {
     setBusy(null);
     setError(null);
-    await getSupabase()!.auth.signOut();
+    try {
+      const sb = getSupabase();
+      if (sb) await sb.auth.signOut();
+    } catch {
+      // ignore
+    }
     setUserEmail(null);
     setNotice("Signed out.");
   };
