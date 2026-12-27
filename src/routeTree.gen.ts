@@ -22,6 +22,7 @@ import { Route as HealRouteImport } from './routes/heal'
 import { Route as ImpactRouteImport } from './routes/impact'
 import { Route as IntelligenceRouteImport } from './routes/intelligence'
 import { Route as LessonsRouteImport } from './routes/lessons'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as LoopRouteImport } from './routes/loop'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as MembershipRouteImport } from './routes/membership'
@@ -29,6 +30,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SaferRouteImport } from './routes/safer'
 import { Route as ScanRouteImport } from './routes/scan'
+import { Route as StartRouteImport } from './routes/start'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ValueRouteImport } from './routes/value'
@@ -238,6 +240,11 @@ const LessonsRoute = LessonsRouteImport.update({
   path: '/lessons',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoopRoute = LoopRouteImport.update({
   id: '/loop',
   path: '/loop',
@@ -271,6 +278,11 @@ const SaferRoute = SaferRouteImport.update({
 const ScanRoute = ScanRouteImport.update({
   id: '/scan',
   path: '/scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StartRoute = StartRouteImport.update({
+  id: '/start',
+  path: '/start',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TeamRoute = TeamRouteImport.update({
@@ -1074,6 +1086,7 @@ export interface FileRoutesByFullPath {
   '/impact': typeof ImpactRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
+  '/login': typeof LoginRoute
   '/loop': typeof LoopRoute
   '/mcp': typeof McpRoute
   '/membership': typeof MembershipRoute
@@ -1081,6 +1094,7 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
   '/scan': typeof ScanRoute
+  '/start': typeof StartRoute
   '/team': typeof TeamRouteWithChildren
   '/terms': typeof TermsRoute
   '/value': typeof ValueRoute
@@ -1239,6 +1253,7 @@ export interface FileRoutesByTo {
   '/impact': typeof ImpactRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
+  '/login': typeof LoginRoute
   '/loop': typeof LoopRoute
   '/mcp': typeof McpRoute
   '/membership': typeof MembershipRoute
@@ -1246,6 +1261,7 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
   '/scan': typeof ScanRoute
+  '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/value': typeof ValueRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
@@ -1404,6 +1420,7 @@ export interface FileRoutesById {
   '/impact': typeof ImpactRoute
   '/intelligence': typeof IntelligenceRoute
   '/lessons': typeof LessonsRoute
+  '/login': typeof LoginRoute
   '/loop': typeof LoopRoute
   '/mcp': typeof McpRoute
   '/membership': typeof MembershipRoute
@@ -1411,6 +1428,7 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
   '/scan': typeof ScanRoute
+  '/start': typeof StartRoute
   '/team': typeof TeamRouteWithChildren
   '/terms': typeof TermsRoute
   '/value': typeof ValueRoute
@@ -1571,6 +1589,7 @@ export interface FileRouteTypes {
     | '/impact'
     | '/intelligence'
     | '/lessons'
+    | '/login'
     | '/loop'
     | '/mcp'
     | '/membership'
@@ -1578,6 +1597,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/safer'
     | '/scan'
+    | '/start'
     | '/team'
     | '/terms'
     | '/value'
@@ -1736,6 +1756,7 @@ export interface FileRouteTypes {
     | '/impact'
     | '/intelligence'
     | '/lessons'
+    | '/login'
     | '/loop'
     | '/mcp'
     | '/membership'
@@ -1743,6 +1764,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/safer'
     | '/scan'
+    | '/start'
     | '/terms'
     | '/value'
     | '/.well-known/$'
@@ -1900,6 +1922,7 @@ export interface FileRouteTypes {
     | '/impact'
     | '/intelligence'
     | '/lessons'
+    | '/login'
     | '/loop'
     | '/mcp'
     | '/membership'
@@ -1907,6 +1930,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/safer'
     | '/scan'
+    | '/start'
     | '/team'
     | '/terms'
     | '/value'
@@ -2066,6 +2090,7 @@ export interface RootRouteChildren {
   ImpactRoute: typeof ImpactRoute
   IntelligenceRoute: typeof IntelligenceRoute
   LessonsRoute: typeof LessonsRoute
+  LoginRoute: typeof LoginRoute
   LoopRoute: typeof LoopRoute
   McpRoute: typeof McpRoute
   MembershipRoute: typeof MembershipRoute
@@ -2073,6 +2098,7 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   SaferRoute: typeof SaferRoute
   ScanRoute: typeof ScanRoute
+  StartRoute: typeof StartRoute
   TeamRoute: typeof TeamRouteWithChildren
   TermsRoute: typeof TermsRoute
   ValueRoute: typeof ValueRoute
@@ -2272,6 +2298,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LessonsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/loop': {
       id: '/loop'
       path: '/loop'
@@ -2319,6 +2352,13 @@ declare module '@tanstack/react-router' {
       path: '/scan'
       fullPath: '/scan'
       preLoaderRoute: typeof ScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/start': {
+      id: '/start'
+      path: '/start'
+      fullPath: '/start'
+      preLoaderRoute: typeof StartRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/team': {
@@ -3533,6 +3573,7 @@ const rootRouteChildren: RootRouteChildren = {
   ImpactRoute: ImpactRoute,
   IntelligenceRoute: IntelligenceRoute,
   LessonsRoute: LessonsRoute,
+  LoginRoute: LoginRoute,
   LoopRoute: LoopRoute,
   McpRoute: McpRoute,
   MembershipRoute: MembershipRoute,
@@ -3540,6 +3581,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   SaferRoute: SaferRoute,
   ScanRoute: ScanRoute,
+  StartRoute: StartRoute,
   TeamRoute: TeamRouteWithChildren,
   TermsRoute: TermsRoute,
   ValueRoute: ValueRoute,

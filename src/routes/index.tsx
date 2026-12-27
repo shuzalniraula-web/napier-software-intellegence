@@ -297,7 +297,7 @@ function Landing() {
           <a href="#top" className="brand-link">Napier</a>
           <div className="hidden md:flex gap-8"><a href="#approach">Product</a><a href="#teams">Solutions</a><a href="/membership">Membership</a><a href="/careers">Careers</a></div>
           <div className="flex items-center gap-3">
-            <a href="/start" className="nav-login">Log in</a>
+            <a href="/login" className="nav-login">Log in</a>
             <a href="/start" className="nav-start">Start for free</a>
           </div>
         </div>
