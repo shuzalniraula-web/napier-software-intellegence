@@ -155,6 +155,12 @@ if (Get-Command opencode -ErrorAction SilentlyContinue) {
 if (-not $Secret) { $Secret = $env:NAPIER_SANDBOX_KEY }
 if (-not $Secret) { $Secret = $env:SANDBOX_SHARED_SECRET }
 if (-not $Secret -and -not $SkipSecrets) {
+  $savedSecret = Join-Path $StateDir "sandbox-secret.txt"
+  if (Test-Path $savedSecret) {
+    try { $Secret = (Get-Content $savedSecret -Raw).Trim() } catch { }
+  }
+}
+if (-not $Secret -and -not $SkipSecrets) {
   $secure = Read-Host "Enter sandbox shared secret (hidden, stored only in Worker secrets)" -AsSecureString
   $Secret = [System.Net.NetworkCredential]::new("", $secure).Password
 }
