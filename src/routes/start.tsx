@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { motion, type Variants } from "motion/react";
 import { ProviderPicker } from "@/components/landing/ProviderPicker";
-import { ScrollStory } from "@/components/landing/ScrollStory";
 import { ApiSettingsButton } from "@/components/graph/ApiSettings";
 import { FreeModelLibrary } from "@/components/FreeModelLibrary";
 import { BrandMark } from "@/components/BrandMark";
@@ -417,9 +416,7 @@ const LandingContent = () => {
       </section>
 
       {/* Two scrolls, then the closing line. No feature maze. */}
-      <ScrollStory />
-
-      {/* Begin asks where the code lives before it asks for a connection. */}
+{/* Begin asks where the code lives before it asks for a connection. */}
       <ProviderPicker
         open={providerOpen}
         onClose={() => setProviderOpen(false)}
