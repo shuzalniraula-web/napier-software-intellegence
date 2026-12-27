@@ -200,7 +200,7 @@ function Landing() {
       </header>
 
       <section id="approach" className="wrap py-16">
-        <h2 className="h2 rv">Product</h2>
+        <h2 className="h2 rv">Our approach</h2>
         <p className="rv mt-3 max-w-xl">From the first repository to the moment a change ships.</p>
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5 mt-10">
           <article className="card step rv"><span className="num">01</span><h3 className="text-xl">Map the whole system</h3><p className="mt-3">Napier builds a live map of how your repos, services, contracts and teams connect, straight from GitHub, with no setup forms.</p></article>
@@ -213,7 +213,7 @@ function Landing() {
       </section>
 
       <section id="teams" className="wrap py-16">
-        <h2 className="h2 rv">Solutions</h2>
+        <h2 className="h2 rv">Built for serious engineering teams</h2>
         <p className="rv mt-3 max-w-2xl">One connected view for large codebases, many contributors and changes that cannot afford to fail.</p>
 
         <div className="card rv mt-10 p-6 md:p-10 grid lg:grid-cols-3 gap-8 items-center">
