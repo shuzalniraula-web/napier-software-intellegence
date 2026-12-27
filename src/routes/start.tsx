@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { motion, type Variants } from "motion/react";
-import { SystemMapVisual } from "@/components/brand/SystemMapVisual";
 import { ProviderPicker } from "@/components/landing/ProviderPicker";
 import { ScrollStory } from "@/components/landing/ScrollStory";
 import { ApiSettingsButton } from "@/components/graph/ApiSettings";
@@ -307,7 +306,7 @@ const LandingContent = () => {
       <section className="napier-landing-hero relative w-full">
         <div className="napier-ambient-drift" aria-hidden="true" />
         <div className="mx-auto max-w-7xl px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-28 lg:px-10">
-          <div className="grid items-center gap-10 md:grid-cols-[1.05fr_0.95fr] lg:gap-16">
+          <div className="max-w-3xl">
             <motion.div
               variants={cascadeParent}
               initial="hidden"
@@ -376,13 +375,7 @@ const LandingContent = () => {
               )}
             </motion.div>
 
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 30 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{ type: "spring", stiffness: 70, damping: 20, delay: 0.25 }}
-            >
-              <SystemMapVisual />
-            </motion.div>
+
           </div>
 
           {/* Trust bar: a live status dot and the promise, no separating rule. */}
