@@ -44,14 +44,19 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sa
 .napier-copy nav a{color:var(--mut);font-weight:600;font-size:14px}
 .napier-copy nav a:hover{color:var(--ind)}
 .napier-copy .logo{width:36px;height:36px;border-radius:11px;background:var(--ind);color:#fff;display:grid;place-items:center;font-weight:800}
-.napier-copy .hero h1{font-size:clamp(40px,7vw,76px)}
-.napier-copy .hero h1 span{background:linear-gradient(90deg,var(--ind),#9b7bff,var(--ind));background-size:200%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite}
-@keyframes shine{to{background-position:200%}}
 .napier-copy .btn{display:inline-block;background:var(--ind);color:#fff;font-weight:700;border-radius:14px;padding:13px 22px;transition:transform .25s,box-shadow .25s}
 .napier-copy .btn:hover{transform:translateY(-2px);box-shadow:0 14px 28px -12px var(--ind)}
 @keyframes float{50%{transform:translateY(-7px)}}
-.napier-copy .globe{aspect-ratio:1;border-radius:28px;overflow:hidden;background:radial-gradient(circle at 50% 48%,#1b2740 0,#0e1422 55%,#080b12 100%);box-shadow:0 30px 70px -30px rgba(10,20,50,.7)}
-.napier-copy .globe canvas{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+.napier-copy .hero-new{position:relative;overflow:hidden;background:linear-gradient(180deg,#0b1930 0%,#143560 100%);min-height:calc(100svh - 72px);display:flex;align-items:center;justify-content:center;padding:56px 24px 64px}
+.napier-copy .hero-new .net{position:absolute;left:50%;top:50%;width:min(34vw,620px);aspect-ratio:1;transform:translate(-50%,-52%);pointer-events:none}
+.napier-copy .hero-new .net canvas{width:100%;height:100%;display:block}
+.napier-copy .hero-new .inner{position:relative;z-index:2;max-width:1180px;margin:0 auto;text-align:center;display:flex;flex-direction:column;align-items:center}
+.napier-copy .hero-pill{display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border-radius:8px;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.06);color:#eef5ff;font-size:14px;font-weight:500;letter-spacing:0.01em;text-decoration:none;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.napier-copy .hero-pill:hover{background:rgba(255,255,255,0.1);color:#fff}
+.napier-copy .hero-new h1{margin:28px 0 0;font-size:clamp(40px,5.6vw,105px);line-height:1.06;font-weight:500;letter-spacing:-0.035em;background:linear-gradient(180deg,#ffffff 0%,#b9dcff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.napier-copy .hero-new p{margin:34px 0 0;max-width:1000px;font-size:clamp(18px,1.55vw,28px);line-height:1.45;color:#ffffff;font-weight:400}
+@media(max-width:900px){.napier-copy .hero-new{min-height:auto;padding:72px 20px 64px}.napier-copy .hero-new .net{width:min(70vw,420px);transform:translate(-50%,-54%)}.napier-copy .hero-new h1{line-height:1.1}}
+@media(max-width:640px){.napier-copy .hero-new .net{width:min(82vw,340px);opacity:.9}.napier-copy .hero-new p{line-height:1.55}}
 .napier-copy .step{position:relative;overflow:hidden;padding:28px;transition:transform .35s,box-shadow .35s}
 .napier-copy .step:hover{transform:translateY(-6px);box-shadow:0 26px 50px -24px rgba(79,63,240,.5)}
 .napier-copy .step::before{content:"";position:absolute;left:0;top:0;height:3px;width:100%;background:linear-gradient(90deg,var(--ind),var(--amb));transform:scaleX(0);transform-origin:left;transition:transform .5s}
@@ -153,48 +158,94 @@ function Landing() {
     if (next) next.onclick = () => show(true);
     if (back) back.onclick = () => show(false);
 
-    /* network sphere: hand-tuned irregularity so it does not look machine-perfect */
-    let cleanupGlobe = () => {};
+    /* hero network: spherical 3D network, very slow rotation */
+    let cleanupNet = () => {};
     (() => {
-      const c = $("globe") as HTMLCanvasElement | null;
+      const c = $("hero-net") as HTMLCanvasElement | null;
       if (!c) return;
       const ctx = c.getContext("2d");
       if (!ctx) return;
       const x = ctx;
-      let seed = 7;
+      let seed = 11;
       const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      const P: Array<{x:number;y:number;z:number;s:number;dark:boolean;ph:number}> = [];
-      for (let i = 0; i < 96; i++) {
-        const inner = i >= 68, n = inner ? 28 : 68, k = inner ? i - 68 : i, y = 1 - 2 * (k + 0.5) / n, r = Math.sqrt(1 - y * y), a = k * 2.39996 + (R() - 0.5) * 0.55, d = inner ? 0.35 + R() * 0.35 : 0.95 + R() * 0.08;
-        P.push({ x: Math.cos(a) * r * d, y: y * d + (R() - 0.5) * 0.08, z: Math.sin(a) * r * d, s: R() < 0.1 ? 2.1 : 0.6 + R() * 0.8, dark: R() < 0.2, ph: R() * 6.3 });
+      type N = {x:number;y:number;z:number;r:number;kind:'glass'|'dark'|'dot';a:number};
+      const nodes: N[] = [];
+      for (let i = 0; i < 100; i++) {
+        const y = 1 - (i / 99) * 2;
+        const rad = Math.sqrt(Math.max(0, 1 - y * y));
+        const theta = Math.PI * (3 - Math.sqrt(5)) * i;
+        const j = (R() - 0.5) * 0.18;
+        const rr = 0.98 + (R() - 0.5) * 0.1;
+        const kind = i % 11 === 0 ? 'dark' : (i % 4 === 0 ? 'dot' : 'glass');
+        const r = kind === 'dark' ? 5.2 + R() * 2.2 : kind === 'dot' ? 1.2 + R() * 1.0 : 2.4 + R() * 3.6;
+        nodes.push({ x: Math.cos(theta) * rad * rr + j * 0.3, y: y * rr + j * 0.2, z: Math.sin(theta) * rad * rr, r, kind, a: 0.35 + R() * 0.65 });
       }
-      const E: Array<{a:number;b:number;o:number;v:number;lit:boolean}> = [];
-      const seenSet = new Set<string>();
-      P.forEach((p, i) => P.map((q, j) => [Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z), j] as [number, number]).sort((m, n) => m[0] - n[0]).slice(1, i >= 68 ? 5 : 7).forEach(([, j]) => { const key = i < j ? i + "-" + j : j + "-" + i; if (!seenSet.has(key)) { seenSet.add(key); E.push({ a: i, b: j, o: R(), v: 0.05 + R() * 0.12, lit: R() < 0.45 }); } }));
-      let W = 0, ry = 0, rx = -0.25, vy = 0, drag: {x:number;y:number} | null = null, vis = true;
+      const edges: Array<[number,number]> = [];
+      for (let i = 0; i < nodes.length; i++) {
+        const dists = nodes.map((n, j) => ({ j, d: (n.x-nodes[i].x)**2 + (n.y-nodes[i].y)**2 + (n.z-nodes[i].z)**2 })).filter(o => o.j !== i).sort((a,b)=>a.d-b.d).slice(0, i % 7 === 0 ? 5 : 4);
+        for (const {j} of dists) { const a=Math.min(i,j), b=Math.max(i,j); if(!edges.some(e=>e[0]===a&&e[1]===b)) edges.push([a,b]); }
+      }
+      let W=0,H=0,rot=0,vis=true,raf2=0;
       const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
-      function size() { W = c!.clientWidth; const q = Math.min(devicePixelRatio || 1, 2); c!.width = c!.height = W * q; x.setTransform(q, 0, 0, q, 0, 0); if (still) draw(0); }
-      const onDown = (e: PointerEvent) => { drag = { x: e.clientX, y: e.clientY }; c!.setPointerCapture(e.pointerId); };
-      const onMove = (e: PointerEvent) => { if (!drag) return; vy = (e.clientX - drag.x) * 0.006; ry += vy; rx = Math.max(-0.9, Math.min(0.9, rx + (e.clientY - drag.y) * 0.004)); drag = { x: e.clientX, y: e.clientY }; if (still) draw(0); };
-      const onUp = () => { drag = null; };
-      c.onpointerdown = onDown;
-      c.onpointermove = onMove;
-      c.onpointerup = onUp;
-      c.onpointercancel = onUp;
-      function draw(t: number) {
-        x.clearRect(0, 0, W, W);
-        const cy = Math.cos(ry), sy = Math.sin(ry), cx = Math.cos(rx), sx = Math.sin(rx), breathe = 1 + Math.sin(t * 0.6) * 0.012;
-        const Q = P.map((p) => { const w = still ? 0 : 0.014, px = p.x + Math.sin(t * 0.7 + p.ph) * w, py = p.y + Math.cos(t * 0.5 + p.ph * 2) * w, X = px * cy + p.z * sy, Z = p.z * cy - px * sy, Y = py * cx - Z * sx, z = py * sx + Z * cx, f = 3.4 / (3.4 - z); return { X: W / 2 + X * f * W * 0.34 * breathe, Y: W / 2 + Y * f * W * 0.34 * breathe, z, f, d: Math.max(0, Math.min(1, (z + 1) / 2)), p }; });
-        x.lineWidth = 1;
-        E.forEach((e) => { const a = Q[e.a], b = Q[e.b], d = (a.d + b.d) / 2; x.strokeStyle = `rgba(150,190,235,${0.1 + d * d * 0.62})`; x.beginPath(); x.moveTo(a.X, a.Y); x.lineTo(b.X, b.Y); x.stroke(); if (e.lit) { const k = (e.o + t * e.v) % 1; x.fillStyle = `rgba(120,215,255,${(0.2 + d * 0.8) * Math.sin(k * Math.PI)})`; x.beginPath(); x.arc(a.X + (b.X - a.X) * k, a.Y + (b.Y - a.Y) * k, 0.8 + d, 0, 7); x.fill(); } });
-        [...Q].sort((a, b) => a.z - b.z).forEach((q) => { const r = q.p.s * q.f * W * 0.012 * (0.55 + q.d * 0.45), g = x.createRadialGradient(q.X - r * 0.35, q.Y - r * 0.4, r * 0.05, q.X, q.Y, r), o = 0.3 + q.d * 0.7; if (q.p.dark) { g.addColorStop(0, `rgba(190,200,215,${o})`); g.addColorStop(0.35, `rgba(60,68,84,${o})`); g.addColorStop(1, `rgba(14,18,28,${o})`); } else { g.addColorStop(0, `rgba(255,255,255,${o})`); g.addColorStop(0.25, `rgba(140,180,215,${o * 0.55})`); g.addColorStop(0.75, `rgba(50,90,135,${o * 0.55})`); g.addColorStop(1, `rgba(185,220,250,${o * 0.9})`); } x.fillStyle = g; x.beginPath(); x.arc(q.X, q.Y, r, 0, 7); x.fill(); });
+      function size() { const rect = c!.getBoundingClientRect(); W = rect.width; H = rect.height; const q=Math.min(devicePixelRatio||1,2); c!.width=Math.max(1,Math.floor(W*q)); c!.height=Math.max(1,Math.floor(H*q)); x.setTransform(q,0,0,q,0,0); if(still) draw(); }
+      function project(p:N) {
+        const cos=Math.cos(rot), sin=Math.sin(rot);
+        const x1=p.x*cos - p.z*sin;
+        const z1=p.x*sin + p.z*cos;
+        const y1=p.y*Math.cos(-0.35) - z1*Math.sin(-0.35);
+        const z2=p.y*Math.sin(-0.35) + z1*Math.cos(-0.35);
+        const f=2.6/(2.6-z2);
+        const scale = Math.min(W,H)*0.42;
+        return { sx: W/2 + x1*f*scale, sy: H/2 + y1*f*scale, z:z2, f, r:p.r*f, kind:p.kind, a:p.a };
       }
-      let T = 0, lastT = 0, raf2 = 0;
-      function loop(now: number) { const dt = Math.min((now - lastT) / 1000, 0.05); lastT = now; if (vis) { T += dt; if (!drag) { vy *= 0.95; ry += vy * 0.3 + dt * 0.11; } draw(T); } raf2 = requestAnimationFrame(loop); }
-      const ro = new ResizeObserver(size);
-      const io3 = new IntersectionObserver((e) => { vis = e[0].isIntersecting; });
-      ro.observe(c); io3.observe(c); size(); if (!still) raf2 = requestAnimationFrame(loop);
-      cleanupGlobe = () => { ro.disconnect(); io3.disconnect(); cancelAnimationFrame(raf2); c.onpointerdown = null; c.onpointermove = null; c.onpointerup = null; c.onpointercancel = null; };
+      function draw() {
+        x.clearRect(0,0,W,H);
+        const pts = nodes.map(project);
+        // edges
+        for (const [a,b] of edges) {
+          const pa=pts[a], pb=pts[b];
+          const depth=( (pa.z+1)/2 + (pb.z+1)/2 )/2;
+          const alpha = 0.04 + depth*0.16;
+          x.strokeStyle = `rgba(180,210,255,${alpha})`;
+          x.lineWidth = 0.7;
+          x.beginPath(); x.moveTo(pa.sx,pa.sy); x.lineTo(pb.sx,pb.sy); x.stroke();
+        }
+        // nodes
+        const order = pts.map((p,i)=>({p,i})).sort((a,b)=>a.p.z-b.p.z);
+        for (const {p} of order) {
+          const depth=(p.z+1)/2;
+          const alpha = (0.25 + depth*0.75) * p.a;
+          if (p.kind === 'dot') {
+            x.fillStyle = `rgba(170,210,255,${alpha})`;
+            x.beginPath(); x.arc(p.sx,p.sy,p.r,0,Math.PI*2); x.fill();
+          } else if (p.kind === 'dark') {
+            const g=x.createRadialGradient(p.sx-p.r*0.3,p.sy-p.r*0.3,p.r*0.1,p.sx,p.sy,p.r);
+            g.addColorStop(0,'rgba(90,100,120,'+alpha+')');
+            g.addColorStop(0.5,'rgba(25,30,40,'+alpha+')');
+            g.addColorStop(1,'rgba(5,8,14,'+alpha+')');
+            x.fillStyle=g; x.beginPath(); x.arc(p.sx,p.sy,p.r,0,Math.PI*2); x.fill();
+          } else {
+            const g=x.createRadialGradient(p.sx-p.r*0.35,p.sy-p.r*0.35,p.r*0.05,p.sx,p.sy,p.r);
+            g.addColorStop(0, `rgba(255,255,255,${0.75*alpha})`);
+            g.addColorStop(0.35, `rgba(170,210,255,${0.28*alpha})`);
+            g.addColorStop(1, `rgba(120,170,230,${0.08*alpha})`);
+            x.fillStyle=g;
+            x.beginPath(); x.arc(p.sx,p.sy,p.r,0,Math.PI*2); x.fill();
+            x.strokeStyle=`rgba(210,235,255,${0.35*alpha})`;
+            x.lineWidth=0.6; x.stroke();
+            // highlight
+            x.fillStyle=`rgba(255,255,255,${0.55*alpha})`;
+            x.beginPath(); x.arc(p.sx-p.r*0.32,p.sy-p.r*0.32,Math.max(0.6,p.r*0.28),0,Math.PI*2); x.fill();
+          }
+        }
+      }
+      let last=0;
+      function loop(t:number){ if(!vis){ raf2=requestAnimationFrame(loop); return; } const dt=Math.min(0.05,(t-last)/1000); last=t; rot += dt*0.06; draw(); raf2=requestAnimationFrame(loop); }
+      const ro=new ResizeObserver(size);
+      const io3=new IntersectionObserver((e)=>{vis=e[0].isIntersecting;});
+      ro.observe(c); io3.observe(c); size();
+      if(!still) raf2=requestAnimationFrame(loop); else draw();
+      cleanupNet = ()=>{ ro.disconnect(); io3.disconnect(); cancelAnimationFrame(raf2); };
     })();
 
     return () => {
@@ -202,7 +253,7 @@ function Landing() {
       io2.disconnect();
       clearInterval(auto);
       cancelAnimationFrame(raf);
-      cleanupGlobe();
+      cleanupNet();
     };
   }, []);
   return (
@@ -220,13 +271,13 @@ function Landing() {
         </div>
       </nav>
 
-      <header id="top" className="hero wrap grid lg:grid-cols-2 gap-10 items-center py-16 lg:py-24">
-        <div className="rv">
-          <h1>Napier makes <span>change safe</span></h1>
-          <p className="mt-6 text-lg">We are a software intelligence company. Napier builds a live map of your codebase, combining dependency analysis, change history and past failures, so engineering teams and AI agents can understand complex software and ship without breaking it.</p>
-          <a href="#approach" className="btn mt-8">Explore our approach ↓</a>
+      <header id="top" className="hero-new">
+        <div className="net" aria-hidden="true"><canvas id="hero-net"></canvas></div>
+        <div className="inner">
+          <a className="hero-pill" href="#approach">See how Napier is different <span aria-hidden="true">→</span></a>
+          <h1>Napier Makes Change Safe</h1>
+          <p>We are a software intelligence company that builds a live map of your codebase, combining dependency analysis, change history and past failures, to help engineering teams and AI agents understand complex software and ship without breaking it.</p>
         </div>
-        <div className="rv globe"><canvas id="globe" role="img" aria-label="A turning sphere of connected points representing a live software graph"></canvas></div>
       </header>
 
       <section id="approach" className="wrap py-16">
