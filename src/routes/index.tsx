@@ -40,7 +40,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sa
 .js .napier-copy .rv{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
 .js .napier-copy .rv.in{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.napier-copy *,.napier-copy *::before,.napier-copy *::after{animation:none!important;transition:none!important}}
-.napier-copy nav{position:fixed;top:0;left:0;right:0;z-index:40;background:transparent;border-bottom:none;transition:background .3s ease,backdrop-filter .3s ease}
+.napier-copy nav{position:fixed;top:0;left:0;right:0;z-index:40;background:rgba(7,11,20,0.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,255,255,0.06);transition:background .3s ease,backdrop-filter .3s ease}
 .napier-copy nav.scrolled{background:rgba(7,11,20,0.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .napier-copy nav a{color:#F3F2EE;font-weight:500;font-size:14px}
 .napier-copy nav a:hover{color:#fff}
@@ -304,7 +304,6 @@ function Landing() {
       <header id="top" className="hero-new">
         <div className="net" aria-hidden="true"><canvas id="hero-net"></canvas></div>
         <div className="inner">
-          <a className="hero-pill" href="#approach">See how Napier is different <span aria-hidden="true">→</span></a>
           <h1>Napier Makes Change Safe</h1>
           <p>We are a software intelligence company that builds a live map of your codebase, combining dependency analysis, change history and past failures, to help engineering teams and AI agents understand complex software and ship without breaking it.</p>
         </div>
