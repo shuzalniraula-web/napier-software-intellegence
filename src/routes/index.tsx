@@ -1,4 +1,4 @@
-﻿import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect } from "react";
 
 export const Route = createFileRoute("/")({
@@ -40,23 +40,28 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sa
 .js .napier-copy .rv{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
 .js .napier-copy .rv.in{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.napier-copy *,.napier-copy *::before,.napier-copy *::after{animation:none!important;transition:none!important}}
-.napier-copy nav{position:sticky;top:0;z-index:20;background:rgba(224,243,254,.82);backdrop-filter:blur(12px)}
-.napier-copy nav a{color:var(--mut);font-weight:600;font-size:14px}
-.napier-copy nav a:hover{color:var(--ind)}
-.napier-copy .logo{width:36px;height:36px;border-radius:11px;background:var(--ind);color:#fff;display:grid;place-items:center;font-weight:800}
+.napier-copy nav{position:fixed;top:0;left:0;right:0;z-index:40;background:transparent;border-bottom:none;transition:background .3s ease,backdrop-filter .3s ease}
+.napier-copy nav.scrolled{background:rgba(7,11,20,0.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.napier-copy nav a{color:#F3F2EE;font-weight:500;font-size:14px}
+.napier-copy nav a:hover{color:#fff}
+.napier-copy .brand-link{color:#F3F2EE !important;font-size:18px;font-weight:700;letter-spacing:-0.01em}
+.napier-copy .nav-login{display:inline-flex;align-items:center;justify-content:center;padding:10px 20px;border-radius:9999px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:#F3F2EE !important;font-size:14px;font-weight:500}
+.napier-copy .nav-login:hover{background:rgba(255,255,255,0.06);color:#fff !important}
+.napier-copy .nav-start{display:inline-flex;align-items:center;justify-content:center;padding:10px 20px;border-radius:9999px;background:#FFFFFF;color:#070B14 !important;font-size:14px;font-weight:600}
+.napier-copy .nav-start:hover{background:#F3F2EE;color:#070B14 !important;transform:none;box-shadow:none}
 .napier-copy .btn{display:inline-block;background:var(--ind);color:#fff;font-weight:700;border-radius:14px;padding:13px 22px;transition:transform .25s,box-shadow .25s}
 .napier-copy .btn:hover{transform:translateY(-2px);box-shadow:0 14px 28px -12px var(--ind)}
 @keyframes float{50%{transform:translateY(-7px)}}
-.napier-copy .hero-new{position:relative;overflow:hidden;background:linear-gradient(180deg,#0b1930 0%,#143560 100%);min-height:calc(100svh - 72px);display:flex;align-items:center;justify-content:center;padding:56px 24px 64px}
-.napier-copy .hero-new .net{position:absolute;left:50%;top:50%;width:min(34vw,620px);aspect-ratio:1;transform:translate(-50%,-52%);pointer-events:none}
+.napier-copy .hero-new{position:relative;overflow:hidden;background:radial-gradient(circle at 50% 52%, #132C4E 0%, #091220 45%, #05080F 100%);min-height:100svh;display:flex;align-items:center;justify-content:center;padding:120px 24px 88px}
+.napier-copy .hero-new .net{position:absolute;left:50%;top:52%;width:min(75vh,78vw,980px);aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none}
 .napier-copy .hero-new .net canvas{width:100%;height:100%;display:block}
 .napier-copy .hero-new .inner{position:relative;z-index:2;max-width:1180px;margin:0 auto;text-align:center;display:flex;flex-direction:column;align-items:center}
-.napier-copy .hero-pill{display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border-radius:8px;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.06);color:#eef5ff;font-size:14px;font-weight:500;letter-spacing:0.01em;text-decoration:none;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.napier-copy .hero-pill{display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:#F3F2EE;font-size:14px;font-weight:500;letter-spacing:0.01em;text-decoration:none;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
 .napier-copy .hero-pill:hover{background:rgba(255,255,255,0.1);color:#fff}
-.napier-copy .hero-new h1{margin:28px 0 0;font-size:clamp(40px,5.6vw,105px);line-height:1.06;font-weight:500;letter-spacing:-0.035em;background:linear-gradient(180deg,#ffffff 0%,#b9dcff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.napier-copy .hero-new p{margin:34px 0 0;max-width:1000px;font-size:clamp(18px,1.55vw,28px);line-height:1.45;color:#ffffff;font-weight:400}
-@media(max-width:900px){.napier-copy .hero-new{min-height:auto;padding:72px 20px 64px}.napier-copy .hero-new .net{width:min(70vw,420px);transform:translate(-50%,-54%)}.napier-copy .hero-new h1{line-height:1.1}}
-@media(max-width:640px){.napier-copy .hero-new .net{width:min(82vw,340px);opacity:.9}.napier-copy .hero-new p{line-height:1.55}}
+.napier-copy .hero-new h1{margin:28px 0 0;font-size:clamp(44px,5.8vw,112px);line-height:1.02;font-weight:500;letter-spacing:-0.03em;color:#F3F2EE;text-shadow:0 4px 30px rgba(0,0,0,0.6)}
+.napier-copy .hero-new p{margin:24px 0 0;max-width:540px;font-size:clamp(17px,1.25vw,22px);line-height:1.7;color:rgba(243,242,238,0.82);font-weight:400}
+@media(max-width:900px){.napier-copy .hero-new{min-height:100svh;padding:120px 20px 72px}.napier-copy .hero-new .net{width:min(86vw,560px);top:50%}.napier-copy .hero-new h1{line-height:1.06}}
+@media(max-width:640px){.napier-copy .hero-new .net{width:min(92vw,420px);opacity:.95}.napier-copy .hero-new p{max-width:34ch}}
 .napier-copy .step{position:relative;overflow:hidden;padding:28px;transition:transform .35s,box-shadow .35s}
 .napier-copy .step:hover{transform:translateY(-6px);box-shadow:0 26px 50px -24px rgba(79,63,240,.5)}
 .napier-copy .step::before{content:"";position:absolute;left:0;top:0;height:3px;width:100%;background:linear-gradient(90deg,var(--ind),var(--amb));transform:scaleX(0);transform-origin:left;transition:transform .5s}
@@ -96,6 +101,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sa
 function Landing() {
   useEffect(() => {
     document.documentElement.classList.add("js");
+    const nav = document.getElementById("site-nav");
+    const onScroll = () => { if (nav) nav.classList.toggle("scrolled", window.scrollY > 20); };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
     const $ = (id: string) => document.getElementById(id);
     const io = new IntersectionObserver(
       (es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }),
@@ -177,78 +186,99 @@ function Landing() {
         const j = (R() - 0.5) * 0.18;
         const rr = 0.98 + (R() - 0.5) * 0.1;
         const kind = i % 11 === 0 ? 'dark' : (i % 4 === 0 ? 'dot' : 'glass');
-        const r = kind === 'dark' ? 5.2 + R() * 2.2 : kind === 'dot' ? 1.2 + R() * 1.0 : 2.4 + R() * 3.6;
-        nodes.push({ x: Math.cos(theta) * rad * rr + j * 0.3, y: y * rr + j * 0.2, z: Math.sin(theta) * rad * rr, r, kind, a: 0.35 + R() * 0.65 });
+        const r = kind === 'dark' ? 5.8 + R() * 2.6 : kind === 'dot' ? 1.4 + R() * 1.1 : 2.8 + R() * 4.0;
+        nodes.push({ x: Math.cos(theta) * rad * rr + j * 0.3, y: y * rr + j * 0.2, z: Math.sin(theta) * rad * rr, r, kind, a: 0.45 + R() * 0.55 });
       }
-      const edges: Array<[number,number]> = [];
+      const edges: Array<[number,number,number,number]> = [];
       for (let i = 0; i < nodes.length; i++) {
         const dists = nodes.map((n, j) => ({ j, d: (n.x-nodes[i].x)**2 + (n.y-nodes[i].y)**2 + (n.z-nodes[i].z)**2 })).filter(o => o.j !== i).sort((a,b)=>a.d-b.d).slice(0, i % 7 === 0 ? 5 : 4);
-        for (const {j} of dists) { const a=Math.min(i,j), b=Math.max(i,j); if(!edges.some(e=>e[0]===a&&e[1]===b)) edges.push([a,b]); }
+        for (const {j} of dists) { const a=Math.min(i,j), b=Math.max(i,j); if(!edges.some(e=>e[0]===a&&e[1]===b)) edges.push([a,b,R(),0.03+R()*0.05]); }
       }
-      let W=0,H=0,rot=0,vis=true,raf2=0;
+      let W=0,H=0,rot=0,targetRX=-0.28,targetRY=0,rx=-0.28,ry=0,vis=true,raf2=0;
       const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
-      function size() { const rect = c!.getBoundingClientRect(); W = rect.width; H = rect.height; const q=Math.min(devicePixelRatio||1,2); c!.width=Math.max(1,Math.floor(W*q)); c!.height=Math.max(1,Math.floor(H*q)); x.setTransform(q,0,0,q,0,0); if(still) draw(); }
+      const onMove = (e: MouseEvent) => { const nx=(e.clientX/window.innerWidth-0.5); const ny=(e.clientY/window.innerHeight-0.5); targetRY = nx*0.35; targetRX = -0.28 + ny*0.18; };
+      window.addEventListener('mousemove', onMove);
+      function size() { const rect = c!.getBoundingClientRect(); W = rect.width; H = rect.height; const q=Math.min(devicePixelRatio||1,2); c!.width=Math.max(1,Math.floor(W*q)); c!.height=Math.max(1,Math.floor(H*q)); x.setTransform(q,0,0,q,0,0); if(still) draw(0); }
       function project(p:N) {
-        const cos=Math.cos(rot), sin=Math.sin(rot);
+        const cos=Math.cos(rot+ry), sin=Math.sin(rot+ry);
         const x1=p.x*cos - p.z*sin;
         const z1=p.x*sin + p.z*cos;
-        const y1=p.y*Math.cos(-0.35) - z1*Math.sin(-0.35);
-        const z2=p.y*Math.sin(-0.35) + z1*Math.cos(-0.35);
-        const f=2.6/(2.6-z2);
-        const scale = Math.min(W,H)*0.42;
+        const y1=p.y*Math.cos(rx) - z1*Math.sin(rx);
+        const z2=p.y*Math.sin(rx) + z1*Math.cos(rx);
+        const f=2.8/(2.8-z2);
+        const scale = Math.min(W,H)*0.43;
         return { sx: W/2 + x1*f*scale, sy: H/2 + y1*f*scale, z:z2, f, r:p.r*f, kind:p.kind, a:p.a };
       }
-      function draw() {
+      function draw(t:number) {
         x.clearRect(0,0,W,H);
         const pts = nodes.map(project);
         // edges
-        for (const [a,b] of edges) {
+        for (const [a,b,phase,speed] of edges) {
           const pa=pts[a], pb=pts[b];
           const depth=( (pa.z+1)/2 + (pb.z+1)/2 )/2;
-          const alpha = 0.04 + depth*0.16;
-          x.strokeStyle = `rgba(180,210,255,${alpha})`;
-          x.lineWidth = 0.7;
+          const alpha = 0.10 + depth*0.45;
+          x.strokeStyle = `rgba(140,200,255,${alpha})`;
+          x.lineWidth = 0.8 + depth*0.4;
           x.beginPath(); x.moveTo(pa.sx,pa.sy); x.lineTo(pb.sx,pb.sy); x.stroke();
+          // travelling pulse
+          const tt = ((t*speed + phase) % 1);
+          const px = pa.sx + (pb.sx-pa.sx)*tt;
+          const py = pa.sy + (pb.sy-pa.sy)*tt;
+          const pulseA = (0.15 + depth*0.55) * (0.5 + 0.5*Math.sin(tt*Math.PI));
+          x.fillStyle = `rgba(160,225,255,${pulseA})`;
+          x.beginPath(); x.arc(px,py,1.2+depth*1.2,0,Math.PI*2); x.fill();
         }
         // nodes
         const order = pts.map((p,i)=>({p,i})).sort((a,b)=>a.p.z-b.p.z);
         for (const {p} of order) {
           const depth=(p.z+1)/2;
-          const alpha = (0.25 + depth*0.75) * p.a;
+          const alpha = (0.35 + depth*0.75) * p.a;
           if (p.kind === 'dot') {
-            x.fillStyle = `rgba(170,210,255,${alpha})`;
+            x.fillStyle = `rgba(125,211,252,${alpha})`;
             x.beginPath(); x.arc(p.sx,p.sy,p.r,0,Math.PI*2); x.fill();
+            x.fillStyle = `rgba(180,235,255,${alpha*0.5})`;
+            x.beginPath(); x.arc(p.sx,p.sy,p.r*2.2,0,Math.PI*2); x.fill();
           } else if (p.kind === 'dark') {
-            const g=x.createRadialGradient(p.sx-p.r*0.3,p.sy-p.r*0.3,p.r*0.1,p.sx,p.sy,p.r);
-            g.addColorStop(0,'rgba(90,100,120,'+alpha+')');
-            g.addColorStop(0.5,'rgba(25,30,40,'+alpha+')');
-            g.addColorStop(1,'rgba(5,8,14,'+alpha+')');
+            const g=x.createRadialGradient(p.sx-p.r*0.35,p.sy-p.r*0.35,p.r*0.1,p.sx,p.sy,p.r);
+            g.addColorStop(0,'rgba(120,140,170,'+alpha+')');
+            g.addColorStop(0.45,'rgba(35,45,60,'+alpha+')');
+            g.addColorStop(1,'rgba(8,12,20,'+alpha+')');
             x.fillStyle=g; x.beginPath(); x.arc(p.sx,p.sy,p.r,0,Math.PI*2); x.fill();
+            x.fillStyle=`rgba(255,255,255,${0.18*alpha})`;
+            x.beginPath(); x.arc(p.sx-p.r*0.28,p.sy-p.r*0.28,Math.max(0.7,p.r*0.22),0,Math.PI*2); x.fill();
           } else {
+            // outer glow
+            const glow=x.createRadialGradient(p.sx,p.sy,p.r*0.2,p.sx,p.sy,p.r*2.8);
+            glow.addColorStop(0,`rgba(56,189,248,${0.12*alpha})`);
+            glow.addColorStop(1,'rgba(56,189,248,0)');
+            x.fillStyle=glow; x.beginPath(); x.arc(p.sx,p.sy,p.r*2.8,0,Math.PI*2); x.fill();
+            // sphere
             const g=x.createRadialGradient(p.sx-p.r*0.35,p.sy-p.r*0.35,p.r*0.05,p.sx,p.sy,p.r);
-            g.addColorStop(0, `rgba(255,255,255,${0.75*alpha})`);
-            g.addColorStop(0.35, `rgba(170,210,255,${0.28*alpha})`);
-            g.addColorStop(1, `rgba(120,170,230,${0.08*alpha})`);
+            g.addColorStop(0, `rgba(255,255,255,${0.95*alpha})`);
+            g.addColorStop(0.25, `rgba(180,225,255,${0.55*alpha})`);
+            g.addColorStop(0.7, `rgba(56,150,210,${0.30*alpha})`);
+            g.addColorStop(1, `rgba(120,200,255,${0.12*alpha})`);
             x.fillStyle=g;
             x.beginPath(); x.arc(p.sx,p.sy,p.r,0,Math.PI*2); x.fill();
-            x.strokeStyle=`rgba(210,235,255,${0.35*alpha})`;
-            x.lineWidth=0.6; x.stroke();
-            // highlight
-            x.fillStyle=`rgba(255,255,255,${0.55*alpha})`;
-            x.beginPath(); x.arc(p.sx-p.r*0.32,p.sy-p.r*0.32,Math.max(0.6,p.r*0.28),0,Math.PI*2); x.fill();
+            x.strokeStyle=`rgba(190,235,255,${0.45*alpha})`;
+            x.lineWidth=0.7; x.stroke();
+            // specular highlight
+            x.fillStyle=`rgba(255,255,255,${0.85*alpha})`;
+            x.beginPath(); x.arc(p.sx-p.r*0.32,p.sy-p.r*0.32,Math.max(0.8,p.r*0.30),0,Math.PI*2); x.fill();
           }
         }
       }
       let last=0;
-      function loop(t:number){ if(!vis){ raf2=requestAnimationFrame(loop); return; } const dt=Math.min(0.05,(t-last)/1000); last=t; rot += dt*0.06; draw(); raf2=requestAnimationFrame(loop); }
+      function loop(tms:number){ if(!vis){ raf2=requestAnimationFrame(loop); return; } const dt=Math.min(0.05,(tms-last)/1000); last=tms; rot += dt*0.055; rx += (targetRX-rx)*0.035; ry += (targetRY-ry)*0.035; draw(tms/1000); raf2=requestAnimationFrame(loop); }
       const ro=new ResizeObserver(size);
       const io3=new IntersectionObserver((e)=>{vis=e[0].isIntersecting;});
       ro.observe(c); io3.observe(c); size();
-      if(!still) raf2=requestAnimationFrame(loop); else draw();
-      cleanupNet = ()=>{ ro.disconnect(); io3.disconnect(); cancelAnimationFrame(raf2); };
+      if(!still) raf2=requestAnimationFrame(loop); else draw(0);
+      cleanupNet = ()=>{ window.removeEventListener('mousemove', onMove); ro.disconnect(); io3.disconnect(); cancelAnimationFrame(raf2); };
     })();
 
     return () => {
+      window.removeEventListener("scroll", onScroll);
       io.disconnect();
       io2.disconnect();
       clearInterval(auto);
