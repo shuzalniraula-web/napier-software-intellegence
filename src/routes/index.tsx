@@ -59,9 +59,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sa
 .napier-copy .hero-pill{display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:#F3F2EE;font-size:14px;font-weight:500;letter-spacing:0.01em;text-decoration:none;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
 .napier-copy .hero-pill:hover{background:rgba(255,255,255,0.1);color:#fff}
 .napier-copy .hero-new h1{margin:28px 0 0;font-size:clamp(44px,5.8vw,112px);line-height:1.02;font-weight:500;letter-spacing:-0.03em;color:#F3F2EE;text-shadow:0 4px 30px rgba(0,0,0,0.6)}
-.napier-copy .hero-new p{margin:24px 0 0;max-width:540px;font-size:clamp(17px,1.25vw,22px);line-height:1.7;color:rgba(243,242,238,0.82);font-weight:400}
-@media(max-width:900px){.napier-copy .hero-new{min-height:100svh;padding:120px 20px 72px}.napier-copy .hero-new .net{width:min(86vw,560px);top:50%}.napier-copy .hero-new h1{line-height:1.06}}
-@media(max-width:640px){.napier-copy .hero-new .net{width:min(92vw,420px);opacity:.95}.napier-copy .hero-new p{max-width:34ch}}
+.napier-copy .hero-new p{margin:28px 0 0;max-width:860px;font-size:clamp(18px,1.35vw,24px);line-height:1.65;color:rgba(243,242,238,0.88);font-weight:400;text-wrap:balance}
+@media(max-width:900px){.napier-copy .hero-new{min-height:100svh;padding:120px 20px 72px}.napier-copy .hero-new .net{width:min(86vw,560px);top:50%}.napier-copy .hero-new h1{line-height:1.06}.napier-copy .hero-new p{max-width:680px}}
+@media(max-width:640px){.napier-copy .hero-new .net{width:min(92vw,420px);opacity:.95}.napier-copy .hero-new p{max-width:100%;font-size:17px;line-height:1.75}}
 .napier-copy .step{position:relative;overflow:hidden;padding:28px;transition:transform .35s,box-shadow .35s}
 .napier-copy .step:hover{transform:translateY(-6px);box-shadow:0 26px 50px -24px rgba(79,63,240,.5)}
 .napier-copy .step::before{content:"";position:absolute;left:0;top:0;height:3px;width:100%;background:linear-gradient(90deg,var(--ind),var(--amb));transform:scaleX(0);transform-origin:left;transition:transform .5s}
