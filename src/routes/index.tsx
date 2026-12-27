@@ -567,56 +567,84 @@ function Landing() {
             transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
             className="grid gap-10 rounded-[36px] bg-white/78 p-6 ring-1 ring-[#e8e1f5] sm:p-10 lg:grid-cols-[280px_1fr_1fr] lg:gap-12"
           >
-            <div className="space-y-7">
+            <div className="space-y-8 pt-2">
               {TEAM_PANELS.map((p, i) => {
                 const active = i === activeTeam;
                 return (
-                  <button key={p.id} onClick={() => setActiveTeam(i)} className="block w-full text-left">
-                    <div className="flex items-center gap-4">
-                      <span className={cn("font-mono text-[12px]", active ? "text-[#7c5cff]" : "text-[#a8a1bf]")}>{p.id}</span>
-                      <span className={cn("text-[18px] font-medium tracking-[-0.01em] transition-colors", active ? "text-[#1f1838]" : "text-[#8a84a3]")}>{p.tab}</span>
+                  <button key={p.id} onClick={() => setActiveTeam(i)} className="group block w-full text-left">
+                    <div className="flex items-center gap-5">
+                      <span className={cn("font-mono text-[12px] tracking-[0.04em]", active ? "text-[#7c5cff]" : "text-[#b0a9c7]")}>{p.id}</span>
+                      <span className={cn("text-[20px] font-medium tracking-[-0.01em] transition-colors duration-300", active ? "text-[#1f1838]" : "text-[#8a84a3] group-hover:text-[#5f5878]")}>
+                        {p.tab}
+                      </span>
                     </div>
-                    <div className="mt-3 ml-9 h-px w-full bg-[#ece8f6]">
-                      <motion.div className="h-px bg-[#7c5cff]" initial={false} animate={{ width: active ? "100%" : "0%" }} transition={{ duration: active ? 3.2 : 0.25, ease: "linear" }} />
+                    <div className="mt-4 ml-10 h-[2px] w-[calc(100%-2.5rem)] overflow-hidden rounded-full bg-[#ece8f6]">
+                      <motion.div
+                        className="h-full rounded-full bg-[#7c5cff]"
+                        initial={false}
+                        animate={{ width: active ? "100%" : "0%", opacity: active ? 1 : 0 }}
+                        transition={{ duration: active ? 3.3 : 0.25, ease: "linear" }}
+                      />
                     </div>
                   </button>
                 );
               })}
             </div>
 
-            <div className="relative flex min-h-[320px] items-center justify-center">
-              <div className="relative h-[300px] w-[260px]">
+            <div className="relative flex min-h-[360px] items-center justify-center">
+              <div className="relative h-[320px] w-[300px]">
+                <div className="absolute left-1/2 top-[78px] h-[190px] w-px -translate-x-1/2 bg-gradient-to-b from-[#cdbdf5]/50 via-[#cdbdf5]/25 to-transparent" />
                 {[0, 1, 2].map((slot) => {
-                  const y = slot * 92;
+                  const y = slot * 98;
                   const isActive = team.disc === slot;
                   return (
-                    <motion.div key={slot} className="absolute left-0 right-0" animate={{ top: y }} transition={{ type: "spring", stiffness: 120, damping: 18 }}>
-                      <div
-                        className={cn(
-                          "mx-auto flex h-[84px] w-[240px] items-center justify-center rounded-[50%] border text-[13px] font-semibold tracking-[0.22em]",
-                          isActive
-                            ? "border-violet-300/60 bg-gradient-to-b from-[#a78bfa] to-[#7c5cff] text-white shadow-[0_18px_50px_rgba(124,92,255,0.30)]"
-                            : "border-[#ddd6ef] bg-gradient-to-b from-[#fbfaff] to-[#efeaf8] text-[#8b84a5] shadow-[0_8px_20px_rgba(50,35,90,0.05)]",
-                        )}
-                        style={{ transform: "perspective(700px) rotateX(62deg)" }}
-                      >
-                        <span style={{ transform: "rotateX(-62deg) translateY(-2px)" }}>MEMORY</span>
+                    <motion.div
+                      key={slot}
+                      className="absolute left-1/2 w-[260px] -translate-x-1/2"
+                      animate={{ top: y, scale: isActive ? 1 : 0.985 }}
+                      transition={{ type: "spring", stiffness: 130, damping: 18, mass: 0.9 }}
+                    >
+                      <div className="relative mx-auto h-[92px] w-[260px]" style={{ perspective: "900px" }}>
+                        <div
+                          className={cn(
+                            "absolute inset-0 rounded-[50%] border transition-colors duration-300",
+                            isActive
+                              ? "border-[#b9a3ff]/70 bg-gradient-to-b from-[#b69cff] via-[#8a6cf0] to-[#744fe0] shadow-[0_22px_55px_rgba(124,92,255,0.34)]"
+                              : "border-[#ddd6ee] bg-gradient-to-b from-[#fcfbff] via-[#f1ecfa] to-[#e8e1f4] shadow-[0_10px_24px_rgba(50,35,90,0.07)]",
+                          )}
+                          style={{ transform: "rotateX(64deg)" }}
+                        />
+                        <div
+                          className={cn("absolute left-[18%] top-[20%] h-[24%] w-[64%] rounded-[50%]", isActive ? "bg-white/20" : "bg-white/75")}
+                          style={{ transform: "rotateX(64deg)", filter: "blur(1px)" }}
+                        />
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <span className={cn("text-[15px] font-semibold tracking-[0.28em]", isActive ? "text-white drop-shadow-[0_1px_10px_rgba(40,20,90,0.25)]" : "text-[#9a93b3]")}>
+                            MEMORY
+                          </span>
+                        </div>
                       </div>
                     </motion.div>
                   );
                 })}
-                <div className="absolute left-1/2 top-[70px] h-[170px] w-px -translate-x-1/2 bg-gradient-to-b from-violet-300/30 via-violet-300/20 to-transparent" />
               </div>
             </div>
 
-            <div className="flex items-center">
+            <div className="flex items-center lg:pl-4">
               <AnimatePresence mode="wait">
-                <motion.div key={team.id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.35 }} className="max-w-md">
+                <motion.div
+                  key={team.id}
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+                  className="max-w-md"
+                >
                   <p className="text-[12px] font-semibold tracking-[0.18em] text-[#7c5cff] uppercase">{team.tab}</p>
-                  <h3 className="mt-5 font-display text-[2rem] font-semibold leading-[1.15] tracking-[-0.03em] text-[#1f1838] sm:text-[2.6rem]">
+                  <h3 className="mt-5 font-display text-[2.2rem] font-semibold leading-[1.12] tracking-[-0.035em] text-[#1f1838] sm:text-[2.8rem]">
                     {team.title}
                   </h3>
-                  <p className="mt-5 text-[15px] leading-[1.9] text-[#67607f]">{team.body}</p>
+                  <p className="mt-6 text-[16px] leading-[1.9] text-[#67607f]">{team.body}</p>
                 </motion.div>
               </AnimatePresence>
             </div>
