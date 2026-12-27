@@ -37,6 +37,7 @@ type Props = {
   onClose: () => void;
   repositorySnapshot?: RepositorySnapshot;
   consequence?: ConsequenceLesson | null;
+  mode?: "repo" | "system";
 };
 type Evidence = CoreAiFileEvidence;
 
@@ -98,6 +99,7 @@ export function NodeInspector({
   onClose,
   repositorySnapshot,
   consequence,
+  mode = "repo",
 }: Props) {
   const [tab, setTab] = useState<TabId>("code");
   const [evidence, setEvidence] = useState<Evidence | null>(null);
@@ -286,6 +288,64 @@ export function NodeInspector({
 
   if (!node) return null;
 
+  const systemView = mode === "system" || node.id.startsWith("system:");
+  const scopeLabel = systemView ? "system" : historyScopeLabel;
+  const scopedFiles = (scopedSnapshot?.analysis?.files ?? repositorySnapshot?.analysis?.files ?? []).map((f) => f.path).filter(Boolean);
+  const authErrorFiles = scopedFiles.filter((p) => /(^|\/|\.|_)(auth|login|oauth|token|session|permission|secret|credential)(\.|\/|_|-|$)/i.test(p) || /error|fail|exception/i.test(p));
+  const authFiles = scopedFiles.filter((p) => /(^|\/|\.|_)(auth|login|oauth|token|session|permission|secret|credential)(\.|\/|_|-|$)/i.test(p));
+  const errorFiles = scopedFiles.filter((p) => /(^|\/|\.|_)(error|fail|exception|boundary)(\.|\/|_|-|$)/i.test(p));
+  const systemServices = (scopedSnapshot?.analysis?.services ?? repositorySnapshot?.analysis?.services ?? []).filter((s) => {
+    const name = String((s as { name?: unknown }).name ?? "").toLowerCase();
+    return /auth|login|oauth|token|session|supabase|firebase|clerk|identity|secret|api|gateway/.test(name);
+  });
+  const scopedCommits = (scopedSnapshot?.history?.commits ?? repositorySnapshot?.history?.commits ?? []);
+  const scopedCommitList = Array.isArray(scopedCommits) ? scopedCommits : [];
+  const systemErrorCommits = scopedCommitList.filter((c) => /auth|login|oauth|token|session|error|fail|fix|bug|crash|401|403|500/i.test(String((c as { message?: unknown }).message ?? ""))).slice(0, 6);
+  const systemSignalLines = [
+    authFiles.length ? `Auth/session files in scope: ${authFiles.length}` : null,
+    errorFiles.length ? `Error/failure files in scope: ${errorFiles.length}` : null,
+    systemServices.length ? `Auth/system services detected: ${systemServices.map((s) => String((s as { name?: unknown }).name ?? "service")).slice(0, 4).join(", ")}` : null,
+    systemErrorCommits.length ? `Recent auth/error/fix commits: ${systemErrorCommits.length}` : null,
+    !authFiles.length && !errorFiles.length && !systemServices.length && !systemErrorCommits.length ? "No explicit auth/error-named files or commits detected in this scope." : null,
+  ].filter(Boolean) as string[];
+
+  const renderSystemSignals = (title = "System signals") => (
+    <Card title={title}>
+      <div className="space-y-1.5 text-xs">
+        {systemSignalLines.map((line) => (
+          <p key={line} className={/No explicit auth\/error-named/.test(line) ? "text-muted-foreground" : "text-foreground"}>
+            <span className="text-primary mr-2">•</span>{line}
+          </p>
+        ))}
+        {authErrorFiles.length > 0 && (
+          <div className="pt-2">
+            <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-wide">Relevant files</p>
+            <div className="mt-1 space-y-1 font-mono text-[11px]">
+              {authErrorFiles.slice(0, 8).map((p) => (
+                <button key={p} type="button" onClick={() => { setSelectedPath(p); setTab("code"); }} className="block w-full truncate text-left text-muted-foreground hover:text-primary">
+                  {p}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {systemErrorCommits.length > 0 && (
+          <div className="pt-2">
+            <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-wide">Auth/error signals in history</p>
+            <div className="mt-1 space-y-1 text-[11px] text-muted-foreground">
+              {systemErrorCommits.slice(0, 4).map((c, i) => (
+                <p key={String((c as { sha?: unknown }).sha ?? i)} className="line-clamp-2">
+                  <span className="text-primary font-mono">{String((c as { sha?: unknown }).sha ?? "").slice(0, 7) || "commit"}</span>{" "}
+                  {String((c as { message?: unknown }).message ?? "No message")}
+                </p>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+
   const renderCode = () => {
     if (!repositorySnapshot)
       return unavailable(
@@ -300,6 +360,7 @@ export function NodeInspector({
     );
     return (
       <div className="space-y-4">
+        {systemView && renderSystemSignals("System signals (code)")}
         <Card title="Preview">
           <p className="text-xs text-muted-foreground">
             {filePath || "Select a file node to preview its GitHub content."}
@@ -403,13 +464,16 @@ export function NodeInspector({
       return unavailable("Architecture is unavailable until GitHub is connected.");
     if (analyzed)
       return (
-        <ArchitecturePanel
-          snapshot={scopedSnapshot ?? repositorySnapshot}
-          onNavigate={(path) => {
-            setSelectedPath(path);
-            setTab("code");
-          }}
-        />
+        <div className="space-y-4">
+          {systemView && renderSystemSignals("System signals (architecture)")}
+          <ArchitecturePanel
+            snapshot={scopedSnapshot ?? repositorySnapshot}
+            onNavigate={(path) => {
+              setSelectedPath(path);
+              setTab("code");
+            }}
+          />
+        </div>
       );
     const architectureSnapshot = scopedSnapshot ?? repositorySnapshot;
     const files = architectureSnapshot.files ?? [];
@@ -522,9 +586,12 @@ export function NodeInspector({
     if (!repositorySnapshot)
       return unavailable("Dependencies are unavailable until GitHub is connected.");
     if (analyzed && node.analysisRef)
-      // ImpactPanel seeds on this node's own paths; it needs the full import
-      // graph to trace dependents outside the node.
-      return <ImpactPanel snapshot={repositorySnapshot} node={node} />;
+      return (
+        <div className="space-y-4">
+          {systemView && renderSystemSignals("System signals (impact)")}
+          <ImpactPanel snapshot={repositorySnapshot} node={node} />
+        </div>
+      );
     if (analyzed)
       return unavailable(
         "This node has no analyzed source paths. Connect a repository ingested with the compiler engine for impact evidence.",
@@ -726,11 +793,12 @@ export function NodeInspector({
 
     return (
       <div className="space-y-5 pb-6">
+        {systemView && renderSystemSignals("System signals (history)")}
         <p className="text-xs leading-relaxed text-muted-foreground">
           {hasStoredFileHistory ? (
             <>
               <strong className="text-foreground">{rows.length}</strong> of {historyScopePaths.length || "—"} files in
-              this {historyScopeLabel} have recorded history · {areaCommits.length} commits · {fixSignals} fix signals ·{" "}
+              this {scopeLabel} have recorded history · {areaCommits.length} commits · {fixSignals} fix signals ·{" "}
               {revertSignals} reverts — all from GitHub history for this exact area.
             </>
           ) : (
@@ -991,6 +1059,7 @@ export function NodeInspector({
     });
     return (
       <div className="space-y-4">
+        {systemView && renderSystemSignals("System signals (memory)")}
         <Card title="Institutional memory">
           <div className="flex flex-wrap items-center gap-2 text-[10px]">
             <span className="text-primary font-mono font-semibold uppercase">
@@ -1184,11 +1253,11 @@ export function NodeInspector({
           <aside className="w-full shrink-0 border-b border-border bg-surface p-3 sm:w-64 sm:border-b-0 sm:border-r sm:p-4">
             <div className="border-b border-border pb-4">
               <span className="text-[10px] font-mono tracking-normal text-primary">
-                Core 5 pillars
+                {systemView ? "System view · Core 5 pillars" : "Core 5 pillars"}
               </span>
               <h3 className="mt-1 truncate text-sm font-semibold">{node.label}</h3>
               <p className="mt-1 text-[10px] text-muted-foreground">
-                {live ? "GitHub-grounded" : "No connected evidence"}
+                {live ? (systemView ? "System view · GitHub-grounded" : "GitHub-grounded") : "No connected evidence"}
                 {impactEngine && (
                   <span className="mt-0.5 block text-[9px]">
                     <span className={impactEngine.ok ? "text-positive" : "text-amber-400"}>

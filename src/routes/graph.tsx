@@ -1390,6 +1390,7 @@ function GraphPage() {
         onClose={() => setActiveDossier(null)}
         {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
         {...(dossierConsequence ? { consequence: dossierConsequence } : {})}
+        mode={graphView === "system" ? "system" : "repo"}
       />
       <ConnectorsPanel
         open={connectorsOpen}
