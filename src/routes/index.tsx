@@ -1,841 +1,297 @@
-﻿import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Check, Menu, X } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { githubConnectedLocally, rememberGithubConnected } from "@/lib/github-connection";
+﻿import { createFileRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Napier — Software Intelligence" },
       {
-        name: "description",
+        name: "claude:search",
         content:
-          "Napier builds a living map of your software so you can see what a change will break before it ships.",
+          "Landing page for Napier, a software intelligence company that maps codebases so changes ship safely. Scroll through the approach, a turning network sphere, animated system diagrams and a closing panel that advances by itself. Pale blue and indigo design with motion graphics.",
       },
-      { property: "og:title", content: "Napier — Software Intelligence" },
+    ],
+    links: [
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
-        property: "og:description",
-        content:
-          "A living system map for your codebase. Understand impact, remember incidents, and ship with confidence.",
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap",
       },
-      { property: "og:type", content: "website" },
     ],
   }),
   component: Landing,
 });
 
-const NAV = [
-  { label: "Our approach", href: "#approach" },
-  { label: "For engineering teams", href: "#teams" },
-  { label: "Why Napier", href: "#why" },
-] as const;
-
-const APPROACH = [
-  {
-    n: "01",
-    title: "Map the whole system",
-    body: "Napier reads your repositories and builds one living model of services, files, and the connections between them.",
-  },
-  {
-    n: "02",
-    title: "Remember how things break",
-    body: "Incidents, reviews, and past changes stay attached to the code they touched, so lessons do not disappear with people.",
-  },
-  {
-    n: "03",
-    title: "Check before you write",
-    body: "See the real blast radius of a change before it lands. Know what depends on what, before the pull request.",
-  },
-  {
-    n: "04",
-    title: "Work beside the tools you use",
-    body: "Napier meets engineers where they already work, bringing the same evidence into the agents and workflows you trust.",
-  },
-  {
-    n: "05",
-    title: "Fix it before it ships",
-    body: "Catch risky changes while they are still cheap. Review with context, not guesswork.",
-  },
-  {
-    n: "06",
-    title: "Your knowledge stays yours",
-    body: "The system knowledge Napier builds belongs to your team. It compounds over time instead of walking out the door.",
-  },
-] as const;
-
-const TEAM_PANELS = [
-  {
-    id: "01",
-    tab: "System memory",
-    title: "Nothing learned is lost",
-    body: "Every incident, decision, and fix becomes part of the system's memory. New engineers see what happened before, not just what exists now.",
-    disc: 1,
-  },
-  {
-    id: "02",
-    tab: "Connection graph",
-    title: "Every link in plain sight.",
-    body: "See how services, files, and teams connect across the whole codebase. The relationships that used to live in people's heads become visible to everyone.",
-    disc: 2,
-  },
-  {
-    id: "03",
-    tab: "Change guard",
-    title: "Problems stop at the door",
-    body: "Before a change ships, Napier shows what it touches and what it could break. Reviews get faster because the evidence is already there.",
-    disc: 0,
-  },
-] as const;
-
-const WITHOUT = [
-  "Tribal knowledge that leaves with people",
-  "Outdated diagrams nobody trusts",
-  "Guesswork in every code review",
-  "The same incidents, repeated",
-];
-const WITH_NAPIER = [
-  "Visible blast radius before merge",
-  "Current architecture, always alive",
-  "Focused reviews with real evidence",
-  "Lessons that carry forward",
-];
-const QUESTIONS = [
-  "Who else depends on this?",
-  "Has this failed before?",
-  "Is someone already on it?",
-];
-const DARK_SLIDES = [
-  {
-    kicker: "The Napier difference",
-    title: "See what others miss",
-    body: "Most tools show you code. Napier shows you the system around the code — the dependencies, the history, and the risk — so every change is made with eyes open.",
-  },
-  {
-    kicker: "The Napier difference",
-    title: "Computed, not guessed",
-    body: "Napier builds its answers from your real repositories, real history, and real connections. No hand-drawn maps. No stale wikis. Just the system, as it is.",
-  },
-] as const;
-
-function useGithub() {
-  const [connected, setConnected] = useState(false);
-  useEffect(() => {
-    let active = true;
-    const params = new URLSearchParams(window.location.search);
-    const result = params.get("github");
-    if (githubConnectedLocally()) setConnected(true);
-    if (result === "connected") {
-      rememberGithubConnected();
-      setConnected(true);
-    }
-    if (result) window.history.replaceState(null, "", window.location.pathname);
-    void fetch("/api/integrations/github/organizations")
-      .then((r) => {
-        if (!active) return;
-        if (r.ok) {
-          rememberGithubConnected();
-          setConnected(true);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-  const connect = async () => {
-    try {
-      const r = await fetch("/api/integrations/github/organizations");
-      if (r.ok) {
-        rememberGithubConnected();
-        setConnected(true);
-        return;
-      }
-    } catch {}
-    window.location.assign("/api/integrations/github/start");
-  };
-  return { connected, connect };
-}
-
-function scrollToId(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-function Wordmark() {
-  return (
-    <div className="flex items-center gap-2.5">
-      <div className="grid size-8 place-items-center rounded-xl bg-[#7c5cff] text-[13px] font-bold text-white shadow-[0_6px_18px_rgba(124,92,255,0.28)]">
-        N
-      </div>
-      <span className="text-[15px] font-semibold tracking-[-0.02em] text-[#1f1838]">Napier</span>
-    </div>
-  );
-}
-
-/* ---------- graph visual (replaces the prototype's system-map card) ---------- */
-type GNode = { id: number; x: number; y: number; z: number; r: number; hub?: boolean; label?: string };
-type GEdge = { a: number; b: number };
-
-function buildSphere(): { nodes: GNode[]; edges: GEdge[] } {
-  const nodes: GNode[] = [];
-  const N = 28;
-  const phi = Math.PI * (3 - Math.sqrt(5));
-  const labels = ["auth", "api", "db", "web", "worker", "billing", "events"];
-  for (let i = 0; i < N; i++) {
-    const y = 1 - (i / (N - 1)) * 2;
-    const radius = Math.sqrt(1 - y * y);
-    const theta = phi * i;
-    const hub = i < 5 || i % 6 === 0;
-    nodes.push({
-      id: i,
-      x: Math.cos(theta) * radius,
-      y,
-      z: Math.sin(theta) * radius,
-      r: hub ? 5.2 : 3.1 + (i % 3) * 0.55,
-      hub,
-      ...(hub && labels[i % labels.length] ? { label: labels[i % labels.length] } : {}),
-    });
-  }
-  const edges: GEdge[] = [];
-  for (let i = 0; i < nodes.length; i++) {
-    const near = nodes
-      .map((n, j) => ({ j, d: (n.x - nodes[i].x) ** 2 + (n.y - nodes[i].y) ** 2 + (n.z - nodes[i].z) ** 2 }))
-      .filter((o) => o.j !== i)
-      .sort((a, b) => a.d - b.d)
-      .slice(0, i % 5 === 0 ? 4 : 3);
-    for (const { j } of near) {
-      if (!edges.some((e) => (e.a === i && e.b === j) || (e.a === j && e.b === i))) edges.push({ a: i, b: j });
-    }
-  }
-  return { nodes, edges };
-}
-const SPHERE = buildSphere();
-
-function GraphVisual() {
-  const reduce = useReducedMotion();
-  const [t, setT] = useState(0);
-  useEffect(() => {
-    if (reduce) return;
-    let raf = 0;
-    let start: number | null = null;
-    const tick = (now: number) => {
-      if (start == null) start = now;
-      setT((now - start) / 1000);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [reduce]);
-
-  const size = 620;
-  const cx = size / 2;
-  const cy = size / 2;
-  const R = 210;
-  const rot = t * 0.16;
-  const tilt = 0.38;
-
-  const projected = useMemo(() => {
-    return SPHERE.nodes.map((n) => {
-      const cos = Math.cos(rot);
-      const sin = Math.sin(rot);
-      const x1 = n.x * cos - n.z * sin;
-      const z1 = n.x * sin + n.z * cos;
-      const y1 = n.y * Math.cos(tilt) - z1 * Math.sin(tilt);
-      const z2 = n.y * Math.sin(tilt) + z1 * Math.cos(tilt);
-      const depth = (z2 + 1.4) / 2.4;
-      const persp = 0.8 + depth * 0.28;
-      return { ...n, sx: cx + x1 * R * persp, sy: cy + y1 * R * persp * 0.9, depth, z2 };
-    });
-  }, [rot]);
-  const byId = new Map(projected.map((p) => [p.id, p]));
-
-  return (
-    <div className="relative mx-auto aspect-square w-full max-w-[640px]">
-      {/* soft capsule glow behind (Manas-like, but subtle for light hero) */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div
-          className="absolute left-1/2 top-1/2 h-[58%] w-[76%] -translate-x-1/2 -translate-y-1/2 rounded-[999px]"
-          style={{
-            background:
-              "radial-gradient(ellipse 70% 65% at 50% 45%, rgba(167,139,250,0.30) 0%, rgba(124,92,255,0.18) 32%, rgba(124,92,255,0.08) 52%, rgba(124,92,255,0.0) 74%)",
-            filter: "blur(10px)",
-          }}
-        />
-        <div
-          className="absolute left-[12%] top-[16%] h-[64%] w-[76%] rounded-[999px]"
-          style={{
-            background:
-              "linear-gradient(180deg, rgba(255,255,255,0.72) 0%, rgba(221,210,255,0.28) 24%, rgba(196,176,255,0.12) 55%, rgba(255,255,255,0.35) 100%)",
-            border: "1px solid rgba(167,139,250,0.18)",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.9), 0 24px 80px rgba(124,92,255,0.12)",
-          }}
-        />
-        <div className="absolute left-[22%] top-[19%] h-[14%] w-[52%] rounded-[999px] bg-white/55 blur-[2px]" />
-      </div>
-
-      <svg viewBox={`0 0 ${size} ${size}`} className="relative z-10 h-full w-full">
-        <defs>
-          <radialGradient id="ng" cx="35%" cy="35%" r="65%">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="45%" stopColor="#cbbdff" />
-            <stop offset="100%" stopColor="#7c5cff" />
-          </radialGradient>
-          <radialGradient id="ngHub" cx="35%" cy="35%" r="65%">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="35%" stopColor="#dcd2ff" />
-            <stop offset="100%" stopColor="#6f56e8" />
-          </radialGradient>
-          <filter id="sg"><feGaussianBlur stdDeviation="2.2" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
-        </defs>
-
-        <ellipse cx={cx} cy={cy} rx={R + 34} ry={(R + 34) * 0.42} fill="none" stroke="rgba(124,92,255,0.13)" strokeWidth="1" />
-        <ellipse cx={cx} cy={cy + 6} rx={R + 8} ry={(R + 8) * 0.42} fill="none" stroke="rgba(124,92,255,0.07)" strokeWidth="1" strokeDasharray="4 7" />
-
-        {SPHERE.edges.map((e, i) => {
-          const a = byId.get(e.a)!;
-          const b = byId.get(e.b)!;
-          const alpha = 0.08 + ((a.depth + b.depth) / 2) * 0.22;
-          return (
-            <line
-              key={i}
-              x1={a.sx} y1={a.sy} x2={b.sx} y2={b.sy}
-              stroke={`rgba(124, 92, 255, ${alpha.toFixed(3)})`}
-              strokeWidth={0.8 + ((a.depth + b.depth) / 2) * 0.9}
-            />
-          );
-        })}
-
-        {[...projected].sort((a, b) => a.depth - b.depth).map((n) => {
-          const alpha = 0.45 + n.depth * 0.55;
-          const pulse = 1 + Math.sin(t * 1.3 + n.id * 0.7) * 0.05;
-          const r = n.r * (0.86 + n.depth * 0.34) * (n.hub ? pulse : 1);
-          return (
-            <g key={n.id} opacity={alpha}>
-              {n.hub && <circle cx={n.sx} cy={n.sy} r={r * 2.6} fill="rgba(124,92,255,0.10)" style={{ filter: "blur(5px)" }} />}
-              <circle cx={n.sx} cy={n.sy} r={r} fill={n.hub ? "url(#ngHub)" : "url(#ng)"} filter={n.depth > 0.45 ? "url(#sg)" : undefined} />
-              <circle cx={n.sx - r * 0.28} cy={n.sy - r * 0.28} r={Math.max(0.7, r * 0.26)} fill="rgba(255,255,255,0.85)" />
-            </g>
-          );
-        })}
-      </svg>
-
-      {/* floating labels */}
-      <div className="pointer-events-none absolute inset-0 z-20">
-        {[
-          { label: "auth-service", x: "50%", y: "48%", hero: true, d: 0 },
-          { label: "web-app", x: "15%", y: "30%", d: 0.2 },
-          { label: "billing-api", x: "73%", y: "28%", d: 0.5 },
-          { label: "database", x: "74%", y: "68%", d: 0.8 },
-          { label: "workers", x: "18%", y: "72%", d: 1.1 },
-        ].map((tag) => (
-          <motion.span
-            key={tag.label}
-            className={cn(
-              "absolute -translate-x-1/2 -translate-y-1/2 rounded-full border px-3 py-1 font-mono text-[10px] tracking-[0.01em] backdrop-blur-sm",
-              tag.hero
-                ? "border-violet-300/60 bg-white/85 text-violet-700 shadow-[0_8px_24px_rgba(124,92,255,0.16)]"
-                : "border-[#e3dcf3] bg-white/72 text-[#7a7394]",
-            )}
-            style={{ left: tag.x, top: tag.y }}
-            animate={reduce ? undefined : { y: [0, -5, 0] }}
-            transition={{ duration: 4.8, delay: tag.d, repeat: Infinity, ease: "easeInOut" }}
-          >
-            {tag.label}
-          </motion.span>
-        ))}
-      </div>
-      <p className="mt-1 text-center font-mono text-[10px] tracking-[0.16em] text-[#9a93b2] uppercase">
-        Illustrative system map
-      </p>
-    </div>
-  );
-}
+const CSS = `
+:root{--ink:#211b4e;--mut:#635e85;--ind:#4f3ff0;--bg:#e0f3fe;--amb:#ffb547}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sans',system-ui,sans-serif;overflow-x:hidden;line-height:1.6}
+.napier-copy{background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sans',system-ui,sans-serif;line-height:1.6}
+.napier-copy h1,.napier-copy h2,.napier-copy h3{line-height:1.12;letter-spacing:-.025em;font-weight:800;margin:0}
+.napier-copy p{margin:0;color:var(--mut)}
+.napier-copy .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.napier-copy .card{background:#fff;border-radius:24px;box-shadow:0 20px 50px -30px rgba(52,40,160,.35)}
+.js .napier-copy .rv{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
+.js .napier-copy .rv.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.napier-copy *,.napier-copy *::before,.napier-copy *::after{animation:none!important;transition:none!important}}
+.napier-copy nav{position:sticky;top:0;z-index:20;background:rgba(224,243,254,.82);backdrop-filter:blur(12px)}
+.napier-copy nav a{color:var(--mut);font-weight:600;font-size:14px}
+.napier-copy nav a:hover{color:var(--ind)}
+.napier-copy .logo{width:36px;height:36px;border-radius:11px;background:var(--ind);color:#fff;display:grid;place-items:center;font-weight:800}
+.napier-copy .hero h1{font-size:clamp(40px,7vw,76px)}
+.napier-copy .hero h1 span{background:linear-gradient(90deg,var(--ind),#9b7bff,var(--ind));background-size:200%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite}
+@keyframes shine{to{background-position:200%}}
+.napier-copy .btn{display:inline-block;background:var(--ind);color:#fff;font-weight:700;border-radius:14px;padding:13px 22px;transition:transform .25s,box-shadow .25s}
+.napier-copy .btn:hover{transform:translateY(-2px);box-shadow:0 14px 28px -12px var(--ind)}
+@keyframes float{50%{transform:translateY(-7px)}}
+.napier-copy .globe{aspect-ratio:1;border-radius:28px;overflow:hidden;background:radial-gradient(circle at 50% 48%,#1b2740 0,#0e1422 55%,#080b12 100%);box-shadow:0 30px 70px -30px rgba(10,20,50,.7)}
+.napier-copy .globe canvas{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+.napier-copy .step{position:relative;overflow:hidden;padding:28px;transition:transform .35s,box-shadow .35s}
+.napier-copy .step:hover{transform:translateY(-6px);box-shadow:0 26px 50px -24px rgba(79,63,240,.5)}
+.napier-copy .step::before{content:"";position:absolute;left:0;top:0;height:3px;width:100%;background:linear-gradient(90deg,var(--ind),var(--amb));transform:scaleX(0);transform-origin:left;transition:transform .5s}
+.napier-copy .step:hover::before{transform:scaleX(1)}
+.napier-copy .num{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#ebe9fe;color:var(--ind);font-weight:800;font-size:13px;margin-bottom:18px}
+.napier-copy .h2{font-size:clamp(30px,4.5vw,48px)}
+.napier-copy .tab{display:block;width:100%;text-align:left;border:1px solid #eceafc;border-radius:18px;padding:16px 18px;transition:.35s;position:relative;overflow:hidden}
+.napier-copy .tab b{display:block}.napier-copy .tab small{color:var(--mut);font-size:14px}
+.napier-copy .tab[aria-pressed=true]{border-color:#aaa0fb;background:#f6f5ff;transform:translateX(8px)}
+.napier-copy .tab[aria-pressed=true]::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--ind);transform-origin:left;animation:fill 4s linear}
+@keyframes fill{from{transform:scaleX(0)}}
+.napier-copy .stack{position:relative;height:300px}
+.napier-copy .disc{position:absolute;left:50%;width:min(290px,85%);height:128px;margin-left:calc(min(290px,85%)/-2);border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;letter-spacing:.06em;background:#dedbfd;color:#7c76b0;box-shadow:0 10px 0 #cdc9fb;transition:.6s cubic-bezier(.3,1.4,.4,1)}
+.napier-copy .disc.on{background:linear-gradient(135deg,#6a5cff,#4332e0);color:#fff;box-shadow:0 10px 0 #3527b8,0 30px 50px -10px rgba(79,63,240,.6);transform:translateY(-16px) scale(1.05)}
+.napier-copy .flowp{fill:none;stroke:url(#g);stroke-width:14;opacity:.3}
+.napier-copy .flowd{fill:none;stroke:var(--ind);stroke-width:3;stroke-linecap:round;stroke-dasharray:2 130;animation:run 2.4s linear infinite}
+@keyframes run{to{stroke-dashoffset:-528}}
+.napier-copy .chip{background:#f4f4fd;border:1px solid #eceafc;border-radius:14px;padding:12px 16px;font-weight:600;font-size:14px;color:var(--mut)}
+.napier-copy .out{display:flex;gap:12px;align-items:center;font-weight:700;font-size:14px;padding:12px 0}
+.napier-copy .out i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--ind);color:#fff;display:grid;place-items:center;font-style:normal}
+.napier-copy .orb{width:min(420px,100%);aspect-ratio:1;border-radius:50%;margin:auto;display:flex;flex-direction:column;justify-content:center;padding:13%;background:radial-gradient(circle at 35% 30%,#fff 0,#d9d5fd 45%,#9388f7 100%);box-shadow:0 30px 80px -20px rgba(79,63,240,.55);animation:float 7s ease-in-out infinite}
+.napier-copy .orb p{color:var(--ink);font-size:clamp(13px,1.6vw,16px)}
+.napier-copy .q{border-left:3px solid #d8d4fd;padding-left:18px;transition:.3s}.napier-copy .q:hover{border-color:var(--ind);transform:translateX(6px)}
+.napier-copy .stage{display:grid;overflow:hidden;background:linear-gradient(135deg,#1c1650,#382a9e);border-radius:28px}
+.napier-copy .slide{grid-area:1/1;padding:clamp(28px,6vw,72px);transition:opacity .7s,transform .8s cubic-bezier(.2,.8,.2,1),visibility .7s}
+.napier-copy .slide p{color:#e4e1ff;font-size:clamp(17px,2.1vw,23px)}
+.napier-copy .slide h2{color:#fff;margin-bottom:22px}
+.napier-copy .slide.off{opacity:0;visibility:hidden;transform:translateX(70px)}
+.napier-copy .slide.off.first{transform:translateX(-70px)}
+.napier-copy .go{position:relative;width:66px;height:66px;border-radius:50%;color:#fff;font-size:26px;margin-top:30px;transition:transform .25s}
+.napier-copy .go:hover{transform:scale(1.08)}
+.napier-copy .go svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.napier-copy .go circle{fill:none;stroke-width:3;stroke:rgba(255,255,255,.22)}
+.napier-copy #prog{stroke:var(--amb);stroke-dasharray:189;stroke-dashoffset:189}
+`;
 
 function Landing() {
-  const reduce = useReducedMotion();
-  const { connected, connect } = useGithub();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const [activeTeam, setActiveTeam] = useState(0);
-  const [activeQuestion, setActiveQuestion] = useState(0);
-  const [darkSlide, setDarkSlide] = useState(0);
-
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 16);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    document.documentElement.classList.add("js");
+    const $ = (id: string) => document.getElementById(id);
+    const io = new IntersectionObserver(
+      (es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }),
+      { threshold: 0.08 },
+    );
+    document.querySelectorAll(".rv").forEach((e) => io.observe(e));
+
+    const info: [string, string][] = [
+      ["Nothing learned is lost", "Code, reviews and incidents feed one memory that stays current, so hard-won lessons outlive any single sprint or person."],
+      ["Every link in plain sight", "See how services, contracts and owners connect across repositories, without drawing a single diagram by hand."],
+      ["Problems stop at the door", "Each change is checked against the whole system, with the cause and fix shown while it is still cheap to correct."],
+    ];
+    const tabs = Array.from($("tabs")?.children ?? []) as HTMLElement[];
+    const discs = Array.from(document.querySelectorAll(".disc")) as HTMLElement[];
+    let cur = 0;
+    let auto: ReturnType<typeof setInterval> | undefined;
+    function pick(i: number) {
+      cur = i;
+      tabs.forEach((t, n) => t.setAttribute("aria-pressed", String(n === i)));
+      discs.forEach((d, n) => d.classList.toggle("on", n === i));
+      const dh = $("dh");
+      const dp = $("dp");
+      if (dh) dh.textContent = info[i][0];
+      if (dp) dp.textContent = info[i][1];
+    }
+    function cycle() {
+      clearInterval(auto);
+      auto = setInterval(() => pick((cur + 1) % 3), 4000);
+    }
+    tabs.forEach((t, i) => { t.onclick = () => { pick(i); cycle(); }; });
+    cycle();
+
+    /* 15s countdown runs only while the first message is on screen */
+    let elapsed = 0;
+    let last: number | null = null;
+    let seen = false;
+    let done = false;
+    const prog = $("prog") as SVGCircleElement | null;
+    const s1 = $("s1");
+    const s2 = $("s2");
+    const stage = $("stage");
+    function show(second: boolean) {
+      done = true;
+      s1?.classList.toggle("off", second);
+      s2?.classList.toggle("off", !second);
+    }
+    const io2 = new IntersectionObserver((e) => { seen = e[0].isIntersecting; }, { threshold: 0.4 });
+    if (stage) io2.observe(stage);
+    let raf = 0;
+    function tick(t: number) {
+      if (seen && !done && last !== null) elapsed += Math.min(t - last, 100);
+      last = t;
+      if (prog) prog.style.strokeDashoffset = String(189 * (1 - Math.min(elapsed / 15000, 1)));
+      if (!done && elapsed >= 15000) show(true);
+      raf = requestAnimationFrame(tick);
+    }
+    raf = requestAnimationFrame(tick);
+    const next = $("next");
+    const back = $("back");
+    if (next) next.onclick = () => show(true);
+    if (back) back.onclick = () => show(false);
+
+    /* network sphere: hand-tuned irregularity so it does not look machine-perfect */
+    let cleanupGlobe = () => {};
+    (() => {
+      const c = $("globe") as HTMLCanvasElement | null;
+      if (!c) return;
+      const ctx = c.getContext("2d");
+      if (!ctx) return;
+      const x = ctx;
+      let seed = 7;
+      const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const P: Array<{x:number;y:number;z:number;s:number;dark:boolean;ph:number}> = [];
+      for (let i = 0; i < 96; i++) {
+        const inner = i >= 68, n = inner ? 28 : 68, k = inner ? i - 68 : i, y = 1 - 2 * (k + 0.5) / n, r = Math.sqrt(1 - y * y), a = k * 2.39996 + (R() - 0.5) * 0.55, d = inner ? 0.35 + R() * 0.35 : 0.95 + R() * 0.08;
+        P.push({ x: Math.cos(a) * r * d, y: y * d + (R() - 0.5) * 0.08, z: Math.sin(a) * r * d, s: R() < 0.1 ? 2.1 : 0.6 + R() * 0.8, dark: R() < 0.2, ph: R() * 6.3 });
+      }
+      const E: Array<{a:number;b:number;o:number;v:number;lit:boolean}> = [];
+      const seenSet = new Set<string>();
+      P.forEach((p, i) => P.map((q, j) => [Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z), j] as [number, number]).sort((m, n) => m[0] - n[0]).slice(1, i >= 68 ? 5 : 7).forEach(([, j]) => { const key = i < j ? i + "-" + j : j + "-" + i; if (!seenSet.has(key)) { seenSet.add(key); E.push({ a: i, b: j, o: R(), v: 0.05 + R() * 0.12, lit: R() < 0.45 }); } }));
+      let W = 0, ry = 0, rx = -0.25, vy = 0, drag: {x:number;y:number} | null = null, vis = true;
+      const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+      function size() { W = c!.clientWidth; const q = Math.min(devicePixelRatio || 1, 2); c!.width = c!.height = W * q; x.setTransform(q, 0, 0, q, 0, 0); if (still) draw(0); }
+      const onDown = (e: PointerEvent) => { drag = { x: e.clientX, y: e.clientY }; c!.setPointerCapture(e.pointerId); };
+      const onMove = (e: PointerEvent) => { if (!drag) return; vy = (e.clientX - drag.x) * 0.006; ry += vy; rx = Math.max(-0.9, Math.min(0.9, rx + (e.clientY - drag.y) * 0.004)); drag = { x: e.clientX, y: e.clientY }; if (still) draw(0); };
+      const onUp = () => { drag = null; };
+      c.onpointerdown = onDown;
+      c.onpointermove = onMove;
+      c.onpointerup = onUp;
+      c.onpointercancel = onUp;
+      function draw(t: number) {
+        x.clearRect(0, 0, W, W);
+        const cy = Math.cos(ry), sy = Math.sin(ry), cx = Math.cos(rx), sx = Math.sin(rx), breathe = 1 + Math.sin(t * 0.6) * 0.012;
+        const Q = P.map((p) => { const w = still ? 0 : 0.014, px = p.x + Math.sin(t * 0.7 + p.ph) * w, py = p.y + Math.cos(t * 0.5 + p.ph * 2) * w, X = px * cy + p.z * sy, Z = p.z * cy - px * sy, Y = py * cx - Z * sx, z = py * sx + Z * cx, f = 3.4 / (3.4 - z); return { X: W / 2 + X * f * W * 0.34 * breathe, Y: W / 2 + Y * f * W * 0.34 * breathe, z, f, d: Math.max(0, Math.min(1, (z + 1) / 2)), p }; });
+        x.lineWidth = 1;
+        E.forEach((e) => { const a = Q[e.a], b = Q[e.b], d = (a.d + b.d) / 2; x.strokeStyle = `rgba(150,190,235,${0.1 + d * d * 0.62})`; x.beginPath(); x.moveTo(a.X, a.Y); x.lineTo(b.X, b.Y); x.stroke(); if (e.lit) { const k = (e.o + t * e.v) % 1; x.fillStyle = `rgba(120,215,255,${(0.2 + d * 0.8) * Math.sin(k * Math.PI)})`; x.beginPath(); x.arc(a.X + (b.X - a.X) * k, a.Y + (b.Y - a.Y) * k, 0.8 + d, 0, 7); x.fill(); } });
+        [...Q].sort((a, b) => a.z - b.z).forEach((q) => { const r = q.p.s * q.f * W * 0.012 * (0.55 + q.d * 0.45), g = x.createRadialGradient(q.X - r * 0.35, q.Y - r * 0.4, r * 0.05, q.X, q.Y, r), o = 0.3 + q.d * 0.7; if (q.p.dark) { g.addColorStop(0, `rgba(190,200,215,${o})`); g.addColorStop(0.35, `rgba(60,68,84,${o})`); g.addColorStop(1, `rgba(14,18,28,${o})`); } else { g.addColorStop(0, `rgba(255,255,255,${o})`); g.addColorStop(0.25, `rgba(140,180,215,${o * 0.55})`); g.addColorStop(0.75, `rgba(50,90,135,${o * 0.55})`); g.addColorStop(1, `rgba(185,220,250,${o * 0.9})`); } x.fillStyle = g; x.beginPath(); x.arc(q.X, q.Y, r, 0, 7); x.fill(); });
+      }
+      let T = 0, lastT = 0, raf2 = 0;
+      function loop(now: number) { const dt = Math.min((now - lastT) / 1000, 0.05); lastT = now; if (vis) { T += dt; if (!drag) { vy *= 0.95; ry += vy * 0.3 + dt * 0.11; } draw(T); } raf2 = requestAnimationFrame(loop); }
+      const ro = new ResizeObserver(size);
+      const io3 = new IntersectionObserver((e) => { vis = e[0].isIntersecting; });
+      ro.observe(c); io3.observe(c); size(); if (!still) raf2 = requestAnimationFrame(loop);
+      cleanupGlobe = () => { ro.disconnect(); io3.disconnect(); cancelAnimationFrame(raf2); c.onpointerdown = null; c.onpointermove = null; c.onpointerup = null; c.onpointercancel = null; };
+    })();
+
+    return () => {
+      io.disconnect();
+      io2.disconnect();
+      clearInterval(auto);
+      cancelAnimationFrame(raf);
+      cleanupGlobe();
+    };
   }, []);
-
-  useEffect(() => {
-    if (reduce) return;
-    const id = window.setInterval(() => setActiveTeam((v) => (v + 1) % TEAM_PANELS.length), 3400);
-    return () => window.clearInterval(id);
-  }, [reduce]);
-  useEffect(() => {
-    if (reduce) return;
-    const id = window.setInterval(() => setActiveQuestion((v) => (v + 1) % QUESTIONS.length), 2600);
-    return () => window.clearInterval(id);
-  }, [reduce]);
-
-  const team = TEAM_PANELS[activeTeam];
-  const fade = {
-    hidden: { opacity: 0, y: 22 },
-    show: { opacity: 1, y: 0, transition: { duration: 0.75, ease: [0.22, 1, 0.36, 1] } },
-  };
-
   return (
-    <main className="h-[100svh] overflow-y-auto overscroll-y-contain scroll-smooth motion-reduce:scroll-auto bg-[#F6F3FF] text-[#1f1838] [font-family:Inter,ui-sans-serif,system-ui,sans-serif] [scroll-snap-type:y_mandatory] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {/* NAV */}
-      <header
-        className={cn(
-          "fixed inset-x-0 top-0 z-50 transition-all duration-300",
-          scrolled ? "bg-[#F6F3FF]/84 backdrop-blur-xl border-b border-[#e7e1f4]" : "bg-[#F6F3FF]/40 backdrop-blur-sm",
-        )}
-      >
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
-          <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Napier home">
-            <Wordmark />
-          </button>
+    <div className="napier-copy">
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
 
-          <nav className="hidden items-center gap-10 md:flex">
-            {NAV.map((item) => (
-              <button
-                key={item.href}
-                onClick={() => scrollToId(item.href.slice(1))}
-                className="text-[13px] text-[#5f5878] transition-colors hover:text-[#1f1838]"
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => scrollToId("why")}
-              className="hidden sm:inline-flex items-center gap-2 rounded-full bg-[#7c5cff] px-5 py-2.5 text-[13px] font-semibold text-white shadow-[0_8px_24px_rgba(124,92,255,0.26)] transition-transform duration-200 hover:-translate-y-0.5 hover:bg-[#6f52ea]"
-            >
-              See the difference
-            </button>
-            <button
-              className="inline-flex size-10 items-center justify-center rounded-full border border-[#ddd5ef] bg-white/60 text-[#1f1838] md:hidden"
-              onClick={() => setMenuOpen((v) => !v)}
-              aria-label="Menu"
-            >
-              {menuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
-            </button>
-          </div>
+      <nav>
+        <div className="wrap flex items-center justify-between h-16">
+          <a href="#top" className="flex items-center gap-3"><span className="logo">N</span><span style={{ color: "var(--ink)", fontSize: "18px", fontWeight: 800 }}>Napier</span></a>
+          <div className="hidden md:flex gap-8"><a href="#approach">Our approach</a><a href="#teams">For engineering teams</a><a href="#why">Why Napier</a></div>
+          <a href="#why" className="btn !py-2 !px-4 text-sm">See the difference</a>
         </div>
+      </nav>
 
-        <AnimatePresence>
-          {menuOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden border-t border-[#e7e1f4] bg-[#F6F3FF]/96 md:hidden"
-            >
-              <div className="flex flex-col gap-4 px-5 py-5">
-                {NAV.map((item) => (
-                  <button key={item.href} onClick={() => { setMenuOpen(false); scrollToId(item.href.slice(1)); }} className="text-left text-[14px] text-[#4f4868]">
-                    {item.label}
-                  </button>
-                ))}
-                <button onClick={() => { setMenuOpen(false); scrollToId("why"); }} className="mt-1 inline-flex items-center justify-center rounded-full bg-[#7c5cff] px-5 py-3 text-[13px] font-semibold text-white">
-                  See the difference
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+      <header id="top" className="hero wrap grid lg:grid-cols-2 gap-10 items-center py-16 lg:py-24">
+        <div className="rv">
+          <h1>Napier makes <span>change safe</span></h1>
+          <p className="mt-6 text-lg">We are a software intelligence company. Napier builds a live map of your codebase, combining dependency analysis, change history and past failures, so engineering teams and AI agents can understand complex software and ship without breaking it.</p>
+          <a href="#approach" className="btn mt-8">Explore our approach ↓</a>
+        </div>
+        <div className="rv globe"><canvas id="globe" role="img" aria-label="A turning sphere of connected points representing a live software graph"></canvas></div>
       </header>
 
-      {/* HERO */}
-      <section className="relative grid min-h-[100svh] snap-start snap-always place-items-center overflow-hidden px-5 pt-28 sm:px-8 sm:pt-32">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="absolute -top-24 right-[-10%] h-[520px] w-[520px] rounded-full bg-[#ddd2ff]/50 blur-3xl" />
-          <div className="absolute left-[-8%] top-[30%] h-[320px] w-[320px] rounded-full bg-[#ece6ff]/80 blur-3xl" />
-        </div>
-
-        <div className="relative mx-auto grid max-w-7xl items-center gap-10 pb-16 lg:grid-cols-[1.02fr_0.98fr] lg:gap-6 lg:pb-24 lg:pt-8">
-          <motion.div
-            variants={{ hidden: {}, show: { transition: { staggerChildren: 0.1, delayChildren: 0.06 } } }}
-            initial="hidden"
-            animate="show"
-            className="max-w-2xl"
-          >
-            <motion.h1
-              variants={fade}
-              className="font-display text-[3.4rem] font-semibold leading-[0.98] tracking-[-0.045em] text-[#1f1838] sm:text-[4.6rem] lg:text-[5.4rem]"
-            >
-              <span className="block">Napier makes</span>
-              <span className="block text-[#8b72f0]">change safe</span>
-            </motion.h1>
-
-            <motion.p
-              variants={fade}
-              className="mt-8 max-w-[520px] text-[17px] leading-[1.85] text-[#5f5878] sm:text-[18px]"
-            >
-              Napier builds a living map of your software, so every team can see how
-              things connect, what a change will touch, and what to fix before it ships.
-            </motion.p>
-
-            <motion.div variants={fade} className="mt-10 flex flex-wrap items-center gap-4">
-              <button
-                onClick={() => scrollToId("approach")}
-                className="inline-flex items-center gap-2 rounded-full bg-[#7c5cff] px-7 py-3.5 text-[14px] font-semibold text-white shadow-[0_10px_30px_rgba(124,92,255,0.26)] transition-transform duration-200 hover:-translate-y-0.5 hover:bg-[#6f52ea]"
-              >
-                Explore our approach <ArrowDown className="size-4" />
-              </button>
-              <button
-                onClick={() => (connected ? window.location.assign("/graph") : void connect())}
-                className="inline-flex items-center gap-2 rounded-full border border-[#d8cff0] bg-white/55 px-7 py-3.5 text-[14px] font-semibold text-[#3a3358] transition-colors duration-200 hover:bg-white"
-              >
-                {connected ? "Open your graph" : "Connect GitHub"} <ArrowRight className="size-4" />
-              </button>
-            </motion.div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1], delay: 0.18 }}
-          >
-            <GraphVisual />
-          </motion.div>
+      <section id="approach" className="wrap py-16">
+        <h2 className="h2 rv">Our approach</h2>
+        <p className="rv mt-3 max-w-xl">From the first repository to the moment a change ships.</p>
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5 mt-10">
+          <article className="card step rv"><span className="num">01</span><h3 className="text-xl">Map the whole system</h3><p className="mt-3">Napier builds a live map of how your repos, services, contracts and teams connect, straight from GitHub, with no setup forms.</p></article>
+          <article className="card step rv"><span className="num">02</span><h3 className="text-xl">Remember how things break</h3><p className="mt-3">Every failure is saved with its cause, its fix and the code it touched, so the next change starts with what the team already learned. It records how systems fail, not who to blame.</p></article>
+          <article className="card step rv"><span className="num">03</span><h3 className="text-xl">Check before you write</h3><p className="mt-3">Before a line of code exists, Napier shows what a change would touch, which past issues are nearby and what teammates already have open.</p></article>
+          <article className="card step rv"><span className="num">04</span><h3 className="text-xl">Work beside the tools you use</h3><p className="mt-3">Napier connects to your coding agent and your GitHub, adding context to Claude Code, Cursor or Codex without replacing them.</p></article>
+          <article className="card step rv"><span className="num">05</span><h3 className="text-xl">Fix it before it ships</h3><p className="mt-3">When Napier finds a problem in new code, it points to the exact cause and the fix, then checks again until it is clear.</p></article>
+          <article className="card step rv"><span className="num">06</span><h3 className="text-xl">Your knowledge stays yours</h3><p className="mt-3">What Napier learns about your code belongs to your company. See what is stored, delete it any time, and take it with you if you leave.</p></article>
         </div>
       </section>
 
-      {/* OUR APPROACH */}
-      <section id="approach" className="grid min-h-[100svh] snap-start snap-always place-items-center px-5 py-24 sm:px-8">
-        <div className="mx-auto max-w-7xl">
-          <motion.div initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.2 }} variants={fade} className="max-w-2xl">
-            <p className="text-[12px] font-semibold tracking-[0.2em] text-[#7c5cff] uppercase">Our approach</p>
-            <h2 className="mt-5 font-display text-[2.5rem] font-semibold leading-[1.08] tracking-[-0.04em] text-[#1f1838] sm:text-[3.5rem]">
-              Built to understand,
-              <br />
-              not just to scan.
-            </h2>
-            <p className="mt-5 max-w-xl text-[16px] leading-[1.85] text-[#5f5878]">
-              Napier turns scattered code, history, and team knowledge into one system you can actually reason about.
-            </p>
-          </motion.div>
+      <section id="teams" className="wrap py-16">
+        <h2 className="h2 rv">Built for serious engineering teams</h2>
+        <p className="rv mt-3 max-w-2xl">One connected view for large codebases, many contributors and changes that cannot afford to fail.</p>
 
-          <div className="mt-14 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {APPROACH.map((card, i) => (
-              <motion.article
-                key={card.n}
-                initial={{ opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.65, delay: (i % 3) * 0.08, ease: [0.22, 1, 0.36, 1] }}
-                className="rounded-[28px] bg-white/75 p-7 ring-1 ring-[#e8e1f5] transition-transform duration-300 hover:-translate-y-1"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <span className="inline-flex rounded-full bg-[#efeaff] px-3 py-1 font-mono text-[11px] font-medium tracking-[0.06em] text-[#7c5cff]">
-                    {card.n}
-                  </span>
-                  <span className="grid size-9 place-items-center rounded-xl bg-[#f7f4ff] ring-1 ring-[#ebe5f8]">
-                    <span className="size-1.5 rounded-full bg-[#9a84f2]" />
-                  </span>
-                </div>
-                <h3 className="mt-8 text-[20px] font-semibold tracking-[-0.02em] text-[#1f1838]">{card.title}</h3>
-                <p className="mt-3 text-[14px] leading-[1.8] text-[#67607f]">{card.body}</p>
-              </motion.article>
-            ))}
+        <div className="card rv mt-10 p-6 md:p-10 grid lg:grid-cols-3 gap-8 items-center">
+          <div className="space-y-3" id="tabs">
+            <button className="tab" aria-pressed="true"><b>01 · System memory</b><small>Repos, pull requests and incidents</small></button>
+            <button className="tab" aria-pressed="false"><b>02 · Connection graph</b><small>Services, contracts and owners</small></button>
+            <button className="tab" aria-pressed="false"><b>03 · Change guard</b><small>Impact checks before merge</small></button>
+          </div>
+          <div className="stack" aria-hidden="true">
+            <div className="disc on" style={{ top: "35px", zIndex: 3 }}>MEMORY</div>
+            <div className="disc" style={{ top: "92px", zIndex: 2 }}>GRAPH</div>
+            <div className="disc" style={{ top: "149px", zIndex: 1 }}>GUARD</div>
+          </div>
+          <div aria-live="polite"><h3 id="dh" className="text-2xl">Nothing learned is lost</h3><p id="dp" className="mt-3">Code, reviews and incidents feed one memory that stays current, so hard-won lessons outlive any single sprint or person.</p></div>
+        </div>
+
+        <div className="card rv mt-8 p-6 md:p-10 grid md:grid-cols-[1fr_1.3fr_1fr] gap-6 items-center">
+          <div className="space-y-3"><h3 className="text-lg mb-4">Without a shared map</h3><div className="chip">Tribal knowledge</div><div className="chip">Outdated diagrams</div><div className="chip">Guesswork in review</div><div className="chip">Repeat incidents</div></div>
+          <div className="text-center">
+            <b style={{ color: "var(--ind)", fontSize: "24px" }}>Napier</b>
+            <svg viewBox="0 0 400 260" className="w-full" aria-hidden="true">
+              <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" x2="400"><stop stopColor="#c9c6e8" /><stop offset=".5" stopColor="#4f3ff0" /><stop offset="1" stopColor="#a9a0ff" /></linearGradient></defs>
+              <g className="flowp"><path d="M0 30C100 30 120 130 200 130S300 30 400 30M0 97C100 97 120 130 200 130S300 97 400 97M0 163C100 163 120 130 200 130S300 163 400 163M0 230C100 230 120 130 200 130S300 230 400 230" /></g>
+              <path className="flowd" d="M0 30C100 30 120 130 200 130S300 30 400 30" /><path className="flowd" style={{ animationDelay: "-.6s" }} d="M0 97C100 97 120 130 200 130S300 97 400 97" /><path className="flowd" style={{ animationDelay: "-1.2s" }} d="M0 163C100 163 120 130 200 130S300 163 400 163" /><path className="flowd" style={{ animationDelay: "-1.8s" }} d="M0 230C100 230 120 130 200 130S300 230 400 230" />
+              <circle cx="200" cy="130" r="13" fill="#4f3ff0" stroke="#fff" strokeWidth="5" />
+            </svg>
+            <p className="text-sm">From scattered signals to one verified view</p>
+          </div>
+          <div><h3 className="text-lg mb-3" style={{ color: "var(--ind)" }}>With Napier</h3><div className="out"><i>✓</i>Visible blast radius</div><div className="out"><i>✓</i>Current architecture</div><div className="out"><i>✓</i>Focused reviews</div><div className="out"><i>✓</i>Lessons that carry forward</div></div>
+        </div>
+
+        <div className="card rv mt-8 p-6 md:p-10 grid lg:grid-cols-2 gap-10 items-center">
+          <div className="space-y-9">
+            <div className="q"><h3 className="text-xl">Who else depends on this?</h3><p className="mt-2">See every downstream service, API and contract before you edit a shared piece of code.</p></div>
+            <div className="q"><h3 className="text-xl">Has this failed before?</h3><p className="mt-2">Past causes and fixes appear next to the code they touched, right when they matter.</p></div>
+            <div className="q"><h3 className="text-xl">Is someone already on it?</h3><p className="mt-2">Spot overlapping open work early, before two changes collide at merge.</p></div>
+          </div>
+          <div className="orb"><h3 style={{ fontSize: "clamp(23px,3vw,34px)" }}>Answers before the merge</h3><p className="mt-4">Engineers and AI agents ask the same map and get the same verified answer.</p></div>
+        </div>
+      </section>
+
+      <section id="why" className="wrap py-16">
+        <div className="stage rv" id="stage">
+          <div className="slide first" id="s1">
+            <h2 className="h2">See what others miss</h2>
+            <p>Napier is built to reveal the connections inside complex software, such as hidden dependencies, shared contracts and the patterns behind past failures, that traditional tools and manual reviews miss. By checking every change against the whole system before it ships, Napier helps engineering teams and enterprises cut review time, lower the cost of incidents and reduce the number of changes that break what already works.</p>
+            <button className="go" id="next" aria-label="Show why Napier is different"><svg viewBox="0 0 66 66"><circle cx="33" cy="33" r="30" /><circle id="prog" cx="33" cy="33" r="30" /></svg>→</button>
+          </div>
+          <div className="slide off" id="s2" aria-live="polite">
+            <h2 className="h2">Computed, not guessed</h2>
+            <p>Napier's approach is different because the map is computed from your codebase and database, not guessed by a model. A live graph of dependencies, ownership and change history gives every person and every AI agent the same verified view of the system, and that view grows more accurate with every merge. The result is a layer that works beside the tools teams already use and makes them safer.</p>
+            <button className="go" id="back" aria-label="Back to the previous message" style={{ border: "2px solid rgba(255,255,255,.3)" }}>←</button>
           </div>
         </div>
       </section>
-
-      {/* BUILT FOR SERIOUS ENGINEERING TEAMS */}
-      <section id="teams" className="grid min-h-[100svh] snap-start snap-always place-items-center px-5 py-24 sm:px-8">
-        <div className="mx-auto max-w-7xl">
-          <motion.div initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.2 }} variants={fade} className="mb-10 max-w-2xl">
-            <p className="text-[12px] font-semibold tracking-[0.2em] text-[#7c5cff] uppercase">For engineering teams</p>
-            <h2 className="mt-5 font-display text-[2.5rem] font-semibold leading-[1.08] tracking-[-0.04em] text-[#1f1838] sm:text-[3.5rem]">
-              Built for serious
-              <br />
-              engineering teams
-            </h2>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            className="grid gap-10 rounded-[36px] bg-white/78 p-6 ring-1 ring-[#e8e1f5] sm:p-10 lg:grid-cols-[280px_1fr_1fr] lg:gap-12"
-          >
-            <div className="space-y-8 pt-2">
-              {TEAM_PANELS.map((p, i) => {
-                const active = i === activeTeam;
-                return (
-                  <button key={p.id} onClick={() => setActiveTeam(i)} className="group block w-full text-left">
-                    <div className="flex items-center gap-5">
-                      <span className={cn("font-mono text-[12px] tracking-[0.04em]", active ? "text-[#7c5cff]" : "text-[#b0a9c7]")}>{p.id}</span>
-                      <span className={cn("text-[20px] font-medium tracking-[-0.01em] transition-colors duration-300", active ? "text-[#1f1838]" : "text-[#8a84a3] group-hover:text-[#5f5878]")}>
-                        {p.tab}
-                      </span>
-                    </div>
-                    <div className="mt-4 ml-10 h-[2px] w-[calc(100%-2.5rem)] overflow-hidden rounded-full bg-[#ece8f6]">
-                      <motion.div
-                        className="h-full rounded-full bg-[#7c5cff]"
-                        initial={false}
-                        animate={{ width: active ? "100%" : "0%", opacity: active ? 1 : 0 }}
-                        transition={{ duration: active ? 3.3 : 0.25, ease: "linear" }}
-                      />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="relative flex min-h-[360px] items-center justify-center">
-              <div className="relative h-[320px] w-[300px]">
-                <div className="absolute left-1/2 top-[78px] h-[190px] w-px -translate-x-1/2 bg-gradient-to-b from-[#cdbdf5]/50 via-[#cdbdf5]/25 to-transparent" />
-                {[0, 1, 2].map((slot) => {
-                  const y = slot * 98;
-                  const isActive = team.disc === slot;
-                  return (
-                    <motion.div
-                      key={slot}
-                      className="absolute left-1/2 w-[260px] -translate-x-1/2"
-                      animate={{ top: y, scale: isActive ? 1 : 0.985 }}
-                      transition={{ type: "spring", stiffness: 130, damping: 18, mass: 0.9 }}
-                    >
-                      <div className="relative mx-auto h-[92px] w-[260px]" style={{ perspective: "900px" }}>
-                        <div
-                          className={cn(
-                            "absolute inset-0 rounded-[50%] border transition-colors duration-300",
-                            isActive
-                              ? "border-[#b9a3ff]/70 bg-gradient-to-b from-[#b69cff] via-[#8a6cf0] to-[#744fe0] shadow-[0_22px_55px_rgba(124,92,255,0.34)]"
-                              : "border-[#ddd6ee] bg-gradient-to-b from-[#fcfbff] via-[#f1ecfa] to-[#e8e1f4] shadow-[0_10px_24px_rgba(50,35,90,0.07)]",
-                          )}
-                          style={{ transform: "rotateX(64deg)" }}
-                        />
-                        <div
-                          className={cn("absolute left-[18%] top-[20%] h-[24%] w-[64%] rounded-[50%]", isActive ? "bg-white/20" : "bg-white/75")}
-                          style={{ transform: "rotateX(64deg)", filter: "blur(1px)" }}
-                        />
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <span className={cn("text-[15px] font-semibold tracking-[0.28em]", isActive ? "text-white drop-shadow-[0_1px_10px_rgba(40,20,90,0.25)]" : "text-[#9a93b3]")}>
-                            MEMORY
-                          </span>
-                        </div>
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex items-center lg:pl-4">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={team.id}
-                  initial={{ opacity: 0, y: 18 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -12 }}
-                  transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-                  className="max-w-md"
-                >
-                  <p className="text-[12px] font-semibold tracking-[0.18em] text-[#7c5cff] uppercase">{team.tab}</p>
-                  <h3 className="mt-5 font-display text-[2.2rem] font-semibold leading-[1.12] tracking-[-0.035em] text-[#1f1838] sm:text-[2.8rem]">
-                    {team.title}
-                  </h3>
-                  <p className="mt-6 text-[16px] leading-[1.9] text-[#67607f]">{team.body}</p>
-                </motion.div>
-              </AnimatePresence>
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* COMPARISON */}
-      <section id="why" className="grid min-h-[100svh] snap-start snap-always place-items-center px-5 py-24 sm:px-8">
-        <div className="mx-auto max-w-7xl">
-          <motion.div initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.2 }} variants={fade} className="mx-auto max-w-3xl text-center">
-            <p className="text-[12px] font-semibold tracking-[0.2em] text-[#7c5cff] uppercase">Why Napier</p>
-            <h2 className="mt-5 font-display text-[2.5rem] font-semibold leading-[1.08] tracking-[-0.04em] text-[#1f1838] sm:text-[3.5rem]">
-              From scattered signals
-              <br />
-              to one clear view.
-            </h2>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.7 }}
-            className="mx-auto mt-14 grid max-w-6xl gap-6 rounded-[36px] bg-white/75 p-6 ring-1 ring-[#e8e1f5] sm:p-10 lg:grid-cols-[1fr_auto_1fr]"
-          >
-            <div>
-              <p className="text-[13px] font-semibold tracking-[0.06em] text-[#8a84a3]">Without a shared map</p>
-              <ul className="mt-6 space-y-4">
-                {WITHOUT.map((item) => (
-                  <li key={item} className="flex items-start gap-3 text-[15px] leading-[1.75] text-[#5f5878]">
-                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[#d1c9e6]" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="flex items-center justify-center py-4 lg:px-4">
-              <div className="relative flex items-center gap-3 lg:flex-col">
-                <div className="hidden h-px w-16 bg-gradient-to-r from-transparent to-violet-300/60 lg:block lg:h-16 lg:w-px lg:bg-gradient-to-b" />
-                <div className="grid size-16 place-items-center rounded-full bg-gradient-to-b from-[#a78bfa] to-[#7c5cff] text-white shadow-[0_14px_40px_rgba(124,92,255,0.32)]">
-                  <span className="text-[18px] font-bold">N</span>
-                </div>
-                <div className="hidden h-px w-16 bg-gradient-to-r from-violet-300/60 to-transparent lg:block lg:h-16 lg:w-px lg:bg-gradient-to-b" />
-              </div>
-            </div>
-
-            <div>
-              <p className="text-[13px] font-semibold tracking-[0.06em] text-[#7c5cff]">With Napier</p>
-              <ul className="mt-6 space-y-4">
-                {WITH_NAPIER.map((item) => (
-                  <li key={item} className="flex items-start gap-3 text-[15px] leading-[1.75] text-[#352f52]">
-                    <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[#efeaff] text-[#7c5cff]">
-                      <Check className="size-3" />
-                    </span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </motion.div>
-          <p className="mt-6 text-center text-[13px] text-[#7b7593]">From scattered signals to one verified view.</p>
-        </div>
-      </section>
-
-      {/* QUESTIONS + ORB */}
-      <section className="grid min-h-[100svh] snap-start snap-always place-items-center px-5 py-24 sm:px-8">
-        <div className="mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-[1fr_1fr]">
-          <motion.div initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.2 }} variants={fade}>
-            <p className="text-[12px] font-semibold tracking-[0.2em] text-[#7c5cff] uppercase">Built for the real questions</p>
-            <h2 className="mt-5 font-display text-[2.3rem] font-semibold leading-[1.1] tracking-[-0.04em] text-[#1f1838] sm:text-[3.2rem]">
-              The answers your
-              <br />
-              team actually needs.
-            </h2>
-
-            <div className="mt-10 space-y-2">
-              {QUESTIONS.map((q, i) => {
-                const active = i === activeQuestion;
-                return (
-                  <button
-                    key={q}
-                    onClick={() => setActiveQuestion(i)}
-                    className={cn(
-                      "flex w-full items-center gap-4 rounded-2xl px-5 py-5 text-left transition-all duration-300",
-                      active ? "bg-white/80 shadow-[0_8px_30px_rgba(88,63,160,0.07)]" : "hover:bg-white/45",
-                    )}
-                  >
-                    <span className={cn("h-10 w-1 rounded-full transition-colors duration-300", active ? "bg-[#7c5cff]" : "bg-transparent")} />
-                    <span className={cn("text-[18px] tracking-[-0.01em] sm:text-[20px]", active ? "font-medium text-[#1f1838]" : "text-[#8a84a3]")}>{q}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-            className="relative mx-auto flex aspect-square w-full max-w-[520px] items-center justify-center"
-          >
-            <motion.div
-              className="absolute inset-[8%] rounded-full bg-[radial-gradient(circle_at_35%_30%,#ffffff_0%,#ece6ff_28%,#d9cff8_55%,#cfc0f3_100%)] shadow-[0_30px_100px_rgba(124,92,255,0.16)]"
-              animate={reduce ? undefined : { scale: [1, 1.015, 1] }}
-              transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-            />
-            <div className="absolute inset-[8%] rounded-full border border-white/70" />
-            <div className="absolute inset-[18%] rounded-full bg-[radial-gradient(circle_at_50%_35%,rgba(255,255,255,0.95),rgba(255,255,255,0.0)_68%)]" />
-            <div className="absolute inset-[2%] rounded-full border border-violet-200/40" />
-            <div className="relative z-10 px-10 text-center">
-              <p className="font-display text-[2rem] font-semibold leading-[1.15] tracking-[-0.03em] text-[#2a2244] sm:text-[2.8rem]">
-                Answers before
-                <br />
-                the merge.
-              </p>
-              <p className="mx-auto mt-5 max-w-[260px] text-[14px] leading-[1.8] text-[#6a6285]">
-                Napier brings the context to the moment it matters most.
-              </p>
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* DARK PANEL */}
-      <section className="grid min-h-[100svh] snap-start snap-always place-items-center px-5 py-24 sm:px-8">
-        <div className="mx-auto max-w-7xl">
-          <div className="relative overflow-hidden rounded-[40px] bg-[#241a57] px-7 py-12 text-white shadow-[0_24px_80px_rgba(36,26,87,0.24)] sm:px-12 sm:py-16 lg:px-16 lg:py-20">
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-              <div className="absolute -right-20 -top-20 size-80 rounded-full bg-violet-400/10 blur-3xl" />
-              <div className="absolute bottom-0 left-1/3 h-48 w-[40%] rounded-full bg-indigo-300/10 blur-3xl" />
-            </div>
-            <div className="relative grid items-end gap-10 lg:grid-cols-[1fr_auto]">
-              <div className="min-h-[210px] max-w-3xl">
-                <AnimatePresence mode="wait">
-                  <motion.div key={darkSlide} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.4 }}>
-                    <p className="text-[12px] font-semibold tracking-[0.2em] text-violet-200/70 uppercase">{DARK_SLIDES[darkSlide].kicker}</p>
-                    <h2 className="mt-6 font-display text-[2.6rem] font-semibold leading-[1.04] tracking-[-0.04em] text-white sm:text-[4rem]">
-                      {DARK_SLIDES[darkSlide].title}
-                    </h2>
-                    <p className="mt-6 max-w-2xl text-[16px] leading-[1.9] text-white/62 sm:text-[17px]">
-                      {DARK_SLIDES[darkSlide].body}
-                    </p>
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-              <div className="flex items-center gap-5">
-                <div className="relative grid size-16 place-items-center">
-                  <svg viewBox="0 0 64 64" className="absolute inset-0 size-full -rotate-90">
-                    <circle cx="32" cy="32" r="28" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="2" />
-                    <motion.circle cx="32" cy="32" r="28" fill="none" stroke="#d8b86a" strokeWidth="2" strokeLinecap="round" strokeDasharray="176" initial={false} animate={{ strokeDashoffset: darkSlide === 0 ? 88 : 18 }} transition={{ duration: 0.5, ease: "easeOut" }} />
-                  </svg>
-                  <button onClick={() => setDarkSlide((v) => (v === 0 ? 1 : 0))} className="relative grid size-12 place-items-center rounded-full border border-white/20 bg-white/[0.04] text-white transition hover:bg-white/[0.1]" aria-label={darkSlide === 0 ? "Next" : "Previous"}>
-                    {darkSlide === 0 ? <ArrowRight className="size-5" /> : <ArrowLeft className="size-5" />}
-                  </button>
-                </div>
-                <div className="text-[12px] text-white/45"><span className="text-white/80">0{darkSlide + 1}</span> / 02</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* FOOTER */}
-      <footer className="grid min-h-[100svh] snap-start snap-always place-items-center border-t border-[#e6e0f2] px-5 py-14 sm:px-8">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 md:flex-row md:items-end">
-          <div>
-            <Wordmark />
-            <p className="mt-5 max-w-md text-[15px] leading-[1.8] text-[#67607f]">
-              Software intelligence for teams who want to understand what they build.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <a href="/about" className="text-[13px] text-[#67607f] transition hover:text-[#1f1838]">About</a>
-            <a href="/demo" className="text-[13px] text-[#67607f] transition hover:text-[#1f1838]">Demo</a>
-            <a href="/mcp" className="text-[13px] text-[#67607f] transition hover:text-[#1f1838]">MCP</a>
-            <button
-              onClick={() => (connected ? window.location.assign("/graph") : void connect())}
-              className="ml-2 inline-flex items-center gap-2 rounded-full bg-[#7c5cff] px-5 py-2.5 text-[13px] font-semibold text-white shadow-[0_8px_24px_rgba(124,92,255,0.24)] transition hover:bg-[#6f52ea]"
-            >
-              {connected ? "Open graph" : "Connect GitHub"} <ArrowRight className="size-3.5" />
-            </button>
-          </div>
-        </div>
-        <div className="mx-auto mt-10 flex max-w-7xl items-center justify-between gap-4 border-t border-[#e6e0f2] pt-6 text-[12px] text-[#8a84a3]">
-          <span>© {new Date().getFullYear()} Napier</span>
-          <span className="font-mono tracking-[0.08em]">Built for change you can trust.</span>
-        </div>
-      </footer>
-    </main>
+      <footer className="wrap py-10 text-center text-sm" style={{ color: "var(--mut)" }}>Napier · Software Intelligence</footer>
+    </div>
   );
 }
