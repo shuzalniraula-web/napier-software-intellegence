@@ -1184,7 +1184,7 @@ export function NodeInspector({
           <aside className="w-full shrink-0 border-b border-border bg-surface p-3 sm:w-64 sm:border-b-0 sm:border-r sm:p-4">
             <div className="border-b border-border pb-4">
               <span className="text-[10px] font-mono tracking-normal text-primary">
-                System dossier
+                Core 5 pillars
               </span>
               <h3 className="mt-1 truncate text-sm font-semibold">{node.label}</h3>
               <p className="mt-1 text-[10px] text-muted-foreground">

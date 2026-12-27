@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/utils";
 import type { GraphNode, NodeKind } from "@/lib/graph-data";
 
@@ -327,21 +327,20 @@ export function GraphCanvas({
             {truncate(techLine(center), 68)}
           </text>
 
-          {/* Inspect control: small circular i badge, placed inside the center circle
-              in the top-right quadrant, same style as outer cards' badges. */}
+          {/* Inspect control: opens the Core 5 Pillars for this node. */}
           <g
             transform={`translate(${cx + 42}, ${cy - 38})`}
             className="group/inspector cursor-pointer"
             onClick={() => onInspect(center)}
           >
-            <title>Inspect details</title>
+            <title>Open core 5 pillars</title>
             <circle
               cx={0}
               cy={0}
-              r={9}
-              fill="var(--card)"
+              r={10}
+              fill="var(--surface-2)"
               stroke={kindColor[center.kind]}
-              strokeWidth={1}
+              strokeWidth={1.2}
               className="transition-transform group-hover/inspector:scale-110"
             />
             <text
@@ -446,10 +445,10 @@ export function GraphCanvas({
                 {truncate(techLine(p.node), subMax)}
               </text>
 
-              {/* Optional '^' dependencies badge, left of the 'i' badge (team graph) */}
+              {/* Optional '^' dependencies badge, right of the 'i' badge (team graph) */}
               {onDependencies && (
                 <g
-                  transform={`translate(${w / 2 - 52}, 0)`}
+                  transform={`translate(${w / 2 - 24}, 0)`}
                   className="cursor-pointer group/info"
                   onClick={(e) => {
                     e.stopPropagation();
@@ -485,21 +484,21 @@ export function GraphCanvas({
 
               {/* 'i' inspect badge (opens core 5 pillars) */}
               <g
-                transform={`translate(${w / 2 - 24}, 0)`}
+                transform={`translate(${w / 2 - (onDependencies ? 52 : 24)}, 0)`}
                 className="cursor-pointer group/info"
                 onClick={(e) => {
                   e.stopPropagation();
                   onInspect(p.node);
                 }}
               >
-                <title>Inspect details (5 pillars)</title>
+                <title>Open core 5 pillars</title>
                 <circle
                   cx={0}
                   cy={0}
-                  r={9}
+                  r={10}
                   fill="var(--surface-2)"
                   stroke={kindColor[childKind]}
-                  strokeWidth={1}
+                  strokeWidth={1.2}
                   className="transition-transform group-hover/info:scale-110"
                 />
                 <text
