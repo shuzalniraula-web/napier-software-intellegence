@@ -170,8 +170,11 @@ function Landing() {
       <nav>
         <div className="wrap flex items-center justify-between h-16">
           <a href="#top" className="flex items-center gap-3"><span className="logo">N</span><span style={{ color: "var(--ink)", fontSize: "18px", fontWeight: 800 }}>Napier</span></a>
-          <div className="hidden md:flex gap-8"><a href="#approach">Our approach</a><a href="#teams">For engineering teams</a><a href="#why">Why Napier</a></div>
-          <a href="#why" className="btn !py-2 !px-4 text-sm">See the difference</a>
+          <div className="hidden md:flex gap-8"><a href="#approach">Product</a><a href="#teams">Solutions</a><a href="#why">Membership</a></div>
+          <div className="flex items-center gap-3">
+            <a href="#why" className="btn !py-2 !px-4 text-sm" style={{ background: "transparent", color: "var(--ind)", boxShadow: "inset 0 0 0 1px #cfcaf8" }}>Log in</a>
+            <a href="#approach" className="btn !py-2 !px-4 text-sm">Start for free</a>
+          </div>
         </div>
       </nav>
 
@@ -197,7 +200,7 @@ function Landing() {
       </header>
 
       <section id="approach" className="wrap py-16">
-        <h2 className="h2 rv">Our approach</h2>
+        <h2 className="h2 rv">Product</h2>
         <p className="rv mt-3 max-w-xl">From the first repository to the moment a change ships.</p>
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5 mt-10">
           <article className="card step rv"><span className="num">01</span><h3 className="text-xl">Map the whole system</h3><p className="mt-3">Napier builds a live map of how your repos, services, contracts and teams connect, straight from GitHub, with no setup forms.</p></article>
@@ -210,7 +213,7 @@ function Landing() {
       </section>
 
       <section id="teams" className="wrap py-16">
-        <h2 className="h2 rv">Built for serious engineering teams</h2>
+        <h2 className="h2 rv">Solutions</h2>
         <p className="rv mt-3 max-w-2xl">One connected view for large codebases, many contributors and changes that cannot afford to fail.</p>
 
         <div className="card rv mt-10 p-6 md:p-10 grid lg:grid-cols-3 gap-8 items-center">
