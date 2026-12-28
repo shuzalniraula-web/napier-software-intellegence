@@ -16,20 +16,6 @@ import { openApiSettings } from "@/lib/ai-client";
  *
  * Catalog data lives in src/lib/model-catalog.ts (dated snapshot).
  */
-
-type KeyProvider = { id: string; name: string; url: string };
-
-const FREE_KEY_PROVIDERS: KeyProvider[] = [
-  {
-    id: "google-ai-studio",
-    name: "Google AI Studio — Gemini free tier",
-    url: "https://aistudio.google.com/apikey",
-  },
-  { id: "groq", name: "Groq — fast free tier", url: "https://console.groq.com/keys" },
-  { id: "mistral", name: "Mistral — free tier", url: "https://console.mistral.ai/" },
-  { id: "nvidia-nim", name: "NVIDIA NIM — free credits", url: "https://build.nvidia.com/" },
-];
-
 function formatContext(context: number | null): string {
   if (!context) return "";
   if (context >= 1_000_000) return `${(context / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
@@ -42,7 +28,7 @@ export function FreeModelLibrary({
   onOpenConnect,
   compact = false,
 }: {
-  /** Defaults to intent + navigate straight into Buildspace when omitted. */
+  /** Defaults to intent and navigate straight into Buildspace when omitted. */
   onUseFreeModel?: (modelId: string) => void;
   onOpenConnect?: () => void;
   compact?: boolean;
@@ -82,73 +68,6 @@ export function FreeModelLibrary({
             by OpenCode.
           </span>
         </div>
-        <div>
-          {shortlist.map((model) => (
-            <div
-              key={model!.id}
-              className="flex items-center gap-3 border-b border-border/60 py-2 last:border-0"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[12px] font-medium">{model!.name}</span>
-                <span className="text-muted-foreground block font-mono text-[9px]">
-                  {formatContext(model!.context) ? `${formatContext(model!.context)} context` : " "}
-                </span>
-              </span>
-              <button
-                type="button"
-                onClick={() => useFree(model!.id)}
-                className="bg-primary text-primary-foreground shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold"
-              >
-                Use free
-              </button>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <button
-          type="button"
-          onClick={() => setShowKeyProviders((v) => !v)}
-          aria-expanded={showKeyProviders}
-          className="text-primary text-[11px] font-medium hover:underline"
-        >
-          {showKeyProviders
-            ? "Hide free-key providers"
-            : compact
-              ? "More free models with a free API key →"
-              : "More free models with a free API key (60-second signup) →"}
-        </button>
-        {showKeyProviders && (
-          <div className="mt-1">
-            {FREE_KEY_PROVIDERS.map((provider) => (
-              <div
-                key={provider.id}
-                className="flex items-center gap-3 border-b border-border/60 py-2 last:border-0"
-              >
-                <span className="min-w-0 flex-1 truncate text-[12px]">{provider.name}</span>
-                <a
-                  href={provider.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="border-border hover:border-primary/40 shrink-0 rounded-lg border px-3 py-1.5 text-[11px] font-medium"
-                >
-                  Get key
-                </a>
-                <button
-                  type="button"
-                  onClick={() => (onOpenConnect ? onOpenConnect() : openApiSettings())}
-                  className="text-muted-foreground hover:text-foreground shrink-0 text-[11px] font-medium"
-                >
-                  Connect
-                </button>
-              </div>
-            ))}
-            <p className="text-muted-foreground pt-2 text-[10px] leading-relaxed">
-              Connect once in API Settings — Buildspace picks the key up automatically.
-            </p>
-          </div>
-        )}
       </section>
     </div>
   );
