@@ -25,10 +25,14 @@ export const Route = createFileRoute("/")({
 
 const CSS = `
 :root{--ink:#211b4e;--mut:#635e85;--ind:#4f3ff0;--bg:#e0f3fe;--amb:#ffb547}
-html{scroll-behavior:smooth;scroll-padding-top:72px;scroll-snap-type:y mandatory}
+html{scroll-behavior:smooth;scroll-padding-top:72px;scroll-snap-type:y proximity;scrollbar-gutter:stable}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sans',system-ui,sans-serif;overflow-x:hidden;line-height:1.6}
+::-webkit-scrollbar{width:9px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(79,63,240,.35);border-radius:99px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:rgba(79,63,240,.55);background-clip:content-box}
 .napier-copy{background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sans',system-ui,sans-serif;line-height:1.6}
-.napier-copy header,.napier-copy section,.napier-copy footer{min-height:100svh;scroll-snap-align:start;scroll-snap-stop:always}
+.napier-copy header,.napier-copy section,.napier-copy footer{min-height:100svh;scroll-snap-align:start}
 .napier-copy section,.napier-copy footer{display:flex;flex-direction:column;justify-content:center}
 .napier-copy header.hero{display:grid;align-content:center}
 .napier-copy .wrap{max-width:1120px;margin:0 auto;padding:0 20px;width:100%}
@@ -36,9 +40,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sa
 .napier-copy h1,.napier-copy h2,.napier-copy h3{line-height:1.12;letter-spacing:-.025em;font-weight:800;margin:0}
 .napier-copy p{margin:0;color:var(--mut)}
 .napier-copy .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
-.napier-copy .card{background:#fff;border-radius:24px;box-shadow:0 20px 50px -30px rgba(52,40,160,.35)}
-.js .napier-copy .rv{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
-.js .napier-copy .rv.in{opacity:1;transform:none}
+.napier-copy .card{background:#fff;border-radius:28px;border:1px solid rgba(79,63,240,.07);box-shadow:0 24px 60px -34px rgba(52,40,160,.20)}
+.js .napier-copy .rv{opacity:0;transform:translateY(20px);filter:blur(6px);transition:opacity 1s ease,transform 1s cubic-bezier(.22,.9,.28,1),filter 1s ease;will-change:opacity,transform,filter}
+.js .napier-copy .rv.in{opacity:1;transform:none;filter:blur(0)}
 @media (prefers-reduced-motion:reduce){.napier-copy *,.napier-copy *::before,.napier-copy *::after{animation:none!important;transition:none!important}}
 .napier-copy nav{position:fixed;top:0;left:0;right:0;z-index:40;background:transparent;border-bottom:none;transition:background .3s ease}
 .napier-copy nav.scrolled{background:rgba(7,11,20,0.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
@@ -65,7 +69,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sa
 @media(max-width:900px){.napier-copy .hero-new{min-height:100svh;padding:120px 20px 72px}.napier-copy .hero-new .net{width:min(86vw,560px);top:50%}.napier-copy .hero-new h1{line-height:1.06}.napier-copy .hero-new p{max-width:680px}}
 @media(max-width:640px){.napier-copy .hero-new .net{width:min(92vw,420px);opacity:.95}.napier-copy .hero-new p{max-width:100%;font-size:17px;line-height:1.75}}
 .napier-copy .step{position:relative;overflow:hidden;padding:28px;transition:transform .35s,box-shadow .35s}
-.napier-copy .step:hover{transform:translateY(-6px);box-shadow:0 26px 50px -24px rgba(79,63,240,.5)}
+.napier-copy .step:hover{transform:translateY(-4px);box-shadow:0 28px 56px -30px rgba(79,63,240,.28)}
 .napier-copy .step::before{content:"";position:absolute;left:0;top:0;height:3px;width:100%;background:linear-gradient(90deg,var(--ind),var(--amb));transform:scaleX(0);transform-origin:left;transition:transform .5s}
 .napier-copy .step:hover::before{transform:scaleX(1)}
 .napier-copy .num{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#ebe9fe;color:var(--ind);font-weight:800;font-size:13px;margin-bottom:18px}
