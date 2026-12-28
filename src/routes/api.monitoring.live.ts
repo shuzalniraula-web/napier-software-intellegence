@@ -1,0 +1,83 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { requireGithubToken } from "@/lib/integrations/github";
+import { asError } from "@/lib/self-heal/repository";
+import { callerKey, rateLimited } from "@/lib/public-api-limit";
+import { loadMonitoringSnapshot, registerLiveTarget } from "@/lib/monitoring.server";
+
+/**
+ * Unified real-data monitoring snapshot for one repository.
+ *
+ *   GET  /api/monitoring/live?repo=owner/repo
+ *        -> { github: { lastEventAt, lastSyncAt, latestCommit*, events[] },
+ *             liveHealth: { lastCheckedAt, targets[], openIncidents[] } }
+ *        Every field comes from persisted production_signals rows (GitHub
+ *        webhooks, API sync, cron probes). No rows yet = nulls and empty
+ *        arrays; the UI renders an honest "waiting for first event" state.
+ *
+ *   POST /api/monitoring/live { repository, url }
+ *        -> registers a live URL for the 5-minute watchdog probes.
+ *        Requires a connected GitHub session like every other route here.
+ */
+
+function repoParam(request: Request): string {
+  return new URL(request.url).searchParams.get("repo")?.trim() ?? "";
+}
+
+export const Route = createFileRoute("/api/monitoring/live")({
+  // $ts-ignore - route path validated at build time
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        if (rateLimited(callerKey(request)))
+          return Response.json({ error: "Too many requests. Try again shortly." }, { status: 429 });
+        try {
+          requireGithubToken(request);
+          const repository = repoParam(request);
+          const [owner, name] = repository.split("/");
+          if (!owner || !name)
+            return Response.json({ error: "Pass repo=owner/name." }, { status: 400 });
+          const snapshot = await loadMonitoringSnapshot(repository);
+          return Response.json(
+            { success: true, ...snapshot },
+            { status: 200, headers: { "cache-control": "no-store" } },
+          );
+        } catch (cause) {
+          const message = (await asError(cause)).message;
+          const needsLogin = /connect github first/i.test(message);
+          return Response.json(
+            { success: false, error: message },
+            { status: needsLogin ? 200 : 500, headers: { "cache-control": "no-store" } },
+          );
+        }
+      },
+
+      POST: async ({ request }) => {
+        if (rateLimited(callerKey(request)))
+          return Response.json({ error: "Too many requests. Try again shortly." }, { status: 429 });
+        try {
+          requireGithubToken(request);
+          const body = (await request.json().catch(() => null)) as {
+            repository?: unknown;
+            url?: unknown;
+          } | null;
+          const repository = typeof body?.repository === "string" ? body.repository.trim() : "";
+          const [owner, name] = repository.split("/");
+          if (!owner || !name)
+            return Response.json({ error: "Pass { repository: 'owner/repo', url }." }, { status: 400 });
+          const url = await registerLiveTarget(repository, body?.url);
+          return Response.json(
+            { success: true, repository, url, probedWithinMinutes: 5 },
+            { status: 200, headers: { "cache-control": "no-store" } },
+          );
+        } catch (cause) {
+          const message = (await asError(cause)).message;
+          const needsLogin = /connect github first/i.test(message);
+          return Response.json(
+            { success: false, error: message },
+            { status: needsLogin ? 200 : 400, headers: { "cache-control": "no-store" } },
+          );
+        }
+      },
+    },
+  },
+});

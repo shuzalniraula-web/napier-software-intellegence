@@ -16,6 +16,10 @@
   "compatibility_date": "2026-09-28",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  // 24/7 watchdog: every 5 minutes the scheduled handler syncs GitHub
+  // (API fallback for repos without webhooks) and probes every
+  // registered live URL, persisting real results to production_signals.
+  "triggers": { "crons": ["*/5 * * * *"] },
   "services": [{ "binding": "NAPIER_RUST", "service": "napier-issues" }],
   // Public configuration only. Secrets (SUPABASE_SERVICE_ROLE_KEY, GITHUB_CLIENT_SECRET,
   // NYKST_BYOK_SECRET, ...) live in the dashboard under Settings → Variables and secrets.

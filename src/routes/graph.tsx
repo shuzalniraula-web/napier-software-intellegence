@@ -403,6 +403,26 @@ function GraphPage() {
     latestMessage: string;
     openPulls: Array<{ number: number; title: string; ci: string }>;
   } | null>(null);
+  // Unified monitoring snapshot (cron probes + webhook/sync events),
+  // polled on the same 30s tick. Null until the first successful read —
+  // the UI then shows honest "waiting" states, never invented numbers.
+  const [mon, setMon] = useState<{
+    githubLastEventAt: string | null;
+    githubLastSyncAt: string | null;
+    liveLastCheckedAt: string | null;
+    targets: Array<{
+      url: string;
+      ok: boolean;
+      status: number | null;
+      latencyMs: number;
+      error: string | null;
+      checkedAt: string;
+      openIncidentSince: string | null;
+    }>;
+    openIncidents: Array<{ url: string; since: string; lastError: string | null }>;
+  } | null>(null);
+  const [liveUrlInput, setLiveUrlInput] = useState("");
+  const [registeringLiveUrl, setRegisteringLiveUrl] = useState(false);
   const watchSigRef = useRef<string | null>(null);
   const pollWatch = useCallback(async () => {
     const repository = snapshot?.repository_full_name;
@@ -426,6 +446,44 @@ function GraphPage() {
         latestMessage: data.latestCommit?.message ?? "",
         openPulls: data.openPulls ?? [],
       });
+      // Unified monitoring snapshot on the same tick (cron writes every
+      // 5 min server-side; this read is what makes those checks visible).
+      try {
+        const monRes = await fetch(
+          `/api/monitoring/live?repo=${encodeURIComponent(repository)}`,
+          { cache: "no-store" },
+        );
+        if (monRes.ok) {
+          const monData = (await monRes.json()) as {
+            success?: boolean;
+            github?: { lastEventAt?: string | null; lastSyncAt?: string | null };
+            liveHealth?: {
+              lastCheckedAt?: string | null;
+              targets?: Array<{
+                url: string;
+                ok: boolean;
+                status: number | null;
+                latencyMs: number;
+                error: string | null;
+                checkedAt: string;
+                openIncidentSince: string | null;
+              }>;
+              openIncidents?: Array<{ url: string; since: string; lastError: string | null }>;
+            };
+          } | null;
+          if (monData?.success) {
+            setMon({
+              githubLastEventAt: monData.github?.lastEventAt ?? null,
+              githubLastSyncAt: monData.github?.lastSyncAt ?? null,
+              liveLastCheckedAt: monData.liveHealth?.lastCheckedAt ?? null,
+              targets: monData.liveHealth?.targets ?? [],
+              openIncidents: monData.liveHealth?.openIncidents ?? [],
+            });
+          }
+        }
+      } catch {
+        // Monitoring read is display-only; the watchdog check above stands.
+      }
       setGraphSyncedAt(new Date());
       if (watchSigRef.current !== null && watchSigRef.current !== data.signature) {
         void loadLatestSnapshot(true);
@@ -1242,6 +1300,113 @@ function GraphPage() {
                         </>
                       )}
                     </p>
+                  )}
+
+                  {snapshot && mon && (
+                    <div className="text-muted-foreground mt-1.5 space-y-1 text-[11px]">
+                      <p className="flex flex-wrap gap-x-4 gap-y-0.5">
+                        <span>
+                          GitHub events:{" "}
+                          {mon.githubLastEventAt
+                            ? `last ${new Date(mon.githubLastEventAt).toLocaleString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })} UTC`
+                            : "waiting for first GitHub event"}
+                        </span>
+                        <span>
+                          GitHub sync:{" "}
+                          {mon.githubLastSyncAt
+                            ? `last ${new Date(mon.githubLastSyncAt).toLocaleString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })} UTC`
+                            : "waiting for first sync (every 5 min)"}
+                        </span>
+                      </p>
+                      {mon.targets.length > 0 ? (
+                        <p className="flex flex-wrap gap-x-4 gap-y-0.5">
+                          {mon.targets.slice(0, 3).map((t) => (
+                            <span
+                              key={t.url}
+                              className={t.ok ? "text-emerald-300/90" : "text-rose-300"}
+                            >
+                              Live health:{" "}
+                              {(() => {
+                                try {
+                                  return new URL(t.url).host;
+                                } catch {
+                                  return t.url;
+                                }
+                              })()}{" "}
+                              {t.ok ? `HTTP ${t.status ?? "?"} · ${t.latencyMs}ms` : `down${t.status ? ` (HTTP ${t.status})` : ""}${t.error ? ` — ${t.error}` : ""}`}{" "}
+                              · checked{" "}
+                              {new Date(t.checkedAt).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                second: "2-digit",
+                              })}{" "}
+                              UTC
+                              {t.openIncidentSince
+                                ? ` · incident open since ${new Date(t.openIncidentSince).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                                : ""}
+                            </span>
+                          ))}
+                        </p>
+                      ) : (
+                        <p>
+                          Live health: waiting for first live check — register a live URL
+                          below or set the repo homepage on GitHub.
+                        </p>
+                      )}
+                      {mon.openIncidents.length > 0 && (
+                        <p className="text-rose-300">
+                          {mon.openIncidents.length} incident(s) open:{" "}
+                          {mon.openIncidents
+                            .map((i) => {
+                              try {
+                                return new URL(i.url).host;
+                              } catch {
+                                return i.url;
+                              }
+                            })
+                            .join(", ")}
+                        </p>
+                      )}
+                      {mon.targets.length === 0 && snapshot?.repository_full_name && (
+                        <form
+                          className="flex max-w-md items-center gap-2"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            const url = liveUrlInput.trim();
+                            const repository = snapshot.repository_full_name;
+                            if (!url || registeringLiveUrl) return;
+                            setRegisteringLiveUrl(true);
+                            void fetch("/api/monitoring/live", {
+                              method: "POST",
+                              headers: { "content-type": "application/json" },
+                              body: JSON.stringify({ repository, url }),
+                            })
+                              .then(() => {
+                                setLiveUrlInput("");
+                                void pollWatch();
+                              })
+                              .catch(() => undefined)
+                              .finally(() => setRegisteringLiveUrl(false));
+                          }}
+                        >
+                          <input
+                            type="url"
+                            value={liveUrlInput}
+                            onChange={(e) => setLiveUrlInput(e.target.value)}
+                            placeholder="https://your-live-app.example.com"
+                            aria-label="Live URL to watch"
+                            className="border-border bg-surface focus:border-primary/50 w-full rounded-lg border px-2.5 py-1 text-[11px] outline-none"
+                          />
+                          <button
+                            type="submit"
+                            disabled={registeringLiveUrl || !liveUrlInput.trim()}
+                            className="shrink-0 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium hover:border-primary/40 disabled:opacity-50"
+                          >
+                            {registeringLiveUrl ? "Watching…" : "Watch URL"}
+                          </button>
+                        </form>
+                      )}
+                    </div>
                   )}
 
                   <div className="relative w-full flex-1">

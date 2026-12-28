@@ -1,0 +1,563 @@
+import { createHash } from "node:crypto";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { githubFetch } from "@/lib/integrations/github";
+import { cloneTokenForRepository } from "@/lib/github-app-installations.server";
+
+/**
+ * 24/7 monitoring pipeline — real data only, no placeholders.
+ *
+ * Two feeds, both persisted in `production_signals` (existing table, RLS
+ * locked to service_role; no DDL required):
+ *
+ *  1. GitHub events (webhooks): POST /api/webhooks/github already parses
+ *     push / pull_request / workflow_run / check_run / issues /
+ *     deployment_status and persists them here as source="github".
+ *  2. This module, driven by the Cloudflare cron `scheduled` handler
+ *     (server/plugins/watchdog.ts, every 5 minutes):
+ *     - GitHub API fallback sync for repos without webhooks: latest
+ *       commit, open PRs and the repo homepage per team-linked repo,
+ *       persisted as source="github-api-sync".
+ *     - Live probes: every registered live URL (env NAPIER_LIVE_URLS,
+ *       per-repo registrations, repo homepages) is fetched over HTTP;
+ *       status, latency, connection error and payload size are measured
+ *       and persisted as source="napier-watchdog" event_type="live_probe".
+ *
+ * Incidents are derived, never invented: a target whose newest probe
+ * failed has an open incident (since the first failure of the current
+ * streak); the first success after a failing streak is its recovery.
+ * Nothing here fabricates a check that did not happen — a target never
+ * probed simply has no rows, and the API/UI say exactly that.
+ */
+
+const SOURCE_PROBE = "napier-watchdog";
+const SOURCE_SYNC = "github-api-sync";
+const PROBE_TIMEOUT_MS = 10_000;
+const MAX_PROBES_PER_TICK = 30;
+const MAX_SYNC_REPOS_PER_TICK = 25;
+const MAX_BODY_BYTES = 64 * 1024;
+
+type DbClient = {
+  from(name: string): {
+    // Query builder: intentionally loose — production_signals predates the
+    // generated Supabase types, so rows are read as unknown records.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    select(columns: string): any;
+    upsert(
+      row: unknown,
+      opts: unknown,
+    ): Promise<{ error: { message: string } | null }>;
+    insert(row: unknown): Promise<{ error: { message: string } | null }>;
+  };
+};
+
+function signals() {
+  return (supabaseAdmin as unknown as DbClient).from("production_signals");
+}
+
+function text(value: unknown) {
+  return typeof value === "string" ? value : "";
+}
+
+function recordOf(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function hash(value: string) {
+  return createHash("sha256").update(value).digest("hex").slice(0, 40);
+}
+
+/* ----------------------------- live-URL targets ----------------------------- */
+
+export type LiveTarget = {
+  url: string;
+  /** Repository the target belongs to; null = deployment-wide (env). */
+  repository: string | null;
+  source: "env" | "registered" | "homepage";
+};
+
+/**
+ * A probe target must be a public http(s) URL with no embedded credentials.
+ * Loopback/private hosts are rejected for registrations: from the edge they
+ * can only ever be errors, and accepting them invites SSRF-style abuse.
+ */
+export function normalizeLiveUrl(raw: unknown, opts?: { requireHttps?: boolean }): string | null {
+  if (typeof raw !== "string") return null;
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  const requireHttps = opts?.requireHttps ?? true;
+  if (requireHttps ? url.protocol !== "https:" : url.protocol !== "https:" && url.protocol !== "http:") return null;
+  if (url.username || url.password) return null;
+  const host = url.hostname.toLowerCase();
+  if (
+    host === "localhost" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+    host === "::1" ||
+    host === "0.0.0.0"
+  ) {
+    return null;
+  }
+  url.hash = "";
+  return url.toString();
+}
+
+export function parseLiveUrlsEnv(raw: string | undefined): string[] {
+  if (!raw) return [];
+  const out: string[] = [];
+  for (const part of raw.split(",")) {
+    const url = normalizeLiveUrl(part.trim(), { requireHttps: false });
+    if (url && !out.includes(url)) out.push(url);
+  }
+  return out.slice(0, 20);
+}
+
+async function loadRegisteredTargets(): Promise<LiveTarget[]> {
+  const { data } = await signals()
+    .select("repository_full_name, occurred_at, payload")
+    .eq("source", SOURCE_PROBE)
+    .order("occurred_at", { ascending: false })
+    .limit(200);
+  const rows = (Array.isArray(data) ? data : []) as Array<Record<string, unknown>>;
+  const latest = new Map<string, LiveTarget>();
+  for (const row of rows) {
+    if (row["event_type"] !== "live_target_registered") continue;
+    const url = normalizeLiveUrl(recordOf(row["payload"])["url"]);
+    if (!url) continue;
+    const repository = text(row["repository_full_name"]) || null;
+    const key = `${repository ?? ""}|${url}`;
+    if (!latest.has(key)) latest.set(key, { url, repository, source: "registered" });
+    if (latest.size >= 50) break;
+  }
+  return [...latest.values()];
+}
+
+export async function registerLiveTarget(repository: string, rawUrl: unknown): Promise<string> {
+  const url = normalizeLiveUrl(rawUrl);
+  if (!url) {
+    throw new Error("Live URL must be a public https:// URL without credentials.");
+  }
+  const now = new Date().toISOString();
+  const { error } = await signals().upsert(
+    {
+      source: SOURCE_PROBE,
+      event_type: "live_target_registered",
+      delivery_id: `target-${hash(`${repository}|${url}|${now}`)}`,
+      repository_full_name: repository,
+      occurred_at: now,
+      severity: "info",
+      title: `Live URL registered · ${repository}`,
+      summary: `${url} will be probed every 5 minutes by the Napier watchdog.`,
+      fingerprint: hash(url),
+      payload: { url, repository, registeredAt: now },
+    },
+    { onConflict: "source,delivery_id", ignoreDuplicates: true },
+  );
+  if (error) throw new Error(`Could not register the live URL (${error.message}).`);
+  return url;
+}
+
+/* --------------------------------- probing --------------------------------- */
+
+export type ProbeResult = {
+  url: string;
+  repository: string | null;
+  ok: boolean;
+  status: number | null;
+  latencyMs: number;
+  error: string | null;
+  contentType: string | null;
+  bytesRead: number;
+  checkedAt: string;
+};
+
+export async function probeLiveUrl(
+  url: string,
+  repository: string | null,
+): Promise<ProbeResult> {
+  const checkedAt = new Date().toISOString();
+  const started = Date.now();
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      redirect: "follow",
+      headers: { "user-agent": "NapierWatchdog/1.0 (+https://napier-software-intelligence.shuzalniraula.workers.dev)" },
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    });
+    let bytesRead = 0;
+    try {
+      const reader = response.body?.getReader();
+      if (reader) {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          bytesRead += value.byteLength;
+          if (bytesRead >= MAX_BODY_BYTES) {
+            await reader.cancel();
+            break;
+          }
+        }
+      }
+    } catch {
+      // Body unreadable mid-stream: status/latency already measured honestly.
+    }
+    return {
+      url,
+      repository,
+      ok: response.ok,
+      status: response.status,
+      latencyMs: Date.now() - started,
+      error: response.ok ? null : `HTTP ${response.status}`,
+      contentType: response.headers.get("content-type"),
+      bytesRead,
+      checkedAt,
+    };
+  } catch (cause) {
+    return {
+      url,
+      repository,
+      ok: false,
+      status: null,
+      latencyMs: Date.now() - started,
+      error: cause instanceof Error ? cause.message : "Connection failed.",
+      contentType: null,
+      bytesRead: 0,
+      checkedAt,
+    };
+  }
+}
+
+async function persistProbe(result: ProbeResult): Promise<void> {
+  const bucket = result.checkedAt.slice(0, 16);
+  const { error } = await signals().upsert(
+    {
+      source: SOURCE_PROBE,
+      event_type: "live_probe",
+      delivery_id: `probe-${hash(result.url)}-${bucket}`,
+      repository_full_name: result.repository,
+      occurred_at: result.checkedAt,
+      severity: result.ok ? "info" : "error",
+      title: `${result.ok ? "Live check passed" : "Live check failed"} · ${result.url}`,
+      summary: result.ok
+        ? `${result.url} answered HTTP ${result.status} in ${result.latencyMs}ms at ${result.checkedAt}.`
+        : `${result.url} failed at ${result.checkedAt}: ${result.error ?? "unknown error"} after ${result.latencyMs}ms.`,
+      fingerprint: hash(result.url),
+      payload: result,
+    },
+    { onConflict: "source,delivery_id", ignoreDuplicates: true },
+  );
+  if (error) console.error("[watchdog] probe persist failed", error.message);
+}
+
+/* --------------------------- GitHub API fallback sync --------------------------- */
+
+type SyncOutcome = { repos: number; homepages: LiveTarget[] };
+
+async function syncGithubRepos(): Promise<SyncOutcome> {
+  const homepages: LiveTarget[] = [];
+  let repos = 0;
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("team_workspace_repositories")
+      .select("repository_full_name")
+      .limit(100);
+    if (error || !data) return { repos: 0, homepages };
+    const names = [
+      ...new Set(
+        (data as Array<Record<string, unknown>>)
+          .map((row) => text(row["repository_full_name"]))
+          .filter(Boolean),
+      ),
+    ].slice(0, MAX_SYNC_REPOS_PER_TICK);
+
+    const bucket = new Date().toISOString().slice(0, 16);
+    for (const repositoryFullName of names) {
+      const token = await cloneTokenForRepository(repositoryFullName, null).catch(() => null);
+      if (!token) continue;
+      const [owner, name] = repositoryFullName.split("/");
+      if (!owner || !name) continue;
+      try {
+        const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
+        const [commitsRaw, pullsRaw, metaRaw] = await Promise.all([
+          githubFetch<unknown[]>(token, `${base}/commits?per_page=1`),
+          githubFetch<unknown[]>(token, `${base}/pulls?state=open&per_page=5`),
+          githubFetch<unknown>(token, base),
+        ]);
+        const latest = recordOf(Array.isArray(commitsRaw) ? commitsRaw[0] : undefined);
+        const meta = recordOf(metaRaw);
+        const homepage = normalizeLiveUrl(meta["homepage"]);
+        const openPulls = (Array.isArray(pullsRaw) ? pullsRaw : []).map((item) => {
+          const pull = recordOf(item);
+          return {
+            number: Number(pull["number"] ?? 0) || 0,
+            title: text(pull["title"]).slice(0, 200),
+            headSha: text(recordOf(pull["head"])["sha"]),
+          };
+        });
+        const checkedAt = new Date().toISOString();
+        const { error: persistError } = await signals().upsert(
+          {
+            source: SOURCE_SYNC,
+            event_type: "sync_snapshot",
+            delivery_id: `sync-${hash(repositoryFullName)}-${bucket}`,
+            repository_full_name: repositoryFullName,
+            occurred_at: checkedAt,
+            severity: "info",
+            title: `GitHub sync · ${repositoryFullName}`,
+            summary: `Latest commit ${text(latest["sha"]).slice(0, 7) || "unknown"}; ${openPulls.length} open PR(s) at ${checkedAt}.`,
+            fingerprint: hash(repositoryFullName),
+            payload: {
+              checkedAt,
+              latestCommitSha: text(latest["sha"]),
+              latestCommitMessage: text(recordOf(latest["commit"])["message"]).split("\n")[0] ?? "",
+              latestCommitDate: text(recordOf(recordOf(latest["commit"])["author"])["date"]),
+              openPulls,
+              homepage: homepage ?? null,
+              defaultBranch: text(meta["default_branch"]),
+            },
+          },
+          { onConflict: "source,delivery_id", ignoreDuplicates: true },
+        );
+        if (!persistError) repos += 1;
+        if (homepage) homepages.push({ url: homepage, repository: repositoryFullName, source: "homepage" });
+      } catch (cause) {
+        console.error("[watchdog] github sync failed for", repositoryFullName, cause instanceof Error ? cause.message : cause);
+      }
+    }
+  } catch (cause) {
+    console.error("[watchdog] github sync section failed", cause instanceof Error ? cause.message : cause);
+  }
+  return { repos, homepages };
+}
+
+/* --------------------------------- the tick --------------------------------- */
+
+export type TickResult = {
+  checkedAt: string;
+  syncedRepos: number;
+  probed: number;
+  targets: number;
+};
+
+/**
+ * One watchdog tick: GitHub API fallback sync, then probe every target.
+ * Fail-soft per item — one dead repo or endpoint never stops the tick.
+ */
+export async function runMonitoringTick(opts?: { liveUrlsRaw?: string }): Promise<TickResult> {
+  const checkedAt = new Date().toISOString();
+  const { repos: syncedRepos, homepages } = await syncGithubRepos().catch(() => ({
+    repos: 0,
+    homepages: [] as LiveTarget[],
+  }));
+
+  const envTargets: LiveTarget[] = parseLiveUrlsEnv(opts?.liveUrlsRaw).map((url) => ({
+    url,
+    repository: null,
+    source: "env" as const,
+  }));
+  const registered = await loadRegisteredTargets().catch(() => [] as LiveTarget[]);
+
+  const byUrl = new Map<string, LiveTarget>();
+  for (const target of [...registered, ...homepages, ...envTargets]) {
+    if (!byUrl.has(target.url)) byUrl.set(target.url, target);
+  }
+  const targets = [...byUrl.values()].slice(0, MAX_PROBES_PER_TICK);
+
+  let probed = 0;
+  for (const target of targets) {
+    const result = await probeLiveUrl(target.url, target.repository).catch(() => null);
+    if (!result) continue;
+    await persistProbe(result).catch(() => undefined);
+    probed += 1;
+  }
+
+  return { checkedAt, syncedRepos, probed, targets: targets.length };
+}
+
+/* --------------------------- unified live snapshot --------------------------- */
+
+export type MonitoringSnapshot = {
+  repository: string;
+  generatedAt: string;
+  github: {
+    lastEventAt: string | null;
+    lastSyncAt: string | null;
+    latestCommitSha: string | null;
+    latestCommitMessage: string | null;
+    latestCommitDate: string | null;
+    events: Array<{
+      eventType: string;
+      occurredAt: string;
+      severity: string;
+      title: string;
+      summary: string;
+      ref: string | null;
+    }>;
+  };
+  liveHealth: {
+    lastCheckedAt: string | null;
+    targets: Array<{
+      url: string;
+      repository: string | null;
+      ok: boolean;
+      status: number | null;
+      latencyMs: number;
+      error: string | null;
+      checkedAt: string;
+      openIncidentSince: string | null;
+      lastRecoveryAt: string | null;
+    }>;
+    openIncidents: Array<{ url: string; since: string; lastError: string | null; lastStatus: number | null }>;
+  };
+};
+
+type SignalRow = {
+  source?: unknown;
+  event_type?: unknown;
+  occurred_at?: unknown;
+  severity?: unknown;
+  title?: unknown;
+  summary?: unknown;
+  fingerprint?: unknown;
+  payload?: unknown;
+};
+
+async function loadSignalRows(repository: string): Promise<SignalRow[]> {
+  const rows: SignalRow[] = [];
+  const columns =
+    "source, event_type, occurred_at, severity, title, summary, fingerprint, payload";
+
+  // GitHub events + sync rows for this repo (newest first).
+  try {
+    const { data } = await signals()
+      .select(columns)
+      .eq("repository_full_name", repository)
+      .order("occurred_at", { ascending: false })
+      .limit(60);
+    if (Array.isArray(data)) rows.push(...(data as SignalRow[]));
+  } catch (cause) {
+    console.error("[monitoring] github rows read failed", cause instanceof Error ? cause.message : cause);
+  }
+
+  // Probe rows for this repo plus deployment-wide (env) probes.
+  try {
+    const { data } = await signals()
+      .select(columns)
+      .eq("source", SOURCE_PROBE)
+      .order("occurred_at", { ascending: false })
+      .limit(200);
+    if (Array.isArray(data)) {
+      for (const row of data as SignalRow[]) {
+        const payload = recordOf(row.payload);
+        const repoOfRow = text(payload["repository"]) || null;
+        if (repoOfRow === null || repoOfRow === repository) rows.push(row);
+      }
+    }
+  } catch (cause) {
+    console.error("[monitoring] probe rows read failed", cause instanceof Error ? cause.message : cause);
+  }
+  return rows;
+}
+
+export async function loadMonitoringSnapshot(repository: string): Promise<MonitoringSnapshot> {
+  const rows = await loadSignalRows(repository);
+  const generatedAt = new Date().toISOString();
+
+  const byTimeDesc = (a: SignalRow, b: SignalRow) =>
+    text(b.occurred_at).localeCompare(text(a.occurred_at));
+  const sorted = [...rows].sort(byTimeDesc);
+
+  const githubRows = sorted.filter(
+    (r) => r.source === "github" || r.source === SOURCE_SYNC,
+  );
+  const lastEventAt =
+    sorted.find((r) => r.source === "github")?.occurred_at?.toString() ?? null;
+  const syncRow = sorted.find((r) => r.source === SOURCE_SYNC);
+  const syncPayload = recordOf(syncRow?.payload);
+
+  const probeRows = sorted.filter(
+    (r) => r.source === SOURCE_PROBE && r.event_type === "live_probe",
+  );
+  const perUrl = new Map<string, SignalRow[]>();
+  for (const row of probeRows) {
+    const url = text(recordOf(row.payload)["url"]);
+    if (!url) continue;
+    perUrl.set(url, [...(perUrl.get(url) ?? []), row]);
+  }
+
+  const targets: MonitoringSnapshot["liveHealth"]["targets"] = [];
+  const openIncidents: MonitoringSnapshot["liveHealth"]["openIncidents"] = [];
+  for (const [url, list] of perUrl) {
+    const newest = recordOf(list[0]?.payload);
+    const ok = newest["ok"] === true;
+    // Current failing streak (newest first): incident opened at its oldest row.
+    let openIncidentSince: string | null = null;
+    if (!ok) {
+      let streakStart = text(list[0]?.occurred_at) || null;
+      for (const row of list) {
+        if (recordOf(row.payload)["ok"] === true) break;
+        streakStart = text(row.occurred_at) || streakStart;
+      }
+      openIncidentSince = streakStart;
+      if (openIncidentSince) {
+        openIncidents.push({
+          url,
+          since: openIncidentSince,
+          lastError: typeof newest["error"] === "string" ? newest["error"] : null,
+          lastStatus: typeof newest["status"] === "number" ? newest["status"] : null,
+        });
+      }
+    }
+    // Recovery: newest is ok and the next-oldest probe failed.
+    let lastRecoveryAt: string | null = null;
+    if (ok && list.length > 1 && recordOf(list[1]?.payload)["ok"] !== true) {
+      lastRecoveryAt = text(list[0]?.occurred_at) || null;
+    }
+    targets.push({
+      url,
+      repository: typeof newest["repository"] === "string" ? newest["repository"] : null,
+      ok,
+      status: typeof newest["status"] === "number" ? newest["status"] : null,
+      latencyMs: typeof newest["latencyMs"] === "number" ? newest["latencyMs"] : 0,
+      error: typeof newest["error"] === "string" ? newest["error"] : null,
+      checkedAt: text(newest["checkedAt"]) || text(list[0]?.occurred_at),
+      openIncidentSince,
+      lastRecoveryAt,
+    });
+  }
+  targets.sort((a, b) => b.checkedAt.localeCompare(a.checkedAt));
+
+  return {
+    repository,
+    generatedAt,
+    github: {
+      lastEventAt,
+      lastSyncAt: typeof syncRow?.occurred_at === "string" ? syncRow.occurred_at : null,
+      latestCommitSha: text(syncPayload["latestCommitSha"]) || null,
+      latestCommitMessage: text(syncPayload["latestCommitMessage"]) || null,
+      latestCommitDate: text(syncPayload["latestCommitDate"]) || null,
+      events: githubRows.slice(0, 20).map((r) => ({
+        eventType: text(r.event_type),
+        occurredAt: text(r.occurred_at),
+        severity: text(r.severity),
+        title: text(r.title),
+        summary: text(r.summary),
+        ref: text(recordOf(r.payload)["ref"]) || text(recordOf(r.payload)["latestCommitSha"]) || null,
+      })),
+    },
+    liveHealth: {
+      lastCheckedAt: targets[0]?.checkedAt ?? null,
+      targets,
+      openIncidents,
+    },
+  };
+}

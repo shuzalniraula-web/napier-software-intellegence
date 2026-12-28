@@ -81,6 +81,7 @@ import { Route as ApiIssuesDepthRouteImport } from './routes/api.issues.depth'
 import { Route as ApiIssuesGatesRouteImport } from './routes/api.issues.gates'
 import { Route as ApiIssuesSourcesRouteImport } from './routes/api.issues.sources'
 import { Route as ApiMcpToolsRouteImport } from './routes/api.mcp.tools'
+import { Route as ApiMonitoringLiveRouteImport } from './routes/api.monitoring.live'
 import { Route as ApiNykstEvidenceRouteImport } from './routes/api.nykst.evidence'
 import { Route as ApiPrecommitGuardRouteImport } from './routes/api.precommit.guard'
 import { Route as ApiSandboxHealthRouteImport } from './routes/api.sandbox.health'
@@ -538,6 +539,11 @@ const ApiMcpToolsRoute = ApiMcpToolsRouteImport.update({
   id: '/tools',
   path: '/tools',
   getParentRoute: () => ApiMcpRoute,
+} as any)
+const ApiMonitoringLiveRoute = ApiMonitoringLiveRouteImport.update({
+  id: '/api/monitoring/live',
+  path: '/api/monitoring/live',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiNykstEvidenceRoute = ApiNykstEvidenceRouteImport.update({
   id: '/api/nykst/evidence',
@@ -1151,6 +1157,7 @@ export interface FileRoutesByFullPath {
   '/api/issues/gates': typeof ApiIssuesGatesRoute
   '/api/issues/sources': typeof ApiIssuesSourcesRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
+  '/api/monitoring/live': typeof ApiMonitoringLiveRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
@@ -1318,6 +1325,7 @@ export interface FileRoutesByTo {
   '/api/issues/gates': typeof ApiIssuesGatesRoute
   '/api/issues/sources': typeof ApiIssuesSourcesRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
+  '/api/monitoring/live': typeof ApiMonitoringLiveRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
@@ -1487,6 +1495,7 @@ export interface FileRoutesById {
   '/api/issues/gates': typeof ApiIssuesGatesRoute
   '/api/issues/sources': typeof ApiIssuesSourcesRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
+  '/api/monitoring/live': typeof ApiMonitoringLiveRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
@@ -1657,6 +1666,7 @@ export interface FileRouteTypes {
     | '/api/issues/gates'
     | '/api/issues/sources'
     | '/api/mcp/tools'
+    | '/api/monitoring/live'
     | '/api/nykst/evidence'
     | '/api/precommit/guard'
     | '/api/sandbox/health'
@@ -1824,6 +1834,7 @@ export interface FileRouteTypes {
     | '/api/issues/gates'
     | '/api/issues/sources'
     | '/api/mcp/tools'
+    | '/api/monitoring/live'
     | '/api/nykst/evidence'
     | '/api/precommit/guard'
     | '/api/sandbox/health'
@@ -1992,6 +2003,7 @@ export interface FileRouteTypes {
     | '/api/issues/gates'
     | '/api/issues/sources'
     | '/api/mcp/tools'
+    | '/api/monitoring/live'
     | '/api/nykst/evidence'
     | '/api/precommit/guard'
     | '/api/sandbox/health'
@@ -2157,6 +2169,7 @@ export interface RootRouteChildren {
   ApiIssuesDepthRoute: typeof ApiIssuesDepthRoute
   ApiIssuesGatesRoute: typeof ApiIssuesGatesRoute
   ApiIssuesSourcesRoute: typeof ApiIssuesSourcesRoute
+  ApiMonitoringLiveRoute: typeof ApiMonitoringLiveRoute
   ApiNykstEvidenceRoute: typeof ApiNykstEvidenceRoute
   ApiPrecommitGuardRoute: typeof ApiPrecommitGuardRoute
   ApiSandboxHealthRoute: typeof ApiSandboxHealthRoute
@@ -2723,6 +2736,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/mcp/tools'
       preLoaderRoute: typeof ApiMcpToolsRouteImport
       parentRoute: typeof ApiMcpRoute
+    }
+    '/api/monitoring/live': {
+      id: '/api/monitoring/live'
+      path: '/api/monitoring/live'
+      fullPath: '/api/monitoring/live'
+      preLoaderRoute: typeof ApiMonitoringLiveRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/nykst/evidence': {
       id: '/api/nykst/evidence'
@@ -3648,6 +3668,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIssuesDepthRoute: ApiIssuesDepthRoute,
   ApiIssuesGatesRoute: ApiIssuesGatesRoute,
   ApiIssuesSourcesRoute: ApiIssuesSourcesRoute,
+  ApiMonitoringLiveRoute: ApiMonitoringLiveRoute,
   ApiNykstEvidenceRoute: ApiNykstEvidenceRoute,
   ApiPrecommitGuardRoute: ApiPrecommitGuardRoute,
   ApiSandboxHealthRoute: ApiSandboxHealthRoute,
