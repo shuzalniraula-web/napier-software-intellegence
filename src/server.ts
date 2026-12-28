@@ -8,51 +8,11 @@ type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
 
-/**
- * 24/7 watchdog registration. Nitro's Cloudflare runtime fires
- * "cloudflare:scheduled" hooks on every cron tick (wrangler.jsonc
- * triggers.crons), but this build's plugin scanning is bypassed
- * (verified: no plugin code lands in the bundle), so the hook is
- * registered here on the Nitro app instance the runtime itself created
- * (globalThis.__nitro__). Registration runs at module load and again on
- * the first fetch of each isolate — whichever happens first wins; the
- * guard keeps it to exactly one hook per isolate. The tick itself
- * (GitHub API sync + live-URL probes) lives in lib/monitoring.server.ts
- * and persists real results to production_signals.
- */
-let watchdogRegistered = false;
-function registerWatchdogHook(): void {
-  if (watchdogRegistered) return;
-  try {
-    const app = (globalThis as unknown as { __nitro__?: Record<string, { hooks?: { hook?: unknown } }> })
-      .__nitro__?.["default"];
-    const hook = app?.hooks?.hook;
-    if (typeof hook !== "function") return;
-    watchdogRegistered = true;
-    (hook as (name: string, fn: (ctx: { env?: Record<string, unknown> }) => Promise<void>) => void).call(
-      app?.hooks,
-      "cloudflare:scheduled",
-      async ({ env }) => {
-        try {
-          const { runMonitoringTick } = await import("./lib/monitoring.server");
-          const raw = env?.["NAPIER_LIVE_URLS"];
-          const result = await runMonitoringTick({
-            liveUrlsRaw: typeof raw === "string" ? raw : undefined,
-          });
-          console.info(
-            `[watchdog] tick ${result.checkedAt} synced=${result.syncedRepos} probed=${result.probed}/${result.targets}`,
-          );
-        } catch (error) {
-          console.error("[watchdog] tick failed", error instanceof Error ? error.message : error);
-        }
-      },
-    );
-  } catch {
-    // Registration is best-effort at load; fetch() retries it below.
-    watchdogRegistered = false;
-  }
-}
-registerWatchdogHook();
+// The 24/7 watchdog's "cloudflare:scheduled" hook is registered by the
+// Nitro runtime plugin in src/plugins/watchdog.ts (wired into the main
+// bundle via vite.config.ts) — it must live there, not here: this SSR
+// entry only loads on the first fetch of an isolate, so a cron event
+// landing on a cold isolate would never see a hook registered here.
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
@@ -93,7 +53,6 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
-    registerWatchdogHook();
     // Stash bindings for route handlers: TanStack's handler `context`
     // does not reliably carry them (verified: deployed service binding
     // absent from context.env). This entrypoint always receives env.
