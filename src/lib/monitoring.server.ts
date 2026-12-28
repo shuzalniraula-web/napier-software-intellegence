@@ -32,8 +32,12 @@ import { cloneTokenForRepository } from "@/lib/github-app-installations.server";
 const SOURCE_PROBE = "napier-watchdog";
 const SOURCE_SYNC = "github-api-sync";
 const PROBE_TIMEOUT_MS = 10_000;
-const MAX_PROBES_PER_TICK = 30;
-const MAX_SYNC_REPOS_PER_TICK = 25;
+// Subrequest budget: the Free plan allows 50 subrequests per invocation.
+// Probes persist as ONE batched upsert and the GitHub sync rotates over
+// repos across ticks, keeping a tick at roughly 15 probes + 6 repos
+// (6×(2 DB reads + 3 GitHub calls) + batched writes) — under the limit.
+const MAX_PROBES_PER_TICK = 15;
+const MAX_SYNC_REPOS_PER_TICK = 6;
 const MAX_BODY_BYTES = 64 * 1024;
 
 type DbClient = {
@@ -236,48 +240,84 @@ export async function probeLiveUrl(
   }
 }
 
-async function persistProbe(result: ProbeResult): Promise<void> {
-  const bucket = result.checkedAt.slice(0, 16);
-  const { error } = await signals().upsert(
-    {
-      source: SOURCE_PROBE,
-      event_type: "live_probe",
-      delivery_id: `probe-${hash(result.url)}-${bucket}`,
-      repository_full_name: result.repository,
-      occurred_at: result.checkedAt,
-      severity: result.ok ? "info" : "error",
-      title: `${result.ok ? "Live check passed" : "Live check failed"} · ${result.url}`,
-      summary: result.ok
-        ? `${result.url} answered HTTP ${result.status} in ${result.latencyMs}ms at ${result.checkedAt}.`
-        : `${result.url} failed at ${result.checkedAt}: ${result.error ?? "unknown error"} after ${result.latencyMs}ms.`,
-      fingerprint: hash(result.url),
-      payload: result,
-    },
-    { onConflict: "source,delivery_id", ignoreDuplicates: true },
-  );
+/**
+ * Batched probe persist: ONE upsert for the whole tick. Per-row inserts
+ * burned the Worker's subrequest budget (50/invocation on Free) before
+ * results landed — verified in production logs. delivery_id carries the
+ * minute bucket, so a repeated tick in the same minute is a no-op.
+ */
+async function persistProbes(results: ProbeResult[]): Promise<void> {
+  if (!results.length) return;
+  const rows = results.map((result) => ({
+    source: SOURCE_PROBE,
+    event_type: "live_probe",
+    delivery_id: `probe-${hash(result.url)}-${result.checkedAt.slice(0, 16)}`,
+    repository_full_name: result.repository,
+    occurred_at: result.checkedAt,
+    severity: result.ok ? "info" : "error",
+    title: `${result.ok ? "Live check passed" : "Live check failed"} · ${result.url}`,
+    summary: result.ok
+      ? `${result.url} answered HTTP ${result.status} in ${result.latencyMs}ms at ${result.checkedAt}.`
+      : `${result.url} failed at ${result.checkedAt}: ${result.error ?? "unknown error"} after ${result.latencyMs}ms.`,
+    fingerprint: hash(result.url),
+    payload: result,
+  }));
+  const { error } = await signals().upsert(rows, {
+    onConflict: "source,delivery_id",
+    ignoreDuplicates: true,
+  });
   if (error) console.error("[watchdog] probe persist failed", error.message);
+}
+
+/** Latest known repo homepages (from previous sync rows) as probe targets. */
+async function loadHomepageTargets(): Promise<LiveTarget[]> {
+  const { data } = await signals()
+    .select("repository_full_name, occurred_at, payload")
+    .eq("source", SOURCE_SYNC)
+    .order("occurred_at", { ascending: false })
+    .limit(100);
+  const rows = (Array.isArray(data) ? data : []) as Array<Record<string, unknown>>;
+  const seen = new Set<string>();
+  const out: LiveTarget[] = [];
+  for (const row of rows) {
+    const repository = text(row["repository_full_name"]);
+    const homepage = normalizeLiveUrl(recordOf(row["payload"])["homepage"]);
+    if (!repository || !homepage || seen.has(repository)) continue;
+    seen.add(repository);
+    out.push({ url: homepage, repository, source: "homepage" });
+  }
+  return out;
 }
 
 /* --------------------------- GitHub API fallback sync --------------------------- */
 
-type SyncOutcome = { repos: number; homepages: LiveTarget[] };
+type SyncOutcome = { repos: number };
 
 async function syncGithubRepos(): Promise<SyncOutcome> {
-  const homepages: LiveTarget[] = [];
   let repos = 0;
+  const rows: Array<Record<string, unknown>> = [];
   try {
     const { data, error } = await supabaseAdmin
       .from("team_workspace_repositories")
       .select("repository_full_name")
       .limit(100);
-    if (error || !data) return { repos: 0, homepages };
-    const names = [
+    if (error || !data) return { repos: 0 };
+    const allNames = [
       ...new Set(
         (data as Array<Record<string, unknown>>)
           .map((row) => text(row["repository_full_name"]))
           .filter(Boolean),
       ),
-    ].slice(0, MAX_SYNC_REPOS_PER_TICK);
+    ].sort();
+    // Rotate a window of repos per tick so every repo is synced regularly
+    // without blowing the subrequest budget in any single invocation.
+    const names =
+      allNames.length > MAX_SYNC_REPOS_PER_TICK
+        ? Array.from(
+            { length: MAX_SYNC_REPOS_PER_TICK },
+            (_, i) => allNames[(Math.floor(Date.now() / 300_000) * MAX_SYNC_REPOS_PER_TICK + i) % allNames.length]!,
+          )
+        : allNames;
 
     const bucket = new Date().toISOString().slice(0, 16);
     for (const repositoryFullName of names) {
@@ -304,39 +344,52 @@ async function syncGithubRepos(): Promise<SyncOutcome> {
           };
         });
         const checkedAt = new Date().toISOString();
-        const { error: persistError } = await signals().upsert(
-          {
-            source: SOURCE_SYNC,
-            event_type: "sync_snapshot",
-            delivery_id: `sync-${hash(repositoryFullName)}-${bucket}`,
-            repository_full_name: repositoryFullName,
-            occurred_at: checkedAt,
-            severity: "info",
-            title: `GitHub sync · ${repositoryFullName}`,
-            summary: `Latest commit ${text(latest["sha"]).slice(0, 7) || "unknown"}; ${openPulls.length} open PR(s) at ${checkedAt}.`,
-            fingerprint: hash(repositoryFullName),
-            payload: {
-              checkedAt,
-              latestCommitSha: text(latest["sha"]),
-              latestCommitMessage: text(recordOf(latest["commit"])["message"]).split("\n")[0] ?? "",
-              latestCommitDate: text(recordOf(recordOf(latest["commit"])["author"])["date"]),
-              openPulls,
-              homepage: homepage ?? null,
-              defaultBranch: text(meta["default_branch"]),
-            },
+        rows.push({
+          source: SOURCE_SYNC,
+          event_type: "sync_snapshot",
+          delivery_id: `sync-${hash(repositoryFullName)}-${bucket}`,
+          repository_full_name: repositoryFullName,
+          occurred_at: checkedAt,
+          severity: "info",
+          title: `GitHub sync · ${repositoryFullName}`,
+          summary: `Latest commit ${text(latest["sha"]).slice(0, 7) || "unknown"}; ${openPulls.length} open PR(s) at ${checkedAt}.`,
+          fingerprint: hash(repositoryFullName),
+          payload: {
+            checkedAt,
+            latestCommitSha: text(latest["sha"]),
+            latestCommitMessage: text(recordOf(latest["commit"])["message"]).split("\n")[0] ?? "",
+            latestCommitDate: text(recordOf(recordOf(latest["commit"])["author"])["date"]),
+            openPulls,
+            homepage: homepage ?? null,
+            defaultBranch: text(meta["default_branch"]),
           },
-          { onConflict: "source,delivery_id", ignoreDuplicates: true },
-        );
-        if (!persistError) repos += 1;
-        if (homepage) homepages.push({ url: homepage, repository: repositoryFullName, source: "homepage" });
+        });
+        repos += 1;
       } catch (cause) {
-        console.error("[watchdog] github sync failed for", repositoryFullName, cause instanceof Error ? cause.message : cause);
+        const message = cause instanceof Error ? cause.message : String(cause);
+        // 404 = repo not covered by the bound App installation. Expected
+        // for shared repos outside the install — info, not an error storm.
+        if (/not found/i.test(message)) {
+          console.info(`[watchdog] sync skipped (not in App install): ${repositoryFullName}`);
+        } else {
+          console.error("[watchdog] github sync failed for", repositoryFullName, message);
+        }
+      }
+    }
+    if (rows.length) {
+      const { error: persistError } = await signals().upsert(rows, {
+        onConflict: "source,delivery_id",
+        ignoreDuplicates: true,
+      });
+      if (persistError) {
+        console.error("[watchdog] sync persist failed", persistError.message);
+        repos = 0;
       }
     }
   } catch (cause) {
     console.error("[watchdog] github sync section failed", cause instanceof Error ? cause.message : cause);
   }
-  return { repos, homepages };
+  return { repos };
 }
 
 /* --------------------------------- the tick --------------------------------- */
@@ -349,15 +402,14 @@ export type TickResult = {
 };
 
 /**
- * One watchdog tick: GitHub API fallback sync, then probe every target.
- * Fail-soft per item — one dead repo or endpoint never stops the tick.
+ * One watchdog tick, probes first (so live-health results always land
+ * even if the GitHub sync section runs long), then the rotating GitHub
+ * API fallback sync. Fail-soft per item — one dead repo or endpoint
+ * never stops the tick. Homepages are read from the previous tick's
+ * sync rows, so discovery lags sync by one tick at most.
  */
 export async function runMonitoringTick(opts?: { liveUrlsRaw?: string }): Promise<TickResult> {
   const checkedAt = new Date().toISOString();
-  const { repos: syncedRepos, homepages } = await syncGithubRepos().catch(() => ({
-    repos: 0,
-    homepages: [] as LiveTarget[],
-  }));
 
   const envTargets: LiveTarget[] = parseLiveUrlsEnv(opts?.liveUrlsRaw).map((url) => ({
     url,
@@ -365,6 +417,7 @@ export async function runMonitoringTick(opts?: { liveUrlsRaw?: string }): Promis
     source: "env" as const,
   }));
   const registered = await loadRegisteredTargets().catch(() => [] as LiveTarget[]);
+  const homepages = await loadHomepageTargets().catch(() => [] as LiveTarget[]);
 
   const byUrl = new Map<string, LiveTarget>();
   for (const target of [...registered, ...homepages, ...envTargets]) {
@@ -372,15 +425,18 @@ export async function runMonitoringTick(opts?: { liveUrlsRaw?: string }): Promis
   }
   const targets = [...byUrl.values()].slice(0, MAX_PROBES_PER_TICK);
 
-  let probed = 0;
+  const results: ProbeResult[] = [];
   for (const target of targets) {
     const result = await probeLiveUrl(target.url, target.repository).catch(() => null);
-    if (!result) continue;
-    await persistProbe(result).catch(() => undefined);
-    probed += 1;
+    if (result) results.push(result);
   }
+  await persistProbes(results).catch((cause) =>
+    console.error("[watchdog] probe persist failed", cause instanceof Error ? cause.message : cause),
+  );
 
-  return { checkedAt, syncedRepos, probed, targets: targets.length };
+  const { repos: syncedRepos } = await syncGithubRepos().catch(() => ({ repos: 0 }));
+
+  return { checkedAt, syncedRepos, probed: results.length, targets: targets.length };
 }
 
 /* --------------------------- unified live snapshot --------------------------- */
