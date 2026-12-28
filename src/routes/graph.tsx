@@ -391,6 +391,59 @@ function GraphPage() {
     !demoMode,
   );
 
+  // Live watchdog (no GitHub App needed): every 30s ask GitHub itself —
+  // via the connected token — whether the latest commit or any open PR's
+  // CI state changed. Signature unchanged = one cheap check, page stays
+  // still. Signature changed = reload snapshot + phase2 (Scorecard) so
+  // the new commit / finished CI shows up within one tick, even when
+  // nobody wrote a line of code in Napier in between.
+  const [watch, setWatch] = useState<{
+    checkedAt: Date;
+    latestSha: string;
+    latestMessage: string;
+    openPulls: Array<{ number: number; title: string; ci: string }>;
+  } | null>(null);
+  const watchSigRef = useRef<string | null>(null);
+  const pollWatch = useCallback(async () => {
+    const repository = snapshot?.repository_full_name;
+    if (!repository || demoMode) return;
+    try {
+      const response = await fetch(
+        `/api/self/live-watch?repo=${encodeURIComponent(repository)}`,
+        { cache: "no-store" },
+      );
+      if (!response.ok) return;
+      const data = (await response.json()) as {
+        success?: boolean;
+        signature?: string;
+        latestCommit?: { sha?: string; message?: string };
+        openPulls?: Array<{ number: number; title: string; ci: string }>;
+      } | null;
+      if (!data?.success || !data.signature) return;
+      setWatch({
+        checkedAt: new Date(),
+        latestSha: data.latestCommit?.sha ?? "",
+        latestMessage: data.latestCommit?.message ?? "",
+        openPulls: data.openPulls ?? [],
+      });
+      setGraphSyncedAt(new Date());
+      if (watchSigRef.current !== null && watchSigRef.current !== data.signature) {
+        void loadLatestSnapshot(true);
+        void loadTeams(true);
+        void loadPhase2(true);
+      }
+      watchSigRef.current = data.signature;
+    } catch {
+      // Fail soft: the watchdog simply checks again next tick.
+    }
+  }, [snapshot?.repository_full_name, demoMode, loadLatestSnapshot, loadTeams, loadPhase2]);
+
+  useEffect(() => {
+    void pollWatch();
+  }, [pollWatch]);
+
+  useLiveRefresh(() => void pollWatch(), 30_000, !demoMode && Boolean(snapshot));
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const onPopState = () => {
@@ -1163,12 +1216,31 @@ function GraphPage() {
 
                   {snapshot && graphSyncedAt && (
                     <p
-                      className="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-300/90"
+                      className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-emerald-300/90"
                       aria-live="polite"
                     >
                       <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
-                      Live — auto-refreshes every 60s · synced{" "}
-                      {graphSyncedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                      Live watchdog — checks GitHub every 30s · last checked{" "}
+                      {(watch?.checkedAt ?? graphSyncedAt).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit",
+                      })}
+                      {watch?.latestSha && (
+                        <>
+                          {" "}· latest commit{" "}
+                          <span className="font-mono">{watch.latestSha.slice(0, 7)}</span>
+                          {watch.latestMessage ? ` ${watch.latestMessage}` : ""}
+                        </>
+                      )}
+                      {watch && watch.openPulls.length > 0 && (
+                        <>
+                          {" "}·{" "}
+                          {watch.openPulls
+                            .map((p) => `#${p.number} CI ${p.ci}`)
+                            .join(" · ")}
+                        </>
+                      )}
                     </p>
                   )}
 

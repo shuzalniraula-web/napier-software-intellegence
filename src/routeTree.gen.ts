@@ -90,6 +90,7 @@ import { Route as ApiSelfErrorsRouteImport } from './routes/api.self.errors'
 import { Route as ApiSelfHealRouteImport } from './routes/api.self.heal'
 import { Route as ApiSelfHealthRouteImport } from './routes/api.self.health'
 import { Route as ApiSelfIssuesLiveRouteImport } from './routes/api.self.issues-live'
+import { Route as ApiSelfLiveWatchRouteImport } from './routes/api.self.live-watch'
 import { Route as ApiSelfScanRouteImport } from './routes/api.self.scan'
 import { Route as ApiSelfUploadRouteImport } from './routes/api.self.upload'
 import { Route as ApiTeamContextForRepoRouteImport } from './routes/api.team.context-for-repo'
@@ -581,6 +582,11 @@ const ApiSelfHealthRoute = ApiSelfHealthRouteImport.update({
 const ApiSelfIssuesLiveRoute = ApiSelfIssuesLiveRouteImport.update({
   id: '/api/self/issues-live',
   path: '/api/self/issues-live',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSelfLiveWatchRoute = ApiSelfLiveWatchRouteImport.update({
+  id: '/api/self/live-watch',
+  path: '/api/self/live-watch',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSelfScanRoute = ApiSelfScanRouteImport.update({
@@ -1154,6 +1160,7 @@ export interface FileRoutesByFullPath {
   '/api/self/heal': typeof ApiSelfHealRoute
   '/api/self/health': typeof ApiSelfHealthRoute
   '/api/self/issues-live': typeof ApiSelfIssuesLiveRoute
+  '/api/self/live-watch': typeof ApiSelfLiveWatchRoute
   '/api/self/scan': typeof ApiSelfScanRoute
   '/api/self/upload': typeof ApiSelfUploadRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
@@ -1320,6 +1327,7 @@ export interface FileRoutesByTo {
   '/api/self/heal': typeof ApiSelfHealRoute
   '/api/self/health': typeof ApiSelfHealthRoute
   '/api/self/issues-live': typeof ApiSelfIssuesLiveRoute
+  '/api/self/live-watch': typeof ApiSelfLiveWatchRoute
   '/api/self/scan': typeof ApiSelfScanRoute
   '/api/self/upload': typeof ApiSelfUploadRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
@@ -1488,6 +1496,7 @@ export interface FileRoutesById {
   '/api/self/heal': typeof ApiSelfHealRoute
   '/api/self/health': typeof ApiSelfHealthRoute
   '/api/self/issues-live': typeof ApiSelfIssuesLiveRoute
+  '/api/self/live-watch': typeof ApiSelfLiveWatchRoute
   '/api/self/scan': typeof ApiSelfScanRoute
   '/api/self/upload': typeof ApiSelfUploadRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
@@ -1657,6 +1666,7 @@ export interface FileRouteTypes {
     | '/api/self/heal'
     | '/api/self/health'
     | '/api/self/issues-live'
+    | '/api/self/live-watch'
     | '/api/self/scan'
     | '/api/self/upload'
     | '/api/team/context-for-repo'
@@ -1823,6 +1833,7 @@ export interface FileRouteTypes {
     | '/api/self/heal'
     | '/api/self/health'
     | '/api/self/issues-live'
+    | '/api/self/live-watch'
     | '/api/self/scan'
     | '/api/self/upload'
     | '/api/team/context-for-repo'
@@ -1990,6 +2001,7 @@ export interface FileRouteTypes {
     | '/api/self/heal'
     | '/api/self/health'
     | '/api/self/issues-live'
+    | '/api/self/live-watch'
     | '/api/self/scan'
     | '/api/self/upload'
     | '/api/team/context-for-repo'
@@ -2154,6 +2166,7 @@ export interface RootRouteChildren {
   ApiSelfHealRoute: typeof ApiSelfHealRoute
   ApiSelfHealthRoute: typeof ApiSelfHealthRoute
   ApiSelfIssuesLiveRoute: typeof ApiSelfIssuesLiveRoute
+  ApiSelfLiveWatchRoute: typeof ApiSelfLiveWatchRoute
   ApiSelfScanRoute: typeof ApiSelfScanRoute
   ApiSelfUploadRoute: typeof ApiSelfUploadRoute
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
@@ -2772,6 +2785,13 @@ declare module '@tanstack/react-router' {
       path: '/api/self/issues-live'
       fullPath: '/api/self/issues-live'
       preLoaderRoute: typeof ApiSelfIssuesLiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/self/live-watch': {
+      id: '/api/self/live-watch'
+      path: '/api/self/live-watch'
+      fullPath: '/api/self/live-watch'
+      preLoaderRoute: typeof ApiSelfLiveWatchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/self/scan': {
@@ -3637,6 +3657,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSelfHealRoute: ApiSelfHealRoute,
   ApiSelfHealthRoute: ApiSelfHealthRoute,
   ApiSelfIssuesLiveRoute: ApiSelfIssuesLiveRoute,
+  ApiSelfLiveWatchRoute: ApiSelfLiveWatchRoute,
   ApiSelfScanRoute: ApiSelfScanRoute,
   ApiSelfUploadRoute: ApiSelfUploadRoute,
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,
