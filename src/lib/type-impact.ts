@@ -40,7 +40,7 @@ let coreLibLoading: Promise<Map<string, string>> | null = null;
 /** Worker fetches need an absolute URL; the browser resolves its own origin. */
 function libUrl(file: string) {
   const origin = (globalThis as { location?: { origin?: string } }).location?.origin;
-  const base = origin ?? "https://nykst-software-intellegence.shuzalniraula.workers.dev";
+  const base = origin ?? "https://napier-software-intelligence.shuzalniraula.workers.dev";
   return new URL(`${LIB_BASE}/${file}`, base).toString();
 }
 

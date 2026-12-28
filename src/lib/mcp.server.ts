@@ -807,7 +807,7 @@ async function attachArtifact(name: string, args: Record<string, unknown>, resul
         path: "/api/mcp",
         created_at: new Date().toISOString(),
       });
-    const origin = process.env["NYKST_PUBLIC_ORIGIN"] ?? "https://nykst-software-intellegence.shuzalniraula.workers.dev";
+    const origin = process.env["NYKST_PUBLIC_ORIGIN"] ?? "https://napier-software-intelligence.shuzalniraula.workers.dev";
     return {
       ...(result as Record<string, unknown>),
       artifact: {

@@ -2,10 +2,10 @@
  * Nykst Float — a Loom-style bubble you can drop into any web page.
  *
  * Install (one line):
- *   <script src="https://nykst-software-intellegence.shuzalniraula.workers.dev/nykst-float.js"></script>
+ *   <script src="https://napier-software-intelligence.shuzalniraula.workers.dev/nykst-float.js"></script>
  *
  * Bookmarklet:
- *   javascript:(function(){var s=document.createElement('script');s.src='https://nykst-software-intellegence.shuzalniraula.workers.dev/nykst-float.js';document.body.appendChild(s)})()
+ *   javascript:(function(){var s=document.createElement('script');s.src='https://napier-software-intelligence.shuzalniraula.workers.dev/nykst-float.js';document.body.appendChild(s)})()
  *
  * No token, no build step, no framework. The bubble drags, remembers its
  * position, and opens the full Nykst board in a panel. Everything inside the
@@ -16,7 +16,7 @@
   if (window.__nykstFloatLoaded) return;
   window.__nykstFloatLoaded = true;
 
-  var ORIGIN = "https://nykst-software-intellegence.shuzalniraula.workers.dev";
+  var ORIGIN = "https://napier-software-intelligence.shuzalniraula.workers.dev";
   var PANEL_URL = ORIGIN + "/companion?embed=1";
   var HOST_ID = "nykst-float-host";
   var POS_KEY = "nykst-float-position";

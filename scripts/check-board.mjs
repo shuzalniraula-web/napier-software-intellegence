@@ -1,4 +1,4 @@
-const tab = await tools.browser.tabs.open({ url: "https://nykst-software-intellegence.shuzalniraula.workers.dev/?v=" + Date.now(), focus: true });
+const tab = await tools.browser.tabs.open({ url: "https://napier-software-intelligence.shuzalniraula.workers.dev/?v=" + Date.now(), focus: true });
 await tools.browser.wait({ tabID: tab.id, condition: "load" });
 await tools.browser.evaluate({ tabID: tab.id, script: `(() => { const b=document.querySelector('[aria-label="Open Nykst feature board"]'); if(b) b.click(); return 'opened'; })()` }).catch(()=>{});
 await tools.browser.wait({ tabID: tab.id, condition: "text", text: "Everything", timeoutMs: 15000 }).catch(()=>{});

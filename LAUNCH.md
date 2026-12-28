@@ -17,8 +17,8 @@ run `npm run ship` again and re-verify. **Never judge live state by deploy outpu
 
 **GitHub App URLs must both point at Cloudflare.** In the GitHub App settings:
 
-- Homepage URL: `https://nykst-software-intellegence.shuzalniraula.workers.dev`
-- Authorization callback URL: `https://nykst-software-intellegence.shuzalniraula.workers.dev/api/integrations/github/callback`
+- Homepage URL: `https://napier-software-intelligence.shuzalniraula.workers.dev`
+- Authorization callback URL: `https://napier-software-intelligence.shuzalniraula.workers.dev/api/integrations/github/callback`
 
 A stale Vercel homepage URL breaks Connect GitHub even when the callback URL is correct.
 
@@ -90,8 +90,8 @@ Check with `npx wrangler secret list` (names only).
 ## Google OAuth
 
 Authorized redirect URIs in Google Cloud Console:
-- `https://nykst-software-intellegence.shuzalniraula.workers.dev/api/integrations/google/callback`
-- `https://nykst-software-intellegence.shuzalniraula.workers.dev/api/integrations/gmail/callback`
+- `https://napier-software-intelligence.shuzalniraula.workers.dev/api/integrations/google/callback`
+- `https://napier-software-intelligence.shuzalniraula.workers.dev/api/integrations/gmail/callback`
 
 ## Activation dashboard
 

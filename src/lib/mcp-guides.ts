@@ -8,7 +8,7 @@
  * commands were also run against a local Napier endpoint.
  */
 
-export const PRODUCTION_ORIGIN = "https://nykst-software-intellegence.shuzalniraula.workers.dev";
+export const PRODUCTION_ORIGIN = "https://napier-software-intelligence.shuzalniraula.workers.dev";
 export const TOKEN_PLACEHOLDER = "YOUR_Nykst_TOKEN";
 
 export type GuideContext = { url: string; token: string };

@@ -27,7 +27,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const DEFAULT_URL = "https://nykst-software-intellegence.shuzalniraula.workers.dev";
+export const DEFAULT_URL = "https://napier-software-intelligence.shuzalniraula.workers.dev";
 const GATED_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
 
 /** git@github.com:owner/repo.git | https://github.com/owner/repo.git -> owner/repo */
@@ -211,7 +211,7 @@ async function main() {
       2,
       [
         "nykst gate is not configured.",
-        "  1. Create an access token at https://nykst-software-intellegence.shuzalniraula.workers.dev/mcp",
+        "  1. Create an access token at https://napier-software-intelligence.shuzalniraula.workers.dev/mcp",
         "  2. Run again with NYKST_TOKEN=nyk_... (or --token)",
       ].join("\n"),
     );

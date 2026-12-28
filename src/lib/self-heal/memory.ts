@@ -104,7 +104,7 @@ export function decodeSelfHealFix(lesson: ConsequenceLesson): SelfHealFix | null
  */
 function emptyLesson(patternId: string, patternName: string, now: string): ConsequenceLesson {
   const base = lessonFromStats({
-    repository: "nykst-software-intellegence",
+    repository: "shuzalniraula-web/napier-software-intelligence",
     path: selfHealLessonPath(patternId),
     reviews: 0,
     resolved: 0,

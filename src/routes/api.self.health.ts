@@ -21,7 +21,7 @@ export const Route = createFileRoute("/api/self/health")({
 
         try {
           // Try to get repository context, fall back to self-reference
-          let repository = "nykst-software-intellegence";
+          let repository = "shuzalniraula-web/napier-software-intelligence";
           try {
             const latest = await supabaseAdmin
               .from("repository_ingestions")
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/api/self/health")({
               .order("created_at", { ascending: false })
               .limit(1)
               .maybeSingle();
-            repository = String(latest.data?.repository_full_name ?? "nykst-software-intellegence");
+            repository = String(latest.data?.repository_full_name ?? "shuzalniraula-web/napier-software-intelligence");
           } catch {
             // Supabase not available - use default self-reference
           }
@@ -164,7 +164,7 @@ export const Route = createFileRoute("/api/self/health")({
           return Response.json({
             success: false,
             fallback: true,
-            repository: "nykst-software-intellegence",
+            repository: "shuzalniraula-web/napier-software-intelligence",
             healthTrend: { safetyRate: "?", degradationAlert: false },
             vulnerabilityPosture: { score: 50, grade: "unknown", selfKnowledge: {} },
             lessonsSummary: { totalLessons: 0, breakRate: "?", lastUpdated: new Date().toISOString() },

@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 
 const ORIGIN =
   typeof window === "undefined"
-    ? "https://Napier-software-intellegence.shuzalniraula.workers.dev"
+    ? "https://napier-software-intelligence.shuzalniraula.workers.dev"
     : window.location.origin;
 
 const SCRIPT_TAG = `<script src="${ORIGIN}/Napier-float.js"></script>`;

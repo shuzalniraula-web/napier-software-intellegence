@@ -26,7 +26,7 @@ import { githubFetch, requireGithubToken } from "@/lib/integrations/github";
  * needs no argument at all.
  */
 
-const SELF_REPOSITORY = "shuzalniraula-web/nykst-software-intellegence";
+const SELF_REPOSITORY = "shuzalniraula-web/napier-software-intelligence";
 
 export const Route = createFileRoute("/api/self/analyze")({
   // $ts-ignore - route path validated at build time

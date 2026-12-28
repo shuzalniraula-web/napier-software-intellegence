@@ -7,7 +7,7 @@ local `pre-push` hook**. A blocked change fails the build or the push.
 
 ## 1 · Create a token (once)
 
-Open <https://nykst-software-intellegence.shuzalniraula.workers.dev/mcp> and
+Open <https://napier-software-intelligence.shuzalniraula.workers.dev/mcp> and
 create an access token (`nykst…`). Store it as the `NYKST_TOKEN` secret in your
 CI, or export it locally.
 

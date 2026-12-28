@@ -255,7 +255,7 @@ async function providerErrorMessage(response: Response) {
 function routingHeaders(baseUrl: string, protocol: ProviderProtocol): Record<string, string> {
   if (protocol === "openai" && baseUrl.includes("openrouter.ai"))
     return {
-      "HTTP-Referer": "https://nykst-software-intellegence.shuzalniraula.workers.dev",
+      "HTTP-Referer": "https://napier-software-intelligence.shuzalniraula.workers.dev",
       "X-OpenRouter-Title": "Napier",
     };
   return {};

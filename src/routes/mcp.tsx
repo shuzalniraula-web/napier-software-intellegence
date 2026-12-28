@@ -91,7 +91,7 @@ function McpGuidePage() {
   const [toolsLoading, setToolsLoading] = useState(true);
   const endpoint =
     typeof window === "undefined"
-      ? "https://nykst-software-intellegence.shuzalniraula.workers.dev/api/mcp"
+      ? "https://napier-software-intelligence.shuzalniraula.workers.dev/api/mcp"
       : `${window.location.origin}/api/mcp`;
 
   useEffect(() => {

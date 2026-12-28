@@ -114,7 +114,7 @@ export const Route = createFileRoute("/api/self/fix/apply")({
           // evidence and earns no confidence — the honest position is "we fixed
           // this, nobody has confirmed it yet".
           const lesson = lessonFromStats({
-            repository: repositoryFullName || "nykst-software-intellegence",
+            repository: repositoryFullName || "shuzalniraula-web/napier-software-intelligence",
             path: `self-healing/${patternId}`,
             reviews: 0,
             resolved: 0,
