@@ -6,6 +6,7 @@ import { calibrationForPaths, type CalibratedArea } from "@/lib/calibrated-risk"
 import type { Phase2Snapshot } from "@/lib/phase2";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import type { PartHealth } from "@/lib/part-health";
+import { liveStateFromSnapshot } from "@/lib/single-repo-live-state";
 
 /**
  * RepositoryScorecard — single-repo summary of verdict health,
@@ -112,6 +113,30 @@ const EXPLAIN: Record<string, { plain: string; detail: string; source: string }>
       "Safe to move fast here — history says changes land cleanly. Still run CI, but Napier won't slow you down.",
     source: "Per-path outcomes with zero breaks",
   },
+  files: {
+    plain: "Files Napier actually mapped in this repository.",
+    detail:
+      "Counted from the repository snapshot Napier built from GitHub — not an estimate. This is the surface the graph, health and checks run over.",
+    source: "Repository snapshot (analysis / file tree)",
+  },
+  commits: {
+    plain: "Recent commits Napier tracked for this repository.",
+    detail:
+      "Real commits from the snapshot's history. Fix/bug/revert commits count as health signals; clean commits are activity, not proof of safety.",
+    source: "Repository snapshot history",
+  },
+  pullrequests: {
+    plain: "Pull requests Napier tracked for this repository.",
+    detail:
+      "Real PRs from the snapshot's history, with the files they touched where GitHub provided them.",
+    source: "Repository snapshot history",
+  },
+  issues: {
+    plain: "Open issues Napier tracked for this repository.",
+    detail:
+      "Real issues from the snapshot. Labelled bugs count as health signals where they touch a mapped path.",
+    source: "Repository snapshot issues",
+  },
 };
 
 function ExplainPanel({ selected, ids }: { selected: string | null; ids: string[] }) {
@@ -197,17 +222,43 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
   const repositoryFullName = repositorySnapshot?.repository?.full_name ?? "";
 
   useEffect(() => {
+    // Snapshot-derived health needs no team workspace: it is measured from
+    // the connected repo's own commits, PRs and issues. Compute it here as
+    // a fallback too, so the single-repo Scorecard shows data even when
+    // the caller didn't pass it (or phase2 exists but is empty for this repo).
+    const snapshotHealth = (() => {
+      if (singleRepoHealth) return singleRepoHealth;
+      if (!repositorySnapshot) return null;
+      const paths = [
+        ...(repositorySnapshot.analysis?.files ?? []).map((f) => f.path),
+        ...(repositorySnapshot.files ?? []).flatMap((f) => (f.path ? [f.path] : [])),
+        ...(repositorySnapshot.history?.commits ?? []).flatMap((c) => c.files ?? []),
+        ...(repositorySnapshot.history?.pullRequests ?? []).flatMap((p) => p.files ?? []),
+      ];
+      const seeds = [
+        ...new Set([
+          ...paths.map((p) => p.split("/")[0]).filter(Boolean),
+          ...paths,
+        ]),
+      ];
+      return seeds.length ? liveStateFromSnapshot(repositorySnapshot, seeds) : null;
+    })();
+
     if (!phase2) {
-      // Single-repo health is real snapshot-derived data — show it even
-      // without a team workspace's phase-2 record.
-      setData({ health: singleRepoHealth ?? null, calibration: null, learning: null });
+      setData({ health: snapshotHealth, calibration: null, learning: null });
       setLoading(false);
       return;
     }
 
     // Repository health = weakest part, not whichever part was listed first.
+    // A phase2 part with zero signals (score 100 by default) must not hide
+    // real snapshot signals — prefer a part that actually measured something.
+    const phase2Parts = [...(phase2.health ?? [])].sort((a, b) => a.score - b.score);
     const health =
-      [...(phase2.health ?? [])].sort((a, b) => a.score - b.score)[0] ?? singleRepoHealth ?? null;
+      phase2Parts.find((part) => part.signals > 0) ??
+      (snapshotHealth && snapshotHealth.signals > 0 ? snapshotHealth : null) ??
+      phase2Parts[0] ??
+      snapshotHealth;
 
     const paths =
       repositorySnapshot?.analysis?.files.map((f) => f.path) ??
@@ -239,6 +290,21 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
   const hasRiskData = Boolean(phase2?.risk?.areas?.length);
   const hasLearning = Boolean(learning);
   const hasConsequence = Boolean(consequence?.summary);
+
+  // Real snapshot activity — always available for a connected single repo,
+  // even before any CI-verified guard outcomes exist. Counts only; no
+  // accuracy is claimed from these.
+  const activityFiles =
+    repositorySnapshot?.analysis?.files?.length ??
+    (repositorySnapshot?.files ?? []).filter((f) => f.path).length;
+  const activityCommits =
+    repositorySnapshot?.history?.commits?.length ?? repositorySnapshot?.commits?.length ?? 0;
+  const activityPulls =
+    repositorySnapshot?.history?.pullRequests?.length ??
+    repositorySnapshot?.pull_requests?.length ??
+    0;
+  const activityIssues = repositorySnapshot?.issues?.length ?? 0;
+  const hasActivity = Boolean(repositorySnapshot) && (activityFiles > 0 || activityCommits > 0 || activityPulls > 0 || activityIssues > 0);
 
   // No health record means NO score — never a fabricated perfect 100.
   const healthScore = health?.score;
@@ -318,6 +384,49 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
           </div>
         )}
       </section>
+
+      {hasActivity && (
+        <section className="space-y-3">
+          <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
+            Repository activity
+          </h3>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Stat
+              id="files"
+              selected={selected === "files"}
+              onToggle={() => toggle("files")}
+              value={formatCount(activityFiles)}
+              label="Files mapped"
+              hint="Files in the snapshot the graph and checks run over."
+            />
+            <Stat
+              id="commits"
+              selected={selected === "commits"}
+              onToggle={() => toggle("commits")}
+              value={formatCount(activityCommits)}
+              label="Commits tracked"
+              hint="Recent commits in this repository's history."
+            />
+            <Stat
+              id="pullrequests"
+              selected={selected === "pullrequests"}
+              onToggle={() => toggle("pullrequests")}
+              value={formatCount(activityPulls)}
+              label="Pull requests tracked"
+              hint="Pull requests in this repository's history."
+            />
+            <Stat
+              id="issues"
+              selected={selected === "issues"}
+              onToggle={() => toggle("issues")}
+              value={formatCount(activityIssues)}
+              label="Issues tracked"
+              hint="Issues in this repository's snapshot."
+            />
+          </div>
+          <ExplainPanel selected={selected} ids={["files", "commits", "pullrequests", "issues"]} />
+        </section>
+      )}
 
       {hasRiskData && accuracyPercent !== null ? (
         <>

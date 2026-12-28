@@ -70,10 +70,15 @@ export function liveStateFromSnapshot(
   const addCommit = (commit: Record<string, unknown>, fallbackPath?: string) => {
     const files = recordPaths(commit["files"]);
     const matched = files.find((file) => seeds.some((seed) => pathMatches(file, seed)));
-    if (!matched && !fallbackPath) return;
+    // Legacy snapshots carry commits without file lists. The commit is real
+    // repo activity with an unknown path — attribute it to the first seed
+    // (the caller's top area for whole-repo health) instead of dropping it,
+    // so single-repo health still measures something.
+    const effectiveFallback = fallbackPath ?? (!files.length ? seeds[0] : undefined);
+    if (!matched && !effectiveFallback) return;
     const message = String(commit["message"] ?? commit["title"] ?? "");
     signals.push({
-      path: matched ?? fallbackPath!,
+      path: matched ?? effectiveFallback!,
       repository: snapshot.repository?.full_name ?? null,
       severity: severityForMessage(message),
       occurred_at:
@@ -90,9 +95,11 @@ export function liveStateFromSnapshot(
   for (const pull of snapshot.history?.pullRequests ?? []) {
     const files = pull.files ?? [];
     const matched = files.find((file) => seeds.some((seed) => pathMatches(file, seed)));
-    if (!matched) continue;
+    // PRs without a file list are still real repo activity (see addCommit).
+    const effectivePath = matched ?? (!files.length ? seeds[0] : undefined);
+    if (!effectivePath) continue;
     signals.push({
-      path: matched,
+      path: effectivePath,
       repository: snapshot.repository?.full_name ?? null,
       severity: "info",
       occurred_at: pull.mergedAt || new Date(now).toISOString(),

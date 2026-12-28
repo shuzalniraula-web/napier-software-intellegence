@@ -609,23 +609,35 @@ function GraphPage() {
 
   // The graph shows its own value in-page, so the floating dock is hidden here.
   const singleRepoHealth = useMemo(() => {
-    if (phase2 || !snapshot) return null;
+    if (!snapshot) return null;
     if (activeDossier && dossierPaths.length)
       return liveStateFromSnapshot(snapshot.payload, dossierPaths);
     // No node open (e.g. the Scorecard tab): measure the whole repository
     // from its real top-level areas instead of showing nothing. File seeds
     // ride along so open issues naming a file also count as signals.
-    const analyzedPaths = (snapshot.payload.analysis?.files ?? []).map((f) => f.path);
+    // Snapshot-derived health must survive even when a team workspace's
+    // phase2 record exists but carries no health for this repo — the
+    // Scorecard falls back to this instead of showing nothing.
+    // Legacy snapshots have no analysis.files; their tree paths live in
+    // snapshot.files, and history files are a further real fallback.
+    const payload = snapshot.payload;
+    const analyzedPaths = (payload.analysis?.files ?? []).map((f) => f.path);
+    const treePaths = (payload.files ?? [])
+      .map((f) => f.path)
+      .filter((p): p is string => Boolean(p));
+    const historyPaths = [
+      ...(payload.history?.commits ?? []).flatMap((c) => c.files ?? []),
+      ...(payload.history?.pullRequests ?? []).flatMap((p) => p.files ?? []),
+    ];
+    const allPaths = [...new Set([...analyzedPaths, ...treePaths, ...historyPaths])];
     const topSeeds = [
       ...new Set([
-        ...analyzedPaths
-          .map((p) => p.split("/")[0])
-          .filter((s): s is string => Boolean(s)),
-        ...analyzedPaths,
+        ...allPaths.map((p) => p.split("/")[0]).filter((s): s is string => Boolean(s)),
+        ...allPaths,
       ]),
     ];
-    return topSeeds.length ? liveStateFromSnapshot(snapshot.payload, topSeeds) : null;
-  }, [phase2, snapshot, activeDossier, dossierPaths]);
+    return topSeeds.length ? liveStateFromSnapshot(payload, topSeeds) : null;
+  }, [snapshot, activeDossier, dossierPaths]);
 
   const openIds = useMemo(() => new Set(path.map((n) => n.id)), [path]);
 

@@ -75,8 +75,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sa
 .napier-copy .tab[aria-pressed=true]{border-color:#aaa0fb;background:#f6f5ff;transform:translateX(8px)}
 .napier-copy .tab[aria-pressed=true]::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--ind);transform-origin:left;animation:fill 4s linear}
 @keyframes fill{from{transform:scaleX(0)}}
-.napier-copy .stack{position:relative;height:300px}
-.napier-copy .disc{position:absolute;left:50%;width:min(290px,85%);height:128px;margin-left:calc(min(290px,85%)/-2);border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;letter-spacing:.06em;background:#dedbfd;color:#7c76b0;box-shadow:0 10px 0 #cdc9fb;transition:.6s cubic-bezier(.3,1.4,.4,1)}
+.napier-copy .stack{position:relative;height:348px}
+.napier-copy .disc{position:absolute;left:50%;width:min(290px,85%);height:104px;margin-left:calc(min(290px,85%)/-2);border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;letter-spacing:.06em;background:linear-gradient(180deg,#eef0ff,#dedbfd);border:1px solid #c6c0f8;color:#5b4fd8;box-shadow:0 10px 0 #cdc9fb;transition:.6s cubic-bezier(.3,1.4,.4,1)}
 .napier-copy .disc.on{background:linear-gradient(135deg,#6a5cff,#4332e0);color:#fff;box-shadow:0 10px 0 #3527b8,0 30px 50px -10px rgba(79,63,240,.6);transform:translateY(-16px) scale(1.05)}
 .napier-copy .flowp{fill:none;stroke:url(#g);stroke-width:14;opacity:.3}
 .napier-copy .flowd{fill:none;stroke:var(--ind);stroke-width:3;stroke-linecap:round;stroke-dasharray:2 130;animation:run 2.4s linear infinite}
@@ -335,9 +335,9 @@ function Landing() {
               <button className="tab" aria-pressed="false"><b>03 · Change guard</b><small>Impact checks before merge</small></button>
             </div>
             <div className="stack" aria-hidden="true">
-              <div className="disc on" style={{ top: "35px", zIndex: 3 }}>MEMORY</div>
-              <div className="disc" style={{ top: "92px", zIndex: 2 }}>GRAPH</div>
-              <div className="disc" style={{ top: "149px", zIndex: 1 }}>GUARD</div>
+              <div className="disc on" style={{ top: "6px", zIndex: 3 }}>MEMORY</div>
+              <div className="disc" style={{ top: "122px", zIndex: 2 }}>GRAPH</div>
+              <div className="disc" style={{ top: "238px", zIndex: 1 }}>GUARD</div>
             </div>
             <div aria-live="polite"><h3 id="dh" className="text-2xl">Nothing learned is lost</h3><p id="dp" className="mt-3">Code, reviews and incidents feed one memory that stays current, so hard-won lessons outlive any single sprint or person.</p></div>
           </div>
