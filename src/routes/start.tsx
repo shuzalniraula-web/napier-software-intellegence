@@ -85,6 +85,8 @@ const LandingContent = () => {
   const [githubConnected, setGithubConnected] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [githubNotice, setGithubNotice] = useState<string | null>(null);
+  // Check if the visitor is a first-time visitor
+  const isFirstTimeVisitor = !hasNavigatedThisPageLoad();
 
   useEffect(() => {
     let active = true;
@@ -328,33 +330,35 @@ const LandingContent = () => {
               </motion.p>
 
               {/* Primary action glows cyan; the secondary stays a quiet outline. */}
-              <motion.div variants={cascade} className="mt-9 flex flex-wrap items-center gap-3">
-                {githubConnected ? (
-                  <Link
-                    to="/graph"
-                    className="premium-button inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-[#04222b]"
+              {isFirstTimeVisitor && (
+                <motion.div variants={cascade} className="mt-9 flex flex-wrap items-center gap-3">
+                  {githubConnected ? (
+                    <Link
+                      to="/graph"
+                      className="premium-button inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-[#04222b]"
+                    >
+                      Begin <ArrowRight className="size-3.5" />
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!termsAgreed}
+                      onClick={() => (githubConnected ? undefined : setProviderOpen(true))}
+                      className="premium-button inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-[#04222b] disabled:opacity-50"
+                    >
+                      Begin <ArrowRight className="size-3.5" />
+                    </button>
+                  )}
+                  <a
+                    href="/team"
+                    className="premium-hover inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.035] px-7 py-3 text-sm font-semibold text-foreground backdrop-blur-xl hover:bg-white/[0.07]"
                   >
-                    Begin <ArrowRight className="size-3.5" />
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={!termsAgreed}
-                    onClick={() => (githubConnected ? undefined : setProviderOpen(true))}
-                    className="premium-button inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-[#04222b] disabled:opacity-50"
-                  >
-                    Begin <ArrowRight className="size-3.5" />
-                  </button>
-                )}
-                <a
-                  href="/team"
-                  className="premium-hover inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.035] px-7 py-3 text-sm font-semibold text-foreground backdrop-blur-xl hover:bg-white/[0.07]"
-                >
-                  Team workspace <ArrowRight className="size-3.5 text-muted-foreground" />
-                </a>
-              </motion.div>
+                    Team workspace <ArrowRight className="size-3.5 text-muted-foreground" />
+                  </a>
+                </motion.div>
+              )}
 
-              {!githubConnected && (
+              {!githubConnected && isFirstTimeVisitor && (
                 <motion.div variants={cascade} className="mt-4">
                   <TermsCheckbox
                     id="landing-terms"
