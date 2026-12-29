@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "napier": {
+      "type": "http",
+      "url": "__NAPIER_MCP_URL__",
+      "headers": {
+        "Authorization": "Bearer ${NAPIER_TOKEN}"
+      }
+    }
+  }
+}

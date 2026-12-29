@@ -1,0 +1,38 @@
+# Napier Build Space PTY service on Fly.io.
+# Deploy from the REPO ROOT:
+#   flyctl apps create napier-buildspace-pty   # or your own app name
+#   flyctl volumes create napier_homes --app napier-buildspace-pty --region iad --size 1
+#   flyctl secrets set PTY_SHARED_SECRET="…" --app napier-buildspace-pty
+#   flyctl deploy -c sandbox/fly.toml --dockerfile sandbox/Dockerfile .
+# Then give the SAME secret value to the Napier Worker as PTY_JWT_SECRET and
+# set PTY_PUBLIC_URL=https://napier-buildspace-pty.fly.dev on the Worker.
+# See sandbox/README.md.
+
+app = "napier-buildspace-pty"
+primary_region = "iad"
+
+[build]
+  dockerfile = "../sandbox/Dockerfile"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[mounts]]
+  source = "napier_homes"
+  destination = "/home/napier/users"
+
+[vm]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "1gb"
+
+[[http_service.checks]]
+  grace_period = "10s"
+  interval = "30s"
+  method = "GET"
+  timeout = "5s"
+  path = "/health"

@@ -1,7 +1,7 @@
 /**
  * WorkspaceRail — the single-repo workspace navigation.
  *
- * Five views, nothing else: Overview · Issues · Co Work · Buildspace ·
+ * Six views: Overview · Issues · Co Work · Buildspace · Build Space ·
  * Scorecard. One plain icon + label per row, one sliding highlight —
  * no icon tiles, no captions, no decoration competing with the labels.
  * Physical, not decorative: one spring vocabulary (src/lib/motion.ts).
@@ -16,16 +16,24 @@ import {
   IssuesIcon,
   OverviewIcon,
   ScorecardIcon,
+  TerminalIcon,
   type WorkspaceIcon,
 } from "./WorkspaceIcons";
 
-export type RailView = "overview" | "issues" | "cowork" | "buildspace" | "scorecard";
+export type RailView =
+  | "overview"
+  | "issues"
+  | "cowork"
+  | "buildspace"
+  | "terminal"
+  | "scorecard";
 
 const ITEMS: Array<{ id: RailView; label: string; icon: WorkspaceIcon }> = [
   { id: "overview", label: "Graph", icon: OverviewIcon },
   { id: "issues", label: "Issues", icon: IssuesIcon },
   { id: "cowork", label: "Co Work", icon: CoworkIcon },
   { id: "buildspace", label: "Buildspace", icon: BuildspaceIcon },
+  { id: "terminal", label: "Build Space", icon: TerminalIcon },
   { id: "scorecard", label: "Scorecard", icon: ScorecardIcon },
 ];
 

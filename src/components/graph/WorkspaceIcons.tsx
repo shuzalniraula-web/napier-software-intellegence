@@ -91,6 +91,17 @@ export function BuildspaceIcon(props: WorkspaceIconProps) {
   );
 }
 
+/** Terminal prompt: a window with a chevron and cursor line. */
+export function TerminalIcon(props: WorkspaceIconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="3" y="4.5" width="18" height="15" rx="2" />
+      <path d="m7 9.5 2.5 2.5L7 14.5" />
+      <path d="M12 14.5h5" />
+    </Svg>
+  );
+}
+
 /** Performance, rising: three ascending bars on one baseline. */
 export function ScorecardIcon(props: WorkspaceIconProps) {
   return (

@@ -8,3 +8,9 @@ python-ml
 napier-worker/target
 napier-worker/worker/build
 desktop
+go-backend
+supabase/.temp
+sandbox/node_modules
+.env
+.env.production
+*.log
