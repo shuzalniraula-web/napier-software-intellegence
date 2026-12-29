@@ -225,7 +225,30 @@ export function BuildSpaceTerminal() {
         </div>
         <p className="text-muted-foreground mt-2 max-w-3xl text-xs leading-relaxed">
           Sign in once directly inside the terminal using your own Claude or ChatGPT plan. Your
-          credentials stay privately in your container—Napier never sees or stores them.
+          credentials stay privately in your container—Napier never sees or stores them.{" "}
+          <span>
+            When Codex shows a one-time code (like <code className="font-mono">SZLP-I46J0</code>),
+            paste it on the{" "}
+            <a
+              href="https://auth.openai.com/codex/device"
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary font-medium underline underline-offset-2"
+            >
+              Codex device sign-in page
+            </a>{" "}
+            after signing in there — the terminal also prints these steps with a clickable link.
+            First time only: enable “device code sign-in” under{" "}
+            <a
+              href="https://chatgpt.com/settings/security"
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary font-medium underline underline-offset-2"
+            >
+              ChatGPT Security settings
+            </a>
+            .
+          </span>
         </p>
         {notice && <p className="mt-2 text-xs text-amber-300">{notice}</p>}
       </div>
