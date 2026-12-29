@@ -112,16 +112,22 @@ describe("consequence lessons", () => {
       return { ...base, prediction: { ...base.prediction, paths } };
     };
     const lessons = buildConsequenceLessons(
-      [multi(["src/a.ts", "src/b.ts"], "pr-1"), multi(["src/b.ts", "src/c.ts"], "pr-2"), multi(["src/a.ts"], "pr-3")],
+      [
+        multi(["src/a.ts", "src/b.ts"], "pr-1"),
+        multi(["src/b.ts", "src/c.ts"], "pr-2"),
+        multi(["src/a.ts"], "pr-3"),
+        multi(["src/a.ts", "src/b.ts"], "pr-4"),
+      ],
       NOW,
     );
     const byPath = new Map(lessons.map((lesson) => [lesson.path, lesson]));
-    // src/a.ts and src/b.ts each appear in two resolved changes, so both
-    // graduate out of "unproven"; src/c.ts appears once and stays watching.
-    // Grouping by the singular first path alone left all three unproven.
-    expect(byPath.get("src/a.ts")?.resolved).toBe(2);
+    // src/a.ts and src/b.ts each appear in three resolved changes, so both
+    // graduate out of "unproven" (label threshold is >=3 resolved);
+    // src/c.ts appears once and stays watching. Grouping by the singular
+    // first path alone left all three unproven.
+    expect(byPath.get("src/a.ts")?.resolved).toBe(3);
     expect(byPath.get("src/a.ts")?.kind).toBe("stable-path");
-    expect(byPath.get("src/b.ts")?.resolved).toBe(2);
+    expect(byPath.get("src/b.ts")?.resolved).toBe(3);
     expect(byPath.get("src/b.ts")?.kind).toBe("stable-path");
     expect(byPath.get("src/c.ts")?.resolved).toBe(1);
     expect(byPath.get("src/c.ts")?.kind).toBe("unproven");

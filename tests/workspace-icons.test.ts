@@ -41,8 +41,9 @@ describe("bespoke workspace icons", () => {
     const overview = renderToString(createElement(OverviewIcon));
     expect(overview).toContain("<circle");
     const cowork = renderToString(createElement(CoworkIcon));
-    // two interlocking rings
-    expect(cowork.match(/<circle/g)?.length).toBe(2);
+    // two people: one head circle plus shoulder arcs (redesigned mark)
+    expect(cowork.match(/<circle/g)?.length).toBe(1);
+    expect(cowork.match(/<path/g)?.length).toBeGreaterThanOrEqual(3);
     const buildspace = renderToString(createElement(BuildspaceIcon));
     expect(buildspace).toContain("<path");
     const scorecard = renderToString(createElement(ScorecardIcon));
