@@ -12,7 +12,6 @@ import { NodeInspector } from "@/components/graph/NodeInspector";
 import { BeforeYouAct } from "@/components/graph/BeforeYouAct";
 import { ConnectorsPanel } from "@/components/graph/ConnectorsPanel";
 import { ConnectAgentModal } from "@/components/mcp/ConnectAgent";
-import { BuildSpaceTerminal } from "@/components/graph/BuildSpaceTerminal";
 import { OnboardingTour } from "@/components/graph/OnboardingTour";
 import { ApiSettingsListener } from "@/components/graph/ApiSettings";
 import { FirstRunGuide } from "@/components/graph/FirstRunGuide";
@@ -64,13 +63,7 @@ type IngestionSnapshot = {
 };
 
 type GraphView = "repo" | "system";
-type WorkspaceMode =
-  | "overview"
-  | "issues"
-  | "cowork"
-  | "buildspace"
-  | "terminal"
-  | "scorecard";
+type WorkspaceMode = "overview" | "issues" | "cowork" | "buildspace" | "scorecard";
 
 export const Route = createFileRoute("/graph")({
   head: () => ({
@@ -1672,9 +1665,7 @@ function GraphPage() {
           </div>
         )}
 
-        {workspaceMode === "terminal" && <BuildSpaceTerminal />}
-
-        {workspaceMode !== "overview" && workspaceMode !== "terminal" && !snapshot && !demoMode && (
+        {workspaceMode !== "overview" && !snapshot && !demoMode && (
           <section className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
             <h2 className="text-xl font-semibold tracking-tight">
               {workspaceMode === "buildspace"

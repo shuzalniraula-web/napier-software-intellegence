@@ -58,7 +58,6 @@ import { Route as ApiAiTeamCoworkRouteImport } from './routes/api.ai.team-cowork
 import { Route as ApiAiTestRouteImport } from './routes/api.ai.test'
 import { Route as ApiAnalyticsEventRouteImport } from './routes/api.analytics.event'
 import { Route as ApiArtifactIdRouteImport } from './routes/api.artifact.$id'
-import { Route as ApiBuildspacePtyTokenRouteImport } from './routes/api.buildspace.pty-token'
 import { Route as ApiClaudeRollbackRouteImport } from './routes/api.claude.rollback'
 import { Route as ApiClaudeSessionRouteImport } from './routes/api.claude.session'
 import { Route as ApiCodexSessionRouteImport } from './routes/api.codex.session'
@@ -431,11 +430,6 @@ const ApiAnalyticsEventRoute = ApiAnalyticsEventRouteImport.update({
 const ApiArtifactIdRoute = ApiArtifactIdRouteImport.update({
   id: '/api/artifact/$id',
   path: '/api/artifact/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiBuildspacePtyTokenRoute = ApiBuildspacePtyTokenRouteImport.update({
-  id: '/api/buildspace/pty-token',
-  path: '/api/buildspace/pty-token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiClaudeRollbackRoute = ApiClaudeRollbackRouteImport.update({
@@ -1201,7 +1195,6 @@ export interface FileRoutesByFullPath {
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
   '/api/artifact/$id': typeof ApiArtifactIdRoute
-  '/api/buildspace/pty-token': typeof ApiBuildspacePtyTokenRoute
   '/api/claude/rollback': typeof ApiClaudeRollbackRoute
   '/api/claude/session': typeof ApiClaudeSessionRoute
   '/api/codex/session': typeof ApiCodexSessionRoute
@@ -1380,7 +1373,6 @@ export interface FileRoutesByTo {
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
   '/api/artifact/$id': typeof ApiArtifactIdRoute
-  '/api/buildspace/pty-token': typeof ApiBuildspacePtyTokenRoute
   '/api/claude/rollback': typeof ApiClaudeRollbackRoute
   '/api/claude/session': typeof ApiClaudeSessionRoute
   '/api/codex/session': typeof ApiCodexSessionRoute
@@ -1561,7 +1553,6 @@ export interface FileRoutesById {
   '/api/ai/test': typeof ApiAiTestRoute
   '/api/analytics/event': typeof ApiAnalyticsEventRoute
   '/api/artifact/$id': typeof ApiArtifactIdRoute
-  '/api/buildspace/pty-token': typeof ApiBuildspacePtyTokenRoute
   '/api/claude/rollback': typeof ApiClaudeRollbackRoute
   '/api/claude/session': typeof ApiClaudeSessionRoute
   '/api/codex/session': typeof ApiCodexSessionRoute
@@ -1743,7 +1734,6 @@ export interface FileRouteTypes {
     | '/api/ai/test'
     | '/api/analytics/event'
     | '/api/artifact/$id'
-    | '/api/buildspace/pty-token'
     | '/api/claude/rollback'
     | '/api/claude/session'
     | '/api/codex/session'
@@ -1922,7 +1912,6 @@ export interface FileRouteTypes {
     | '/api/ai/test'
     | '/api/analytics/event'
     | '/api/artifact/$id'
-    | '/api/buildspace/pty-token'
     | '/api/claude/rollback'
     | '/api/claude/session'
     | '/api/codex/session'
@@ -2102,7 +2091,6 @@ export interface FileRouteTypes {
     | '/api/ai/test'
     | '/api/analytics/event'
     | '/api/artifact/$id'
-    | '/api/buildspace/pty-token'
     | '/api/claude/rollback'
     | '/api/claude/session'
     | '/api/codex/session'
@@ -2280,7 +2268,6 @@ export interface RootRouteChildren {
   ApiAiTestRoute: typeof ApiAiTestRoute
   ApiAnalyticsEventRoute: typeof ApiAnalyticsEventRoute
   ApiArtifactIdRoute: typeof ApiArtifactIdRoute
-  ApiBuildspacePtyTokenRoute: typeof ApiBuildspacePtyTokenRoute
   ApiClaudeRollbackRoute: typeof ApiClaudeRollbackRoute
   ApiClaudeSessionRoute: typeof ApiClaudeSessionRoute
   ApiCodexSessionRoute: typeof ApiCodexSessionRoute
@@ -2711,13 +2698,6 @@ declare module '@tanstack/react-router' {
       path: '/api/artifact/$id'
       fullPath: '/api/artifact/$id'
       preLoaderRoute: typeof ApiArtifactIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/buildspace/pty-token': {
-      id: '/api/buildspace/pty-token'
-      path: '/api/buildspace/pty-token'
-      fullPath: '/api/buildspace/pty-token'
-      preLoaderRoute: typeof ApiBuildspacePtyTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/claude/rollback': {
@@ -3884,7 +3864,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiTestRoute: ApiAiTestRoute,
   ApiAnalyticsEventRoute: ApiAnalyticsEventRoute,
   ApiArtifactIdRoute: ApiArtifactIdRoute,
-  ApiBuildspacePtyTokenRoute: ApiBuildspacePtyTokenRoute,
   ApiClaudeRollbackRoute: ApiClaudeRollbackRoute,
   ApiClaudeSessionRoute: ApiClaudeSessionRoute,
   ApiCodexSessionRoute: ApiCodexSessionRoute,
