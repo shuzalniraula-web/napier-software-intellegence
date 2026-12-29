@@ -14,6 +14,12 @@ import {
 } from "@/lib/github-app-installations.server";
 import { gatePullRequest, readPrEvent } from "@/lib/pr-gate";
 import { recordGithubRunConsequence } from "@/lib/consequence-records.server";
+import {
+  extractPushTarget,
+  latestIngestionAt,
+  runAutoReanalysis,
+  shouldAutoReanalyze,
+} from "@/lib/auto-reanalysis.server";
 
 export const Route = createFileRoute("/api/webhooks/github")({
   server: {
@@ -232,6 +238,27 @@ export const Route = createFileRoute("/api/webhooks/github")({
                 error instanceof Error ? error.message : String(error),
               ),
             ),
+            // Freshness loop: a default-branch push re-runs server-side
+            // analysis so every stored graph tracks HEAD without a manual
+            // re-analyze. Coalesced to one run per minute per repo; skips
+            // honestly (logged) when no installation token can read it.
+            ...(event === "push"
+              ? [
+                  (async () => {
+                    const target = extractPushTarget(payload);
+                    if (!target) return;
+                    const last = await latestIngestionAt(target.repository);
+                    if (!shouldAutoReanalyze(target, last)) return;
+                    const result = await runAutoReanalysis(target.repository);
+                    console.info("[auto-reanalysis]", target.repository, result);
+                  })().catch((error) =>
+                    console.error(
+                      "[auto-reanalysis] failed",
+                      error instanceof Error ? error.message : String(error),
+                    ),
+                  ),
+                ]
+              : []),
           ]);
           const keepAlive = (request as { waitUntil?: (task: Promise<unknown>) => void })
             .waitUntil;

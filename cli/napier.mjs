@@ -104,7 +104,14 @@ async function main() {
   switch (command) {
     case "health": {
       const data = await request("/api/health");
-      print(data, (d) => `napier: ${d.ok ? "ok" : "DOWN"} · ${d.time} · mcp ${d.mcp}`);
+      print(
+        data,
+        (d) =>
+          `napier: ${d.ok ? "ok" : "DOWN"} · ${d.time} · mcp ${d.mcp}` +
+          (d.integrations
+            ? `\nintegrations: githubApp=${d.integrations.githubApp ? "configured" : "NOT configured"} webhookSecret=${d.integrations.githubWebhookSecret ? "set" : "unset"} otelIngestion=${d.integrations.otelIngestion ? "configured" : "NOT configured"} clickhouse=${d.integrations.clickhouse ? "configured" : "supabase path"}`
+            : ""),
+      );
       return;
     }
     case "monitoring": {

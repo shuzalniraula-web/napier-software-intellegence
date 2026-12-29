@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
+import { githubAppConfigured } from "@/lib/github-app-auth";
+import { ingestConfigured } from "@/lib/otel-ingestion.server";
 
 /**
  * GET /api/health — liveness for the `napier health` CLI command and uptime
@@ -20,6 +22,15 @@ export const Route = createFileRoute("/api/health")({
             time: new Date().toISOString(),
             monitoring: `${origin}/api/monitoring/live`,
             mcp: `${origin}/api/mcp`,
+            // Configuration presence only (booleans — never secret values):
+            // lets `napier health --json` prove the PR gate / ingestion
+            // channels are actually armed on this deployment.
+            integrations: {
+              githubApp: githubAppConfigured(),
+              githubWebhookSecret: Boolean(process.env["GITHUB_WEBHOOK_SECRET"]?.trim()),
+              otelIngestion: ingestConfigured(),
+              clickhouse: Boolean(process.env["CLICKHOUSE_URL"]?.trim()),
+            },
           },
           { status: 200, headers: { "cache-control": "no-store" } },
         );
