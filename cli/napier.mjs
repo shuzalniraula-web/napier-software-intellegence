@@ -15,6 +15,17 @@
  */
 const DEFAULT_BASE = "https://napier-software-intelligence.shuzalniraula.workers.dev";
 
+// Short-lived keep-alive so the process exits promptly (and cleanly on
+// Windows, where process.exit() racing undici socket teardown crashes).
+try {
+  const { Agent, setGlobalDispatcher } = await import("undici");
+  setGlobalDispatcher(new Agent({ keepAliveTimeout: 10, keepAliveMaxTimeout: 10, connections: 1 }));
+} catch {
+  // Node without a resolvable undici entry point: default dispatcher applies.
+}
+
+class Done extends Error {}
+
 const args = process.argv.slice(2);
 const command = args.find((a) => !a.startsWith("-"));
 // [command, firstPositional, …] — flag values also appear here, so commands
@@ -36,7 +47,8 @@ function fail(message, data) {
   } else {
     console.error(`napier: ${message}`);
   }
-  process.exit(1);
+  process.exitCode = 1;
+  throw new Done(message);
 }
 
 async function request(path, init = {}) {
@@ -162,4 +174,10 @@ async function main() {
   }
 }
 
-main().catch((cause) => fail(cause instanceof Error ? cause.message : "Unexpected failure."));
+main().catch((cause) => {
+  if (cause instanceof Done) return; // fail() already printed and set the exit code
+  process.exitCode = 1;
+  const message = cause instanceof Error ? cause.message : "Unexpected failure.";
+  if (asJson) console.log(JSON.stringify({ success: false, error: message }, null, 2));
+  else console.error(`napier: ${message}`);
+});
