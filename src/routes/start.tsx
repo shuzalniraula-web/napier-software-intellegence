@@ -12,7 +12,7 @@ import { hasNavigatedThisPageLoad } from "@/lib/entrance";
 import { githubConnectedLocally, rememberGithubConnected } from "@/lib/github-connection";
 import { TermsCheckbox } from "@/components/TermsCheckbox";
 import { recordTermsAcceptance, termsAcceptanceRecorded } from "@/lib/terms-version";
-import { ArrowRight, Menu, X } from "lucide-react";
+import { ArrowRight, Menu, X, Settings } from "lucide-react";
 
 export const Route = createFileRoute("/start")({
   head: () => ({
@@ -219,6 +219,23 @@ const LandingContent = () => {
 
   return (
     <main className="napier-landing relative min-h-screen overflow-x-hidden">
+      {/* Settings button in bottom-left corner */}
+      <div className="fixed bottom-4 left-4 z-40">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.3, delay: 1 }}
+        >
+          <Link
+            to="/graph"
+            className="flex items-center gap-2 rounded-full border border-border bg-background/80 px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground backdrop-blur-sm transition-colors"
+          >
+            <Settings className="size-4" />
+            <span>Settings</span>
+          </Link>
+        </motion.div>
+      </div>
+
       {menuOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/35 backdrop-blur-sm"
