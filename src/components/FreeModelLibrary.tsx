@@ -62,12 +62,11 @@ export function FreeModelLibrary({
     <div className="space-y-4">
       <section className="space-y-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <h3 className="text-[13px] font-semibold">Free in Napier — no key</h3>
-          <span className="text-muted-foreground text-[10px]">
-            Coding agents run in Buildspace&apos;s sandbox; Napier verifies every diff. Rate-limited
-            by OpenCode.
-          </span>
+          <p className="text-[13px] font-semibold">Free in Napier — no key</p>
         </div>
+        <p className="text-muted-foreground text-xs">
+          Coding agents run in Buildspace&apos;s sandbox; Napier verifies every diff. Rate-limited by OpenCode.
+        </p>
       </section>
     </div>
   );
