@@ -72,6 +72,7 @@ import { Route as ApiCursorRollbackRouteImport } from './routes/api.cursor.rollb
 import { Route as ApiCursorSessionRouteImport } from './routes/api.cursor.session'
 import { Route as ApiHealthWebhooksRouteImport } from './routes/api.health.webhooks'
 import { Route as ApiHealthWorkspaceDataRouteImport } from './routes/api.health.workspace-data'
+import { Route as ApiIntegrationsCatalogRouteImport } from './routes/api.integrations.catalog'
 import { Route as ApiIntegrationsConnectorsRouteImport } from './routes/api.integrations.connectors'
 import { Route as ApiInternalObserveRouteImport } from './routes/api.internal.observe'
 import { Route as ApiInternalRetuneRouteImport } from './routes/api.internal.retune'
@@ -502,6 +503,11 @@ const ApiHealthWorkspaceDataRoute = ApiHealthWorkspaceDataRouteImport.update({
   id: '/workspace-data',
   path: '/workspace-data',
   getParentRoute: () => ApiHealthRoute,
+} as any)
+const ApiIntegrationsCatalogRoute = ApiIntegrationsCatalogRouteImport.update({
+  id: '/api/integrations/catalog',
+  path: '/api/integrations/catalog',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiIntegrationsConnectorsRoute =
   ApiIntegrationsConnectorsRouteImport.update({
@@ -1209,6 +1215,7 @@ export interface FileRoutesByFullPath {
   '/api/cursor/session': typeof ApiCursorSessionRoute
   '/api/health/webhooks': typeof ApiHealthWebhooksRoute
   '/api/health/workspace-data': typeof ApiHealthWorkspaceDataRoute
+  '/api/integrations/catalog': typeof ApiIntegrationsCatalogRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
@@ -1387,6 +1394,7 @@ export interface FileRoutesByTo {
   '/api/cursor/session': typeof ApiCursorSessionRoute
   '/api/health/webhooks': typeof ApiHealthWebhooksRoute
   '/api/health/workspace-data': typeof ApiHealthWorkspaceDataRoute
+  '/api/integrations/catalog': typeof ApiIntegrationsCatalogRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
@@ -1567,6 +1575,7 @@ export interface FileRoutesById {
   '/api/cursor/session': typeof ApiCursorSessionRoute
   '/api/health/webhooks': typeof ApiHealthWebhooksRoute
   '/api/health/workspace-data': typeof ApiHealthWorkspaceDataRoute
+  '/api/integrations/catalog': typeof ApiIntegrationsCatalogRoute
   '/api/integrations/connectors': typeof ApiIntegrationsConnectorsRoute
   '/api/internal/observe': typeof ApiInternalObserveRoute
   '/api/internal/retune': typeof ApiInternalRetuneRoute
@@ -1748,6 +1757,7 @@ export interface FileRouteTypes {
     | '/api/cursor/session'
     | '/api/health/webhooks'
     | '/api/health/workspace-data'
+    | '/api/integrations/catalog'
     | '/api/integrations/connectors'
     | '/api/internal/observe'
     | '/api/internal/retune'
@@ -1926,6 +1936,7 @@ export interface FileRouteTypes {
     | '/api/cursor/session'
     | '/api/health/webhooks'
     | '/api/health/workspace-data'
+    | '/api/integrations/catalog'
     | '/api/integrations/connectors'
     | '/api/internal/observe'
     | '/api/internal/retune'
@@ -2105,6 +2116,7 @@ export interface FileRouteTypes {
     | '/api/cursor/session'
     | '/api/health/webhooks'
     | '/api/health/workspace-data'
+    | '/api/integrations/catalog'
     | '/api/integrations/connectors'
     | '/api/internal/observe'
     | '/api/internal/retune'
@@ -2280,6 +2292,7 @@ export interface RootRouteChildren {
   ApiConsequencePourRoute: typeof ApiConsequencePourRoute
   ApiCursorRollbackRoute: typeof ApiCursorRollbackRoute
   ApiCursorSessionRoute: typeof ApiCursorSessionRoute
+  ApiIntegrationsCatalogRoute: typeof ApiIntegrationsCatalogRoute
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
   ApiInternalObserveRoute: typeof ApiInternalObserveRoute
   ApiInternalRetuneRoute: typeof ApiInternalRetuneRoute
@@ -2797,6 +2810,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/health/workspace-data'
       preLoaderRoute: typeof ApiHealthWorkspaceDataRouteImport
       parentRoute: typeof ApiHealthRoute
+    }
+    '/api/integrations/catalog': {
+      id: '/api/integrations/catalog'
+      path: '/api/integrations/catalog'
+      fullPath: '/api/integrations/catalog'
+      preLoaderRoute: typeof ApiIntegrationsCatalogRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/integrations/connectors': {
       id: '/api/integrations/connectors'
@@ -3876,6 +3896,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiConsequencePourRoute: ApiConsequencePourRoute,
   ApiCursorRollbackRoute: ApiCursorRollbackRoute,
   ApiCursorSessionRoute: ApiCursorSessionRoute,
+  ApiIntegrationsCatalogRoute: ApiIntegrationsCatalogRoute,
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,
   ApiInternalObserveRoute: ApiInternalObserveRoute,
   ApiInternalRetuneRoute: ApiInternalRetuneRoute,

@@ -1,8 +1,9 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { decryptKey, encryptKey } from "@/lib/byok.server";
+import type { TokenConnectorId } from "@/lib/connectors/catalog";
 
-export type ConnectorKind = "slack" | "jira" | "gmail";
+export type ConnectorKind = "slack" | "jira" | "gmail" | TokenConnectorId;
 
 export interface Connection {
   kind: ConnectorKind;

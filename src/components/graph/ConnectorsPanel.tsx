@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { CopyButton } from "@/components/mcp/CodeBlock";
+import { CONNECTOR_CATALOG, CONNECTOR_CATEGORIES } from "@/lib/connectors/catalog";
 
 type Status = {
   configured: { slack: boolean; jira: boolean; gmail: boolean };
   slack: { label: string; channel: string } | null;
   jira: { label: string; url: string } | null;
   gmail: { label: string } | null;
+  tokens?: Record<string, { label: string } | null>;
 };
 type Issue = { key: string; summary: string; status: string };
 type Analysis = { key: string; summary: string; lines: string[]; commented: boolean };
@@ -41,6 +44,10 @@ export function ConnectorsPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const [catalogCategory, setCatalogCategory] = useState<string>("All");
+  const [openProvider, setOpenProvider] = useState<string | null>(null);
+  const [tokenValues, setTokenValues] = useState<Record<string, Record<string, string>>>({});
   const [issues, setIssues] = useState<Issue[] | null>(null);
   const [ticket, setTicket] = useState("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
@@ -112,9 +119,38 @@ export function ConnectorsPanel({
       if (result.commented) setNotice(`Commented on ${result.key} in Jira.`);
     });
 
+  const connectToken = (provider: string, name: string) =>
+    run(`catalog-${provider}`, async () => {
+      const result = await api<{ label: string }>("/api/integrations/catalog", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ provider, values: tokenValues[provider] ?? {} }),
+      });
+      setNotice(`${name} connected — ${result.label}. Verified against ${name}'s API and stored encrypted.`);
+      setOpenProvider(null);
+      setTokenValues((current) => ({ ...current, [provider]: {} }));
+      await load();
+    });
+
+  const disconnectToken = (provider: string, name: string) =>
+    run(`catalog-disconnect-${provider}`, async () => {
+      await api(`/api/integrations/catalog?provider=${provider}`, { method: "DELETE" });
+      setNotice(`${name} disconnected. Its stored credential was deleted.`);
+      await load();
+    });
+
+  const visibleCatalog = useMemo(() => {
+    const q = catalogQuery.trim().toLowerCase();
+    return CONNECTOR_CATALOG.filter((entry) => {
+      if (catalogCategory !== "All" && entry.category !== catalogCategory) return false;
+      if (!q) return true;
+      return `${entry.name} ${entry.category} ${entry.blurb}`.toLowerCase().includes(q);
+    });
+  }, [catalogQuery, catalogCategory]);
+
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[88vh] max-w-xl overflow-y-auto">
+      <DialogContent className="max-h-[88vh] max-w-3xl overflow-y-auto">
         <div className="space-y-5">
           <div>
             <p className="text-primary font-mono text-[10px] tracking-normal">
@@ -321,6 +357,170 @@ export function ConnectorsPanel({
                     <span className="text-muted-foreground text-xs">Not set up on this server</span>
                   )}
                 </div>
+              </section>
+
+              <section className="space-y-3">
+                <div>
+                  <h3 className="text-sm font-semibold">More ways to connect</h3>
+                  <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
+                    {CONNECTOR_CATALOG.length} game-changers for Napier.{" "}
+                    <span className="text-foreground">API token</span> connectors are verified against
+                    the provider&apos;s real API and stored encrypted.{" "}
+                    <span className="text-foreground">MCP</span> entries connect your agent directly
+                    to the vendor&apos;s official MCP server — copy the config into Claude Code,
+                    Codex or Cursor. <span className="text-foreground">Guide</span> entries link the
+                    vendor&apos;s own setup docs.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    value={catalogQuery}
+                    onChange={(event) => setCatalogQuery(event.target.value)}
+                    placeholder="Search integrations…"
+                    aria-label="Search integrations"
+                    className="border-border bg-surface min-w-[180px] flex-1 rounded-lg border px-3 py-2 text-xs"
+                  />
+                  <div className="flex flex-wrap gap-1">
+                    {["All", ...CONNECTOR_CATEGORIES].map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setCatalogCategory(cat)}
+                        className={
+                          catalogCategory === cat
+                            ? "border-primary/50 bg-primary/10 text-primary rounded-full border px-2.5 py-1 text-[11px] font-semibold"
+                            : "border-border bg-surface text-muted-foreground hover:text-foreground rounded-full border px-2.5 py-1 text-[11px]"
+                        }
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {visibleCatalog.map((entry) => {
+                    const connected = status.tokens?.[entry.id] ?? null;
+                    const isOpen = openProvider === entry.id;
+                    const snippet =
+                      entry.connect.type === "mcp"
+                        ? entry.connect.url
+                          ? JSON.stringify(
+                              { mcpServers: { [entry.id]: { url: entry.connect.url } } },
+                              null,
+                              2,
+                            )
+                          : "npx -y @bytebase/dbhub --dsn \"postgres://USER:PASSWORD@HOST:5432/DB?sslmode=disable\""
+                        : "";
+                    return (
+                      <article
+                        key={entry.id}
+                        className="border-border bg-surface/60 space-y-2 rounded-xl border p-3"
+                      >
+                        <div className="flex items-baseline gap-2">
+                          <h4 className="text-[13px] font-semibold">{entry.name}</h4>
+                          <span className="text-muted-foreground text-[9px] font-semibold tracking-wide uppercase">
+                            {entry.category}
+                          </span>
+                          {connected && (
+                            <span className="ml-auto inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400">
+                              <span className="size-1.5 rounded-full bg-emerald-400" /> Connected
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-muted-foreground text-[11px] leading-relaxed">{entry.blurb}</p>
+                        {entry.connect.type === "token" && connected && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-muted-foreground truncate text-[11px]">{connected.label}</span>
+                            <button
+                              className={quiet}
+                              disabled={busy !== null}
+                              onClick={() => void disconnectToken(entry.id, entry.name)}
+                            >
+                              Disconnect
+                            </button>
+                          </div>
+                        )}
+                        {entry.connect.type === "token" && !connected && (
+                          <>
+                            {!isOpen ? (
+                              <button className={button} onClick={() => setOpenProvider(entry.id)}>
+                                Connect {entry.name}
+                              </button>
+                            ) : (
+                              <div className="space-y-2">
+                                {entry.connect.fields.map((field) => (
+                                  <label key={field.name} className="block">
+                                    <span className="text-muted-foreground text-[10px] font-medium">
+                                      {field.label}
+                                      {field.required ? " *" : ""}
+                                    </span>
+                                    <input
+                                      type="password"
+                                      autoComplete="off"
+                                      value={tokenValues[entry.id]?.[field.name] ?? ""}
+                                      onChange={(event) =>
+                                        setTokenValues((current) => ({
+                                          ...current,
+                                          [entry.id]: {
+                                            ...(current[entry.id] ?? {}),
+                                            [field.name]: event.target.value,
+                                          },
+                                        }))
+                                      }
+                                      placeholder={field.placeholder}
+                                      className="border-border bg-background mt-0.5 w-full rounded-lg border px-2.5 py-1.5 font-mono text-[11px]"
+                                    />
+                                    {field.hint && (
+                                      <span className="text-muted-foreground mt-0.5 block text-[10px]">{field.hint}</span>
+                                    )}
+                                  </label>
+                                ))}
+                                <div className="flex gap-2">
+                                  <button
+                                    className={button}
+                                    disabled={
+                                      busy !== null ||
+                                      entry.connect.fields.some(
+                                        (f) => f.required && !(tokenValues[entry.id]?.[f.name] ?? "").trim(),
+                                      )
+                                    }
+                                    onClick={() => void connectToken(entry.id, entry.name)}
+                                  >
+                                    {busy === `catalog-${entry.id}` ? "Verifying…" : `Verify + connect ${entry.name}`}
+                                  </button>
+                                  <button className={quiet} onClick={() => setOpenProvider(null)}>
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </>
+                        )}
+                        {entry.connect.type === "mcp" && (
+                          <div className="space-y-1.5">
+                            <CopyButton text={snippet} label="Copy MCP config" />
+                            {entry.connect.note && (
+                              <p className="text-muted-foreground text-[10px] leading-relaxed">{entry.connect.note}</p>
+                            )}
+                          </div>
+                        )}
+                        {entry.connect.type === "docs" && (
+                          <a
+                            className="text-primary inline-block text-[11px] font-medium underline-offset-4 hover:underline"
+                            href={entry.connect.url}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Open setup guide ↗
+                          </a>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+                {visibleCatalog.length === 0 && (
+                  <p className="text-muted-foreground text-xs">No integrations match that search.</p>
+                )}
               </section>
             </>
           )}

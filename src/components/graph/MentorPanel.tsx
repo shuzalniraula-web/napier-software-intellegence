@@ -17,6 +17,7 @@ import {
   Loader2,
   LoaderCircle,
   MapPin,
+  MoreHorizontal,
   Repeat,
   ShieldAlert,
   ShieldCheck,
@@ -1800,6 +1801,7 @@ function AgentRunnerCard({
     onAgentChange?.(next);
   };
   const [showConnect, setShowConnect] = useState(false);
+  const [agentMenuOpen, setAgentMenuOpen] = useState(false);
   const [issueId, setIssueId] = useState(issues[0]?.id ?? "");
   const [prompt, setPrompt] = useState("");
   const [running, setRunning] = useState(false);
@@ -2332,42 +2334,8 @@ function AgentRunnerCard({
                   <p className="text-muted-foreground">
                     {agent === "opencode"
                       ? "Pick a provider below — free models need no key."
-                      : `Connect your ${AGENT_LABELS[agent]} account to run it here.`}
+                      : `Use the ⋯ menu on the agent row to connect ${AGENT_LABELS[agent]}.`}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowConnect((v) => !v)}
-                    className="text-foreground text-[11px] font-medium underline-offset-4 hover:underline"
-                  >
-                    {showConnect ? "Hide connect" : `Connect ${AGENT_LABELS[agent]}`}
-                  </button>
-                  {agent === "claude" && onOpenNativeClaude && (
-                    <button
-                      type="button"
-                      onClick={onOpenNativeClaude}
-                      className="text-muted-foreground hover:text-foreground text-[11px] underline-offset-4 hover:underline"
-                    >
-                      Open Claude workspace
-                    </button>
-                  )}
-                  {agent === "cursor" && onOpenNativeCursor && (
-                    <button
-                      type="button"
-                      onClick={onOpenNativeCursor}
-                      className="text-muted-foreground hover:text-foreground text-[11px] underline-offset-4 hover:underline"
-                    >
-                      Open Cursor workspace
-                    </button>
-                  )}
-                  {agent === "codex" && onOpenNativeCodex && (
-                    <button
-                      type="button"
-                      onClick={onOpenNativeCodex}
-                      className="text-muted-foreground hover:text-foreground text-[11px] underline-offset-4 hover:underline"
-                    >
-                      Open Codex workspace
-                    </button>
-                  )}
                 </div>
               )}
             </div>
@@ -2644,7 +2612,7 @@ function AgentRunnerCard({
         )}
         {simple && (
           <div className="space-y-3">
-            <div className="bg-foreground/[0.045] mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded-full p-1">
+            <div className="bg-foreground/[0.045] relative mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded-full p-1">
               {AGENT_IDS.map((id) => {
                 const active = agent === id;
                 const connected = connections?.some((c) => c.agent === id);
@@ -2690,6 +2658,85 @@ function AgentRunnerCard({
                   </button>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => setAgentMenuOpen((v) => !v)}
+                aria-label="Agent connections: connect Claude Code, Codex, Cursor, OpenCode or another agent"
+                aria-expanded={agentMenuOpen}
+                title="Connect agents"
+                className={cn(
+                  "relative z-10 grid size-7 shrink-0 place-items-center rounded-full transition-colors",
+                  agentMenuOpen
+                    ? "bg-foreground/10 text-foreground"
+                    : "text-muted-foreground hover:bg-foreground/10 hover:text-foreground",
+                )}
+              >
+                <MoreHorizontal className="size-4" />
+              </button>
+              {agentMenuOpen && (
+                <div className="border-border bg-card absolute top-full right-0 z-30 mt-2 w-72 rounded-xl border p-1.5 text-left shadow-2xl">
+                  <p className="text-muted-foreground px-2 py-1 text-[10px] font-semibold tracking-wide uppercase">
+                    Connect an agent
+                  </p>
+                  {AGENT_IDS.map((id) => {
+                    const connected = connections?.some((c) => c.agent === id) ?? false;
+                    const isActive = agent === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => {
+                          setAgent(id);
+                          setAgentMenuOpen(false);
+                          if (connected) return;
+                          if (id === "claude" && onOpenNativeClaude) onOpenNativeClaude();
+                          else if (id === "cursor" && onOpenNativeCursor) onOpenNativeCursor();
+                          else if (id === "codex" && onOpenNativeCodex) onOpenNativeCodex();
+                          else setShowConnect(true);
+                        }}
+                        className={cn(
+                          "hover:bg-foreground/[0.06] flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors",
+                          isActive && "bg-foreground/[0.06]",
+                        )}
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-medium">{AGENT_LABELS[id]}</span>
+                          {id === "opencode" && (
+                            <span className="text-muted-foreground block text-[10px]">
+                              Free models need no key — or connect a provider key
+                            </span>
+                          )}
+                          {id === "claude" && (
+                            <span className="text-muted-foreground block text-[10px]">
+                              Your Claude subscription or Anthropic API key
+                            </span>
+                          )}
+                          {id === "codex" && (
+                            <span className="text-muted-foreground block text-[10px]">
+                              Your ChatGPT/Codex account or OpenAI API key
+                            </span>
+                          )}
+                          {id === "cursor" && (
+                            <span className="text-muted-foreground block text-[10px]">
+                              Your Cursor subscription via its API key
+                            </span>
+                          )}
+                        </span>
+                        {connected ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-emerald-400">
+                            <span className="size-1.5 rounded-full bg-emerald-400" />
+                            Connected{isActive ? " · in use" : " · Use"}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground shrink-0 text-[10px] font-medium">
+                            Connect →
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
             {agent === "opencode" && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px]">
@@ -2732,40 +2779,6 @@ function AgentRunnerCard({
                 )}
               </div>
             )}
-            {agent === "claude" && onOpenNativeClaude && (
-              <div>
-                <button
-                  type="button"
-                  onClick={onOpenNativeClaude}
-                  className="text-foreground text-[12px] font-medium underline-offset-4 hover:underline"
-                >
-                  Connect Claude Code — use your subscription →
-                </button>
-              </div>
-            )}
-            {agent === "cursor" && onOpenNativeCursor && (
-              <div>
-                <button
-                  type="button"
-                  onClick={onOpenNativeCursor}
-                  className="text-foreground text-[12px] font-medium underline-offset-4 hover:underline"
-                >
-                  Connect Cursor — use your subscription →
-                </button>
-              </div>
-            )}
-            {agent === "codex" && onOpenNativeCodex && (
-              <div>
-                <button
-                  type="button"
-                  onClick={onOpenNativeCodex}
-                  className="text-foreground text-[12px] font-medium underline-offset-4 hover:underline"
-                >
-                  Connect Codex — use your ChatGPT/Codex account →
-                </button>
-              </div>
-            )}
-
           </div>
         )}
         {!repositoryFullName && !simple ? (
