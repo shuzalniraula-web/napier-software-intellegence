@@ -101,8 +101,13 @@ function stableId(repository: string, path: string | null, kind: ConsequenceKind
   return `${safe(repository)}|${path ? safe(path) : "*"}|${kind}`;
 }
 
+/** Minimum resolved outcomes before a path earns a label (protected /
+    blind-spot / stable / over-guard). Below this a lesson stays "unproven"
+    and shows no label — small samples must not mislead. */
+export const MIN_RESOLVED_FOR_LABEL = 3;
+
 function classify(input: LessonInput, breakRate: number): ConsequenceKind {
-  if (input.resolved < 2) return "unproven";
+  if (input.resolved < MIN_RESOLVED_FOR_LABEL) return "unproven";
   // A miss is worse than a false alarm: we shipped something that broke.
   if (input.misses > 0 && (input.misses >= input.caught || breakRate >= input.baseRate * 1.5))
     return "blind-spot";
@@ -139,7 +144,7 @@ function wording(kind: ConsequenceKind, input: LessonInput, breakRatePercent: nu
       return {
         title: "Not enough outcomes yet",
         lesson: input.reviews
-          ? `${input.reviews} change${input.reviews === 1 ? "" : "s"} reviewed here, but fewer than 2 outcomes have arrived. The guard stays neutral until CI or deploy confirms what happened.`
+          ? `${input.reviews} change${input.reviews === 1 ? "" : "s"} reviewed here, but fewer than ${MIN_RESOLVED_FOR_LABEL} outcomes have arrived. The guard stays neutral until CI or deploy confirms what happened.`
           : `No reviewed changes recorded for ${where} yet. The guard stays neutral until real outcomes arrive.`,
       };
   }

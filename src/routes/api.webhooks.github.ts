@@ -144,6 +144,17 @@ export const Route = createFileRoute("/api/webhooks/github")({
               // The commit this outcome is about. A gate prediction records the
               // same ref, so the ledger joins them exactly — same sha.
               ...(signal.ref ? { ref: signal.ref } : {}),
+              // PR number fallback for squash merges (the head SHA is
+              // rewritten on merge, the PR number survives).
+              ...(() => {
+                const pr = payload["pull_request"] as { number?: unknown } | undefined;
+                if (typeof pr?.number === "number") return { prNumber: pr.number };
+                const run = (payload["check_run"] ?? payload["workflow_run"]) as
+                  | { pull_requests?: Array<{ number?: unknown }> }
+                  | undefined;
+                const n = run?.pull_requests?.[0]?.number;
+                return typeof n === "number" ? { prNumber: n } : {};
+              })(),
             },
             path: "/api/webhooks/github",
             created_at: signal.occurred_at,

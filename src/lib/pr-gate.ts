@@ -606,6 +606,7 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
             path: firstPath,
             paths: changes.map((change) => change.path).slice(0, 10),
             ref: event.headSha,
+            prNumber: event.pullNumber,
             verdict: report.verdict,
             source: "pr-gate",
             // Measured webhook-to-verdict latency: the speed proof the

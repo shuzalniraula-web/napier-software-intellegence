@@ -21,6 +21,16 @@ type Props = {
   phase2?: Phase2Snapshot | null;
   singleRepoHealth?: PartHealth | null;
   repositorySnapshot?: RepositorySnapshot;
+  /** Re-run the phase2/ledger load after a backfill completes. */
+  onBackfillDone?: () => void;
+};
+
+type EvidenceEntry = {
+  at: string;
+  prediction: { path: string | null; verdict: string | null; ref: string | null; prNumber: number | null };
+  outcome: { summary: string; broke: boolean | null; at: string } | null;
+  attribution: string;
+  broke: boolean | null;
 };
 
 type ScorecardData = {
@@ -214,10 +224,13 @@ function formatCount(value: number | undefined | null) {
   return value !== undefined && value !== null ? String(value) : "—";
 }
 
-export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapshot }: Props) {
+export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapshot, onBackfillDone }: Props) {
   const [data, setData] = useState<ScorecardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
+  const [backfillBusy, setBackfillBusy] = useState(false);
+  const [backfillMsg, setBackfillMsg] = useState<string | null>(null);
+  const [evidence, setEvidence] = useState<EvidenceEntry[] | null>(null);
   const toggle = (id: string) => setSelected((current) => (current === id ? null : id));
 
   const repositoryFullName = repositorySnapshot?.repository?.full_name ?? "";
@@ -276,6 +289,63 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
     });
     setLoading(false);
   }, [phase2, singleRepoHealth, repositorySnapshot]);
+
+  // Causal drill-down: tapping a Learning Record stat shows the actual
+  // joined prediction → CI outcome pairs for THIS repo (tenant-scoped).
+  useEffect(() => {
+    const evidenceIds = ["predictions", "resolved", "caught", "outcomes"];
+    if (!selected || !evidenceIds.includes(selected) || !repositoryFullName) {
+      setEvidence(null);
+      return;
+    }
+    let alive = true;
+    fetch(
+      `/api/scorecard/evidence?repo=${encodeURIComponent(repositoryFullName)}&limit=10`,
+      { cache: "no-store" },
+    )
+      .then((r) => r.json())
+      .then((body) => {
+        if (!alive) return;
+        setEvidence(Array.isArray(body?.entries) ? body.entries : []);
+      })
+      .catch(() => {
+        if (alive) setEvidence([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [selected, repositoryFullName]);
+
+  const runBackfill = async () => {
+    if (!repositoryFullName || backfillBusy) return;
+    setBackfillBusy(true);
+    setBackfillMsg(null);
+    try {
+      const res = await fetch("/api/scorecard/backfill", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ repository: repositoryFullName }),
+      });
+      const body = (await res.json().catch(() => null)) as {
+        resolved?: number;
+        caught?: number;
+        outcomes?: number;
+        error?: string;
+      } | null;
+      if (!res.ok || body?.error) {
+        setBackfillMsg(body?.error ?? `Backfill failed (HTTP ${res.status}).`);
+        return;
+      }
+      setBackfillMsg(
+        `Backfill complete: ${body.resolved ?? 0} resolved, ${body.caught ?? 0} caught, from ${body.outcomes ?? 0} stored CI outcomes for ${repositoryFullName}.`,
+      );
+      onBackfillDone?.();
+    } catch {
+      setBackfillMsg("Backfill could not reach Napier. Try again in a moment.");
+    } finally {
+      setBackfillBusy(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -481,9 +551,29 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
           <h3 className="text-muted-foreground font-mono text-[10px] font-medium tracking-[0.18em] uppercase">
             Verdict accuracy
           </h3>
-          <div className="border-border bg-surface rounded-xl border p-4 text-sm text-muted-foreground">
-            Not enough verified outcomes to compute accuracy. The first CI result after a reviewed
-            change fills this in — and from then on the number is yours, not a guess.
+          <div className="border-border bg-surface space-y-3 rounded-xl border p-4 text-sm text-muted-foreground">
+            <p>
+              Not enough verified outcomes to compute accuracy. The first CI result after a reviewed
+              change fills this in — and from then on the number is yours, not a guess.
+            </p>
+            {repositoryFullName && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void runBackfill()}
+                  disabled={backfillBusy}
+                  className="border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 rounded-lg border px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
+                >
+                  {backfillBusy ? "Backfilling…" : "Run historical backfill"}
+                </button>
+                <p className="text-[11px] leading-relaxed">
+                  Re-joins this repository&apos;s stored predictions and CI outcomes with normalized
+                  SHA/PR keys. It never invents CI results — repos connected before webhooks were
+                  installed only have outcomes captured since.
+                </p>
+                {backfillMsg && <p className="text-xs text-emerald-300">{backfillMsg}</p>}
+              </>
+            )}
           </div>
         </section>
       )}
@@ -531,6 +621,33 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
             selected={selected}
             ids={["predictions", "resolved", "caught", "outcomes"]}
           />
+          {evidence !== null && selected && ["predictions", "resolved", "caught", "outcomes"].includes(selected) && (
+            <div className="border-border/60 space-y-1.5 rounded-xl border p-3">
+              <p className="text-[11px] font-semibold">Evidence for {repositoryFullName}</p>
+              {evidence.length === 0 ? (
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  No joined prediction → CI pairs yet for this repository. Run the historical
+                  backfill above, or wait for the first CI result after a reviewed change.
+                </p>
+              ) : (
+                evidence.map((entry, i) => (
+                  <p key={i} className="text-muted-foreground text-[11px] leading-relaxed">
+                    <span className="text-foreground font-mono">
+                      {entry.prediction.ref?.slice(0, 12) ??
+                        (entry.prediction.prNumber ? `#${entry.prediction.prNumber}` : "change")}
+                    </span>{" "}
+                    · {entry.prediction.path ?? "repository"} · guard said{" "}
+                    <span className="text-foreground">{entry.prediction.verdict ?? "—"}</span> → CI{" "}
+                    <span className="text-foreground">
+                      {entry.broke === null ? "pending" : entry.broke ? "broke" : "held"}
+                    </span>{" "}
+                    · {entry.attribution} match · {new Date(entry.at).toLocaleDateString()}
+                    {entry.outcome?.summary ? ` · ${entry.outcome.summary}` : ""}
+                  </p>
+                ))
+              )}
+            </div>
+          )}
         </section>
       )}
 

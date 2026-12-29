@@ -13,6 +13,8 @@ export type Phase2Snapshot = {
     resolved: number;
     caught: number;
     lastOutcomeAt: string | null;
+    /** Repo these counts are scoped to; null = whole workspace. */
+    repository?: string | null;
   };
   consequence?: {
     lessons: ConsequenceLesson[];

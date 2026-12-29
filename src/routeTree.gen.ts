@@ -91,6 +91,9 @@ import { Route as ApiNykstEvidenceRouteImport } from './routes/api.nykst.evidenc
 import { Route as ApiObservabilityLiveRouteImport } from './routes/api.observability.live'
 import { Route as ApiPrecommitGuardRouteImport } from './routes/api.precommit.guard'
 import { Route as ApiSandboxHealthRouteImport } from './routes/api.sandbox.health'
+import { Route as ApiScorecardBackfillRouteImport } from './routes/api.scorecard.backfill'
+import { Route as ApiScorecardEvidenceRouteImport } from './routes/api.scorecard.evidence'
+import { Route as ApiScorecardLedgerRouteImport } from './routes/api.scorecard.ledger'
 import { Route as ApiSelfAnalyzeRouteImport } from './routes/api.self.analyze'
 import { Route as ApiSelfBugsRouteImport } from './routes/api.self.bugs'
 import { Route as ApiSelfErrorsRouteImport } from './routes/api.self.errors'
@@ -599,6 +602,21 @@ const ApiPrecommitGuardRoute = ApiPrecommitGuardRouteImport.update({
 const ApiSandboxHealthRoute = ApiSandboxHealthRouteImport.update({
   id: '/api/sandbox/health',
   path: '/api/sandbox/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiScorecardBackfillRoute = ApiScorecardBackfillRouteImport.update({
+  id: '/api/scorecard/backfill',
+  path: '/api/scorecard/backfill',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiScorecardEvidenceRoute = ApiScorecardEvidenceRouteImport.update({
+  id: '/api/scorecard/evidence',
+  path: '/api/scorecard/evidence',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiScorecardLedgerRoute = ApiScorecardLedgerRouteImport.update({
+  id: '/api/scorecard/ledger',
+  path: '/api/scorecard/ledger',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSelfAnalyzeRoute = ApiSelfAnalyzeRouteImport.update({
@@ -1234,6 +1252,9 @@ export interface FileRoutesByFullPath {
   '/api/observability/live': typeof ApiObservabilityLiveRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
+  '/api/scorecard/backfill': typeof ApiScorecardBackfillRoute
+  '/api/scorecard/evidence': typeof ApiScorecardEvidenceRoute
+  '/api/scorecard/ledger': typeof ApiScorecardLedgerRoute
   '/api/self/analyze': typeof ApiSelfAnalyzeRoute
   '/api/self/bugs': typeof ApiSelfBugsRoute
   '/api/self/errors': typeof ApiSelfErrorsRoute
@@ -1413,6 +1434,9 @@ export interface FileRoutesByTo {
   '/api/observability/live': typeof ApiObservabilityLiveRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
+  '/api/scorecard/backfill': typeof ApiScorecardBackfillRoute
+  '/api/scorecard/evidence': typeof ApiScorecardEvidenceRoute
+  '/api/scorecard/ledger': typeof ApiScorecardLedgerRoute
   '/api/self/analyze': typeof ApiSelfAnalyzeRoute
   '/api/self/bugs': typeof ApiSelfBugsRoute
   '/api/self/errors': typeof ApiSelfErrorsRoute
@@ -1594,6 +1618,9 @@ export interface FileRoutesById {
   '/api/observability/live': typeof ApiObservabilityLiveRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
+  '/api/scorecard/backfill': typeof ApiScorecardBackfillRoute
+  '/api/scorecard/evidence': typeof ApiScorecardEvidenceRoute
+  '/api/scorecard/ledger': typeof ApiScorecardLedgerRoute
   '/api/self/analyze': typeof ApiSelfAnalyzeRoute
   '/api/self/bugs': typeof ApiSelfBugsRoute
   '/api/self/errors': typeof ApiSelfErrorsRoute
@@ -1776,6 +1803,9 @@ export interface FileRouteTypes {
     | '/api/observability/live'
     | '/api/precommit/guard'
     | '/api/sandbox/health'
+    | '/api/scorecard/backfill'
+    | '/api/scorecard/evidence'
+    | '/api/scorecard/ledger'
     | '/api/self/analyze'
     | '/api/self/bugs'
     | '/api/self/errors'
@@ -1955,6 +1985,9 @@ export interface FileRouteTypes {
     | '/api/observability/live'
     | '/api/precommit/guard'
     | '/api/sandbox/health'
+    | '/api/scorecard/backfill'
+    | '/api/scorecard/evidence'
+    | '/api/scorecard/ledger'
     | '/api/self/analyze'
     | '/api/self/bugs'
     | '/api/self/errors'
@@ -2135,6 +2168,9 @@ export interface FileRouteTypes {
     | '/api/observability/live'
     | '/api/precommit/guard'
     | '/api/sandbox/health'
+    | '/api/scorecard/backfill'
+    | '/api/scorecard/evidence'
+    | '/api/scorecard/ledger'
     | '/api/self/analyze'
     | '/api/self/bugs'
     | '/api/self/errors'
@@ -2309,6 +2345,9 @@ export interface RootRouteChildren {
   ApiObservabilityLiveRoute: typeof ApiObservabilityLiveRoute
   ApiPrecommitGuardRoute: typeof ApiPrecommitGuardRoute
   ApiSandboxHealthRoute: typeof ApiSandboxHealthRoute
+  ApiScorecardBackfillRoute: typeof ApiScorecardBackfillRoute
+  ApiScorecardEvidenceRoute: typeof ApiScorecardEvidenceRoute
+  ApiScorecardLedgerRoute: typeof ApiScorecardLedgerRoute
   ApiSelfAnalyzeRoute: typeof ApiSelfAnalyzeRoute
   ApiSelfBugsRoute: typeof ApiSelfBugsRoute
   ApiSelfErrorsRoute: typeof ApiSelfErrorsRoute
@@ -2942,6 +2981,27 @@ declare module '@tanstack/react-router' {
       path: '/api/sandbox/health'
       fullPath: '/api/sandbox/health'
       preLoaderRoute: typeof ApiSandboxHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/scorecard/backfill': {
+      id: '/api/scorecard/backfill'
+      path: '/api/scorecard/backfill'
+      fullPath: '/api/scorecard/backfill'
+      preLoaderRoute: typeof ApiScorecardBackfillRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/scorecard/evidence': {
+      id: '/api/scorecard/evidence'
+      path: '/api/scorecard/evidence'
+      fullPath: '/api/scorecard/evidence'
+      preLoaderRoute: typeof ApiScorecardEvidenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/scorecard/ledger': {
+      id: '/api/scorecard/ledger'
+      path: '/api/scorecard/ledger'
+      fullPath: '/api/scorecard/ledger'
+      preLoaderRoute: typeof ApiScorecardLedgerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/self/analyze': {
@@ -3913,6 +3973,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiObservabilityLiveRoute: ApiObservabilityLiveRoute,
   ApiPrecommitGuardRoute: ApiPrecommitGuardRoute,
   ApiSandboxHealthRoute: ApiSandboxHealthRoute,
+  ApiScorecardBackfillRoute: ApiScorecardBackfillRoute,
+  ApiScorecardEvidenceRoute: ApiScorecardEvidenceRoute,
+  ApiScorecardLedgerRoute: ApiScorecardLedgerRoute,
   ApiSelfAnalyzeRoute: ApiSelfAnalyzeRoute,
   ApiSelfBugsRoute: ApiSelfBugsRoute,
   ApiSelfErrorsRoute: ApiSelfErrorsRoute,

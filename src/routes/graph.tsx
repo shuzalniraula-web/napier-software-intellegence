@@ -359,16 +359,26 @@ function GraphPage() {
   // Phase 2 completion: live health and calibrated risk from the workspace.
   const loadPhase2 = useCallback(
     async (silent = false) => {
-      const workspaceId = teams[0]?.workspaceId;
-      if (!workspaceId || demoMode) {
+      if (demoMode) {
         setPhase2(null);
         return;
       }
+      const workspaceId = teams[0]?.workspaceId;
+      const repository = snapshot?.repository_full_name;
       try {
-        const response = await fetch(
-          `/api/team/workspaces/${encodeURIComponent(workspaceId)}/phase2`,
-          { cache: "no-store" },
-        );
+        // Workspace phase2 is repo-scoped when a repo is open; personal
+        // users without a team workspace get their own per-repo ledger
+        // from /api/scorecard/ledger (same Phase2Snapshot shape).
+        const url = workspaceId
+          ? `/api/team/workspaces/${encodeURIComponent(workspaceId)}/phase2${repository ? `?repo=${encodeURIComponent(repository)}` : ""}`
+          : repository
+            ? `/api/scorecard/ledger?repo=${encodeURIComponent(repository)}`
+            : null;
+        if (!url) {
+          if (!silent) setPhase2(null);
+          return;
+        }
+        const response = await fetch(url, { cache: "no-store" });
         const data = response.ok ? ((await response.json()) as Phase2Snapshot) : null;
         if (data) setPhase2(data);
         else if (!silent) setPhase2(null);
@@ -376,7 +386,7 @@ function GraphPage() {
         if (!silent) setPhase2(null);
       }
     },
-    [teams, demoMode],
+    [teams, demoMode, snapshot?.repository_full_name],
   );
 
   useEffect(() => {
@@ -1660,6 +1670,7 @@ function GraphPage() {
             <RepositoryScorecard
               phase2={phase2}
               singleRepoHealth={singleRepoHealth}
+              onBackfillDone={() => void loadPhase2(true)}
               {...(snapshot ? { repositorySnapshot: snapshot.payload } : {})}
             />
           </div>

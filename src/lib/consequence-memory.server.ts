@@ -56,6 +56,9 @@ type ActivationRow = {
   event: string;
   props: Record<string, unknown>;
   created_at: string;
+  session_id?: string | null;
+  workspace_id?: string | null;
+  github_user_id?: string | null;
 };
 
 function object(value: unknown) {
@@ -81,6 +84,7 @@ type EventsBuilder = {
   or(filters: string): EventsBuilder;
   order(column: string, options: { ascending: boolean }): EventsBuilder;
   limit(count: number): Promise<EventsPage>;
+  range(from: number, to: number): Promise<EventsPage>;
 };
 
 type LedgerClient = {
@@ -91,7 +95,34 @@ type LedgerClient = {
 
 function eventsQuery() {
   const client = supabaseAdmin as unknown as LedgerClient;
-  return client.from("nykst_activation_events").select("event, props, created_at");
+  return client
+    .from("nykst_activation_events")
+    .select("event, props, created_at, session_id, workspace_id, github_user_id");
+}
+
+/**
+ * PostgREST caps any single response at 1,000 rows (server-side max-rows),
+ * regardless of .limit(5000) — that silent truncation is why CI outcomes
+ * read exactly "1000" while resolutions stayed 0 (older predictions were
+ * cut off). Always page with .range() until a short page arrives.
+ */
+const EVENTS_PAGE_SIZE = 1000;
+const EVENTS_MAX_PAGES = 20;
+
+async function fetchAllEventPages(build: () => EventsBuilder): Promise<EventsPage> {
+  const all: ActivationRow[] = [];
+  for (let page = 0; page < EVENTS_MAX_PAGES; page++) {
+    const res = await build().range(page * EVENTS_PAGE_SIZE, page * EVENTS_PAGE_SIZE + EVENTS_PAGE_SIZE - 1);
+    if (res.error) {
+      if (page === 0) return { data: null, error: res.error };
+      console.error("[consequence] ledger page read failed, using partial pages", res.error.message);
+      break;
+    }
+    const rows = res.data ?? [];
+    all.push(...rows);
+    if (rows.length < EVENTS_PAGE_SIZE) break;
+  }
+  return { data: all, error: null };
 }
 
 /**
@@ -101,11 +132,12 @@ function eventsQuery() {
  * any one workspace's events out of the window entirely.
  */
 async function loadEvents(since: string): Promise<EventsPage> {
-  return eventsQuery()
-    .gte("created_at", since)
-    .in("event", ["change_reviewed", "change_outcome"])
-    .order("created_at", { ascending: false })
-    .limit(5_000);
+  return fetchAllEventPages(() =>
+    eventsQuery()
+      .gte("created_at", since)
+      .in("event", ["change_reviewed", "change_outcome"])
+      .order("created_at", { ascending: false }),
+  );
 }
 
 const REPOSITORY_NAME = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
@@ -148,16 +180,17 @@ export async function loadWorkspaceActivationEvents(
 
   let page: EventsPage;
   try {
-    const base = eventsQuery().gte("created_at", since);
-    const scoped = safeRepos.length
-      ? base.or(
-          `workspace_id.eq.${workspaceId},props->>repository.in.(${safeRepos.join(",")})`,
-        )
-      : base.eq("workspace_id", workspaceId);
-    page = await scoped
-      .in("event", ["change_reviewed", "change_outcome"])
-      .order("created_at", { ascending: false })
-      .limit(5_000);
+    page = await fetchAllEventPages(() => {
+      const base = eventsQuery().gte("created_at", since);
+      const scoped = safeRepos.length
+        ? base.or(
+            `workspace_id.eq.${workspaceId},props->>repository.in.(${safeRepos.join(",")})`,
+          )
+        : base.eq("workspace_id", workspaceId);
+      return scoped
+        .in("event", ["change_reviewed", "change_outcome"])
+        .order("created_at", { ascending: false });
+    });
   } catch (cause) {
     console.error(
       "[consequence] scoped ledger read failed, falling back to global read",
@@ -180,6 +213,42 @@ export async function loadWorkspaceActivationEvents(
   }
   // Restore chronological order (the scoped read is newest-first).
   return { rows: (page.data ?? []).slice().reverse(), repositories, error: null };
+}
+
+/**
+ * One repository's ledger events, tenant-scoped for the caller: rows for
+ * this repo stamped with the caller's GitHub id, rows with no user stamp
+ * (PR-gate/webhook rows are repo-scoped evidence, included only after the
+ * caller passed the repo-access check), or rows stamped for one of the
+ * caller's workspaces. Paginated (PostgREST 1,000-row page cap) and
+ * strictly repo-filtered before any rollup — no cross-tenant rows.
+ */
+export async function loadRepoActivationEvents(opts: {
+  repository: string;
+  userId: string;
+  workspaceIds: string[];
+  since: string;
+}): Promise<ActivationRow[]> {
+  const repository = opts.repository.trim();
+  if (!REPOSITORY_NAME.test(repository)) return [];
+  const page = await fetchAllEventPages(() =>
+    eventsQuery()
+      .gte("created_at", opts.since)
+      .or(`props->>repository.eq.${repository}`)
+      .in("event", ["change_reviewed", "change_outcome"])
+      .order("created_at", { ascending: false }),
+  ).catch(() => ({ data: [] as ActivationRow[] | null, error: { message: "repo ledger read failed" } }));
+  const rows = page.data ?? [];
+  const wanted = repository.toLowerCase();
+  return rows
+    .filter((row) => {
+      const repo = object(row.props)["repository"];
+      if (typeof repo !== "string" || repo.toLowerCase() !== wanted) return false;
+      const uid = row.github_user_id ? String(row.github_user_id) : null;
+      if (uid === opts.userId || uid === null) return true;
+      return Boolean(row.workspace_id && opts.workspaceIds.includes(String(row.workspace_id)));
+    })
+    .reverse();
 }
 
 /** Reads the workspace's real review/outcome stream. */

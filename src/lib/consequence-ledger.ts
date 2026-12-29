@@ -11,6 +11,10 @@ export type PredictionProps = {
   reasons?: string[] | undefined;
   /** Stable artifact/draft/PR reference used to resolve the right outcome. */
   ref?: string | undefined;
+  /** PR number when the prediction was made for a pull request. */
+  prNumber?: number | undefined;
+  /** Explicit predicted-break claim (PR gate shape); wins over verdict text. */
+  predictedBreak?: boolean | undefined;
   /** Measured webhook-to-verdict latency (ms) when the review recorded it. */
   latencyMs?: number | undefined;
 };
@@ -22,9 +26,31 @@ export type OutcomeProps = {
   summary?: string | undefined;
   deliveryId?: string | undefined;
   ref?: string | undefined;
+  /** PR the outcome belongs to, when the webhook payload named one. */
+  prNumber?: number | undefined;
   /** Files the outcome's event actually touched. Used for causal path matching. */
   paths?: string[] | undefined;
 };
+
+/** Repository slug comparison key — GitHub slugs are case-insensitive. */
+export const repoKey = (value: string | undefined | null) =>
+  typeof value === "string" ? value.trim().toLowerCase() : "";
+
+/** Ref comparison key: trimmed + lowercased (SHAs are case-insensitive hex;
+    draft/PR refs keep their exact form after lowercasing). */
+export const refKey = (value: string | undefined | null) =>
+  typeof value === "string" ? value.trim().toLowerCase() : "";
+
+/**
+ * Did this prediction claim the change would break something? Covers every
+ * vocabulary ever recorded: MCP safe/risk/breaking, PR-gate clear/warn/block,
+ * and the explicit predictedBreak flag the gate shape computes.
+ */
+export function predictedBreakOf(prediction: PredictionProps): boolean {
+  if (typeof prediction.predictedBreak === "boolean") return prediction.predictedBreak;
+  const verdict = String(prediction.verdict ?? "").toLowerCase();
+  return verdict === "breaking" || verdict === "risk" || verdict === "warn" || verdict === "block";
+}
 
 /** How confidently an outcome was attributed to a prediction. */
 export type Attribution = "exact" | "path" | "repository" | "none";
@@ -33,6 +59,8 @@ export type LedgerEntry = {
   at: string;
   prediction: PredictionProps;
   outcome: OutcomeProps | null;
+  /** When the matched outcome happened (evidence drill-downs need it). */
+  outcomeAt?: string | null;
   attribution: Attribution;
 };
 
@@ -108,7 +136,7 @@ export function joinOutcomes(
     const candidates = outcomes.filter((outcome) => {
       const time = Date.parse(outcome.at) - start;
       if (time < 0 || time > windowMs) return false;
-      if (outcome.props.repository !== prediction.props.repository) return false;
+      if (repoKey(outcome.props.repository) !== repoKey(prediction.props.repository)) return false;
       // If the outcome names the files it touched and none of them is the
       // reviewed path, it is causally unrelated. Counting it would invent a
       // resolution, so it is excluded instead of matched by time.
@@ -117,7 +145,9 @@ export function joinOutcomes(
       return true;
     });
     const sameRef = candidates.filter(
-      (outcome) => Boolean(prediction.props.ref) && outcome.props.ref === prediction.props.ref,
+      (outcome) =>
+        Boolean(prediction.props.ref) &&
+        refKey(outcome.props.ref) === refKey(prediction.props.ref),
     );
     if (sameRef.length) {
       const match = sameRef.reduce<(typeof sameRef)[number] | undefined>(
@@ -128,6 +158,28 @@ export function joinOutcomes(
         at: prediction.at,
         prediction: prediction.props,
         outcome: match?.props ?? null,
+        outcomeAt: match?.at ?? null,
+        attribution: "exact" as const,
+      };
+    }
+    // Squash merges rewrite the head SHA, so the exact-ref tier misses them;
+    // the PR number survives the squash and identifies the change just as
+    // strongly. Same-repo + same-PR inside the window is an exact join.
+    const samePr = candidates.filter(
+      (outcome) =>
+        typeof prediction.props.prNumber === "number" &&
+        outcome.props.prNumber === prediction.props.prNumber,
+    );
+    if (samePr.length) {
+      const match = samePr.reduce<(typeof samePr)[number] | undefined>(
+        (best, outcome) => (!best || Date.parse(outcome.at) < Date.parse(best.at) ? outcome : best),
+        undefined,
+      );
+      return {
+        at: prediction.at,
+        prediction: prediction.props,
+        outcome: match?.props ?? null,
+        outcomeAt: match?.at ?? null,
         attribution: "exact" as const,
       };
     }
@@ -144,6 +196,7 @@ export function joinOutcomes(
         at: prediction.at,
         prediction: prediction.props,
         outcome: (match as ({ at: string; props: OutcomeProps } | null) | undefined)?.props ?? null,
+        outcomeAt: match?.at ?? null,
         attribution: "path" as const,
       };
     }
@@ -161,6 +214,7 @@ export function joinOutcomes(
       at: prediction.at,
       prediction: prediction.props,
       outcome: match?.props ?? null,
+      outcomeAt: match?.at ?? null,
       attribution: match ? ("repository" as const) : ("none" as const),
     };
   });
@@ -174,9 +228,7 @@ export function ledgerAccuracy(entries: LedgerEntry[]) {
   const resolved = entries.filter((entry) => outcomeBreak(entry.outcome) !== null);
   let correct = 0;
   for (const entry of resolved) {
-    const predictedBreak =
-      entry.prediction.verdict === "breaking" || entry.prediction.verdict === "risk";
-    if (predictedBreak === outcomeBreak(entry.outcome)) correct += 1;
+    if (predictedBreakOf(entry.prediction) === outcomeBreak(entry.outcome)) correct += 1;
   }
   const exact = resolved.filter((entry) => entry.attribution === "exact").length;
   const causal = resolved.filter((entry) => entry.attribution === "path").length;
@@ -188,5 +240,54 @@ export function ledgerAccuracy(entries: LedgerEntry[]) {
     breaks: resolved.filter((entry) => outcomeBreak(entry.outcome)).length,
     exact,
     causal,
+  };
+}
+
+export type RepoLedgerRollup = {
+  repository: string;
+  predictions: number;
+  outcomes: number;
+  resolved: number;
+  caught: number;
+  breaks: number;
+  unresolved: number;
+  lastOutcomeAt: string | null;
+  attribution: { exact: number; path: number; repository: number; none: number };
+  joined: LedgerEntry[];
+};
+
+/**
+ * Per-(tenant, repo) rollup: strict repository match (case-insensitive),
+ * normalized join, unified predicted-break detection. Rows without a
+ * repository are excluded — they cannot be attributed to any tenant's repo.
+ * Zero cross-repo leakage by construction: filtering happens before join.
+ */
+export function repoLedgerRollup(
+  predictions: Array<{ at: string; props: PredictionProps }>,
+  outcomes: Array<{ at: string; props: OutcomeProps }>,
+  repository: string,
+  windowMs?: number,
+): RepoLedgerRollup {
+  const key = repoKey(repository);
+  const repoPredictions = predictions.filter((p) => repoKey(p.props.repository) === key);
+  const repoOutcomes = outcomes.filter((o) => repoKey(o.props.repository) === key);
+  const joined = joinOutcomes(repoPredictions, repoOutcomes, windowMs);
+  const resolvedEntries = joined.filter((entry) => outcomeBreak(entry.outcome) !== null);
+  const attribution = { exact: 0, path: 0, repository: 0, none: 0 };
+  for (const entry of resolvedEntries) attribution[entry.attribution] += 1;
+  return {
+    repository,
+    predictions: repoPredictions.length,
+    outcomes: repoOutcomes.length,
+    resolved: resolvedEntries.length,
+    caught: resolvedEntries.filter(
+      (entry) => predictedBreakOf(entry.prediction) && outcomeBreak(entry.outcome) === true,
+    ).length,
+    breaks: resolvedEntries.filter((entry) => outcomeBreak(entry.outcome) === true).length,
+    unresolved: joined.length - resolvedEntries.length,
+    lastOutcomeAt:
+      repoOutcomes.reduce((latest, o) => (o.at > latest ? o.at : latest), "") || null,
+    attribution,
+    joined,
   };
 }

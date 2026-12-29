@@ -26,12 +26,22 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/phase2")
           const { identity } = await getTeamIdentity(request);
           await requireWorkspaceMember(params.workspaceId, identity);
 
-          const [{ healthSignals, risk, learning, signals, repositories }, contextRows, lessons] =
+          const repoParam = new URL(request.url).searchParams.get("repo")?.trim() || null;
+          const repository =
+            repoParam && /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repoParam)
+              ? repoParam
+              : null;
+          const [{ healthSignals, risk, learning, signals, repositories }, contextRows, allLessons] =
             await Promise.all([
-              loadWorkspaceLedger(params.workspaceId),
+              loadWorkspaceLedger(params.workspaceId, repository ?? undefined),
               loadWorkspaceContext(params.workspaceId),
               loadConsequenceLessons(params.workspaceId).catch(() => []),
             ]);
+          const lessons = repository
+            ? allLessons.filter(
+                (lesson) => lesson.repository.toLowerCase() === repository.toLowerCase(),
+              )
+            : allLessons;
 
           const paths = new Set<string>();
           for (const signal of signals) if (signal.path) paths.add(signal.path);
