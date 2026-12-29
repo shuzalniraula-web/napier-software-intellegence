@@ -2,10 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
   ingestConfigured,
+  isWeeklyCleanupWindow,
   parseTenantKeys,
   spanRowToDbRow,
   tenantForIngestKey,
 } from "../src/lib/otel-ingestion.server";
+import { telemetryBackend } from "../src/lib/observability.server";
 import type { SpanRow } from "../observability/gateway/src/otlp";
 
 describe("tenant key parsing", () => {
@@ -61,6 +63,24 @@ describe("span row mapping", () => {
     expect(db.http_status_code).toBe(500);
     expect(db.duration_ms).toBe(42);
     expect(db.resource_attributes).toEqual({ "service.name": "api" });
+  });
+});
+
+describe("backend selection + weekly retention window", () => {
+  test("ClickHouse only when CLICKHOUSE_URL is set, Supabase otherwise", () => {
+    expect(telemetryBackend({})).toBe("supabase");
+    expect(telemetryBackend({ CLICKHOUSE_URL: "  " })).toBe("supabase");
+    expect(telemetryBackend({ CLICKHOUSE_URL: "http://ch:8123" })).toBe("clickhouse");
+  });
+
+  test("cleanup window is Mondays 03:00-03:09 UTC only", () => {
+    // 2026-12-28 is a Monday; 2026-12-29 is a Tuesday.
+    expect(isWeeklyCleanupWindow(new Date("2026-12-28T03:00:00Z"))).toBe(true);
+    expect(isWeeklyCleanupWindow(new Date("2026-12-28T03:09:59Z"))).toBe(true);
+    expect(isWeeklyCleanupWindow(new Date("2026-12-28T03:10:00Z"))).toBe(false);
+    expect(isWeeklyCleanupWindow(new Date("2026-12-28T04:00:00Z"))).toBe(false);
+    expect(isWeeklyCleanupWindow(new Date("2026-12-29T03:05:00Z"))).toBe(false);
+    expect(isWeeklyCleanupWindow(new Date("2026-12-27T03:05:00Z"))).toBe(false);
   });
 });
 

@@ -124,6 +124,18 @@ export function observabilityConfigured() {
   return Boolean(process.env["CLICKHOUSE_URL"]?.trim());
 }
 
+/**
+ * Storage backend selection (the env switch): ClickHouse when
+ * CLICKHOUSE_URL is set (scale path, TTL retention built in), otherwise
+ * Supabase Postgres otel_traces (zero-hosting default, weekly retention
+ * via the cron watchdog). Panels/API shape are identical either way.
+ */
+export function telemetryBackend(
+  env: Record<string, string | undefined> = process.env,
+): "clickhouse" | "supabase" {
+  return env["CLICKHOUSE_URL"]?.trim() ? "clickhouse" : "supabase";
+}
+
 async function telemetryClickhouse<T>(sql: string): Promise<T[]> {
   const base = process.env["CLICKHOUSE_URL"]?.trim().replace(/\/$/, "") as string;
   const user = process.env["CLICKHOUSE_USER"]?.trim() || "default";
@@ -169,7 +181,7 @@ export async function loadTelemetrySnapshot(opts: {
 }): Promise<TelemetrySnapshot> {
   // ClickHouse when configured (scale path); otherwise the zero-hosting
   // Supabase path (otel_traces + RPC aggregates, same response shape).
-  if (observabilityConfigured()) return loadClickhouseTelemetry(opts);
+  if (telemetryBackend() === "clickhouse") return loadClickhouseTelemetry(opts);
   return loadSupabaseTelemetry(opts);
 }
 

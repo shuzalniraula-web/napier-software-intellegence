@@ -70,8 +70,11 @@ const client = () =>
         rows: Array<Record<string, unknown>>,
         opts: { onConflict: string; ignoreDuplicates: boolean },
       ): Promise<{ error: { message: string; code?: string } | null }>;
-      delete(): {
-        lt(column: string, value: string): Promise<{ error: { message: string } | null }>;
+      delete(opts?: { count?: "exact" }): {
+        lt(
+          column: string,
+          value: string,
+        ): Promise<{ error: { message: string } | null; count: number | null }>;
       };
     };
   };
@@ -100,10 +103,23 @@ export async function insertSpansToSupabase(rows: SpanRow[]): Promise<void> {
   }
 }
 
-/** Retention: spans older than `days` are deleted by the cron watchdog. */
+/** Retention: spans older than `days` are deleted by the cron watchdog.
+    Returns the exact deleted row count (null-count deletes report 0). */
 export async function cleanupOldSpans(days = 30): Promise<number> {
   const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
-  const { error } = await client().from("otel_traces").delete().lt("timestamp", cutoff);
+  const { error, count } = await client()
+    .from("otel_traces")
+    .delete({ count: "exact" })
+    .lt("timestamp", cutoff);
   if (error) throw new Error(error.message);
-  return days;
+  return count ?? 0;
+}
+
+/**
+ * Weekly cleanup window: Mondays 03:00–03:09 UTC. The watchdog ticks every
+ * 5 minutes, so exactly one or two ticks fall in the window each week —
+ * retention runs weekly (not every tick) while staying stateless.
+ */
+export function isWeeklyCleanupWindow(date: Date = new Date()): boolean {
+  return date.getUTCDay() === 1 && date.getUTCHours() === 3 && date.getUTCMinutes() < 10;
 }

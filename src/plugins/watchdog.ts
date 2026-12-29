@@ -24,11 +24,18 @@ export default function watchdog(nitroApp: any) {
     } catch (error) {
       console.error("[watchdog] tick failed", error instanceof Error ? error.message : error);
     }
-    // OTel retention (Supabase path): spans older than 30 days are deleted
-    // so the free-tier database never fills. ClickHouse has its own TTL.
+    // OTel retention (Supabase path): weekly cleanup (Mondays 03:00 UTC
+    // window) deleting spans older than 30 days so the free-tier database
+    // never fills. ClickHouse has its own TTL. Runs on the 5-minute tick
+    // but only acts inside the weekly window.
     try {
-      const { cleanupOldSpans } = await import("../lib/otel-ingestion.server");
-      await cleanupOldSpans(30);
+      const { cleanupOldSpans, isWeeklyCleanupWindow } = await import(
+        "../lib/otel-ingestion.server"
+      );
+      if (isWeeklyCleanupWindow()) {
+        const deleted = await cleanupOldSpans(30);
+        console.info(`[watchdog] otel retention deleted=${deleted}`);
+      }
     } catch {
       // Table may not exist yet (migration not applied) — tick stays healthy.
     }
