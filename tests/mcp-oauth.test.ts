@@ -116,3 +116,57 @@ describe("signed payloads", () => {
     expect(decodeSigned(expired, KEY)).toBeNull();
   });
 });
+
+describe("token endpoint", () => {
+  test("code exchange issues prefixed access/refresh tokens that refresh and authenticate", async () => {
+    const { handleTokenRequest, userForOauthToken } = await import("../src/lib/mcp-oauth.server");
+    const clientId = clientIdFor(["https://claude.ai/api/mcp/auth_callback"]);
+    const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+    const code = encodeSigned(
+      {
+        t: "code",
+        cid: clientId,
+        sub: "424242",
+        login: "smoke-user",
+        redir: "https://claude.ai/api/mcp/auth_callback",
+        chal: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+        scope: MCP_SCOPE,
+        exp: Math.floor(Date.now() / 1000) + 600,
+      },
+      KEY,
+    );
+    const exchange = (body: URLSearchParams) =>
+      handleTokenRequest(
+        new Request("http://localhost/api/mcp/oauth/token", {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: body.toString(),
+        }),
+      );
+    const first = await exchange(
+      new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        client_id: clientId,
+        redirect_uri: "https://claude.ai/api/mcp/auth_callback",
+        code_verifier: verifier,
+      }),
+    );
+    const tokens = (await first.json()) as { access_token: string; refresh_token: string };
+    expect(first.status).toBe(200);
+    expect(tokens.access_token.startsWith("nap_at_")).toBe(true);
+    expect(tokens.refresh_token.startsWith("nap_rt_")).toBe(true);
+    expect(userForOauthToken(tokens.access_token)?.provider_user_id).toBe("424242");
+
+    const refreshed = await exchange(
+      new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: tokens.refresh_token,
+        client_id: clientId,
+      }),
+    );
+    const next = (await refreshed.json()) as { access_token: string };
+    expect(refreshed.status).toBe(200);
+    expect(userForOauthToken(next.access_token)?.provider_username).toBe("smoke-user");
+  });
+});

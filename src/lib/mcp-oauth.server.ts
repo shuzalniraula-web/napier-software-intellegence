@@ -520,14 +520,14 @@ function issueTokenPair(identity: Identity, clientId: string, scope: string, key
   const now = Math.floor(Date.now() / 1000);
   const base = { cid: clientId, sub: identity.id, login: identity.login, scope };
   return {
-    access_token: encodeSigned(
+    access_token: `nap_at_${encodeSigned(
       { ...base, t: "access", jti: randomBytes(16).toString("hex"), exp: now + ACCESS_TTL_SECONDS },
       key,
-    ),
-    refresh_token: encodeSigned(
+    )}`,
+    refresh_token: `nap_rt_${encodeSigned(
       { ...base, t: "refresh", jti: randomBytes(16).toString("hex"), exp: now + REFRESH_TTL_SECONDS },
       key,
-    ),
+    )}`,
     token_type: "Bearer",
     expires_in: ACCESS_TTL_SECONDS,
     scope,
@@ -612,7 +612,10 @@ export async function handleTokenRequest(request: Request) {
     );
   }
   if (grantType === "refresh_token") {
-    const refresh = decodeSigned<TokenPayload>(params.get("refresh_token") ?? "", key);
+    const refresh = decodeSigned<TokenPayload>(
+      (params.get("refresh_token") ?? "").replace(/^nap_rt_/, ""),
+      key,
+    );
     if (!refresh || refresh.t !== "refresh" || refresh.cid !== auth.client.clientId)
       return oauthError("invalid_grant", "The refresh token is invalid or expired.");
     return oauthJson(
