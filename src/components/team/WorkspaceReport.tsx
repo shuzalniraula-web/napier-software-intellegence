@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { fetchConsequenceCached } from "@/lib/consequence-cache";
 import { lessonDisplay } from "@/lib/consequence-explain";
 import type { ConsequenceLesson } from "@/lib/neural-consequence";
+import { TelemetryPanel } from "@/components/observability/TelemetryPanel";
 
 /**
  * The Report tab: everything the company report used to answer, one click
@@ -629,6 +630,8 @@ export function WorkspaceReport({ workspaceId }: { workspaceId: string }) {
           </ul>
         </section>
       ) : null}
+
+      <TelemetryPanel />
 
       <section className="border-border bg-surface/50 space-y-2 rounded-xl border border-dashed p-4">
         <h3 className="flex items-center gap-2 text-sm font-semibold">

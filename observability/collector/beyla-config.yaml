@@ -1,0 +1,29 @@
+# Grafana Beyla (eBPF auto-instrumentation) — OPTIONAL.
+# Add/adjust the service entries for the ports your processes listen on,
+# then run Beyla on the Linux host (privileged, pid host — see the "ebpf"
+# profile in observability/docker-compose.yml). Beyla observes HTTP/gRPC
+# at the kernel level and exports traces to this gateway directly; no
+# application code changes and no collector hop required.
+services:
+  - name: api
+    namespace: default
+    port: 8080
+  - name: worker
+    namespace: default
+    port: 9000
+
+discovery:
+  services:
+    - exe_path_regex: ".*"
+
+attributes:
+  kubernetes:
+    namespace: true
+    pod_name: true
+
+otel_traces_endpoint: http://gateway:4318/v1/traces
+otel_metrics_endpoint: http://gateway:4318/v1/metrics
+# Beyla cannot send the gateway API key header by itself; either point it
+# at the collector (which adds x-api-key) or put the gateway behind your
+# own authenticating proxy. Recommended: otel_traces_endpoint -> the
+# collector's 4318 receiver.

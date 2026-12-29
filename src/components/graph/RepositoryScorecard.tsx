@@ -7,6 +7,7 @@ import type { Phase2Snapshot } from "@/lib/phase2";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import type { PartHealth } from "@/lib/part-health";
 import { liveStateFromSnapshot } from "@/lib/single-repo-live-state";
+import { TelemetryPanel } from "@/components/observability/TelemetryPanel";
 
 /**
  * RepositoryScorecard — single-repo summary of verdict health,
@@ -588,6 +589,8 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
           />
         </section>
       )}
+
+      <TelemetryPanel repo={repositoryFullName || undefined} />
 
       {!hasRiskData && (
         <section className="border-border bg-surface/50 space-y-2 rounded-xl border border-dashed p-4">

@@ -1,5 +1,11 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { computeSlo, type Observation, type SloReport } from "@/lib/slo";
+import {
+  deriveTelemetryIssues,
+  type TelemetryEdge,
+  type TelemetryServiceStat,
+  type TelemetrySnapshot,
+} from "@/lib/observability";
 
 type ObservationRow = { duration_ms: number; ok: boolean; created_at: string };
 type MeteringRow = { metric: string; quantity: number; unit: string; created_at: string };
@@ -97,5 +103,198 @@ export async function loadMetering(workspaceId: string) {
     return [...totals.values()].sort((a, b) => b.quantity - a.quantity);
   } catch {
     return [];
+  }
+}
+
+/* -------------------- OpenTelemetry / ClickHouse telemetry --------------------
+ * Live span aggregates for Scorecard + Issues (see observability/schema.sql
+ * and observability/gateway). Env-gated like analytics.server.ts: without
+ * CLICKHOUSE_URL the snapshot reports configured:false and surfaces keep
+ * their static evidence — telemetry is additive, never fabricated.
+ * SLO/metering helpers above are the existing Supabase-backed path. */
+
+const telemetryDbName = () => {
+  const raw = process.env["CLICKHOUSE_DB"]?.trim() || "napier";
+  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(raw) ? raw : "napier";
+};
+
+const telemetryTenantId = () => process.env["CLICKHOUSE_TENANT_ID"]?.trim() || "default";
+
+export function observabilityConfigured() {
+  return Boolean(process.env["CLICKHOUSE_URL"]?.trim());
+}
+
+async function telemetryClickhouse<T>(sql: string): Promise<T[]> {
+  const base = process.env["CLICKHOUSE_URL"]?.trim().replace(/\/$/, "") as string;
+  const user = process.env["CLICKHOUSE_USER"]?.trim() || "default";
+  const key = process.env["CLICKHOUSE_PASSWORD"]?.trim() || "";
+  const response = await fetch(`${base}/?default_format=JSON`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/sql",
+      "X-ClickHouse-User": user,
+      ...(key ? { "X-ClickHouse-Key": key } : {}),
+    },
+    body: sql,
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) throw new Error(`ClickHouse returned ${response.status}`);
+  const data = (await response.json()) as { data?: T[] };
+  return data.data ?? [];
+}
+
+const telemetryEsc = (value: string) => value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+
+type TelemetryServiceRow = {
+  service: string;
+  requests: string;
+  errors: string;
+  p95Ms: number;
+  lastSeen: string | null;
+};
+
+type TelemetryEdgeRow = {
+  source: string;
+  target: string;
+  protocol: string;
+  endpoint: string;
+  requests: string;
+  errors: string;
+  lastSeen: string | null;
+};
+
+export async function loadTelemetrySnapshot(opts: {
+  repository?: string | null;
+  hours?: number;
+}): Promise<TelemetrySnapshot> {
+  const hours = Math.min(168, Math.max(1, Math.floor(opts.hours ?? 24) || 24));
+  const repository = opts.repository?.trim() || null;
+  const generatedAt = new Date().toISOString();
+  const base: TelemetrySnapshot = {
+    configured: false,
+    available: false,
+    windowHours: hours,
+    generatedAt,
+    repository,
+    services: [],
+    edges: [],
+    issues: [],
+  };
+  if (!observabilityConfigured()) return base;
+
+  const db = telemetryDbName();
+  const tenant = telemetryTenantId();
+  const repoFilter = repository
+    ? ` AND (NOT mapContains(ResourceAttributes, 'napier.repository') OR ResourceAttributes['napier.repository'] = '${telemetryEsc(repository)}')`
+    : "";
+
+  try {
+    const [serviceRows, edgeRows] = await Promise.all([
+      telemetryClickhouse<TelemetryServiceRow>(`
+        SELECT ServiceName AS service,
+               count() AS requests,
+               countIf(StatusCode = 2 OR HttpStatusCode >= 500) AS errors,
+               quantile(0.95)(DurationMs) AS p95Ms,
+               max(Timestamp) AS lastSeen
+        FROM ${db}.otel_traces
+        WHERE TenantId = '${telemetryEsc(tenant)}'
+          AND Timestamp >= now() - INTERVAL ${hours} HOUR${repoFilter}
+        GROUP BY ServiceName
+        ORDER BY requests DESC
+        LIMIT 100`),
+      telemetryClickhouse<TelemetryEdgeRow>(`
+        SELECT SourceService AS source,
+               TargetService AS target,
+               Protocol AS protocol,
+               EndpointOrTopic AS endpoint,
+               sumMerge(request_count) AS requests,
+               sumMerge(error_count) AS errors,
+               maxMerge(last_seen) AS lastSeen
+        FROM ${db}.service_dependency_edges
+        WHERE TenantId = '${telemetryEsc(tenant)}'
+          AND Day >= toDate(now() - INTERVAL ${hours} HOUR)
+        GROUP BY source, target, protocol, endpoint
+        ORDER BY requests DESC
+        LIMIT 50`),
+    ]);
+
+    const services: TelemetryServiceStat[] = serviceRows
+      .map((row) => ({
+        service: row.service,
+        requests: Number(row.requests),
+        errors: Number(row.errors),
+        errorRate: Number(row.requests) > 0 ? Number(row.errors) / Number(row.requests) : 0,
+        p95Ms: Number(row.p95Ms),
+        lastSeen: row.lastSeen,
+      }))
+      .filter((s) => s.service && s.requests > 0);
+
+    let edges: TelemetryEdge[] = edgeRows.map((row) => ({
+      source: row.source,
+      target: row.target,
+      protocol: row.protocol,
+      endpoint: row.endpoint,
+      requests: Number(row.requests),
+      errors: Number(row.errors),
+      errorRate: Number(row.requests) > 0 ? Number(row.errors) / Number(row.requests) : 0,
+      lastSeen: row.lastSeen,
+    }));
+    let edgesSource: TelemetrySnapshot["edgesSource"] = edges.length ? "materialized-view" : null;
+
+    // The streaming MV only sees parent/child pairs landing in one insert
+    // block; out-of-order spans are missed there. When the MV is empty but
+    // spans exist, project edges with a bounded query-time self-join.
+    if (!edges.length && services.length) {
+      const joined = await telemetryClickhouse<TelemetryEdgeRow>(`
+        SELECT parent.ServiceName AS source,
+               child.ServiceName AS target,
+               multiIf(parent.MessagingDestination != '', 'messaging', parent.RpcService != '', 'grpc', 'http') AS protocol,
+               if(parent.MessagingDestination != '', parent.MessagingDestination,
+                  if(child.HttpRoute != '', child.HttpRoute, child.SpanName)) AS endpoint,
+               count() AS requests,
+               countIf(child.StatusCode = 2 OR parent.StatusCode = 2 OR child.HttpStatusCode >= 500 OR parent.HttpStatusCode >= 500) AS errors,
+               max(child.Timestamp) AS lastSeen
+        FROM ${db}.otel_traces child
+        INNER JOIN ${db}.otel_traces parent
+          ON child.TenantId = parent.TenantId
+         AND child.TraceId = parent.TraceId
+         AND child.ParentSpanId = parent.SpanId
+        WHERE child.TenantId = '${telemetryEsc(tenant)}'
+          AND child.Timestamp >= now() - INTERVAL ${hours} HOUR
+          AND child.ServiceName != parent.ServiceName${repoFilter.replaceAll("ResourceAttributes", "child.ResourceAttributes")}
+        GROUP BY source, target, protocol, endpoint
+        ORDER BY requests DESC
+        LIMIT 50`);
+      edges = joined.map((row) => ({
+        source: row.source,
+        target: row.target,
+        protocol: row.protocol,
+        endpoint: row.endpoint,
+        requests: Number(row.requests),
+        errors: Number(row.errors),
+        errorRate: Number(row.requests) > 0 ? Number(row.errors) / Number(row.requests) : 0,
+        lastSeen: row.lastSeen,
+      }));
+      edgesSource = edges.length ? "span-join" : null;
+    }
+
+    return {
+      ...base,
+      configured: true,
+      available: true,
+      source: "clickhouse",
+      edgesSource,
+      tenant,
+      services,
+      edges,
+      issues: deriveTelemetryIssues(services, edges, hours),
+    };
+  } catch (cause) {
+    return {
+      ...base,
+      configured: true,
+      available: false,
+      error: cause instanceof Error ? cause.message : "ClickHouse query failed.",
+    };
   }
 }

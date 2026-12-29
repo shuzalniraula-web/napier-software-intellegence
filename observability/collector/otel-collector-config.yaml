@@ -1,0 +1,67 @@
+# Napier OTel Collector — customer-side zero-code instrumentation.
+#
+# Run it next to your services (Docker host, VM, or Kubernetes DaemonSet):
+#   docker run -d --name otel-collector \
+#     -v "$PWD/otel-collector-config.yaml:/etc/otelcol/config.yaml" \
+#     -e OTEL_GATEWAY_URL="https://your-gateway.example.com/v1/traces" \
+#     -e OTEL_API_KEY="your-tenant-key" \
+#     -e OTEL_TENANT_ID="default" \
+#     -p 4317:4317 -p 4318:4318 \
+#     otel/opentelemetry-collector-contrib:latest
+#
+# Your apps then export OTLP to localhost:4317 (gRPC) or :4318 (HTTP) —
+# standard SDK env vars OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+# are enough. No code changes in Napier-facing services beyond the SDK.
+#
+# Optional eBPF auto-instrumentation (no code changes at all): run Grafana
+# Beyla on the host with collector/beyla-config.yaml (see the "ebpf"
+# profile in observability/docker-compose.yml). Beyla reads HTTP/gRPC
+# traffic from the kernel and exports spans to this collector/gateway,
+# which is how queue and legacy services appear in the dependency graph
+# without manual instrumentation.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+    timeout: 5s
+    send_batch_size: 1000
+    send_batch_max_size: 2000
+  # Stamp every span with the tenant the gateway key belongs to, plus the
+  # repository this collector fronts (when set). Napier's single-repo
+  # views filter on napier.repository; tenant-wide views use tenant_id.
+  resource/tenant:
+    attributes:
+      - key: tenant_id
+        value: ${env:OTEL_TENANT_ID}
+        action: upsert
+      - key: napier.repository
+        value: ${env:NAPIER_REPOSITORY}
+        action: upsert
+
+exporters:
+  otlphttp/gateway:
+    endpoint: ${env:OTEL_GATEWAY_URL}
+    headers:
+      x-api-key: ${env:OTEL_API_KEY}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 1s
+      max_interval: 30s
+    sending_queue:
+      enabled: true
+      num_consumers: 4
+      queue_size: 10000
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch, resource/tenant]
+      exporters: [otlphttp/gateway]

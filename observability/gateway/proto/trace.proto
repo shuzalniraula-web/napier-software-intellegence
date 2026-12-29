@@ -1,0 +1,67 @@
+syntax = "proto3";
+package opentelemetry.proto.trace.v1;
+import "common.proto";
+import "resource.proto";
+
+// Minimal trace subset (fields the gateway reads) — wire-compatible with the
+// full opentelemetry-proto definitions; unknown fields are skipped.
+message TracesData { repeated ResourceSpans resource_spans = 1; }
+message ResourceSpans {
+  opentelemetry.proto.resource.v1.Resource resource = 1;
+  repeated ScopeSpans scope_spans = 2;
+  string schema_url = 3;
+}
+message ScopeSpans {
+  opentelemetry.proto.common.v1.InstrumentationScope scope = 1;
+  repeated Span spans = 2;
+  string schema_url = 3;
+}
+message Span {
+  bytes trace_id = 2;
+  bytes span_id = 3;
+  string trace_state = 4;
+  bytes parent_span_id = 5;
+  string name = 6;
+  Kind kind = 7;
+  fixed64 start_time_unix_nano = 8;
+  fixed64 end_time_unix_nano = 9;
+  repeated opentelemetry.proto.common.v1.KeyValue attributes = 10;
+  uint32 dropped_attributes_count = 11;
+  repeated Event events = 12;
+  uint32 dropped_events_count = 13;
+  repeated Link links = 14;
+  uint32 dropped_links_count = 15;
+  Status status = 17;
+  uint32 flags = 18;
+  message Event {
+    fixed64 time_unix_nano = 1;
+    string name = 2;
+    repeated opentelemetry.proto.common.v1.KeyValue attributes = 3;
+    uint32 dropped_attributes_count = 4;
+  }
+  message Link {
+    bytes trace_id = 1;
+    bytes span_id = 2;
+    string trace_state = 3;
+    repeated opentelemetry.proto.common.v1.KeyValue attributes = 4;
+    uint32 dropped_attributes_count = 5;
+    uint32 flags = 6;
+  }
+  message Status {
+    string message = 2;
+    enum StatusCode {
+      STATUS_CODE_UNSET = 0;
+      STATUS_CODE_OK = 1;
+      STATUS_CODE_ERROR = 2;
+    }
+    StatusCode code = 3;
+  }
+  enum Kind {
+    SPAN_KIND_UNSPECIFIED = 0;
+    SPAN_KIND_INTERNAL = 1;
+    SPAN_KIND_SERVER = 2;
+    SPAN_KIND_CLIENT = 3;
+    SPAN_KIND_PRODUCER = 4;
+    SPAN_KIND_CONSUMER = 5;
+  }
+}

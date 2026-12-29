@@ -1,0 +1,17 @@
+syntax = "proto3";
+package opentelemetry.proto.collector.trace.v1;
+import "trace.proto";
+
+message ExportTraceServiceRequest {
+  repeated opentelemetry.proto.trace.v1.ResourceSpans resource_spans = 1;
+}
+message ExportTraceServiceResponse {
+  message PartialSuccess {
+    int64 rejected_spans = 1;
+    string error_message = 2;
+  }
+  PartialSuccess partial_success = 1;
+}
+service TraceService {
+  rpc Export(ExportTraceServiceRequest) returns (ExportTraceServiceResponse);
+}

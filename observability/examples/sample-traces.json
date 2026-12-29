@@ -1,0 +1,78 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          { "key": "service.name", "value": { "stringValue": "checkout-api" } },
+          { "key": "napier.repository", "value": { "stringValue": "shuzalniraula-web/napier-software-intellegence" } }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": { "name": "demo" },
+          "spans": [
+            {
+              "traceId": "aa11bb22cc33dd44ee55ff66aa77bb88",
+              "spanId": "1111222233334444",
+              "name": "POST /checkout",
+              "kind": 2,
+              "startTimeUnixNano": "1893456000000000000",
+              "endTimeUnixNano": "1893456000120000000",
+              "attributes": [
+                { "key": "http.method", "value": { "stringValue": "POST" } },
+                { "key": "http.route", "value": { "stringValue": "/checkout" } },
+                { "key": "http.status_code", "value": { "intValue": "201" } }
+              ],
+              "status": { "code": 1 }
+            },
+            {
+              "traceId": "aa11bb22cc33dd44ee55ff66aa77bb88",
+              "spanId": "5555666677778888",
+              "parentSpanId": "1111222233334444",
+              "name": "charge.card",
+              "kind": 3,
+              "startTimeUnixNano": "1893456000010000000",
+              "endTimeUnixNano": "1893456000110000000",
+              "attributes": [
+                { "key": "http.method", "value": { "stringValue": "POST" } },
+                { "key": "http.route", "value": { "stringValue": "/charge" } },
+                { "key": "http.status_code", "value": { "intValue": "502" } },
+                { "key": "peer.service.name", "value": { "stringValue": "payments" } }
+              ],
+              "status": { "code": 2, "message": "upstream 502" }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          { "key": "service.name", "value": { "stringValue": "payments" } }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": { "name": "demo" },
+          "spans": [
+            {
+              "traceId": "aa11bb22cc33dd44ee55ff66aa77bb88",
+              "spanId": "9999aaaabbbbcccc",
+              "parentSpanId": "5555666677778888",
+              "name": "POST /charge",
+              "kind": 2,
+              "startTimeUnixNano": "1893456000020000000",
+              "endTimeUnixNano": "1893456000100000000",
+              "attributes": [
+                { "key": "http.method", "value": { "stringValue": "POST" } },
+                { "key": "http.route", "value": { "stringValue": "/charge" } },
+                { "key": "http.status_code", "value": { "intValue": "502" } }
+              ],
+              "status": { "code": 2, "message": "card declined upstream" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

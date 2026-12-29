@@ -8,6 +8,7 @@ import { clearIssuesCache, fetchIssuesPage0Cached } from "@/lib/issues-cache";
 import { signalContractImpact, type BoundaryContract } from "@/lib/org-boundary";
 import { githubCodeUrl } from "@/lib/consequence-explain";
 import { WorkspaceSignals, type Feed } from "@/components/team/WorkspaceSignals";
+import { TelemetryPanel } from "@/components/observability/TelemetryPanel";
 import { DependencyRibbon } from "@/components/graph/DependencyRibbon";
 import { buildIssueDependencyModel, type DependencyModel } from "@/lib/dependency-model";
 import { groupIssuesBySystem } from "@/lib/issue-groups";
@@ -1177,6 +1178,10 @@ export function WorkspaceIssues({
         >
           {loading ? "Refreshing…" : "Refresh"}
         </button>
+      </div>
+
+      <div className="mt-6">
+        <TelemetryPanel compact />
       </div>
 
       <div className="mt-6 flex flex-wrap gap-1.5" role="tablist" aria-label="Issues views">

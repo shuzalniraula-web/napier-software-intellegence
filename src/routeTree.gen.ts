@@ -88,6 +88,7 @@ import { Route as ApiMonitoringCheckRouteImport } from './routes/api.monitoring.
 import { Route as ApiMonitoringIncidentsRouteImport } from './routes/api.monitoring.incidents'
 import { Route as ApiMonitoringLiveRouteImport } from './routes/api.monitoring.live'
 import { Route as ApiNykstEvidenceRouteImport } from './routes/api.nykst.evidence'
+import { Route as ApiObservabilityLiveRouteImport } from './routes/api.observability.live'
 import { Route as ApiPrecommitGuardRouteImport } from './routes/api.precommit.guard'
 import { Route as ApiSandboxHealthRouteImport } from './routes/api.sandbox.health'
 import { Route as ApiSelfAnalyzeRouteImport } from './routes/api.self.analyze'
@@ -583,6 +584,11 @@ const ApiMonitoringLiveRoute = ApiMonitoringLiveRouteImport.update({
 const ApiNykstEvidenceRoute = ApiNykstEvidenceRouteImport.update({
   id: '/api/nykst/evidence',
   path: '/api/nykst/evidence',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiObservabilityLiveRoute = ApiObservabilityLiveRouteImport.update({
+  id: '/api/observability/live',
+  path: '/api/observability/live',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPrecommitGuardRoute = ApiPrecommitGuardRouteImport.update({
@@ -1225,6 +1231,7 @@ export interface FileRoutesByFullPath {
   '/api/monitoring/incidents': typeof ApiMonitoringIncidentsRoute
   '/api/monitoring/live': typeof ApiMonitoringLiveRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
+  '/api/observability/live': typeof ApiObservabilityLiveRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
   '/api/self/analyze': typeof ApiSelfAnalyzeRoute
@@ -1403,6 +1410,7 @@ export interface FileRoutesByTo {
   '/api/monitoring/incidents': typeof ApiMonitoringIncidentsRoute
   '/api/monitoring/live': typeof ApiMonitoringLiveRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
+  '/api/observability/live': typeof ApiObservabilityLiveRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
   '/api/self/analyze': typeof ApiSelfAnalyzeRoute
@@ -1583,6 +1591,7 @@ export interface FileRoutesById {
   '/api/monitoring/incidents': typeof ApiMonitoringIncidentsRoute
   '/api/monitoring/live': typeof ApiMonitoringLiveRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
+  '/api/observability/live': typeof ApiObservabilityLiveRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
   '/api/self/analyze': typeof ApiSelfAnalyzeRoute
@@ -1764,6 +1773,7 @@ export interface FileRouteTypes {
     | '/api/monitoring/incidents'
     | '/api/monitoring/live'
     | '/api/nykst/evidence'
+    | '/api/observability/live'
     | '/api/precommit/guard'
     | '/api/sandbox/health'
     | '/api/self/analyze'
@@ -1942,6 +1952,7 @@ export interface FileRouteTypes {
     | '/api/monitoring/incidents'
     | '/api/monitoring/live'
     | '/api/nykst/evidence'
+    | '/api/observability/live'
     | '/api/precommit/guard'
     | '/api/sandbox/health'
     | '/api/self/analyze'
@@ -2121,6 +2132,7 @@ export interface FileRouteTypes {
     | '/api/monitoring/incidents'
     | '/api/monitoring/live'
     | '/api/nykst/evidence'
+    | '/api/observability/live'
     | '/api/precommit/guard'
     | '/api/sandbox/health'
     | '/api/self/analyze'
@@ -2294,6 +2306,7 @@ export interface RootRouteChildren {
   ApiMonitoringIncidentsRoute: typeof ApiMonitoringIncidentsRoute
   ApiMonitoringLiveRoute: typeof ApiMonitoringLiveRoute
   ApiNykstEvidenceRoute: typeof ApiNykstEvidenceRoute
+  ApiObservabilityLiveRoute: typeof ApiObservabilityLiveRoute
   ApiPrecommitGuardRoute: typeof ApiPrecommitGuardRoute
   ApiSandboxHealthRoute: typeof ApiSandboxHealthRoute
   ApiSelfAnalyzeRoute: typeof ApiSelfAnalyzeRoute
@@ -2908,6 +2921,13 @@ declare module '@tanstack/react-router' {
       path: '/api/nykst/evidence'
       fullPath: '/api/nykst/evidence'
       preLoaderRoute: typeof ApiNykstEvidenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/observability/live': {
+      id: '/api/observability/live'
+      path: '/api/observability/live'
+      fullPath: '/api/observability/live'
+      preLoaderRoute: typeof ApiObservabilityLiveRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/precommit/guard': {
@@ -3890,6 +3910,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMonitoringIncidentsRoute: ApiMonitoringIncidentsRoute,
   ApiMonitoringLiveRoute: ApiMonitoringLiveRoute,
   ApiNykstEvidenceRoute: ApiNykstEvidenceRoute,
+  ApiObservabilityLiveRoute: ApiObservabilityLiveRoute,
   ApiPrecommitGuardRoute: ApiPrecommitGuardRoute,
   ApiSandboxHealthRoute: ApiSandboxHealthRoute,
   ApiSelfAnalyzeRoute: ApiSelfAnalyzeRoute,

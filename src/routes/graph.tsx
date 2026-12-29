@@ -18,6 +18,7 @@ import { ApiSettingsListener } from "@/components/graph/ApiSettings";
 import { FirstRunGuide } from "@/components/graph/FirstRunGuide";
 import { useCoreAiMemory } from "@/lib/core-ai-memory";
 import { rankIssues } from "@/lib/issue-priority";
+import type { TelemetrySnapshot } from "@/lib/observability";
 import { TreePanel } from "@/components/graph/TreePanel";
 import { UploadModal } from "@/components/graph/UploadModal";
 import { WorkspaceUpload } from "@/components/team/WorkspaceUpload";
@@ -644,15 +645,51 @@ function GraphPage() {
     "/",
   );
   const repoMemory = useCoreAiMemory(snapshot?.repository_full_name ?? "");
+  // Live telemetry (OpenTelemetry → ClickHouse): error-rate/latency findings
+  // rank beside static-analysis problems in Issues. Unconfigured = no-op.
+  const [telemetry, setTelemetry] = useState<TelemetrySnapshot | null>(null);
+  useEffect(() => {
+    const repository = snapshot?.repository_full_name;
+    if (!repository) return;
+    let alive = true;
+    fetch(`/api/observability/live?repo=${encodeURIComponent(repository)}`)
+      .then((r) => r.json())
+      .then((body) => {
+        if (alive) setTelemetry(body as TelemetrySnapshot);
+      })
+      .catch(() => {
+        if (alive) setTelemetry(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [snapshot?.repository_full_name]);
+  const telemetryIssues = useMemo(() => {
+    if (!telemetry?.configured || !telemetry.issues.length) return [];
+    const services = snapshot?.payload.analysis?.services ?? [];
+    return telemetry.issues.map((issue) => ({
+      id: issue.id,
+      title: issue.title,
+      state: issue.state,
+      likelyFiles:
+        services.find((s) => s.name === issue.service)?.files.slice(0, 8) ?? issue.likelyFiles,
+      evidence: issue.evidence,
+      area: issue.area,
+      severity: issue.severity,
+      owner: issue.owner,
+      ...(issue.lastSeen ? { createdAt: issue.lastSeen } : {}),
+    }));
+  }, [telemetry, snapshot]);
+
   // Relevance is silent: code problems simply appear in the order the user is
   // most likely to care about, based on questions they already asked.
   const orderedProblems = useMemo(
     () =>
       rankIssues(
-        problems,
+        [...problems, ...telemetryIssues],
         repoMemory.items.map((item) => ({ question: item.question })),
       ),
-    [problems, repoMemory.items],
+    [problems, telemetryIssues, repoMemory.items],
   );
 
   const path = useMemo(() => {

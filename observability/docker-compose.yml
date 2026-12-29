@@ -1,0 +1,91 @@
+# Napier observability stack: ClickHouse + OTLP gateway (+ optional collector).
+#
+#   docker compose -f observability/docker-compose.yml up -d --build
+#   # send a test batch:
+#   curl -s -X POST localhost:4318/v1/traces \
+#     -H "x-api-key: demo-key" -H "content-type: application/json" \
+#     -d @observability/examples/sample-traces.json
+#   # check the projected dependency graph:
+#   curl -s "localhost:8123/?query=SELECT SourceService, TargetService, Protocol, sumMerge(request_count) FROM napier.service_dependency_edges GROUP BY 1,2,3 FORMAT JSON"
+#
+# Set CLICKHOUSE_PASSWORD (and OTEL_API_KEYS) in your environment for any
+# deployment beyond a laptop; the defaults below are local-demo values.
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    container_name: napier-otel-clickhouse
+    environment:
+      CLICKHOUSE_DB: napier
+      CLICKHOUSE_USER: default
+      # Local-demo default (set a real CLICKHOUSE_PASSWORD beyond a laptop);
+      # empty would lock ClickHouse to localhost-only inside the container.
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-napier-demo-password}
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    volumes:
+      - ch-data:/var/lib/clickhouse
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-observability.sql:ro
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  gateway:
+    build: ./gateway
+    container_name: napier-otel-gateway
+    environment:
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_DB: napier
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-napier-demo-password}
+      OTEL_API_KEYS: ${OTEL_API_KEYS:-demo-key:default}
+      OTEL_BATCH_MAX_SIZE: "1000"
+      OTEL_FLUSH_MS: "500"
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+
+  collector:
+    profiles: ["full"]
+    image: otel/opentelemetry-collector-contrib:latest
+    container_name: napier-otel-collector
+    command: ["--config", "/etc/otelcol/config.yaml"]
+    environment:
+      OTEL_GATEWAY_URL: http://gateway:4318/v1/traces
+      OTEL_API_KEY: ${OTEL_COLLECTOR_KEY:-demo-key}
+      OTEL_TENANT_ID: ${OTEL_TENANT_ID:-default}
+      NAPIER_REPOSITORY: ${NAPIER_REPOSITORY:-}
+    ports:
+      - "4319:4317"
+      - "4320:4318"
+    volumes:
+      - ./collector/otel-collector-config.yaml:/etc/otelcol/config.yaml:ro
+    depends_on:
+      - gateway
+
+  beyla:
+    # Optional eBPF auto-instrumentation. Linux hosts only; needs
+    # privileged + host pid namespace. Edit collector/beyla-config.yaml
+    # ports for your services first.
+    profiles: ["ebpf"]
+    image: grafana/beyla:latest
+    container_name: napier-beyla
+    privileged: true
+    pid: "host"
+    user: root
+    volumes:
+      - ./collector/beyla-config.yaml:/etc/beyla/config.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      BEYLA_CONFIG_PATH: /etc/beyla/config.yaml
+    depends_on:
+      - gateway
+
+volumes:
+  ch-data:
