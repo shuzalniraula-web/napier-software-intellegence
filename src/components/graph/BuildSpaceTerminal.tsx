@@ -200,9 +200,7 @@ export function BuildSpaceTerminal() {
             </button>
             <button
               type="button"
-              onClick={() =>
-                sendCommand("test -f ~/.codex/auth.json && codex || codex login --device-auth")
-              }
+              onClick={() => sendCommand("start-codex")}
               disabled={status !== "connected"}
               className="border-border bg-surface hover:bg-surface-2 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm transition disabled:opacity-40"
             >

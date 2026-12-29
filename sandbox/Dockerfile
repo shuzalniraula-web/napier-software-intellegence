@@ -37,6 +37,11 @@ COPY sandbox/pty-server.mjs ./
 COPY cli/napier.mjs /usr/local/bin/napier
 RUN chmod +x /usr/local/bin/napier
 
+# Guided Codex starter: device-code flow with an inline explanation (and
+# API-key fallback) when the account setting blocks device sign-in.
+COPY sandbox/start-codex.sh /usr/local/bin/start-codex
+RUN chmod +x /usr/local/bin/start-codex
+
 # Pre-seeded templates the bridge copies into each new user's home:
 # the Napier Agent Skill (auto-discovered by Claude Code), Codex's
 # AGENTS.md, and the MCP config (Napier token via env reference only).
