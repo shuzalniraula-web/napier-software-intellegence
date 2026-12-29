@@ -1802,6 +1802,7 @@ function AgentRunnerCard({
   };
   const [showConnect, setShowConnect] = useState(false);
   const [agentMenuOpen, setAgentMenuOpen] = useState(false);
+  const [showNvidiaHelp, setShowNvidiaHelp] = useState(false);
   const [issueId, setIssueId] = useState(issues[0]?.id ?? "");
   const [prompt, setPrompt] = useState("");
   const [running, setRunning] = useState(false);
@@ -2329,15 +2330,7 @@ function AgentRunnerCard({
                 <p className="text-muted-foreground">
                   Free models — no key, no connect step. Type below and press Run free.
                 </p>
-              ) : (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <p className="text-muted-foreground">
-                    {agent === "opencode"
-                      ? "Pick a provider below — free models need no key."
-                      : `Use the ⋯ button in the prompt box below to connect ${AGENT_LABELS[agent]}.`}
-                  </p>
-                </div>
-              )}
+              ) : null}
             </div>
             {connectionMessage && (
               <p
@@ -2851,6 +2844,113 @@ function AgentRunnerCard({
                             </button>
                           );
                         })}
+                        <div className="border-border/60 mx-2 my-1 border-t" />
+                        <button
+                          type="button"
+                          onClick={() => setShowNvidiaHelp((v) => !v)}
+                          className="hover:bg-foreground/[0.06] flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors"
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-medium">NVIDIA NIM</span>
+                            <span className="text-muted-foreground block text-[10px]">
+                              Free developer API key from NVIDIA — no card to start
+                            </span>
+                          </span>
+                          {connections?.some((c) => c.agent === "opencode") ? (
+                            <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-emerald-400">
+                              <span className="size-1.5 rounded-full bg-emerald-400" />
+                              OpenCode connected
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground shrink-0 text-[10px] font-medium">
+                              How to get it →
+                            </span>
+                          )}
+                        </button>
+                        {showNvidiaHelp && (
+                          <div className="bg-foreground/[0.04] mx-1 mb-1 space-y-1.5 rounded-lg p-2.5 text-[11px] leading-relaxed">
+                            <p>
+                              <span className="font-semibold">Get a free NVIDIA NIM key:</span>
+                            </p>
+                            <p className="text-muted-foreground">
+                              1. Open{" "}
+                              <a
+                                href="https://build.nvidia.com"
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-primary font-medium underline underline-offset-2"
+                              >
+                                build.nvidia.com
+                              </a>{" "}
+                              and sign in / create a free NVIDIA account.
+                            </p>
+                            <p className="text-muted-foreground">
+                              2. Open the API catalog, pick a model (for example a Llama coder
+                              model), and click <span className="text-foreground">Get API Key</span>{" "}
+                              — developer access is free to start.
+                            </p>
+                            <p className="text-muted-foreground">
+                              3. Paste the <code className="font-mono">nvapi-…</code> key using the
+                              button below.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAgent("opencode");
+                                setOpencodeProvider("nvidia");
+                                setShowConnect(true);
+                                setAgentMenuOpen(false);
+                                setShowNvidiaHelp(false);
+                              }}
+                              className="text-primary pt-1 text-[11px] font-semibold underline-offset-4 hover:underline"
+                            >
+                              I have a key — connect NVIDIA →
+                            </button>
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAgent("opencode");
+                            setCredentialKind("api_key");
+                            setShowConnect(true);
+                            setAgentMenuOpen(false);
+                          }}
+                          className="hover:bg-foreground/[0.06] flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors"
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-medium">Custom API key</span>
+                            <span className="text-muted-foreground block text-[10px]">
+                              Any provider key — OpenAI, Anthropic, DeepSeek, Groq, Mistral…
+                            </span>
+                          </span>
+                          <span className="text-muted-foreground shrink-0 text-[10px] font-medium">
+                            Paste key →
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAgent("claude");
+                            setShowConnect(true);
+                            setAgentMenuOpen(false);
+                            // The agent-change effect resets the kind to
+                            // "subscription" for Claude; set the custom
+                            // endpoint kind right after it settles.
+                            window.setTimeout(() => setCredentialKind("custom_endpoint"), 0);
+                          }}
+                          className="hover:bg-foreground/[0.06] flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors"
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-medium">Custom endpoint</span>
+                            <span className="text-muted-foreground block text-[10px]">
+                              Your own base URL + token (Anthropic-compatible gateway)
+                            </span>
+                          </span>
+                          <span className="text-muted-foreground shrink-0 text-[10px] font-medium">
+                            Connect →
+                          </span>
+                        </button>
                       </div>
                     )}
                   </div>
