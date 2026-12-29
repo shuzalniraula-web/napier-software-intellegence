@@ -1803,6 +1803,7 @@ function AgentRunnerCard({
   const [showConnect, setShowConnect] = useState(false);
   const [agentMenuOpen, setAgentMenuOpen] = useState(false);
   const [showNvidiaHelp, setShowNvidiaHelp] = useState(false);
+  const [agentSubOpen, setAgentSubOpen] = useState(false);
   const [issueId, setIssueId] = useState(issues[0]?.id ?? "");
   const [prompt, setPrompt] = useState("");
   const [running, setRunning] = useState(false);
@@ -2605,53 +2606,6 @@ function AgentRunnerCard({
         )}
         {simple && (
           <div className="space-y-3">
-            <div className="bg-foreground/[0.045] mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded-full p-1">
-              {AGENT_IDS.map((id) => {
-                const active = agent === id;
-                const connected = connections?.some((c) => c.agent === id);
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      setAgent(id);
-                      if (!connected) {
-                        if (id === "claude" && onOpenNativeClaude) onOpenNativeClaude();
-                        else if (id === "cursor" && onOpenNativeCursor) onOpenNativeCursor();
-                        else if (id === "codex" && onOpenNativeCodex) onOpenNativeCodex();
-                        else setShowConnect(true);
-                      }
-                    }}
-                    className={cn(
-                      "relative rounded-full px-3 py-1.5 text-[12px] transition-colors",
-                      active
-                        ? "text-background"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="agent-pill-fill"
-                        transition={SPRING_BOUNCY}
-                        className="bg-foreground absolute inset-0 rounded-full"
-                      />
-                    )}
-                    <span className="relative z-10 flex items-center gap-1.5">
-                      {AGENT_LABELS[id]}
-                      {connected && (
-                        <span
-                          className={cn(
-                            "inline-block size-1 rounded-full",
-                            active ? "bg-emerald-400" : "bg-emerald-500/80",
-                          )}
-                          aria-label="connected"
-                        />
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
             {agent === "opencode" && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px]">
                 <label className="text-muted-foreground inline-flex items-center gap-2">
@@ -2769,7 +2723,10 @@ function AgentRunnerCard({
                   <div className="relative">
                     <button
                       type="button"
-                      onClick={() => setAgentMenuOpen((v) => !v)}
+                      onClick={() => {
+                        if (agentMenuOpen) setAgentSubOpen(false);
+                        setAgentMenuOpen(!agentMenuOpen);
+                      }}
                       aria-label="Agent connections: connect Claude Code, Codex, Cursor, OpenCode or another agent"
                       aria-expanded={agentMenuOpen}
                       title="Connect agents"
@@ -2784,9 +2741,27 @@ function AgentRunnerCard({
                     </button>
                     {agentMenuOpen && (
                       <div className="border-border bg-card absolute bottom-full left-0 z-30 mb-2 w-72 rounded-xl border p-1.5 text-left shadow-2xl">
-                        <p className="text-muted-foreground px-2 py-1 text-[10px] font-semibold tracking-wide uppercase">
-                          Connect an agent
-                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setAgentSubOpen((v) => !v)}
+                          aria-expanded={agentSubOpen}
+                          className="hover:bg-foreground/[0.06] flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors"
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-medium">Agent</span>
+                            <span className="text-muted-foreground block text-[10px]">
+                              Current: {AGENT_LABELS[agent]}
+                              {connections?.some((c) => c.agent === agent)
+                                ? " · Connected"
+                                : " · Not connected"}
+                            </span>
+                          </span>
+                          <span className="text-muted-foreground shrink-0 text-[10px] font-medium">
+                            {agentSubOpen ? "Close" : "Switch / connect →"}
+                          </span>
+                        </button>
+                        {agentSubOpen && (
+                          <>
                         {AGENT_IDS.map((id) => {
                           const connected = connections?.some((c) => c.agent === id) ?? false;
                           const isActive = agent === id;
@@ -2797,6 +2772,7 @@ function AgentRunnerCard({
                               onClick={() => {
                                 setAgent(id);
                                 setAgentMenuOpen(false);
+                                setAgentSubOpen(false);
                                 if (connected) return;
                                 if (id === "claude" && onOpenNativeClaude) onOpenNativeClaude();
                                 else if (id === "cursor" && onOpenNativeCursor) onOpenNativeCursor();
@@ -2951,6 +2927,8 @@ function AgentRunnerCard({
                             Connect →
                           </span>
                         </button>
+                        </>
+                        )}
                       </div>
                     )}
                   </div>

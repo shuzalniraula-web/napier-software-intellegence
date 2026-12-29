@@ -60,7 +60,6 @@ type FileContentState =
 const SECTION_LINKS: Array<{ id: SectionId; label: string }> = [
   { id: "plan", label: "Plan & context" },
   { id: "files", label: "Files & impact" },
-  { id: "models", label: "Free & provider models" },
 ];
 
 export function BuildspaceSimple({
