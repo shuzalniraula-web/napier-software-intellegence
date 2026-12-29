@@ -1,5 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { requireGithubToken } from "@/lib/integrations/github";
+import {
+  requireMonitoringAccess,
+  monitoringUnauthorized,
+} from "@/lib/monitoring-auth.server";
 import { asError } from "@/lib/self-heal/repository";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import { loadMonitoringSnapshot, registerLiveTarget } from "@/lib/monitoring.server";
@@ -16,7 +19,8 @@ import { loadMonitoringSnapshot, registerLiveTarget } from "@/lib/monitoring.ser
  *
  *   POST /api/monitoring/live { repository, url }
  *        -> registers a live URL for the 5-minute watchdog probes.
- *        Requires a connected GitHub session like every other route here.
+ *        Auth: GitHub session cookie, or an MCP credential (nyk_ token /
+ *        OAuth) as Authorization: Bearer — the path the CLI and agents use.
  */
 
 function repoParam(request: Request): string {
@@ -31,7 +35,7 @@ export const Route = createFileRoute("/api/monitoring/live")({
         if (rateLimited(callerKey(request)))
           return Response.json({ error: "Too many requests. Try again shortly." }, { status: 429 });
         try {
-          requireGithubToken(request);
+          if (!(await requireMonitoringAccess(request))) return monitoringUnauthorized();
           const repository = repoParam(request);
           const [owner, name] = repository.split("/");
           if (!owner || !name)
@@ -55,7 +59,7 @@ export const Route = createFileRoute("/api/monitoring/live")({
         if (rateLimited(callerKey(request)))
           return Response.json({ error: "Too many requests. Try again shortly." }, { status: 429 });
         try {
-          requireGithubToken(request);
+          if (!(await requireMonitoringAccess(request))) return monitoringUnauthorized();
           const body = (await request.json().catch(() => null)) as {
             repository?: unknown;
             url?: unknown;

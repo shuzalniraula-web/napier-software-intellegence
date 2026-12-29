@@ -25,7 +25,7 @@ describe("MCP tool surface", () => {
     for (const tool of TOOLS) expect(surface).toContain(tool.name);
   });
 
-  test("the server exposes exactly eleven tools", () => {
+  test("the server exposes exactly fourteen tools", () => {
     const server = readFileSync("src/lib/mcp.server.ts", "utf8");
     const analysis = readFileSync("src/lib/analysis/tools.ts", "utf8");
     // Tool names all contain an underscore; "nykst" on its own is the server
@@ -38,6 +38,8 @@ describe("MCP tool surface", () => {
       "find_usages",
       "get_architecture",
       "get_impact",
+      "get_monitoring_status",
+      "list_incidents",
       "list_repositories",
       "nykst_begin",
       "nykst_blast_radius",
@@ -46,6 +48,7 @@ describe("MCP tool surface", () => {
       "nykst_propose_change",
       "nykst_share_finding",
       "search_files",
+      "trigger_health_check",
     ]);
   });
 });

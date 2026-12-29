@@ -37,6 +37,7 @@ import { Route as ValueRouteImport } from './routes/value'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known.$'
 import { Route as AdminActivationRouteImport } from './routes/admin.activation'
 import { Route as ApiDiagnosisRouteImport } from './routes/api.diagnosis'
+import { Route as ApiHealthRouteImport } from './routes/api.health'
 import { Route as ApiLoopRouteImport } from './routes/api.loop'
 import { Route as ApiMcpRouteImport } from './routes/api.mcp'
 import { Route as ApiMcpTokensRouteImport } from './routes/api.mcp-tokens'
@@ -81,6 +82,9 @@ import { Route as ApiIssuesDepthRouteImport } from './routes/api.issues.depth'
 import { Route as ApiIssuesGatesRouteImport } from './routes/api.issues.gates'
 import { Route as ApiIssuesSourcesRouteImport } from './routes/api.issues.sources'
 import { Route as ApiMcpToolsRouteImport } from './routes/api.mcp.tools'
+import { Route as ApiMcpToolsDotjsonRouteImport } from './routes/api.mcp.tools[.]json'
+import { Route as ApiMonitoringCheckRouteImport } from './routes/api.monitoring.check'
+import { Route as ApiMonitoringIncidentsRouteImport } from './routes/api.monitoring.incidents'
 import { Route as ApiMonitoringLiveRouteImport } from './routes/api.monitoring.live'
 import { Route as ApiNykstEvidenceRouteImport } from './routes/api.nykst.evidence'
 import { Route as ApiPrecommitGuardRouteImport } from './routes/api.precommit.guard'
@@ -94,6 +98,7 @@ import { Route as ApiSelfIssuesLiveRouteImport } from './routes/api.self.issues-
 import { Route as ApiSelfLiveWatchRouteImport } from './routes/api.self.live-watch'
 import { Route as ApiSelfScanRouteImport } from './routes/api.self.scan'
 import { Route as ApiSelfUploadRouteImport } from './routes/api.self.upload'
+import { Route as ApiSkillsNapierRouteImport } from './routes/api.skills.napier'
 import { Route as ApiTeamContextForRepoRouteImport } from './routes/api.team.context-for-repo'
 import { Route as ApiTeamWorkspacesRouteImport } from './routes/api.team.workspaces'
 import { Route as ApiTermsAcceptRouteImport } from './routes/api.terms.accept'
@@ -321,6 +326,11 @@ const ApiDiagnosisRoute = ApiDiagnosisRouteImport.update({
   path: '/api/diagnosis',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLoopRoute = ApiLoopRouteImport.update({
   id: '/api/loop',
   path: '/api/loop',
@@ -483,14 +493,14 @@ const ApiCursorSessionRoute = ApiCursorSessionRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthWebhooksRoute = ApiHealthWebhooksRouteImport.update({
-  id: '/api/health/webhooks',
-  path: '/api/health/webhooks',
-  getParentRoute: () => rootRouteImport,
+  id: '/webhooks',
+  path: '/webhooks',
+  getParentRoute: () => ApiHealthRoute,
 } as any)
 const ApiHealthWorkspaceDataRoute = ApiHealthWorkspaceDataRouteImport.update({
-  id: '/api/health/workspace-data',
-  path: '/api/health/workspace-data',
-  getParentRoute: () => rootRouteImport,
+  id: '/workspace-data',
+  path: '/workspace-data',
+  getParentRoute: () => ApiHealthRoute,
 } as any)
 const ApiIntegrationsConnectorsRoute =
   ApiIntegrationsConnectorsRouteImport.update({
@@ -543,6 +553,21 @@ const ApiMcpToolsRoute = ApiMcpToolsRouteImport.update({
   id: '/tools',
   path: '/tools',
   getParentRoute: () => ApiMcpRoute,
+} as any)
+const ApiMcpToolsDotjsonRoute = ApiMcpToolsDotjsonRouteImport.update({
+  id: '/tools.json',
+  path: '/tools.json',
+  getParentRoute: () => ApiMcpRoute,
+} as any)
+const ApiMonitoringCheckRoute = ApiMonitoringCheckRouteImport.update({
+  id: '/api/monitoring/check',
+  path: '/api/monitoring/check',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMonitoringIncidentsRoute = ApiMonitoringIncidentsRouteImport.update({
+  id: '/api/monitoring/incidents',
+  path: '/api/monitoring/incidents',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMonitoringLiveRoute = ApiMonitoringLiveRouteImport.update({
   id: '/api/monitoring/live',
@@ -607,6 +632,11 @@ const ApiSelfScanRoute = ApiSelfScanRouteImport.update({
 const ApiSelfUploadRoute = ApiSelfUploadRouteImport.update({
   id: '/api/self/upload',
   path: '/api/self/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSkillsNapierRoute = ApiSkillsNapierRouteImport.update({
+  id: '/api/skills/napier',
+  path: '/api/skills/napier',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTeamContextForRepoRoute = ApiTeamContextForRepoRouteImport.update({
@@ -1138,6 +1168,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/activation': typeof AdminActivationRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
+  '/api/health': typeof ApiHealthRouteWithChildren
   '/api/loop': typeof ApiLoopRoute
   '/api/mcp': typeof ApiMcpRouteWithChildren
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
@@ -1182,6 +1213,9 @@ export interface FileRoutesByFullPath {
   '/api/issues/gates': typeof ApiIssuesGatesRoute
   '/api/issues/sources': typeof ApiIssuesSourcesRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
+  '/api/mcp/tools.json': typeof ApiMcpToolsDotjsonRoute
+  '/api/monitoring/check': typeof ApiMonitoringCheckRoute
+  '/api/monitoring/incidents': typeof ApiMonitoringIncidentsRoute
   '/api/monitoring/live': typeof ApiMonitoringLiveRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
@@ -1195,6 +1229,7 @@ export interface FileRoutesByFullPath {
   '/api/self/live-watch': typeof ApiSelfLiveWatchRoute
   '/api/self/scan': typeof ApiSelfScanRoute
   '/api/self/upload': typeof ApiSelfUploadRoute
+  '/api/skills/napier': typeof ApiSkillsNapierRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/terms/accept': typeof ApiTermsAcceptRoute
@@ -1310,6 +1345,7 @@ export interface FileRoutesByTo {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/activation': typeof AdminActivationRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
+  '/api/health': typeof ApiHealthRouteWithChildren
   '/api/loop': typeof ApiLoopRoute
   '/api/mcp': typeof ApiMcpRouteWithChildren
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
@@ -1354,6 +1390,9 @@ export interface FileRoutesByTo {
   '/api/issues/gates': typeof ApiIssuesGatesRoute
   '/api/issues/sources': typeof ApiIssuesSourcesRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
+  '/api/mcp/tools.json': typeof ApiMcpToolsDotjsonRoute
+  '/api/monitoring/check': typeof ApiMonitoringCheckRoute
+  '/api/monitoring/incidents': typeof ApiMonitoringIncidentsRoute
   '/api/monitoring/live': typeof ApiMonitoringLiveRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
@@ -1367,6 +1406,7 @@ export interface FileRoutesByTo {
   '/api/self/live-watch': typeof ApiSelfLiveWatchRoute
   '/api/self/scan': typeof ApiSelfScanRoute
   '/api/self/upload': typeof ApiSelfUploadRoute
+  '/api/skills/napier': typeof ApiSkillsNapierRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/terms/accept': typeof ApiTermsAcceptRoute
@@ -1484,6 +1524,7 @@ export interface FileRoutesById {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/activation': typeof AdminActivationRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
+  '/api/health': typeof ApiHealthRouteWithChildren
   '/api/loop': typeof ApiLoopRoute
   '/api/mcp': typeof ApiMcpRouteWithChildren
   '/api/mcp-tokens': typeof ApiMcpTokensRoute
@@ -1528,6 +1569,9 @@ export interface FileRoutesById {
   '/api/issues/gates': typeof ApiIssuesGatesRoute
   '/api/issues/sources': typeof ApiIssuesSourcesRoute
   '/api/mcp/tools': typeof ApiMcpToolsRoute
+  '/api/mcp/tools.json': typeof ApiMcpToolsDotjsonRoute
+  '/api/monitoring/check': typeof ApiMonitoringCheckRoute
+  '/api/monitoring/incidents': typeof ApiMonitoringIncidentsRoute
   '/api/monitoring/live': typeof ApiMonitoringLiveRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
@@ -1541,6 +1585,7 @@ export interface FileRoutesById {
   '/api/self/live-watch': typeof ApiSelfLiveWatchRoute
   '/api/self/scan': typeof ApiSelfScanRoute
   '/api/self/upload': typeof ApiSelfUploadRoute
+  '/api/skills/napier': typeof ApiSkillsNapierRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/terms/accept': typeof ApiTermsAcceptRoute
@@ -1659,6 +1704,7 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/admin/activation'
     | '/api/diagnosis'
+    | '/api/health'
     | '/api/loop'
     | '/api/mcp'
     | '/api/mcp-tokens'
@@ -1703,6 +1749,9 @@ export interface FileRouteTypes {
     | '/api/issues/gates'
     | '/api/issues/sources'
     | '/api/mcp/tools'
+    | '/api/mcp/tools.json'
+    | '/api/monitoring/check'
+    | '/api/monitoring/incidents'
     | '/api/monitoring/live'
     | '/api/nykst/evidence'
     | '/api/precommit/guard'
@@ -1716,6 +1765,7 @@ export interface FileRouteTypes {
     | '/api/self/live-watch'
     | '/api/self/scan'
     | '/api/self/upload'
+    | '/api/skills/napier'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/terms/accept'
@@ -1831,6 +1881,7 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/admin/activation'
     | '/api/diagnosis'
+    | '/api/health'
     | '/api/loop'
     | '/api/mcp'
     | '/api/mcp-tokens'
@@ -1875,6 +1926,9 @@ export interface FileRouteTypes {
     | '/api/issues/gates'
     | '/api/issues/sources'
     | '/api/mcp/tools'
+    | '/api/mcp/tools.json'
+    | '/api/monitoring/check'
+    | '/api/monitoring/incidents'
     | '/api/monitoring/live'
     | '/api/nykst/evidence'
     | '/api/precommit/guard'
@@ -1888,6 +1942,7 @@ export interface FileRouteTypes {
     | '/api/self/live-watch'
     | '/api/self/scan'
     | '/api/self/upload'
+    | '/api/skills/napier'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/terms/accept'
@@ -2004,6 +2059,7 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/admin/activation'
     | '/api/diagnosis'
+    | '/api/health'
     | '/api/loop'
     | '/api/mcp'
     | '/api/mcp-tokens'
@@ -2048,6 +2104,9 @@ export interface FileRouteTypes {
     | '/api/issues/gates'
     | '/api/issues/sources'
     | '/api/mcp/tools'
+    | '/api/mcp/tools.json'
+    | '/api/monitoring/check'
+    | '/api/monitoring/incidents'
     | '/api/monitoring/live'
     | '/api/nykst/evidence'
     | '/api/precommit/guard'
@@ -2061,6 +2120,7 @@ export interface FileRouteTypes {
     | '/api/self/live-watch'
     | '/api/self/scan'
     | '/api/self/upload'
+    | '/api/skills/napier'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/terms/accept'
@@ -2178,6 +2238,7 @@ export interface RootRouteChildren {
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   AdminActivationRoute: typeof AdminActivationRoute
   ApiDiagnosisRoute: typeof ApiDiagnosisRoute
+  ApiHealthRoute: typeof ApiHealthRouteWithChildren
   ApiLoopRoute: typeof ApiLoopRoute
   ApiMcpRoute: typeof ApiMcpRouteWithChildren
   ApiMcpTokensRoute: typeof ApiMcpTokensRoute
@@ -2207,8 +2268,6 @@ export interface RootRouteChildren {
   ApiConsequencePourRoute: typeof ApiConsequencePourRoute
   ApiCursorRollbackRoute: typeof ApiCursorRollbackRoute
   ApiCursorSessionRoute: typeof ApiCursorSessionRoute
-  ApiHealthWebhooksRoute: typeof ApiHealthWebhooksRoute
-  ApiHealthWorkspaceDataRoute: typeof ApiHealthWorkspaceDataRoute
   ApiIntegrationsConnectorsRoute: typeof ApiIntegrationsConnectorsRoute
   ApiInternalObserveRoute: typeof ApiInternalObserveRoute
   ApiInternalRetuneRoute: typeof ApiInternalRetuneRoute
@@ -2218,6 +2277,8 @@ export interface RootRouteChildren {
   ApiIssuesDepthRoute: typeof ApiIssuesDepthRoute
   ApiIssuesGatesRoute: typeof ApiIssuesGatesRoute
   ApiIssuesSourcesRoute: typeof ApiIssuesSourcesRoute
+  ApiMonitoringCheckRoute: typeof ApiMonitoringCheckRoute
+  ApiMonitoringIncidentsRoute: typeof ApiMonitoringIncidentsRoute
   ApiMonitoringLiveRoute: typeof ApiMonitoringLiveRoute
   ApiNykstEvidenceRoute: typeof ApiNykstEvidenceRoute
   ApiPrecommitGuardRoute: typeof ApiPrecommitGuardRoute
@@ -2231,6 +2292,7 @@ export interface RootRouteChildren {
   ApiSelfLiveWatchRoute: typeof ApiSelfLiveWatchRoute
   ApiSelfScanRoute: typeof ApiSelfScanRoute
   ApiSelfUploadRoute: typeof ApiSelfUploadRoute
+  ApiSkillsNapierRoute: typeof ApiSkillsNapierRoute
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
   ApiTeamWorkspacesRoute: typeof ApiTeamWorkspacesRouteWithChildren
   ApiTermsAcceptRoute: typeof ApiTermsAcceptRoute
@@ -2478,6 +2540,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDiagnosisRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/loop': {
       id: '/api/loop'
       path: '/api/loop'
@@ -2704,17 +2773,17 @@ declare module '@tanstack/react-router' {
     }
     '/api/health/webhooks': {
       id: '/api/health/webhooks'
-      path: '/api/health/webhooks'
+      path: '/webhooks'
       fullPath: '/api/health/webhooks'
       preLoaderRoute: typeof ApiHealthWebhooksRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ApiHealthRoute
     }
     '/api/health/workspace-data': {
       id: '/api/health/workspace-data'
-      path: '/api/health/workspace-data'
+      path: '/workspace-data'
       fullPath: '/api/health/workspace-data'
       preLoaderRoute: typeof ApiHealthWorkspaceDataRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ApiHealthRoute
     }
     '/api/integrations/connectors': {
       id: '/api/integrations/connectors'
@@ -2785,6 +2854,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/mcp/tools'
       preLoaderRoute: typeof ApiMcpToolsRouteImport
       parentRoute: typeof ApiMcpRoute
+    }
+    '/api/mcp/tools.json': {
+      id: '/api/mcp/tools.json'
+      path: '/tools.json'
+      fullPath: '/api/mcp/tools.json'
+      preLoaderRoute: typeof ApiMcpToolsDotjsonRouteImport
+      parentRoute: typeof ApiMcpRoute
+    }
+    '/api/monitoring/check': {
+      id: '/api/monitoring/check'
+      path: '/api/monitoring/check'
+      fullPath: '/api/monitoring/check'
+      preLoaderRoute: typeof ApiMonitoringCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/monitoring/incidents': {
+      id: '/api/monitoring/incidents'
+      path: '/api/monitoring/incidents'
+      fullPath: '/api/monitoring/incidents'
+      preLoaderRoute: typeof ApiMonitoringIncidentsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/monitoring/live': {
       id: '/api/monitoring/live'
@@ -2875,6 +2965,13 @@ declare module '@tanstack/react-router' {
       path: '/api/self/upload'
       fullPath: '/api/self/upload'
       preLoaderRoute: typeof ApiSelfUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/skills/napier': {
+      id: '/api/skills/napier'
+      path: '/api/skills/napier'
+      fullPath: '/api/skills/napier'
+      preLoaderRoute: typeof ApiSkillsNapierRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/team/context-for-repo': {
@@ -3505,8 +3602,23 @@ const TeamRouteChildren: TeamRouteChildren = {
 
 const TeamRouteWithChildren = TeamRoute._addFileChildren(TeamRouteChildren)
 
+interface ApiHealthRouteChildren {
+  ApiHealthWebhooksRoute: typeof ApiHealthWebhooksRoute
+  ApiHealthWorkspaceDataRoute: typeof ApiHealthWorkspaceDataRoute
+}
+
+const ApiHealthRouteChildren: ApiHealthRouteChildren = {
+  ApiHealthWebhooksRoute: ApiHealthWebhooksRoute,
+  ApiHealthWorkspaceDataRoute: ApiHealthWorkspaceDataRoute,
+}
+
+const ApiHealthRouteWithChildren = ApiHealthRoute._addFileChildren(
+  ApiHealthRouteChildren,
+)
+
 interface ApiMcpRouteChildren {
   ApiMcpToolsRoute: typeof ApiMcpToolsRoute
+  ApiMcpToolsDotjsonRoute: typeof ApiMcpToolsDotjsonRoute
   ApiMcpOauthAuthorizeRoute: typeof ApiMcpOauthAuthorizeRoute
   ApiMcpOauthProtectedResourceRoute: typeof ApiMcpOauthProtectedResourceRoute
   ApiMcpOauthRegisterRoute: typeof ApiMcpOauthRegisterRoute
@@ -3515,6 +3627,7 @@ interface ApiMcpRouteChildren {
 
 const ApiMcpRouteChildren: ApiMcpRouteChildren = {
   ApiMcpToolsRoute: ApiMcpToolsRoute,
+  ApiMcpToolsDotjsonRoute: ApiMcpToolsDotjsonRoute,
   ApiMcpOauthAuthorizeRoute: ApiMcpOauthAuthorizeRoute,
   ApiMcpOauthProtectedResourceRoute: ApiMcpOauthProtectedResourceRoute,
   ApiMcpOauthRegisterRoute: ApiMcpOauthRegisterRoute,
@@ -3713,6 +3826,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   AdminActivationRoute: AdminActivationRoute,
   ApiDiagnosisRoute: ApiDiagnosisRoute,
+  ApiHealthRoute: ApiHealthRouteWithChildren,
   ApiLoopRoute: ApiLoopRoute,
   ApiMcpRoute: ApiMcpRouteWithChildren,
   ApiMcpTokensRoute: ApiMcpTokensRoute,
@@ -3742,8 +3856,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiConsequencePourRoute: ApiConsequencePourRoute,
   ApiCursorRollbackRoute: ApiCursorRollbackRoute,
   ApiCursorSessionRoute: ApiCursorSessionRoute,
-  ApiHealthWebhooksRoute: ApiHealthWebhooksRoute,
-  ApiHealthWorkspaceDataRoute: ApiHealthWorkspaceDataRoute,
   ApiIntegrationsConnectorsRoute: ApiIntegrationsConnectorsRoute,
   ApiInternalObserveRoute: ApiInternalObserveRoute,
   ApiInternalRetuneRoute: ApiInternalRetuneRoute,
@@ -3753,6 +3865,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIssuesDepthRoute: ApiIssuesDepthRoute,
   ApiIssuesGatesRoute: ApiIssuesGatesRoute,
   ApiIssuesSourcesRoute: ApiIssuesSourcesRoute,
+  ApiMonitoringCheckRoute: ApiMonitoringCheckRoute,
+  ApiMonitoringIncidentsRoute: ApiMonitoringIncidentsRoute,
   ApiMonitoringLiveRoute: ApiMonitoringLiveRoute,
   ApiNykstEvidenceRoute: ApiNykstEvidenceRoute,
   ApiPrecommitGuardRoute: ApiPrecommitGuardRoute,
@@ -3766,6 +3880,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSelfLiveWatchRoute: ApiSelfLiveWatchRoute,
   ApiSelfScanRoute: ApiSelfScanRoute,
   ApiSelfUploadRoute: ApiSelfUploadRoute,
+  ApiSkillsNapierRoute: ApiSkillsNapierRoute,
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,
   ApiTeamWorkspacesRoute: ApiTeamWorkspacesRouteWithChildren,
   ApiTermsAcceptRoute: ApiTermsAcceptRoute,

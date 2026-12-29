@@ -19,6 +19,7 @@ import { retuneScore } from "@/lib/neural-consequence";
 import { loadWorkspacePolicy } from "@/lib/workspace-policy.server";
 import { isProtected, DEFAULT_POLICY, type WorkspacePolicy } from "@/lib/workspace-policy";
 import { mcpCorsHeaders, userForOauthToken } from "@/lib/mcp-oauth.server";
+import { loadMonitoringSnapshot, runRegisteredProbe } from "@/lib/monitoring.server";
 
 /**
  * A stateless Model Context Protocol server (streamable HTTP, JSON responses) that
@@ -104,6 +105,12 @@ async function userForToken(request: Request) {
     .eq("id", data.id)
     .then(() => undefined);
   return data;
+}
+
+/** The MCP caller behind a request (nyk_ token or OAuth), for HTTP routes that
+    accept the same scoped credentials as the MCP endpoint (monitoring API). */
+export async function authenticateMcpUser(request: Request) {
+  return userForToken(request);
 }
 
 export async function loadSnapshot(userId: string, repository?: string): Promise<AnalysisSnapshot> {
@@ -983,6 +990,105 @@ async function bootstrap(identity: TeamIdentity, args: Record<string, unknown>) 
   };
 }
 
+/* ------------------------------ monitoring tools ----------------------------- */
+
+const MONITORING_TOOLS = [
+  {
+    name: "get_monitoring_status",
+    title: "Live monitoring status",
+    description:
+      "Returns the real monitoring snapshot for a repository (defaults to the most recently analyzed one): GitHub webhook/API-sync freshness (last event, last sync, latest commit), live URL probe targets with their newest HTTP status, latency and checked-at time, and currently open incidents. Every field comes from persisted watchdog/webhook rows — nothing is simulated, and a target never probed comes back absent rather than invented.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repository: { type: "string", description: "owner/name. Defaults to your latest analyzed repository." },
+      },
+      annotations: { readOnlyHint: true },
+    },
+  },
+  {
+    name: "list_incidents",
+    title: "List monitoring incidents",
+    description:
+      "Lists currently open incidents (targets whose newest probe failed, with the exact time the failing streak began and the last error/status), the failing targets, and recent error-severity GitHub events, each with exact timestamps. Derived from real probe results persisted by the Napier watchdog — recovery is the first successful probe after a failing streak.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repository: { type: "string", description: "owner/name. Defaults to your latest analyzed repository." },
+        limit: { type: "number", description: "Maximum incidents/events to return (1-50, default 20)." },
+      },
+      annotations: { readOnlyHint: true },
+    },
+  },
+  {
+    name: "trigger_health_check",
+    title: "Probe a registered live URL now",
+    description:
+      "Runs an immediate real HTTP probe on a URL that is already a registered live target for the repository (registered via POST /api/monitoring/live, the repo homepage, or deployment env targets) and persists the result exactly like a watchdog probe. Arbitrary URLs are refused — this is not a general URL prober. Returns the measured status, latency and checked-at timestamp.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repository: { type: "string", description: "owner/name the URL is registered under." },
+        url: { type: "string", description: "The exact registered https URL to probe now." },
+      },
+      required: ["repository", "url"],
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    },
+  },
+];
+
+async function resolveMonitoringRepository(
+  identity: TeamIdentity,
+  args: Record<string, unknown>,
+): Promise<string> {
+  const repository = str(args["repository"]);
+  if (repository) {
+    if (!/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repository))
+      throw new Error("A valid repository (owner/name) is required.");
+    return repository;
+  }
+  const snapshot = await loadSnapshot(identity.id);
+  return snapshot.repository_full_name;
+}
+
+async function monitoringStatus(identity: TeamIdentity, args: Record<string, unknown>) {
+  const repository = await resolveMonitoringRepository(identity, args);
+  return loadMonitoringSnapshot(repository);
+}
+
+async function listIncidents(identity: TeamIdentity, args: Record<string, unknown>) {
+  const repository = await resolveMonitoringRepository(identity, args);
+  const limitRaw = typeof args["limit"] === "number" ? args["limit"] : 20;
+  const limit = Math.min(50, Math.max(1, Math.floor(limitRaw)));
+  const snapshot = await loadMonitoringSnapshot(repository);
+  return {
+    repository,
+    generatedAt: snapshot.generatedAt,
+    openIncidents: snapshot.liveHealth.openIncidents.slice(0, limit),
+    failingTargets: snapshot.liveHealth.targets.filter((target) => !target.ok).slice(0, limit),
+    recentErrorEvents: snapshot.github.events
+      .filter((event) => event.severity === "error")
+      .slice(0, limit),
+    totalTargets: snapshot.liveHealth.targets.length,
+    limits: [
+      "Incidents are derived from persisted probe rows only. A target with no probe rows has no incident and no invented status.",
+      "CI is authoritative. Napier did not run tests or deploy anything.",
+    ],
+  };
+}
+
+async function triggerHealthCheck(identity: TeamIdentity, args: Record<string, unknown>) {
+  void identity; // the token already authorized this caller at the endpoint
+  const repository = await resolveMonitoringRepository(identity, args);
+  const probe = await runRegisteredProbe(repository, args["url"]);
+  return {
+    repository,
+    probe,
+    persisted: true,
+    limits: ["Result persisted as a watchdog probe row; a repeat probe inside the same minute is de-duplicated by the watchdog's minute bucket."],
+  };
+}
+
 async function callToolCore(
   identity: TeamIdentity,
   name: string,
@@ -1001,6 +1107,9 @@ async function callToolCore(
   if (name === "nykst_blast_radius") return blastRadius(identity, args);
   if (name === "nykst_consequence")
     return consequenceMemory(identity.id, args);
+  if (name === "get_monitoring_status") return monitoringStatus(identity, args);
+  if (name === "list_incidents") return listIncidents(identity, args);
+  if (name === "trigger_health_check") return triggerHealthCheck(identity, args);
   const snapshot = await loadSnapshot(userId, str(args["repository"]) || undefined);
   return runAnalysisTool(snapshot, name, args);
 }
@@ -1008,7 +1117,7 @@ async function callToolCore(
 const ARTIFACT_TOOLS = new Set([
   "list_repositories", "nykst_latest_artifact", "nykst_begin", "nykst_blast_radius",
   "nykst_consequence", "get_impact", "find_usages", "get_architecture",
-  "search_files", "nykst_propose_change",
+  "search_files", "nykst_propose_change", "get_monitoring_status", "list_incidents",
 ]);
 
 /**
@@ -1039,6 +1148,21 @@ async function callTool(
 ) {
   const result = await callToolCore(identity, name, args);
   return ARTIFACT_TOOLS.has(name) ? attachArtifact(name, args, result) : result;
+}
+
+/** Every tool this server exposes, in list order. The /api/mcp/tools.json
+    export is generated from this same list so function-calling clients can
+    never drift from the MCP surface. */
+export function listMcpToolDefinitions() {
+  return [
+    BOOTSTRAP_TOOL,
+    ...TOOLS,
+    ARTIFACT_TOOL,
+    CONSEQUENCE_TOOL,
+    BLAST_RADIUS_TOOL,
+    ...WRITE_TOOLS,
+    ...MONITORING_TOOLS,
+  ];
 }
 
 /* ------------------------------ JSON-RPC layer ----------------------------- */
@@ -1098,9 +1222,7 @@ async function handleMessage(identity: TeamIdentity, message: RpcRequest) {
     case "logging/setLevel":
       return rpcResult(id, {});
     case "tools/list":
-      return rpcResult(id, {
-        tools: [BOOTSTRAP_TOOL, ...TOOLS, ARTIFACT_TOOL, CONSEQUENCE_TOOL, BLAST_RADIUS_TOOL, ...WRITE_TOOLS],
-      });
+      return rpcResult(id, { tools: listMcpToolDefinitions() });
     case "tools/call": {
       const name = str(params["name"]);
       const args = (params["arguments"] ?? {}) as Record<string, unknown>;

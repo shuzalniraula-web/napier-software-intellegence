@@ -6,6 +6,7 @@ import { CodeBlock } from "@/components/mcp/CodeBlock";
 import { CopyLine } from "@/components/mcp/CopyLine";
 import { FloatingInstall } from "@/components/mcp/FloatingInstall";
 import { TokenPanel } from "@/components/mcp/TokenPanel";
+import { ConnectAgentSection } from "@/components/mcp/ConnectAgent";
 import { AGENT_RULES, GITHUB_APP_INSTALL_URL, RULE_FILES } from "@/lib/mcp-guides";
 
 export const Route = createFileRoute("/mcp")({
@@ -154,6 +155,8 @@ function McpGuidePage() {
             <TokenPanel token={token} onCreated={setToken} />
           </Step>
         </div>
+
+        <ConnectAgentSection endpoint={endpoint} token={token} />
 
         {/* The two things a person actually needs to paste into an agent:
             the endpoint and the exact tools it exposes. */}

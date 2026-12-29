@@ -385,7 +385,7 @@ export const GUIDES: Guide[] = [
     ],
     verify: 'Click the connectors icon under the chat box. "nykst" and its tools are listed.',
     caveat:
-      "Claude.ai on the web and Claude's custom connectors need OAuth sign-in, which Napier doesn't offer yet. Use Claude Code or this bridge.",
+      "Prefer claude.ai on the web? Use the Claude connector guide instead — it signs in with OAuth and needs no bridge.",
   },
   {
     id: "other",
@@ -409,10 +409,10 @@ export const GUIDES: Guide[] = [
         language: "bash",
         code: ({ url, token }) =>
           `curl -s -X POST ${url} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${token}" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`,
-        note: "A list of nine tools means the token and URL are correct.",
+        note: "A list of fourteen tools means the token and URL are correct.",
       },
     ],
-    verify: "The curl command returns the nine tools.",
+    verify: "The curl command returns the fourteen tools.",
   },
 ];
 
@@ -520,6 +520,27 @@ export const TOOLS: Tool[] = [
     group: "save",
     summary: "Leave a note in company memory so every future agent and teammate knows it.",
     example: "Record that checkout retries are owned by the payments team.",
+  },
+  {
+    name: "get_monitoring_status",
+    group: "check",
+    summary:
+      "Live health for a repository: GitHub webhook freshness, the newest probe result per live URL, and open incidents — all from real persisted checks.",
+    example: "Is production healthy right now, and when did GitHub last report in?",
+  },
+  {
+    name: "list_incidents",
+    group: "check",
+    summary:
+      "Everything currently failing, with the exact time each incident opened and the last error seen.",
+    example: "What is broken right now?",
+  },
+  {
+    name: "trigger_health_check",
+    group: "check",
+    summary:
+      "Probe one registered live URL right now and store the result with the watchdog's own history.",
+    example: "Probe our production URL again now.",
   },
 ];
 

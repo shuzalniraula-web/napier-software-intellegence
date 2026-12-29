@@ -11,6 +11,7 @@ import { apiErrorMessage, readJsonSafe } from "@/lib/safe-json";
 import { NodeInspector } from "@/components/graph/NodeInspector";
 import { BeforeYouAct } from "@/components/graph/BeforeYouAct";
 import { ConnectorsPanel } from "@/components/graph/ConnectorsPanel";
+import { ConnectAgentModal } from "@/components/mcp/ConnectAgent";
 import { OnboardingTour } from "@/components/graph/OnboardingTour";
 import { ApiSettingsListener } from "@/components/graph/ApiSettings";
 import { FirstRunGuide } from "@/components/graph/FirstRunGuide";
@@ -44,6 +45,7 @@ import {
   Database,
   UsersRound,
   Settings,
+  Bot,
 } from "lucide-react";
 import { openApiSettings } from "@/lib/ai-client";
 import { nodePaths } from "@/lib/node-evidence";
@@ -133,6 +135,7 @@ function GraphPage() {
   // or hand over a task. The same modal carries both, switchable inside.
   const [beforeYouActMode, setBeforeYouActMode] = useState<"check" | "task">("check");
   const [connectorsOpen, setConnectorsOpen] = useState(false);
+  const [connectAgentOpen, setConnectAgentOpen] = useState(false);
   const [connectorMessage, setConnectorMessage] = useState<string | null>(null);
   const [reanalyzing, setReanalyzing] = useState(false);
   const [reanalyzeError, setReanalyzeError] = useState<string | null>(null);
@@ -1017,6 +1020,16 @@ function GraphPage() {
             <Settings className="size-3.5" />
             Settings
           </button>
+          <button
+            type="button"
+            onClick={() => setConnectAgentOpen(true)}
+            className="border-border bg-surface text-foreground hover:bg-surface-2 inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold shadow-sm transition-colors"
+            aria-label="Connect your agent"
+            title="Connect Your Agent — Skill, CLI, or MCP"
+          >
+            <Bot className="size-3.5" />
+            Connect agent
+          </button>
           {path.map((node, i) => (
             <span key={node.id} className="flex shrink-0 items-center gap-1.5">
               {i > 0 && <span className="text-muted-foreground/60 px-1 text-xs">/</span>}
@@ -1658,6 +1671,12 @@ function GraphPage() {
         message={connectorMessage}
         onClose={() => setConnectorsOpen(false)}
       />
+      {connectAgentOpen && (
+        <ConnectAgentModal
+          endpoint={`${window.location.origin}/api/mcp`}
+          onClose={() => setConnectAgentOpen(false)}
+        />
+      )}
       <BeforeYouAct
         node={inspected}
         snapshot={snapshot?.payload ?? null}

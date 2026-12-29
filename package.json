@@ -3,6 +3,9 @@
   "private": true,
   "sideEffects": false,
   "type": "module",
+  "bin": {
+    "napier": "cli/napier.mjs"
+  },
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",

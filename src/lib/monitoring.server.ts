@@ -127,7 +127,7 @@ export function parseLiveUrlsEnv(raw: string | undefined): string[] {
 
 async function loadRegisteredTargets(): Promise<LiveTarget[]> {
   const { data } = await signals()
-    .select("repository_full_name, occurred_at, payload")
+    .select("repository_full_name, event_type, occurred_at, payload")
     .eq("source", SOURCE_PROBE)
     .order("occurred_at", { ascending: false })
     .limit(200);
@@ -267,6 +267,55 @@ async function persistProbes(results: ProbeResult[]): Promise<void> {
     ignoreDuplicates: true,
   });
   if (error) console.error("[watchdog] probe persist failed", error.message);
+}
+
+/**
+ * Every probe target that applies to one repository: explicitly registered
+ * URLs, the repo's homepage learned from sync rows, and deployment-wide env
+ * targets (repository null).
+ */
+export async function registeredTargetsForRepository(
+  repository: string,
+): Promise<LiveTarget[]> {
+  const [registered, homepages] = await Promise.all([
+    loadRegisteredTargets(),
+    loadHomepageTargets(),
+  ]);
+  const envTargets: LiveTarget[] = parseLiveUrlsEnv(process.env["NAPIER_LIVE_URLS"]).map(
+    (url) => ({ url, repository: null, source: "env" as const }),
+  );
+  const seen = new Set<string>();
+  const out: LiveTarget[] = [];
+  for (const target of [...registered, ...homepages, ...envTargets]) {
+    if (target.repository !== null && target.repository !== repository) continue;
+    const key = `${target.repository ?? ""}|${target.url}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(target);
+  }
+  return out;
+}
+
+/**
+ * Immediate probe of a REGISTERED target only — the same allowlist the cron
+ * watchdog uses, so an authenticated caller cannot turn Napier into an
+ * arbitrary URL prober (SSRF). The result is persisted exactly like a
+ * watchdog probe, so liveHealth and incidents stay truthful.
+ */
+export async function runRegisteredProbe(
+  repository: string,
+  rawUrl: unknown,
+): Promise<ProbeResult> {
+  const url = normalizeLiveUrl(rawUrl);
+  if (!url) throw new Error("Pass a public https:// URL without credentials.");
+  const targets = await registeredTargetsForRepository(repository);
+  if (!targets.some((target) => target.url === url))
+    throw new Error(
+      `${url} is not a registered live target for ${repository}. Register it first (POST /api/monitoring/live with { repository, url }) — probes never run on arbitrary URLs.`,
+    );
+  const result = await probeLiveUrl(url, repository);
+  await persistProbes([result]);
+  return result;
 }
 
 /** Latest known repo homepages (from previous sync rows) as probe targets. */
