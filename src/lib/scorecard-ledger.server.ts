@@ -61,6 +61,8 @@ export async function authorizeRepoAccess(
 export type RepoScorecardData = {
   repository: string;
   rollup: ReturnType<typeof repoLedgerRollup>;
+  predictions: Array<{ at: string; props: PredictionProps; sessionId: string | null }>;
+  outcomes: Array<{ at: string; props: OutcomeProps; sessionId: string | null }>;
   lessons: ReturnType<typeof buildConsequenceLessons>;
   summary: ReturnType<typeof consequenceSummary>;
   risk: ReturnType<typeof calibrateRisk>;
@@ -72,20 +74,31 @@ export async function loadRepoScorecard(
   userId: string,
   repository: string,
   workspaceIds: string[],
+  sinceDays: number = WINDOW_MS / 86_400_000,
 ): Promise<RepoScorecardData> {
-  const since = new Date(Date.now() - WINDOW_MS).toISOString();
+  const since = new Date(Date.now() - sinceDays * 86_400_000).toISOString();
   const rows = await loadRepoActivationEvents({ repository, userId, workspaceIds, since });
   const predictions = rows
     .filter((row) => row.event === "change_reviewed")
-    .map((row) => ({ at: row.created_at, props: object(row.props) as unknown as PredictionProps }));
+    .map((row) => ({
+      at: row.created_at,
+      props: object(row.props) as unknown as PredictionProps,
+      sessionId: row.session_id ?? null,
+    }));
   const outcomes = rows
     .filter((row) => row.event === "change_outcome")
-    .map((row) => ({ at: row.created_at, props: object(row.props) as unknown as OutcomeProps }));
+    .map((row) => ({
+      at: row.created_at,
+      props: object(row.props) as unknown as OutcomeProps,
+      sessionId: row.session_id ?? null,
+    }));
   const rollup = repoLedgerRollup(predictions, outcomes, repository);
   const lessons = buildConsequenceLessons(rollup.joined);
   return {
     repository,
     rollup,
+    predictions,
+    outcomes,
     lessons,
     summary: consequenceSummary(lessons),
     risk: calibrateRisk(rollup.joined, []),

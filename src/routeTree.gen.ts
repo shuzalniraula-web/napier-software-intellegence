@@ -46,6 +46,7 @@ import { Route as ApiSaferRouteImport } from './routes/api.safer'
 import { Route as ArtifactIdRouteImport } from './routes/artifact.$id'
 import { Route as BuildspaceRecentChangeRouteImport } from './routes/buildspace.recent-change'
 import { Route as CompanyReportRouteImport } from './routes/company.report'
+import { Route as ScorecardMetricRouteImport } from './routes/scorecard.$metric'
 import { Route as TeamIndexRouteImport } from './routes/team.index'
 import { Route as TeamWorkspaceIdRouteImport } from './routes/team.$workspaceId'
 import { Route as ApiAdminActivationRouteImport } from './routes/api.admin.activation'
@@ -93,6 +94,7 @@ import { Route as ApiPrecommitGuardRouteImport } from './routes/api.precommit.gu
 import { Route as ApiSandboxHealthRouteImport } from './routes/api.sandbox.health'
 import { Route as ApiScorecardBackfillRouteImport } from './routes/api.scorecard.backfill'
 import { Route as ApiScorecardEvidenceRouteImport } from './routes/api.scorecard.evidence'
+import { Route as ApiScorecardInspectRouteImport } from './routes/api.scorecard.inspect'
 import { Route as ApiScorecardLedgerRouteImport } from './routes/api.scorecard.ledger'
 import { Route as ApiSelfAnalyzeRouteImport } from './routes/api.self.analyze'
 import { Route as ApiSelfBugsRouteImport } from './routes/api.self.bugs'
@@ -111,6 +113,7 @@ import { Route as ApiWebhooksGithubRouteImport } from './routes/api.webhooks.git
 import { Route as ApiWorkspaceDiffRouteImport } from './routes/api.workspace.diff'
 import { Route as IssuesWorkspaceIdNumberRouteImport } from './routes/issues.$workspaceId.$number'
 import { Route as IssuesDemoNumberRouteImport } from './routes/issues.demo.$number'
+import { Route as ScorecardPathsEncodedPathRouteImport } from './routes/scorecard.paths.$encodedPath'
 import { Route as ApiGithubAppCallbackRouteImport } from './routes/api.github.app.callback'
 import { Route as ApiGithubAppInstallRouteImport } from './routes/api.github.app.install'
 import { Route as ApiGithubAppStatusRouteImport } from './routes/api.github.app.status'
@@ -376,6 +379,11 @@ const CompanyReportRoute = CompanyReportRouteImport.update({
   path: '/report',
   getParentRoute: () => CompanyRoute,
 } as any)
+const ScorecardMetricRoute = ScorecardMetricRouteImport.update({
+  id: '/scorecard/$metric',
+  path: '/scorecard/$metric',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TeamIndexRoute = TeamIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -614,6 +622,11 @@ const ApiScorecardEvidenceRoute = ApiScorecardEvidenceRouteImport.update({
   path: '/api/scorecard/evidence',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiScorecardInspectRoute = ApiScorecardInspectRouteImport.update({
+  id: '/api/scorecard/inspect',
+  path: '/api/scorecard/inspect',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiScorecardLedgerRoute = ApiScorecardLedgerRouteImport.update({
   id: '/api/scorecard/ledger',
   path: '/api/scorecard/ledger',
@@ -704,6 +717,12 @@ const IssuesDemoNumberRoute = IssuesDemoNumberRouteImport.update({
   path: '/issues/demo/$number',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScorecardPathsEncodedPathRoute =
+  ScorecardPathsEncodedPathRouteImport.update({
+    id: '/scorecard/paths/$encodedPath',
+    path: '/scorecard/paths/$encodedPath',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiGithubAppCallbackRoute = ApiGithubAppCallbackRouteImport.update({
   id: '/api/github/app/callback',
   path: '/api/github/app/callback',
@@ -1207,6 +1226,7 @@ export interface FileRoutesByFullPath {
   '/artifact/$id': typeof ArtifactIdRoute
   '/buildspace/recent-change': typeof BuildspaceRecentChangeRoute
   '/company/report': typeof CompanyReportRoute
+  '/scorecard/$metric': typeof ScorecardMetricRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team/': typeof TeamIndexRoute
   '/api/admin/activation': typeof ApiAdminActivationRoute
@@ -1254,6 +1274,7 @@ export interface FileRoutesByFullPath {
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
   '/api/scorecard/backfill': typeof ApiScorecardBackfillRoute
   '/api/scorecard/evidence': typeof ApiScorecardEvidenceRoute
+  '/api/scorecard/inspect': typeof ApiScorecardInspectRoute
   '/api/scorecard/ledger': typeof ApiScorecardLedgerRoute
   '/api/self/analyze': typeof ApiSelfAnalyzeRoute
   '/api/self/bugs': typeof ApiSelfBugsRoute
@@ -1272,6 +1293,7 @@ export interface FileRoutesByFullPath {
   '/api/workspace/diff': typeof ApiWorkspaceDiffRoute
   '/issues/$workspaceId/$number': typeof IssuesWorkspaceIdNumberRoute
   '/issues/demo/$number': typeof IssuesDemoNumberRoute
+  '/scorecard/paths/$encodedPath': typeof ScorecardPathsEncodedPathRoute
   '/api/github/app/callback': typeof ApiGithubAppCallbackRoute
   '/api/github/app/install': typeof ApiGithubAppInstallRoute
   '/api/github/app/status': typeof ApiGithubAppStatusRoute
@@ -1389,6 +1411,7 @@ export interface FileRoutesByTo {
   '/artifact/$id': typeof ArtifactIdRoute
   '/buildspace/recent-change': typeof BuildspaceRecentChangeRoute
   '/company/report': typeof CompanyReportRoute
+  '/scorecard/$metric': typeof ScorecardMetricRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team': typeof TeamIndexRoute
   '/api/admin/activation': typeof ApiAdminActivationRoute
@@ -1436,6 +1459,7 @@ export interface FileRoutesByTo {
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
   '/api/scorecard/backfill': typeof ApiScorecardBackfillRoute
   '/api/scorecard/evidence': typeof ApiScorecardEvidenceRoute
+  '/api/scorecard/inspect': typeof ApiScorecardInspectRoute
   '/api/scorecard/ledger': typeof ApiScorecardLedgerRoute
   '/api/self/analyze': typeof ApiSelfAnalyzeRoute
   '/api/self/bugs': typeof ApiSelfBugsRoute
@@ -1454,6 +1478,7 @@ export interface FileRoutesByTo {
   '/api/workspace/diff': typeof ApiWorkspaceDiffRoute
   '/issues/$workspaceId/$number': typeof IssuesWorkspaceIdNumberRoute
   '/issues/demo/$number': typeof IssuesDemoNumberRoute
+  '/scorecard/paths/$encodedPath': typeof ScorecardPathsEncodedPathRoute
   '/api/github/app/callback': typeof ApiGithubAppCallbackRoute
   '/api/github/app/install': typeof ApiGithubAppInstallRoute
   '/api/github/app/status': typeof ApiGithubAppStatusRoute
@@ -1573,6 +1598,7 @@ export interface FileRoutesById {
   '/artifact/$id': typeof ArtifactIdRoute
   '/buildspace/recent-change': typeof BuildspaceRecentChangeRoute
   '/company/report': typeof CompanyReportRoute
+  '/scorecard/$metric': typeof ScorecardMetricRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
   '/team/': typeof TeamIndexRoute
   '/api/admin/activation': typeof ApiAdminActivationRoute
@@ -1620,6 +1646,7 @@ export interface FileRoutesById {
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
   '/api/scorecard/backfill': typeof ApiScorecardBackfillRoute
   '/api/scorecard/evidence': typeof ApiScorecardEvidenceRoute
+  '/api/scorecard/inspect': typeof ApiScorecardInspectRoute
   '/api/scorecard/ledger': typeof ApiScorecardLedgerRoute
   '/api/self/analyze': typeof ApiSelfAnalyzeRoute
   '/api/self/bugs': typeof ApiSelfBugsRoute
@@ -1638,6 +1665,7 @@ export interface FileRoutesById {
   '/api/workspace/diff': typeof ApiWorkspaceDiffRoute
   '/issues/$workspaceId/$number': typeof IssuesWorkspaceIdNumberRoute
   '/issues/demo/$number': typeof IssuesDemoNumberRoute
+  '/scorecard/paths/$encodedPath': typeof ScorecardPathsEncodedPathRoute
   '/api/github/app/callback': typeof ApiGithubAppCallbackRoute
   '/api/github/app/install': typeof ApiGithubAppInstallRoute
   '/api/github/app/status': typeof ApiGithubAppStatusRoute
@@ -1758,6 +1786,7 @@ export interface FileRouteTypes {
     | '/artifact/$id'
     | '/buildspace/recent-change'
     | '/company/report'
+    | '/scorecard/$metric'
     | '/team/$workspaceId'
     | '/team/'
     | '/api/admin/activation'
@@ -1805,6 +1834,7 @@ export interface FileRouteTypes {
     | '/api/sandbox/health'
     | '/api/scorecard/backfill'
     | '/api/scorecard/evidence'
+    | '/api/scorecard/inspect'
     | '/api/scorecard/ledger'
     | '/api/self/analyze'
     | '/api/self/bugs'
@@ -1823,6 +1853,7 @@ export interface FileRouteTypes {
     | '/api/workspace/diff'
     | '/issues/$workspaceId/$number'
     | '/issues/demo/$number'
+    | '/scorecard/paths/$encodedPath'
     | '/api/github/app/callback'
     | '/api/github/app/install'
     | '/api/github/app/status'
@@ -1940,6 +1971,7 @@ export interface FileRouteTypes {
     | '/artifact/$id'
     | '/buildspace/recent-change'
     | '/company/report'
+    | '/scorecard/$metric'
     | '/team/$workspaceId'
     | '/team'
     | '/api/admin/activation'
@@ -1987,6 +2019,7 @@ export interface FileRouteTypes {
     | '/api/sandbox/health'
     | '/api/scorecard/backfill'
     | '/api/scorecard/evidence'
+    | '/api/scorecard/inspect'
     | '/api/scorecard/ledger'
     | '/api/self/analyze'
     | '/api/self/bugs'
@@ -2005,6 +2038,7 @@ export interface FileRouteTypes {
     | '/api/workspace/diff'
     | '/issues/$workspaceId/$number'
     | '/issues/demo/$number'
+    | '/scorecard/paths/$encodedPath'
     | '/api/github/app/callback'
     | '/api/github/app/install'
     | '/api/github/app/status'
@@ -2123,6 +2157,7 @@ export interface FileRouteTypes {
     | '/artifact/$id'
     | '/buildspace/recent-change'
     | '/company/report'
+    | '/scorecard/$metric'
     | '/team/$workspaceId'
     | '/team/'
     | '/api/admin/activation'
@@ -2170,6 +2205,7 @@ export interface FileRouteTypes {
     | '/api/sandbox/health'
     | '/api/scorecard/backfill'
     | '/api/scorecard/evidence'
+    | '/api/scorecard/inspect'
     | '/api/scorecard/ledger'
     | '/api/self/analyze'
     | '/api/self/bugs'
@@ -2188,6 +2224,7 @@ export interface FileRouteTypes {
     | '/api/workspace/diff'
     | '/issues/$workspaceId/$number'
     | '/issues/demo/$number'
+    | '/scorecard/paths/$encodedPath'
     | '/api/github/app/callback'
     | '/api/github/app/install'
     | '/api/github/app/status'
@@ -2306,6 +2343,7 @@ export interface RootRouteChildren {
   ApiSaferRoute: typeof ApiSaferRoute
   ArtifactIdRoute: typeof ArtifactIdRoute
   BuildspaceRecentChangeRoute: typeof BuildspaceRecentChangeRoute
+  ScorecardMetricRoute: typeof ScorecardMetricRoute
   ApiAdminActivationRoute: typeof ApiAdminActivationRoute
   ApiAiChangeReviewRoute: typeof ApiAiChangeReviewRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
@@ -2347,6 +2385,7 @@ export interface RootRouteChildren {
   ApiSandboxHealthRoute: typeof ApiSandboxHealthRoute
   ApiScorecardBackfillRoute: typeof ApiScorecardBackfillRoute
   ApiScorecardEvidenceRoute: typeof ApiScorecardEvidenceRoute
+  ApiScorecardInspectRoute: typeof ApiScorecardInspectRoute
   ApiScorecardLedgerRoute: typeof ApiScorecardLedgerRoute
   ApiSelfAnalyzeRoute: typeof ApiSelfAnalyzeRoute
   ApiSelfBugsRoute: typeof ApiSelfBugsRoute
@@ -2365,6 +2404,7 @@ export interface RootRouteChildren {
   ApiWorkspaceDiffRoute: typeof ApiWorkspaceDiffRoute
   IssuesWorkspaceIdNumberRoute: typeof IssuesWorkspaceIdNumberRoute
   IssuesDemoNumberRoute: typeof IssuesDemoNumberRoute
+  ScorecardPathsEncodedPathRoute: typeof ScorecardPathsEncodedPathRoute
   ApiGithubAppCallbackRoute: typeof ApiGithubAppCallbackRoute
   ApiGithubAppInstallRoute: typeof ApiGithubAppInstallRoute
   ApiGithubAppStatusRoute: typeof ApiGithubAppStatusRoute
@@ -2667,6 +2707,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/company/report'
       preLoaderRoute: typeof CompanyReportRouteImport
       parentRoute: typeof CompanyRoute
+    }
+    '/scorecard/$metric': {
+      id: '/scorecard/$metric'
+      path: '/scorecard/$metric'
+      fullPath: '/scorecard/$metric'
+      preLoaderRoute: typeof ScorecardMetricRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/team/': {
       id: '/team/'
@@ -2997,6 +3044,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiScorecardEvidenceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/scorecard/inspect': {
+      id: '/api/scorecard/inspect'
+      path: '/api/scorecard/inspect'
+      fullPath: '/api/scorecard/inspect'
+      preLoaderRoute: typeof ApiScorecardInspectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/scorecard/ledger': {
       id: '/api/scorecard/ledger'
       path: '/api/scorecard/ledger'
@@ -3121,6 +3175,13 @@ declare module '@tanstack/react-router' {
       path: '/issues/demo/$number'
       fullPath: '/issues/demo/$number'
       preLoaderRoute: typeof IssuesDemoNumberRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/scorecard/paths/$encodedPath': {
+      id: '/scorecard/paths/$encodedPath'
+      path: '/scorecard/paths/$encodedPath'
+      fullPath: '/scorecard/paths/$encodedPath'
+      preLoaderRoute: typeof ScorecardPathsEncodedPathRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/github/app/callback': {
@@ -3934,6 +3995,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSaferRoute: ApiSaferRoute,
   ArtifactIdRoute: ArtifactIdRoute,
   BuildspaceRecentChangeRoute: BuildspaceRecentChangeRoute,
+  ScorecardMetricRoute: ScorecardMetricRoute,
   ApiAdminActivationRoute: ApiAdminActivationRoute,
   ApiAiChangeReviewRoute: ApiAiChangeReviewRoute,
   ApiAiChatRoute: ApiAiChatRoute,
@@ -3975,6 +4037,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSandboxHealthRoute: ApiSandboxHealthRoute,
   ApiScorecardBackfillRoute: ApiScorecardBackfillRoute,
   ApiScorecardEvidenceRoute: ApiScorecardEvidenceRoute,
+  ApiScorecardInspectRoute: ApiScorecardInspectRoute,
   ApiScorecardLedgerRoute: ApiScorecardLedgerRoute,
   ApiSelfAnalyzeRoute: ApiSelfAnalyzeRoute,
   ApiSelfBugsRoute: ApiSelfBugsRoute,
@@ -3993,6 +4056,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWorkspaceDiffRoute: ApiWorkspaceDiffRoute,
   IssuesWorkspaceIdNumberRoute: IssuesWorkspaceIdNumberRoute,
   IssuesDemoNumberRoute: IssuesDemoNumberRoute,
+  ScorecardPathsEncodedPathRoute: ScorecardPathsEncodedPathRoute,
   ApiGithubAppCallbackRoute: ApiGithubAppCallbackRoute,
   ApiGithubAppInstallRoute: ApiGithubAppInstallRoute,
   ApiGithubAppStatusRoute: ApiGithubAppStatusRoute,

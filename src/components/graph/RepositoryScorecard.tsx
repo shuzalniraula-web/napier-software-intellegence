@@ -186,14 +186,37 @@ function Stat({
   hint,
   selected,
   onToggle,
+  href,
 }: {
   id: string;
   value: string;
   label: string;
   hint: string;
   selected: boolean;
-  onToggle: () => void;
+  onToggle?: () => void;
+  /** Full-page explorer link: renders a real <a> (middle-click/new-tab safe). */
+  href?: string;
 }) {
+  const className = cn(
+    "border-border bg-surface hover:border-primary/40 block w-full rounded-xl border px-4 py-3 text-left transition-colors",
+    selected && "border-primary/50 bg-primary/5",
+  );
+  const inner = (
+    <>
+      <p className="text-2xl font-semibold tracking-tight">{value}</p>
+      <p className="text-xs font-medium">{label}</p>
+      <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">{hint}</p>
+      <p className="text-primary mt-1.5 text-[9px] font-medium">
+        {href ? "View evidence →" : selected ? "Tap to close" : "Tap to understand →"}
+      </p>
+    </>
+  );
+  if (href)
+    return (
+      <a id={id} href={href} className={className}>
+        {inner}
+      </a>
+    );
   return (
     <motion.button
       type="button"
@@ -201,17 +224,9 @@ function Stat({
       aria-expanded={selected}
       whileTap={{ scale: 0.98 }}
       transition={SPRING_TACTILE}
-      className={cn(
-        "border-border bg-surface hover:border-primary/40 w-full rounded-xl border px-4 py-3 text-left transition-colors",
-        selected && "border-primary/50 bg-primary/5",
-      )}
+      className={className}
     >
-      <p className="text-2xl font-semibold tracking-tight">{value}</p>
-      <p className="text-xs font-medium">{label}</p>
-      <p className="text-muted-foreground mt-0.5 text-[11px] leading-relaxed">{hint}</p>
-      <p className="text-primary mt-1.5 text-[9px] font-medium">
-        {selected ? "Tap to close" : "Tap to understand →"}
-      </p>
+      {inner}
     </motion.button>
   );
 }
@@ -234,6 +249,10 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
   const toggle = (id: string) => setSelected((current) => (current === id ? null : id));
 
   const repositoryFullName = repositorySnapshot?.repository?.full_name ?? "";
+  const explorerHref = (metric: string) =>
+    repositoryFullName
+      ? `/scorecard/${metric}?repo=${encodeURIComponent(repositoryFullName)}`
+      : undefined;
 
   useEffect(() => {
     // Snapshot-derived health needs no team workspace: it is measured from
@@ -587,7 +606,7 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
             <Stat
               id="predictions"
               selected={selected === "predictions"}
-              onToggle={() => toggle("predictions")}
+              href={explorerHref("predictions")}
               value={formatCount(learning.predictions)}
               label="Predictions made"
               hint="Total guard verdicts issued for this repository."
@@ -595,7 +614,7 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
             <Stat
               id="resolved"
               selected={selected === "resolved"}
-              onToggle={() => toggle("resolved")}
+              href={explorerHref("resolved")}
               value={formatCount(learning.resolved)}
               label="Resolved outcomes"
               hint="Predictions whose CI result was joined to the verdict."
@@ -603,7 +622,7 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
             <Stat
               id="caught"
               selected={selected === "caught"}
-              onToggle={() => toggle("caught")}
+              href={explorerHref("caught-breaks")}
               value={formatCount(learning.caught)}
               label="Caught breaks"
               hint="Verified changes that actually broke something."
@@ -611,7 +630,7 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
             <Stat
               id="outcomes"
               selected={selected === "outcomes"}
-              onToggle={() => toggle("outcomes")}
+              href={explorerHref("ci-outcomes")}
               value={formatCount(learning.outcomes)}
               label="CI outcomes recorded"
               hint="Changes that ran through CI and completed."
@@ -660,7 +679,7 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
             <Stat
               id="lessons"
               selected={selected === "lessons"}
-              onToggle={() => toggle("lessons")}
+              href={explorerHref("lessons")}
               value={formatCount(consequence.summary.lessons)}
               label="Lessons learned"
               hint="What the repository now knows per path, from its own outcomes only."
@@ -668,7 +687,7 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
             <Stat
               id="protected"
               selected={selected === "protected"}
-              onToggle={() => toggle("protected")}
+              href={explorerHref("protected-paths")}
               value={formatCount(consequence.summary.protectedPaths)}
               label="Protected paths"
               hint="Changes here broke something more often than baseline. Guard is working here."
@@ -676,7 +695,7 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
             <Stat
               id="blindspots"
               selected={selected === "blindspots"}
-              onToggle={() => toggle("blindspots")}
+              href={explorerHref("blind-spots")}
               value={formatCount(consequence.summary.blindSpots)}
               label="Blind spots"
               hint="Guard said clear and something still broke. High risk of missing real issues."
@@ -694,7 +713,7 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
             <Stat
               id="stable"
               selected={selected === "stable"}
-              onToggle={() => toggle("stable")}
+              href={explorerHref("stable-paths")}
               value={formatCount(consequence.summary.stablePaths)}
               label="Stable paths"
               hint="Changed often, never broke. Safe to refactor with confidence."

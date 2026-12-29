@@ -58,6 +58,28 @@ Date: 2026-12-29 · Scope: Learning Record + Consequence Summary per (user/org, 
 - Scorecard UI: backfill button in the accuracy empty state, evidence list under tapped stats
 - PR number recorded on gate predictions and webhook outcomes
 
+## Route & Gap Matrix (Causal Artifact Explorer)
+
+| Surface | Before | After (this change) |
+| --- | --- | --- |
+| Predictions made | Tap toggled inline explanation only | `/scorecard/predictions?repo=` full page (`api/scorecard/inspect?metric=predictions`) |
+| Resolved outcomes | Inline panel, top-10 evidence list | `/scorecard/resolved?repo=` pairs with join method + time delta |
+| Caught breaks | Inline panel | `/scorecard/caught-breaks?repo=` true positives with predicted ∩ failed paths |
+| CI outcomes recorded | Inline count only | `/scorecard/ci-outcomes?repo=` deduped runs, paginated past 1,000 (cursor) |
+| Lessons learned | Inline panel | `/scorecard/lessons?repo=` per-path lessons (resolved ≥ 1) |
+| Protected paths | Inline panel | `/scorecard/protected-paths?repo=` baseline vs observed, n, gating |
+| Blind spots | Inline panel | `/scorecard/blind-spots?repo=` misses with attribution + fix guidance |
+| Stable paths | Inline panel | `/scorecard/stable-paths?repo=` zero-break proof per path |
+| Path drill-down | none | `/scorecard/paths/:encodedPath?repo=` lesson + every touching verdict |
+| Back to Scorecard | n/a | `/graph?mode=scorecard` deep link (mode param honored on load) |
+
+Gaps accepted honestly: graph slice hash, rule triggers, CI duration/branch
+and log excerpts are **not captured** by the ledger today — explorer records
+carry them as `null` ("not recorded") instead of invented values. Export is
+redacted JSON/CSV of the current page (max 200). Individual artifact pages
+remain the existing `/artifact/:id` board; explorer rows expand raw evidence
+inline and offer Send-to-Co Work with the artifact payload.
+
 ## Remaining external blockers
 
 - **GitHub App credentials** (`GITHUB_APP_ID`/`GITHUB_APP_PRIVATE_KEY`) must be

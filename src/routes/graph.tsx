@@ -93,6 +93,20 @@ function GraphPage() {
   const [provider, setProvider] = useState("github");
   const [graphView, setGraphView] = useState<GraphView>("repo");
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>(() => {
+    // Deep links (e.g. /graph?mode=scorecard from the explorer pages) win.
+    try {
+      const modeParam = new URLSearchParams(window.location.search).get("mode");
+      if (
+        modeParam === "overview" ||
+        modeParam === "issues" ||
+        modeParam === "cowork" ||
+        modeParam === "buildspace" ||
+        modeParam === "scorecard"
+      )
+        return modeParam;
+    } catch {
+      // No URL access — fall through to the handoff check below.
+    }
     // One-shot handoff (e.g. "Use free" on the landing page): open straight
     // in Buildspace where the chosen free model is already preselected.
     try {
