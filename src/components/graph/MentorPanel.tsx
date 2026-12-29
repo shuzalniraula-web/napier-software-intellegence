@@ -2334,7 +2334,7 @@ function AgentRunnerCard({
                   <p className="text-muted-foreground">
                     {agent === "opencode"
                       ? "Pick a provider below — free models need no key."
-                      : `Use the ⋯ menu on the agent row to connect ${AGENT_LABELS[agent]}.`}
+                      : `Use the ⋯ button in the prompt box below to connect ${AGENT_LABELS[agent]}.`}
                   </p>
                 </div>
               )}
@@ -2612,7 +2612,7 @@ function AgentRunnerCard({
         )}
         {simple && (
           <div className="space-y-3">
-            <div className="bg-foreground/[0.045] relative mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded-full p-1">
+            <div className="bg-foreground/[0.045] mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded-full p-1">
               {AGENT_IDS.map((id) => {
                 const active = agent === id;
                 const connected = connections?.some((c) => c.agent === id);
@@ -2658,85 +2658,6 @@ function AgentRunnerCard({
                   </button>
                 );
               })}
-              <button
-                type="button"
-                onClick={() => setAgentMenuOpen((v) => !v)}
-                aria-label="Agent connections: connect Claude Code, Codex, Cursor, OpenCode or another agent"
-                aria-expanded={agentMenuOpen}
-                title="Connect agents"
-                className={cn(
-                  "relative z-10 grid size-7 shrink-0 place-items-center rounded-full transition-colors",
-                  agentMenuOpen
-                    ? "bg-foreground/10 text-foreground"
-                    : "text-muted-foreground hover:bg-foreground/10 hover:text-foreground",
-                )}
-              >
-                <MoreHorizontal className="size-4" />
-              </button>
-              {agentMenuOpen && (
-                <div className="border-border bg-card absolute top-full right-0 z-30 mt-2 w-72 rounded-xl border p-1.5 text-left shadow-2xl">
-                  <p className="text-muted-foreground px-2 py-1 text-[10px] font-semibold tracking-wide uppercase">
-                    Connect an agent
-                  </p>
-                  {AGENT_IDS.map((id) => {
-                    const connected = connections?.some((c) => c.agent === id) ?? false;
-                    const isActive = agent === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => {
-                          setAgent(id);
-                          setAgentMenuOpen(false);
-                          if (connected) return;
-                          if (id === "claude" && onOpenNativeClaude) onOpenNativeClaude();
-                          else if (id === "cursor" && onOpenNativeCursor) onOpenNativeCursor();
-                          else if (id === "codex" && onOpenNativeCodex) onOpenNativeCodex();
-                          else setShowConnect(true);
-                        }}
-                        className={cn(
-                          "hover:bg-foreground/[0.06] flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors",
-                          isActive && "bg-foreground/[0.06]",
-                        )}
-                      >
-                        <span className="min-w-0 flex-1">
-                          <span className="block font-medium">{AGENT_LABELS[id]}</span>
-                          {id === "opencode" && (
-                            <span className="text-muted-foreground block text-[10px]">
-                              Free models need no key — or connect a provider key
-                            </span>
-                          )}
-                          {id === "claude" && (
-                            <span className="text-muted-foreground block text-[10px]">
-                              Your Claude subscription or Anthropic API key
-                            </span>
-                          )}
-                          {id === "codex" && (
-                            <span className="text-muted-foreground block text-[10px]">
-                              Your ChatGPT/Codex account or OpenAI API key
-                            </span>
-                          )}
-                          {id === "cursor" && (
-                            <span className="text-muted-foreground block text-[10px]">
-                              Your Cursor subscription via its API key
-                            </span>
-                          )}
-                        </span>
-                        {connected ? (
-                          <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-emerald-400">
-                            <span className="size-1.5 rounded-full bg-emerald-400" />
-                            Connected{isActive ? " · in use" : " · Use"}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground shrink-0 text-[10px] font-medium">
-                            Connect →
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
             </div>
             {agent === "opencode" && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px]">
@@ -2851,7 +2772,88 @@ function AgentRunnerCard({
                   aria-label="Agent instructions"
                   className="min-h-[96px] w-full resize-none bg-transparent py-1 text-[15px] leading-[1.7] text-white/90 outline-none placeholder:text-white/28 sm:text-[17px]"
                 />
-                <div className="flex items-end justify-end gap-4 pt-2">
+                <div className="flex items-end justify-between gap-4 pt-2">
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setAgentMenuOpen((v) => !v)}
+                      aria-label="Agent connections: connect Claude Code, Codex, Cursor, OpenCode or another agent"
+                      aria-expanded={agentMenuOpen}
+                      title="Connect agents"
+                      className={cn(
+                        "grid size-10 shrink-0 place-items-center rounded-full transition-colors",
+                        agentMenuOpen
+                          ? "bg-white/10 text-white"
+                          : "text-white/60 hover:bg-white/5 hover:text-white",
+                      )}
+                    >
+                      <MoreHorizontal className="size-5" />
+                    </button>
+                    {agentMenuOpen && (
+                      <div className="border-border bg-card absolute bottom-full left-0 z-30 mb-2 w-72 rounded-xl border p-1.5 text-left shadow-2xl">
+                        <p className="text-muted-foreground px-2 py-1 text-[10px] font-semibold tracking-wide uppercase">
+                          Connect an agent
+                        </p>
+                        {AGENT_IDS.map((id) => {
+                          const connected = connections?.some((c) => c.agent === id) ?? false;
+                          const isActive = agent === id;
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              onClick={() => {
+                                setAgent(id);
+                                setAgentMenuOpen(false);
+                                if (connected) return;
+                                if (id === "claude" && onOpenNativeClaude) onOpenNativeClaude();
+                                else if (id === "cursor" && onOpenNativeCursor) onOpenNativeCursor();
+                                else if (id === "codex" && onOpenNativeCodex) onOpenNativeCodex();
+                                else setShowConnect(true);
+                              }}
+                              className={cn(
+                                "hover:bg-foreground/[0.06] flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors",
+                                isActive && "bg-foreground/[0.06]",
+                              )}
+                            >
+                              <span className="min-w-0 flex-1">
+                                <span className="block font-medium">{AGENT_LABELS[id]}</span>
+                                {id === "opencode" && (
+                                  <span className="text-muted-foreground block text-[10px]">
+                                    Free models need no key — or connect a provider key
+                                  </span>
+                                )}
+                                {id === "claude" && (
+                                  <span className="text-muted-foreground block text-[10px]">
+                                    Your Claude subscription or Anthropic API key
+                                  </span>
+                                )}
+                                {id === "codex" && (
+                                  <span className="text-muted-foreground block text-[10px]">
+                                    Your ChatGPT/Codex account or OpenAI API key
+                                  </span>
+                                )}
+                                {id === "cursor" && (
+                                  <span className="text-muted-foreground block text-[10px]">
+                                    Your Cursor subscription via its API key
+                                  </span>
+                                )}
+                              </span>
+                              {connected ? (
+                                <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-emerald-400">
+                                  <span className="size-1.5 rounded-full bg-emerald-400" />
+                                  Connected{isActive ? " · in use" : " · Use"}
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground shrink-0 text-[10px] font-medium">
+                                  Connect →
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                   <motion.button
                     type="button"
                     data-motion-tactile=""
