@@ -17,6 +17,7 @@ import { appendDecision } from "@/lib/decision-ledger.server";
 import { consequenceForecast, consequenceOutstanding, consequenceOverview } from "@/lib/consequence-memory.server";
 import { retuneScore } from "@/lib/neural-consequence";
 import { loadWorkspacePolicy } from "@/lib/workspace-policy.server";
+import { hashGraphSlice } from "@/lib/graph-slice-hash";
 import { isProtected, DEFAULT_POLICY, type WorkspacePolicy } from "@/lib/workspace-policy";
 import { mcpCorsHeaders, userForOauthToken } from "@/lib/mcp-oauth.server";
 import { loadMonitoringSnapshot, runRegisteredProbe } from "@/lib/monitoring.server";
@@ -465,6 +466,13 @@ async function blastRadius(identity: TeamIdentity, args: Record<string, unknown>
             path: firstPath,
             paths: changes.map((change) => change.path).slice(0, 10),
             ref,
+            ...(() => {
+              const graphSliceHash = hashGraphSlice(
+                snapshot.analysis,
+                changes.map((c) => c.path),
+              );
+              return graphSliceHash ? { graphSliceHash } : {};
+            })(),
             source: "gate",
           },
           path: "/api/mcp",
@@ -721,6 +729,10 @@ async function proposeChange(identity: TeamIdentity, args: Record<string, unknow
             : {}),
           reasons: review.reasons.slice(0, 8),
           ref: data.id,
+          ...(() => {
+            const graphSliceHash = hashGraphSlice(snapshot.analysis, [path]);
+            return graphSliceHash ? { graphSliceHash } : {};
+          })(),
           source: "mcp",
         },
         path: `/api/team/workspaces/${workspaceId}/drafts/${data.id}`,

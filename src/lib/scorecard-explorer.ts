@@ -80,6 +80,8 @@ export type ExplorerRecord = {
   path: string | null;
   ref: string | null;
   prNumber: number | null;
+  /** Resolvable via /artifact/:id when the ledger session id exists. */
+  artifactId: string | null;
   raw: Record<string, unknown>;
 };
 
@@ -113,7 +115,9 @@ const outcomeText = (entry: LedgerEntry) =>
 function predictionRecords(joined: LedgerEntry[]): ExplorerRecord[] {
   return joined.map((entry, i) => {
     const p = entry.prediction;
-    const id = `${entry.at}-${hashId(`${p.repository}|${p.ref ?? ""}|${p.path ?? ""}|${i}`)}`;
+    const id =
+      entry.predictionSessionId ??
+      `${entry.at}-${hashId(`${p.repository}|${p.ref ?? ""}|${p.path ?? ""}|${i}`)}`;
     return {
       id,
       at: entry.at,
@@ -123,13 +127,14 @@ function predictionRecords(joined: LedgerEntry[]): ExplorerRecord[] {
       path: p.path ?? null,
       ref: p.ref ?? null,
       prNumber: p.prNumber ?? null,
+      artifactId: entry.predictionSessionId ?? null,
       raw: redactSecrets({
         prediction: p,
         outcome: entry.outcome,
         outcomeAt: entry.outcomeAt ?? null,
         attribution: entry.attribution,
-        graphSliceHash: null,
-        note: "graph slice hash / rule triggers are not recorded by the ledger — shown as null rather than invented",
+        graphSliceHash: p.graphSliceHash ?? null,
+        note: "graph_slice_hash is null on rows recorded before slice hashing existed — shown as not recorded rather than invented",
       }) as Record<string, unknown>,
     };
   });
@@ -175,7 +180,9 @@ export function buildMetricRecords(
             const failed = entry.outcome?.paths ?? [];
             const overlap = intersection(predicted, failed);
             return {
-              id: `caught-${hashId(`${entry.at}|${entry.prediction.ref ?? ""}|${i}`)}`,
+              id:
+                entry.predictionSessionId ??
+                `caught-${hashId(`${entry.at}|${entry.prediction.ref ?? ""}|${i}`)}`,
               at: entry.at,
               title: `Caught: ${entry.prediction.path ?? entry.prediction.repository ?? "change"}`,
               status: "true-positive",
@@ -183,6 +190,7 @@ export function buildMetricRecords(
               path: entry.prediction.path ?? null,
               ref: entry.prediction.ref ?? null,
               prNumber: entry.prediction.prNumber ?? null,
+              artifactId: entry.predictionSessionId ?? null,
               raw: redactSecrets({
                 prediction: entry.prediction,
                 outcome: entry.outcome,
@@ -191,7 +199,7 @@ export function buildMetricRecords(
                 predictedPaths: predicted,
                 failedPaths: failed,
                 failedPathOverlap: overlap,
-                failingChecksExcerpt: entry.outcome?.summary ?? null,
+                failingChecksExcerpt: entry.outcome?.logExcerpt ?? entry.outcome?.summary ?? null,
                 diffReference: entry.prediction.ref ?? null,
               }) as Record<string, unknown>,
             };
@@ -219,17 +227,21 @@ export function buildMetricRecords(
             at: o.at,
             title: `${o.props.eventType ?? "ci"} · ${o.props.repository ?? ""}`,
             status: broke === null ? "unknown" : broke ? "broke" : "held",
-            detail: `${o.props.summary ?? ""} · branch: not recorded · duration: not recorded`,
+            detail:
+              `${o.props.summary ?? ""} · branch: ${o.props.branch ?? "not recorded"} · ` +
+              `duration: ${typeof o.props.durationMs === "number" ? `${Math.round(o.props.durationMs)}ms` : "not recorded"}`,
             path: o.props.paths?.[0] ?? null,
             ref: o.props.ref ?? null,
             prNumber: o.props.prNumber ?? null,
+            artifactId: o.sessionId ?? null,
             raw: redactSecrets({
               outcome: o.props,
               at: o.at,
               sessionId: o.sessionId ?? null,
-              durationMs: null,
-              branch: null,
-              note: "duration/branch are not captured by webhook outcome events — shown as null rather than invented",
+              durationMs: o.props.durationMs ?? null,
+              branch: o.props.branch ?? null,
+              logExcerpt: o.props.logExcerpt ?? null,
+              note: "duration/branch/logExcerpt are null on rows recorded before ingestion captured them — shown as not recorded rather than invented",
             }) as Record<string, unknown>,
           };
         }),
@@ -250,6 +262,7 @@ export function buildMetricRecords(
             path: lesson.path,
             ref: null,
             prNumber: null,
+            artifactId: lesson.id,
             raw: redactSecrets({ lesson }) as Record<string, unknown>,
           })),
         cardCount: summary.lessons,
@@ -278,6 +291,7 @@ export function buildMetricRecords(
           path: lesson.path,
           ref: null,
           prNumber: null,
+          artifactId: lesson.id,
           raw: redactSecrets({
             lesson,
             baselineVsObserved: { baseRate: lesson.baseRate, breakRate: lesson.breakRate },
@@ -309,6 +323,7 @@ export function buildPathRecords(input: ExplorerInput, path: string): ExplorerRe
       path: lesson.path,
       ref: null,
       prNumber: null,
+      artifactId: lesson.id,
       raw: redactSecrets({ lesson }) as Record<string, unknown>,
     });
   return records;
@@ -331,6 +346,33 @@ const csvCell = (value: unknown) => {
   const s = value == null ? "" : String(value);
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
+
+/**
+ * Lesson ids are stableId(repository, path, kind) = enc(repo)|enc(path)|kind
+ * with %XX escapes written as _XX. Parse one back to its repo for the
+ * /artifact/:id resolver's authorization check (exact lesson match by id
+ * is still verified against the loaded lessons afterwards).
+ */
+export function parseLessonArtifactId(
+  id: string,
+): { repository: string; path: string | null; kind: string } | null {
+  const parts = id.split("|");
+  if (parts.length !== 3) return null;
+  const decode = (seg: string) => {
+    try {
+      return decodeURIComponent(seg.replace(/_([0-9A-Fa-f]{2})/g, "%$1"));
+    } catch {
+      return seg;
+    }
+  };
+  const repository = decode(parts[0]!);
+  if (!/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repository)) return null;
+  return {
+    repository,
+    path: parts[1] === "*" ? null : decode(parts[1]!),
+    kind: parts[2]!,
+  };
+}
 
 export function recordsToCsv(records: ExplorerRecord[]): string {
   const header = "id,at,title,status,path,ref,prNumber,detail";

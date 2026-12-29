@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Json } from "@/integrations/supabase/types";
+import { redactSecrets } from "@/lib/scorecard-explorer";
 
 export type NormalizedProductionSignal = {
   source: "github";
@@ -19,6 +20,12 @@ export type NormalizedProductionSignal = {
    * sha — instead of inferring by clock time.
    */
   ref: string | null;
+  /** Branch the run/PR belongs to, when the payload names one. */
+  branch?: string | null;
+  /** Run duration computed from started/completed timestamps, when both exist. */
+  durationMs?: number | null;
+  /** Bounded, secret-redacted check output excerpt (≤2,000 chars), when present. */
+  logExcerpt?: string | null;
   payload: Json;
 };
 
@@ -142,6 +149,61 @@ function refOf(event: string, payload: Record<string, unknown>) {
   return null;
 }
 
+/** Branch named by the payload (check suite / workflow run / PR base / push ref). */
+function branchOf(event: string, payload: Record<string, unknown>): string | null {
+  if (event === "push") {
+    const ref = text(payload["ref"], "");
+    return ref.startsWith("refs/heads/") ? ref.slice("refs/heads/".length) : null;
+  }
+  if (event === "check_run") {
+    const run = asObject(payload["check_run"]);
+    const suite = asObject(run["check_suite"]);
+    return text(suite["head_branch"], "") || text(run["head_branch"], "") || null;
+  }
+  if (event === "workflow_run") {
+    const run = asObject(payload["workflow_run"]);
+    return text(run["head_branch"], "") || null;
+  }
+  if (event === "pull_request") {
+    const pull = asObject(payload["pull_request"]);
+    return text(asObject(pull["base"])["ref"], "") || null;
+  }
+  return null;
+}
+
+/** Duration from started/completed timestamps when both are present and sane. */
+function durationMsOf(event: string, payload: Record<string, unknown>): number | null {
+  const run =
+    event === "check_run"
+      ? asObject(payload["check_run"])
+      : event === "workflow_run"
+        ? asObject(payload["workflow_run"])
+        : event === "deployment_status"
+          ? asObject(payload["deployment"])
+          : null;
+  if (!run) return null;
+  const startRaw =
+    text(run["started_at"], "") || text(run["run_started_at"], "") || text(run["created_at"], "");
+  const endRaw = text(run["completed_at"], "") || text(run["updated_at"], "");
+  const start = Date.parse(startRaw);
+  const end = Date.parse(endRaw);
+  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return null;
+  return end - start;
+}
+
+/** Bounded, redacted excerpt of check-run output (title/summary/text). */
+function logExcerptOf(event: string, payload: Record<string, unknown>): string | null {
+  if (event !== "check_run") return null;
+  const run = asObject(payload["check_run"]);
+  const output = asObject(run["output"]);
+  const parts = [output["title"], output["summary"], output["text"]]
+    .filter((v): v is string => typeof v === "string" && Boolean(v.trim()))
+    .map((v) => v.trim());
+  if (!parts.length) return null;
+  const redacted = redactSecrets(parts.join("\n"));
+  return typeof redacted === "string" ? redacted.slice(0, 2000) : null;
+}
+
 export function normalizeGithubWebhook(
   event: string | null,
   deliveryId: string | null,
@@ -174,6 +236,9 @@ export function normalizeGithubWebhook(
     fingerprint,
     paths: changedPaths(eventName, payload),
     ref: refOf(eventName, payload),
+    branch: branchOf(eventName, payload),
+    durationMs: durationMsOf(eventName, payload),
+    logExcerpt: logExcerptOf(eventName, payload),
     payload: payload as Json,
   };
 }

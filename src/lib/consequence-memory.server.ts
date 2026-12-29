@@ -277,6 +277,7 @@ export async function loadConsequenceLedger(workspaceId: string): Promise<Ledger
           ...(props as unknown as PredictionProps),
           ...(Array.isArray(props["paths"]) ? { paths: asPaths(props["paths"]) } : {}),
         } as PredictionProps & { paths?: string[] },
+        sessionId: row.session_id ?? null,
       };
     });
   const outcomes = scoped
@@ -289,6 +290,7 @@ export async function loadConsequenceLedger(workspaceId: string): Promise<Ledger
           ...(props as unknown as OutcomeProps),
           paths: asPaths(props["paths"]),
         },
+        sessionId: row.session_id ?? null,
       };
     });
 

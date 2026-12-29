@@ -144,6 +144,10 @@ export const Route = createFileRoute("/api/webhooks/github")({
               // The commit this outcome is about. A gate prediction records the
               // same ref, so the ledger joins them exactly — same sha.
               ...(signal.ref ? { ref: signal.ref } : {}),
+              // Newer rows carry run metadata; historical rows stay null.
+              ...(signal.branch ? { branch: signal.branch } : {}),
+              ...(typeof signal.durationMs === "number" ? { durationMs: signal.durationMs } : {}),
+              ...(signal.logExcerpt ? { logExcerpt: signal.logExcerpt } : {}),
               // PR number fallback for squash merges (the head SHA is
               // rewritten on merge, the PR number survives).
               ...(() => {

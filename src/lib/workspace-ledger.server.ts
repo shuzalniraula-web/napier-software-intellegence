@@ -48,10 +48,18 @@ export async function loadWorkspaceLedger(workspaceId: string, repository?: stri
   });
   const predictions = scoped
     .filter((row) => row.event === "change_reviewed")
-    .map((row) => ({ at: row.created_at, props: object(row.props) as unknown as PredictionProps }));
+    .map((row) => ({
+      at: row.created_at,
+      props: object(row.props) as unknown as PredictionProps,
+      sessionId: row.session_id ?? null,
+    }));
   const outcomes = scoped
     .filter((row) => row.event === "change_outcome")
-    .map((row) => ({ at: row.created_at, props: object(row.props) as unknown as OutcomeProps }));
+    .map((row) => ({
+      at: row.created_at,
+      props: object(row.props) as unknown as OutcomeProps,
+      sessionId: row.session_id ?? null,
+    }));
   const rollup = repository ? repoLedgerRollup(predictions, outcomes, repository) : null;
   const joined = rollup ? rollup.joined : joinOutcomes(predictions, outcomes);
   const risk: CalibratedRisk = calibrateRisk(joined, healthSignals);

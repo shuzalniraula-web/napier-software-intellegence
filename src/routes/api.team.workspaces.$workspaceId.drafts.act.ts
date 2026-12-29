@@ -11,6 +11,7 @@ import { loadLearnedBudgets } from "@/lib/guard-learning.server";
 import { consequenceForecast } from "@/lib/consequence-memory.server";
 import { retuneScore } from "@/lib/neural-consequence";
 import { appendDecision } from "@/lib/decision-ledger.server";
+import { hashGraphSlice } from "@/lib/graph-slice-hash";
 import { requireWorkspacePermission } from "@/lib/workspace-permissions.server";
 import { effectiveBudget, tunePolicy } from "@/lib/self-tuning-policy";
 import {
@@ -160,6 +161,10 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/drafts/a
                     : {}),
                   reasons: allReasons.slice(0, 8),
                   ref,
+                  ...(() => {
+                    const graphSliceHash = hashGraphSlice(snapshot.analysis, [path]);
+                    return graphSliceHash ? { graphSliceHash } : {};
+                  })(),
                   source: "artifact",
                 },
                 path: `/api/team/workspaces/${params.workspaceId}/drafts/${ref}`,

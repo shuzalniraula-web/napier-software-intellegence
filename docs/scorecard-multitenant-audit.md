@@ -80,6 +80,27 @@ redacted JSON/CSV of the current page (max 200). Individual artifact pages
 remain the existing `/artifact/:id` board; explorer rows expand raw evidence
 inline and offer Send-to-Co Work with the artifact payload.
 
+## Ingestion capture + artifact resolution (follow-up)
+
+- Webhook outcomes now persist `branch`, `durationMs` (computed from
+  started/completed timestamps when both exist), and `logExcerpt`
+  (check-run output, secret-redacted, ≤2,000 chars) via
+  `normalizeGithubWebhook`. Verdict rows from the PR gate, MCP blast
+  radius, MCP propose-change, and drafts-act now persist
+  `graphSliceHash` (sha256 of the changed-files + importers slice pinned
+  to the analysis ref; see `src/lib/graph-slice-hash.ts`) and PR-gate
+  rows also carry `branch` + `prNumber`.
+- **Migration status: none required for the ledger** — `props` is JSONB,
+  new fields are additive keys. Historical rows keep absent keys and the
+  Explorer renders them as “not recorded” nulls; nothing is backfilled
+  with invented values. ClickHouse `guard_verdicts` gained a `tenant_id`
+  column for fresh installs only.
+- `/artifact/:id` now resolves three families: MCP capability artifacts
+  (unchanged, unauthenticated by design), ledger session records, and
+  lesson stable ids — the latter two under GitHub sign-in +
+  `(tenant, repo)` authorization identical to `/api/scorecard/inspect`,
+  with secret-redacted payloads and an Explorer deep link.
+
 ## Remaining external blockers
 
 - **GitHub App credentials** (`GITHUB_APP_ID`/`GITHUB_APP_PRIVATE_KEY`) must be

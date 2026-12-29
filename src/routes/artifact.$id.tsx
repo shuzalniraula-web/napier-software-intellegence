@@ -121,6 +121,16 @@ function ArtifactPage() {
             {verdict}
           </span>
         )}
+        {typeof payload["explorerUrl"] === "string" && (
+          <p className="mt-3">
+            <a
+              href={payload["explorerUrl"]}
+              className="text-primary text-xs font-medium underline underline-offset-4"
+            >
+              Open in Scorecard Explorer →
+            </a>
+          </p>
+        )}
       </header>
 
       <div className="mt-10 grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">

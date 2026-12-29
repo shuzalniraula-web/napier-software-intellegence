@@ -37,6 +37,7 @@ type InspectResponse = {
     path: string | null;
     ref: string | null;
     prNumber: number | null;
+    artifactId: string | null;
     raw: Record<string, unknown>;
   }>;
   error?: string;
@@ -322,6 +323,14 @@ export function ScorecardExplorer({
                     >
                       <Send className="size-3.5" /> Send to Co Work / Buildspace
                     </button>
+                    {record.artifactId && (
+                      <a
+                        href={`/artifact/${encodeURIComponent(record.artifactId)}`}
+                        className="text-primary inline-flex items-center text-[11px] font-medium underline underline-offset-4"
+                      >
+                        Open artifact →
+                      </a>
+                    )}
                   </div>
                 )}
               </article>

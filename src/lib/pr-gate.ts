@@ -18,6 +18,7 @@ import { shapeFromVerdict } from "@/lib/consequence-calibration";
 import { loadParser, parseSource } from "@/lib/analysis/parse";
 import { analyzeRepositoryLive, githubContent } from "@/lib/integrations/github";
 import { consequenceForecast } from "@/lib/consequence-memory.server";
+import { hashGraphSlice } from "@/lib/graph-slice-hash";
 import { workspacesForRepository } from "@/lib/workspace-signals.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { indexAnalysis } from "@/lib/analysis/impact";
@@ -70,6 +71,7 @@ export type PrEvent = {
   pullNumber: number;
   headSha: string;
   baseSha: string;
+  baseRef?: string;
 };
 
 /** Reads the parts of a pull_request webhook payload the gate needs. */
@@ -93,6 +95,7 @@ export function readPrEvent(payload: Record<string, unknown>): PrEvent | null {
     pullNumber,
     headSha,
     baseSha,
+    baseRef: String(base["ref"] ?? "") || undefined,
   };
 }
 
@@ -607,6 +610,14 @@ export async function gatePullRequest(event: PrEvent): Promise<{ skipped: boolea
             paths: changes.map((change) => change.path).slice(0, 10),
             ref: event.headSha,
             prNumber: event.pullNumber,
+            ...(event.baseRef ? { branch: event.baseRef } : {}),
+            ...(() => {
+              const graphSliceHash = hashGraphSlice(
+                gateAnalysis.analysis,
+                changes.map((c) => c.path),
+              );
+              return graphSliceHash ? { graphSliceHash } : {};
+            })(),
             verdict: report.verdict,
             source: "pr-gate",
             // Measured webhook-to-verdict latency: the speed proof the

@@ -15,6 +15,10 @@ export type PredictionProps = {
   prNumber?: number | undefined;
   /** Explicit predicted-break claim (PR gate shape); wins over verdict text. */
   predictedBreak?: boolean | undefined;
+  /** Hash of the graph slice this verdict was computed against (newer rows). */
+  graphSliceHash?: string | undefined;
+  /** Base/head branch the change targets, when recorded. */
+  branch?: string | undefined;
   /** Measured webhook-to-verdict latency (ms) when the review recorded it. */
   latencyMs?: number | undefined;
 };
@@ -28,6 +32,12 @@ export type OutcomeProps = {
   ref?: string | undefined;
   /** PR the outcome belongs to, when the webhook payload named one. */
   prNumber?: number | undefined;
+  /** Branch from the webhook payload, when present (newer rows). */
+  branch?: string | undefined;
+  /** Run duration from started/completed timestamps, when computable. */
+  durationMs?: number | undefined;
+  /** Bounded, secret-redacted check output excerpt, when present. */
+  logExcerpt?: string | undefined;
   /** Files the outcome's event actually touched. Used for causal path matching. */
   paths?: string[] | undefined;
 };
@@ -61,6 +71,9 @@ export type LedgerEntry = {
   outcome: OutcomeProps | null;
   /** When the matched outcome happened (evidence drill-downs need it). */
   outcomeAt?: string | null;
+  /** Ledger session ids, when callers captured them — artifact resolution keys. */
+  predictionSessionId?: string | null;
+  outcomeSessionId?: string | null;
   attribution: Attribution;
 };
 
@@ -127,8 +140,8 @@ export function outcomeTouchesPath(outcome: OutcomeProps | null, path?: string) 
  * Every entry records which rule matched, so the UI never overstates certainty.
  */
 export function joinOutcomes(
-  predictions: Array<{ at: string; props: PredictionProps }>,
-  outcomes: Array<{ at: string; props: OutcomeProps }>,
+  predictions: Array<{ at: string; props: PredictionProps; sessionId?: string | null }>,
+  outcomes: Array<{ at: string; props: OutcomeProps; sessionId?: string | null }>,
   windowMs = 72 * 3_600_000,
 ): LedgerEntry[] {
   return predictions.map((prediction) => {
@@ -159,6 +172,8 @@ export function joinOutcomes(
         prediction: prediction.props,
         outcome: match?.props ?? null,
         outcomeAt: match?.at ?? null,
+        predictionSessionId: prediction.sessionId ?? null,
+        outcomeSessionId: match?.sessionId ?? null,
         attribution: "exact" as const,
       };
     }
@@ -180,6 +195,8 @@ export function joinOutcomes(
         prediction: prediction.props,
         outcome: match?.props ?? null,
         outcomeAt: match?.at ?? null,
+        predictionSessionId: prediction.sessionId ?? null,
+        outcomeSessionId: match?.sessionId ?? null,
         attribution: "exact" as const,
       };
     }
@@ -197,6 +214,8 @@ export function joinOutcomes(
         prediction: prediction.props,
         outcome: (match as ({ at: string; props: OutcomeProps } | null) | undefined)?.props ?? null,
         outcomeAt: match?.at ?? null,
+        predictionSessionId: prediction.sessionId ?? null,
+        outcomeSessionId: match?.sessionId ?? null,
         attribution: "path" as const,
       };
     }
@@ -215,6 +234,8 @@ export function joinOutcomes(
       prediction: prediction.props,
       outcome: match?.props ?? null,
       outcomeAt: match?.at ?? null,
+      predictionSessionId: prediction.sessionId ?? null,
+      outcomeSessionId: match?.sessionId ?? null,
       attribution: match ? ("repository" as const) : ("none" as const),
     };
   });

@@ -19,6 +19,7 @@ TTL toDateTime(event_time) + toIntervalDay(90);
 
 CREATE TABLE IF NOT EXISTS guard_verdicts (
     event_time DateTime64(3) DEFAULT now64(),
+    tenant_id LowCardinality(String) DEFAULT '',  -- additive: per-tenant scoping for future CH-backed rollups
     workspace_id String,
     repository String,
     file_path String,
@@ -30,7 +31,7 @@ CREATE TABLE IF NOT EXISTS guard_verdicts (
     actor String
 ) ENGINE = MergeTree()
 PARTITION BY toYYYYMM(event_time)
-ORDER BY (verdict, event_time, repository)
+ORDER BY (tenant_id, verdict, event_time, repository)
 TTL toDateTime(event_time) + toIntervalDay(90);
 
 CREATE TABLE IF NOT EXISTS heal_outcomes (
