@@ -3,7 +3,7 @@ import { Bot, PlugZap, RefreshCw, TerminalSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Build Space — a real interactive terminal in the browser, backed by the
+ * Terminal (Build Space container) — a real interactive terminal in the browser, backed by the
  * user's isolated sandbox container (sandbox/Dockerfile). The official,
  * unmodified `claude` and `codex` binaries run inside that container; users
  * authenticate there with their own plans. Napier issues only a short-lived
@@ -125,7 +125,7 @@ export function BuildSpaceTerminal() {
           if (cancelled) return;
           setStatus("disconnected");
           term?.write(
-            `\r\n\x1b[33m[Build Space disconnected (code ${event.code}) — your container home is saved. Click Reconnect to continue.]\x1b[0m\r\n`,
+            `\r\n\x1b[33m[Terminal disconnected (code ${event.code}) — your container home is saved. Click Reconnect to continue.]\x1b[0m\r\n`,
           );
         };
         socket.onerror = () => {
@@ -166,7 +166,7 @@ export function BuildSpaceTerminal() {
       <div className="border-b border-white/[0.06] px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-            <TerminalSquare className="size-4" /> Build Space
+            <TerminalSquare className="size-4" /> Terminal
           </h2>
           <span
             className={cn(

@@ -30,7 +30,7 @@ export const Route = createFileRoute("/api/buildspace/pty-token")({
         const token = githubToken(request);
         if (!token)
           return Response.json(
-            { configured: false, error: "Connect GitHub first, then open Build Space again." },
+            { configured: false, error: "Connect GitHub first, then open Terminal again." },
             { status: 401, headers: { "cache-control": "no-store" } },
           );
         const wsUrl = process.env["PTY_PUBLIC_URL"]?.trim() || null;
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/api/buildspace/pty-token")({
             {
               configured: false,
               error:
-                "The Build Space container is not configured on this deployment yet (PTY_PUBLIC_URL is unset). See sandbox/README.md.",
+                "The Terminal container is not configured on this deployment yet (PTY_PUBLIC_URL is unset). See sandbox/README.md.",
             },
             { status: 200, headers: { "cache-control": "no-store" } },
           );
