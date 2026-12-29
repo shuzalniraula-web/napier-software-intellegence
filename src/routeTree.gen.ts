@@ -158,6 +158,7 @@ import { Route as ApiReposRepoIdMemoryConsequencesRouteImport } from './routes/a
 import { Route as ApiTeamWorkspacesWorkspaceIdAnswerRouteImport } from './routes/api.team.workspaces.$workspaceId.answer'
 import { Route as ApiTeamWorkspacesWorkspaceIdBillingRouteImport } from './routes/api.team.workspaces.$workspaceId.billing'
 import { Route as ApiTeamWorkspacesWorkspaceIdBriefRouteImport } from './routes/api.team.workspaces.$workspaceId.brief'
+import { Route as ApiTeamWorkspacesWorkspaceIdChangeIntelligenceRouteImport } from './routes/api.team.workspaces.$workspaceId.change-intelligence'
 import { Route as ApiTeamWorkspacesWorkspaceIdConsequenceRouteImport } from './routes/api.team.workspaces.$workspaceId.consequence'
 import { Route as ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRouteImport } from './routes/api.team.workspaces.$workspaceId.consequence-records'
 import { Route as ApiTeamWorkspacesWorkspaceIdContextRouteImport } from './routes/api.team.workspaces.$workspaceId.context'
@@ -977,6 +978,12 @@ const ApiTeamWorkspacesWorkspaceIdBriefRoute =
     path: '/brief',
     getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
   } as any)
+const ApiTeamWorkspacesWorkspaceIdChangeIntelligenceRoute =
+  ApiTeamWorkspacesWorkspaceIdChangeIntelligenceRouteImport.update({
+    id: '/change-intelligence',
+    path: '/change-intelligence',
+    getParentRoute: () => ApiTeamWorkspacesWorkspaceIdRoute,
+  } as any)
 const ApiTeamWorkspacesWorkspaceIdConsequenceRoute =
   ApiTeamWorkspacesWorkspaceIdConsequenceRouteImport.update({
     id: '/consequence',
@@ -1350,6 +1357,7 @@ export interface FileRoutesByFullPath {
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   '/api/team/workspaces/$workspaceId/billing': typeof ApiTeamWorkspacesWorkspaceIdBillingRoute
   '/api/team/workspaces/$workspaceId/brief': typeof ApiTeamWorkspacesWorkspaceIdBriefRoute
+  '/api/team/workspaces/$workspaceId/change-intelligence': typeof ApiTeamWorkspacesWorkspaceIdChangeIntelligenceRoute
   '/api/team/workspaces/$workspaceId/consequence': typeof ApiTeamWorkspacesWorkspaceIdConsequenceRoute
   '/api/team/workspaces/$workspaceId/consequence-records': typeof ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRoute
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
@@ -1537,6 +1545,7 @@ export interface FileRoutesByTo {
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   '/api/team/workspaces/$workspaceId/billing': typeof ApiTeamWorkspacesWorkspaceIdBillingRoute
   '/api/team/workspaces/$workspaceId/brief': typeof ApiTeamWorkspacesWorkspaceIdBriefRoute
+  '/api/team/workspaces/$workspaceId/change-intelligence': typeof ApiTeamWorkspacesWorkspaceIdChangeIntelligenceRoute
   '/api/team/workspaces/$workspaceId/consequence': typeof ApiTeamWorkspacesWorkspaceIdConsequenceRoute
   '/api/team/workspaces/$workspaceId/consequence-records': typeof ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRoute
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
@@ -1726,6 +1735,7 @@ export interface FileRoutesById {
   '/api/team/workspaces/$workspaceId/answer': typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   '/api/team/workspaces/$workspaceId/billing': typeof ApiTeamWorkspacesWorkspaceIdBillingRoute
   '/api/team/workspaces/$workspaceId/brief': typeof ApiTeamWorkspacesWorkspaceIdBriefRoute
+  '/api/team/workspaces/$workspaceId/change-intelligence': typeof ApiTeamWorkspacesWorkspaceIdChangeIntelligenceRoute
   '/api/team/workspaces/$workspaceId/consequence': typeof ApiTeamWorkspacesWorkspaceIdConsequenceRoute
   '/api/team/workspaces/$workspaceId/consequence-records': typeof ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRoute
   '/api/team/workspaces/$workspaceId/context': typeof ApiTeamWorkspacesWorkspaceIdContextRoute
@@ -1916,6 +1926,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/answer'
     | '/api/team/workspaces/$workspaceId/billing'
     | '/api/team/workspaces/$workspaceId/brief'
+    | '/api/team/workspaces/$workspaceId/change-intelligence'
     | '/api/team/workspaces/$workspaceId/consequence'
     | '/api/team/workspaces/$workspaceId/consequence-records'
     | '/api/team/workspaces/$workspaceId/context'
@@ -2103,6 +2114,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/answer'
     | '/api/team/workspaces/$workspaceId/billing'
     | '/api/team/workspaces/$workspaceId/brief'
+    | '/api/team/workspaces/$workspaceId/change-intelligence'
     | '/api/team/workspaces/$workspaceId/consequence'
     | '/api/team/workspaces/$workspaceId/consequence-records'
     | '/api/team/workspaces/$workspaceId/context'
@@ -2291,6 +2303,7 @@ export interface FileRouteTypes {
     | '/api/team/workspaces/$workspaceId/answer'
     | '/api/team/workspaces/$workspaceId/billing'
     | '/api/team/workspaces/$workspaceId/brief'
+    | '/api/team/workspaces/$workspaceId/change-intelligence'
     | '/api/team/workspaces/$workspaceId/consequence'
     | '/api/team/workspaces/$workspaceId/consequence-records'
     | '/api/team/workspaces/$workspaceId/context'
@@ -3518,6 +3531,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdBriefRouteImport
       parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
     }
+    '/api/team/workspaces/$workspaceId/change-intelligence': {
+      id: '/api/team/workspaces/$workspaceId/change-intelligence'
+      path: '/change-intelligence'
+      fullPath: '/api/team/workspaces/$workspaceId/change-intelligence'
+      preLoaderRoute: typeof ApiTeamWorkspacesWorkspaceIdChangeIntelligenceRouteImport
+      parentRoute: typeof ApiTeamWorkspacesWorkspaceIdRoute
+    }
     '/api/team/workspaces/$workspaceId/consequence': {
       id: '/api/team/workspaces/$workspaceId/consequence'
       path: '/consequence'
@@ -3893,6 +3913,7 @@ interface ApiTeamWorkspacesWorkspaceIdRouteChildren {
   ApiTeamWorkspacesWorkspaceIdAnswerRoute: typeof ApiTeamWorkspacesWorkspaceIdAnswerRoute
   ApiTeamWorkspacesWorkspaceIdBillingRoute: typeof ApiTeamWorkspacesWorkspaceIdBillingRoute
   ApiTeamWorkspacesWorkspaceIdBriefRoute: typeof ApiTeamWorkspacesWorkspaceIdBriefRoute
+  ApiTeamWorkspacesWorkspaceIdChangeIntelligenceRoute: typeof ApiTeamWorkspacesWorkspaceIdChangeIntelligenceRoute
   ApiTeamWorkspacesWorkspaceIdConsequenceRoute: typeof ApiTeamWorkspacesWorkspaceIdConsequenceRoute
   ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRoute: typeof ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRoute
   ApiTeamWorkspacesWorkspaceIdContextRoute: typeof ApiTeamWorkspacesWorkspaceIdContextRoute
@@ -3929,6 +3950,8 @@ const ApiTeamWorkspacesWorkspaceIdRouteChildren: ApiTeamWorkspacesWorkspaceIdRou
       ApiTeamWorkspacesWorkspaceIdBillingRoute,
     ApiTeamWorkspacesWorkspaceIdBriefRoute:
       ApiTeamWorkspacesWorkspaceIdBriefRoute,
+    ApiTeamWorkspacesWorkspaceIdChangeIntelligenceRoute:
+      ApiTeamWorkspacesWorkspaceIdChangeIntelligenceRoute,
     ApiTeamWorkspacesWorkspaceIdConsequenceRoute:
       ApiTeamWorkspacesWorkspaceIdConsequenceRoute,
     ApiTeamWorkspacesWorkspaceIdConsequenceRecordsRoute:
