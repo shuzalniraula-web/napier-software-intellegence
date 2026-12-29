@@ -13,6 +13,12 @@
 # standard SDK env vars OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 # are enough. No code changes in Napier-facing services beyond the SDK.
 #
+# Zero-hosting alternative (recommended): skip the local gateway and point
+# OTEL_GATEWAY_URL at the Napier Worker itself:
+#   https://napier-software-intelligence.shuzalniraula.workers.dev/v1/traces
+# with OTEL_API_KEY from the Worker's OTEL_API_KEYS secret. Spans then land
+# in Supabase — no server to run. See observability/README.md.
+#
 # Optional eBPF auto-instrumentation (no code changes at all): run Grafana
 # Beyla on the host with collector/beyla-config.yaml (see the "ebpf"
 # profile in observability/docker-compose.yml). Beyla reads HTTP/gRPC

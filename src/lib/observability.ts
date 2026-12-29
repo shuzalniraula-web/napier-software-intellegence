@@ -46,7 +46,7 @@ export type TelemetrySnapshot = {
   configured: boolean;
   available: boolean;
   error?: string;
-  source?: "clickhouse";
+  source?: "clickhouse" | "supabase";
   edgesSource?: "materialized-view" | "span-join" | null;
   tenant?: string;
   repository?: string | null;

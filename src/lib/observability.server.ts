@@ -167,6 +167,16 @@ export async function loadTelemetrySnapshot(opts: {
   repository?: string | null;
   hours?: number;
 }): Promise<TelemetrySnapshot> {
+  // ClickHouse when configured (scale path); otherwise the zero-hosting
+  // Supabase path (otel_traces + RPC aggregates, same response shape).
+  if (observabilityConfigured()) return loadClickhouseTelemetry(opts);
+  return loadSupabaseTelemetry(opts);
+}
+
+async function loadClickhouseTelemetry(opts: {
+  repository?: string | null;
+  hours?: number;
+}): Promise<TelemetrySnapshot> {
   const hours = Math.min(168, Math.max(1, Math.floor(opts.hours ?? 24) || 24));
   const repository = opts.repository?.trim() || null;
   const generatedAt = new Date().toISOString();
@@ -180,7 +190,6 @@ export async function loadTelemetrySnapshot(opts: {
     edges: [],
     issues: [],
   };
-  if (!observabilityConfigured()) return base;
 
   const db = telemetryDbName();
   const tenant = telemetryTenantId();
@@ -295,6 +304,106 @@ export async function loadTelemetrySnapshot(opts: {
       configured: true,
       available: false,
       error: cause instanceof Error ? cause.message : "ClickHouse query failed.",
+    };
+  }
+}
+
+/* ------------------- Supabase path (zero-hosting default) ------------------- */
+
+type PgServiceRow = {
+  service: string;
+  requests: number;
+  errors: number;
+  p95_ms: number;
+  last_seen: string | null;
+};
+
+type PgEdgeRow = {
+  source: string;
+  target: string;
+  protocol: string;
+  endpoint: string;
+  requests: number;
+  errors: number;
+  last_seen: string | null;
+};
+
+async function loadSupabaseTelemetry(opts: {
+  repository?: string | null;
+  hours?: number;
+}): Promise<TelemetrySnapshot> {
+  const hours = Math.min(168, Math.max(1, Math.floor(opts.hours ?? 24) || 24));
+  const repository = opts.repository?.trim() || null;
+  const generatedAt = new Date().toISOString();
+  const base: TelemetrySnapshot = {
+    configured: true,
+    available: false,
+    source: "supabase",
+    tenant: telemetryTenantId(),
+    windowHours: hours,
+    generatedAt,
+    repository,
+    services: [],
+    edges: [],
+    issues: [],
+  };
+  try {
+    const since = new Date(Date.now() - hours * 3_600_000).toISOString();
+    const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+      fn: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { message: string; code?: string } | null }>;
+    const [statsRes, edgesRes] = await Promise.all([
+      rpc("otel_service_stats", {
+        p_tenant: telemetryTenantId(),
+        p_since: since,
+        p_repo: repository,
+      }),
+      rpc("otel_service_edges", { p_tenant: telemetryTenantId(), p_since: since }),
+    ]);
+    const firstError = statsRes.error ?? edgesRes.error;
+    if (firstError) {
+      const missing = /otel_service|does not exist|PGRST202|42883/i.test(
+        `${firstError.code ?? ""} ${firstError.message}`,
+      );
+      throw new Error(
+        missing
+          ? "otel_traces storage is not installed yet — apply supabase/migrations/20261229140000_otel_traces.sql (Supabase SQL editor or db push)."
+          : firstError.message,
+      );
+    }
+    const services: TelemetryServiceStat[] = ((statsRes.data ?? []) as PgServiceRow[])
+      .map((row) => ({
+        service: row.service,
+        requests: Number(row.requests),
+        errors: Number(row.errors),
+        errorRate: Number(row.requests) > 0 ? Number(row.errors) / Number(row.requests) : 0,
+        p95Ms: Number(row.p95_ms),
+        lastSeen: row.last_seen,
+      }))
+      .filter((s) => s.service && s.requests > 0);
+    const edges: TelemetryEdge[] = ((edgesRes.data ?? []) as PgEdgeRow[]).map((row) => ({
+      source: row.source,
+      target: row.target,
+      protocol: row.protocol,
+      endpoint: row.endpoint,
+      requests: Number(row.requests),
+      errors: Number(row.errors),
+      errorRate: Number(row.requests) > 0 ? Number(row.errors) / Number(row.requests) : 0,
+      lastSeen: row.last_seen,
+    }));
+    return {
+      ...base,
+      available: true,
+      edgesSource: edges.length ? "span-join" : null,
+      services,
+      edges,
+      issues: deriveTelemetryIssues(services, edges, hours),
+    };
+  } catch (cause) {
+    return {
+      ...base,
+      error: cause instanceof Error ? cause.message : "Supabase telemetry query failed.",
     };
   }
 }

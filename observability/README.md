@@ -52,6 +52,26 @@ Napier's Scorecard/Issues as live telemetry once the Napier Worker points at
 this ClickHouse via `CLICKHOUSE_URL` (locally: run the same API route in dev;
 production needs a reachable ClickHouse endpoint + `CLICKHOUSE_DB=napier`).
 
+## Zero-hosting deployment (recommended, $0)
+
+No server, no PC, no card: the Napier Worker itself is the ingestion
+endpoint and Supabase Postgres is the store.
+
+1. Apply `supabase/migrations/20261229140000_otel_traces.sql`
+   (Supabase SQL editor paste, or `supabase db push`) — creates
+   `otel_traces` + `otel_service_stats`/`otel_service_edges` functions.
+2. Set Worker secrets: `OTEL_API_KEYS="your-key:your-tenant"` (and keep
+   `CLICKHOUSE_URL` unset for the Supabase path).
+3. Point collectors/SDKs at
+   `https://napier-software-intelligence.shuzalniraula.workers.dev/v1/traces`
+   with header `x-api-key: your-key` (the collector config above does this
+   via `OTEL_GATEWAY_URL` + `OTEL_API_KEY`).
+4. The cron watchdog deletes spans older than 30 days, so the free-tier
+   database stays bounded.
+
+When `CLICKHOUSE_URL` is set on the Worker, queries use ClickHouse
+instead (the compose stack below) — same API, same panels.
+
 ## Design notes
 
 - **Schema:** `otel_traces` is `ReplacingMergeTree(Timestamp)` partitioned by

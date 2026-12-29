@@ -49,6 +49,7 @@ import { Route as CompanyReportRouteImport } from './routes/company.report'
 import { Route as ScorecardMetricRouteImport } from './routes/scorecard.$metric'
 import { Route as TeamIndexRouteImport } from './routes/team.index'
 import { Route as TeamWorkspaceIdRouteImport } from './routes/team.$workspaceId'
+import { Route as V1TracesRouteImport } from './routes/v1.traces'
 import { Route as ApiAdminActivationRouteImport } from './routes/api.admin.activation'
 import { Route as ApiAiChangeReviewRouteImport } from './routes/api.ai.change-review'
 import { Route as ApiAiChatRouteImport } from './routes/api.ai.chat'
@@ -109,6 +110,7 @@ import { Route as ApiSkillsNapierRouteImport } from './routes/api.skills.napier'
 import { Route as ApiTeamContextForRepoRouteImport } from './routes/api.team.context-for-repo'
 import { Route as ApiTeamWorkspacesRouteImport } from './routes/api.team.workspaces'
 import { Route as ApiTermsAcceptRouteImport } from './routes/api.terms.accept'
+import { Route as ApiV1TracesRouteImport } from './routes/api.v1.traces'
 import { Route as ApiWebhooksGithubRouteImport } from './routes/api.webhooks.github'
 import { Route as ApiWorkspaceDiffRouteImport } from './routes/api.workspace.diff'
 import { Route as IssuesWorkspaceIdNumberRouteImport } from './routes/issues.$workspaceId.$number'
@@ -393,6 +395,11 @@ const TeamWorkspaceIdRoute = TeamWorkspaceIdRouteImport.update({
   id: '/$workspaceId',
   path: '/$workspaceId',
   getParentRoute: () => TeamRoute,
+} as any)
+const V1TracesRoute = V1TracesRouteImport.update({
+  id: '/v1/traces',
+  path: '/v1/traces',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAdminActivationRoute = ApiAdminActivationRouteImport.update({
   id: '/api/admin/activation',
@@ -695,6 +702,11 @@ const ApiTeamWorkspacesRoute = ApiTeamWorkspacesRouteImport.update({
 const ApiTermsAcceptRoute = ApiTermsAcceptRouteImport.update({
   id: '/api/terms/accept',
   path: '/api/terms/accept',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1TracesRoute = ApiV1TracesRouteImport.update({
+  id: '/api/v1/traces',
+  path: '/api/v1/traces',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiWebhooksGithubRoute = ApiWebhooksGithubRouteImport.update({
@@ -1228,6 +1240,7 @@ export interface FileRoutesByFullPath {
   '/company/report': typeof CompanyReportRoute
   '/scorecard/$metric': typeof ScorecardMetricRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
+  '/v1/traces': typeof V1TracesRoute
   '/team/': typeof TeamIndexRoute
   '/api/admin/activation': typeof ApiAdminActivationRoute
   '/api/ai/change-review': typeof ApiAiChangeReviewRoute
@@ -1289,6 +1302,7 @@ export interface FileRoutesByFullPath {
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/terms/accept': typeof ApiTermsAcceptRoute
+  '/api/v1/traces': typeof ApiV1TracesRoute
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/api/workspace/diff': typeof ApiWorkspaceDiffRoute
   '/issues/$workspaceId/$number': typeof IssuesWorkspaceIdNumberRoute
@@ -1413,6 +1427,7 @@ export interface FileRoutesByTo {
   '/company/report': typeof CompanyReportRoute
   '/scorecard/$metric': typeof ScorecardMetricRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
+  '/v1/traces': typeof V1TracesRoute
   '/team': typeof TeamIndexRoute
   '/api/admin/activation': typeof ApiAdminActivationRoute
   '/api/ai/change-review': typeof ApiAiChangeReviewRoute
@@ -1474,6 +1489,7 @@ export interface FileRoutesByTo {
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/terms/accept': typeof ApiTermsAcceptRoute
+  '/api/v1/traces': typeof ApiV1TracesRoute
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/api/workspace/diff': typeof ApiWorkspaceDiffRoute
   '/issues/$workspaceId/$number': typeof IssuesWorkspaceIdNumberRoute
@@ -1600,6 +1616,7 @@ export interface FileRoutesById {
   '/company/report': typeof CompanyReportRoute
   '/scorecard/$metric': typeof ScorecardMetricRoute
   '/team/$workspaceId': typeof TeamWorkspaceIdRoute
+  '/v1/traces': typeof V1TracesRoute
   '/team/': typeof TeamIndexRoute
   '/api/admin/activation': typeof ApiAdminActivationRoute
   '/api/ai/change-review': typeof ApiAiChangeReviewRoute
@@ -1661,6 +1678,7 @@ export interface FileRoutesById {
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/terms/accept': typeof ApiTermsAcceptRoute
+  '/api/v1/traces': typeof ApiV1TracesRoute
   '/api/webhooks/github': typeof ApiWebhooksGithubRoute
   '/api/workspace/diff': typeof ApiWorkspaceDiffRoute
   '/issues/$workspaceId/$number': typeof IssuesWorkspaceIdNumberRoute
@@ -1788,6 +1806,7 @@ export interface FileRouteTypes {
     | '/company/report'
     | '/scorecard/$metric'
     | '/team/$workspaceId'
+    | '/v1/traces'
     | '/team/'
     | '/api/admin/activation'
     | '/api/ai/change-review'
@@ -1849,6 +1868,7 @@ export interface FileRouteTypes {
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/terms/accept'
+    | '/api/v1/traces'
     | '/api/webhooks/github'
     | '/api/workspace/diff'
     | '/issues/$workspaceId/$number'
@@ -1973,6 +1993,7 @@ export interface FileRouteTypes {
     | '/company/report'
     | '/scorecard/$metric'
     | '/team/$workspaceId'
+    | '/v1/traces'
     | '/team'
     | '/api/admin/activation'
     | '/api/ai/change-review'
@@ -2034,6 +2055,7 @@ export interface FileRouteTypes {
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/terms/accept'
+    | '/api/v1/traces'
     | '/api/webhooks/github'
     | '/api/workspace/diff'
     | '/issues/$workspaceId/$number'
@@ -2159,6 +2181,7 @@ export interface FileRouteTypes {
     | '/company/report'
     | '/scorecard/$metric'
     | '/team/$workspaceId'
+    | '/v1/traces'
     | '/team/'
     | '/api/admin/activation'
     | '/api/ai/change-review'
@@ -2220,6 +2243,7 @@ export interface FileRouteTypes {
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/terms/accept'
+    | '/api/v1/traces'
     | '/api/webhooks/github'
     | '/api/workspace/diff'
     | '/issues/$workspaceId/$number'
@@ -2344,6 +2368,7 @@ export interface RootRouteChildren {
   ArtifactIdRoute: typeof ArtifactIdRoute
   BuildspaceRecentChangeRoute: typeof BuildspaceRecentChangeRoute
   ScorecardMetricRoute: typeof ScorecardMetricRoute
+  V1TracesRoute: typeof V1TracesRoute
   ApiAdminActivationRoute: typeof ApiAdminActivationRoute
   ApiAiChangeReviewRoute: typeof ApiAiChangeReviewRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
@@ -2400,6 +2425,7 @@ export interface RootRouteChildren {
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
   ApiTeamWorkspacesRoute: typeof ApiTeamWorkspacesRouteWithChildren
   ApiTermsAcceptRoute: typeof ApiTermsAcceptRoute
+  ApiV1TracesRoute: typeof ApiV1TracesRoute
   ApiWebhooksGithubRoute: typeof ApiWebhooksGithubRoute
   ApiWorkspaceDiffRoute: typeof ApiWorkspaceDiffRoute
   IssuesWorkspaceIdNumberRoute: typeof IssuesWorkspaceIdNumberRoute
@@ -2728,6 +2754,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/team/$workspaceId'
       preLoaderRoute: typeof TeamWorkspaceIdRouteImport
       parentRoute: typeof TeamRoute
+    }
+    '/v1/traces': {
+      id: '/v1/traces'
+      path: '/v1/traces'
+      fullPath: '/v1/traces'
+      preLoaderRoute: typeof V1TracesRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/admin/activation': {
       id: '/api/admin/activation'
@@ -3147,6 +3180,13 @@ declare module '@tanstack/react-router' {
       path: '/api/terms/accept'
       fullPath: '/api/terms/accept'
       preLoaderRoute: typeof ApiTermsAcceptRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/traces': {
+      id: '/api/v1/traces'
+      path: '/api/v1/traces'
+      fullPath: '/api/v1/traces'
+      preLoaderRoute: typeof ApiV1TracesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/webhooks/github': {
@@ -3996,6 +4036,7 @@ const rootRouteChildren: RootRouteChildren = {
   ArtifactIdRoute: ArtifactIdRoute,
   BuildspaceRecentChangeRoute: BuildspaceRecentChangeRoute,
   ScorecardMetricRoute: ScorecardMetricRoute,
+  V1TracesRoute: V1TracesRoute,
   ApiAdminActivationRoute: ApiAdminActivationRoute,
   ApiAiChangeReviewRoute: ApiAiChangeReviewRoute,
   ApiAiChatRoute: ApiAiChatRoute,
@@ -4052,6 +4093,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,
   ApiTeamWorkspacesRoute: ApiTeamWorkspacesRouteWithChildren,
   ApiTermsAcceptRoute: ApiTermsAcceptRoute,
+  ApiV1TracesRoute: ApiV1TracesRoute,
   ApiWebhooksGithubRoute: ApiWebhooksGithubRoute,
   ApiWorkspaceDiffRoute: ApiWorkspaceDiffRoute,
   IssuesWorkspaceIdNumberRoute: IssuesWorkspaceIdNumberRoute,

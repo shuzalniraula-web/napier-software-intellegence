@@ -99,7 +99,7 @@ export function TelemetryPanel({
   return shell(
     <>
       <p className="text-muted-foreground text-[11px]">
-        Source: ClickHouse · last {data.windowHours}h · generated{" "}
+        Source: {data.source === "supabase" ? "Supabase Postgres" : "ClickHouse"} · last {data.windowHours}h · generated{" "}
         {new Date(data.generatedAt).toLocaleTimeString()} · edges via{" "}
         {data.edgesSource === "span-join" ? "span join (MV backfill pending)" : "materialized view"}
       </p>

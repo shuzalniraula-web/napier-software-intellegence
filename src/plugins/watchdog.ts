@@ -24,5 +24,13 @@ export default function watchdog(nitroApp: any) {
     } catch (error) {
       console.error("[watchdog] tick failed", error instanceof Error ? error.message : error);
     }
+    // OTel retention (Supabase path): spans older than 30 days are deleted
+    // so the free-tier database never fills. ClickHouse has its own TTL.
+    try {
+      const { cleanupOldSpans } = await import("../lib/otel-ingestion.server");
+      await cleanupOldSpans(30);
+    } catch {
+      // Table may not exist yet (migration not applied) — tick stays healthy.
+    }
   });
 }
