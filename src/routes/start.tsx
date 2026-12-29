@@ -3,16 +3,14 @@ import { useEffect, useState } from "react";
 import { motion, type Variants } from "motion/react";
 import { ProviderPicker } from "@/components/landing/ProviderPicker";
 import { ApiSettingsButton } from "@/components/graph/ApiSettings";
-import { FreeModelLibrary } from "@/components/FreeModelLibrary";
 import { BrandMark } from "@/components/BrandMark";
-import { openApiSettings } from "@/lib/ai-client";
 
 import { cn } from "@/lib/utils";
 import { hasNavigatedThisPageLoad } from "@/lib/entrance";
 import { githubConnectedLocally, rememberGithubConnected } from "@/lib/github-connection";
 import { TermsCheckbox } from "@/components/TermsCheckbox";
 import { recordTermsAcceptance, termsAcceptanceRecorded } from "@/lib/terms-version";
-import { ArrowRight, Menu, X, Settings } from "lucide-react";
+import { ArrowRight, Menu, X } from "lucide-react";
 
 export const Route = createFileRoute("/start")({
   head: () => ({
@@ -219,23 +217,6 @@ const LandingContent = () => {
 
   return (
     <main className="napier-landing relative min-h-screen overflow-x-hidden">
-      {/* Settings button in bottom-left corner */}
-      <div className="fixed bottom-4 left-4 z-40">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3, delay: 1 }}
-        >
-          <Link
-            to="/graph"
-            className="flex items-center gap-2 rounded-full border border-border bg-background/80 px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground backdrop-blur-sm transition-colors"
-          >
-            <Settings className="size-4" />
-            <span>Settings</span>
-          </Link>
-        </motion.div>
-      </div>
-
       {menuOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/35 backdrop-blur-sm"
@@ -419,20 +400,6 @@ const LandingContent = () => {
               </span>
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* Free models, learned from OpenCode: pick one and it just works. */}
-      <section className="mx-auto w-full max-w-5xl px-5 py-16 sm:px-8">
-        <p className="text-primary font-mono text-[10px] tracking-[0.22em] uppercase">
-          Free models
-        </p>
-        <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Free models.</h2>
-        <p className="text-muted-foreground mt-3 max-w-xl text-[14px] leading-relaxed">
-          No key, no card. Pick one — Buildspace opens with it ready to run.
-        </p>
-        <div className="mt-8">
-          <FreeModelLibrary onOpenConnect={() => openApiSettings()} />
         </div>
       </section>
 

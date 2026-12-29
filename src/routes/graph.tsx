@@ -43,7 +43,9 @@ import {
   X,
   Database,
   UsersRound,
+  Settings,
 } from "lucide-react";
+import { openApiSettings } from "@/lib/ai-client";
 import { nodePaths } from "@/lib/node-evidence";
 import { pathMatches, type PartHealth } from "@/lib/part-health";
 import { calibrationForPaths } from "@/lib/calibrated-risk";
@@ -1005,6 +1007,16 @@ function GraphPage() {
         </div>
 
         <nav className="order-4 flex w-full min-w-0 items-center gap-1 overflow-x-auto text-xs sm:gap-2">
+          <button
+            type="button"
+            onClick={() => openApiSettings()}
+            className="border-border bg-surface text-foreground hover:bg-surface-2 inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold shadow-sm transition-colors"
+            aria-label="Open settings"
+            title="Settings"
+          >
+            <Settings className="size-3.5" />
+            Settings
+          </button>
           {path.map((node, i) => (
             <span key={node.id} className="flex shrink-0 items-center gap-1.5">
               {i > 0 && <span className="text-muted-foreground/60 px-1 text-xs">/</span>}
