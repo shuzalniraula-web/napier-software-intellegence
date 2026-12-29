@@ -1,18 +1,37 @@
 import { createFileRoute } from "@tanstack/react-router";
+import {
+  handleAuthorizationServerMetadata,
+  handleOAuthOptions,
+  handleProtectedResource,
+  mcpCorsHeaders,
+} from "@/lib/mcp-oauth.server";
 
-// MCP clients that get a 401 probe /.well-known/oauth-* to look for OAuth sign-in. Napier uses
-// access tokens instead, so answer with JSON, not the site's HTML 404 page, which clients
-// report as a confusing parse error.
-const notSupported = () =>
-  Response.json(
+// OAuth discovery for MCP clients. Claude, ChatGPT and OAuth-capable coding
+// tools probe these paths after a 401; answering with real metadata (instead
+// of the site's HTML 404) is what lets them connect with sign-in. Static
+// `nyk_…` bearer tokens still work for clients that send headers.
+const dispatch = ({ request }: { request: Request }) => {
+  const splat = new URL(request.url).pathname.replace(/^\/\.well-known\//, "");
+  if (splat === "oauth-protected-resource" || splat.startsWith("oauth-protected-resource/"))
+    return handleProtectedResource(request);
+  if (splat === "oauth-authorization-server" || splat === "openid-configuration")
+    return handleAuthorizationServerMetadata(request);
+  return Response.json(
     {
-      error: "oauth_not_supported",
+      error: "not_found",
       error_description:
-        "Napier uses access tokens, not OAuth. Send 'Authorization: Bearer nyk_…'. Create a token at /mcp.",
+        "OAuth metadata lives at /.well-known/oauth-protected-resource and /.well-known/oauth-authorization-server.",
     },
-    { status: 404 },
+    { status: 404, headers: mcpCorsHeaders },
   );
+};
 
 export const Route = createFileRoute("/.well-known/$")({
-  server: { handlers: { GET: notSupported, POST: notSupported } },
+  server: {
+    handlers: {
+      GET: dispatch,
+      POST: dispatch,
+      OPTIONS: () => handleOAuthOptions(),
+    },
+  },
 });

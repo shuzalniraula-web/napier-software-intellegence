@@ -133,7 +133,8 @@ function McpGuidePage() {
         </h1>
         <p className="text-muted-foreground mt-3 text-[15px] leading-relaxed">
           One token, one click to connect your agent, one guard on every pull request. About a
-          minute.
+          minute. Claude and ChatGPT connect with GitHub sign-in (OAuth) instead — no token to
+          paste.
         </p>
 
         {/* The widget used to be discoverable only by reading a comment inside
@@ -160,7 +161,9 @@ function McpGuidePage() {
             <h2 className="text-sm font-semibold">The endpoint and the tools</h2>
             <p className="text-muted-foreground mt-1 text-[12px] leading-relaxed">
               Paste this URL into your agent's MCP config and send the token as{" "}
-              <code className="font-mono text-[11px]">Authorization: Bearer &lt;token&gt;</code>.
+              <code className="font-mono text-[11px]">Authorization: Bearer &lt;token&gt;</code>. In
+              Claude and ChatGPT there is nothing to paste: add the URL as a connector and sign
+              in.
             </p>
             <div className="border-border bg-background mt-3 flex items-center gap-2 rounded-lg border px-3 py-2">
               <code className="min-w-0 flex-1 truncate font-mono text-[11px]">{endpoint}</code>

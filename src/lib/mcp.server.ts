@@ -18,6 +18,7 @@ import { consequenceForecast, consequenceOutstanding, consequenceOverview } from
 import { retuneScore } from "@/lib/neural-consequence";
 import { loadWorkspacePolicy } from "@/lib/workspace-policy.server";
 import { isProtected, DEFAULT_POLICY, type WorkspacePolicy } from "@/lib/workspace-policy";
+import { mcpCorsHeaders, userForOauthToken } from "@/lib/mcp-oauth.server";
 
 /**
  * A stateless Model Context Protocol server (streamable HTTP, JSON responses) that
@@ -85,6 +86,10 @@ export async function revokeAccessToken(userId: number, id: string) {
 async function userForToken(request: Request) {
   const header = request.headers.get("authorization") ?? "";
   const token = header.replace(/^Bearer\s+/i, "").trim();
+  // OAuth access tokens (Claude/ChatGPT connectors) identify the same user;
+  // static nyk_ tokens below remain for coding tools that send headers.
+  const oauthUser = userForOauthToken(token);
+  if (oauthUser) return oauthUser;
   if (!token.startsWith(TOKEN_PREFIX)) return null;
   const { data } = await supabaseAdmin
     .from("mcp_access_tokens")
@@ -1062,7 +1067,11 @@ async function handleMessage(identity: TeamIdentity, message: RpcRequest) {
       const requested = str(params["protocolVersion"]);
       return rpcResult(id, {
         protocolVersion: SUPPORTED_VERSIONS.includes(requested) ? requested : SUPPORTED_VERSIONS[0],
-        capabilities: { tools: { listChanged: false } },
+        capabilities: {
+          tools: { listChanged: false },
+          resources: { listChanged: false, subscribe: false },
+          prompts: { listChanged: false },
+        },
         serverInfo: SERVER_INFO,
         instructions:
           "Napier holds a compiler-based map of the user's repository plus the company's shared consequence memory — what actually happened on these paths in past changes, and what was learned from it. " +
@@ -1077,6 +1086,16 @@ async function handleMessage(identity: TeamIdentity, message: RpcRequest) {
       });
     }
     case "ping":
+      return rpcResult(id, {});
+    // Declared-but-empty surfaces: generic clients probe these during setup,
+    // and an empty list connects cleanly where a method error does not.
+    case "resources/list":
+      return rpcResult(id, { resources: [] });
+    case "resources/templates/list":
+      return rpcResult(id, { resourceTemplates: [] });
+    case "prompts/list":
+      return rpcResult(id, { prompts: [] });
+    case "logging/setLevel":
       return rpcResult(id, {});
     case "tools/list":
       return rpcResult(id, {
@@ -1121,10 +1140,15 @@ function describeTokenProblem(request: Request) {
       missing: false,
       message: `The token is still a placeholder. Replace it with a real token from ${guide}`,
     };
+  if (token.startsWith("nap_at_"))
+    return {
+      missing: false,
+      message: `This OAuth access token expired or was not issued by Napier. Reconnect in your MCP client (sign-in lasts one hour per access token; the client refreshes automatically).`,
+    };
   if (!token.startsWith(TOKEN_PREFIX))
     return {
       missing: false,
-      message: `That is not a Napier token (they start with nyk_). Create one at ${guide}`,
+      message: `That is not a Napier token (they start with nyk_). Create one at ${guide}, or connect with OAuth sign-in instead.`,
     };
   return {
     missing: false,
@@ -1133,26 +1157,49 @@ function describeTokenProblem(request: Request) {
 }
 
 export async function handleMcpRequest(request: Request): Promise<Response> {
-  if (request.method === "GET" || request.method === "DELETE")
-    return new Response(null, { status: 405, headers: { allow: "POST" } });
+  const origin = new URL(request.url).origin;
+  if (request.method === "OPTIONS")
+    return new Response(null, { status: 204, headers: mcpCorsHeaders });
+  // Stateless server: no session exists to terminate, and no SSE stream is
+  // offered (the spec permits 405 for GET); POST carries every message.
+  if (request.method === "DELETE")
+    return new Response(null, { status: 204, headers: mcpCorsHeaders });
+  if (request.method === "GET")
+    return Response.json(
+      rpcError(null, -32601, "This stateless MCP server accepts POST requests only."),
+      { status: 405, headers: { ...mcpCorsHeaders, allow: "POST, DELETE, OPTIONS" } },
+    );
+  // Parse first only to echo the request id on auth/parse errors; nothing is
+  // executed until the token below checks out.
+  const text = await request.text();
+  let body: unknown = null;
+  let parseFailed = false;
+  try {
+    body = JSON.parse(text) as unknown;
+  } catch {
+    parseFailed = true;
+  }
+  const singleId = (
+    Array.isArray(body) ? null : (body as RpcRequest | null)?.id
+  ) as RpcRequest["id"];
   const user = await userForToken(request);
   if (!user) {
     const problem = describeTokenProblem(request);
-    return Response.json(rpcError(null, -32001, problem.message), {
+    // RFC 9728: point OAuth-capable clients (Claude, ChatGPT, Claude Code)
+    // at the protected-resource metadata so they can discover sign-in.
+    const authenticate = `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource", scope="napier:mcp"${
+      problem.missing ? "" : ', error="invalid_token"'
+    }`;
+    return Response.json(rpcError(singleId ?? null, -32001, problem.message), {
       status: 401,
-      headers: {
-        "www-authenticate": problem.missing
-          ? 'Bearer realm="nykst"'
-          : 'Bearer realm="nykst", error="invalid_token"',
-      },
+      headers: { ...mcpCorsHeaders, "www-authenticate": authenticate },
     });
   }
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json(rpcError(null, -32700, "Parse error"), { status: 400 });
-  }
+  if (parseFailed)
+    return Response.json(rpcError(null, -32700, "Parse error"), {
+      status: 400,
+      headers: mcpCorsHeaders,
+    });
   const messages = Array.isArray(body) ? (body as RpcRequest[]) : [body as RpcRequest];
   const responses = (
     await Promise.all(
@@ -1164,6 +1211,8 @@ export async function handleMcpRequest(request: Request): Promise<Response> {
       ),
     )
   ).filter((response) => response !== null);
-  if (!responses.length) return new Response(null, { status: 202 });
-  return Response.json(Array.isArray(body) ? responses : responses[0]);
+  if (!responses.length) return new Response(null, { status: 202, headers: mcpCorsHeaders });
+  return Response.json(Array.isArray(body) ? responses : responses[0], {
+    headers: mcpCorsHeaders,
+  });
 }

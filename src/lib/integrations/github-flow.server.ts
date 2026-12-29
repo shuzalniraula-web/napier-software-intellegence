@@ -50,11 +50,23 @@ function finalRedirect(
   const next = githubReturnTarget(request);
   const params = new URLSearchParams({ github: status });
   if (options.reason) params.set("reason", options.reason.slice(0, 200));
-  const location = `${next ?? "/"}?${params.toString()}`;
+  let location = `${next ?? "/"}?${params.toString()}`;
   const cookies = [
     cookie("nykst_github_oauth_state", "", expiredCookieOptions),
     cookie("nykst_github_next", "", expiredCookieOptions),
   ];
+  // MCP OAuth: the consent page sent an unauthenticated visitor here and set a
+  // return cookie naming its own (already validated) authorize URL. Send them
+  // back there now that GitHub sign-in succeeded; clear the cookie either way.
+  const mcpReturn = readCookie(request, "nykst_mcp_oauth_return");
+  if (mcpReturn) cookies.push(cookie("nykst_mcp_oauth_return", "", expiredCookieOptions));
+  if (
+    status === "connected" &&
+    mcpReturn &&
+    mcpReturn.startsWith("/api/mcp/oauth/authorize?") &&
+    !mcpReturn.startsWith("//")
+  )
+    location = mcpReturn;
   if (options.token) cookies.push(cookie("nykst_github_token", options.token, githubCookieOptions));
   return redirectWithCookies(location, cookies);
 }

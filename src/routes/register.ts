@@ -1,15 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { handleClientRegistration, handleOAuthOptions } from "@/lib/mcp-oauth.server";
 
-// OAuth dynamic client registration probe from MCP clients; see the /.well-known route.
-const notSupported = () =>
-  Response.json(
-    {
-      error: "oauth_not_supported",
-      error_description: "Napier uses access tokens, not OAuth. Create a token at /mcp.",
-    },
-    { status: 404 },
-  );
-
+// Some OAuth clients probe {issuer}/register for dynamic client registration
+// (RFC 7591). The canonical endpoint is /api/mcp/oauth/register; this alias
+// accepts the same registrations.
 export const Route = createFileRoute("/register")({
-  server: { handlers: { GET: notSupported, POST: notSupported } },
+  server: {
+    handlers: {
+      POST: ({ request }) => handleClientRegistration(request),
+      OPTIONS: () => handleOAuthOptions(),
+    },
+  },
 });

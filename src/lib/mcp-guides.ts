@@ -58,6 +58,48 @@ const vscodeConfig = (url: string) =>
 
 export const GUIDES: Guide[] = [
   {
+    id: "claude-ai",
+    name: "Claude (claude.ai)",
+    summary: "Add Napier as a custom connector and sign in with GitHub. No token to paste.",
+    steps: [
+      "In claude.ai, open Settings → Connectors and add a custom connector.",
+      "Paste the server URL below, then choose Connect and sign in with GitHub when Napier asks.",
+      "Approve the access Napier requests. Claude returns on its own and lists Napier's tools.",
+      "Start a chat and ask Claude something about your code — it calls Napier's tools itself.",
+    ],
+    snippets: [
+      {
+        title: "Server URL",
+        language: "markdown",
+        code: ({ url }) => url,
+        note: "Claude discovers Napier's OAuth sign-in from this URL automatically. It never needs a nyk_ token.",
+      },
+    ],
+    verify:
+      "Napier shows as a connected connector in Claude, and asking about your repository returns Napier's evidence.",
+  },
+  {
+    id: "chatgpt",
+    name: "ChatGPT",
+    summary: "Add Napier as a connector and sign in with GitHub. No token to paste.",
+    steps: [
+      "In ChatGPT, open Settings → Connectors. If your plan asks for it, enable Developer mode under Advanced.",
+      "Create a new connector and paste the server URL below.",
+      "Choose Connect, sign in with GitHub when Napier asks, and approve the access it requests.",
+      "Start a chat with the connector enabled and ask about your code.",
+    ],
+    snippets: [
+      {
+        title: "Server URL",
+        language: "markdown",
+        code: ({ url }) => url,
+        note: "ChatGPT discovers Napier's OAuth sign-in from this URL automatically. It never needs a nyk_ token.",
+      },
+    ],
+    verify:
+      "Napier appears as a connected connector, and asking about your repository returns Napier's evidence.",
+  },
+  {
     id: "claude-code",
     name: "Claude Code",
     summary: "One command. Napier is then available in every project.",

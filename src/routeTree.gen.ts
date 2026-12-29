@@ -130,6 +130,10 @@ import { Route as ApiIntegrationsSlackCallbackRouteImport } from './routes/api.i
 import { Route as ApiIntegrationsSlackCommandRouteImport } from './routes/api.integrations.slack.command'
 import { Route as ApiIntegrationsSlackNotifyRouteImport } from './routes/api.integrations.slack.notify'
 import { Route as ApiIntegrationsSlackStartRouteImport } from './routes/api.integrations.slack.start'
+import { Route as ApiMcpOauthAuthorizeRouteImport } from './routes/api.mcp.oauth.authorize'
+import { Route as ApiMcpOauthProtectedResourceRouteImport } from './routes/api.mcp.oauth.protected-resource'
+import { Route as ApiMcpOauthRegisterRouteImport } from './routes/api.mcp.oauth.register'
+import { Route as ApiMcpOauthTokenRouteImport } from './routes/api.mcp.oauth.token'
 import { Route as ApiSelfFixApplyRouteImport } from './routes/api.self.fix.apply'
 import { Route as ApiSelfFixGenerateRouteImport } from './routes/api.self.fix.generate'
 import { Route as ApiSelfJobsHealRouteImport } from './routes/api.self.jobs.heal'
@@ -811,6 +815,27 @@ const ApiIntegrationsSlackStartRoute =
     path: '/api/integrations/slack/start',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiMcpOauthAuthorizeRoute = ApiMcpOauthAuthorizeRouteImport.update({
+  id: '/oauth/authorize',
+  path: '/oauth/authorize',
+  getParentRoute: () => ApiMcpRoute,
+} as any)
+const ApiMcpOauthProtectedResourceRoute =
+  ApiMcpOauthProtectedResourceRouteImport.update({
+    id: '/oauth/protected-resource',
+    path: '/oauth/protected-resource',
+    getParentRoute: () => ApiMcpRoute,
+  } as any)
+const ApiMcpOauthRegisterRoute = ApiMcpOauthRegisterRouteImport.update({
+  id: '/oauth/register',
+  path: '/oauth/register',
+  getParentRoute: () => ApiMcpRoute,
+} as any)
+const ApiMcpOauthTokenRoute = ApiMcpOauthTokenRouteImport.update({
+  id: '/oauth/token',
+  path: '/oauth/token',
+  getParentRoute: () => ApiMcpRoute,
+} as any)
 const ApiSelfFixApplyRoute = ApiSelfFixApplyRouteImport.update({
   id: '/api/self/fix/apply',
   path: '/api/self/fix/apply',
@@ -1206,6 +1231,10 @@ export interface FileRoutesByFullPath {
   '/api/integrations/slack/command': typeof ApiIntegrationsSlackCommandRoute
   '/api/integrations/slack/notify': typeof ApiIntegrationsSlackNotifyRoute
   '/api/integrations/slack/start': typeof ApiIntegrationsSlackStartRoute
+  '/api/mcp/oauth/authorize': typeof ApiMcpOauthAuthorizeRoute
+  '/api/mcp/oauth/protected-resource': typeof ApiMcpOauthProtectedResourceRoute
+  '/api/mcp/oauth/register': typeof ApiMcpOauthRegisterRoute
+  '/api/mcp/oauth/token': typeof ApiMcpOauthTokenRoute
   '/api/self/fix/apply': typeof ApiSelfFixApplyRoute
   '/api/self/fix/generate': typeof ApiSelfFixGenerateRoute
   '/api/self/jobs/heal': typeof ApiSelfJobsHealRoute
@@ -1374,6 +1403,10 @@ export interface FileRoutesByTo {
   '/api/integrations/slack/command': typeof ApiIntegrationsSlackCommandRoute
   '/api/integrations/slack/notify': typeof ApiIntegrationsSlackNotifyRoute
   '/api/integrations/slack/start': typeof ApiIntegrationsSlackStartRoute
+  '/api/mcp/oauth/authorize': typeof ApiMcpOauthAuthorizeRoute
+  '/api/mcp/oauth/protected-resource': typeof ApiMcpOauthProtectedResourceRoute
+  '/api/mcp/oauth/register': typeof ApiMcpOauthRegisterRoute
+  '/api/mcp/oauth/token': typeof ApiMcpOauthTokenRoute
   '/api/self/fix/apply': typeof ApiSelfFixApplyRoute
   '/api/self/fix/generate': typeof ApiSelfFixGenerateRoute
   '/api/self/jobs/heal': typeof ApiSelfJobsHealRoute
@@ -1544,6 +1577,10 @@ export interface FileRoutesById {
   '/api/integrations/slack/command': typeof ApiIntegrationsSlackCommandRoute
   '/api/integrations/slack/notify': typeof ApiIntegrationsSlackNotifyRoute
   '/api/integrations/slack/start': typeof ApiIntegrationsSlackStartRoute
+  '/api/mcp/oauth/authorize': typeof ApiMcpOauthAuthorizeRoute
+  '/api/mcp/oauth/protected-resource': typeof ApiMcpOauthProtectedResourceRoute
+  '/api/mcp/oauth/register': typeof ApiMcpOauthRegisterRoute
+  '/api/mcp/oauth/token': typeof ApiMcpOauthTokenRoute
   '/api/self/fix/apply': typeof ApiSelfFixApplyRoute
   '/api/self/fix/generate': typeof ApiSelfFixGenerateRoute
   '/api/self/jobs/heal': typeof ApiSelfJobsHealRoute
@@ -1715,6 +1752,10 @@ export interface FileRouteTypes {
     | '/api/integrations/slack/command'
     | '/api/integrations/slack/notify'
     | '/api/integrations/slack/start'
+    | '/api/mcp/oauth/authorize'
+    | '/api/mcp/oauth/protected-resource'
+    | '/api/mcp/oauth/register'
+    | '/api/mcp/oauth/token'
     | '/api/self/fix/apply'
     | '/api/self/fix/generate'
     | '/api/self/jobs/heal'
@@ -1883,6 +1924,10 @@ export interface FileRouteTypes {
     | '/api/integrations/slack/command'
     | '/api/integrations/slack/notify'
     | '/api/integrations/slack/start'
+    | '/api/mcp/oauth/authorize'
+    | '/api/mcp/oauth/protected-resource'
+    | '/api/mcp/oauth/register'
+    | '/api/mcp/oauth/token'
     | '/api/self/fix/apply'
     | '/api/self/fix/generate'
     | '/api/self/jobs/heal'
@@ -2052,6 +2097,10 @@ export interface FileRouteTypes {
     | '/api/integrations/slack/command'
     | '/api/integrations/slack/notify'
     | '/api/integrations/slack/start'
+    | '/api/mcp/oauth/authorize'
+    | '/api/mcp/oauth/protected-resource'
+    | '/api/mcp/oauth/register'
+    | '/api/mcp/oauth/token'
     | '/api/self/fix/apply'
     | '/api/self/fix/generate'
     | '/api/self/jobs/heal'
@@ -3080,6 +3129,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIntegrationsSlackStartRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mcp/oauth/authorize': {
+      id: '/api/mcp/oauth/authorize'
+      path: '/oauth/authorize'
+      fullPath: '/api/mcp/oauth/authorize'
+      preLoaderRoute: typeof ApiMcpOauthAuthorizeRouteImport
+      parentRoute: typeof ApiMcpRoute
+    }
+    '/api/mcp/oauth/protected-resource': {
+      id: '/api/mcp/oauth/protected-resource'
+      path: '/oauth/protected-resource'
+      fullPath: '/api/mcp/oauth/protected-resource'
+      preLoaderRoute: typeof ApiMcpOauthProtectedResourceRouteImport
+      parentRoute: typeof ApiMcpRoute
+    }
+    '/api/mcp/oauth/register': {
+      id: '/api/mcp/oauth/register'
+      path: '/oauth/register'
+      fullPath: '/api/mcp/oauth/register'
+      preLoaderRoute: typeof ApiMcpOauthRegisterRouteImport
+      parentRoute: typeof ApiMcpRoute
+    }
+    '/api/mcp/oauth/token': {
+      id: '/api/mcp/oauth/token'
+      path: '/oauth/token'
+      fullPath: '/api/mcp/oauth/token'
+      preLoaderRoute: typeof ApiMcpOauthTokenRouteImport
+      parentRoute: typeof ApiMcpRoute
+    }
     '/api/self/fix/apply': {
       id: '/api/self/fix/apply'
       path: '/api/self/fix/apply'
@@ -3430,10 +3507,18 @@ const TeamRouteWithChildren = TeamRoute._addFileChildren(TeamRouteChildren)
 
 interface ApiMcpRouteChildren {
   ApiMcpToolsRoute: typeof ApiMcpToolsRoute
+  ApiMcpOauthAuthorizeRoute: typeof ApiMcpOauthAuthorizeRoute
+  ApiMcpOauthProtectedResourceRoute: typeof ApiMcpOauthProtectedResourceRoute
+  ApiMcpOauthRegisterRoute: typeof ApiMcpOauthRegisterRoute
+  ApiMcpOauthTokenRoute: typeof ApiMcpOauthTokenRoute
 }
 
 const ApiMcpRouteChildren: ApiMcpRouteChildren = {
   ApiMcpToolsRoute: ApiMcpToolsRoute,
+  ApiMcpOauthAuthorizeRoute: ApiMcpOauthAuthorizeRoute,
+  ApiMcpOauthProtectedResourceRoute: ApiMcpOauthProtectedResourceRoute,
+  ApiMcpOauthRegisterRoute: ApiMcpOauthRegisterRoute,
+  ApiMcpOauthTokenRoute: ApiMcpOauthTokenRoute,
 }
 
 const ApiMcpRouteWithChildren =
