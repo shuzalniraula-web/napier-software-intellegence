@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { normalizeGithubWebhook } from "../src/lib/production-signals";
 import { hashGraphSlice } from "../src/lib/graph-slice-hash";
 import { parseLessonArtifactId } from "../src/lib/scorecard-explorer";
@@ -106,6 +107,19 @@ describe("webhook ingestion capture", () => {
     expect(signal.durationMs).toBeNull();
     expect(signal.logExcerpt).toBeNull();
     expect(signal.branch).toBe("main");
+  });
+});
+
+describe("artifact page honesty guards", () => {
+  test("no floating board; resolver enforces repo access for scorecard records", () => {
+    const page = readFileSync("src/routes/artifact.$id.tsx", "utf8");
+    expect(page).not.toContain("NykstBoard");
+    expect(page).not.toContain("floating Napier");
+    expect(page).toContain("Raw evidence (redacted)");
+    const api = readFileSync("src/routes/api.artifact.$id.ts", "utf8");
+    expect(api).toContain("authorizeRepoAccess");
+    expect(api).toContain("artifact-");
+    expect(api).toContain("outcomeBreak");
   });
 });
 

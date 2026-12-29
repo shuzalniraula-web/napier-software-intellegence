@@ -6,6 +6,7 @@ import {
   loadRepoScorecard,
   REPOSITORY_RE,
 } from "@/lib/scorecard-ledger.server";
+import { outcomeBreak } from "@/lib/consequence-ledger";
 import { parseLessonArtifactId, redactSecrets } from "@/lib/scorecard-explorer";
 
 /**
@@ -76,6 +77,31 @@ export const Route = createFileRoute("/api/artifact/$id")({
             );
           const payload = redactSecrets(row.props) as Record<string, unknown>;
           const metric = row.event === "change_outcome" ? "ci-outcomes" : "predictions";
+          // Enrich with the real joined pair (verdict → CI outcome) when
+          // this record participates in one — the artifact page renders
+          // exactly that, nothing derived or decorative.
+          let joined: Record<string, unknown> | null = null;
+          try {
+            const scorecard = await loadRepoScorecard(
+              String(user.id),
+              repository,
+              access.workspaceIds,
+            );
+            const entry = scorecard.rollup.joined.find(
+              (e) => e.predictionSessionId === id || e.outcomeSessionId === id,
+            );
+            if (entry)
+              joined = redactSecrets({
+                prediction: entry.prediction,
+                predictionAt: entry.at,
+                outcome: entry.outcome,
+                outcomeAt: entry.outcomeAt ?? null,
+                attribution: entry.attribution,
+                broke: outcomeBreak(entry.outcome),
+              }) as Record<string, unknown>;
+          } catch {
+            joined = null; // the record itself still renders below
+          }
           return Response.json({
             artifact: {
               artifactId: id,
@@ -88,6 +114,8 @@ export const Route = createFileRoute("/api/artifact/$id")({
                   : (row.event ?? "Scorecard record"),
               payload: {
                 ...payload,
+                event: row.event ?? null,
+                joined,
                 explorerUrl: `/scorecard/${metric}?repo=${encodeURIComponent(repository)}`,
                 limitations: [
                   "Scorecard ledger record. Fields captured at ingestion (branch, duration, log excerpt, graph slice hash) appear when recorded; older rows honestly show not-recorded nulls.",
@@ -121,6 +149,23 @@ export const Route = createFileRoute("/api/artifact/$id")({
               `Lesson labels require at least 3 resolved outcomes (this path: ${lesson.resolved}).`,
             ],
             lesson,
+            relatedEntries: data.rollup.joined
+              .filter(
+                (e) =>
+                  e.prediction.path === lesson.path ||
+                  (e.prediction.paths ?? []).includes(lesson.path ?? ""),
+              )
+              .slice(0, 10)
+              .map((e) => ({
+                at: e.at,
+                verdict: e.prediction.verdict ?? null,
+                ref: e.prediction.ref ?? null,
+                prNumber: e.prediction.prNumber ?? null,
+                attribution: e.attribution,
+                broke: outcomeBreak(e.outcome),
+                outcomeSummary: e.outcome?.summary ?? null,
+                outcomeAt: e.outcomeAt ?? null,
+              })),
           }) as Record<string, unknown>;
           return Response.json({
             artifact: {
