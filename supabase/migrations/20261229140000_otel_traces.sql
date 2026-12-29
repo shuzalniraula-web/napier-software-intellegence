@@ -56,11 +56,11 @@ returns table (
 )
 language sql stable as $$
   select
-    service_name,
-    count(*),
-    count(*) filter (where status_code = 2 or http_status_code >= 500),
-    percentile_cont(0.95) within group (order by duration_ms),
-    max("timestamp")
+    service_name as service,
+    count(*) as requests,
+    count(*) filter (where status_code = 2 or http_status_code >= 500) as errors,
+    percentile_cont(0.95) within group (order by duration_ms) as p95_ms,
+    max("timestamp") as last_seen
   from public.otel_traces
   where tenant_id = p_tenant
     and "timestamp" >= p_since
@@ -95,12 +95,12 @@ language sql stable as $$
       when child.http_route <> '' then child.http_route
       else child.span_name
     end,
-    count(*),
+    count(*) as requests,
     count(*) filter (
       where child.status_code = 2 or parent.status_code = 2
          or child.http_status_code >= 500 or parent.http_status_code >= 500
-    ),
-    max(child."timestamp")
+    ) as errors,
+    max(child."timestamp") as last_seen
   from public.otel_traces child
   join public.otel_traces parent
     on child.tenant_id = parent.tenant_id
