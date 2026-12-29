@@ -54,7 +54,25 @@ Restart persistence check: run a shell in the container, create a file
 under the user's home, `docker restart napier-buildspace`, confirm the
 file is still there.
 
-## Deploy (Fly.io)
+## Run it on your own PC (no Fly.io)
+
+On Windows with Docker Desktop and `cloudflared` installed, one script does
+the whole hosting setup — build, detached container on the persistent
+`napier-homes` volume, Cloudflare quick tunnel (HTTPS/WSS), and matching
+`PTY_JWT_SECRET` + `PTY_PUBLIC_URL` secrets on the Napier Worker:
+
+```powershell
+.\sandbox\run-local.ps1            # start (fresh secret + tunnel URL each run)
+.\sandbox\run-local.ps1 -Stop      # stop tunnel + container (volume kept)
+```
+
+The PC must stay on with Docker Desktop running while Build Space is in
+use. After a reboot just run the script again — homes, `~/.claude`, and
+`~/.codex` persist in the volume, and the script republishes the new
+tunnel URL to the Worker automatically. The rest of this README (local
+Docker commands, env table) applies unchanged; only the host differs.
+
+## Deploy (Fly.io, optional)
 
 ```bash
 SECRET=$(openssl rand -hex 32)   # keep this value; both sides need it
