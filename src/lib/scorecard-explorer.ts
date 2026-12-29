@@ -6,6 +6,7 @@ import {
   type PredictionProps,
 } from "@/lib/consequence-ledger";
 import { MIN_RESOLVED_FOR_LABEL, type ConsequenceLesson } from "@/lib/neural-consequence";
+import type { CalibratedRisk } from "@/lib/calibrated-risk";
 
 /**
  * Causal Artifact Explorer record builders (pure). Every Scorecard card maps
@@ -25,7 +26,23 @@ export const METRIC_IDS = [
   "protected-paths",
   "blind-spots",
   "stable-paths",
+  "files-mapped",
+  "commits-tracked",
+  "pull-requests-tracked",
+  "issues-tracked",
+  "verdict-accuracy",
+  "predicted-risk",
+  "calibration-state",
 ] as const;
+
+export const ACTIVITY_METRIC_IDS = [
+  "files-mapped",
+  "commits-tracked",
+  "pull-requests-tracked",
+  "issues-tracked",
+] as const;
+
+export type ActivityMetricId = (typeof ACTIVITY_METRIC_IDS)[number];
 
 export type MetricId = (typeof METRIC_IDS)[number];
 
@@ -68,6 +85,34 @@ export const METRIC_META: Record<MetricId, { label: string; definition: string; 
     label: "Stable paths",
     definition: "Frequently changed paths with zero breaks across resolved outcomes — the proof, the churn, and recent commits.",
     threshold: `Label requires ≥${MIN_RESOLVED_FOR_LABEL} resolved outcomes with zero breaks.`,
+  },
+  "files-mapped": {
+    label: "Files mapped",
+    definition: "Every file in the latest analyzed snapshot of this repository — the exact set the graph and checks run over.",
+  },
+  "commits-tracked": {
+    label: "Commits tracked",
+    definition: "Every commit in the snapshot's tracked history, with author, date, and touched files.",
+  },
+  "pull-requests-tracked": {
+    label: "Pull requests tracked",
+    definition: "Every pull request in the snapshot's tracked history, with state and merge time.",
+  },
+  "issues-tracked": {
+    label: "Issues tracked",
+    definition: "Every issue in the repository snapshot, with state and labels.",
+  },
+  "verdict-accuracy": {
+    label: "Verdict accuracy",
+    definition: "Every resolved prediction judged correct or incorrect against its real CI outcome — the pairs behind the accuracy percentage.",
+  },
+  "predicted-risk": {
+    label: "Predicted risk",
+    definition: "Per-path predicted risk from calibrated areas: the reviews, resolved outcomes, and breaks behind the aggregate High/Low call.",
+  },
+  "calibration-state": {
+    label: "Calibration state",
+    definition: "Per-path calibration (calibrated / overconfident / underconfident) with the resolved sample behind each state.",
   },
 };
 
@@ -156,6 +201,17 @@ export type ExplorerInput = {
     blindSpots: number;
     stablePaths: number;
   };
+  /** Calibrated per-path risk areas (accuracy-family metrics). */
+  risk?: CalibratedRisk | null;
+  /** Latest snapshot activity lists (activity metrics; null = no snapshot). */
+  snapshot?: ActivitySnapshotInput | null;
+};
+
+export type ActivitySnapshotInput = {
+  files: Array<Record<string, unknown>>;
+  commits: Array<Record<string, unknown>>;
+  pullRequests: Array<Record<string, unknown>>;
+  issues: Array<Record<string, unknown>>;
 };
 
 export function buildMetricRecords(
@@ -300,6 +356,185 @@ export function buildMetricRecords(
           }) as Record<string, unknown>,
         })),
         cardCount,
+      };
+    }
+    case "verdict-accuracy": {
+      const resolvedEntries = joined.filter((e) => outcomeBreak(e.outcome) !== null);
+      return {
+        records: resolvedEntries.map((entry, i) => {
+          const correct = predictedBreakOf(entry.prediction) === outcomeBreak(entry.outcome);
+          return {
+            id:
+              entry.predictionSessionId ??
+              `accuracy-${hashId(`${entry.at}|${entry.prediction.ref ?? ""}|${i}`)}`,
+            at: entry.at,
+            title: `${entry.prediction.path ?? entry.prediction.repository ?? "change"} — ${correct ? "correct" : "incorrect"}`,
+            status: correct ? "correct" : "incorrect",
+            detail: `Guard said ${entry.prediction.verdict ?? "—"} → CI ${outcomeBreak(entry.outcome) ? "broke" : "held"} · ${entry.attribution} match · ${outcomeText(entry)}`,
+            path: entry.prediction.path ?? null,
+            ref: entry.prediction.ref ?? null,
+            prNumber: entry.prediction.prNumber ?? null,
+            artifactId: entry.predictionSessionId ?? null,
+            raw: redactSecrets({
+              prediction: entry.prediction,
+              outcome: entry.outcome,
+              outcomeAt: entry.outcomeAt ?? null,
+              attribution: entry.attribution,
+              correct,
+            }) as Record<string, unknown>,
+          };
+        }),
+        cardCount: resolvedEntries.length,
+      };
+    }
+    case "predicted-risk":
+    case "calibration-state": {
+      const areas = input.risk?.areas ?? [];
+      return {
+        records: areas.map((area) => ({
+          id: `area-${hashId(`${area.repository}|${area.path ?? ""}|${area.lastAt}`)}`,
+          at: area.lastAt || null,
+          title: area.path ?? area.repository,
+          status: metric === "predicted-risk" ? area.predictedRisk : area.calibration,
+          detail:
+            metric === "predicted-risk"
+              ? `${area.reviews} review(s) · ${area.resolved} resolved · ${area.breaks} breaks · accuracy ${area.accuracy === null ? "—" : `${Math.round(area.accuracy * 100)}%`}`
+              : `Accuracy ${area.accuracy === null ? "—" : `${Math.round(area.accuracy * 100)}%`} · ${area.correct}/${area.resolved} correct · ${area.breaks} breaks`,
+          path: area.path,
+          ref: null,
+          prNumber: null,
+          artifactId: null,
+          raw: redactSecrets({ area }) as Record<string, unknown>,
+        })),
+        cardCount: areas.length,
+      };
+    }
+    case "files-mapped":
+    case "commits-tracked":
+    case "pull-requests-tracked":
+    case "issues-tracked":
+      return buildActivityRecords(input.snapshot ?? null, metric);
+  }
+}
+
+/** Activity records from the latest snapshot (files/commits/PRs/issues). */
+export function buildActivityRecords(
+  snapshot: ActivitySnapshotInput | null,
+  metric: ActivityMetricId,
+): { records: ExplorerRecord[]; cardCount: number } {
+  const rec = (
+    partial: Omit<ExplorerRecord, "raw"> & { raw: Record<string, unknown> },
+  ): ExplorerRecord => ({ ...partial, raw: redactSecrets(partial.raw) as Record<string, unknown> });
+  switch (metric) {
+    case "files-mapped": {
+      const files = snapshot?.files ?? [];
+      return {
+        records: files.map((f, i) => {
+          const path = typeof f["path"] === "string" ? f["path"] : `file-${i}`;
+          const imports = Array.isArray(f["imports"]) ? f["imports"] : [];
+          return rec({
+            id: `file-${hashId(path)}`,
+            at: null,
+            title: path,
+            status: typeof f["role"] === "string" ? f["role"] : "mapped",
+            detail: `${typeof f["loc"] === "number" ? `${f["loc"]} lines · ` : ""}${imports.length} import(s)${typeof f["language"] === "string" ? ` · ${f["language"]}` : ""}`,
+            path,
+            ref: null,
+            prNumber: null,
+            artifactId: null,
+            raw: f,
+          });
+        }),
+        cardCount: files.length,
+      };
+    }
+    case "commits-tracked": {
+      const commits = snapshot?.commits ?? [];
+      return {
+        records: commits.map((c, i) => {
+          const sha = typeof c["sha"] === "string" ? c["sha"] : "";
+          const nested = (c["commit"] ?? {}) as Record<string, unknown>;
+          const message =
+            (typeof c["message"] === "string" && c["message"]) ||
+            (typeof nested["message"] === "string" ? nested["message"] : "commit");
+          const author =
+            (typeof c["author"] === "string" && c["author"]) ||
+            String(((c["author"] as Record<string, unknown> | undefined)?.["login"] ?? "") ||
+              ((nested["author"] as Record<string, unknown> | undefined)?.["name"] ?? ""));
+          const date =
+            (typeof c["date"] === "string" && c["date"]) ||
+            String(((nested["author"] as Record<string, unknown> | undefined)?.["date"] ?? ""));
+          const files = Array.isArray(c["files"]) ? c["files"] : [];
+          return rec({
+            id: sha ? `commit-${sha}` : `commit-${i}`,
+            at: date || null,
+            title: message.split("\n")[0]!.slice(0, 160),
+            status: author || "tracked",
+            detail: `${sha.slice(0, 12)} · ${files.length} file(s)${author ? ` · ${author}` : ""}`,
+            path: typeof files[0] === "string" ? files[0] : null,
+            ref: sha || null,
+            prNumber: null,
+            artifactId: null,
+            raw: c,
+          });
+        }),
+        cardCount: commits.length,
+      };
+    }
+    case "pull-requests-tracked": {
+      const prs = snapshot?.pullRequests ?? [];
+      return {
+        records: prs.map((p, i) => {
+          const number = typeof p["number"] === "number" ? p["number"] : null;
+          const mergedAt =
+            (typeof p["mergedAt"] === "string" && p["mergedAt"]) ||
+            (typeof p["merged_at"] === "string" ? p["merged_at"] : null);
+          const state =
+            (typeof p["state"] === "string" && p["state"]) ||
+            (mergedAt ? "merged" : "open");
+          const files = Array.isArray(p["files"]) ? p["files"] : [];
+          return rec({
+            id: number !== null ? `pr-${number}` : `pr-${i}`,
+            at: mergedAt,
+            title: `#${number ?? i} ${typeof p["title"] === "string" ? p["title"] : "pull request"}`,
+            status: mergedAt ? "merged" : state,
+            detail: `${files.length} file(s)${typeof p["author"] === "string" ? ` · ${p["author"]}` : ""}`,
+            path: typeof files[0] === "string" ? files[0] : null,
+            ref: (typeof p["url"] === "string" ? p["url"] : null) as string | null,
+            prNumber: number,
+            artifactId: null,
+            raw: p,
+          });
+        }),
+        cardCount: prs.length,
+      };
+    }
+    case "issues-tracked": {
+      const issues = snapshot?.issues ?? [];
+      return {
+        records: issues.map((issue, i) => {
+          const number = typeof issue["number"] === "number" ? issue["number"] : null;
+          const labels = Array.isArray(issue["labels"])
+            ? issue["labels"]
+                .map((l) =>
+                  typeof l === "string" ? l : String((l as Record<string, unknown>)?.["name"] ?? ""),
+                )
+                .filter(Boolean)
+            : [];
+          return rec({
+            id: number !== null ? `issue-${number}` : `issue-${i}`,
+            at: typeof issue["updatedAt"] === "string" ? issue["updatedAt"] : null,
+            title: `#${number ?? i} ${typeof issue["title"] === "string" ? issue["title"] : "issue"}`,
+            status: typeof issue["state"] === "string" ? issue["state"] : "tracked",
+            detail: labels.length ? `Labels: ${labels.join(", ")}` : "No labels",
+            path: null,
+            ref: typeof issue["url"] === "string" ? issue["url"] : null,
+            prNumber: number,
+            artifactId: null,
+            raw: issue,
+          });
+        }),
+        cardCount: issues.length,
       };
     }
   }

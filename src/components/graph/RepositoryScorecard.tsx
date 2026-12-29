@@ -484,7 +484,7 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
             <Stat
               id="files"
               selected={selected === "files"}
-              onToggle={() => toggle("files")}
+              href={explorerHref("files-mapped")}
               value={formatCount(activityFiles)}
               label="Files mapped"
               hint="Files in the snapshot the graph and checks run over."
@@ -492,7 +492,7 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
             <Stat
               id="commits"
               selected={selected === "commits"}
-              onToggle={() => toggle("commits")}
+              href={explorerHref("commits-tracked")}
               value={formatCount(activityCommits)}
               label="Commits tracked"
               hint="Recent commits in this repository's history."
@@ -500,7 +500,7 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
             <Stat
               id="pullrequests"
               selected={selected === "pullrequests"}
-              onToggle={() => toggle("pullrequests")}
+              href={explorerHref("pull-requests-tracked")}
               value={formatCount(activityPulls)}
               label="Pull requests tracked"
               hint="Pull requests in this repository's history."
@@ -508,7 +508,7 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
             <Stat
               id="issues"
               selected={selected === "issues"}
-              onToggle={() => toggle("issues")}
+              href={explorerHref("issues-tracked")}
               value={formatCount(activityIssues)}
               label="Issues tracked"
               hint="Issues in this repository's snapshot."
@@ -528,7 +528,7 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
               <Stat
                 id="accuracy"
                 selected={selected === "accuracy"}
-                onToggle={() => toggle("accuracy")}
+                href={explorerHref("verdict-accuracy")}
                 value={formatPercentage(accuracyPercent)}
                 label="Verdict accuracy"
                 hint={`Right calls out of ${resolvedCount} verified outcome(s). Measured, not claimed.`}
@@ -537,7 +537,7 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
                 <Stat
                   id="predicted"
                   selected={selected === "predicted"}
-                  onToggle={() => toggle("predicted")}
+                  href={explorerHref("predicted-risk")}
                   value={calibration.predictedRisk === "high" ? "High risk" : "Low risk"}
                   label="Predicted risk"
                   hint={`Based on ${calibration.reviews} review(s) in this path.`}
@@ -547,7 +547,7 @@ export function RepositoryScorecard({ phase2, singleRepoHealth, repositorySnapsh
                 <Stat
                   id="calibration"
                   selected={selected === "calibration"}
-                  onToggle={() => toggle("calibration")}
+                  href={explorerHref("calibration-state")}
                   value={
                     calibrationState === "calibrated"
                       ? "Calibrated"

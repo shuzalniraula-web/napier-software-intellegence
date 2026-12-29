@@ -3,9 +3,11 @@ import { githubError, githubUser, json, requireGithubToken } from "@/lib/integra
 import {
   authorizeRepoAccess,
   loadRepoScorecard,
+  loadRepoSnapshot,
   REPOSITORY_RE,
 } from "@/lib/scorecard-ledger.server";
 import {
+  ACTIVITY_METRIC_IDS,
   buildMetricRecords,
   buildPathRecords,
   decodeCursor,
@@ -54,11 +56,14 @@ export const Route = createFileRoute("/api/scorecard/inspect")({
           let records;
           let cardCount: number;
           let deduped: number | undefined;
+          const snapshot = (ACTIVITY_METRIC_IDS as readonly string[]).includes(metric)
+            ? await loadRepoSnapshot(String(user.id), repository, access.workspaceIds)
+            : null;
           if (metric === "path") {
-            records = buildPathRecords(data, pathFilter!);
+            records = buildPathRecords({ ...data, snapshot }, pathFilter!);
             cardCount = records.length;
           } else {
-            const built = buildMetricRecords(data, metric);
+            const built = buildMetricRecords({ ...data, snapshot }, metric);
             records = built.records;
             cardCount = built.cardCount;
             deduped = built.deduped;

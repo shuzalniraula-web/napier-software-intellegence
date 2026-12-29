@@ -12,6 +12,8 @@ import {
   type PredictionProps,
 } from "@/lib/consequence-ledger";
 import { buildConsequenceLessons, consequenceSummary } from "@/lib/neural-consequence";
+import { loadWorkspaceContext } from "@/lib/team-workspaces.server";
+import type { ActivitySnapshotInput } from "@/lib/scorecard-explorer";
 
 export const REPOSITORY_RE = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 const WINDOW_MS = 90 * 24 * 3_600_000;
@@ -104,6 +106,58 @@ export async function loadRepoScorecard(
     risk: calibrateRisk(rollup.joined, []),
     primaryWorkspaceId: workspaceIds[0] ?? null,
   };
+}
+
+/** Normalize any stored snapshot payload shape into activity lists. */
+export function normalizeActivitySnapshot(payload: Record<string, unknown>): ActivitySnapshotInput {
+  const list = (value: unknown): Array<Record<string, unknown>> =>
+    Array.isArray(value)
+      ? value.filter((v): v is Record<string, unknown> => Boolean(v) && typeof v === "object")
+      : [];
+  const analysis = object(payload["analysis"]);
+  const history = object(payload["history"]);
+  return {
+    files: list(analysis["files"]).length ? list(analysis["files"]) : list(payload["files"]),
+    commits: list(history["commits"]).length ? list(history["commits"]) : list(payload["commits"]),
+    pullRequests: list(history["pullRequests"]).length
+      ? list(history["pullRequests"])
+      : list(payload["pull_requests"]).length
+        ? list(payload["pull_requests"])
+        : list(payload["pullRequests"]),
+    issues: list(payload["issues"]),
+  };
+}
+
+/**
+ * Latest snapshot payload for a repo the caller may read: their own
+ * ingestion first, else the workspace context row. Null when neither
+ * exists (activity metrics then honestly render empty).
+ */
+export async function loadRepoSnapshot(
+  userId: string,
+  repository: string,
+  workspaceIds: string[],
+): Promise<ActivitySnapshotInput | null> {
+  const { data } = await supabaseAdmin
+    .from("repository_ingestions")
+    .select("payload")
+    .eq("provider", "github")
+    .eq("provider_user_id", userId)
+    .eq("repository_full_name", repository)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (data?.payload) return normalizeActivitySnapshot(object(data.payload));
+  const workspaceId = workspaceIds[0];
+  if (!workspaceId) return null;
+  try {
+    const rows = await loadWorkspaceContext(workspaceId, [repository]);
+    const row = rows?.[0] as Record<string, unknown> | undefined;
+    const context = object(object(row)["context"]);
+    return Object.keys(context).length ? normalizeActivitySnapshot(context) : null;
+  } catch {
+    return null;
+  }
 }
 
 export function evidencePage(data: RepoScorecardData, limit: number, offset: number) {

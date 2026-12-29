@@ -1,6 +1,7 @@
 import {
   ledgerAccuracy,
   outcomeBreak,
+  predictedBreakOf,
   type LedgerEntry,
   type PredictionProps,
 } from "@/lib/consequence-ledger";
@@ -32,7 +33,9 @@ export type CalibratedRisk = {
 };
 
 function risky(prediction: PredictionProps) {
-  return prediction.verdict === "breaking" || prediction.verdict === "risk";
+  // Unified vocabulary: safe/risk/breaking (MCP) and clear/warn/block
+  // (PR gate) both count as predicted breaks where they claim one.
+  return predictedBreakOf(prediction);
 }
 
 /**
