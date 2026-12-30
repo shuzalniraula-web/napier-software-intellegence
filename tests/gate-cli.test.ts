@@ -37,7 +37,7 @@ describe("gate cli", () => {
       changes: [{ path: "src/lib/util.ts", before: "export const a = 1;", after: "export const b = 1;" }],
     });
     expect(body.method).toBe("tools/call");
-    expect(body.params.name).toBe("nykst_blast_radius");
+    expect(body.params.name).toBe("napier_blast_radius");
     expect(body.params.arguments.repository).toBe("acme/shop");
     expect(body.params.arguments.ref).toBe("abc123");
     expect(body.params.arguments.changes[0].after).toBe("export const b = 1;");

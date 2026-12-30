@@ -39,7 +39,7 @@ and a new repository needs no web clicks at all.
 ## What runs
 
 For every changed source file the gate posts the **exact before and after
-contents** to `nykst_blast_radius` — the same endpoint agents call — so the
+contents** to `napier_blast_radius` — the same endpoint agents call — so the
 verdict is backed by the same exported-symbol diff, the same dependent graph
 and the same company consequence memory. It then:
 

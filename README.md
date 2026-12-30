@@ -63,7 +63,7 @@ review (guard verdict + score)
    -> attributed to that path         <- exact ref, then causal path match
    -> lesson with confidence          <- Wilson lower bound + recency decay
    -> next guard score adjusted       <- learned multiplier, per path
-   -> next agent inherits it          <- nykst_consequence (MCP) + Co Work context
+   -> next agent inherits it          <- napier_consequence (MCP) + Co Work context
 ```
 
 Every number comes from an observed review and an observed outcome. Nothing
@@ -82,13 +82,17 @@ Lesson kinds: `protected-path`, `blind-spot`, `over-guard`, `stable-path`,
 
 ## MCP — Napier memory for any agent
 
-Napier exposes **11 MCP tools** over HTTP (`/api/mcp`, tool list at
+Napier exposes **17 MCP tools** over HTTP (`/api/mcp`, tool list at
 `/api/mcp/tools`) in `src/lib/mcp.server.ts`, so Claude Code, Codex, Cursor
 or any MCP client starts from the company's memory:
 
-`nykst_begin`, `list_repositories`, `get_architecture`, `get_impact`,
-`find_usages`, `search_files`, `nykst_blast_radius`, `nykst_consequence`,
-`nykst_latest_artifact`, `nykst_share_finding`, `nykst_propose_change`.
+`napier_begin`, `list_repositories`, `get_architecture`, `get_impact`,
+`find_usages`, `search_files`, `napier_blast_radius`, `napier_pre_write`,
+`napier_verify_fit`, `napier_repair_fit`, `napier_consequence`,
+`napier_latest_artifact`, `napier_share_finding`, `napier_propose_change`,
+`get_monitoring_status`, `list_incidents`, `trigger_health_check`.
+
+(The pre-rebrand `nykst_*` tool names remain accepted as aliases.)
 
 MCP is *not* the same as Buildspace: MCP gives an external agent Napier's
 tools/memory, while Buildspace actually runs the agent CLI in Napier's

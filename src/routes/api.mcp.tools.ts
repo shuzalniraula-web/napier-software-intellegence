@@ -18,7 +18,7 @@ export const Route = createFileRoute("/api/mcp/tools")({
         return Response.json({
           tools: unique,
           count: unique.length,
-          consequence: unique.includes("nykst_consequence"),
+          consequence: unique.includes("napier_consequence"),
           generatedAt: new Date().toISOString(),
         });
       },

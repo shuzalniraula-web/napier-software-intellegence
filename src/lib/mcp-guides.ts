@@ -153,7 +153,7 @@ export const GUIDES: Guide[] = [
       },
     ],
     verify:
-      "Cursor Settings → MCP lists nykst with a green dot. In chat, agent mode can now call its tools.",
+      "Cursor Settings → MCP lists napier with a green dot. In chat, agent mode can now call its tools.",
   },
   {
     id: "vscode",
@@ -246,7 +246,7 @@ export const GUIDES: Guide[] = [
         note: "Use .gemini/settings.json in a project to scope it to that project.",
       },
     ],
-    verify: "/mcp inside Gemini CLI lists nykst and its tools.",
+    verify: "/mcp inside Gemini CLI lists napier and its tools.",
   },
   {
     id: "opencode",
@@ -275,7 +275,7 @@ export const GUIDES: Guide[] = [
         note: "Keep the token in a local secret rather than committing it to source control.",
       },
     ],
-    verify: "OpenCode lists nykst as connected with ten tools, including nykst_blast_radius.",
+    verify: "OpenCode lists napier as connected with seventeen tools, including napier_blast_radius.",
   },
   {
     id: "windsurf",
@@ -310,7 +310,7 @@ export const GUIDES: Guide[] = [
         note: "Restart Windsurf afterwards so it picks up the variable.",
       },
     ],
-    verify: "The MCP panel lists nykst with its tools enabled.",
+    verify: "The MCP panel lists napier with its tools enabled.",
   },
   {
     id: "cline",
@@ -450,35 +450,35 @@ export const TOOL_GROUPS: { id: Tool["group"]; title: string; blurb: string }[] 
 
 export const TOOLS: Tool[] = [
   {
-    name: "nykst_begin",
+    name: "napier_begin",
     group: "understand",
     summary:
       "Call it the moment you open a repository. One call gives you the whole starting position: what this code is, what your company has already learned here, the guard policy in force, and what is still unverified.",
     example: "Start here — what do I need to know about this repository?",
   },
   {
-    name: "nykst_blast_radius",
+    name: "napier_blast_radius",
     group: "check",
     summary:
       "The main one. Paste the old and new version of your file. Napier reads the real code and answers one question: does this break anyone? It names the exact file and line that breaks — or gives you the green light.",
     example: "Check my edit to src/lib/billing.ts before I commit.",
   },
   {
-    name: "nykst_pre_write",
+    name: "napier_pre_write",
     group: "check",
     summary:
       "Before you write a line: the files you plan to touch return a packet — what depends on them (imports, HTTP routes, GraphQL fields, other repos included), what broke there before, and the guardrails to edit within.",
     example: "What happens if I change src/lib/billing.ts? Give me the pre-write packet first.",
   },
   {
-    name: "nykst_verify_fit",
+    name: "napier_verify_fit",
     group: "check",
     summary:
       "After you edit: score your exact diff against the pre-write packet — a Fit Score out of 100 with the broken dependencies and repair instructions named, not a vague pass or fail.",
     example: "Score my edit against the packet you gave me.",
   },
   {
-    name: "nykst_repair_fit",
+    name: "napier_repair_fit",
     group: "check",
     summary:
       "Re-score a revised diff after fixing what verify named. Bounded at two attempts — still unfit after that escalates to a human instead of looping forever.",
@@ -517,27 +517,27 @@ export const TOOLS: Tool[] = [
     example: "Which repositories does Napier know about?",
   },
   {
-    name: "nykst_consequence",
+    name: "napier_consequence",
     group: "remember",
     summary:
       "What happened the last time someone changed this file: what broke, whether the safety check was right, and the lesson your team already paid for.",
     example: "What broke in src/checkout/retry.ts before, and what did we learn?",
   },
   {
-    name: "nykst_latest_artifact",
+    name: "napier_latest_artifact",
     group: "remember",
     summary: "Your team's most recent reviewed change, its verdict, and who owns it.",
     example: "Show me the last change Napier reviewed for this workspace.",
   },
   {
-    name: "nykst_propose_change",
+    name: "napier_propose_change",
     group: "save",
     summary:
       "Turn your edit into a reviewed draft the whole team can see — it re-enters the safety loop so the next change starts from what you learned.",
     example: "Save this edit as a Napier draft with the before and after file contents.",
   },
   {
-    name: "nykst_share_finding",
+    name: "napier_share_finding",
     group: "save",
     summary: "Leave a note in company memory so every future agent and teammate knows it.",
     example: "Record that checkout retries are owned by the payments team.",
@@ -572,22 +572,22 @@ export const GITHUB_APP_INSTALL_URL =
 /** Instruction text that makes agents consult Napier before editing, for the repo's rules file. */
 export const AGENT_RULES = `## Napier — impact gate and company consequence memory (always on)
 
-The moment you open this repository, call \`nykst_begin\`. It is one call and it gives you your
+The moment you open this repository, call \`napier_begin\`. It is one call and it gives you your
 whole starting position: what this code is, what the company has already learned here, the
 guard policy in force, and what is still unverified. Read it before you plan anything.
 
 Before you write or edit ANY file in this repository, you must:
 
-1. Call nykst_blast_radius with the exact before and after contents of every file you intend to change. This is a hard rule, not a suggestion. Napier holds a compiler-based map of this code plus the company's memory of what has broken here before.
+1. Call napier_blast_radius with the exact before and after contents of every file you intend to change. This is a hard rule, not a suggestion. Napier holds a compiler-based map of this code plus the company's memory of what has broken here before.
 2. If it returns block, STOP. Do not write the file. Do not commit. Do not push. Tell the user "Napier blocked this edit", show the file and line it named, and fix the change or update the importers first.
-3. Call nykst_consequence for the path you are changing. If it carries a lesson, quote the calibrated line — break rate ± interval, gate accuracy — to the user and let it change your plan. This is what the company already paid to learn.
+3. Call napier_consequence for the path you are changing. If it carries a lesson, quote the calibrated line — break rate ± interval, gate accuracy — to the user and let it change your plan. This is what the company already paid to learn.
 4. Call get_impact with the files you plan to edit, and read the direct importers, entry points and tests it lists.
 5. Call find_usages for any database table, external service or environment variable you touch.
-6. Call nykst_latest_artifact to see the team's latest guarded change and its verdict.
+6. Call napier_latest_artifact to see the team's latest guarded change and its verdict.
 
 After the change:
-7. Call nykst_propose_change with the full before and after file contents so your work becomes a guarded Napier draft. This is what puts your proposal into the consequence loop, so the next agent inherits what you learned instead of repeating the mistake.
-8. Call nykst_share_finding for any risk, decision or reason you discovered, so Co Work agents can use it.
+7. Call napier_propose_change with the full before and after file contents so your work becomes a guarded Napier draft. This is what puts your proposal into the consequence loop, so the next agent inherits what you learned instead of repeating the mistake.
+8. Call napier_share_finding for any risk, decision or reason you discovered, so Co Work agents can use it.
 
 Then run the tests Napier listed. Napier never runs tests itself — CI stays authoritative.
 Treat warn as evidence: say what you saw and continue deliberately. Never silently skip the check because a change "looks small".`;

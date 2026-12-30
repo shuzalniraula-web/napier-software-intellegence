@@ -60,7 +60,7 @@ export function buildGateRequest({ repository, changes, ref, workspaceId }) {
     id: Date.now(),
     method: "tools/call",
     params: {
-      name: "nykst_blast_radius",
+      name: "napier_blast_radius",
       arguments: {
         repository,
         changes,

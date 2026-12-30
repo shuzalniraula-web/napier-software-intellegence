@@ -38,7 +38,7 @@ import { loadMonitoringSnapshot, runRegisteredProbe } from "@/lib/monitoring.ser
  */
 
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
-const SERVER_INFO = { name: "nykst", title: "Napier software graph", version: "0.1.0" };
+const SERVER_INFO = { name: "napier", title: "Napier software graph", version: "0.1.0" };
 const TOKEN_PREFIX = "nyk_";
 
 const insertSignal = (row: Record<string, unknown>) =>
@@ -172,7 +172,7 @@ async function listRepositories(userId: string) {
 /* --------------------------------- tools --------------------------------- */
 
 const ARTIFACT_TOOL = {
-  name: "nykst_latest_artifact",
+  name: "napier_latest_artifact",
   title: "Latest guarded artifact",
   description:
     "Returns the most recent reviewed or review-required artifacts from this user's Napier workspace — up to five, newest first — each with its guard verdict, score, owner and the CI-authoritative limit. Use them before acting on a change so the agent works from the same evidence as the team.",
@@ -229,7 +229,7 @@ async function latestArtifact(userId: string, workspaceId?: string) {
 }
 
 const CONSEQUENCE_TOOL = {
-  name: "nykst_consequence",
+  name: "napier_consequence",
   title: "Company consequence memory",
   description:
     "Returns what actually happened before on a file or directory, and what Napier learned from it: break rate, whether the guard was right, the trusted owner of the lesson, and the guard adjustment it implies. Call this before editing any path, and quote the lesson back to the user. This is shared company memory across every agent and human, not a guess from the current source.",
@@ -368,7 +368,7 @@ async function consequenceMemory(
 }
 
 const BLAST_RADIUS_TOOL = {
-  name: "nykst_blast_radius",
+  name: "napier_blast_radius",
   title: "Blast-radius gate",
   description:
     "The deterministic impact check to run before writing any edit: give the exact before and after file contents (or just paths) and it returns a verdict with evidence — which exports this change removes or re-shapes, which importing files break, the runtime dependents, entrypoints and tests, cross-repo consumers, and what company consequence memory says about these paths. Call it before every edit; a block verdict means STOP — do not write the file, do not commit, do not push until you fix the change or update the importers.",
@@ -562,10 +562,10 @@ async function blastRadius(identity: TeamIdentity, args: Record<string, unknown>
 
 const LOOP_TOOLS = [
   {
-    name: "nykst_pre_write",
+    name: "napier_pre_write",
     title: "Pre-write impact packet",
     description:
-      "Stage 1 of the change-intelligence loop: before writing any code, pass the files you plan to touch and get a deterministic packet — transitive blast radius (imports, HTTP routes, GraphQL fields, cross-repository included), recorded lessons for those paths, invariants to preserve, and the guardrail path set. Call this BEFORE editing, then pass the exact packet back to nykst_verify_fit after you edit. If the graph moved since the packet was issued, verify returns a fresh packet instead of scoring against a stale one.",
+      "Stage 1 of the change-intelligence loop: before writing any code, pass the files you plan to touch and get a deterministic packet — transitive blast radius (imports, HTTP routes, GraphQL fields, cross-repository included), recorded lessons for those paths, invariants to preserve, and the guardrail path set. Call this BEFORE editing, then pass the exact packet back to napier_verify_fit after you edit. If the graph moved since the packet was issued, verify returns a fresh packet instead of scoring against a stale one.",
     inputSchema: {
       type: "object",
       properties: {
@@ -579,10 +579,10 @@ const LOOP_TOOLS = [
     },
   },
   {
-    name: "nykst_verify_fit",
+    name: "napier_verify_fit",
     title: "Verify diff fit",
     description:
-      "Stage 3 of the loop: after editing, pass the packet from nykst_pre_write plus your exact changes (path, before, after) and get a Fit Score 0–100 with sub-scores — dependency fit from the blast gate, memory alignment against recorded lessons, invariant compliance and blast-radius containment against the packet guardrails — plus targeted repair instructions. A score below 80 means fix the named breaks and call nykst_repair_fit; never claim tests passed from this score.",
+      "Stage 3 of the loop: after editing, pass the packet from napier_pre_write plus your exact changes (path, before, after) and get a Fit Score 0–100 with sub-scores — dependency fit from the blast gate, memory alignment against recorded lessons, invariant compliance and blast-radius containment against the packet guardrails — plus targeted repair instructions. A score below 80 means fix the named breaks and call napier_repair_fit; never claim tests passed from this score.",
     inputSchema: {
       type: "object",
       properties: {
@@ -613,10 +613,10 @@ const LOOP_TOOLS = [
     },
   },
   {
-    name: "nykst_repair_fit",
+    name: "napier_repair_fit",
     title: "Repair fit (bounded)",
     description:
-      "Re-score a revised diff against the same packet after applying repair instructions. At most 2 repair attempts: reaching fit score 80+ resolves the loop; still below it after the budget escalates to a human reviewer with the full attempt history. Pass the fitId from nykst_verify_fit (or the last repair) and the revised changes.",
+      "Re-score a revised diff against the same packet after applying repair instructions. At most 2 repair attempts: reaching fit score 80+ resolves the loop; still below it after the budget escalates to a human reviewer with the full attempt history. Pass the fitId from napier_verify_fit (or the last repair) and the revised changes.",
     inputSchema: {
       type: "object",
       properties: {
@@ -662,11 +662,11 @@ async function loopContextFor(
 
 function packetFromArgs(args: Record<string, unknown>): PreWritePacket {
   const raw = args["packet"];
-  if (!raw || typeof raw !== "object") throw new Error("Pass the packet returned by nykst_pre_write.");
+  if (!raw || typeof raw !== "object") throw new Error("Pass the packet returned by napier_pre_write.");
   const record = raw as Record<string, unknown>;
   const targets = safePaths(record["targets"]);
   if (typeof record["packetId"] !== "string" || !targets.length)
-    throw new Error("Pass the packet returned by nykst_pre_write (packetId + targets).");
+    throw new Error("Pass the packet returned by napier_pre_write (packetId + targets).");
   return { ...record, targets } as unknown as PreWritePacket;
 }
 
@@ -675,7 +675,7 @@ async function preWrite(identity: TeamIdentity, args: Record<string, unknown>) {
     ...(Array.isArray(args["paths"]) ? args["paths"] : []),
     ...(typeof args["path"] === "string" ? [args["path"]] : []),
   ]);
-  if (!paths.length) throw new Error("Pass paths (the files you plan to touch) to nykst_pre_write.");
+  if (!paths.length) throw new Error("Pass paths (the files you plan to touch) to napier_pre_write.");
   const { repository, ctx } = await loopContextFor(identity, args);
   const { packet, persisted } = await runPreWrite(ctx, { userId: identity.id, repository, targets: paths });
   return {
@@ -683,14 +683,14 @@ async function preWrite(identity: TeamIdentity, args: Record<string, unknown>) {
     persisted,
     packet,
     nextStep:
-      "Edit only within packet.guardrails.allowedPaths where possible. When done, call nykst_verify_fit with this exact packet and your changes (path + before + after).",
+      "Edit only within packet.guardrails.allowedPaths where possible. When done, call napier_verify_fit with this exact packet and your changes (path + before + after).",
   };
 }
 
 async function verifyFit(identity: TeamIdentity, args: Record<string, unknown>) {
   const packet = packetFromArgs(args);
   const changes = parseBlastChanges(args["changes"]);
-  if (!changes.length) throw new Error("Pass changes with exact before/after contents to nykst_verify_fit.");
+  if (!changes.length) throw new Error("Pass changes with exact before/after contents to napier_verify_fit.");
   const { repository, ctx } = await loopContextFor(identity, args);
   const prRaw = args["prNumber"];
   const outcome = await runVerify(ctx, {
@@ -716,17 +716,17 @@ async function verifyFit(identity: TeamIdentity, args: Record<string, unknown>) 
     fit: outcome.fit,
     nextStep:
       outcome.fit.overall >= 80
-        ? "Fit accepted. Still run the covering tests yourself and record the change with nykst_propose_change — CI remains authoritative."
-        : "Fix the named breaks using fit.repairInstructions, then call nykst_repair_fit with this fitId and the revised changes (bounded: 2 attempts, then human escalation).",
+        ? "Fit accepted. Still run the covering tests yourself and record the change with napier_propose_change — CI remains authoritative."
+        : "Fix the named breaks using fit.repairInstructions, then call napier_repair_fit with this fitId and the revised changes (bounded: 2 attempts, then human escalation).",
   };
 }
 
 async function repairFit(identity: TeamIdentity, args: Record<string, unknown>) {
   const packet = packetFromArgs(args);
   const fitId = str(args["fitId"]);
-  if (!fitId) throw new Error("Pass the fitId returned by nykst_verify_fit.");
+  if (!fitId) throw new Error("Pass the fitId returned by napier_verify_fit.");
   const changes = parseBlastChanges(args["changes"]);
-  if (!changes.length) throw new Error("Pass the revised changes (path + before + after) to nykst_repair_fit.");
+  if (!changes.length) throw new Error("Pass the revised changes (path + before + after) to napier_repair_fit.");
   const { repository, ctx } = await loopContextFor(identity, args);
   const outcome = await runRepair(ctx, { userId: identity.id, repository, packet, fitId, changes });
   if (!outcome.ok) {
@@ -747,16 +747,16 @@ async function repairFit(identity: TeamIdentity, args: Record<string, unknown>) 
     fit: outcome.fit,
     nextStep:
       outcome.fit.status === "resolved"
-        ? "Repair resolved the fit. Run the covering tests yourself and record the change with nykst_propose_change."
+        ? "Repair resolved the fit. Run the covering tests yourself and record the change with napier_propose_change."
         : outcome.fit.status === "escalated"
           ? "Repair budget exhausted — stop and escalate to a human reviewer with this fit history. Do not keep retrying."
-          : "Still below fit threshold. Apply the remaining repairInstructions and call nykst_repair_fit again within the attempt budget.",
+          : "Still below fit threshold. Apply the remaining repairInstructions and call napier_repair_fit again within the attempt budget.",
   };
 }
 
 const WRITE_TOOLS = [
   {
-    name: "nykst_share_finding",
+    name: "napier_share_finding",
     title: "Share a finding with Napier",
     description:
       "Record a finding from your coding agent into Napier company memory. It becomes available to Co Work agents and the workspace Signals feed immediately. Use it when you discover a risk, decision, incident or reason behind code.",
@@ -774,7 +774,7 @@ const WRITE_TOOLS = [
     },
   },
   {
-    name: "nykst_propose_change",
+    name: "napier_propose_change",
     title: "Propose a guarded change in Virtual Coding",
     description:
       "Send code you wrote to Napier as a reviewed draft. Napier runs its safety guard on the exact file, records the verdict, and makes the proposal visible to Co Work. Pass the full before and after file contents; Napier never claims it ran tests or deployed.",
@@ -995,7 +995,7 @@ async function proposeChange(identity: TeamIdentity, args: Record<string, unknow
     limits: [
       "CI is authoritative. Napier did not run tests or deploy this change.",
       ...(blast?.verdict === "block"
-        ? ["nykst_blast_radius says BLOCK: a dependent imports an export this change removes or re-shapes. Fix it before committing."]
+        ? ["napier_blast_radius says BLOCK: a dependent imports an export this change removes or re-shapes. Fix it before committing."]
         : []),
     ],
   };
@@ -1107,7 +1107,7 @@ async function workspaceSnapshot(
 /**
  * The guard position, as the workspace actually configured it.
  *
- * `nykst_begin` used to return the literal `riskScore: 60`, never consulting
+ * `napier_begin` used to return the literal `riskScore: 60`, never consulting
  * `team_workspace_policies`. A workspace whose owner had raised the ceiling to 90
  * was still told 60, so an agent that trusted it was working from the wrong
  * limit while believing it had the real one. The threshold is now read from the
@@ -1201,7 +1201,7 @@ async function bootstrap(identity: TeamIdentity, args: Record<string, unknown>) 
     lessons,
     debt: openOutcome,
     next: analysis
-      ? "Call nykst_blast_radius with the exact before and after of any file you are about to change. Call nykst_consequence for a path above before you rely on it."
+      ? "Call napier_blast_radius with the exact before and after of any file you are about to change. Call napier_consequence for a path above before you rely on it."
       : "This repository has no code analysis yet. Ask the user to connect it, then start again.",
   };
 }
@@ -1305,26 +1305,49 @@ async function triggerHealthCheck(identity: TeamIdentity, args: Record<string, u
   };
 }
 
+/**
+ * The tools were renamed from their pre-rebrand `nykst_*` names to
+ * `napier_*`. The old names remain accepted as aliases so agent configs
+ * written before the rename keep working; tools/list only ever advertises
+ * the canonical `napier_*` names.
+ */
+const LEGACY_TOOL_ALIASES: Record<string, string> = {
+  nykst_begin: "napier_begin",
+  nykst_blast_radius: "napier_blast_radius",
+  nykst_consequence: "napier_consequence",
+  nykst_latest_artifact: "napier_latest_artifact",
+  nykst_pre_write: "napier_pre_write",
+  nykst_verify_fit: "napier_verify_fit",
+  nykst_repair_fit: "napier_repair_fit",
+  nykst_share_finding: "napier_share_finding",
+  nykst_propose_change: "napier_propose_change",
+};
+
+export function canonicalMcpToolName(name: string): string {
+  return LEGACY_TOOL_ALIASES[name] ?? name;
+}
+
 async function callToolCore(
   identity: TeamIdentity,
   name: string,
   args: Record<string, unknown>,
 ) {
+  name = canonicalMcpToolName(name);
   const userId = identity.id;
-  if (name === "nykst_begin")
-    return bootstrap(identity, args).then((result) => attachArtifact("nykst_begin", args, result));
+  if (name === "napier_begin")
+    return bootstrap(identity, args).then((result) => attachArtifact("napier_begin", args, result));
   if (name === "list_repositories") return { repositories: await listRepositories(userId) };
-  if (name === "nykst_latest_artifact") {
+  if (name === "napier_latest_artifact") {
     const workspaceId = str(args["workspaceId"]) || undefined;
     return latestArtifact(userId, workspaceId);
   }
-  if (name === "nykst_share_finding") return shareFinding(identity, args);
-  if (name === "nykst_propose_change") return proposeChange(identity, args);
-  if (name === "nykst_blast_radius") return blastRadius(identity, args);
-  if (name === "nykst_pre_write") return preWrite(identity, args);
-  if (name === "nykst_verify_fit") return verifyFit(identity, args);
-  if (name === "nykst_repair_fit") return repairFit(identity, args);
-  if (name === "nykst_consequence")
+  if (name === "napier_share_finding") return shareFinding(identity, args);
+  if (name === "napier_propose_change") return proposeChange(identity, args);
+  if (name === "napier_blast_radius") return blastRadius(identity, args);
+  if (name === "napier_pre_write") return preWrite(identity, args);
+  if (name === "napier_verify_fit") return verifyFit(identity, args);
+  if (name === "napier_repair_fit") return repairFit(identity, args);
+  if (name === "napier_consequence")
     return consequenceMemory(identity.id, args);
   if (name === "get_monitoring_status") return monitoringStatus(identity, args);
   if (name === "list_incidents") return listIncidents(identity, args);
@@ -1334,10 +1357,10 @@ async function callToolCore(
 }
 
 const ARTIFACT_TOOLS = new Set([
-  "list_repositories", "nykst_latest_artifact", "nykst_begin", "nykst_blast_radius",
-  "nykst_pre_write", "nykst_verify_fit", "nykst_repair_fit",
-  "nykst_consequence", "get_impact", "find_usages", "get_architecture",
-  "search_files", "nykst_propose_change", "get_monitoring_status", "list_incidents",
+  "list_repositories", "napier_latest_artifact", "napier_begin", "napier_blast_radius",
+  "napier_pre_write", "napier_verify_fit", "napier_repair_fit",
+  "napier_consequence", "get_impact", "find_usages", "get_architecture",
+  "search_files", "napier_propose_change", "get_monitoring_status", "list_incidents",
 ]);
 
 /**
@@ -1347,10 +1370,10 @@ const ARTIFACT_TOOLS = new Set([
  * hunting tool by tool.
  */
 const BOOTSTRAP_TOOL = {
-  name: "nykst_begin",
+  name: "napier_begin",
   title: "Start here",
   description:
-    "Call this once when you begin working in a repository, before anything else. Returns the full starting position in one call: what the code is (files, services, tables, cycles and what Napier cannot see), what the company has already learned here (lessons with real break rates), the guard policy in force, changes still waiting for a CI outcome, and the next step. Then call nykst_blast_radius before any edit.",
+    "Call this once when you begin working in a repository, before anything else. Returns the full starting position in one call: what the code is (files, services, tables, cycles and what Napier cannot see), what the company has already learned here (lessons with real break rates), the guard policy in force, changes still waiting for a CI outcome, and the next step. Then call napier_blast_radius before any edit.",
   inputSchema: {
     type: "object",
     properties: {
@@ -1366,8 +1389,9 @@ async function callTool(
   name: string,
   args: Record<string, unknown>,
 ) {
-  const result = await callToolCore(identity, name, args);
-  return ARTIFACT_TOOLS.has(name) ? attachArtifact(name, args, result) : result;
+  const canonical = canonicalMcpToolName(name);
+  const result = await callToolCore(identity, canonical, args);
+  return ARTIFACT_TOOLS.has(canonical) ? attachArtifact(canonical, args, result) : result;
 }
 
 /** Every tool this server exposes, in list order. The /api/mcp/tools.json
@@ -1420,15 +1444,15 @@ async function handleMessage(identity: TeamIdentity, message: RpcRequest) {
         serverInfo: SERVER_INFO,
         instructions:
           "Napier holds a compiler-based map of the user's repository plus the company's shared consequence memory — what actually happened on these paths in past changes, and what was learned from it. " +
-          "HARD RULE: the moment you open this repository, call nykst_begin — one call returning your whole starting position: the code map, the company's lessons for this repository, the guard policy, and what is still unverified. Then, before you write or edit any file, call nykst_blast_radius with the exact before and after file contents of the change. It returns a deterministic verdict with the evidence — exports this change removes, the importing files that break, runtime dependents, entrypoints, tests and cross-repo consumers. " +
+          "HARD RULE: the moment you open this repository, call napier_begin — one call returning your whole starting position: the code map, the company's lessons for this repository, the guard policy, and what is still unverified. Then, before you write or edit any file, call napier_blast_radius with the exact before and after file contents of the change. It returns a deterministic verdict with the evidence — exports this change removes, the importing files that break, runtime dependents, entrypoints, tests and cross-repo consumers. " +
           "If the verdict is block, STOP: do not write the file, do not commit, do not push. Tell the user \"Napier blocked this edit\", name the file and line it flagged, and fix the change or update the importers first. " +
-          "For the full loop: call nykst_pre_write with the files you plan to touch BEFORE editing (blast radius, lessons, guardrails, packet id), edit within the guardrail, then nykst_verify_fit with that exact packet and your before/after contents. Below fit 80, apply its repairInstructions and call nykst_repair_fit — at most 2 attempts, then escalate to the human instead of looping. A stale packet verdict means the graph moved: take the fresh packet it returns and re-verify. " +
+          "For the full loop: call napier_pre_write with the files you plan to touch BEFORE editing (blast radius, lessons, guardrails, packet id), edit within the guardrail, then napier_verify_fit with that exact packet and your before/after contents. Below fit 80, apply its repairInstructions and call napier_repair_fit — at most 2 attempts, then escalate to the human instead of looping. A stale packet verdict means the graph moved: take the fresh packet it returns and re-verify. " +
           "The result also lists the exact tests that cover the changed files — run them, because Napier does not run tests and CI stays authoritative. " +
           "A warn verdict is evidence, not permission: say what you saw and continue deliberately. Never skip the check because a change looks small. " +
           "Also call get_impact with the files you plan to edit and check the listed dependents, entry points and tests, and find_usages for database tables, external services and environment variables. " +
-          "Call nykst_consequence with the repository and path to learn what really happened there before (break rate, whether the guard was right, and the lesson your team already paid for) and tell the user if it changes your plan. " +
-          "Call nykst_latest_artifact to see the team's latest guarded change and its verdict. " +
-          "After editing, call nykst_propose_change with the full before and after file contents so the work becomes a reviewed Napier draft — this is what makes your proposal join the consequence loop — and nykst_share_finding for any risk or decision you discover so Co Work agents can use it.",
+          "Call napier_consequence with the repository and path to learn what really happened there before (break rate, whether the guard was right, and the lesson your team already paid for) and tell the user if it changes your plan. " +
+          "Call napier_latest_artifact to see the team's latest guarded change and its verdict. " +
+          "After editing, call napier_propose_change with the full before and after file contents so the work becomes a reviewed Napier draft — this is what makes your proposal join the consequence loop — and napier_share_finding for any risk or decision you discover so Co Work agents can use it.",
       });
     }
     case "ping":

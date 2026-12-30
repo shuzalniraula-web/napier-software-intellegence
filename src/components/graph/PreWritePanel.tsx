@@ -325,7 +325,7 @@ export function PreWritePanel({
       {packet && !single && (
         <p className="text-[11px] text-muted-foreground">
           Fit scoring for multiple files runs through the agent tools (
-          <span className="font-mono text-foreground">nykst_verify_fit</span>) with the same packet.
+          <span className="font-mono text-foreground">napier_verify_fit</span>) with the same packet.
         </p>
       )}
     </section>

@@ -35,9 +35,9 @@ when you are already in bash, in CI, or scripting outside an agent.
 | What is broken right now? | `list_incidents` | `napier incidents --json` |
 | Probe this registered URL now | `trigger_health_check` | `napier check <url> --repo owner/repo --json` |
 | Endpoint alive at all? | — | `napier health --json` |
-| What breaks if I edit this file? | `nykst_blast_radius` + `get_impact` | — |
-| What happened here before? | `nykst_consequence` | — |
-| Whole starting position | `nykst_begin` | — |
+| What breaks if I edit this file? | `napier_blast_radius` + `get_impact` | — |
+| What happened here before? | `napier_consequence` | — |
+| Whole starting position | `napier_begin` | — |
 
 Rules:
 
@@ -78,11 +78,11 @@ authoritative for test outcomes.
    URLs are refused by design) to separate a transient blip from a live outage.
    The result persists like a watchdog probe.
 4. **Relate to code.** If the outage followed a deploy, use `get_impact` /
-   `nykst_blast_radius` on the files that deploy touched, and
-   `nykst_consequence` for the paths involved, before proposing any fix.
+   `napier_blast_radius` on the files that deploy touched, and
+   `napier_consequence` for the paths involved, before proposing any fix.
 5. **Act within evidence.** Fix code only through the normal gate
-   (`nykst_blast_radius` before editing, `nykst_propose_change` after).
-   Record what you found with `nykst_share_finding` so Co Work agents inherit it.
+   (`napier_blast_radius` before editing, `napier_propose_change` after).
+   Record what you found with `napier_share_finding` so Co Work agents inherit it.
 6. **Report honestly.** What failed, since when (exact timestamp), last error,
    what you re-probed and when, and what remains unknown. If Napier has no
    data for a claim, say so — never fill the gap with a plausible story.
@@ -95,10 +95,10 @@ authoritative for test outcomes.
   targets). To probe a new URL, register it first; never work around this.
 - Napier never runs tests and never deploys. A clear blast-radius verdict
   means "no dependent imports break", not "behavior is unchanged".
-- Before editing any file: `nykst_blast_radius` with exact before/after
+- Before editing any file: `napier_blast_radius` with exact before/after
   contents. `block` means stop, fix the change or its importers, and say so.
 - Prefer the smallest tool that answers the question; escalate to
-  `nykst_begin` only when you need the whole starting position.
+  `napier_begin` only when you need the whole starting position.
 
 ## References
 
