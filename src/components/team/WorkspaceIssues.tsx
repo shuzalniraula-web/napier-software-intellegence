@@ -1328,7 +1328,7 @@ export function WorkspaceIssues({
                 </button>
               </div>
               {visibleIssues.length > 0 ? (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-0.5">
                   {issueRows.map((row) => {
                     if (row.kind === "header")
                       return (
@@ -1354,39 +1354,20 @@ export function WorkspaceIssues({
                           void openIssue(issue);
                         }
                       }}
-                      className={`${CARD_CLASS} group cursor-pointer`}
+                      className="group cursor-pointer rounded-xl border border-transparent px-4 py-3.5 transition-colors duration-150 hover:border-border hover:bg-surface"
                     >
-                      <span className="flex items-start justify-between gap-3">
-                        <span className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px] font-medium">
-                          <span
-                            aria-hidden="true"
-                            className={`size-1.5 rounded-full ${issue.is_pull_request ? "bg-sky-400" : "bg-emerald-400"}`}
-                          />
-                          {issue.is_pull_request ? "Pull request" : "Issue"}
+                      <span className="flex items-start justify-between gap-4">
+                        <span className="min-w-0">
+                          <span className="block truncate text-[15px] font-semibold leading-snug text-foreground">
+                            {issue.title}
+                          </span>
+                          <span className="text-muted-foreground mt-1 block truncate font-mono text-[12px]">
+                            {issue.touchedPaths[0] ?? issue.repository_full_name}
+                            {issue.touchedPaths.length > 1 ? ` +${issue.touchedPaths.length - 1}` : ""}
+                            <span className="opacity-50"> · {issue.repository_full_name}#{issue.issue_number}</span>
+                          </span>
                         </span>
-                        <span className="text-muted-foreground/70 font-mono text-xs">
-                          {String(i + 1).padStart(2, "0")}
-                        </span>
-                      </span>
-                      <span className="mt-2.5 line-clamp-2 block text-[15px] leading-snug font-semibold">
-                        {issue.title}
-                      </span>
-                      <span className="text-muted-foreground mt-1 block truncate font-mono text-[11px]">
-                        {issue.repository_full_name}#{issue.issue_number}
-                      </span>
-                      <span className="text-muted-foreground mt-2.5 flex items-center gap-2 text-[11px]">
-                        @{issue.author_login}
-                        {issue.issue_updated_at ? ` Â· ${timeAgo(issue.issue_updated_at)}` : ""}
-                        {issue.touchedPaths.length > 0
-                          ? ` Â· ${issue.touchedPaths.length} file${issue.touchedPaths.length === 1 ? "" : "s"} touched`
-                          : ""}
-                        <span
-                          aria-hidden="true"
-                          className="text-primary ml-auto inline-flex shrink-0 items-center gap-1 font-medium opacity-0 transition-opacity group-hover:opacity-100"
-                        >
-                          Open
-                          <ArrowUpRight className="size-3.5" />
-                        </span>
+                        <ArrowUpRight className="text-muted-foreground mt-0.5 size-4 shrink-0 transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-primary" />
                       </span>
                     </div>
                     );
@@ -1487,7 +1468,7 @@ export function WorkspaceIssues({
               the owning pod&apos;s lead â€” with every downstream pod named.
             </p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-0.5">
               {radar.reviews.map((r, i) => (
                 <section
                   key={`${r.pr.repository}#${r.pr.number}-${r.contractId}-${i}`}
@@ -1535,7 +1516,7 @@ export function WorkspaceIssues({
               </p>
             </div>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-0.5">
               {handoffs.lanes.map((lane, i) => (
                 <section
                   key={`${lane.contractId}-${lane.upstreamUnitId}-${i}`}
@@ -1577,7 +1558,7 @@ export function WorkspaceIssues({
               becomes a living invariant here â€” on the exact edge it governs.
             </p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-0.5">
               {handoffs.invariants.map((inv, i) => (
                 <section
                   key={`${inv.repository}-${inv.path ?? inv.title}-${i}`}

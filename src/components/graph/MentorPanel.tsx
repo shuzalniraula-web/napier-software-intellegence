@@ -4729,12 +4729,6 @@ function MentorPanelInner({
                                       </button>
                                       
                                   </div>
-                                  <p
-                                    className="text-muted-foreground mt-1 truncate text-[10px] leading-relaxed"
-                                    title={issue.evidence}
-                                  >
-                                    Why: {issue.evidence && /commit|pull request|#\d+|ci|trace/i.test(issue.evidence) ? issue.evidence : "Unverified — no linked commit/CI trace yet."}
-                                  </p>
                                   {(() => {
                                     // One real line of depth under each issue: which
                                     // part of the codebase, how big it is, how far a
