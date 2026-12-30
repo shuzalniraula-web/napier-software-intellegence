@@ -19,6 +19,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { ArchitecturePanel, ImpactPanel } from "./AnalysisPanels";
+import { PreWritePanel } from "./PreWritePanel";
 import { CoreAiRail } from "./CoreAiRail";
 import type { CoreAiFileEvidence, CoreAiPillar } from "@/lib/core-ai";
 import { isSafeCoworkSourcePath } from "@/lib/cowork";
@@ -1241,7 +1242,7 @@ export function NodeInspector({
   const aiPillar: CoreAiPillar = tab === "dependencies" ? "impact" : tab;
 
   return (
-    <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
+    <Dialog open={open} onOpenChange={(value: boolean) => !value && onClose()}>
       <DialogContent className="border-border bg-card h-[92vh] w-[min(1480px,calc(100vw-1rem))] max-w-[min(1480px,calc(100vw-1rem))] gap-0 overflow-hidden p-0 [&>button:last-child]:hidden">
         <DialogTitle className="sr-only">
           {node.label} · {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}
@@ -1336,6 +1337,11 @@ export function NodeInspector({
               <p className="mb-4 text-xs text-muted-foreground">
                 Fetching exact GitHub file evidence…
               </p>
+            )}
+            {live && repoName && historyScopePaths.length > 0 && (
+              <div className="mb-5">
+                <PreWritePanel repository={repoName} targets={historyScopePaths} />
+              </div>
             )}
             <div className="min-w-0 w-full max-w-full">{content}</div>
           </main>

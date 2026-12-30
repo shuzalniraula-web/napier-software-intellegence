@@ -83,6 +83,8 @@ describe("queue/topic scan", () => {
     // alias resolves to the real field; root spread expands the fragment;
     // nested selections (posts, title) are not root fields
     expect(op("GetUser")?.fields).toEqual(["user", "settings"]);
+    // inline nested selections are recorded as dotted paths for schema walks
+    expect(op("GetUser")?.selections).toEqual(["user", "user.id", "user.posts", "user.posts.title"]);
     expect(op("Login")?.fields).toEqual(["login"]);
     expect(scan.graphqlOperations.some((o) => o.name === "Dyn")).toBe(false);
     expect(scan.graphqlOperations).toContainEqual(
@@ -106,8 +108,12 @@ describe("queue/topic scan", () => {
     expect(sdl.graphqlFields).toContainEqual(
       expect.objectContaining({ operation: "mutation", typeName: "Mutation", field: "login" }),
     );
-    // nested object-type fields are not root contracts
-    expect(sdl.graphqlFields.some((f) => f.field === "posts")).toBe(false);
+    // nested object-type fields are recorded with their Type.field path and
+    // return type, but carry no root operation
+    expect(sdl.graphqlFields).toContainEqual(
+      expect.objectContaining({ typeName: "User", field: "posts", path: "User.posts", returnType: "Post" }),
+    );
+    expect(sdl.graphqlFields.find((f) => f.field === "posts")?.operation).toBeUndefined();
 
     const custom = scanRelationships(
       "src/schema.ts",
@@ -157,6 +163,97 @@ describe("queue/topic scan", () => {
     expect(doc.graphqlOperations).toContainEqual(
       expect.objectContaining({ operation: "query", name: "GetProduct", fields: ["product"] }),
     );
+  });
+
+  test("GraphQL resolver shapes beyond maps: decorators, Ariadne, nested-type maps; generic templates; gate keeps plain objects out", () => {
+    const decorated = scanRelationships(
+      "src/user.resolver.ts",
+      [
+        "@Resolver()",
+        "class UserResolver {",
+        '  @Query("user") getUser() { return null; }',
+        "  @Mutation() login() { return null; }",
+        "}",
+      ].join("\n"),
+      "ts",
+    );
+    expect(decorated.graphqlFields).toContainEqual(
+      expect.objectContaining({ operation: "query", typeName: "Query", field: "user", path: "Query.user", handler: "getUser" }),
+    );
+    expect(decorated.graphqlFields).toContainEqual(
+      expect.objectContaining({ operation: "mutation", field: "login", handler: "login" }),
+    );
+
+    const ariadne = scanRelationships(
+      "app/schema.py",
+      ['@query.field("settings")', "def resolve_settings(*_):", "    return {}"].join("\n"),
+      "python",
+    );
+    expect(ariadne.graphqlFields).toContainEqual(
+      expect.objectContaining({ operation: "query", typeName: "Query", field: "settings", path: "Query.settings" }),
+    );
+
+    const nestedMap = scanRelationships(
+      "src/resolvers.ts",
+      "export const resolvers = { Query: { user: getUser }, User: { posts: getPosts } };",
+      "ts",
+    );
+    expect(nestedMap.graphqlFields).toContainEqual(
+      expect.objectContaining({ typeName: "User", field: "posts", path: "User.posts", handler: "getPosts" }),
+    );
+    expect(nestedMap.graphqlFields.find((f) => f.field === "posts")?.operation).toBeUndefined();
+
+    // a PascalCase-keyed plain object in a file with no resolver context is
+    // not Apollo-shaped evidence — the gate keeps it out
+    const plain = scanRelationships("src/config.ts", "export const config = { Query: { user: 1 } };", "ts");
+    expect(plain.graphqlFields).toEqual([]);
+
+    // untagged templates (graphql-request style) are operations too
+    const generic = scanRelationships(
+      "src/api.ts",
+      "const r = await request(url, `query FetchProduct { product { sku } }`);",
+      "ts",
+    );
+    expect(generic.graphqlOperations).toContainEqual(
+      expect.objectContaining({ operation: "query", name: "FetchProduct", fields: ["product"], selections: ["product", "product.sku"] }),
+    );
+  });
+
+  test("engine walks nested selections to nested resolver handlers", async () => {
+    const analysis = await analyzeRepository({
+      ref: "fixture",
+      paths: ["src/client.ts", "src/server.ts", "src/schema.graphql"],
+      contents: new Map<string, string>([
+        [
+          "src/client.ts",
+          [
+            "export async function loadPosts() {",
+            "  return client.query(gql`query Feed { user { posts { title } } }`);",
+            "}",
+          ].join("\n"),
+        ],
+        [
+          "src/server.ts",
+          [
+            "export function getUser() { return null; }",
+            "export function getPosts() { return []; }",
+            "export const resolvers = { Query: { user: getUser }, User: { posts: getPosts } };",
+          ].join("\n"),
+        ],
+        [
+          "src/schema.graphql",
+          ["type Query { user(id: ID!): User }", "type User { posts: [Post!]! }", "type Post { title: String }"].join("\n"),
+        ],
+      ]),
+    });
+    const toTargets = analysis.symbolRelations
+      .filter((r) => r.kind === "graphql" && r.from.includes("loadPosts"))
+      .map((r) => r.to);
+    // root field lands on its handler; the nested field lands on ITS handler
+    expect(toTargets.some((t) => t.includes("getUser"))).toBe(true);
+    expect(toTargets.some((t) => t.includes("getPosts"))).toBe(true);
+    // and the leaf SDL field is linked to its schema definition, not invented
+    expect(toTargets.some((t) => t.includes("schema.graphql#graphql:Post.title"))).toBe(true);
   });
 
   test("engine persists GraphQL facts per file and links client symbol to the resolver handler", async () => {

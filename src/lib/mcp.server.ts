@@ -6,6 +6,16 @@ import { buildRepositoryGraph } from "@/lib/repository-graph";
 import { reviewChange } from "@/lib/change-intelligence";
 import { blastRadiusCheck, gateSummary, type BlastChange } from "@/lib/blast-radius";
 import {
+  loadLoopContext,
+  parseBlastChanges,
+  runPreWrite,
+  runRepair,
+  runVerify,
+  safePaths,
+  type LoopContext,
+  type PreWritePacket,
+} from "@/lib/change-intelligence.server";
+import {
   containsSecretMaterial,
   diffFileContent,
   loadWorkspaceContext,
@@ -547,6 +557,200 @@ async function blastRadius(identity: TeamIdentity, args: Record<string, unknown>
         ? ["This repository's analysis predates named-import capture: some breaks are module-level. Press Re-analyze in Napier for exact import bindings."]
         : []),
     ],
+  };
+}
+
+const LOOP_TOOLS = [
+  {
+    name: "nykst_pre_write",
+    title: "Pre-write impact packet",
+    description:
+      "Stage 1 of the change-intelligence loop: before writing any code, pass the files you plan to touch and get a deterministic packet — transitive blast radius (imports, HTTP routes, GraphQL fields, cross-repository included), recorded lessons for those paths, invariants to preserve, and the guardrail path set. Call this BEFORE editing, then pass the exact packet back to nykst_verify_fit after you edit. If the graph moved since the packet was issued, verify returns a fresh packet instead of scoring against a stale one.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repository: { type: "string" },
+        paths: { type: "array", items: { type: "string" } },
+        path: { type: "string" },
+        workspaceId: { type: "string" },
+      },
+      required: ["repository"],
+      annotations: { readOnlyHint: true },
+    },
+  },
+  {
+    name: "nykst_verify_fit",
+    title: "Verify diff fit",
+    description:
+      "Stage 3 of the loop: after editing, pass the packet from nykst_pre_write plus your exact changes (path, before, after) and get a Fit Score 0–100 with sub-scores — dependency fit from the blast gate, memory alignment against recorded lessons, invariant compliance and blast-radius containment against the packet guardrails — plus targeted repair instructions. A score below 80 means fix the named breaks and call nykst_repair_fit; never claim tests passed from this score.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repository: { type: "string" },
+        workspaceId: { type: "string" },
+        ref: {
+          type: "string",
+          description:
+            "commit sha this change will land as. With it (or prNumber), this verify is recorded as a consequence prediction that the real CI outcome on that ref resolves exactly.",
+        },
+        prNumber: { type: "number" },
+        packet: { type: "object" },
+        changes: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              path: { type: "string" },
+              before: { type: "string" },
+              after: { type: "string" },
+            },
+            required: ["path"],
+          },
+        },
+      },
+      required: ["repository", "packet", "changes"],
+      annotations: { readOnlyHint: false, destructiveHint: false },
+    },
+  },
+  {
+    name: "nykst_repair_fit",
+    title: "Repair fit (bounded)",
+    description:
+      "Re-score a revised diff against the same packet after applying repair instructions. At most 2 repair attempts: reaching fit score 80+ resolves the loop; still below it after the budget escalates to a human reviewer with the full attempt history. Pass the fitId from nykst_verify_fit (or the last repair) and the revised changes.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repository: { type: "string" },
+        workspaceId: { type: "string" },
+        packet: { type: "object" },
+        fitId: { type: "string" },
+        changes: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              path: { type: "string" },
+              before: { type: "string" },
+              after: { type: "string" },
+            },
+            required: ["path"],
+          },
+        },
+      },
+      required: ["repository", "packet", "fitId", "changes"],
+      annotations: { readOnlyHint: false, destructiveHint: false },
+    },
+  },
+];
+
+async function loopContextFor(
+  identity: TeamIdentity,
+  args: Record<string, unknown>,
+): Promise<{ repository: string; workspaceId: string | null; ctx: LoopContext }> {
+  const repository = str(args["repository"]);
+  if (!/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repository))
+    throw new Error("A valid repository is required.");
+  let workspaceId: string | null = null;
+  try {
+    workspaceId = await resolveWorkspace(identity.id, str(args["workspaceId"]) || undefined);
+  } catch {
+    workspaceId = null;
+  }
+  const ctx = await loadLoopContext({ userId: identity.id, repository, workspaceId });
+  return { repository, workspaceId, ctx };
+}
+
+function packetFromArgs(args: Record<string, unknown>): PreWritePacket {
+  const raw = args["packet"];
+  if (!raw || typeof raw !== "object") throw new Error("Pass the packet returned by nykst_pre_write.");
+  const record = raw as Record<string, unknown>;
+  const targets = safePaths(record["targets"]);
+  if (typeof record["packetId"] !== "string" || !targets.length)
+    throw new Error("Pass the packet returned by nykst_pre_write (packetId + targets).");
+  return { ...record, targets } as unknown as PreWritePacket;
+}
+
+async function preWrite(identity: TeamIdentity, args: Record<string, unknown>) {
+  const paths = safePaths([
+    ...(Array.isArray(args["paths"]) ? args["paths"] : []),
+    ...(typeof args["path"] === "string" ? [args["path"]] : []),
+  ]);
+  if (!paths.length) throw new Error("Pass paths (the files you plan to touch) to nykst_pre_write.");
+  const { repository, ctx } = await loopContextFor(identity, args);
+  const { packet, persisted } = await runPreWrite(ctx, { userId: identity.id, repository, targets: paths });
+  return {
+    stage: "pre-write" as const,
+    persisted,
+    packet,
+    nextStep:
+      "Edit only within packet.guardrails.allowedPaths where possible. When done, call nykst_verify_fit with this exact packet and your changes (path + before + after).",
+  };
+}
+
+async function verifyFit(identity: TeamIdentity, args: Record<string, unknown>) {
+  const packet = packetFromArgs(args);
+  const changes = parseBlastChanges(args["changes"]);
+  if (!changes.length) throw new Error("Pass changes with exact before/after contents to nykst_verify_fit.");
+  const { repository, ctx } = await loopContextFor(identity, args);
+  const prRaw = args["prNumber"];
+  const outcome = await runVerify(ctx, {
+    userId: identity.id,
+    repository,
+    packet,
+    changes,
+    ref: str(args["ref"]).slice(0, 80) || null,
+    prNumber: typeof prRaw === "number" && Number.isInteger(prRaw) && prRaw > 0 ? prRaw : null,
+  });
+  if (!outcome.ok)
+    return {
+      stage: "verify" as const,
+      stale: true as const,
+      packet: outcome.packet,
+      message:
+        "The graph moved since this packet was issued, so it was not scored. Use this fresh packet for your edit, then verify again.",
+    };
+  return {
+    stage: "verify" as const,
+    persisted: outcome.persisted,
+    predictionRecorded: outcome.predictionRecorded,
+    fit: outcome.fit,
+    nextStep:
+      outcome.fit.overall >= 80
+        ? "Fit accepted. Still run the covering tests yourself and record the change with nykst_propose_change — CI remains authoritative."
+        : "Fix the named breaks using fit.repairInstructions, then call nykst_repair_fit with this fitId and the revised changes (bounded: 2 attempts, then human escalation).",
+  };
+}
+
+async function repairFit(identity: TeamIdentity, args: Record<string, unknown>) {
+  const packet = packetFromArgs(args);
+  const fitId = str(args["fitId"]);
+  if (!fitId) throw new Error("Pass the fitId returned by nykst_verify_fit.");
+  const changes = parseBlastChanges(args["changes"]);
+  if (!changes.length) throw new Error("Pass the revised changes (path + before + after) to nykst_repair_fit.");
+  const { repository, ctx } = await loopContextFor(identity, args);
+  const outcome = await runRepair(ctx, { userId: identity.id, repository, packet, fitId, changes });
+  if (!outcome.ok) {
+    if ("stale" in outcome && outcome.stale)
+      return {
+        stage: "repair" as const,
+        stale: true as const,
+        packet: outcome.packet,
+        message:
+          "The graph moved since this packet was issued. Use this fresh packet, re-verify the current diff, then repair against the new fit.",
+      };
+    throw new Error((outcome as { error: string }).error);
+  }
+  return {
+    stage: "repair" as const,
+    persisted: outcome.persisted,
+    refused: Boolean(outcome.refused),
+    fit: outcome.fit,
+    nextStep:
+      outcome.fit.status === "resolved"
+        ? "Repair resolved the fit. Run the covering tests yourself and record the change with nykst_propose_change."
+        : outcome.fit.status === "escalated"
+          ? "Repair budget exhausted — stop and escalate to a human reviewer with this fit history. Do not keep retrying."
+          : "Still below fit threshold. Apply the remaining repairInstructions and call nykst_repair_fit again within the attempt budget.",
   };
 }
 
@@ -1117,6 +1321,9 @@ async function callToolCore(
   if (name === "nykst_share_finding") return shareFinding(identity, args);
   if (name === "nykst_propose_change") return proposeChange(identity, args);
   if (name === "nykst_blast_radius") return blastRadius(identity, args);
+  if (name === "nykst_pre_write") return preWrite(identity, args);
+  if (name === "nykst_verify_fit") return verifyFit(identity, args);
+  if (name === "nykst_repair_fit") return repairFit(identity, args);
   if (name === "nykst_consequence")
     return consequenceMemory(identity.id, args);
   if (name === "get_monitoring_status") return monitoringStatus(identity, args);
@@ -1128,6 +1335,7 @@ async function callToolCore(
 
 const ARTIFACT_TOOLS = new Set([
   "list_repositories", "nykst_latest_artifact", "nykst_begin", "nykst_blast_radius",
+  "nykst_pre_write", "nykst_verify_fit", "nykst_repair_fit",
   "nykst_consequence", "get_impact", "find_usages", "get_architecture",
   "search_files", "nykst_propose_change", "get_monitoring_status", "list_incidents",
 ]);
@@ -1172,6 +1380,7 @@ export function listMcpToolDefinitions() {
     ARTIFACT_TOOL,
     CONSEQUENCE_TOOL,
     BLAST_RADIUS_TOOL,
+    ...LOOP_TOOLS,
     ...WRITE_TOOLS,
     ...MONITORING_TOOLS,
   ];
@@ -1213,6 +1422,7 @@ async function handleMessage(identity: TeamIdentity, message: RpcRequest) {
           "Napier holds a compiler-based map of the user's repository plus the company's shared consequence memory — what actually happened on these paths in past changes, and what was learned from it. " +
           "HARD RULE: the moment you open this repository, call nykst_begin — one call returning your whole starting position: the code map, the company's lessons for this repository, the guard policy, and what is still unverified. Then, before you write or edit any file, call nykst_blast_radius with the exact before and after file contents of the change. It returns a deterministic verdict with the evidence — exports this change removes, the importing files that break, runtime dependents, entrypoints, tests and cross-repo consumers. " +
           "If the verdict is block, STOP: do not write the file, do not commit, do not push. Tell the user \"Napier blocked this edit\", name the file and line it flagged, and fix the change or update the importers first. " +
+          "For the full loop: call nykst_pre_write with the files you plan to touch BEFORE editing (blast radius, lessons, guardrails, packet id), edit within the guardrail, then nykst_verify_fit with that exact packet and your before/after contents. Below fit 80, apply its repairInstructions and call nykst_repair_fit — at most 2 attempts, then escalate to the human instead of looping. A stale packet verdict means the graph moved: take the fresh packet it returns and re-verify. " +
           "The result also lists the exact tests that cover the changed files — run them, because Napier does not run tests and CI stays authoritative. " +
           "A warn verdict is evidence, not permission: say what you saw and continue deliberately. Never skip the check because a change looks small. " +
           "Also call get_impact with the files you plan to edit and check the listed dependents, entry points and tests, and find_usages for database tables, external services and environment variables. " +

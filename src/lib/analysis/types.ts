@@ -94,27 +94,41 @@ export type GraphQLOperationKind = "query" | "mutation" | "subscription";
 
 /** One GraphQL operation detected in a file (gql`` template, .graphql document,
  *  or a fetch body query string). `fields` are the operation's ROOT field names
- *  only — the selection-set entries that map to Query/Mutation/Subscription
- *  resolvers. Nested selections belong to object types and are not stored, so
- *  nothing here is guessed beyond what the document literally selects. */
+ *  — the selection-set entries that map to Query/Mutation/Subscription
+ *  resolvers. `selections` additionally carries dotted paths for nested
+ *  selections literally in the document (e.g. "user.posts.title"), which the
+ *  graph walks through the server schema's return types to reach nested
+ *  field definitions. Fragment-internal nested selections are not expanded
+ *  into `selections` (root fields from fragments still land in `fields`), so
+ *  nothing here goes beyond what the document literally selects inline. */
 export interface GraphQLOperation {
   operation: GraphQLOperationKind;
   /** Operation name when the document names one, e.g. `query GetUser`. */
   name?: string;
   fields: string[];
+  /** Dotted selection paths including nested levels, when the document has them. */
+  selections?: string[];
   line: number;
 }
 
-/** One server-side GraphQL root field definition detected in a file: an SDL
- *  field on the query/mutation/subscription root type (custom root names via
- *  a `schema { ... }` block included), or a key of a root resolver map
- *  (`Query: { user: ... }`). `handler` is kept only when the resolver value is
- *  a plain identifier naming the implementing function. */
+/** One server-side GraphQL field definition detected in a file: an SDL field
+ *  on any type (root types set `operation`; custom root names arrive via a
+ *  `schema { ... }` block), a key of a resolver map (`Query: { user: ... }`,
+ *  `User: { posts: ... }`), or a decorator resolver (@Query()/@Mutation() in
+ *  Nest/TypeGraphQL style, @query.field() in Ariadne style). `path` is the
+ *  stable `TypeName.field` identity used for nested matching; `returnType`
+ *  (SDL only) is the named type the field returns, wrappers stripped.
+ *  `handler` is kept only when the resolver value is a plain identifier
+ *  naming the implementing function. */
 export interface GraphQLFieldDef {
-  operation: GraphQLOperationKind;
-  /** GraphQL type carrying the field (Query, a custom root name, ...). */
+  operation?: GraphQLOperationKind;
+  /** GraphQL type carrying the field (Query, a custom root name, User, ...). */
   typeName: string;
   field: string;
+  /** `${typeName}.${field}` — the nested-matching identity. */
+  path?: string;
+  /** Named return type from SDL, wrappers ([], !) stripped. */
+  returnType?: string;
   handler?: string;
   line: number;
 }

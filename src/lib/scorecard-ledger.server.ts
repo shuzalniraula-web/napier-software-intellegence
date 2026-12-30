@@ -7,6 +7,8 @@ import {
 import {
   outcomeBreak,
   predictedBreakOf,
+  refKey,
+  repoKey,
   repoLedgerRollup,
   type OutcomeProps,
   type PredictionProps,
@@ -94,12 +96,26 @@ export async function loadRepoScorecard(
       props: object(row.props) as unknown as OutcomeProps,
       sessionId: row.session_id ?? null,
     }));
-  const rollup = repoLedgerRollup(predictions, outcomes, repository);
+  // The same landed change can be predicted twice (blast gate with a ref,
+  // then the change loop's verify with the same ref/PR). Exact-ref/PR
+  // duplicates are one prediction for the ledger — keeping both would count
+  // one CI outcome twice in lessons and accuracy.
+  const seenExact = new Set<string>();
+  const dedupedPredictions = predictions.filter((p) => {
+    const ref = p.props.ref;
+    const pr = p.props.prNumber;
+    if (!ref && typeof pr !== "number") return true;
+    const key = `${repoKey(p.props.repository)}|${p.props.path ?? ""}|${ref ? refKey(ref) : ""}|${typeof pr === "number" ? pr : ""}`;
+    if (seenExact.has(key)) return false;
+    seenExact.add(key);
+    return true;
+  });
+  const rollup = repoLedgerRollup(dedupedPredictions, outcomes, repository);
   const lessons = buildConsequenceLessons(rollup.joined);
   return {
     repository,
     rollup,
-    predictions,
+    predictions: dedupedPredictions,
     outcomes,
     lessons,
     summary: consequenceSummary(lessons),

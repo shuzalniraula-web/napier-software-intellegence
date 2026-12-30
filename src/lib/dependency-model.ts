@@ -102,7 +102,7 @@ function normalizeAnalysis(raw: unknown): RepoAnalysis | null {
             };
           })
           .filter((c) => c.path);
-const normGraphQLOperations = (v: unknown) =>
+      const normGraphQLOperations = (v: unknown) =>
         (Array.isArray(v) ? v : [])
           .map((c) => {
             const r = record(c);
@@ -113,11 +113,15 @@ const normGraphQLOperations = (v: unknown) =>
               .map((f) => text(f))
               .filter(Boolean);
             if (!fields.length) return null;
+            const selections = (Array.isArray(r["selections"]) ? r["selections"] : [])
+              .map((f) => text(f))
+              .filter(Boolean);
             const name = text(r["name"]);
             return {
               operation: operation as "query" | "mutation" | "subscription",
               ...(name ? { name } : {}),
               fields,
+              ...(selections.length ? { selections } : {}),
               line: typeof r["line"] === "number" ? r["line"] : 0,
             };
           })
@@ -126,22 +130,31 @@ const normGraphQLOperations = (v: unknown) =>
         (Array.isArray(v) ? v : [])
           .map((c) => {
             const r = record(c);
-            const operation = text(r["operation"]).toLowerCase();
-            if (operation !== "query" && operation !== "mutation" && operation !== "subscription")
-              return null;
+            const opText = text(r["operation"]).toLowerCase();
+            const operation =
+              opText === "query" || opText === "mutation" || opText === "subscription"
+                ? opText
+                : undefined;
             const field = text(r["field"]);
             if (!field) return null;
             const handler = text(r["handler"]);
+            const typeName =
+              text(r["typeName"]) ||
+              (operation === "query"
+                ? "Query"
+                : operation === "mutation"
+                  ? "Mutation"
+                  : operation === "subscription"
+                    ? "Subscription"
+                    : "");
+            if (!typeName) return null;
+            const returnType = text(r["returnType"]);
             return {
-              operation: operation as "query" | "mutation" | "subscription",
-              typeName:
-                text(r["typeName"]) ||
-                (operation === "query"
-                  ? "Query"
-                  : operation === "mutation"
-                    ? "Mutation"
-                    : "Subscription"),
+              ...(operation ? { operation } : {}),
+              typeName,
               field,
+              path: text(r["path"]) || `${typeName}.${field}`,
+              ...(returnType ? { returnType } : {}),
               ...(handler ? { handler } : {}),
               line: typeof r["line"] === "number" ? r["line"] : 0,
             };
@@ -289,23 +302,90 @@ export function buildDependencyModel(
   // the same way. Two servers defining the same root field both match,
   // exactly like two repositories serving the same HTTP route.
   const graphqlFieldsByKey = new Map<string, Array<{ repo: string; path: string }>>();
+  const graphqlDefsByPath = new Map<string, Array<{ repo: string; path: string }>>();
+  const graphqlSchemaByRepo = new Map<string, Map<string, Map<string, string>>>();
+  const graphqlRootsByRepo = new Map<string, Map<string, string>>();
   for (const [repo, analysis] of analyses) {
     for (const file of analysis.files) {
       for (const def of file.graphqlFields ?? []) {
-        const key = `${def.operation}:${def.field}`;
-        const list = graphqlFieldsByKey.get(key) ?? [];
-        if (!list.some((r) => r.repo === repo && r.path === file.path)) {
-          list.push({ repo, path: file.path });
+        const at = { repo, path: file.path };
+        if (def.operation) {
+          const key = `${def.operation}:${def.field}`;
+          const list = graphqlFieldsByKey.get(key) ?? [];
+          if (!list.some((r) => r.repo === repo && r.path === file.path)) list.push(at);
+          graphqlFieldsByKey.set(key, list);
+          const roots = graphqlRootsByRepo.get(repo) ?? new Map<string, string>();
+          if (!roots.has(def.operation)) roots.set(def.operation, def.typeName);
+          graphqlRootsByRepo.set(repo, roots);
         }
-        graphqlFieldsByKey.set(key, list);
+        const pathKey = def.path ?? `${def.typeName}.${def.field}`;
+        const byPath = graphqlDefsByPath.get(pathKey) ?? [];
+        if (!byPath.some((r) => r.repo === repo && r.path === file.path)) byPath.push(at);
+        graphqlDefsByPath.set(pathKey, byPath);
+        if (def.returnType) {
+          const schema = graphqlSchemaByRepo.get(repo) ?? new Map<string, Map<string, string>>();
+          const typeFields = schema.get(def.typeName) ?? new Map<string, string>();
+          typeFields.set(def.field, def.returnType);
+          schema.set(def.typeName, typeFields);
+          graphqlSchemaByRepo.set(repo, schema);
+        }
       }
     }
   }
-  const matchGraphQLFields = (
-    operation: string,
-    field: string,
-  ): Array<{ repo: string; path: string }> =>
-    graphqlFieldsByKey.get(`${operation.toLowerCase()}:${field}`) ?? [];
+  /**
+   * Match one client operation to the files serving it. Nested selection
+   * paths are walked through each candidate server repo's schema (root type
+   * → field return types), landing on the exact Type.field definitions;
+   * when no schema walk succeeds (resolver-only servers, fragment-internal
+   * selections), matching falls back to root operation+field. Every hit
+   * carries its via label (`GraphQL query.user`, `GraphQL User.posts`).
+   */
+  const matchGraphQLOperation = (op: {
+    operation: string;
+    fields: string[];
+    selections?: string[];
+  }): Array<{ repo: string; path: string; via: string }> => {
+    const hits = new Map<string, { repo: string; path: string; via: string }>();
+    const add = (repo: string, path: string, via: string) => {
+      const key = `${repo}\0${path}`;
+      if (!hits.has(key)) hits.set(key, { repo, path, via });
+    };
+    if (op.selections?.length) {
+      for (const [repo, roots] of graphqlRootsByRepo) {
+        const rootType = roots.get(op.operation.toLowerCase());
+        const schema = graphqlSchemaByRepo.get(repo);
+        if (!rootType || !schema) continue;
+        for (const selection of op.selections) {
+          const segments = selection.split(".").filter(Boolean);
+          if (!segments.length) continue;
+          let type = rootType;
+          let ok = true;
+          const trail: Array<{ path: string; via: string }> = [];
+          for (let s = 0; s < segments.length; s += 1) {
+            const seg = segments[s]!;
+            const typeFields = schema.get(type);
+            if (!typeFields?.has(seg)) {
+              ok = false;
+              break;
+            }
+            for (const hit of graphqlDefsByPath.get(`${type}.${seg}`) ?? [])
+              if (hit.repo === repo) trail.push({ path: hit.path, via: `GraphQL ${type}.${seg}` });
+            type = typeFields.get(seg) ?? "";
+            if (!type && s < segments.length - 1) {
+              ok = false;
+              break;
+            }
+          }
+          if (ok) for (const t of trail) add(repo, t.path, t.via);
+        }
+      }
+      if (hits.size) return [...hits.values()];
+    }
+    for (const fieldName of op.fields)
+      for (const hit of graphqlFieldsByKey.get(`${op.operation.toLowerCase()}:${fieldName}`) ?? [])
+        add(hit.repo, hit.path, `GraphQL ${op.operation.toLowerCase()}.${fieldName}`);
+    return [...hits.values()];
+  };
 
   const allRepoFulls =
     opts.allRepoFulls && opts.allRepoFulls.length ? opts.allRepoFulls : [...analyses.keys()];
@@ -553,15 +633,13 @@ export function buildDependencyModel(
             addAdj(dependentsAdj, hit.path, f.path);
           }
         }
-        // GraphQL caller->server edges (this repo): a client operation's
-        // root field depends on the file defining/serving that field.
+        // GraphQL caller->server edges (this repo): a client operation
+        // depends on the files defining/serving its root and nested fields.
         for (const op of f.graphqlOperations ?? []) {
-          for (const fieldName of op.fields) {
-            for (const hit of matchGraphQLFields(op.operation, fieldName)) {
-              if (hit.repo !== repo) continue;
-              addAdj(depsAdj, f.path, hit.path);
-              addAdj(dependentsAdj, hit.path, f.path);
-            }
+          for (const hit of matchGraphQLOperation(op)) {
+            if (hit.repo !== repo) continue;
+            addAdj(depsAdj, f.path, hit.path);
+            addAdj(dependentsAdj, hit.path, f.path);
           }
         }
         for (const q of f.queueUses ?? []) {
@@ -628,16 +706,15 @@ export function buildDependencyModel(
                 );
               }
             }
-            // GraphQL caller->server edges, cross-repository included: the
-            // match is on operation+root field across all analyses.
+            // GraphQL caller->server edges, cross-repository included:
+            // nested selections walk the serving repo's schema, root fields
+            // match operation+field across all analyses.
             for (const op of f.graphqlOperations ?? []) {
-              for (const fieldName of op.fields) {
-                for (const hit of matchGraphQLFields(op.operation, fieldName)) {
-                  const tk = fkey(hit.repo, hit.path);
-                  addEdge(depsAdjU, fk, tk);
-                  addEdge(impAdjU, tk, fk);
-                  graphqlViaU.set(`${fk}->${tk}`, `GraphQL ${op.operation}.${fieldName}`);
-                }
+              for (const hit of matchGraphQLOperation(op)) {
+                const tk = fkey(hit.repo, hit.path);
+                addEdge(depsAdjU, fk, tk);
+                addEdge(impAdjU, tk, fk);
+                graphqlViaU.set(`${fk}->${tk}`, hit.via);
               }
             }
             // Queue/topic hubs, directed: producers feed the hub on the

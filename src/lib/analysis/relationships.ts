@@ -446,6 +446,91 @@ function selectionRootFields(
   return { fields, spreads };
 }
 
+type SelectionEntry = { name: string; index: number; openIdx: number };
+
+/** Like selectionRootFields, but each entry also carries the index of its
+ *  own nested selection block when the field has one — the raw material for
+ *  dotted selection paths. Same token rules (aliases resolve to the real
+ *  field, arguments and directives skipped, __typename ignored). */
+function selectionEntries(clean: string, openIdx: number): SelectionEntry[] {
+  const entries: SelectionEntry[] = [];
+  let depth = 0;
+  let paren = 0;
+  for (let i = openIdx; i < clean.length; i += 1) {
+    const ch = clean[i]!;
+    if (ch === "(") paren += 1;
+    else if (ch === ")") paren = Math.max(0, paren - 1);
+    else if (ch === "{") depth += 1;
+    else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) break;
+    } else if (depth === 1 && paren === 0 && clean.startsWith("...", i)) {
+      // fragment spread: not a field; nested paths through fragments are
+      // deliberately not collected (root fields still expand via fragments)
+      const m = /^\.\.\.\s*[A-Za-z_]\w*/.exec(clean.slice(i));
+      if (m) i += m[0].length - 1;
+    } else if (depth === 1 && paren === 0 && /[A-Za-z_]/.test(ch)) {
+      const m = /^[A-Za-z_]\w*/.exec(clean.slice(i))!;
+      let fieldName = m[0];
+      let fieldIndex = i;
+      let tokenEnd = i + m[0].length;
+      let j = tokenEnd;
+      while (/\s/.test(clean[j] ?? "")) j += 1;
+      if (clean[j] === ":") {
+        let k = j + 1;
+        while (/\s/.test(clean[k] ?? "")) k += 1;
+        const real = /^[A-Za-z_]\w*/.exec(clean.slice(k));
+        if (real) {
+          fieldName = real[0];
+          fieldIndex = k;
+          tokenEnd = k + real[0].length;
+          j = tokenEnd;
+        }
+      }
+      if (fieldName !== "__typename") {
+        // Skip this field's arguments and directives; a `{` right after
+        // them opens its nested selection set.
+        let p = j;
+        for (;;) {
+          while (/\s/.test(clean[p] ?? "")) p += 1;
+          if (clean[p] === "(") {
+            p = skipBalancedParens(clean, p);
+            continue;
+          }
+          if (clean[p] === "@") {
+            p += 1;
+            const d = /^[A-Za-z_]\w*/.exec(clean.slice(p));
+            if (d) p += d[0].length;
+            continue;
+          }
+          break;
+        }
+        entries.push({ name: fieldName, index: fieldIndex, openIdx: clean[p] === "{" ? p : -1 });
+      }
+      i = tokenEnd - 1;
+    }
+  }
+  return entries;
+}
+
+/** Dotted paths for every selection literally nested in this selection set,
+ *  e.g. ["user", "user.posts", "user.posts.title"]. Fragment spreads are not
+ *  expanded here — their root fields are already in the operation's fields. */
+function collectSelectionPaths(
+  clean: string,
+  openIdx: number,
+  prefix: string,
+  out: string[],
+  depth: number,
+): void {
+  if (depth > 12 || out.length > 200) return;
+  for (const entry of selectionEntries(clean, openIdx)) {
+    const path = prefix ? `${prefix}.${entry.name}` : entry.name;
+    if (!out.includes(path)) out.push(path);
+    if (entry.openIdx >= 0) collectSelectionPaths(clean, entry.openIdx, path, out, depth + 1);
+  }
+}
+
 /** Index of the `{` opening an operation/fragment selection set, skipping
  *  variable definitions and directives. -1 when none is found nearby. */
 function findSelectionOpen(clean: string, from: number): number {
@@ -538,8 +623,16 @@ function parseGraphQLOperations(
   if (clean[shorthandAt] === "{") {
     const root = selectionRootFields(clean, shorthandAt);
     const fields = expandFragmentSpreads(root.fields, root.spreads, fragments);
-    if (fields.length)
-      ops.push({ operation: "query", fields: fields.slice(0, 100), line: lineOf(doc.start + shorthandAt) });
+    if (fields.length) {
+      const selections: string[] = [];
+      collectSelectionPaths(clean, shorthandAt, "", selections, 0);
+      ops.push({
+        operation: "query",
+        fields: fields.slice(0, 100),
+        ...(selections.length > fields.length ? { selections: selections.slice(0, 200) } : {}),
+        line: lineOf(doc.start + shorthandAt),
+      });
+    }
   }
   for (const m of clean.matchAll(/\b(query|mutation|subscription)\b/g)) {
     if (braceDepthAt(clean, m.index) !== 0) continue;
@@ -560,10 +653,13 @@ function parseGraphQLOperations(
     const root = selectionRootFields(clean, open);
     const fields = expandFragmentSpreads(root.fields, root.spreads, fragments);
     if (!fields.length) continue;
+    const selections: string[] = [];
+    collectSelectionPaths(clean, open, "", selections, 0);
     ops.push({
       operation: m[1] as GraphQLOperation["operation"],
       ...(name ? { name } : {}),
       fields: fields.slice(0, 100),
+      ...(selections.length > fields.length ? { selections: selections.slice(0, 200) } : {}),
       line: lineOf(doc.start + m.index),
     });
   }
@@ -583,12 +679,13 @@ function skipBalancedParens(clean: string, openIdx: number): number {
 }
 
 /** SDL field names at the top level of the type block opening at `openIdx`:
- *  an identifier followed by optional arguments and a `:`. */
+ *  an identifier followed by optional arguments and a `:`, plus the named
+ *  return type after the colon (wrappers like [Post!]! stripped to Post). */
 function schemaFieldNames(
   clean: string,
   openIdx: number,
-): Array<{ name: string; index: number }> {
-  const fields: Array<{ name: string; index: number }> = [];
+): Array<{ name: string; index: number; returnType?: string }> {
+  const fields: Array<{ name: string; index: number; returnType?: string }> = [];
   let depth = 0;
   let paren = 0;
   for (let i = openIdx; i < clean.length; i += 1) {
@@ -607,7 +704,10 @@ function schemaFieldNames(
         j = skipBalancedParens(clean, j);
         while (/\s/.test(clean[j] ?? "")) j += 1;
       }
-      if (clean[j] === ":") fields.push({ name: m[0], index: i });
+      if (clean[j] === ":") {
+        const rt = /^\s*\[?\s*([A-Za-z_]\w*)/.exec(clean.slice(j + 1))?.[1];
+        fields.push({ name: m[0], index: i, ...(rt ? { returnType: rt } : {}) });
+      }
       i = j - 1;
     }
   }
@@ -636,13 +736,14 @@ function parseGraphQLSchemaFields(
   const out: GraphQLFieldDef[] = [];
   for (const m of clean.matchAll(/(?<!\w)(?:extend\s+type|type)\s+([A-Za-z_]\w*)\s*(?:implements\s+[^{]+?)?\{/g)) {
     const operation = owner.get(m[1]!);
-    if (!operation) continue;
     const openIdx = m.index + m[0].length - 1;
     for (const f of schemaFieldNames(clean, openIdx)) {
       out.push({
-        operation,
+        ...(operation ? { operation } : {}),
         typeName: m[1]!,
         field: f.name,
+        path: `${m[1]!}.${f.name}`,
+        ...(f.returnType ? { returnType: f.returnType } : {}),
         line: lineOf(doc.start + f.index),
       });
     }
@@ -650,15 +751,49 @@ function parseGraphQLSchemaFields(
   return out;
 }
 
-/** `Query: { user: getUser, login: async () => ... }` resolver maps, read
- *  with a brace-tracking pass so nested function bodies are not mistaken
- *  for fields. Keys may be identifiers or quoted strings; shorthand
- *  methods count, with the method name as the handler. */
+/** Resolver definitions in code, three shapes:
+ *  - maps: `Query: { user: getUser }`, `User: { posts: ... }` — read with a
+ *    brace-tracking pass so nested function bodies are not mistaken for
+ *    fields. Only scanned in files that mention a resolver context
+ *    (resolvers/typeDefs/createSchema/ApolloServer/makeExecutableSchema),
+ *    so ordinary PascalCase-keyed objects are not read as GraphQL.
+ *  - decorators: `@Query("user") getUser(...)` (Nest/TypeGraphQL) and
+ *    `@query.field("user")` (Ariadne) — the string argument, or the method
+ *    name when no argument is given, is the field.
+ *  Keys may be identifiers or quoted strings; shorthand methods count, with
+ *  the method name as the handler. */
 function scanGraphQLResolverMaps(
   content: string,
   lineOf: (index: number) => number,
 ): GraphQLFieldDef[] {
   const out: GraphQLFieldDef[] = [];
+  for (const m of content.matchAll(
+    /@(Query|Mutation|Subscription)\s*\(\s*(?:["']([A-Za-z_]\w*)["'])?\s*\)\s*(?:async\s+)?([A-Za-z_$][\w$]*)\s*(?:\(|<)/g,
+  )) {
+    const operation = m[1]!.toLowerCase() as GraphQLOperation["operation"];
+    out.push({
+      operation,
+      typeName: m[1]!,
+      field: m[2] ?? m[3]!,
+      path: `${m[1]!}.${m[2] ?? m[3]!}`,
+      handler: m[3]!,
+      line: lineOf(m.index),
+    });
+  }
+  for (const m of content.matchAll(
+    /@(query|mutation|subscription)\.field\(\s*["']([A-Za-z_]\w*)["']/g,
+  )) {
+    const typeName = m[1]![0]!.toUpperCase() + m[1]!.slice(1);
+    out.push({
+      operation: m[1] as GraphQLOperation["operation"],
+      typeName,
+      field: m[2]!,
+      path: `${typeName}.${m[2]!}`,
+      line: lineOf(m.index),
+    });
+  }
+  if (!/\b(?:resolvers?|typeDefs|makeExecutableSchema|ApolloServer|createSchema)\b/.test(content))
+    return out;
   const skipString = (i: number): number => {
     const quote = content[i]!;
     i += 1;
@@ -669,8 +804,11 @@ function scanGraphQLResolverMaps(
     }
     return i;
   };
-  for (const m of content.matchAll(/\b(Query|Mutation|Subscription)\s*:\s*\{/g)) {
-    const operation = m[1]!.toLowerCase() as GraphQLOperation["operation"];
+  for (const m of content.matchAll(/\b([A-Z][A-Za-z0-9_]*)\s*:\s*\{/g)) {
+    const operation =
+      m[1] === "Query" || m[1] === "Mutation" || m[1] === "Subscription"
+        ? (m[1].toLowerCase() as GraphQLOperation["operation"])
+        : undefined;
     let i = content.indexOf("{", m.index + m[0].length - 1);
     let depth = 0;
     let paren = 0;
@@ -683,7 +821,13 @@ function scanGraphQLResolverMaps(
           let j = end;
           while (/\s/.test(content[j] ?? "")) j += 1;
           if (/^[A-Za-z_]\w*$/.test(key) && content[j] === ":") {
-            out.push({ operation, typeName: m[1]!, field: key, line: lineOf(i) });
+            out.push({
+              ...(operation ? { operation } : {}),
+              typeName: m[1]!,
+              field: key,
+              path: `${m[1]!}.${key}`,
+              line: lineOf(i),
+            });
           }
         }
         i = end;
@@ -713,9 +857,10 @@ function scanGraphQLResolverMaps(
           while (/\s/.test(content[k] ?? "")) k += 1;
           const handler = /^[A-Za-z_$][\w$]*/.exec(content.slice(k))?.[0];
           out.push({
-            operation,
+            ...(operation ? { operation } : {}),
             typeName: m[1]!,
             field: word[0],
+            path: `${m[1]!}.${word[0]}`,
             ...(handler && handler !== "async" && handler !== "function" ? { handler } : {}),
             line: lineOf(i),
           });
@@ -725,7 +870,14 @@ function scanGraphQLResolverMaps(
           word[0] !== "async" &&
           word[0] !== "function"
         ) {
-          out.push({ operation, typeName: m[1]!, field: word[0], handler: word[0], line: lineOf(i) });
+          out.push({
+            ...(operation ? { operation } : {}),
+            typeName: m[1]!,
+            field: word[0],
+            path: `${m[1]!}.${word[0]}`,
+            handler: word[0],
+            line: lineOf(i),
+          });
           i = j;
         } else {
           // Advance to the peeked character itself: this is a while loop
@@ -766,6 +918,19 @@ function extractGraphQLDocuments(path: string, content: string): GraphQLDoc[] {
   for (const m of content.matchAll(/\bquery\s*:\s*"((?:\\.|[^"\\])*)"/g)) {
     add(unescapeGraphQLString(m[1]!), m.index + m[0].indexOf(m[1]!));
   }
+  // Untagged operation templates (graphql-request's request(url, `query …`),
+  // raw fetch bodies): a template whose literal text opens with an operation
+  // keyword or a selection set is a GraphQL document wherever it sits.
+  for (const m of content.matchAll(/`([^`]*)`/g)) {
+    const text = m[1]!;
+    const trimmed = text.trimStart();
+    if (
+      /^(query|mutation|subscription|fragment)([\s(]|@|$)/.test(trimmed) ||
+      /^\{\s*[A-Za-z_]/.test(trimmed)
+    ) {
+      add(text, m.index + 1);
+    }
+  }
   return [...byStart.values()];
 }
 
@@ -790,7 +955,21 @@ function scanGraphQL(
     fields.push(...scanGraphQLResolverMaps(content, lineOf));
   }
   const seenOps = new Set<string>();
-  const seenFields = new Set<string>();
+  // One def per Type.field. SDL is scanned before resolver maps, so a later
+  // resolver def only replaces an earlier one when it carries the handler
+  // name the SDL def lacks — the richer evidence wins, never a duplicate.
+  const fieldIndexByPath = new Map<string, number>();
+  const dedupedFields: GraphQLFieldDef[] = [];
+  for (const f of fields) {
+    const key = f.path ?? `${f.typeName}.${f.field}`;
+    const existing = fieldIndexByPath.get(key);
+    if (existing === undefined) {
+      fieldIndexByPath.set(key, dedupedFields.length);
+      dedupedFields.push(f);
+    } else if (f.handler && !dedupedFields[existing]!.handler) {
+      dedupedFields[existing] = f;
+    }
+  }
   return {
     operations: operations.filter((op) => {
       const key = `${op.operation}:${op.name ?? ""}:${op.fields.join(",")}`;
@@ -798,12 +977,7 @@ function scanGraphQL(
       seenOps.add(key);
       return true;
     }),
-    fields: fields.filter((f) => {
-      const key = `${f.operation}:${f.field}`;
-      if (seenFields.has(key)) return false;
-      seenFields.add(key);
-      return true;
-    }),
+    fields: dedupedFields,
   };
 }
 

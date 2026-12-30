@@ -554,19 +554,45 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
       }
     }
   }
-  // GraphQL client->server edges within this repository: an operation's
-  // root field matches the SDL/resolver definition serving that
-  // operation+field, even when the client and server are different files.
+  // GraphQL client->server edges within this repository: nested selection
+  // paths walk this repo's schema (root type → field return types) onto the
+  // exact Type.field definitions; root fields match operation+field. Either
+  // way the edge lands on the resolver handler symbol when one is named.
   // Cross-repository matching runs later from the persisted per-file facts
   // in the dependency model, exactly like HTTP calls above.
   const graphqlFieldsByKey = new Map<string, Array<{ path: string; handler?: string }>>();
+  const graphqlDefsByPath = new Map<string, Array<{ path: string; handler?: string }>>();
+  const graphqlSchema = new Map<string, Map<string, string>>();
+  const graphqlRoots = new Map<string, string>();
   for (const [path, scan] of relationshipScans)
     for (const def of scan.graphqlFields) {
-      const key = `${def.operation}:${def.field}`;
-      const list = graphqlFieldsByKey.get(key) ?? [];
-      list.push({ path, ...(def.handler ? { handler: def.handler } : {}) });
-      graphqlFieldsByKey.set(key, list);
+      const at = { path, ...(def.handler ? { handler: def.handler } : {}) };
+      if (def.operation) {
+        const key = `${def.operation}:${def.field}`;
+        const list = graphqlFieldsByKey.get(key) ?? [];
+        list.push(at);
+        graphqlFieldsByKey.set(key, list);
+        if (!graphqlRoots.has(def.operation)) graphqlRoots.set(def.operation, def.typeName);
+      }
+      const pathKey = def.path ?? `${def.typeName}.${def.field}`;
+      const byPathList = graphqlDefsByPath.get(pathKey) ?? [];
+      byPathList.push(at);
+      graphqlDefsByPath.set(pathKey, byPathList);
+      if (def.returnType) {
+        const typeFields = graphqlSchema.get(def.typeName) ?? new Map<string, string>();
+        typeFields.set(def.field, def.returnType);
+        graphqlSchema.set(def.typeName, typeFields);
+      }
     }
+  const emittedGraphQL = new Set<string>();
+  const pushGraphQLEdge = (from: string, hit: { path: string; handler?: string }, label: string) => {
+    const handler = hit.handler ? resolveCall(hit.path, hit.handler) : undefined;
+    const to = handler ?? `${hit.path}#graphql:${label}`;
+    const key = `${from}->${to}`;
+    if (from === to || emittedGraphQL.has(key)) return;
+    emittedGraphQL.add(key);
+    symbolRelations.push({ from, to, kind: "graphql" });
+  };
   for (const [path, scan] of relationshipScans) {
     const file = byPath.get(path);
     for (const op of scan.graphqlOperations) {
@@ -574,12 +600,41 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
         .filter((symbol) => symbol.line <= op.line)
         .sort((a, b) => b.line - a.line)[0];
       const from = containing?.id ?? `${path}#module`;
-      for (const fieldName of op.fields) {
-        for (const hit of graphqlFieldsByKey.get(`${op.operation}:${fieldName}`) ?? []) {
-          const handler = hit.handler ? resolveCall(hit.path, hit.handler) : undefined;
-          const to = handler ?? `${hit.path}#graphql:${op.operation}.${fieldName}`;
-          if (from !== to) symbolRelations.push({ from, to, kind: "graphql" });
+      let nestedMatched = false;
+      if (op.selections?.length) {
+        const rootType = graphqlRoots.get(op.operation);
+        if (rootType && graphqlSchema.size) {
+          for (const selection of op.selections) {
+            const segments = selection.split(".").filter(Boolean);
+            let type = rootType;
+            let ok = true;
+            const trail: Array<{ hit: { path: string; handler?: string }; label: string }> = [];
+            for (let s = 0; s < segments.length; s += 1) {
+              const seg = segments[s]!;
+              const typeFields = graphqlSchema.get(type);
+              if (!typeFields?.has(seg)) {
+                ok = false;
+                break;
+              }
+              for (const hit of graphqlDefsByPath.get(`${type}.${seg}`) ?? [])
+                trail.push({ hit, label: `${type}.${seg}` });
+              type = typeFields.get(seg) ?? "";
+              if (!type && s < segments.length - 1) {
+                ok = false;
+                break;
+              }
+            }
+            if (ok) {
+              nestedMatched = true;
+              for (const t of trail) pushGraphQLEdge(from, t.hit, t.label);
+            }
+          }
         }
+      }
+      if (nestedMatched) continue;
+      for (const fieldName of op.fields) {
+        for (const hit of graphqlFieldsByKey.get(`${op.operation}:${fieldName}`) ?? [])
+          pushGraphQLEdge(from, hit, `${op.operation}.${fieldName}`);
       }
     }
   }

@@ -1,196 +1,265 @@
 import { describe, expect, test } from "bun:test";
-import { reviewChange } from "../src/lib/change-intelligence";
-import type { GraphNode } from "../src/lib/graph-data";
-import type { RepositorySnapshot } from "../src/lib/repository-graph";
-import type { AnalyzedFile, RepoAnalysis, RepoHistory } from "../src/lib/analysis/types";
+import {
+  buildPreWritePacket,
+  parseBlastChanges,
+  repairDecision,
+  scoreFit,
+  type LoopAnalysis,
+} from "../src/lib/change-intelligence.server";
+import type { BlastReport } from "../src/lib/blast-radius";
+import type { ConsequenceLesson } from "../src/lib/neural-consequence";
+import type { RepoAnalysis } from "../src/lib/analysis/types";
 
-const TARGET = "src/orders/service.ts";
+const file = (path: string, extra: Record<string, unknown> = {}) => ({
+  path,
+  language: "typescript",
+  loc: 10,
+  packageDir: "",
+  role: "module",
+  imports: [],
+  exports: ["getA"],
+  functions: [],
+  classes: [],
+  envVars: [],
+  services: [],
+  resources: [],
+  symbols: [],
+  httpCalls: [],
+  routes: [],
+  queueUses: [],
+  ...extra,
+});
+const internal = (target: string) => ({ kind: "internal", target, line: 1, typeOnly: false });
 
-function makeNode(): GraphNode {
-  return {
-    id: "orders",
-    label: "Orders",
-    kind: "module",
-    summary: "Order orchestration",
-    owners: ["commerce"],
-    dependencies: ["payments", "catalog"],
-    dependents: ["checkout", "admin"],
-    blast: { services: 2, modules: 3, files: 8, teams: 1, level: "Moderate" },
-    expandable: true,
-    analysisRef: { type: "module", key: "src/orders", paths: [TARGET] },
-  };
-}
-
-function makeSnapshot(overrides: {
-  files?: AnalyzedFile[];
-  commits?: RepoHistory["commits"];
-  issues?: unknown[];
-  cycles?: string[][];
-} = {}): RepositorySnapshot {
-  const analysis = {
-    stats: {
-      analyzedFiles: 4,
-      loc: 900,
-      unresolvedImports: 0,
-    },
-    files: overrides.files ?? [
-      {
-        path: TARGET,
-        role: "service",
-        loc: 120,
-        exports: ["placeOrder"],
-        imports: [],
-        services: ["postgres"],
-        resources: [],
-      },
-      {
-        path: "src/checkout/cart.ts",
-        role: "route",
-        loc: 60,
-        exports: ["cart"],
-        imports: [{ specifier: "./orders", target: TARGET, line: 3 }],
-        services: [],
-        resources: [],
-      },
-    ],
-    packages: [{ name: "app", dir: "src" }],
-    services: [{ id: "postgres", name: "Postgres", category: "database", files: [TARGET] }],
-    resources: [{ id: "orders", kind: "table", name: "orders", service: "postgres", uses: [{ path: TARGET, line: 7 }] }],
-    cycles: overrides.cycles ?? [],
-    limitations: [],
-  } as unknown as RepoAnalysis;
-  return {
-    repository: { full_name: "acme/shop" },
-    analysis,
-    history: {
-      commits: overrides.commits ?? [
-        { sha: "abc", message: "Add order retry", author: "sam", date: "2026-01-01", files: [TARGET] },
+const apiAnalysis = {
+  files: [
+    file("src/a.ts"),
+    file("src/b.ts", { imports: [internal("src/a.ts")] }),
+    file("src/e.ts", { imports: [internal("src/b.ts")] }),
+    file("src/c.ts", { httpCalls: [{ method: "POST", path: "/api/orders", line: 1 }] }),
+    file("src/d.ts", { routes: [{ method: "POST", path: "/api/orders", line: 1 }] }),
+    file("src/schema.graphql", {
+      graphqlFields: [
+        { operation: "query", typeName: "Query", field: "user", path: "Query.user", returnType: "User", line: 1 },
+        { typeName: "User", field: "posts", path: "User.posts", returnType: "Post", line: 2 },
       ],
-      pullRequests: [],
-      limitations: [],
-    },
-    issues: overrides.issues ?? [],
-  } as unknown as RepositorySnapshot;
-}
+    }),
+    file("src/resolvers.ts", {
+      graphqlFields: [{ typeName: "User", field: "posts", path: "User.posts", handler: "getPosts", line: 1 }],
+    }),
+  ],
+  services: [],
+  resources: [],
+  ref: "abc123",
+} as unknown as RepoAnalysis;
 
-const CLEAN = `export function placeOrder(input: unknown): unknown {
-  return input;
-}`;
+const webAnalysis = {
+  files: [
+    file("src/pages/feed.tsx", {
+      graphqlOperations: [
+        { operation: "query", name: "Feed", fields: ["user"], selections: ["user", "user.posts"], line: 1 },
+      ],
+    }),
+  ],
+  services: [],
+  resources: [],
+  ref: "def456",
+} as unknown as RepoAnalysis;
 
-describe("deterministic change review (no API key)", () => {
-  test("a clean change is safe and deployable with all five pillars checked", () => {
-    const review = reviewChange({ code: CLEAN, node: makeNode(), snapshot: makeSnapshot(), path: TARGET });
-    expect(review.verdict).toBe("safe");
-    expect(review.deployable).toBe(true);
-    expect(review.prerequisites.map((p) => p.id)).toEqual([
-      "code_analysis",
-      "architecture",
-      "impact",
-      "history",
-      "memory",
+const analyses: LoopAnalysis[] = [{ repository: "acme/api", analysis: apiAnalysis }];
+const teamAnalyses: LoopAnalysis[] = [
+  { repository: "acme/api", analysis: apiAnalysis },
+  { repository: "acme/web", analysis: webAnalysis },
+];
+
+const lesson = {
+  id: "acme/api|src/a.ts|protected-path",
+  repository: "acme/api",
+  path: "src/a.ts",
+  kind: "protected-path",
+  title: "Changes here broke things often",
+  lesson: "2 of 5 checked changes broke; slow down here.",
+  confidence: 0.6,
+  reviews: 5,
+  resolved: 5,
+  breaks: 2,
+  caught: 1,
+  misses: 1,
+  falseAlarms: 0,
+  breakRate: 0.4,
+  breakRatePercent: 40,
+  baseRate: 0.1,
+  lift: 4,
+  riskMultiplier: 2,
+  firstAt: "2026-12-01T00:00:00Z",
+  lastAt: "2026-12-20T00:00:00Z",
+  evidenceRefs: [],
+  calibration: {},
+} as unknown as ConsequenceLesson;
+
+const report = (verdict: "clear" | "warn" | "block", breaks: BlastReport["breaks"] = []) =>
+  ({
+    verdict,
+    reasons: verdict === "clear" ? [] : ["gate reason"],
+    changes: [],
+    breaks,
+    impact: { level: "Low", runtimeDependents: 0, typeOnlyDependents: 0, entrypoints: [], tests: [] },
+    crossRepo: { importers: [], contractsTouched: 0, crossRepoConsumers: [], services: [], resources: [] },
+    consequence: null,
+    verification: { tests: [], expectedFailures: [], entrypoints: [], notChecked: [] },
+    needsReanalysis: false,
+    limitations: [],
+  }) as unknown as BlastReport;
+
+describe("pre-write packet", () => {
+  test("blast radius follows transitive imports; memory hits and invariants are recorded; id is deterministic", () => {
+    const input = { repository: "acme/api", targets: ["src/a.ts"], analyses, lessons: [lesson] };
+    const packet = buildPreWritePacket(input);
+    const again = buildPreWritePacket(input);
+    expect(packet.packetId).toBe(again.packetId);
+    expect(packet.packetId.startsWith("packet-")).toBe(true);
+    const dependentPaths = packet.blast.dependents.map((d) => d.path);
+    expect(dependentPaths).toContain("src/b.ts");
+    expect(dependentPaths).toContain("src/e.ts");
+    expect(packet.memory.hits).toHaveLength(1);
+    expect(packet.memory.hits[0]).toMatchObject({ kind: "protected-path", path: "src/a.ts" });
+    expect(packet.invariants.some((i) => i.includes("protected-path"))).toBe(true);
+    expect(packet.guardrails.allowedPaths).toContain("src/b.ts");
+    expect(packet.guardrails.maxAttempts).toBe(2);
+  });
+
+  test("cross-repository GraphQL dependents appear with their repository", () => {
+    const packet = buildPreWritePacket({
+      repository: "acme/api",
+      targets: ["src/schema.graphql"],
+      analyses: teamAnalyses,
+      lessons: [],
+    });
+    const feed = packet.blast.dependents.find((d) => d.path === "src/pages/feed.tsx");
+    expect(feed).toBeDefined();
+    expect(feed!.repository).toBe("acme/web");
+  });
+
+  test("no recorded lesson is reported as unmeasured, never as safe", () => {
+    const packet = buildPreWritePacket({
+      repository: "acme/api",
+      targets: ["src/a.ts"],
+      analyses,
+      lessons: [],
+    });
+    expect(packet.memory.hits).toEqual([]);
+    expect(packet.memory.headline).toContain("unmeasured");
+  });
+});
+
+describe("fit scoring", () => {
+  const packet = buildPreWritePacket({
+    repository: "acme/api",
+    targets: ["src/a.ts"],
+    analyses,
+    lessons: [lesson],
+  });
+
+  test("clear gate + in-guardrail change fits, with the recorded lesson costing memory alignment", () => {
+    const fit = scoreFit({
+      packet,
+      changes: [{ path: "src/a.ts", before: "export const getA = 1", after: "export const getA = 2" }],
+      blastReport: report("clear"),
+      lessons: [lesson],
+      attempt: 0,
+      fitSeed: "t1",
+    });
+    expect(fit.scores.dependencyFit).toBe(100);
+    expect(fit.scores.memoryAlignment).toBe(80);
+    expect(fit.overall).toBe(95);
+    expect(fit.status).toBe("fit");
+    expect(fit.partial).toBe(false);
+  });
+
+  test("blocked gate drops dependency fit and names the exact exports to restore", () => {
+    const fit = scoreFit({
+      packet,
+      changes: [{ path: "src/a.ts", before: "export const getA = 1", after: "export const other = 2" }],
+      blastReport: report("block", [
+        {
+          path: "src/b.ts",
+          role: "module",
+          importing: "src/a.ts",
+          line: 1,
+          certainty: "certain",
+          exports: ["getA"],
+          note: "removed",
+        } as BlastReport["breaks"][number],
+      ]),
+      lessons: [],
+      attempt: 0,
+      fitSeed: "t2",
+    });
+    expect(fit.scores.dependencyFit).toBe(7);
+    expect(fit.status).not.toBe("fit");
+    expect(fit.repairInstructions.some((r) => r.includes("getA") && r.includes("src/b.ts"))).toBe(true);
+  });
+
+  test("changes outside the guardrail cost invariant and containment, and are named", () => {
+    const fit = scoreFit({
+      packet,
+      changes: [{ path: "src/outside.ts", before: "a", after: "b" }],
+      blastReport: report("clear"),
+      lessons: [],
+      attempt: 0,
+      fitSeed: "t3",
+    });
+    expect(fit.unexpectedPaths).toEqual(["src/outside.ts"]);
+    expect(fit.scores.invariantCompliance).toBe(85);
+    expect(fit.scores.blastRadiusContainment).toBe(80);
+    expect(fit.repairInstructions.some((r) => r.includes("src/outside.ts"))).toBe(true);
+  });
+
+  test("paths-only verification is partial: dependency fit unmeasured, never a silent pass", () => {
+    const fit = scoreFit({
+      packet,
+      changes: [{ path: "src/a.ts" }],
+      blastReport: null,
+      lessons: [],
+      attempt: 0,
+      fitSeed: "t4",
+    });
+    expect(fit.scores.dependencyFit).toBeNull();
+    expect(fit.partial).toBe(true);
+    expect(fit.limits.some((l) => l.includes("unmeasured"))).toBe(true);
+  });
+
+  test("unsafe change paths are rejected by the parser", () => {
+    const changes = parseBlastChanges([
+      { path: "../escape.ts", before: "a", after: "b" },
+      { path: "/abs.ts", before: "a", after: "b" },
+      { path: "src/ok.ts", before: "a", after: "b" },
     ]);
-    expect(review.prerequisites.every((p) => p.findings.length > 0)).toBe(true);
-    expect(review.checks).toHaveLength(7);
-    expect(review.checks.every((c) => c.passed)).toBe(true);
-    expect(review.score).toBeGreaterThan(60);
-    expect(review.limits.join(" ")).toContain("did not compile");
+    expect(changes.map((c) => c.path)).toEqual(["src/ok.ts"]);
   });
+});
 
-  test("cross-boundary imports are breaking and block deploy, with a reason", () => {
-    const review = reviewChange({
-      code: `import { secret } from "@/other-team/private";\nexport const x = secret;`,
-      node: makeNode(),
-      snapshot: makeSnapshot(),
-      path: TARGET,
+describe("bounded repair", () => {
+  test("repairing → escalated at the attempt bound; reaching threshold resolves", () => {
+    const first = repairDecision({
+      previous: { fitId: "fit-1", overall: 40, attempt: 0 },
+      nextOverall: 55,
+      maxAttempts: 2,
     });
-    expect(review.verdict).toBe("breaking");
-    expect(review.deployable).toBe(false);
-    expect(review.reasons.join(" ")).toContain("cross the boundary");
-    expect(review.checks.find((c) => c.label.includes("Architecture"))?.passed).toBe(false);
-  });
+    expect(first).toMatchObject({ status: "repairing", attempt: 1, scoreBefore: 40, scoreAfter: 55 });
 
-  test("unbounded loops and module-scope secret reads are breaking", () => {
-    const review = reviewChange({
-      code: `const key = process.env.SECRET;\nexport function run() { while (true) {} }`,
-      node: makeNode(),
-      snapshot: makeSnapshot(),
-      path: TARGET,
+    const second = repairDecision({
+      previous: { fitId: "fit-2", overall: 55, attempt: 1 },
+      nextOverall: 60,
+      maxAttempts: 2,
     });
-    expect(review.verdict).toBe("breaking");
-    expect(review.reasons.join(" ")).toContain("Unbounded retry loop");
-    expect(review.reasons.join(" ")).toContain("Secret read");
-  });
+    expect(second).toMatchObject({ status: "escalated", attempt: 2 });
 
-  test("advisory-only findings produce a risk verdict, never a silent deploy", () => {
-    const review = reviewChange({
-      code: `export function parse(x: any) { return x; }`,
-      node: makeNode(),
-      snapshot: makeSnapshot(),
-      path: TARGET,
+    const resolved = repairDecision({
+      previous: { fitId: "fit-1", overall: 40, attempt: 0 },
+      nextOverall: 85,
+      maxAttempts: 2,
     });
-    expect(review.verdict).toBe("risk");
-    expect(review.deployable).toBe(false);
-    expect(review.reasons.join(" ")).toContain("Untyped value");
-  });
-
-  test("affected parts include importers, packages, services and resources with health", () => {
-    const review = reviewChange({ code: CLEAN, node: makeNode(), snapshot: makeSnapshot(), path: TARGET });
-    expect(review.affected).toContain(TARGET);
-    expect(review.affected).toContain("src/checkout/cart.ts");
-    expect(review.parts.some((p) => p.kind === "package")).toBe(true);
-    expect(review.parts.some((p) => p.kind === "service")).toBe(true);
-    expect(review.parts.some((p) => p.kind === "resource")).toBe(true);
-    expect(review.parts.every((p) => p.health >= 0 && p.health <= 100)).toBe(true);
-    expect(review.parts.every((p) => p.reason.length > 0)).toBe(true);
-  });
-
-  test("without a snapshot the review still runs but honestly reports limited evidence", () => {
-    const review = reviewChange({ code: CLEAN, node: makeNode() });
-    expect(review.verdict).not.toBe("breaking");
-    expect(review.prerequisites.find((p) => p.id === "code_analysis")?.status).toBe("missing");
-    expect(review.prerequisites.find((p) => p.id === "history")?.status).toBe("missing");
-    expect(review.prerequisites.find((p) => p.id === "code_analysis")?.findings.join(" ")).toContain(
-      "No compiler analysis in this snapshot",
-    );
-  });
-
-  test("a production-severity incident on the target path blocks the deploy", () => {
-    const review = reviewChange({
-      code: CLEAN,
-      node: makeNode(),
-      snapshot: makeSnapshot({
-        issues: [
-          {
-            number: 42,
-            title: "service.ts outage in production",
-            body: "orders service failed",
-            labels: ["critical"],
-          },
-        ],
-      }),
-      path: TARGET,
-    });
-    expect(review.verdict).toBe("breaking");
-    expect(review.reasons.join(" ")).toContain("Production-severity issue #42");
-  });
-
-  test("part health drops as history churn and linked issues accumulate", () => {
-    const calm = reviewChange({ code: CLEAN, node: makeNode(), snapshot: makeSnapshot(), path: TARGET });
-    const churned = reviewChange({
-      code: CLEAN,
-      node: makeNode(),
-      snapshot: makeSnapshot({
-        commits: Array.from({ length: 8 }, (_, i) => ({
-          sha: String(i),
-          message: `change ${i}`,
-          author: "sam",
-          date: "2026-01-01",
-          files: [TARGET],
-        })),
-        issues: [{ number: 1, title: "service.ts flaky", body: "", labels: [] }],
-      }),
-      path: TARGET,
-    });
-    expect(churned.parts[0]!.health).toBeLessThan(calm.parts[0]!.health);
+    expect(resolved).toMatchObject({ status: "resolved", attempt: 1 });
   });
 });

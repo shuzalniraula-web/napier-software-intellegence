@@ -281,6 +281,86 @@ describe("dependency model (hidden chains only)", () => {
     expect(viaGetUser!.sub).toContain("via GraphQL query.getUser");
   });
 
+  it("GraphQL nested: selection paths walk the server schema to nested field files in another repo", () => {
+    const apiAnalysis = {
+      files: [
+        file("src/schema.graphql", {
+          graphqlFields: [
+            { operation: "query", typeName: "Query", field: "user", path: "Query.user", returnType: "User", line: 1 },
+            { typeName: "User", field: "posts", path: "User.posts", returnType: "Post", line: 2 },
+            { typeName: "Post", field: "title", path: "Post.title", returnType: "String", line: 3 },
+          ],
+        }),
+        file("src/resolvers.ts", {
+          // only the nested field lives here, so the via label must name it
+          graphqlFields: [
+            { typeName: "User", field: "posts", path: "User.posts", handler: "getPosts", line: 2 },
+          ],
+        }),
+      ],
+      services: [],
+      resources: [],
+    };
+    const webAnalysis = {
+      files: [
+        file("src/pages/feed.tsx", {
+          graphqlOperations: [
+            {
+              operation: "query",
+              name: "Feed",
+              fields: ["user"],
+              selections: ["user", "user.posts", "user.posts.title"],
+              line: 4,
+            },
+          ],
+        }),
+      ],
+      services: [],
+      resources: [],
+    };
+    const gqlRows = [
+      { repository_full_name: "acme/api", context: { analysis: apiAnalysis } },
+      { repository_full_name: "acme/web", context: { analysis: webAnalysis } },
+    ];
+
+    // Clicking the resolver file that serves User.posts shows the client in
+    // the other repo as Used by, proven via the nested field — not just the
+    // root query.
+    const resolverModel = buildDependencyModel(
+      node({
+        id: "r1",
+        label: "resolvers.ts",
+        kind: "file",
+        repo: "acme/api",
+        detail: { path: "src/resolvers.ts" },
+      }),
+      { contextRows: gqlRows },
+    );
+    const caller = resolverModel.usedBy.find((i) => i.label === "src/pages/feed.tsx");
+    expect(caller).toBeDefined();
+    expect(caller!.sub).toContain("web");
+    expect(caller!.sub).toContain("via GraphQL User.posts");
+
+    // From the client side, both serving files in the API repo appear.
+    const clientModel = buildDependencyModel(
+      node({
+        id: "c1",
+        label: "feed.tsx",
+        kind: "file",
+        repo: "acme/web",
+        detail: { path: "src/pages/feed.tsx" },
+      }),
+      { contextRows: gqlRows },
+    );
+    const otherRepos = clientModel.groups.find((g) => g.label === "Other repositories");
+    expect(otherRepos).toBeDefined();
+    expect(otherRepos!.items.map((i) => i.label)).toContain("src/resolvers.ts");
+    expect(otherRepos!.items.map((i) => i.label)).toContain("src/schema.graphql");
+    expect(
+      otherRepos!.items.find((i) => i.label === "src/resolvers.ts")!.sub,
+    ).toContain("via GraphQL User.posts");
+  });
+
   it("no analysis: falls back to stored graph edges only, never invents", () => {
     const x = node({ id: "x1", label: "X service" });
     const y = node({ id: "y1", label: "Y service" });

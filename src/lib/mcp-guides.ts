@@ -464,6 +464,27 @@ export const TOOLS: Tool[] = [
     example: "Check my edit to src/lib/billing.ts before I commit.",
   },
   {
+    name: "nykst_pre_write",
+    group: "check",
+    summary:
+      "Before you write a line: the files you plan to touch return a packet — what depends on them (imports, HTTP routes, GraphQL fields, other repos included), what broke there before, and the guardrails to edit within.",
+    example: "What happens if I change src/lib/billing.ts? Give me the pre-write packet first.",
+  },
+  {
+    name: "nykst_verify_fit",
+    group: "check",
+    summary:
+      "After you edit: score your exact diff against the pre-write packet — a Fit Score out of 100 with the broken dependencies and repair instructions named, not a vague pass or fail.",
+    example: "Score my edit against the packet you gave me.",
+  },
+  {
+    name: "nykst_repair_fit",
+    group: "check",
+    summary:
+      "Re-score a revised diff after fixing what verify named. Bounded at two attempts — still unfit after that escalates to a human instead of looping forever.",
+    example: "I applied the repair instructions — re-score it.",
+  },
+  {
     name: "get_impact",
     group: "check",
     summary:

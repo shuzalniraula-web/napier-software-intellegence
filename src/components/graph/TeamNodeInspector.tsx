@@ -22,6 +22,7 @@ import { classifyBoundaries, type BoundaryContract } from "@/lib/org-boundary";
 import { impactPathsWithRust } from "@/lib/rust-engine";
 import { explainLesson } from "@/lib/consequence-explain";
 import { ArchitectureGraph } from "@/components/graph/ArchitectureGraph";
+import { PreWritePanel } from "@/components/graph/PreWritePanel";
 import { SafeBoundary } from "@/components/SafeBoundary";
 import {
   chainFor,
@@ -3325,7 +3326,7 @@ export function TeamNodeInspector({
   const activeTab = TABS.find((t) => t.id === tab)!;
 
   return (
-    <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
+    <Dialog open={open} onOpenChange={(value: boolean) => !value && onClose()}>
       <DialogContent className="border-border bg-background h-[92vh] w-[min(1480px,calc(100vw-1rem))] max-w-[min(1480px,calc(100vw-1rem))] gap-0 overflow-hidden p-0 [&>button:last-child]:hidden">
         <DialogTitle className="sr-only">
           {node.label} · {activeTab.label.replace(/^\d\. /, "")} (cross-repo)
@@ -3385,6 +3386,15 @@ export function TeamNodeInspector({
                   <X className="size-4" />
                 </button>
               </div>
+              {nodePathsList.length > 0 && (
+                <div className="mt-5">
+                  <PreWritePanel
+                    {...(node.repo ? { repository: node.repo } : {})}
+                    targets={nodePathsList}
+                    workspaceId={workspaceId}
+                  />
+                </div>
+              )}
               <div className="mt-5 flex flex-wrap gap-1.5">
                 {activeTab.pills.map((pill) => (
                   <Pill key={pill} label={pill} />
