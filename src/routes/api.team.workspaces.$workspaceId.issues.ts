@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { githubFetch, githubListIssues, githubToken, json } from "@/lib/integrations/github";
 import { mapConcurrent } from "@/lib/map-concurrent";
@@ -6,12 +6,20 @@ import { indexAnalysis } from "@/lib/analysis/impact";
 import { apiError, getTeamIdentity, requireWorkspaceMember } from "@/lib/team-workspaces.server";
 import { resolveWorkspaceReadToken } from "@/lib/github-app-installations.server";
 import type { RepoAnalysis } from "@/lib/analysis/types";
+import {
+  buildIssueFeed,
+  hasLinkedTraceEvidence,
+  isBotAuthor,
+  issueSourceKind,
+  normalizeState,
+  type NormalizedIssue,
+} from "@/lib/issue-feed";
 
 /**
- * Workspace issues — the list, and the full picture of one issue.
+ * Workspace issues â€” the list, and the full picture of one issue.
  *
- *   GET ?offset=N                    → the paginated feed (snapshots, then live)
- *   GET ?repo=owner/name&number=42   → issue intelligence for one issue:
+ *   GET ?offset=N                    â†’ the paginated feed (snapshots, then live)
+ *   GET ?repo=owner/name&number=42   â†’ issue intelligence for one issue:
  *     the issue, the commits and pull requests that created or closed it
  *     (straight from GitHub), the code they touched, who depends on that
  *     code, its micro-dependencies, and the blast radius of changing it.
@@ -25,22 +33,10 @@ const LIVE_MAX_PAGES = 3;
 const LIVE_MAX_REPOS = 6;
 
 /** One issue row, in the exact shape the workspace panel reads. */
-type IssueRow = {
-  repository_full_name: string;
+type IssueRow = NormalizedIssue & {
   issue_id: string;
-  issue_number: string;
-  title: string;
-  body: string;
-  state: string;
-  url: string;
-  issue_updated_at: string;
-  labels: unknown;
-  is_pull_request: boolean;
-  author_login: string;
   contributor_github_login: string;
   snapshot_created_at: string;
-  /** Files this issue actually touched — used for domain/path filtering in the panel. */
-  touchedPaths: string[];
 };
 
 type DependencyEdge = { path: string; role: string; line: number };
@@ -98,7 +94,7 @@ type IssueDetail = {
     }>;
     totalImporters: number;
   };
-  /** The touched paths grouped by directory — where in the codebase it lives. */
+  /** The touched paths grouped by directory â€” where in the codebase it lives. */
   areas: Array<{ area: string; files: string[] }>;
   codeLink: string;
 };
@@ -127,31 +123,46 @@ function impactLevelFor(runtimeDependents: number): "Low" | "Moderate" | "High" 
 }
 
 /** Normalizes one raw GitHub issue into the panel's row shape. */
-function toIssueRow(item: Record<string, unknown>, repositoryFullName: string): IssueRow {
+/** Normalizes one raw GitHub issue into the panel's row shape. */
+function toIssueRow(item: Record<string, unknown>, repositoryFullName: string, tenantId: string): IssueRow {
   const user = (item["user"] ?? {}) as Record<string, unknown>;
   const labels = Array.isArray(item["labels"])
     ? (item["labels"] as Array<{ name?: string }>).map((label) => str(label?.name)).filter(Boolean)
     : [];
+  const isPullRequest = item["pull_request"] !== undefined;
+  const issueNumber = str(item["number"]);
+  const externalId = issueNumber || str(item["id"]);
+  const authorLogin = str(user["login"]).slice(0, 100);
+  const authorType = str(user["type"]).slice(0, 40);
+  const state = normalizeState(item["state"]);
+  const body = str(item["body"]).slice(0, 1200);
   return {
+    tenant_id: tenantId,
     repository_full_name: repositoryFullName,
-    issue_id: str(item["id"], str(item["number"])),
-    issue_number: str(item["number"]),
+    source_kind: issueSourceKind(isPullRequest),
+    external_id: externalId,
+    issue_id: externalId,
+    issue_number: issueNumber,
     title: str(item["title"], "Untitled GitHub issue").slice(0, 300),
-    body: str(item["body"]).slice(0, 1200),
-    state: str(item["state"], "unknown"),
+    body,
+    state,
     url: str(item["html_url"]).slice(0, 1000),
     issue_updated_at: str(item["updated_at"], str(item["created_at"])),
+    created_at: str(item["created_at"]),
     labels,
-    is_pull_request: item["pull_request"] !== undefined,
-    author_login: str(user["login"]).slice(0, 100),
+    is_pull_request: isPullRequest,
+    author_login: authorLogin,
+    author_type: authorType,
+    comments: Number(item["comments"] ?? 0) || 0,
     contributor_github_login: "",
     snapshot_created_at: new Date().toISOString(),
     touchedPaths: [],
+    evidence: body.slice(0, 240) || labels.join(", ") || "No description on GitHub.",
   };
 }
 
 /** Files an issue touched, computed from its linked commits and pull requests.
- * Real GitHub data only — never guessed. */
+ * Real GitHub data only â€” never guessed. */
 async function touchedPathsForIssue(
   token: string,
   owner: string,
@@ -224,14 +235,15 @@ async function touchedPathsForIssue(
 async function liveIssueFeed(
   token: string,
   workspaceId: string,
-): Promise<{ issues: IssueRow[]; repositories: string[] }> {
+  opts?: { includePullRequests?: boolean; includeClosed?: boolean; includeBots?: boolean; includeAutomated?: boolean },
+): Promise<{ issues: IssueRow[]; repositories: string[]; totalIncluded: number; openCount: number; duplicatesDropped: number; excluded: number }> {
   const links = await supabaseAdmin
     .from("team_workspace_repositories")
     .select("repository_full_name")
     .eq("workspace_id", workspaceId)
     .order("repository_full_name", { ascending: true })
     .limit(40);
-  if (links.error || !links.data) return { issues: [], repositories: [] };
+  if (links.error || !links.data) return { issues: [], repositories: [], totalIncluded: 0, openCount: 0, duplicatesDropped: 0, excluded: 0 };
 
   const repositories = [
     ...new Set(
@@ -248,16 +260,20 @@ async function liveIssueFeed(
       const items = await githubListIssues(token, owner, repo, LIVE_MAX_PAGES);
       return items
         .filter((item) => typeof item === "object" && item !== null)
-        .map((item) => toIssueRow(item, repositoryFullName));
+        .map((item) => toIssueRow(item, repositoryFullName, workspaceId));
     } catch {
       return [] as IssueRow[];
     }
   });
 
-  const issues = perRepo
-    .flat()
-    .sort((a, b) => (a.issue_updated_at < b.issue_updated_at ? 1 : -1))
-    .slice(0, 200);
+  const includeAutomated = Boolean(opts?.includeAutomated);
+  const feed = buildIssueFeed(perRepo.flat(), {
+    includePullRequests: opts?.includePullRequests ?? includeAutomated,
+    includeClosed: opts?.includeClosed ?? includeAutomated,
+    includeBots: opts?.includeBots ?? includeAutomated,
+    limit: 200,
+  });
+  const issues = feed.issues as IssueRow[];
 
   // Populate touchedPaths for domain filtering. Real GitHub data from commits
   // and pull requests — nothing invented. Limited to keep requests bounded.
@@ -273,12 +289,17 @@ async function liveIssueFeed(
       return issue;
     }
   });
-  const finalIssues = [...resolvedFirstBatch, ...rest];
 
-  return { issues: finalIssues, repositories };
+  return {
+    issues: [...resolvedFirstBatch, ...rest],
+    repositories,
+    totalIncluded: feed.totalIncluded,
+    openCount: feed.openCount,
+    duplicatesDropped: feed.duplicatesDropped,
+    excluded: feed.excluded,
+  };
 }
 
-/** Issue intelligence: the issue, its code, its dependencies, its impact. */
 async function issueDetail(
   token: string,
   repo: string,
@@ -288,7 +309,7 @@ async function issueDetail(
   const [owner, name] = repo.split("/");
   if (!owner || !name) throw new Error("Repository must look like owner/name.");
 
-  // Issue and timeline are independent reads — fetch them together.
+  // Issue and timeline are independent reads â€” fetch them together.
   // (A missing timeline just means the issue stays partially unthreaded.)
   const timelinePromise = githubFetch<Array<Record<string, unknown>>>(
     token,
@@ -320,7 +341,7 @@ async function issueDetail(
     }
   }
 
-  // Each commit's touched files, and each pull request's touched files —
+  // Each commit's touched files, and each pull request's touched files â€”
   // the code that actually moved.
   const linkedCommits: IssueDetail["linkedCommits"] = [];
   const touchedPaths = new Set<string>();
@@ -412,7 +433,7 @@ async function issueDetail(
     const touchedSet = new Set(touched);
 
     // Direct dependents: files that import anything touched, with the exact
-    // import line — the "who breaks if you change this" list.
+    // import line â€” the "who breaks if you change this" list.
     for (const [path] of index.files)
       for (const edge of index.dependents.get(path) ?? []) {
         const importer = edge.path;
@@ -425,7 +446,7 @@ async function issueDetail(
         });
       }
 
-    // Micro-dependencies: what the touched code imports itself — the layer
+    // Micro-dependencies: what the touched code imports itself â€” the layer
     // below, so a fix knows what it depends on.
     for (const [path, edges] of index.dependencies) {
       if (!touched.some((item) => nearby(item, path))) continue;
@@ -460,7 +481,7 @@ async function issueDetail(
     : [];
 
   // Organization-wide: other team repositories whose stored analysis imports
-  // the code this issue touched — the impact a single repository cannot see.
+  // the code this issue touched â€” the impact a single repository cannot see.
   const organizationRepositories: IssueDetail["organizationImpact"]["repositories"] = [];
   const links = await supabaseAdmin
     .from("team_workspace_repositories")
@@ -515,7 +536,7 @@ async function issueDetail(
   );
   for (const entry of otherResults) if (entry) organizationRepositories.push(entry);
 
-  // Touched paths grouped by directory — "where in the codebase" in one glance.
+  // Touched paths grouped by directory â€” "where in the codebase" in one glance.
   const areaMap = new Map<string, string[]>();
   for (const file of [...touchedPaths].slice(0, 60)) {
     const parts = file.split("/");
@@ -526,6 +547,13 @@ async function issueDetail(
     .sort((a, b) => b[1].length - a[1].length)
     .slice(0, 6)
     .map(([area, files]) => ({ area, files }));
+
+  const linkedCommitShas = linkedCommits.map((c) => c.sha).filter(Boolean);
+  const linkedPullIds = linkedPulls.map((p) => p.number).filter(Boolean);
+  const verified = hasLinkedTraceEvidence({ linkedCommitShas, linkedPullNumbers: linkedPullIds });
+  const whyText = verified
+    ? `Linked code movement: ${linkedCommitShas.slice(0, 2).map((s) => `commit ${s}`).join(", ")}${linkedCommitShas.length && linkedPullIds.length ? "; " : ""}${linkedPullIds.slice(0, 2).map((n) => `PR #${n}`).join(", ")}.`
+    : "Unverified — no linked commit/CI trace yet.";
 
   return {
     issue: {
@@ -541,6 +569,12 @@ async function issueDetail(
       repositoryFullName: repo,
       isPullRequest: issue["pull_request"] !== undefined,
       comments: typeof issue["comments"] === "number" ? issue["comments"] : 0,
+    },
+    provenance: {
+      sourceKind: issue["pull_request"] !== undefined ? "github_pull_request" : "github_issue",
+      externalId: str(issue["number"], number),
+      repositoryFullName: repo,
+      tenantId: workspaceId,
     },
     linkedCommits,
     linkedPulls,
@@ -575,7 +609,43 @@ async function issueDetail(
       touchedPaths.size > 0
         ? `https://github.com/${owner}/${name}/blob/HEAD/${[...touchedPaths][0]}`
         : str(issue["html_url"]),
+    causal: {
+      verified,
+      why: whyText,
+      where: {
+        repositoryFullName: repo,
+        primaryPath: [...touchedPaths][0] ?? null,
+        paths: [...touchedPaths].slice(0, 20),
+        areas,
+        services: [...services].slice(0, 12),
+        entrypoints: [...entrypoints].slice(0, 12),
+      },
+      whatHappened: {
+        title: str(issue["title"], "Untitled issue"),
+        issueNumber: str(issue["number"], number),
+        state: str(issue["state"], "unknown"),
+        createdAt: str(issue["created_at"]),
+        updatedAt: str(issue["updated_at"]),
+        linkedCommitShas,
+        linkedPullNumbers: linkedPullIds,
+        ciRunIds: [] as string[],
+      },
+      blastRadius: {
+        directDependents: direct.slice(0, 40),
+        directCount: direct.length,
+        transitiveHint: runtimeDependents,
+        crossRepo: organizationRepositories,
+        confidence: verified ? "Probable" : "Unresolved",
+      },
+      guardrail: {
+        rule: touchedPaths.size > 0
+          ? `Before changing ${[...touchedPaths][0]}, run pre-write blast radius and update the ${runtimeDependents} runtime dependent(s) / ${organizationRepositories.length} cross-repo importer group(s) found by the graph.`
+          : "Link a commit/PR trace to this issue, then run pre-write blast radius before changing the affected code.",
+        source: "deterministic-graph",
+      },
+    },
   };
+
 }
 
 export const Route = createFileRoute("/api/team/workspaces/$workspaceId/issues")({
@@ -614,46 +684,71 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/issues")
             p_offset: offset,
           });
           if (error) throw new Error("Could not load workspace GitHub issues.");
-          const snapshotIssues = (data ?? []) as IssueRow[];
+          const snapshotIssues = (data ?? []) as Array<Record<string, unknown>>;
 
-          // Ensure every row has touchedPaths (the RPC may predate this field).
-          const normalizedSnapshotIssues = snapshotIssues.map((issue) => ({
-            ...issue,
-            touchedPaths: issue.touchedPaths ?? [],
-          }));
+          // Ensure every row has the normalized identity fields (RPC may predate this).
+          const normalizedSnapshotIssues: IssueRow[] = snapshotIssues.map((raw) => {
+            const repo = str(raw["repository_full_name"]);
+            const issueNumber = str(raw["issue_number"]);
+            const externalId = issueNumber || str(raw["issue_id"]);
+            const isPullRequest = Boolean(raw["is_pull_request"]);
+            const state = normalizeState(raw["state"]);
+            const body = str(raw["body"]).slice(0, 1200);
+            const labels = Array.isArray(raw["labels"])
+              ? (raw["labels"] as unknown[]).map((v) => str(v)).filter(Boolean)
+              : [];
+            return {
+              tenant_id: params.workspaceId,
+              repository_full_name: repo,
+              source_kind: issueSourceKind(isPullRequest),
+              external_id: externalId,
+              issue_id: externalId,
+              issue_number: issueNumber,
+              title: str(raw["title"], "Untitled GitHub issue").slice(0, 300),
+              body,
+              state,
+              url: str(raw["url"]).slice(0, 1000),
+              issue_updated_at: str(raw["issue_updated_at"], str(raw["snapshot_created_at"])),
+              created_at: str(raw["issue_updated_at"], str(raw["snapshot_created_at"])),
+              labels,
+              is_pull_request: isPullRequest,
+              author_login: str(raw["author_login"]).slice(0, 100),
+              author_type: str(raw["author_type"]).slice(0, 40),
+              comments: Number(raw["comments"] ?? 0) || 0,
+              contributor_github_login: str(raw["contributor_github_login"]).slice(0, 100),
+              snapshot_created_at: str(raw["snapshot_created_at"]),
+              touchedPaths: Array.isArray(raw["touchedPaths"]) ? (raw["touchedPaths"] as unknown[]).map((v) => str(v)).filter(Boolean) : [],
+              evidence: body.slice(0, 240) || labels.join(", ") || "No description on GitHub.",
+            };
+          });
 
-          // A stored snapshot is a point in time, not a live issue feed. This used
-          // to fetch from GitHub only when the snapshot list was EMPTY — so a
-          // workspace with one old issue from three months ago was stuck with
-          // that single row forever, no matter how many issues existed now.
+          const includeAutomated = url.searchParams.get("includeAutomated") === "1" || url.searchParams.get("debug") === "1";
+
+          // A stored snapshot is a point in time, not a live issue feed.
           // With a connected session, always read live on the first page and
-          // merge it with the stored rows, newest first, one row per issue.
+          // merge it with stored rows, newest first, one row per identity.
           const token = await resolveWorkspaceReadToken(params.workspaceId, githubToken(request));
           if (offset === 0 && token) {
-            const live = await liveIssueFeed(token, params.workspaceId);
-            const merged = new Map<string, IssueRow>();
-            for (const row of live.issues)
-              merged.set(`${row.repository_full_name}#${row.issue_number}`, row);
-            for (const row of normalizedSnapshotIssues) {
-              const key = `${row.repository_full_name}#${row.issue_number}`;
-              const existing = merged.get(key);
-              // Live GitHub data wins a tie. A snapshot only replaces it when
-              // that snapshot is genuinely newer.
-              if (!existing) merged.set(key, row);
-              else if (existing.issue_updated_at < row.issue_updated_at) merged.set(key, row);
-            }
-            const issues = [...merged.values()].sort((a, b) =>
-              b.issue_updated_at.localeCompare(a.issue_updated_at),
-            );
-            if (issues.length > 0)
+            const live = await liveIssueFeed(token, params.workspaceId, { includeAutomated });
+            const merged = buildIssueFeed([...live.issues, ...normalizedSnapshotIssues], {
+              includePullRequests: includeAutomated,
+              includeClosed: includeAutomated,
+              includeBots: includeAutomated,
+              limit: 200,
+            });
+            if (merged.issues.length > 0 || live.repositories.length > 0)
               return json({
-                issues,
+                issues: merged.issues,
                 nextOffset: normalizedSnapshotIssues.length,
                 hasMore: normalizedSnapshotIssues.length === PAGE_SIZE,
                 source: live.issues.length ? "github-live+merged" : "github-snapshots",
                 repositoriesSearched: live.repositories,
                 liveCount: live.issues.length,
                 storedCount: normalizedSnapshotIssues.length,
+                openCount: merged.openCount,
+                totalIncluded: merged.totalIncluded,
+                duplicatesDropped: merged.duplicatesDropped,
+                excluded: merged.excluded,
               });
             if (live.repositories.length === 0)
               return json({
@@ -662,20 +757,35 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/issues")
                 hasMore: false,
                 source: "no-linked-repositories",
                 hint: "Connect a repository to this workspace, then sync it.",
+                openCount: 0,
+                totalIncluded: 0,
+                duplicatesDropped: 0,
+                excluded: 0,
               });
           }
 
+          const snapshotFeed = buildIssueFeed(normalizedSnapshotIssues, {
+            includePullRequests: includeAutomated,
+            includeClosed: includeAutomated,
+            includeBots: includeAutomated,
+          });
+
           return json({
-            issues: normalizedSnapshotIssues,
+            issues: snapshotFeed.issues,
             nextOffset: offset + normalizedSnapshotIssues.length,
             hasMore: normalizedSnapshotIssues.length === PAGE_SIZE,
             source: "github-snapshots",
+            openCount: snapshotFeed.openCount,
+            totalIncluded: snapshotFeed.totalIncluded,
+            duplicatesDropped: snapshotFeed.duplicatesDropped,
+            excluded: snapshotFeed.excluded,
             ...(token
               ? {}
               : {
                   hint: "Connect GitHub in this workspace to read live issues in addition to stored snapshots.",
                 }),
           });
+          return apiError(error);
         } catch (error) {
           return apiError(error);
         }

@@ -1,16 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import { githubListIssues, requireGithubToken } from "@/lib/integrations/github";
 import { asError } from "@/lib/self-heal/repository";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import { safeTruncate, sanitizeUnicode } from "@/lib/unicode";
+import { buildIssueFeed, issueSourceKind, normalizeState } from "@/lib/issue-feed";
 
 /**
  * Live issues for one repository, with no workspace membership required.
- *
- * The graph panel used to depend only on issues baked into the last analysis
- * snapshot — so after connecting GitHub it could still show nothing even
- * though the repository had open issues. This reads GitHub directly with the
- * connected session and returns the same shape the panel already consumes.
+ * Reads GitHub directly with the connected session and returns normalized,
+ * deduped, repo-agnostic rows (no hardcoded names, no LLM).
  */
 
 type LiveIssue = {
@@ -19,15 +17,22 @@ type LiveIssue = {
   area: string;
   severity: string;
   owner: string;
+  author_login: string;
   url: string;
   evidence: string;
   likelyFiles: string[];
-  state: string;
-  /** Real GitHub timestamps/count, forwarded so the detail can show when
-   *  the issue actually happened without a workspace round-trip. */
+  state: "open" | "closed" | "unknown";
   createdAt: string;
   updatedAt: string;
+  issue_updated_at: string;
   comments: number;
+  repository_full_name: string;
+  source_kind: "github_issue" | "github_pull_request";
+  external_id: string;
+  issue_number: string;
+  author_type: string;
+  is_pull_request: boolean;
+  tenant_id: string;
 };
 
 function text(value: unknown) {
@@ -53,7 +58,6 @@ function severityOf(labels: string[], title: string) {
 }
 
 export const Route = createFileRoute("/api/self/issues-live")({
-  // $ts-ignore - route path validated at build time
   server: {
     handlers: {
       GET: async ({ request }) => {
@@ -62,56 +66,71 @@ export const Route = createFileRoute("/api/self/issues-live")({
 
         try {
           const token = requireGithubToken(request);
-          const repo = new URL(request.url).searchParams.get("repo")?.trim() ?? "";
+          const url = new URL(request.url);
+          const repo = url.searchParams.get("repo")?.trim() ?? "";
+          const includeAutomated = url.searchParams.get("includeAutomated") === "1" || url.searchParams.get("debug") === "1";
           const [owner, name] = repo.split("/");
           if (!owner || !name)
             return Response.json({ error: "Pass repo=owner/name." }, { status: 400 });
 
           const raw = await githubListIssues(token, owner, name, 3);
-          const issues: LiveIssue[] = raw.map((item, index) => {
+          const mapped: LiveIssue[] = raw.map((item, index) => {
             const record = item as Record<string, unknown>;
             const labels = Array.isArray(record["labels"])
-              ? (record["labels"] as Array<{ name?: unknown }>)
-                  .map((label) => text(label?.name))
-                  .filter(Boolean)
+              ? (record["labels"] as Array<{ name?: unknown }>).map((label) => text(label?.name)).filter(Boolean)
               : [];
             const title = sanitizeUnicode(text(record["title"])) || `Issue ${index + 1}`;
             const number = String(record["number"] ?? record["id"] ?? index + 1);
             const body = text(record["body"]);
-            const user = record["user"] as { login?: unknown } | undefined;
+            const user = record["user"] as { login?: unknown; type?: unknown } | undefined;
+            const isPullRequest = record["pull_request"] !== undefined;
+            const state = normalizeState(record["state"]);
+            const login = text(user?.login) || "unknown";
             return {
               id: number,
+              external_id: number,
+              issue_number: number,
               title,
               area: areaOf(title, labels),
               severity: severityOf(labels, title),
-              owner: text(user?.login) || "unknown",
+              owner: login,
+              author_login: login,
+              author_type: text(user?.type),
               url: text(record["html_url"]),
-              // safeTruncate counts code points, so an emoji at position 240
-              // is never cut in half into a lone surrogate that Rust rejects.
               evidence: safeTruncate(body, 240) || labels.join(", ") || "No description on GitHub.",
               likelyFiles: [],
-              state: text(record["state"]) || "open",
+              state,
               createdAt: text(record["created_at"]),
               updatedAt: text(record["updated_at"]),
+              issue_updated_at: text(record["updated_at"]) || text(record["created_at"]),
               comments: Number(record["comments"] ?? 0) || 0,
+              repository_full_name: repo,
+              source_kind: issueSourceKind(isPullRequest),
+              is_pull_request: isPullRequest,
+              tenant_id: `self:${owner}`,
             };
           });
 
-          const open = issues.filter((issue) => issue.state.toLowerCase() !== "closed");
+          const feed = buildIssueFeed(mapped, {
+            includePullRequests: includeAutomated,
+            includeClosed: includeAutomated,
+            includeBots: includeAutomated,
+          });
+
           return Response.json(
             {
               success: true,
               repository: repo,
-              total: issues.length,
-              open: open.length,
-              issues,
+              total: feed.totalIncluded,
+              open: feed.openCount,
+              issues: feed.issues,
               source: "github-live",
+              duplicatesDropped: feed.duplicatesDropped,
+              excluded: feed.excluded,
             },
             { status: 200, headers: { "cache-control": "no-store" } },
           );
         } catch (cause) {
-          // requireGithubToken throws a Response. Unwrap it so an unconnected
-          // user sees the real instruction instead of a generic failure.
           const message = (await asError(cause)).message;
           const needsLogin = /connect github first/i.test(message);
           return Response.json(
