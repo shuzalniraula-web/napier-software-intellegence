@@ -9,9 +9,9 @@
  */
 
 import type { LanguageId } from "./languages";
-import type { HttpCall, QueueUse, RouteDef } from "./types";
+import type { GraphQLFieldDef, GraphQLOperation, HttpCall, QueueUse, RouteDef } from "./types";
 
-export type { HttpCall, QueueUse, RouteDef } from "./types";
+export type { GraphQLFieldDef, GraphQLOperation, HttpCall, QueueUse, RouteDef } from "./types";
 
 export interface HierarchyRef {
   /** The declaring class/struct/interface/trait. */
@@ -27,6 +27,10 @@ export interface RelationshipScan {
   routes: RouteDef[];
   httpCalls: HttpCall[];
   queueUses: QueueUse[];
+  /** GraphQL operations sent from this file (root fields only). */
+  graphqlOperations: GraphQLOperation[];
+  /** GraphQL root fields defined/served by this file (SDL + resolver maps). */
+  graphqlFields: GraphQLFieldDef[];
 }
 
 type HierarchyRule = {
@@ -303,13 +307,520 @@ export function normalizePath(path: string): string {
     .toLowerCase();
 }
 
+/* ------------------------------------------------------------------ */
+/* GraphQL: operations sent by a file, root fields served by a file.   */
+/*                                                                     */
+/* The contract GraphQL clients depend on is not an import and not a   */
+/* URL — every operation arrives at one endpoint, and the field names  */
+/* inside the document are the dependency. So the scan reads the       */
+/* documents themselves: gql``/graphql`` templates, gql("...") calls,  */
+/* fetch-body `query:` strings and .graphql files on the client side;  */
+/* SDL root-type blocks and Query/Mutation/Subscription resolver maps  */
+/* on the server side. Only ROOT fields are recorded — they are the    */
+/* ones that map to a resolver — and documents built with template     */
+/* interpolation are skipped entirely: a dynamic document is unknown,  */
+/* never guessed.                                                      */
+/* ------------------------------------------------------------------ */
+
+function blankGraphQLStringsAndComments(text: string): string {
+  let out = "";
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i]!;
+    if (ch === "#") {
+      while (i < text.length && text[i] !== "\n") {
+        out += " ";
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      if (text.startsWith('"""', i)) {
+        out += "   ";
+        i += 3;
+        while (i < text.length && !text.startsWith('"""', i)) {
+          out += text[i] === "\n" ? "\n" : " ";
+          i += 1;
+        }
+        if (i < text.length) {
+          out += "   ";
+          i += 3;
+        }
+      } else {
+        out += " ";
+        i += 1;
+        while (i < text.length && text[i] !== '"' && text[i] !== "\n") {
+          if (text[i] === "\\") {
+            out += "  ";
+            i += 2;
+          } else {
+            out += " ";
+            i += 1;
+          }
+        }
+        if (text[i] === '"') {
+          out += " ";
+          i += 1;
+        }
+      }
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
+function graphqlLineCounter(content: string): (index: number) => number {
+  const starts = [0];
+  for (let i = 0; i < content.length; i += 1) if (content[i] === "\n") starts.push(i + 1);
+  return (index: number) => {
+    let lo = 0;
+    let hi = starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (starts[mid]! <= index) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo + 1;
+  };
+}
+
+function braceDepthAt(text: string, index: number): number {
+  let depth = 0;
+  for (let i = 0; i < index; i += 1) {
+    if (text[i] === "{") depth += 1;
+    else if (text[i] === "}") depth -= 1;
+  }
+  return depth;
+}
+
+/** Field names at the top level of the selection set opening at `openIdx`,
+ *  plus any fragment spreads at that level (expanded by the caller). */
+function selectionRootFields(
+  clean: string,
+  openIdx: number,
+): { fields: Array<{ name: string; index: number }>; spreads: string[] } {
+  const fields: Array<{ name: string; index: number }> = [];
+  const spreads: string[] = [];
+  let depth = 0;
+  let paren = 0;
+  for (let i = openIdx; i < clean.length; i += 1) {
+    const ch = clean[i]!;
+    if (ch === "(") paren += 1;
+    else if (ch === ")") paren = Math.max(0, paren - 1);
+    else if (ch === "{") depth += 1;
+    else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) break;
+    } else if (depth === 1 && paren === 0) {
+      if (clean.startsWith("...", i)) {
+        const m = /^\.\.\.\s*([A-Za-z_]\w*)/.exec(clean.slice(i));
+        if (m) {
+          spreads.push(m[1]!);
+          i += m[0].length - 1;
+        }
+        continue;
+      }
+      if (/[A-Za-z_]/.test(ch)) {
+        const m = /^[A-Za-z_]\w*/.exec(clean.slice(i))!;
+        let j = i + m[0].length;
+        while (/\s/.test(clean[j] ?? "")) j += 1;
+        if (clean[j] === ":") {
+          // alias: the real field name follows the colon
+          let k = j + 1;
+          while (/\s/.test(clean[k] ?? "")) k += 1;
+          const real = /^[A-Za-z_]\w*/.exec(clean.slice(k));
+          if (real) {
+            if (real[0] !== "__typename") fields.push({ name: real[0], index: k });
+            i = k + real[0].length - 1;
+            continue;
+          }
+        } else if (m[0] !== "__typename") {
+          fields.push({ name: m[0], index: i });
+        }
+        i = j - 1;
+      }
+    }
+  }
+  return { fields, spreads };
+}
+
+/** Index of the `{` opening an operation/fragment selection set, skipping
+ *  variable definitions and directives. -1 when none is found nearby. */
+function findSelectionOpen(clean: string, from: number): number {
+  let i = from;
+  while (i < clean.length && i < from + 2000) {
+    const ch = clean[i]!;
+    if (ch === "{") return i;
+    if (ch === "(") {
+      let depth = 0;
+      while (i < clean.length) {
+        if (clean[i] === "(") depth += 1;
+        else if (clean[i] === ")") {
+          depth -= 1;
+          if (depth === 0) {
+            i += 1;
+            break;
+          }
+        }
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === "@") {
+      i += 1;
+      const m = /^[A-Za-z_]\w*/.exec(clean.slice(i));
+      if (m) i += m[0].length;
+      continue;
+    }
+    if (ch === ";" || ch === "}") return -1;
+    i += 1;
+  }
+  return -1;
+}
+
+function expandFragmentSpreads(
+  fields: Array<{ name: string; index: number }>,
+  spreads: string[],
+  fragments: Map<string, { fields: string[]; spreads: string[] }>,
+): string[] {
+  const out: string[] = [];
+  const push = (name: string) => {
+    if (!out.includes(name)) out.push(name);
+  };
+  for (const f of fields) push(f.name);
+  const seen = new Set<string>();
+  const queue = [...spreads];
+  while (queue.length) {
+    const name = queue.shift()!;
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const frag = fragments.get(name);
+    if (!frag) continue;
+    for (const f of frag.fields) push(f);
+    queue.push(...frag.spreads);
+  }
+  return out;
+}
+
+type GraphQLDoc = { text: string; start: number };
+
+type GraphQLFragmentMap = Map<string, { fields: string[]; spreads: string[] }>;
+
+function fragmentMapOf(clean: string): GraphQLFragmentMap {
+  const fragments: GraphQLFragmentMap = new Map();
+  for (const m of clean.matchAll(/fragment\s+([A-Za-z_]\w*)\s+on\s+[A-Za-z_]\w*/g)) {
+    const open = findSelectionOpen(clean, m.index + m[0].length);
+    if (open < 0) continue;
+    const root = selectionRootFields(clean, open);
+    fragments.set(m[1]!, {
+      fields: root.fields.map((f) => f.name),
+      spreads: root.spreads,
+    });
+  }
+  return fragments;
+}
+
+function parseGraphQLOperations(
+  doc: GraphQLDoc,
+  lineOf: (index: number) => number,
+  sharedFragments?: GraphQLFragmentMap,
+): GraphQLOperation[] {
+  const clean = blankGraphQLStringsAndComments(doc.text);
+  // A fragment is commonly defined in its own gql`` template and spread into
+  // an operation in another, so file-wide fragments seed the map and this
+  // document's own definitions win on a name clash.
+  const fragments: GraphQLFragmentMap = new Map(sharedFragments);
+  for (const [name, frag] of fragmentMapOf(clean)) fragments.set(name, frag);
+  const ops: GraphQLOperation[] = [];
+  const shorthandAt = clean.search(/\S/);
+  if (clean[shorthandAt] === "{") {
+    const root = selectionRootFields(clean, shorthandAt);
+    const fields = expandFragmentSpreads(root.fields, root.spreads, fragments);
+    if (fields.length)
+      ops.push({ operation: "query", fields: fields.slice(0, 100), line: lineOf(doc.start + shorthandAt) });
+  }
+  for (const m of clean.matchAll(/\b(query|mutation|subscription)\b/g)) {
+    if (braceDepthAt(clean, m.index) !== 0) continue;
+    let j = m.index + m[0].length;
+    while (/\s/.test(clean[j] ?? "")) j += 1;
+    let name: string | undefined;
+    const nameMatch = /^[A-Za-z_]\w*/.exec(clean.slice(j));
+    if (nameMatch) {
+      let k = j + nameMatch[0].length;
+      while (/\s/.test(clean[k] ?? "")) k += 1;
+      if (clean[k] === "(" || clean[k] === "@" || clean[k] === "{") {
+        name = nameMatch[0];
+        j = k;
+      }
+    }
+    const open = findSelectionOpen(clean, j);
+    if (open < 0) continue;
+    const root = selectionRootFields(clean, open);
+    const fields = expandFragmentSpreads(root.fields, root.spreads, fragments);
+    if (!fields.length) continue;
+    ops.push({
+      operation: m[1] as GraphQLOperation["operation"],
+      ...(name ? { name } : {}),
+      fields: fields.slice(0, 100),
+      line: lineOf(doc.start + m.index),
+    });
+  }
+  return ops;
+}
+
+function skipBalancedParens(clean: string, openIdx: number): number {
+  let depth = 0;
+  for (let i = openIdx; i < clean.length; i += 1) {
+    if (clean[i] === "(") depth += 1;
+    else if (clean[i] === ")") {
+      depth -= 1;
+      if (depth === 0) return i + 1;
+    }
+  }
+  return clean.length;
+}
+
+/** SDL field names at the top level of the type block opening at `openIdx`:
+ *  an identifier followed by optional arguments and a `:`. */
+function schemaFieldNames(
+  clean: string,
+  openIdx: number,
+): Array<{ name: string; index: number }> {
+  const fields: Array<{ name: string; index: number }> = [];
+  let depth = 0;
+  let paren = 0;
+  for (let i = openIdx; i < clean.length; i += 1) {
+    const ch = clean[i]!;
+    if (ch === "(") paren += 1;
+    else if (ch === ")") paren = Math.max(0, paren - 1);
+    else if (ch === "{") depth += 1;
+    else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) break;
+    } else if (depth === 1 && paren === 0 && /[A-Za-z_]/.test(ch)) {
+      const m = /^[A-Za-z_]\w*/.exec(clean.slice(i))!;
+      let j = i + m[0].length;
+      while (/\s/.test(clean[j] ?? "")) j += 1;
+      if (clean[j] === "(") {
+        j = skipBalancedParens(clean, j);
+        while (/\s/.test(clean[j] ?? "")) j += 1;
+      }
+      if (clean[j] === ":") fields.push({ name: m[0], index: i });
+      i = j - 1;
+    }
+  }
+  return fields;
+}
+
+function parseGraphQLSchemaFields(
+  doc: GraphQLDoc,
+  lineOf: (index: number) => number,
+): GraphQLFieldDef[] {
+  const clean = blankGraphQLStringsAndComments(doc.text);
+  const roots: Record<GraphQLOperation["operation"], string> = {
+    query: "Query",
+    mutation: "Mutation",
+    subscription: "Subscription",
+  };
+  const schemaBlock = /\bschema\s*\{([^}]*)\}/.exec(clean);
+  if (schemaBlock) {
+    for (const m of schemaBlock[1]!.matchAll(/\b(query|mutation|subscription)\s*:\s*([A-Za-z_]\w*)/g)) {
+      roots[m[1] as GraphQLOperation["operation"]] = m[2]!;
+    }
+  }
+  const owner = new Map<string, GraphQLOperation["operation"]>(
+    Object.entries(roots).map(([op, typeName]) => [typeName, op as GraphQLOperation["operation"]]),
+  );
+  const out: GraphQLFieldDef[] = [];
+  for (const m of clean.matchAll(/(?<!\w)(?:extend\s+type|type)\s+([A-Za-z_]\w*)\s*(?:implements\s+[^{]+?)?\{/g)) {
+    const operation = owner.get(m[1]!);
+    if (!operation) continue;
+    const openIdx = m.index + m[0].length - 1;
+    for (const f of schemaFieldNames(clean, openIdx)) {
+      out.push({
+        operation,
+        typeName: m[1]!,
+        field: f.name,
+        line: lineOf(doc.start + f.index),
+      });
+    }
+  }
+  return out;
+}
+
+/** `Query: { user: getUser, login: async () => ... }` resolver maps, read
+ *  with a brace-tracking pass so nested function bodies are not mistaken
+ *  for fields. Keys may be identifiers or quoted strings; shorthand
+ *  methods count, with the method name as the handler. */
+function scanGraphQLResolverMaps(
+  content: string,
+  lineOf: (index: number) => number,
+): GraphQLFieldDef[] {
+  const out: GraphQLFieldDef[] = [];
+  const skipString = (i: number): number => {
+    const quote = content[i]!;
+    i += 1;
+    while (i < content.length) {
+      if (content[i] === "\\") i += 2;
+      else if (content[i] === quote) return i + 1;
+      else i += 1;
+    }
+    return i;
+  };
+  for (const m of content.matchAll(/\b(Query|Mutation|Subscription)\s*:\s*\{/g)) {
+    const operation = m[1]!.toLowerCase() as GraphQLOperation["operation"];
+    let i = content.indexOf("{", m.index + m[0].length - 1);
+    let depth = 0;
+    let paren = 0;
+    while (i < content.length) {
+      const ch = content[i]!;
+      if (ch === "'" || ch === '"' || ch === "`") {
+        const end = skipString(i);
+        if (depth === 1 && paren === 0 && ch !== "`") {
+          const key = content.slice(i + 1, Math.max(i + 1, end - 1));
+          let j = end;
+          while (/\s/.test(content[j] ?? "")) j += 1;
+          if (/^[A-Za-z_]\w*$/.test(key) && content[j] === ":") {
+            out.push({ operation, typeName: m[1]!, field: key, line: lineOf(i) });
+          }
+        }
+        i = end;
+        continue;
+      }
+      if (content.startsWith("//", i)) {
+        while (i < content.length && content[i] !== "\n") i += 1;
+        continue;
+      }
+      if (content.startsWith("/*", i)) {
+        const close = content.indexOf("*/", i + 2);
+        i = close < 0 ? content.length : close + 2;
+        continue;
+      }
+      if (ch === "(") paren += 1;
+      else if (ch === ")") paren = Math.max(0, paren - 1);
+      else if (ch === "{") depth += 1;
+      else if (ch === "}") {
+        depth -= 1;
+        if (depth === 0) break;
+      } else if (depth === 1 && paren === 0 && /[A-Za-z_$]/.test(ch)) {
+        const word = /^[A-Za-z_$][\w$]*/.exec(content.slice(i))!;
+        let j = i + word[0].length;
+        while (/\s/.test(content[j] ?? "")) j += 1;
+        if (content[j] === ":") {
+          let k = j + 1;
+          while (/\s/.test(content[k] ?? "")) k += 1;
+          const handler = /^[A-Za-z_$][\w$]*/.exec(content.slice(k))?.[0];
+          out.push({
+            operation,
+            typeName: m[1]!,
+            field: word[0],
+            ...(handler && handler !== "async" && handler !== "function" ? { handler } : {}),
+            line: lineOf(i),
+          });
+          i = j;
+        } else if (
+          content[j] === "(" &&
+          word[0] !== "async" &&
+          word[0] !== "function"
+        ) {
+          out.push({ operation, typeName: m[1]!, field: word[0], handler: word[0], line: lineOf(i) });
+          i = j;
+        } else {
+          // Advance to the peeked character itself: this is a while loop
+          // with no update step, so i = j - 1 + continue would re-read the
+          // same character forever.
+          i = j;
+        }
+        continue;
+      }
+      i += 1;
+    }
+  }
+  return out;
+}
+
+function unescapeGraphQLString(raw: string): string {
+  return raw.replace(/\\(.)/gs, (_m, c: string) =>
+    c === "n" ? "\n" : c === "t" ? "\t" : c === "r" ? "\r" : c,
+  );
+}
+
+function extractGraphQLDocuments(path: string, content: string): GraphQLDoc[] {
+  if (/\.(graphql|gql)$/i.test(path)) return [{ text: content, start: 0 }];
+  const byStart = new Map<number, GraphQLDoc>();
+  const add = (text: string, start: number) => {
+    if (!text.trim() || text.includes("${")) return;
+    if (!byStart.has(start)) byStart.set(start, { text, start });
+  };
+  for (const m of content.matchAll(/\b(?:gql|graphql)\s*`([^`]*)`/g)) {
+    add(m[1]!, m.index + m[0].indexOf("`") + 1);
+  }
+  for (const m of content.matchAll(/\b(?:gql|graphql)\s*\(\s*(["'])((?:\\.|(?!\1)[\s\S])*?)\1\s*\)/g)) {
+    add(unescapeGraphQLString(m[2]!), m.index + m[0].indexOf(m[2]!));
+  }
+  for (const m of content.matchAll(/\bquery\s*:\s*`([^`]*)`/g)) {
+    add(m[1]!, m.index + m[0].indexOf("`") + 1);
+  }
+  for (const m of content.matchAll(/\bquery\s*:\s*"((?:\\.|[^"\\])*)"/g)) {
+    add(unescapeGraphQLString(m[1]!), m.index + m[0].indexOf(m[1]!));
+  }
+  return [...byStart.values()];
+}
+
+function scanGraphQL(
+  path: string,
+  content: string,
+): { operations: GraphQLOperation[]; fields: GraphQLFieldDef[] } {
+  const lineOf = graphqlLineCounter(content);
+  const operations: GraphQLOperation[] = [];
+  const fields: GraphQLFieldDef[] = [];
+  const docs = extractGraphQLDocuments(path, content);
+  const sharedFragments: GraphQLFragmentMap = new Map();
+  for (const doc of docs) {
+    for (const [name, frag] of fragmentMapOf(blankGraphQLStringsAndComments(doc.text)))
+      sharedFragments.set(name, frag);
+  }
+  for (const doc of docs) {
+    operations.push(...parseGraphQLOperations(doc, lineOf, sharedFragments));
+    fields.push(...parseGraphQLSchemaFields(doc, lineOf));
+  }
+  if (!/\.(graphql|gql)$/i.test(path)) {
+    fields.push(...scanGraphQLResolverMaps(content, lineOf));
+  }
+  const seenOps = new Set<string>();
+  const seenFields = new Set<string>();
+  return {
+    operations: operations.filter((op) => {
+      const key = `${op.operation}:${op.name ?? ""}:${op.fields.join(",")}`;
+      if (seenOps.has(key)) return false;
+      seenOps.add(key);
+      return true;
+    }),
+    fields: fields.filter((f) => {
+      const key = `${f.operation}:${f.field}`;
+      if (seenFields.has(key)) return false;
+      seenFields.add(key);
+      return true;
+    }),
+  };
+}
+
 export function scanRelationships(
   path: string,
   content: string,
   language: LanguageId,
 ): RelationshipScan {
   const lines = content.split("\n");
-  const result: RelationshipScan = { hierarchy: [], routes: [], httpCalls: [], queueUses: [] };
+  const result: RelationshipScan = {
+    hierarchy: [],
+    routes: [],
+    httpCalls: [],
+    queueUses: [],
+    graphqlOperations: [],
+    graphqlFields: [],
+  };
   const seenHierarchy = new Set<string>();
   const seenRoutes = new Set<string>();
   const seenQueue = new Set<string>();
@@ -430,5 +941,8 @@ export function scanRelationships(
       line: 1,
     });
   }
+  const graphql = scanGraphQL(path, content);
+  result.graphqlOperations = graphql.operations;
+  result.graphqlFields = graphql.fields;
   return result;
 }

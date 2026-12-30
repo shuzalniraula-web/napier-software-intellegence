@@ -204,6 +204,83 @@ describe("dependency model (hidden chains only)", () => {
     expect(caller!.sub).toContain("POST /api/orders");
   });
 
+  it("GraphQL: client operation in another repo links to the file serving its root fields, proven by via label", () => {
+    const apiAnalysis = {
+      files: [
+        file("src/schema.graphql", {
+          graphqlFields: [
+            { operation: "query", typeName: "Query", field: "user", line: 1 },
+            { operation: "mutation", typeName: "Mutation", field: "login", line: 2 },
+          ],
+        }),
+        file("src/resolvers.ts", {
+          graphqlFields: [
+            { operation: "query", typeName: "Query", field: "getUser", handler: "getUser", line: 3 },
+          ],
+        }),
+      ],
+      services: [],
+      resources: [],
+    };
+    const webAnalysis = {
+      files: [
+        file("src/pages/home.tsx", {
+          graphqlOperations: [
+            { operation: "query", name: "GetUser", fields: ["user", "getUser", "noSuchField"], line: 4 },
+          ],
+        }),
+      ],
+      services: [],
+      resources: [],
+    };
+    const gqlRows = [
+      { repository_full_name: "acme/api", context: { analysis: apiAnalysis } },
+      { repository_full_name: "acme/web", context: { analysis: webAnalysis } },
+    ];
+
+    // Server side: clicking the schema file shows the client file (another
+    // repo) as Used by, via the exact GraphQL field it calls. The field with
+    // no server definition (noSuchField) produces no edge anywhere.
+    const serverModel = buildDependencyModel(
+      node({
+        id: "s1",
+        label: "schema.graphql",
+        kind: "file",
+        repo: "acme/api",
+        detail: { path: "src/schema.graphql" },
+      }),
+      { contextRows: gqlRows },
+    );
+    const caller = serverModel.usedBy.find((i) => i.label === "src/pages/home.tsx");
+    expect(caller).toBeDefined();
+    expect(caller!.sub).toContain("web");
+    expect(caller!.sub).toContain("via GraphQL query.user");
+    expect(serverModel.groups.flatMap((g) => g.items.map((i) => i.sub ?? ""))).not.toContain(
+      expect.stringContaining("noSuchField"),
+    );
+
+    // Client side: the operation's fields appear as dependencies in the
+    // other repository — both the SDL file and the resolver file.
+    const clientModel = buildDependencyModel(
+      node({
+        id: "c1",
+        label: "home.tsx",
+        kind: "file",
+        repo: "acme/web",
+        detail: { path: "src/pages/home.tsx" },
+      }),
+      { contextRows: gqlRows },
+    );
+    const otherRepos = clientModel.groups.find((g) => g.label === "Other repositories");
+    expect(otherRepos).toBeDefined();
+    const viaUser = otherRepos!.items.find((i) => i.label === "src/schema.graphql");
+    expect(viaUser).toBeDefined();
+    expect(viaUser!.sub).toContain("via GraphQL query.user");
+    const viaGetUser = otherRepos!.items.find((i) => i.label === "src/resolvers.ts");
+    expect(viaGetUser).toBeDefined();
+    expect(viaGetUser!.sub).toContain("via GraphQL query.getUser");
+  });
+
   it("no analysis: falls back to stored graph edges only, never invents", () => {
     const x = node({ id: "x1", label: "X service" });
     const y = node({ id: "y1", label: "Y service" });

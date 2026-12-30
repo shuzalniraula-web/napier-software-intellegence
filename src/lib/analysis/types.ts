@@ -61,7 +61,7 @@ export interface SymbolRelation {
   to: string;
   /** extends/implements are type-hierarchy edges; http connects a client call
    *  to the route that serves it, possibly in another language entirely. */
-  kind: "calls" | "method-of" | "extends" | "implements" | "http";
+  kind: "calls" | "method-of" | "extends" | "implements" | "http" | "graphql";
 }
 
 export interface DataFlowStep {
@@ -88,6 +88,35 @@ export interface RouteDef {
   line: number;
   /** Handler name when the route syntax names one. */
   handler?: string;
+}
+
+export type GraphQLOperationKind = "query" | "mutation" | "subscription";
+
+/** One GraphQL operation detected in a file (gql`` template, .graphql document,
+ *  or a fetch body query string). `fields` are the operation's ROOT field names
+ *  only — the selection-set entries that map to Query/Mutation/Subscription
+ *  resolvers. Nested selections belong to object types and are not stored, so
+ *  nothing here is guessed beyond what the document literally selects. */
+export interface GraphQLOperation {
+  operation: GraphQLOperationKind;
+  /** Operation name when the document names one, e.g. `query GetUser`. */
+  name?: string;
+  fields: string[];
+  line: number;
+}
+
+/** One server-side GraphQL root field definition detected in a file: an SDL
+ *  field on the query/mutation/subscription root type (custom root names via
+ *  a `schema { ... }` block included), or a key of a root resolver map
+ *  (`Query: { user: ... }`). `handler` is kept only when the resolver value is
+ *  a plain identifier naming the implementing function. */
+export interface GraphQLFieldDef {
+  operation: GraphQLOperationKind;
+  /** GraphQL type carrying the field (Query, a custom root name, ...). */
+  typeName: string;
+  field: string;
+  handler?: string;
+  line: number;
 }
 
 /** One queue/topic produce or consume detected in a file, by literal name. */
@@ -120,6 +149,10 @@ export interface AnalyzedFile {
   routes?: RouteDef[];
   /** Queue/topic produces and consumes detected in this file (absent on older snapshots). */
   queueUses?: QueueUse[];
+  /** GraphQL operations this file sends (absent on older snapshots). */
+  graphqlOperations?: GraphQLOperation[];
+  /** GraphQL root fields this file defines/serves (absent on older snapshots). */
+  graphqlFields?: GraphQLFieldDef[];
 }
 
 export interface ServiceEvidence {

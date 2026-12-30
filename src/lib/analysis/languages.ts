@@ -109,7 +109,7 @@ const PROFILE_LIST: LanguageProfile[] = [
   { id: "vue", label: "Vue", extensions: [".vue"], comment: "html" },
   { id: "svelte", label: "Svelte", extensions: [".svelte"], comment: "html" },
   { id: "sql", label: "SQL", extensions: [".sql", ".psql"], comment: "dash" },
-  { id: "other", label: "Source", extensions: [], comment: "slash" },
+  { id: "other", label: "Source", extensions: [".graphql", ".gql"], comment: "hash" },
 ];
 
 /** Longest extension first so ".ts" does not shadow ".tsx". */

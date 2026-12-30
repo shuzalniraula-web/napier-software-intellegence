@@ -520,6 +520,8 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
     if (scan.httpCalls.length) file.httpCalls = scan.httpCalls;
     if (scan.routes.length) file.routes = scan.routes;
     if (scan.queueUses.length) file.queueUses = scan.queueUses;
+    if (scan.graphqlOperations.length) file.graphqlOperations = scan.graphqlOperations;
+    if (scan.graphqlFields.length) file.graphqlFields = scan.graphqlFields;
   }
   for (const [path, scan] of relationshipScans)
     for (const ref of scan.hierarchy) {
@@ -549,6 +551,35 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
         const handler = route.handler ? resolveCall(routePath, route.handler) : undefined;
         const to = handler ?? `${routePath}#route:${route.method} ${route.path}`;
         symbolRelations.push({ from, to, kind: "http" });
+      }
+    }
+  }
+  // GraphQL client->server edges within this repository: an operation's
+  // root field matches the SDL/resolver definition serving that
+  // operation+field, even when the client and server are different files.
+  // Cross-repository matching runs later from the persisted per-file facts
+  // in the dependency model, exactly like HTTP calls above.
+  const graphqlFieldsByKey = new Map<string, Array<{ path: string; handler?: string }>>();
+  for (const [path, scan] of relationshipScans)
+    for (const def of scan.graphqlFields) {
+      const key = `${def.operation}:${def.field}`;
+      const list = graphqlFieldsByKey.get(key) ?? [];
+      list.push({ path, ...(def.handler ? { handler: def.handler } : {}) });
+      graphqlFieldsByKey.set(key, list);
+    }
+  for (const [path, scan] of relationshipScans) {
+    const file = byPath.get(path);
+    for (const op of scan.graphqlOperations) {
+      const containing = file?.symbols
+        .filter((symbol) => symbol.line <= op.line)
+        .sort((a, b) => b.line - a.line)[0];
+      const from = containing?.id ?? `${path}#module`;
+      for (const fieldName of op.fields) {
+        for (const hit of graphqlFieldsByKey.get(`${op.operation}:${fieldName}`) ?? []) {
+          const handler = hit.handler ? resolveCall(hit.path, hit.handler) : undefined;
+          const to = handler ?? `${hit.path}#graphql:${op.operation}.${fieldName}`;
+          if (from !== to) symbolRelations.push({ from, to, kind: "graphql" });
+        }
       }
     }
   }

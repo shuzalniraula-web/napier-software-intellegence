@@ -12,7 +12,8 @@ import type { AnalyzedFile, DataResource, ExternalService, RepoAnalysis } from "
  * things engineers already know (the infra/services they picked, direct
  * imports) are deliberately NOT listed here — they live in the i dossier
  * (Impact tab). Everything shown is derived from stored analysis data:
- * internal import edges, data-resource uses, and shared surfaces across
+ * internal import edges, data-resource uses, HTTP caller->route-handler
+ * matches, GraphQL operation->field matches, and shared surfaces across
  * repositories. Where the data has no directional cross-repo edge, the UI
  * says "Connected repositories", never a fake "Used by".
  */
@@ -101,6 +102,51 @@ function normalizeAnalysis(raw: unknown): RepoAnalysis | null {
             };
           })
           .filter((c) => c.path);
+const normGraphQLOperations = (v: unknown) =>
+        (Array.isArray(v) ? v : [])
+          .map((c) => {
+            const r = record(c);
+            const operation = text(r["operation"]).toLowerCase();
+            if (operation !== "query" && operation !== "mutation" && operation !== "subscription")
+              return null;
+            const fields = (Array.isArray(r["fields"]) ? r["fields"] : [])
+              .map((f) => text(f))
+              .filter(Boolean);
+            if (!fields.length) return null;
+            const name = text(r["name"]);
+            return {
+              operation: operation as "query" | "mutation" | "subscription",
+              ...(name ? { name } : {}),
+              fields,
+              line: typeof r["line"] === "number" ? r["line"] : 0,
+            };
+          })
+          .filter((c): c is NonNullable<typeof c> => Boolean(c));
+      const normGraphQLFields = (v: unknown) =>
+        (Array.isArray(v) ? v : [])
+          .map((c) => {
+            const r = record(c);
+            const operation = text(r["operation"]).toLowerCase();
+            if (operation !== "query" && operation !== "mutation" && operation !== "subscription")
+              return null;
+            const field = text(r["field"]);
+            if (!field) return null;
+            const handler = text(r["handler"]);
+            return {
+              operation: operation as "query" | "mutation" | "subscription",
+              typeName:
+                text(r["typeName"]) ||
+                (operation === "query"
+                  ? "Query"
+                  : operation === "mutation"
+                    ? "Mutation"
+                    : "Subscription"),
+              field,
+              ...(handler ? { handler } : {}),
+              line: typeof r["line"] === "number" ? r["line"] : 0,
+            };
+          })
+          .filter((c): c is NonNullable<typeof c> => Boolean(c));
       const normQueue = (v: unknown) =>
         (Array.isArray(v) ? v : [])
           .map((c) => {
@@ -121,6 +167,8 @@ function normalizeAnalysis(raw: unknown): RepoAnalysis | null {
         httpCalls: normCalls(f["httpCalls"]),
         routes: normRoutes(f["routes"]),
         queueUses: normQueue(f["queueUses"]),
+        graphqlOperations: normGraphQLOperations(f["graphqlOperations"]),
+        graphqlFields: normGraphQLFields(f["graphqlFields"]),
       } as unknown as AnalyzedFile;
     })
     .filter((f) => f.path);
@@ -231,6 +279,33 @@ export function buildDependencyModel(
     const any = routesByKey.get(`ANY:${normalized}`) ?? [];
     return [...exact, ...any];
   };
+
+  // GraphQL field index across every available analysis: a client
+  // operation's root field matches the file defining/serving that
+  // operation+field (SDL root type or resolver map) in any repository.
+  // The key is operation+field, not the GraphQL type name, because clients
+  // name the operation kind (query/mutation/subscription), never the
+  // server's root type — custom roots (schema { query: RootQuery }) match
+  // the same way. Two servers defining the same root field both match,
+  // exactly like two repositories serving the same HTTP route.
+  const graphqlFieldsByKey = new Map<string, Array<{ repo: string; path: string }>>();
+  for (const [repo, analysis] of analyses) {
+    for (const file of analysis.files) {
+      for (const def of file.graphqlFields ?? []) {
+        const key = `${def.operation}:${def.field}`;
+        const list = graphqlFieldsByKey.get(key) ?? [];
+        if (!list.some((r) => r.repo === repo && r.path === file.path)) {
+          list.push({ repo, path: file.path });
+        }
+        graphqlFieldsByKey.set(key, list);
+      }
+    }
+  }
+  const matchGraphQLFields = (
+    operation: string,
+    field: string,
+  ): Array<{ repo: string; path: string }> =>
+    graphqlFieldsByKey.get(`${operation.toLowerCase()}:${field}`) ?? [];
 
   const allRepoFulls =
     opts.allRepoFulls && opts.allRepoFulls.length ? opts.allRepoFulls : [...analyses.keys()];
@@ -478,6 +553,17 @@ export function buildDependencyModel(
             addAdj(dependentsAdj, hit.path, f.path);
           }
         }
+        // GraphQL caller->server edges (this repo): a client operation's
+        // root field depends on the file defining/serving that field.
+        for (const op of f.graphqlOperations ?? []) {
+          for (const fieldName of op.fields) {
+            for (const hit of matchGraphQLFields(op.operation, fieldName)) {
+              if (hit.repo !== repo) continue;
+              addAdj(depsAdj, f.path, hit.path);
+              addAdj(dependentsAdj, hit.path, f.path);
+            }
+          }
+        }
         for (const q of f.queueUses ?? []) {
           const hub = `topic\0${q.topic}`;
           if (q.role === "produce") {
@@ -502,6 +588,7 @@ export function buildDependencyModel(
         const fkey = (r: string, p: string) => `${r}\0${p}`;
         const hubName = new Map<string, string>();
         const httpViaU = new Map<string, string>();
+        const graphqlViaU = new Map<string, string>();
         const depsAdjU = new Map<string, Set<string>>();
         const impAdjU = new Map<string, Set<string>>();
         const addEdge = (m: Map<string, Set<string>>, a: string, b: string) => {
@@ -541,6 +628,18 @@ export function buildDependencyModel(
                 );
               }
             }
+            // GraphQL caller->server edges, cross-repository included: the
+            // match is on operation+root field across all analyses.
+            for (const op of f.graphqlOperations ?? []) {
+              for (const fieldName of op.fields) {
+                for (const hit of matchGraphQLFields(op.operation, fieldName)) {
+                  const tk = fkey(hit.repo, hit.path);
+                  addEdge(depsAdjU, fk, tk);
+                  addEdge(impAdjU, tk, fk);
+                  graphqlViaU.set(`${fk}->${tk}`, `GraphQL ${op.operation}.${fieldName}`);
+                }
+              }
+            }
             // Queue/topic hubs, directed: producers feed the hub on the
             // impact side, consumers depend through it on the deps side.
             for (const q of f.queueUses ?? []) {
@@ -573,7 +672,9 @@ export function buildDependencyModel(
               const lbl =
                 hubName.get(cur) ??
                 httpViaU.get(`${cur}->${nxt}`) ??
-                httpViaU.get(`${nxt}->${cur}`);
+                httpViaU.get(`${nxt}->${cur}`) ??
+                graphqlViaU.get(`${cur}->${nxt}`) ??
+                graphqlViaU.get(`${nxt}->${cur}`);
               if (lbl) via.set(nxt, lbl);
               q.push(nxt);
             }
