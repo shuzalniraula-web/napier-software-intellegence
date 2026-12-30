@@ -361,6 +361,81 @@ describe("dependency model (hidden chains only)", () => {
     ).toContain("via GraphQL User.posts");
   });
 
+  it("GraphQL union: a successful nested walk in one repo does not hide root-field servers in another", () => {
+    // Live-validation regression: the selections walk early-returned, so a
+    // code-first server (no SDL return types to walk) vanished from the
+    // graph whenever any other repo's schema walk succeeded.
+    const rows2 = [
+      {
+        repository_full_name: "acme/api-b",
+        context: {
+          analysis: {
+            files: [
+              file("src/resolvers.ts", {
+                graphqlFields: [
+                  { operation: "query", typeName: "Query", field: "author", path: "Query.author", handler: "author", line: 1 },
+                ],
+              }),
+            ],
+            services: [],
+            resources: [],
+          },
+        },
+      },
+      {
+        repository_full_name: "acme/api-c",
+        context: {
+          analysis: {
+            files: [
+              file("src/schema.graphql", {
+                graphqlFields: [
+                  { operation: "query", typeName: "Query", field: "author", path: "Query.author", returnType: "User", line: 1 },
+                  { typeName: "User", field: "name", path: "User.name", returnType: "String", line: 2 },
+                ],
+              }),
+            ],
+            services: [],
+            resources: [],
+          },
+        },
+      },
+      {
+        repository_full_name: "acme/web",
+        context: {
+          analysis: {
+            files: [
+              file("src/feed.tsx", {
+                graphqlOperations: [
+                  { operation: "query", fields: ["author"], selections: ["author", "author.name"], line: 1 },
+                ],
+              }),
+            ],
+            services: [],
+            resources: [],
+          },
+        },
+      },
+    ];
+    const model = buildDependencyModel(
+      node({
+        id: "c1",
+        label: "feed.tsx",
+        kind: "file",
+        repo: "acme/web",
+        detail: { path: "src/feed.tsx" },
+      }),
+      { contextRows: rows2 as never },
+    );
+    const otherRepos = model.groups.find((g) => g.label === "Other repositories");
+    expect(otherRepos).toBeDefined();
+    const labels = otherRepos!.items.map((i) => i.label);
+    expect(labels).toContain("src/schema.graphql");
+    expect(labels).toContain("src/resolvers.ts");
+    expect(otherRepos!.items.find((i) => i.label === "src/resolvers.ts")!.sub).toContain(
+      "via GraphQL query.author",
+    );
+  });
+
   it("no analysis: falls back to stored graph edges only, never invents", () => {
     const x = node({ id: "x1", label: "X service" });
     const y = node({ id: "y1", label: "Y service" });

@@ -554,6 +554,33 @@ function analyzeLoaded({ ref, paths, contents, skipped = 0 }: AnalyzeInput): Rep
       }
     }
   }
+  // Cross-file fragment expansion: a root spread may reference a fragment
+  // defined in another file of this repository (urql/Apollo style imports).
+  // Root fields expand through the repo-wide fragment map; nested paths
+  // through fragments stay unexpanded and are reported as a blind spot.
+  const globalFragments = new Map<string, { fields: string[]; spreads: string[] }>();
+  for (const scan of relationshipScans.values())
+    for (const frag of scan.graphqlFragments ?? [])
+      if (!globalFragments.has(frag.name))
+        globalFragments.set(frag.name, { fields: frag.fields, spreads: frag.spreads });
+  for (const scan of relationshipScans.values())
+    for (const op of scan.graphqlOperations)
+      if (op.spreads?.length) {
+        const added: string[] = [];
+        const seen = new Set<string>();
+        const queue = [...op.spreads];
+        while (queue.length) {
+          const name = queue.shift()!;
+          if (seen.has(name)) continue;
+          seen.add(name);
+          const frag = globalFragments.get(name);
+          if (!frag) continue;
+          for (const f of frag.fields)
+            if (!op.fields.includes(f) && !added.includes(f)) added.push(f);
+          queue.push(...frag.spreads);
+        }
+        if (added.length) op.fields = [...op.fields, ...added];
+      }
   // GraphQL client->server edges within this repository: nested selection
   // paths walk this repo's schema (root type → field return types) onto the
   // exact Type.field definitions; root fields match operation+field. Either

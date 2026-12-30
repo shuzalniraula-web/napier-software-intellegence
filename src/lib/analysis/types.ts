@@ -108,6 +108,8 @@ export interface GraphQLOperation {
   fields: string[];
   /** Dotted selection paths including nested levels, when the document has them. */
   selections?: string[];
+  /** Fragment names spread at the root level, for cross-file expansion. */
+  spreads?: string[];
   line: number;
 }
 

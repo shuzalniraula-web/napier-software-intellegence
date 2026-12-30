@@ -379,7 +379,10 @@ export function buildDependencyModel(
           if (ok) for (const t of trail) add(repo, t.path, t.via);
         }
       }
-      if (hits.size) return [...hits.values()];
+      // No early return: a successful schema walk in one repo must not hide
+      // root-field servers in others (code-first servers often carry no SDL
+      // return types to walk). Root hits union in below; dedupe keeps the
+      // more specific nested via label for files both matched.
     }
     for (const fieldName of op.fields)
       for (const hit of graphqlFieldsByKey.get(`${op.operation.toLowerCase()}:${fieldName}`) ?? [])

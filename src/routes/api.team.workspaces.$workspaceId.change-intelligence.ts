@@ -10,6 +10,7 @@ import {
 import {
   loadLoopContext,
   parseBlastChanges,
+  promoteWhatIfToPrediction,
   runPreWrite,
   runRepair,
   runVerify,
@@ -82,6 +83,39 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/change-i
           const { identity } = await getTeamIdentity(request);
           await requireWorkspaceMember(params.workspaceId, identity);
           const body = await readTeamJson<Record<string, unknown>>(request, 1_500_000);
+          if (String(body["action"] ?? "") === "promote") {
+            const fitId = String(body["fitId"] ?? body["whatIfId"] ?? "");
+            if (!fitId)
+              return json(
+                { error: "fitId (the what-if fit id) is required for promotion." },
+                { status: 400 },
+              );
+            const repository = String(body["repository"] ?? "").trim();
+            if (!REPOSITORY_RE.test(repository))
+              return json({ error: "A valid repository is required for promotion." }, { status: 400 });
+            const refText = typeof body["ref"] === "string" ? body["ref"].trim().slice(0, 80) : "";
+            const prRaw = body["prNumber"];
+            const ctx = await loadLoopContext({
+              userId: String(identity.id),
+              repository,
+              workspaceId: params.workspaceId,
+            });
+            const outcome = await promoteWhatIfToPrediction(ctx, {
+              userId: String(identity.id),
+              repository,
+              fitId,
+              ref: refText || null,
+              prNumber: typeof prRaw === "number" && Number.isInteger(prRaw) && prRaw > 0 ? prRaw : null,
+            });
+            if (!outcome.ok) return apiError(new Error(outcome.error));
+            return json({
+              promoted: true,
+              predictionRecorded: outcome.predictionRecorded,
+              fitId: outcome.fitId,
+              packetId: outcome.packetId,
+              predictionSessionId: outcome.predictionSessionId,
+            });
+          }
           const packetRaw = body["packet"] as Record<string, unknown> | undefined;
           const packetTargets = safePaths(packetRaw?.["targets"]);
           if (!packetRaw || typeof packetRaw["packetId"] !== "string" || !packetTargets.length)

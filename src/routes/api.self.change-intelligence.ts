@@ -4,6 +4,7 @@ import { callerKey, rateLimited } from "@/lib/public-api-limit";
 import {
   loadLoopContext,
   parseBlastChanges,
+  promoteWhatIfToPrediction,
   runPreWrite,
   runRepair,
   runVerify,
@@ -83,6 +84,33 @@ export const Route = createFileRoute("/api/self/change-intelligence")({
           const repository = String(body["repository"] ?? "").trim();
           if (!REPOSITORY_RE.test(repository))
             return Response.json({ error: "A valid repository is required." }, { status: 400 });
+          if (String(body["action"] ?? "") === "promote") {
+            const fitId = String(body["fitId"] ?? body["whatIfId"] ?? "");
+            if (!fitId)
+              return Response.json(
+                { error: "fitId (the what-if fit id) is required for promotion." },
+                { status: 400 },
+              );
+            const refText = typeof body["ref"] === "string" ? body["ref"].trim().slice(0, 80) : "";
+            const prRaw = body["prNumber"];
+            const ctx = await loadLoopContext({ userId: String(user.id), repository });
+            const outcome = await promoteWhatIfToPrediction(ctx, {
+              userId: String(user.id),
+              repository,
+              fitId,
+              ref: refText || null,
+              prNumber: typeof prRaw === "number" && Number.isInteger(prRaw) && prRaw > 0 ? prRaw : null,
+            });
+            if (!outcome.ok)
+              return Response.json({ error: outcome.error }, { status: errorStatus(outcome.error) });
+            return Response.json({
+              promoted: true,
+              predictionRecorded: outcome.predictionRecorded,
+              fitId: outcome.fitId,
+              packetId: outcome.packetId,
+              predictionSessionId: outcome.predictionSessionId,
+            });
+          }
           const packetRaw = body["packet"] as Record<string, unknown> | undefined;
           const packetTargets = safePaths(packetRaw?.["targets"]);
           if (!packetRaw || typeof packetRaw["packetId"] !== "string" || !packetTargets.length)

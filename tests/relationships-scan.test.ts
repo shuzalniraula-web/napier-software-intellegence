@@ -298,6 +298,89 @@ describe("queue/topic scan", () => {
     ).toBe(true);
   });
 
+  test("live-validation regressions: directives/meta-fields are not fields, commented examples are not operations, plain SDL templates register", () => {
+    const scan = scanRelationships(
+      "src/live.ts",
+      [
+        "const q = gql`query Feed { user @defer(if: true) { id } __typename __schema { types { name } } }`;",
+        "const typeDefs = `type Query { hello: String }`;",
+        'const quoted = "type Query { bye: String }";',
+        "/** const ex = gql`query Fake { nope }`; */",
+        "// const y = gql`query AlsoFake { nope2 }`;",
+      ].join("\n"),
+      "ts",
+    );
+    const feed = scan.graphqlOperations.find((o) => o.name === "Feed");
+    expect(feed?.fields).toEqual(["user"]);
+    expect(scan.graphqlFields).toContainEqual(
+      expect.objectContaining({ operation: "query", typeName: "Query", field: "hello", path: "Query.hello" }),
+    );
+    expect(scan.graphqlFields).toContainEqual(
+      expect.objectContaining({ operation: "query", typeName: "Query", field: "bye", path: "Query.bye" }),
+    );
+    expect(scan.graphqlOperations.some((o) => o.name === "Fake" || o.name === "AlsoFake")).toBe(false);
+  });
+
+  test("live-validation regressions: Nest/TypeGraphQL arrow decorators and @ResolveField with class context", () => {
+    const scan = scanRelationships(
+      "src/notification.resolver.ts",
+      [
+        "@Resolver(() => Notification)",
+        "export class NotificationResolver {",
+        "  @Query(() => Notification) getNotification() { return {}; }",
+        "  @Subscription(() => Notification, { filter(payload) { return true; } }) newNotification(@Args('id') id: string) { return null; }",
+        "  @ResolveField(() => String) title() { return ''; }",
+        "}",
+      ].join("\n"),
+      "ts",
+    );
+    expect(scan.graphqlFields).toContainEqual(
+      expect.objectContaining({ operation: "query", typeName: "Query", field: "getNotification", handler: "getNotification", returnType: "Notification" }),
+    );
+    expect(scan.graphqlFields).toContainEqual(
+      expect.objectContaining({ operation: "subscription", typeName: "Subscription", field: "newNotification", handler: "newNotification" }),
+    );
+    expect(scan.graphqlFields).toContainEqual(
+      expect.objectContaining({ typeName: "Notification", field: "title", path: "Notification.title", handler: "title", returnType: "String" }),
+    );
+    expect(scan.graphqlFields.find((f) => f.field === "title")?.operation).toBeUndefined();
+  });
+
+  test("engine expands fragment spreads defined in another file", async () => {
+    const analysis = await analyzeRepository({
+      ref: "fixture",
+      paths: ["src/client.ts", "src/fragments.ts", "src/server.ts"],
+      contents: new Map<string, string>([
+        [
+          "src/client.ts",
+          [
+            "export async function loadFeed() {",
+            "  return client.query(gql`query Feed { user { id } ...UserBits }`);",
+            "}",
+          ].join("\n"),
+        ],
+        ["src/fragments.ts", "export const UserBits = gql`fragment UserBits on Query { settings { theme } }`;"],
+        [
+          "src/server.ts",
+          [
+            "export function getUser() { return null; }",
+            "export function getSettings() { return null; }",
+            "export const resolvers = { Query: { user: getUser, settings: getSettings } };",
+          ].join("\n"),
+        ],
+      ]),
+    });
+    const client = analysis.files.find((f) => f.path === "src/client.ts");
+    const feed = client?.graphqlOperations?.find((o) => o.name === "Feed");
+    expect(feed?.fields).toContain("settings");
+    expect(feed?.fields).toContain("user");
+    expect(
+      analysis.symbolRelations.some(
+        (r) => r.kind === "graphql" && r.from.includes("loadFeed") && r.to.includes("getSettings"),
+      ),
+    ).toBe(true);
+  });
+
   test("engine persists httpCalls, routes and queueUses per file", async () => {
     const analysis = await analyzeRepository({
       ref: "fixture",

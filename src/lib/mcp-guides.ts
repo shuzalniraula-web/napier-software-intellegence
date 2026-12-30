@@ -485,6 +485,13 @@ export const TOOLS: Tool[] = [
     example: "I applied the repair instructions — re-score it.",
   },
   {
+    name: "napier_promote_what_if",
+    group: "check",
+    summary:
+      "Turn an exploratory what-if score into a tracked prediction once the change lands on a real ref or PR — CI then resolves it and the lesson feeds memory. Without promotion, what-if checks record nothing.",
+    example: "This change is landing as PR 482 — promote the what-if fit I scored earlier.",
+  },
+  {
     name: "get_impact",
     group: "check",
     summary:

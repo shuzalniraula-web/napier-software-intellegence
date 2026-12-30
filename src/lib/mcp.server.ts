@@ -8,6 +8,7 @@ import { blastRadiusCheck, gateSummary, type BlastChange } from "@/lib/blast-rad
 import {
   loadLoopContext,
   parseBlastChanges,
+  promoteWhatIfToPrediction,
   runPreWrite,
   runRepair,
   runVerify,
@@ -758,6 +759,51 @@ async function repairFit(identity: TeamIdentity, args: Record<string, unknown>) 
   };
 }
 
+const PROMOTE_TOOL = {
+  name: "napier_promote_what_if",
+  title: "Promote a what-if fit to a tracked prediction",
+  description:
+    "A verify without a ref/PR is exploratory and records nothing in the consequence ledger. Once that change is actually landing, promote its fitId here with the real ref (commit sha) and/or prNumber: the fit becomes a tracked prediction that the CI outcome on that ref resolves exactly, with exact-ref deduplication against any direct verify of the same landing.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      repository: { type: "string" },
+      workspaceId: { type: "string" },
+      fitId: { type: "string", description: "what-if fit id returned by napier_verify_fit" },
+      whatIfId: { type: "string", description: "alias for fitId" },
+      ref: { type: "string", description: "commit sha the change lands as" },
+      prNumber: { type: "number" },
+    },
+    required: ["repository", "fitId"],
+    annotations: { readOnlyHint: false, destructiveHint: false },
+  },
+};
+
+async function promoteWhatIf(identity: TeamIdentity, args: Record<string, unknown>) {
+  const fitId = str(args["fitId"]) || str(args["whatIfId"]);
+  if (!fitId) throw new Error("Pass the fitId returned by napier_verify_fit.");
+  const prRaw = args["prNumber"];
+  const { repository, ctx } = await loopContextFor(identity, args);
+  const outcome = await promoteWhatIfToPrediction(ctx, {
+    userId: identity.id,
+    repository,
+    fitId,
+    ref: str(args["ref"]).slice(0, 80) || null,
+    prNumber: typeof prRaw === "number" && Number.isInteger(prRaw) && prRaw > 0 ? prRaw : null,
+  });
+  if (!outcome.ok) throw new Error(outcome.error);
+  return {
+    stage: "promote" as const,
+    promoted: true as const,
+    predictionRecorded: outcome.predictionRecorded,
+    fitId: outcome.fitId,
+    packetId: outcome.packetId,
+    predictionSessionId: outcome.predictionSessionId,
+    nextStep:
+      "Recorded as a tracked prediction. The CI outcome on that ref will resolve it and feed consequence memory. Still run the covering tests yourself — promotion is not a test run.",
+  };
+}
+
 const WRITE_TOOLS = [
   {
     name: "napier_share_finding",
@@ -1353,6 +1399,7 @@ async function callToolCore(
   if (name === "napier_pre_write") return preWrite(identity, args);
   if (name === "napier_verify_fit") return verifyFit(identity, args);
   if (name === "napier_repair_fit") return repairFit(identity, args);
+  if (name === "napier_promote_what_if") return promoteWhatIf(identity, args);
   if (name === "napier_consequence")
     return consequenceMemory(identity.id, args);
   if (name === "get_monitoring_status") return monitoringStatus(identity, args);
@@ -1364,7 +1411,7 @@ async function callToolCore(
 
 const ARTIFACT_TOOLS = new Set([
   "list_repositories", "napier_latest_artifact", "napier_begin", "napier_blast_radius",
-  "napier_pre_write", "napier_verify_fit", "napier_repair_fit",
+  "napier_pre_write", "napier_verify_fit", "napier_repair_fit", "napier_promote_what_if",
   "napier_consequence", "get_impact", "find_usages", "get_architecture",
   "search_files", "napier_propose_change", "get_monitoring_status", "list_incidents",
 ]);
@@ -1411,6 +1458,7 @@ export function listMcpToolDefinitions() {
     CONSEQUENCE_TOOL,
     BLAST_RADIUS_TOOL,
     ...LOOP_TOOLS,
+    PROMOTE_TOOL,
     ...WRITE_TOOLS,
     ...MONITORING_TOOLS,
   ];
@@ -1452,7 +1500,7 @@ async function handleMessage(identity: TeamIdentity, message: RpcRequest) {
           "Napier holds a compiler-based map of the user's repository plus the company's shared consequence memory — what actually happened on these paths in past changes, and what was learned from it. " +
           "HARD RULE: the moment you open this repository, call napier_begin — one call returning your whole starting position: the code map, the company's lessons for this repository, the guard policy, and what is still unverified. Then, before you write or edit any file, call napier_blast_radius with the exact before and after file contents of the change. It returns a deterministic verdict with the evidence — exports this change removes, the importing files that break, runtime dependents, entrypoints, tests and cross-repo consumers. " +
           "If the verdict is block, STOP: do not write the file, do not commit, do not push. Tell the user \"Napier blocked this edit\", name the file and line it flagged, and fix the change or update the importers first. " +
-          "For the full loop: call napier_pre_write with the files you plan to touch BEFORE editing (blast radius, lessons, guardrails, packet id), edit within the guardrail, then napier_verify_fit with that exact packet and your before/after contents. Below fit 80, apply its repairInstructions and call napier_repair_fit — at most 2 attempts, then escalate to the human instead of looping. A stale packet verdict means the graph moved: take the fresh packet it returns and re-verify. " +
+          "For the full loop: call napier_pre_write with the files you plan to touch BEFORE editing (blast radius, lessons, guardrails, packet id), edit within the guardrail, then napier_verify_fit with that exact packet and your before/after contents. Below fit 80, apply its repairInstructions and call napier_repair_fit — at most 2 attempts, then escalate to the human instead of looping. A stale packet verdict means the graph moved: take the fresh packet it returns and re-verify. A verify without a ref/PR is exploratory and records nothing; once the change lands, promote it with napier_promote_what_if (fitId + ref/prNumber) so CI resolves it as a tracked prediction. " +
           "The result also lists the exact tests that cover the changed files — run them, because Napier does not run tests and CI stays authoritative. " +
           "A warn verdict is evidence, not permission: say what you saw and continue deliberately. Never skip the check because a change looks small. " +
           "Also call get_impact with the files you plan to edit and check the listed dependents, entry points and tests, and find_usages for database tables, external services and environment variables. " +

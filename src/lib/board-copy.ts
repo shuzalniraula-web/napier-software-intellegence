@@ -259,7 +259,7 @@ export const FEATURE_TECHNICAL: Record<string, FeatureTechnical> = {
       "Write actions (creating a draft, pushing a PR) stay explicit and separate from the read tools.",
     ],
     source:
-      "The tool list is public — the live endpoint exposes seventeen tools, including napier_blast_radius, napier_consequence and napier_propose_change.",
+      "The tool list is public — the live endpoint exposes eighteen tools, including napier_blast_radius, napier_consequence and napier_propose_change.",
     limits:
       "The token grants access to the evidence layer for one workspace. Revoke it and access stops immediately; nothing else in your account is exposed.",
   },

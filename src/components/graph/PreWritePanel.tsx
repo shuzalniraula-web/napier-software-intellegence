@@ -76,6 +76,9 @@ export function PreWritePanel({
   const [fitBusy, setFitBusy] = useState(false);
   const [fitError, setFitError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [promoteRef, setPromoteRef] = useState("");
+  const [promoteBusy, setPromoteBusy] = useState(false);
+  const [promotedMsg, setPromotedMsg] = useState<string | null>(null);
 
   const targetsKey = targets.join("\n");
   const endpoint = workspaceId
@@ -151,6 +154,35 @@ export function PreWritePanel({
       setFitError(cause instanceof Error ? cause.message : "Fit scoring failed.");
     } finally {
       setFitBusy(false);
+    }
+  };
+
+  const promoteFit = async () => {
+    if (!packet || !fit) return;
+    const landing = promoteRef.trim();
+    if (!landing) return;
+    const isPr = /^\d+$/.test(landing);
+    setPromoteBusy(true);
+    setPromotedMsg(null);
+    setFitError(null);
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "promote",
+          repository: packet.repository,
+          fitId: fit.fitId,
+          ...(isPr ? { prNumber: Number(landing) } : { ref: landing }),
+        }),
+      });
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) throw new Error(body?.error ?? `Promotion failed (HTTP ${res.status}).`);
+      setPromotedMsg(`Promoted — CI on ${landing} will resolve this prediction.`);
+    } catch (cause) {
+      setFitError(cause instanceof Error ? cause.message : "Promotion failed.");
+    } finally {
+      setPromoteBusy(false);
     }
   };
 
@@ -317,6 +349,24 @@ export function PreWritePanel({
                   ))}
                 </ol>
               )}
+              <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
+                <input
+                  value={promoteRef}
+                  onChange={(e) => setPromoteRef(e.target.value)}
+                  placeholder="Landing ref or PR number (e.g. abc1234 or 482)"
+                  className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2 py-1.5 font-mono text-[11px]"
+                  aria-label="Landing ref or PR number for promotion"
+                />
+                <button
+                  type="button"
+                  disabled={promoteBusy || !promoteRef.trim()}
+                  onClick={() => void promoteFit()}
+                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                >
+                  Promote to prediction
+                </button>
+                {promotedMsg && <span className="text-[11px] text-emerald-300">{promotedMsg}</span>}
+              </div>
               <p className="font-mono text-[10px] text-muted-foreground">{fit.fitId}</p>
             </div>
           )}

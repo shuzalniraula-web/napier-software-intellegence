@@ -644,6 +644,114 @@ export async function runVerify(
   return { ok: true, fit, persisted, predictionRecorded };
 }
 
+/** Pure promotion record: the exact ledger prediction a what-if fit becomes
+ *  once attached to a landing ref/PR. Exported for tests; the deterministic
+ *  session id means re-promoting the same fit+ref records the same
+ *  prediction identity (the scorecard loader dedupes exact ref/PR pairs). */
+export function buildPromotionPrediction(input: {
+  repository: string;
+  fitId: string;
+  packetId: string;
+  changedPaths: string[];
+  overall: number;
+  verdict: string | null;
+  ref?: string | null;
+  prNumber?: number | null;
+}): { sessionId: string; props: Record<string, unknown> } {
+  const ref = input.ref?.trim() ? input.ref.trim().slice(0, 80) : null;
+  const prNumber =
+    typeof input.prNumber === "number" && Number.isInteger(input.prNumber) && input.prNumber > 0
+      ? input.prNumber
+      : null;
+  return {
+    sessionId: shaId("loop", {
+      packetId: input.packetId,
+      repository: input.repository,
+      changedPaths: input.changedPaths,
+      ref,
+      prNumber,
+      graphSliceHash: null,
+    }),
+    props: {
+      repository: input.repository,
+      path: input.changedPaths[0] ?? "",
+      paths: input.changedPaths.slice(0, 10),
+      verdict:
+        input.verdict ??
+        (input.overall >= REPAIR_FIT_THRESHOLD ? "clear" : input.overall >= 50 ? "warn" : "block"),
+      predictedBreak: input.overall < REPAIR_FIT_THRESHOLD,
+      score: input.overall,
+      ...(ref ? { ref } : {}),
+      ...(prNumber ? { prNumber } : {}),
+      packetId: input.packetId,
+      fitId: input.fitId,
+      source: "change-loop-promoted",
+    },
+  };
+}
+
+/**
+ * Promote an exploratory what-if fit into a tracked consequence prediction.
+ * The what-if itself recorded nothing in the ledger (by design); promotion
+ * is the explicit act of attaching it to a real landing ref/PR, after which
+ * the CI outcome on that ref resolves it like any other prediction.
+ */
+export async function promoteWhatIfToPrediction(
+  ctx: LoopContext,
+  input: {
+    userId: string;
+    repository: string;
+    fitId: string;
+    ref?: string | null;
+    prNumber?: number | null;
+  },
+): Promise<
+  | { ok: true; promoted: true; predictionRecorded: boolean; fitId: string; packetId: string; predictionSessionId: string }
+  | { ok: false; error: string }
+> {
+  const ref = input.ref?.trim() ? input.ref.trim().slice(0, 80) : null;
+  const prNumber =
+    typeof input.prNumber === "number" && Number.isInteger(input.prNumber) && input.prNumber > 0
+      ? input.prNumber
+      : null;
+  if (!ref && !prNumber)
+    return { ok: false, error: "Pass ref (commit sha) and/or prNumber to promote a what-if fit." };
+  const stored = await loadStoredLoopEvent(input.fitId);
+  if (!stored || !authorizeStored(stored, input.userId, ctx.workspaceId))
+    return { ok: false, error: "Fit artifact not found for this caller. Verify the diff first, then promote that fit." };
+  const props = stored.props;
+  const fitRepository = typeof props["repository"] === "string" ? props["repository"] : "";
+  if (fitRepository && fitRepository !== input.repository)
+    return { ok: false, error: "That fit belongs to a different repository." };
+  const changedPaths = Array.isArray(props["changedPaths"])
+    ? props["changedPaths"].filter((p): p is string => typeof p === "string")
+    : [];
+  const prediction = buildPromotionPrediction({
+    repository: input.repository,
+    fitId: input.fitId,
+    packetId: typeof props["packetId"] === "string" ? props["packetId"] : "",
+    changedPaths,
+    overall: typeof props["overall"] === "number" ? props["overall"] : 0,
+    verdict: typeof props["verdict"] === "string" ? props["verdict"] : null,
+    ref,
+    prNumber,
+  });
+  const predictionRecorded = await persistLoopEvent({
+    sessionId: prediction.sessionId,
+    userId: input.userId,
+    event: "change_reviewed",
+    props: prediction.props,
+  });
+  return {
+    ok: true,
+    promoted: true,
+    predictionRecorded,
+    fitId: input.fitId,
+    packetId: typeof props["packetId"] === "string" ? props["packetId"] : "",
+    predictionSessionId: prediction.sessionId,
+  };
+}
+
 export type RepairOutcome =
   | { ok: true; fit: FitResult; persisted: boolean; refused?: boolean }
   | { ok: false; stale: true; packet: PreWritePacket }

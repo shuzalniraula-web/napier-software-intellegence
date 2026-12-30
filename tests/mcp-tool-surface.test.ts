@@ -34,7 +34,7 @@ describe("MCP tool surface", () => {
     expect(canonicalMcpToolName("get_impact")).toBe("get_impact");
   });
 
-  test("the server exposes exactly seventeen tools", () => {
+  test("the server exposes exactly eighteen tools", () => {
     const server = readFileSync("src/lib/mcp.server.ts", "utf8");
     const analysis = readFileSync("src/lib/analysis/tools.ts", "utf8");
     // Tool names all contain an underscore; "nykst" on its own is the server
@@ -55,6 +55,7 @@ describe("MCP tool surface", () => {
       "napier_consequence",
       "napier_latest_artifact",
       "napier_pre_write",
+      "napier_promote_what_if",
       "napier_propose_change",
       "napier_repair_fit",
       "napier_share_finding",

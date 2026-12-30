@@ -1,0 +1,86 @@
+{
+  "name": "napier",
+  "displayName": "Napier — Pre-Write Intelligence",
+  "description": "Pre-write briefs, what-if fit checks and fit scores for the active file, from Napier's server-side graph. Thin client: no graph extraction or scoring logic runs in the editor.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onCommand:napier.preWriteBrief",
+    "onCommand:napier.whatIfCheck",
+    "onCommand:napier.fitScore",
+    "onCommand:napier.promoteWhatIf",
+    "onCommand:napier.setToken"
+  ],
+  "main": "./out/extension.js",
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "vscode:prepublish": "npm run compile"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "napier.preWriteBrief",
+        "title": "Napier: Pre-Write Brief"
+      },
+      {
+        "command": "napier.whatIfCheck",
+        "title": "Napier: What-If Check (records nothing)"
+      },
+      {
+        "command": "napier.fitScore",
+        "title": "Napier: Fit Score Current Diff"
+      },
+      {
+        "command": "napier.promoteWhatIf",
+        "title": "Napier: Promote What-If Fit to Prediction"
+      },
+      {
+        "command": "napier.setToken",
+        "title": "Napier: Set Access Token"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "napier.preWriteBrief",
+          "when": "editorHasResource",
+          "group": "navigation"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "napier.preWriteBrief",
+          "when": "resourceFolderName",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Napier",
+      "properties": {
+        "napier.apiBaseUrl": {
+          "type": "string",
+          "default": "https://napier-software-intelligence.shuzalniraula.workers.dev",
+          "description": "Base URL of the Napier server whose change-intelligence API this extension calls."
+        },
+        "napier.repository": {
+          "type": "string",
+          "default": "",
+          "description": "Repository as owner/name. Leave empty to infer from the git remote (origin) of the open workspace."
+        }
+      }
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.0"
+  }
+}

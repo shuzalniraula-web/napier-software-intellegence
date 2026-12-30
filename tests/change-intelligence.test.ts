@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   buildPreWritePacket,
+  buildPromotionPrediction,
   parseBlastChanges,
   repairDecision,
   scoreFit,
@@ -236,6 +237,51 @@ describe("fit scoring", () => {
       { path: "src/ok.ts", before: "a", after: "b" },
     ]);
     expect(changes.map((c) => c.path)).toEqual(["src/ok.ts"]);
+  });
+});
+
+describe("what-if promotion", () => {
+  test("promotion record carries the landing ref, dedupe-stable session, and predicted-break from the fit score", () => {
+    const low = buildPromotionPrediction({
+      repository: "acme/api",
+      fitId: "fit-abc",
+      packetId: "packet-xyz",
+      changedPaths: ["src/a.ts"],
+      overall: 40,
+      verdict: "warn",
+      ref: "deadbeef",
+    });
+    expect(low.sessionId.startsWith("loop-")).toBe(true);
+    expect(low.props).toMatchObject({
+      repository: "acme/api",
+      path: "src/a.ts",
+      ref: "deadbeef",
+      predictedBreak: true,
+      score: 40,
+      verdict: "warn",
+      source: "change-loop-promoted",
+    });
+    const again = buildPromotionPrediction({
+      repository: "acme/api",
+      fitId: "fit-abc",
+      packetId: "packet-xyz",
+      changedPaths: ["src/a.ts"],
+      overall: 40,
+      verdict: "warn",
+      ref: "deadbeef",
+    });
+    expect(again.sessionId).toBe(low.sessionId);
+
+    const byPr = buildPromotionPrediction({
+      repository: "acme/api",
+      fitId: "fit-def",
+      packetId: "packet-xyz",
+      changedPaths: ["src/a.ts"],
+      overall: 95,
+      verdict: null,
+      prNumber: 482,
+    });
+    expect(byPr.props).toMatchObject({ prNumber: 482, predictedBreak: false, verdict: "clear" });
   });
 });
 
