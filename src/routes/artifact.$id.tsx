@@ -8,7 +8,6 @@ import {
   FileText,
   GitBranch,
   LoaderCircle,
-  Network,
   ShieldCheck,
 } from "lucide-react";
 import { redactSecrets } from "@/lib/scorecard-explorer";
@@ -93,108 +92,155 @@ function IssueArtifactPage({ id, refInfo }: { id: string; refInfo: IssueArtifact
     return () => { alive = false; };
   }, [id, refInfo.workspaceId, refInfo.repo, refInfo.number]);
 
-  if (error) return <main className="mx-auto max-w-2xl px-5 py-20 text-sm text-rose-400">{error}</main>;
-  if (!detail) return <main className="text-muted-foreground mx-auto flex max-w-2xl items-center gap-2 px-5 py-20 text-sm"><LoaderCircle className="size-4 animate-spin" /> Opening issue artifact…</main>;
+  if (error) return <main className="mx-auto max-w-3xl px-5 py-20 text-sm text-rose-400">{error}</main>;
+  if (!detail) return <main className="text-muted-foreground mx-auto flex max-w-3xl items-center gap-2 px-5 py-20 text-sm"><LoaderCircle className="size-4 animate-spin" /> Opening issue artifact…</main>;
 
   const causal = detail.causal;
   const verified = Boolean(causal?.verified);
   const backTo = `/team/${encodeURIComponent(refInfo.workspaceId)}?tab=issues`;
+  const primaryPath = causal?.where.primaryPath ?? detail.touchedPaths[0] ?? null;
+  const severity = detail.impact.level;
+  const connectedCount = detail.dependencies.directCount + detail.organizationImpact.totalImporters;
+  const files = (causal?.where.paths ?? detail.touchedPaths).slice(0, 12);
+  const domains = (causal?.where.areas ?? detail.areas).map((a) => a.area);
+  const services = causal?.where.services ?? detail.dependencies.services;
+  const entrypoints = causal?.where.entrypoints ?? detail.dependencies.entrypoints;
+  const dependents = detail.dependencies.direct.slice(0, 10);
+  const commits = causal?.whatHappened.linkedCommitShas ?? detail.linkedCommits.map((c) => c.sha);
+  const pulls = causal?.whatHappened.linkedPullNumbers ?? detail.linkedPulls.map((p) => p.number);
+
+  const severityTone =
+    severity === "Critical" ? "border-rose-400/40 bg-rose-500/10 text-rose-300"
+    : severity === "High" ? "border-amber-400/40 bg-amber-500/10 text-amber-300"
+    : severity === "Moderate" ? "border-sky-400/40 bg-sky-500/10 text-sky-300"
+    : "border-border bg-surface-2 text-muted-foreground";
+
   return (
-    <main className="mx-auto max-w-6xl px-5 py-12 sm:px-6">
-      <header className="space-y-2">
-        <Link to={backTo} className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-xs"><ArrowLeft className="size-3.5" /> Back to Issues</Link>
-        <p className="text-primary font-mono text-[10px] tracking-normal">Napier issue artifact · {detail.provenance?.sourceKind ?? (detail.issue.isPullRequest ? "github_pull_request" : "github_issue")}</p>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{detail.issue.title}</h1>
-        <p className="text-muted-foreground text-xs">{detail.issue.repositoryFullName} #{detail.issue.number} · {detail.issue.state} · {detail.issue.author} · {detail.issue.updatedAt ? new Date(detail.issue.updatedAt).toLocaleString() : ""}</p>
-        <div className="flex flex-wrap gap-2 pt-1">
-          <span className={verified ? "rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-400" : "rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300"}>{verified ? "Verified trace" : "Unverified"}</span>
-          <a href={detail.issue.url} target="_blank" rel="noreferrer" className="text-primary text-xs font-medium underline underline-offset-4">Open on GitHub ↗</a>
-        </div>
+    <main className="mx-auto max-w-3xl px-5 py-10 sm:px-6 sm:py-14">
+      <Link to={backTo} className="text-primary mb-8 inline-flex items-center gap-1.5 text-sm font-medium hover:underline">
+        <ArrowLeft className="size-4" /> Open issues
+      </Link>
+
+      <header className="mb-10">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-[40px] sm:leading-[1.1]">{detail.issue.title}</h1>
+        <p className="text-muted-foreground mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[13px]">
+          {primaryPath ? <span>{primaryPath}</span> : <span>{detail.issue.repositoryFullName}</span>}
+          <span aria-hidden>·</span>
+          <span className={`rounded-full border px-2 py-0.5 font-sans text-[11px] font-semibold ${severityTone}`}>{severity} impact</span>
+          <span aria-hidden>·</span>
+          <span>#{detail.issue.number} {detail.issue.state}</span>
+        </p>
       </header>
 
-      <div className="mt-10 grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-        <div className="space-y-6">
-          <Section icon={FileText} title="1. Where it sits in the project" blurb="Repo, paths, architectural area — from the stored graph.">
-            <p className="text-xs"><span className="text-muted-foreground">Repo:</span> {causal?.where.repositoryFullName ?? detail.issue.repositoryFullName}</p>
-            <p className="text-xs"><span className="text-muted-foreground">Primary path:</span> <span className="font-mono">{causal?.where.primaryPath ?? detail.touchedPaths[0] ?? "—"}</span></p>
-            {(causal?.where.paths ?? detail.touchedPaths).slice(0, 12).map((p) => <p key={p} className="font-mono text-[11px]">{p}</p>)}
-            {(causal?.where.areas ?? detail.areas).length > 0 && <p className="text-muted-foreground text-[11px]">Areas: {(causal?.where.areas ?? detail.areas).map((a) => a.area).join(", ")}</p>}
-            {(causal?.where.services ?? detail.dependencies.services).length > 0 && <p className="text-muted-foreground text-[11px]">Services: {(causal?.where.services ?? detail.dependencies.services).join(", ")}</p>}
-          </Section>
+      <div className="space-y-9">
+        <Narrative label="What broke">
+          <p className="text-[15px] leading-relaxed">{detail.issue.title}</p>
+          {detail.impact.verdict && (
+            <p className="text-muted-foreground mt-2 text-[13px] leading-relaxed">{detail.impact.verdict}</p>
+          )}
+        </Narrative>
 
-          <Section icon={Activity} title="2. What happened" blurb="Real issue/PR identity and timestamps.">
-            <dl className="grid gap-x-4 gap-y-1.5 text-[11px] sm:grid-cols-[140px_1fr]">
-              {[
-                ["Issue/PR", `#${detail.issue.number}`],
-                ["State", detail.issue.state],
-                ["Author", detail.issue.author],
-                ["Created", detail.issue.createdAt ? new Date(detail.issue.createdAt).toLocaleString() : "—"],
-                ["Updated", detail.issue.updatedAt ? new Date(detail.issue.updatedAt).toLocaleString() : "—"],
-                ["Linked commits", (causal?.whatHappened.linkedCommitShas ?? detail.linkedCommits.map((c) => c.sha)).join(", ") || "—"],
-                ["Linked PRs", (causal?.whatHappened.linkedPullNumbers ?? detail.linkedPulls.map((p) => `#${p.number}`)).join(", ") || "—"],
-                ["CI runs", (causal?.whatHappened.ciRunIds ?? []).join(", ") || "—"],
-              ].map(([k, v]) => <div key={k} className="contents"><dt className="text-muted-foreground font-medium">{k}</dt><dd className="break-all">{v}</dd></div>)}
-            </dl>
-            {detail.issue.body && <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed whitespace-pre-wrap">{detail.issue.body.slice(0, 1200)}</p>}
-          </Section>
+        <Narrative label="Why it broke">
+          <p className="text-[15px] leading-relaxed">{causal?.why ?? (verified ? "Linked trace evidence attached." : "Unverified — no linked commit/CI trace yet.")}</p>
+        </Narrative>
 
-          <Section icon={ShieldCheck} title="3. Why it broke" blurb="Causal chain backed by evidence; no fabricated proof.">
-            <p className="text-xs leading-relaxed">{causal?.why ?? (verified ? "Linked trace evidence attached." : "Unverified — no linked commit/CI trace yet.")}</p>
-            {!verified && <p className="text-muted-foreground mt-1 text-[11px]">No linked commit, diff, or CI trace was found. Napier will not invent a cause.</p>}
-            {detail.linkedCommits.slice(0, 5).map((c) => <p key={c.sha} className="font-mono text-[11px]">{c.sha} · {c.message}</p>)}
-            {detail.linkedPulls.slice(0, 5).map((p) => <p key={p.number} className="font-mono text-[11px]">PR #{p.number} · {p.title} ({p.state})</p>)}
-          </Section>
-
-          <Section icon={Network} title="4. What depends on it (blast radius)" blurb="Direct/transitive dependents and cross-repo edges from the graph.">
-            <p className="text-xs">Level {detail.impact.level} · {detail.impact.runtimeDependents} runtime dependent(s) · confidence {causal?.blastRadius.confidence ?? (verified ? "Probable" : "Unresolved")}</p>
-            <p className="text-muted-foreground text-[11px]">{detail.impact.verdict}</p>
-            {detail.dependencies.direct.slice(0, 12).map((d) => <p key={`${d.path}:${d.line}`} className="font-mono text-[11px]">{d.path}:{d.line} <span className="text-muted-foreground">({d.role})</span></p>)}
-            {detail.organizationImpact.repositories.length > 0 && (
-              <div className="mt-2 space-y-1">
-                <p className="text-[11px] font-medium">Cross-repo importers</p>
-                {detail.organizationImpact.repositories.map((r) => <p key={r.repository} className="text-[11px]"><span className="font-mono">{r.repository}</span> · {r.importers.length} importer(s) {r.sharedServices.length ? `· ${r.sharedServices.join(", ")}` : ""}</p>)}
-              </div>
-            )}
-          </Section>
-
-          <Section icon={GitBranch} title="5. Visual connection map" blurb="Focused structural map (upstream touched code → downstream dependents).">
-            <div className="rounded-lg border bg-background/50 p-3 font-mono text-[11px] leading-relaxed">
-              <p className="text-muted-foreground">Upstream / touched</p>
-              {(detail.touchedPaths.slice(0, 6).length ? detail.touchedPaths.slice(0, 6) : ["(no traced path)"]).map((p) => <p key={p}>  {p}</p>)}
-              <p className="text-primary my-1">↓ impacts</p>
-              {(detail.dependencies.direct.slice(0, 8).length ? detail.dependencies.direct.slice(0, 8) : [{ path: "(no dependents found)", role: "", line: 0 }]).map((d, i) => <p key={i}>  {d.path}{d.line ? `:${d.line}` : ""} {d.role ? `(${d.role})` : ""}</p>)}
-              {detail.organizationImpact.totalImporters > 0 && <p className="text-amber-300 mt-1">+ {detail.organizationImpact.totalImporters} cross-repo importer(s)</p>}
+        <Narrative label="Root cause">
+          {verified ? (
+            <div className="space-y-1.5">
+              {detail.linkedCommits.slice(0, 5).map((c) => (
+                <p key={c.sha} className="font-mono text-[12px] leading-relaxed">
+                  <a href={c.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">{c.sha}</a>
+                  <span className="text-muted-foreground"> · {c.message}</span>
+                </p>
+              ))}
+              {detail.linkedPulls.slice(0, 5).map((p) => (
+                <p key={p.number} className="font-mono text-[12px] leading-relaxed">
+                  <a href={p.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">PR #{p.number}</a>
+                  <span className="text-muted-foreground"> · {p.title} ({p.state})</span>
+                </p>
+              ))}
             </div>
-          </Section>
+          ) : (
+            <p className="text-muted-foreground text-[14px] leading-relaxed">
+              Unverified — no linked commit, pull request, or CI trace is attached to this issue yet. Napier will not invent a root cause.
+            </p>
+          )}
+        </Narrative>
 
-          <Section icon={Brain} title="6. How to stop it happening again" blurb="Deterministic guardrail derived from the graph evidence.">
-            <p className="text-xs leading-relaxed">{causal?.guardrail.rule ?? "Run pre-write blast radius before changing the affected code and review its dependents."}</p>
-            <p className="text-muted-foreground mt-1 text-[11px]">Source: {causal?.guardrail.source ?? "deterministic-graph"} · no LLM-generated explanation.</p>
-          </Section>
-        </div>
+        <section>
+          <p className="text-muted-foreground mb-3 text-[13px] font-medium">
+            Dependencies · connected to {connectedCount} thing{connectedCount === 1 ? "" : "s"}
+          </p>
+          <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+            <DependencyRow label={`Files · ${files.length}`} chips={files} mono />
+            <DependencyRow label={`Domains · ${domains.length}`} chips={domains} />
+            <DependencyRow label={`Services · ${services.length}`} chips={services} mono />
+            <DependencyRow label={`Entrypoints · ${entrypoints.length}`} chips={entrypoints} mono />
+            <DependencyRow
+              label={`Dependents · ${dependents.length}${detail.organizationImpact.totalImporters ? ` (+${detail.organizationImpact.totalImporters} cross-repo)` : ""}`}
+              chips={dependents.map((d) => `${d.path}${d.line ? `:${d.line}` : ""}`)}
+              mono
+            />
+          </div>
+        </section>
 
-        <div className="space-y-6">
-          <Section icon={FileText} title="Provenance" blurb="Identity and scoping for this record.">
-            <dl className="grid gap-x-4 gap-y-1.5 text-[11px] sm:grid-cols-[130px_1fr]">
-              {[
-                ["Tenant/workspace", refInfo.workspaceId],
-                ["Repository", refInfo.repo],
-                ["Source kind", detail.provenance?.sourceKind ?? (detail.issue.isPullRequest ? "github_pull_request" : "github_issue")],
-                ["External ID", detail.provenance?.externalId ?? refInfo.number],
-                ["Artifact", id],
-              ].map(([k, v]) => <div key={k} className="contents"><dt className="text-muted-foreground font-medium">{k}</dt><dd className="break-all">{v}</dd></div>)}
-            </dl>
-          </Section>
-          <Section icon={GitBranch} title="Tests / entrypoints" blurb="Recorded graph context.">
-            <p className="text-[11px]"><span className="text-muted-foreground">Tests:</span> {detail.dependencies.tests.length ? detail.dependencies.tests.join(", ") : "—"}</p>
-            <p className="text-[11px] mt-1"><span className="text-muted-foreground">Entrypoints:</span> {detail.dependencies.entrypoints.length ? detail.dependencies.entrypoints.join(", ") : "—"}</p>
-            <p className="text-[11px] mt-1"><span className="text-muted-foreground">Micro-deps:</span> {detail.dependencies.micro.slice(0,8).map((m)=>m.path).join(", ") || "—"}</p>
-          </Section>
-        </div>
+        <Narrative label="Failure pattern">
+          <p className="text-muted-foreground text-[14px] leading-relaxed">
+            No recurring failure pattern recorded yet. Patterns are derived only from resolved CI outcomes and linked traces — this issue has {commits.length || pulls.length ? "trace evidence but no resolved outcome" : "no linked trace"}.
+          </p>
+        </Narrative>
+
+        <section>
+          <p className="text-muted-foreground mb-3 text-[13px] font-medium">Code behind it</p>
+          <div className="rounded-2xl border border-border bg-surface p-5">
+            {primaryPath ? (
+              <a href={detail.codeLink} target="_blank" rel="noreferrer" className="text-primary font-mono text-[12px] hover:underline">
+                Open {primaryPath} on GitHub ↗
+              </a>
+            ) : (
+              <p className="text-muted-foreground text-[13px]">No traced file yet — link a commit/PR or run analysis to attach code evidence.</p>
+            )}
+            {detail.dependencies.tests.length > 0 && (
+              <p className="text-muted-foreground mt-3 font-mono text-[11px]">Tests: {detail.dependencies.tests.join(", ")}</p>
+            )}
+          </div>
+        </section>
+
+        <footer className="border-t border-border pt-5">
+          <p className="text-muted-foreground font-mono text-[11px] leading-relaxed">
+            {detail.provenance?.sourceKind ?? (detail.issue.isPullRequest ? "github_pull_request" : "github_issue")} · {refInfo.repo} #{refInfo.number} · tenant {refInfo.workspaceId} · artifact {id}
+          </p>
+          <p className="text-muted-foreground mt-1 text-[11px]">Deterministic graph + GitHub evidence. No LLM-generated explanation. Missing traces are marked Unverified.</p>
+        </footer>
       </div>
     </main>
   );
 }
+
+function Narrative({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <p className="text-muted-foreground mb-2.5 text-[13px] font-medium">{label}</p>
+      <div className="rounded-2xl border border-border bg-surface px-6 py-5">{children}</div>
+    </section>
+  );
+}
+
+function DependencyRow({ label, chips, mono }: { label: string; chips: string[]; mono?: boolean }) {
+  return (
+    <div className="flex flex-col gap-2 px-6 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+      <span className="text-muted-foreground shrink-0 text-[13px]">{label}</span>
+      <div className="flex flex-wrap justify-start gap-1.5 sm:justify-end">
+        {chips.length ? chips.slice(0, 14).map((chip, i) => (
+          <span key={`${chip}-${i}`} className={`rounded-lg border border-border bg-background/60 px-2.5 py-1 text-[11px] ${mono ? "font-mono" : ""}`}>
+            {chip}
+          </span>
+        )) : <span className="text-muted-foreground/70 text-[12px]">—</span>}
+      </div>
+    </div>
+  );
+}
+
 
 function GenericArtifactPage({ id }: { id: string }) {
   const [data, setData] = useState<{ artifact: Artifact; createdAt: string } | null>(null);
