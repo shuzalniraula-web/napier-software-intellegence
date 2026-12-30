@@ -454,6 +454,8 @@ function GraphPage() {
   const [liveUrlInput, setLiveUrlInput] = useState("");
   const [registeringLiveUrl, setRegisteringLiveUrl] = useState(false);
   const watchSigRef = useRef<string | null>(null);
+  const lastSeenShaRef = useRef<string | null>(null);
+  const autoIngestingRef = useRef(false);
   const pollWatch = useCallback(async () => {
     const repository = snapshot?.repository_full_name;
     if (!repository || demoMode) return;
@@ -470,9 +472,10 @@ function GraphPage() {
         openPulls?: Array<{ number: number; title: string; ci: string }>;
       } | null;
       if (!data?.success || !data.signature) return;
+      const latestSha = data.latestCommit?.sha ?? "";
       setWatch({
         checkedAt: new Date(),
-        latestSha: data.latestCommit?.sha ?? "",
+        latestSha,
         latestMessage: data.latestCommit?.message ?? "",
         openPulls: data.openPulls ?? [],
       });
@@ -515,12 +518,54 @@ function GraphPage() {
         // Monitoring read is display-only; the watchdog check above stands.
       }
       setGraphSyncedAt(new Date());
-      if (watchSigRef.current !== null && watchSigRef.current !== data.signature) {
+      const previousSignature = watchSigRef.current;
+      const previousSha = lastSeenShaRef.current;
+      watchSigRef.current = data.signature;
+      if (latestSha) lastSeenShaRef.current = latestSha;
+      if (previousSignature !== null && previousSignature !== data.signature) {
+        // A new commit means the stored snapshot is stale. Re-ingest so the
+        // graph/scorecard reflect the actual repo, then reload. PR-only CI
+        // changes just reload the existing snapshot/scorecard.
+        const commitChanged = Boolean(latestSha && previousSha && latestSha !== previousSha);
+        if (commitChanged && !autoIngestingRef.current) {
+          autoIngestingRef.current = true;
+          const [owner, repo] = repository.split("/");
+          try {
+            if (owner && repo) {
+              const ingestRes = await fetch("/api/integrations/github/ingest", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ owner, repo }),
+              });
+              if (ingestRes.ok) {
+                const raw = await readJsonSafe(ingestRes);
+                const payload = raw as ({ ingestionId?: string } & RepositorySnapshot) | null;
+                if (payload && payload.repository_full_name) {
+                  const { ingestionId: _id, ...rest } = payload as RepositorySnapshot & { ingestionId?: string };
+                  setSnapshot({
+                    repository_full_name: payload.repository_full_name,
+                    created_at: new Date().toISOString(),
+                    payload: rest,
+                  });
+                  setPathIds([]);
+                  setSelected(null);
+                  setSystemPathIds([]);
+                  setSystemSelected(null);
+                  setDossier(null);
+                  setSystemDossier(null);
+                }
+              }
+            }
+          } catch {
+            // Fall back to reloading the latest stored snapshot below.
+          } finally {
+            autoIngestingRef.current = false;
+          }
+        }
         void loadLatestSnapshot(true);
         void loadTeams(true);
         void loadPhase2(true);
       }
-      watchSigRef.current = data.signature;
     } catch {
       // Fail soft: the watchdog simply checks again next tick.
     }
