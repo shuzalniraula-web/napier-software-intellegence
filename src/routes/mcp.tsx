@@ -139,7 +139,7 @@ function McpGuidePage() {
         </p>
 
         {/* The widget used to be discoverable only by reading a comment inside
-            nykst-float.js, and this page repeated its own intro in a stray
+            Napier-float.js, and this page repeated its own intro in a stray
             paragraph. The install is now the first thing on the page: try the
             bubble here, then copy the one line that puts it on any site. */}
         <div className="mt-8">
@@ -232,7 +232,7 @@ function McpGuidePage() {
               <p className="text-muted-foreground text-[11px] leading-relaxed">
                 One command stops a risky change before it leaves your laptop.
               </p>
-              <CopyLine text="npm run nykst:hook" />
+              <CopyLine text="npm run napier:hook" />
             </div>
           </More>
 
@@ -244,7 +244,7 @@ function McpGuidePage() {
               <div>
                 <dt className="font-medium">Error 401 or a token message</dt>
                 <dd className="text-muted-foreground mt-1 leading-relaxed">
-                  No token was sent, it is still a placeholder, it does not start with nyk_, or it
+                  No token was sent, it is still a placeholder, it does not start with napier_, or it
                   was revoked. Create a new token above and use it in your agent.
                 </dd>
               </div>
@@ -259,7 +259,7 @@ function McpGuidePage() {
               <div>
                 <dt className="font-medium">An error in VS Code</dt>
                 <dd className="text-muted-foreground mt-1 leading-relaxed">
-                  Run MCP: List Servers from the command palette, choose nykst, then Show Output. It
+                  Run MCP: List Servers from the command palette, choose napier, then Show Output. It
                   prints the exact reason.
                 </dd>
               </div>

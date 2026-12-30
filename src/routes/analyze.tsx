@@ -78,7 +78,7 @@ function AnalyzePage() {
               <input
                 value={repository}
                 onChange={(e) => setRepository(e.target.value)}
-                placeholder="shuzalniraula-web/nykst-software-intellegence"
+                placeholder="shuzalniraula-web/napier-software-intellegence"
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-mono focus:border-primary"
               />
               <p className="text-[10px] text-muted-foreground mt-1">

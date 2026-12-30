@@ -22,7 +22,7 @@
   "triggers": { "crons": ["*/5 * * * *"] },
   "services": [{ "binding": "NAPIER_RUST", "service": "napier-issues" }],
   // Public configuration only. Secrets (SUPABASE_SERVICE_ROLE_KEY, GITHUB_CLIENT_SECRET,
-  // NYKST_BYOK_SECRET, ...) live in the dashboard under Settings → Variables and secrets.
+  // NAPIER_BYOK_SECRET, ...) live in the dashboard under Settings → Variables and secrets.
   "vars": {
     "SUPABASE_URL": "https://lpfjvufpibnxefqnispk.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_7XzrpmR_BfT53-68YjDYEA_g2e0ulbR",
@@ -30,6 +30,6 @@
     "GITHUB_APP_SLUG": "napier-software-intelligence",
     "NAPIER_RUST_URL": "https://napier-issues.shuzalniraula.workers.dev",
     "GITHUB_REDIRECT_URI": "https://napier-software-intelligence.shuzalniraula.workers.dev/api/integrations/github/callback",
-    "NYKST_ADMIN_GITHUB_ID": "297429012",
+    "NAPIER_ADMIN_GITHUB_ID": "297429012",
   },
 }

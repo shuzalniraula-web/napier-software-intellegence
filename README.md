@@ -13,10 +13,12 @@ agent through MCP.
 
 **Live product:** https://napier-software-intelligence.shuzalniraula.workers.dev/
 
-> Naming note: the product is **Napier**. Some internal names still use the
-> legacy `nykst_` prefix (MCP tool names, `NYKST_*` env vars, the `gate/`
-> package). Those are kept for compatibility with existing agent/CI setups —
-> they are the same product.
+> Naming note: the product is **Napier** — tool names, env vars, routes and
+> copy all use it. A few *internal storage* names still carry the legacy
+> `nykst_` prefix (database tables, cookies, browser storage keys); those
+> are kept so existing data and sessions survive, and are invisible in the
+> product. Old `nykst_*` MCP tool names and `NYKST_*` env vars remain
+> accepted for compatibility.
 
 ## What it does
 
@@ -43,7 +45,7 @@ agent through MCP.
   claims it deployed your change — your CI is authoritative.
 - **Reviews changes before they merge**: server-side safety guard before any
   PR can be created, guarded drafts, PR comments and Slack posts.
-- **Enforces itself in the pipeline**: `nykst gate` (`gate/`) runs the
+- **Enforces itself in the pipeline**: `napier gate` (`gate/`) runs the
   blast-radius check on the exact before/after contents of every changed
   file as a required CI job or a local pre-push hook. A blocked change fails
   the build or the push — no web UI needed to onboard.
@@ -172,9 +174,9 @@ fail closed with a structured error naming the problem.
 
 Public vars live in `wrangler.jsonc` (`SUPABASE_URL`,
 `SUPABASE_PUBLISHABLE_KEY`, `GITHUB_CLIENT_ID`, `GITHUB_APP_SLUG`,
-`GITHUB_REDIRECT_URI`, `NAPIER_RUST_URL`, `NYKST_ADMIN_GITHUB_ID`).
+`GITHUB_REDIRECT_URI`, `NAPIER_RUST_URL`, `NAPIER_ADMIN_GITHUB_ID`).
 Secrets (never commit values): `SUPABASE_SERVICE_ROLE_KEY`,
-`GITHUB_CLIENT_SECRET` (or `CLIENT_SECRET`), `NYKST_BYOK_SECRET` (encrypts
+`GITHUB_CLIENT_SECRET` (or `CLIENT_SECRET`), `NAPIER_BYOK_SECRET` (encrypts
 BYOK keys and Buildspace agent connections), `NAPIER_SANDBOX_URL`,
 `NAPIER_SANDBOX_KEY`, and optionally `GO_BACKEND_URL`, `CLICKHOUSE_URL`,
 `QDRANT_URL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`.
@@ -253,5 +255,5 @@ that memory durable and queryable.
 - [BENCHMARK.md](BENCHMARK.md) — generated Rust vs TypeScript benchmark
 - [LAUNCH.md](LAUNCH.md) — launch runbook and optional service config
 - [GITHUB-APP-SETUP.md](GITHUB-APP-SETUP.md) — GitHub App setup
-- [gate/README.md](gate/README.md) — `nykst gate` CI/pre-push enforcement
+- [gate/README.md](gate/README.md) — `napier gate` CI/pre-push enforcement
 - [napier-worker/README.md](napier-worker/README.md) — Rust engines and sandbox server

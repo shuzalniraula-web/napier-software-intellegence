@@ -15,7 +15,7 @@ import {
   Brain,
   Play,
 } from "lucide-react";
-import { FEATURES, TEAM_FEATURES, type Feature } from "@/components/NykstBoard";
+import { FEATURES, TEAM_FEATURES, type Feature } from "@/components/NapierBoard";
 import { bouncyOverlay, shouldDismissDrag, SPRING_TACTILE, tactile } from "@/lib/motion";
 
 /**
@@ -50,12 +50,12 @@ type Item = {
 function openCompanion() {
   window.open(
     "/companion",
-    "nykst-companion",
+    "napier-companion",
     "width=440,height=720,left=120,top=80,menubar=no,toolbar=no,location=no",
   );
 }
 
-export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function NapierPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -155,7 +155,7 @@ export function NykstPalette({ open, onClose }: { open: boolean; onClose: () => 
               // so the person lands on the answer instead of an empty field.
               window.setTimeout(() => {
                 window.dispatchEvent(
-                  new CustomEvent("nykst:evidence", { detail: { path: query.trim() } }),
+                  new CustomEvent("napier:evidence", { detail: { path: query.trim() } }),
                 );
               }, 400);
             },

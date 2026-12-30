@@ -89,7 +89,7 @@ export const handleAuthorizationServerMetadata = (request: Request) =>
 
 function signingKey(): string {
   const secret =
-    process.env["NYKST_MCP_OAUTH_SECRET"]?.trim() ||
+    (process.env["NAPIER_MCP_OAUTH_SECRET"] ?? process.env["NYKST_MCP_OAUTH_SECRET"])?.trim() ||
     process.env["CLIENT_SECRET"]?.trim() ||
     process.env["GITHUB_CLIENT_SECRET"]?.trim() ||
     process.env["SUPABASE_SERVICE_ROLE_KEY"]?.trim();

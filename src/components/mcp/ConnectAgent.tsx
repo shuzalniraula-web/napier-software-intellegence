@@ -25,12 +25,12 @@ export function ConnectAgent({
 }: {
   /** Full MCP endpoint URL, e.g. https://…/api/mcp */
   endpoint: string;
-  /** Real nyk_ token when the page already minted one; otherwise null. */
+  /** Real napier_ token when the page already minted one; otherwise null. */
   token?: string | null;
 }) {
   const [tab, setTab] = useState<Tab>("skill");
   const origin = endpoint.replace(/\/api\/mcp$/, "");
-  const bearer = token ?? "YOUR_NYKST_TOKEN";
+  const bearer = token ?? "YOUR_NAPIER_TOKEN";
   const skillInstall = [
     `mkdir -p ~/.claude/skills/napier`,
     `curl -fsSL ${origin}/api/skills/napier -o ~/.claude/skills/napier/SKILL.md`,

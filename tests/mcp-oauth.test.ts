@@ -13,7 +13,7 @@ import {
 } from "../src/lib/mcp-oauth.server";
 
 const KEY = "test-signing-key";
-process.env["NYKST_MCP_OAUTH_SECRET"] = KEY;
+process.env["NAPIER_MCP_OAUTH_SECRET"] = KEY;
 const ORIGIN = "https://napier.example.com";
 
 const clientIdFor = (redirectUris: string[]) =>

@@ -101,7 +101,7 @@ function ImpactExplorerPage() {
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    fetch(`/api/nykst/evidence?impact=1`)
+    fetch(`/api/napier/evidence?impact=1`)
       .then(async (response) => {
         const data = await readJson<{ impacts: ImpactListItem[]; repository: string }>(response);
         if (!alive) return;
@@ -137,7 +137,7 @@ function ImpactExplorerPage() {
     try {
       const data = await readJson<ImpactDetail>(
         await fetch(
-          `/api/nykst/evidence?impact=1&repository=${encodeURIComponent(impact.repository)}&path=${encodeURIComponent(impact.path)}`,
+          `/api/napier/evidence?impact=1&repository=${encodeURIComponent(impact.repository)}&path=${encodeURIComponent(impact.path)}`,
         ),
       );
       setDetail(data);

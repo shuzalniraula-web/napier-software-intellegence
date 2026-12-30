@@ -18,7 +18,7 @@ export const monitoringUnauthorized = () =>
     {
       success: false,
       error:
-        "Connect GitHub in Napier, or send Authorization: Bearer <nyk_token> (create one at /mcp).",
+        "Connect GitHub in Napier, or send Authorization: Bearer <napier_token> (create one at /mcp).",
     },
     { status: 200, headers: { "cache-control": "no-store" } },
   );

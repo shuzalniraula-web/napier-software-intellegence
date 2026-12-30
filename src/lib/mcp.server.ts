@@ -39,7 +39,11 @@ import { loadMonitoringSnapshot, runRegisteredProbe } from "@/lib/monitoring.ser
 
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const SERVER_INFO = { name: "napier", title: "Napier software graph", version: "0.1.0" };
-const TOKEN_PREFIX = "nyk_";
+const TOKEN_PREFIX = "napier_";
+/** Tokens minted before the rename start with nyk_ — they stay valid. */
+const LEGACY_TOKEN_PREFIX = "nyk_";
+const hasNapierTokenPrefix = (token: string) =>
+  token.startsWith(TOKEN_PREFIX) || token.startsWith(LEGACY_TOKEN_PREFIX);
 
 const insertSignal = (row: Record<string, unknown>) =>
   (
@@ -99,10 +103,10 @@ async function userForToken(request: Request) {
   const header = request.headers.get("authorization") ?? "";
   const token = header.replace(/^Bearer\s+/i, "").trim();
   // OAuth access tokens (Claude/ChatGPT connectors) identify the same user;
-  // static nyk_ tokens below remain for coding tools that send headers.
+  // static napier_ tokens below remain for coding tools that send headers.
   const oauthUser = userForOauthToken(token);
   if (oauthUser) return oauthUser;
-  if (!token.startsWith(TOKEN_PREFIX)) return null;
+  if (!hasNapierTokenPrefix(token)) return null;
   const { data } = await supabaseAdmin
     .from("mcp_access_tokens")
     .select("id, provider_user_id, provider_username")
@@ -1035,7 +1039,7 @@ async function attachArtifact(name: string, args: Record<string, unknown>, resul
         path: "/api/mcp",
         created_at: new Date().toISOString(),
       });
-    const origin = process.env["NYKST_PUBLIC_ORIGIN"] ?? "https://napier-software-intelligence.shuzalniraula.workers.dev";
+    const origin = (process.env["NAPIER_PUBLIC_ORIGIN"] ?? process.env["NYKST_PUBLIC_ORIGIN"]) ?? "https://napier-software-intelligence.shuzalniraula.workers.dev";
     return {
       ...(result as Record<string, unknown>),
       artifact: {
@@ -1192,6 +1196,8 @@ async function bootstrap(identity: TeamIdentity, args: Record<string, unknown>) 
           services: services.length,
           resources: resources.length,
           cycles: analysis.cycles.length,
+          whatNapierCannotSee: analysis.limitations.slice(0, 4),
+          // legacy alias for clients written before the rename
           whatNykstCannotSee: analysis.limitations.slice(0, 4),
         }
       : null,
@@ -1501,9 +1507,9 @@ function describeTokenProblem(request: Request) {
   if (!token)
     return {
       missing: true,
-      message: `No Napier access token was sent. Add the header "Authorization: Bearer nyk_…". Create a token at ${guide}`,
+      message: `No Napier access token was sent. Add the header "Authorization: Bearer napier_…". Create a token at ${guide}`,
     };
-  if (/YOUR_Nykst_TOKEN|<your-token>|TOKEN/i.test(token) && !token.startsWith(TOKEN_PREFIX))
+  if (/YOUR_NYKST_TOKEN|YOUR_NAPIER_TOKEN|<your-token>|TOKEN/i.test(token) && !hasNapierTokenPrefix(token))
     return {
       missing: false,
       message: `The token is still a placeholder. Replace it with a real token from ${guide}`,
@@ -1513,10 +1519,10 @@ function describeTokenProblem(request: Request) {
       missing: false,
       message: `This OAuth access token expired or was not issued by Napier. Reconnect in your MCP client (sign-in lasts one hour per access token; the client refreshes automatically).`,
     };
-  if (!token.startsWith(TOKEN_PREFIX))
+  if (!hasNapierTokenPrefix(token))
     return {
       missing: false,
-      message: `That is not a Napier token (they start with nyk_). Create one at ${guide}, or connect with OAuth sign-in instead.`,
+      message: `That is not a Napier token (they start with napier_). Create one at ${guide}, or connect with OAuth sign-in instead.`,
     };
   return {
     missing: false,

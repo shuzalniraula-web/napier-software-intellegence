@@ -21,7 +21,7 @@ type Safety = {
 
 type State = "loading" | "empty" | "ready" | "connect";
 
-export function NykstHealthPanel({ compact = false }: { compact?: boolean }) {
+export function NapierHealthPanel({ compact = false }: { compact?: boolean }) {
   const [state, setState] = useState<State>("loading");
   const [loop, setLoop] = useState<Loop>(null);
   const [safety, setSafety] = useState<Safety>(null);

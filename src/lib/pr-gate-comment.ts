@@ -21,7 +21,9 @@ export type CommentEvidence = {
 const MAX_BREAKS = 5;
 const MAX_TESTS = 6;
 
-export const COMMENT_MARKER = "<!-- nykst-guard -->";
+export const COMMENT_MARKER = "<!-- napier-guard -->";
+/** Pre-rename marker, still recognized so old guard comments are replaced, not duplicated. */
+export const LEGACY_COMMENT_MARKER = "<!-- nykst-guard -->";
 
 export function buildGuardComment(report: CommentEvidence): string {
   const head =

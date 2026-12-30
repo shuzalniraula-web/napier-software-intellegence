@@ -7,7 +7,7 @@
  *   napier incidents [--repo owner/repo] [--limit N] [--json]
  *   napier check <url> [--repo owner/repo] [--json]
  *
- * Auth: NAPIER_TOKEN (or NYKST_TOKEN) env var holding a scoped nyk_ token
+ * Auth: NAPIER_TOKEN (or NYKST_TOKEN) env var holding a scoped napier_ token
  * from /mcp — sent as Authorization: Bearer. Never pass a real token as a
  * CLI argument (it lands in shell history and process listings).
  * Base URL: NAPIER_API_URL, defaulting to the production Worker.
@@ -95,7 +95,7 @@ Commands:
   napier incidents [--repo owner/repo] [--limit N] [--json]
   napier check <url> [--repo owner/repo] [--json]
 
-Env: NAPIER_TOKEN (or NYKST_TOKEN)  scoped nyk_ token from /mcp
+Env: NAPIER_TOKEN (or NYKST_TOKEN)  scoped napier_ token from /mcp
      NAPIER_API_URL                  default ${DEFAULT_BASE}
      NAPIER_REPO                     default --repo value
 --json prints only the JSON document on stdout (agent-safe).`;

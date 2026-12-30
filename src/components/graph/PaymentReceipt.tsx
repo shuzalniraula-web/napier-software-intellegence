@@ -122,7 +122,7 @@ export function PaymentReceipt({ tier, amount, onClose, onDownload }: PaymentRec
               <div className="flex justify-between items-start mb-4">
                 <div>
                   <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-medium">
-                    NyKST RECEIPT
+                    NAPIER RECEIPT
                   </p>
                   <p className="mt-0.5 text-lg font-mono font-bold text-foreground">
                     #{Math.floor(Math.random() * 900000) + 100000}

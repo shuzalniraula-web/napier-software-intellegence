@@ -33,7 +33,7 @@ export async function loadInfrastructureStatus() {
   ]);
   const qdrant = Boolean(process.env["QDRANT_URL"]?.trim());
   const clickhouse = Boolean(process.env["CLICKHOUSE_URL"]?.trim());
-  const worker = process.env["NYKST_DURABLE_WORKER"]?.trim() === "1";
+  const worker = (process.env["NAPIER_DURABLE_WORKER"] ?? process.env["NYKST_DURABLE_WORKER"])?.trim() === "1";
   // Go backend (go-backend/internal/api: /health, /api/self/jobs/heal,
   // /api/team/workspaces/, /api/mcp/analyze). Env-gated like ClickHouse/
   // Qdrant: unconfigured means the in-Worker path runs, and the status

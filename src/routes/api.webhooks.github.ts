@@ -170,7 +170,7 @@ export const Route = createFileRoute("/api/webhooks/github")({
             created_at: signal.occurred_at,
           });
           if (ledgerError) console.error("[consequence-ledger] insert failed", ledgerError.message);
-          const durable = process.env["NYKST_DURABLE_WORKER"]?.trim() === "1";
+          const durable = (process.env["NAPIER_DURABLE_WORKER"] ?? process.env["NYKST_DURABLE_WORKER"])?.trim() === "1";
           if (durable) {
             try {
               const jobs = (

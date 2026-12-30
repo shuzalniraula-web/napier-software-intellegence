@@ -21,8 +21,8 @@ import {
   X,
 } from "lucide-react";
 import { GUIDES, PRODUCTION_ORIGIN } from "@/lib/mcp-guides";
-import { NykstTeamPanel } from "@/components/team/NykstTeamPanel";
-import { NykstHealthPanel } from "@/components/health/NykstHealthPanel";
+import { NapierTeamPanel } from "@/components/team/NapierTeamPanel";
+import { NapierHealthPanel } from "@/components/health/NapierHealthPanel";
 import { LegacyRiskCard } from "@/components/evidence/LegacyRiskCard";
 import type { EvidenceReport } from "@/lib/evidence";
 import { EVIDENCE_GROUPS, FEATURE_ABOUT, FEATURE_TECHNICAL } from "@/lib/board-copy";
@@ -176,7 +176,7 @@ export const TEAM_FEATURES: Feature[] = [
   },
 ];
 
-export function NykstBoard({
+export function NapierBoard({
   onClose,
   standalone = false,
   initialPath = "",
@@ -634,8 +634,8 @@ export function NykstBoard({
             )
           ) : (
             <>
-              <NykstTeamPanel />
-              <NykstHealthPanel />
+              <NapierTeamPanel />
+              <NapierHealthPanel />
             </>
           )}
         </div>
@@ -694,7 +694,7 @@ export function NykstBoard({
                   path: evidencePath.trim(),
                   ...(initialRepository ? { repository: initialRepository } : {}),
                 });
-                const response = await fetch(`/api/nykst/evidence?${params}`);
+                const response = await fetch(`/api/napier/evidence?${params}`);
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error ?? "No evidence found.");
                 setEvidence(data as EvidenceReport);

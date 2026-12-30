@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import type { GraphNode } from "@/lib/graph-data";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
-import { askNykstAi, openApiSettings } from "@/lib/ai-client";
+import { askNapierAi, openApiSettings } from "@/lib/ai-client";
 import { buildBeforeYouActEnvelope, deterministicBeforeYouAct, type ContextEnvelope } from "@/lib/before-you-act";
 import type { ConsequenceLesson } from "@/lib/neural-consequence";
 import { cn } from "@/lib/utils";
@@ -68,7 +68,7 @@ export function BeforeYouAct({
     setAiLoading(false);
     // AI narrative is an optional polish layer. It never blocks the answer above.
     try {
-      const result = await askNykstAi(
+      const result = await askNapierAi(
         `Before any code is written, explain the consequences of this intended action. Identify what must be verified, what may break, and which evidence is strongest. Do not propose code.\n\nIntent: ${current.intent}`,
         JSON.stringify(current),
       );

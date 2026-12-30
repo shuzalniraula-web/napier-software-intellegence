@@ -9,7 +9,7 @@ import {
 } from "../src/lib/byok.server";
 
 beforeEach(() => {
-  process.env["NYKST_BYOK_SECRET"] = "test-secret-for-byok-layer";
+  process.env["NAPIER_BYOK_SECRET"] = "test-secret-for-byok-layer";
 });
 
 describe("provider validation", () => {
@@ -80,7 +80,7 @@ describe("key encryption", () => {
   });
 
   test("refuses to operate without a configured secret", () => {
-    delete process.env["NYKST_BYOK_SECRET"];
+    delete process.env["NAPIER_BYOK_SECRET"];
     expect(() => encryptKey("anything")).toThrow();
   });
 });

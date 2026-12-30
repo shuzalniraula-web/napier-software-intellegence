@@ -194,7 +194,7 @@ export const FEATURE_TECHNICAL: Record<string, FeatureTechnical> = {
       "Three extras close the loop: recurrence (how many times it failed and how many the gate caught), a blast-radius preview of touching it now, and a deterministic pre-change checklist.",
     ],
     source:
-      "Aggregated from nykst_activation_events, the consequence lessons and the repository analysis — the same stored evidence the guard and the board use.",
+      "Aggregated from recorded activation events, the consequence lessons and the repository analysis — the same stored evidence the guard and the board use.",
     limits:
       "Only recorded failures appear. A repository with no outcomes yet shows the neutral empty state — Napier never invents an impact that was not observed.",
   },

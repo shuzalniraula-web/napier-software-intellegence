@@ -131,7 +131,7 @@ export type ExplorerRecord = {
 };
 
 const SECRET_KEY = /token|secret|password|passwd|api[_-]?key|authorization|cookie|credential/i;
-const SECRET_VALUE = /\b(sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{8,}|nvapi-[A-Za-z0-9_-]{8,}|Bearer\s+\S+|nyk_[A-Za-z0-9_-]{8,})\b/g;
+const SECRET_VALUE = /\b(sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{8,}|nvapi-[A-Za-z0-9_-]{8,}|Bearer\s+\S+|(?:nyk_|napier_)[A-Za-z0-9_-]{8,})\b/g;
 
 /** Deep-redact secrets before anything renders or exports. */
 export function redactSecrets(value: unknown): unknown {

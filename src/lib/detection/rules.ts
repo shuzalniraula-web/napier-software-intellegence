@@ -406,7 +406,7 @@ const exposedSecret: Detector = ({ path, lines }) => {
     if (!match) continue;
     const kind = SECRET_NAME.test(line) ? "named credential" : "credential-shaped literal";
     const variable = /^(?:const|let|var)\s+([A-Za-z_$][\w$]*)/.exec(line)?.[1] ?? "";
-    const envName = (variable || match[1] || "NYKST_SECRET")
+    const envName = (variable || match[1] || "NAPIER_SECRET")
       .replace(/([a-z])([A-Z])/g, "$1_$2")
       .toUpperCase()
       .replace(/[^A-Z0-9_]+/g, "_")

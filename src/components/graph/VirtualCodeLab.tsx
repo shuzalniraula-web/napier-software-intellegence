@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, useEffect, useCallback } from "react";
 import { childrenOf, type GraphNode } from "@/lib/graph-data";
-import { askNykstAi } from "@/lib/ai-client";
+import { askNapierAi } from "@/lib/ai-client";
 import { reviewChange, type ChangeReview } from "@/lib/change-intelligence";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import {
@@ -150,7 +150,7 @@ export function VirtualCodeLab({
       path,
       branch,
     })}`;
-    const evidenceUrl = `/api/nykst/evidence?${new URLSearchParams({
+    const evidenceUrl = `/api/napier/evidence?${new URLSearchParams({
       repository: repositoryFullName,
       path,
     })}`;
@@ -367,7 +367,7 @@ export function VirtualCodeLab({
         : []),
     ].join("\n\n");
     try {
-      const result = await askNykstAi(
+      const result = await askNapierAi(
         `Create a reviewable TypeScript code suggestion for this request: ${text}. Before writing, check the five pillars in the supplied repository context AND the supplied whole-team context: code analysis, architecture, impact, history and memory. Verify that this change cannot break any other repository in the team. Preserve exports, use only declared dependencies, never read secrets at module scope, and never write an unbounded loop. Return only the proposed code, with no markdown fences. Do not claim that it was applied.`,
         `${pillarContext}\nExisting local draft:\n${localFallback}`,
         { mode: "code" },
@@ -466,7 +466,7 @@ export function VirtualCodeLab({
           ...common,
           after: code,
           baseSha: preview.baseSha,
-          branch: `nykst/change-${Date.now()}`,
+          branch: `napier/change-${Date.now()}`,
           title: `Napier: ${prompt.trim().slice(0, 80)}`,
           commitMessage: `Napier virtual coding: ${prompt.trim().slice(0, 80)}`,
           description: `Five-pillar pre-change review passed (${review.score}/100 safety score, ${review.verdict} verdict). Affected parts: ${review.affected.join(", ")}. Napier did not run tests; repository CI is authoritative.`,
@@ -813,7 +813,7 @@ export function VirtualCodeLab({
             ) : (
               <div className="space-y-2">
                 <div className="text-muted-foreground">
-                  $ nykst run --node "{node.label}" --virtual
+                  $ napier run --node "{node.label}" --virtual
                 </div>
                 {exec.output.map((line, i) => (
                   <div

@@ -89,6 +89,7 @@ import { Route as ApiMcpToolsDotjsonRouteImport } from './routes/api.mcp.tools[.
 import { Route as ApiMonitoringCheckRouteImport } from './routes/api.monitoring.check'
 import { Route as ApiMonitoringIncidentsRouteImport } from './routes/api.monitoring.incidents'
 import { Route as ApiMonitoringLiveRouteImport } from './routes/api.monitoring.live'
+import { Route as ApiNapierEvidenceRouteImport } from './routes/api.napier.evidence'
 import { Route as ApiNykstEvidenceRouteImport } from './routes/api.nykst.evidence'
 import { Route as ApiObservabilityLiveRouteImport } from './routes/api.observability.live'
 import { Route as ApiPrecommitGuardRouteImport } from './routes/api.precommit.guard'
@@ -599,6 +600,11 @@ const ApiMonitoringIncidentsRoute = ApiMonitoringIncidentsRouteImport.update({
 const ApiMonitoringLiveRoute = ApiMonitoringLiveRouteImport.update({
   id: '/api/monitoring/live',
   path: '/api/monitoring/live',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNapierEvidenceRoute = ApiNapierEvidenceRouteImport.update({
+  id: '/api/napier/evidence',
+  path: '/api/napier/evidence',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiNykstEvidenceRoute = ApiNykstEvidenceRouteImport.update({
@@ -1295,6 +1301,7 @@ export interface FileRoutesByFullPath {
   '/api/monitoring/check': typeof ApiMonitoringCheckRoute
   '/api/monitoring/incidents': typeof ApiMonitoringIncidentsRoute
   '/api/monitoring/live': typeof ApiMonitoringLiveRoute
+  '/api/napier/evidence': typeof ApiNapierEvidenceRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/observability/live': typeof ApiObservabilityLiveRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
@@ -1484,6 +1491,7 @@ export interface FileRoutesByTo {
   '/api/monitoring/check': typeof ApiMonitoringCheckRoute
   '/api/monitoring/incidents': typeof ApiMonitoringIncidentsRoute
   '/api/monitoring/live': typeof ApiMonitoringLiveRoute
+  '/api/napier/evidence': typeof ApiNapierEvidenceRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/observability/live': typeof ApiObservabilityLiveRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
@@ -1675,6 +1683,7 @@ export interface FileRoutesById {
   '/api/monitoring/check': typeof ApiMonitoringCheckRoute
   '/api/monitoring/incidents': typeof ApiMonitoringIncidentsRoute
   '/api/monitoring/live': typeof ApiMonitoringLiveRoute
+  '/api/napier/evidence': typeof ApiNapierEvidenceRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/observability/live': typeof ApiObservabilityLiveRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
@@ -1867,6 +1876,7 @@ export interface FileRouteTypes {
     | '/api/monitoring/check'
     | '/api/monitoring/incidents'
     | '/api/monitoring/live'
+    | '/api/napier/evidence'
     | '/api/nykst/evidence'
     | '/api/observability/live'
     | '/api/precommit/guard'
@@ -2056,6 +2066,7 @@ export interface FileRouteTypes {
     | '/api/monitoring/check'
     | '/api/monitoring/incidents'
     | '/api/monitoring/live'
+    | '/api/napier/evidence'
     | '/api/nykst/evidence'
     | '/api/observability/live'
     | '/api/precommit/guard'
@@ -2246,6 +2257,7 @@ export interface FileRouteTypes {
     | '/api/monitoring/check'
     | '/api/monitoring/incidents'
     | '/api/monitoring/live'
+    | '/api/napier/evidence'
     | '/api/nykst/evidence'
     | '/api/observability/live'
     | '/api/precommit/guard'
@@ -2430,6 +2442,7 @@ export interface RootRouteChildren {
   ApiMonitoringCheckRoute: typeof ApiMonitoringCheckRoute
   ApiMonitoringIncidentsRoute: typeof ApiMonitoringIncidentsRoute
   ApiMonitoringLiveRoute: typeof ApiMonitoringLiveRoute
+  ApiNapierEvidenceRoute: typeof ApiNapierEvidenceRoute
   ApiNykstEvidenceRoute: typeof ApiNykstEvidenceRoute
   ApiObservabilityLiveRoute: typeof ApiObservabilityLiveRoute
   ApiPrecommitGuardRoute: typeof ApiPrecommitGuardRoute
@@ -3060,6 +3073,13 @@ declare module '@tanstack/react-router' {
       path: '/api/monitoring/live'
       fullPath: '/api/monitoring/live'
       preLoaderRoute: typeof ApiMonitoringLiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/napier/evidence': {
+      id: '/api/napier/evidence'
+      path: '/api/napier/evidence'
+      fullPath: '/api/napier/evidence'
+      preLoaderRoute: typeof ApiNapierEvidenceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/nykst/evidence': {
@@ -4116,6 +4136,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMonitoringCheckRoute: ApiMonitoringCheckRoute,
   ApiMonitoringIncidentsRoute: ApiMonitoringIncidentsRoute,
   ApiMonitoringLiveRoute: ApiMonitoringLiveRoute,
+  ApiNapierEvidenceRoute: ApiNapierEvidenceRoute,
   ApiNykstEvidenceRoute: ApiNykstEvidenceRoute,
   ApiObservabilityLiveRoute: ApiObservabilityLiveRoute,
   ApiPrecommitGuardRoute: ApiPrecommitGuardRoute,

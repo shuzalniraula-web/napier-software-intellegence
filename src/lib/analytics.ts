@@ -52,7 +52,7 @@ function markStep(event: ActivationEvent) {
     /* ignore storage failures */
   }
   if (typeof window !== "undefined")
-    window.dispatchEvent(new CustomEvent("nykst:activation", { detail: { event } }));
+    window.dispatchEvent(new CustomEvent("napier:activation", { detail: { event } }));
 }
 
 export function track(event: ActivationEvent, props: Record<string, unknown> = {}) {

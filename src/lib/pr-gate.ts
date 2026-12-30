@@ -1,5 +1,5 @@
 import { githubAppConfigured, installationToken } from "@/lib/github-app-auth";
-import { buildGuardComment, COMMENT_MARKER } from "@/lib/pr-gate-comment";
+import { buildGuardComment, COMMENT_MARKER, LEGACY_COMMENT_MARKER } from "@/lib/pr-gate-comment";
 import {
   checkForReport,
   postCheckRun,
@@ -443,7 +443,11 @@ async function postPullRequestComment(
       ? (response.json() as Promise<Array<{ id: number; body?: string }>>)
       : ([] as Array<{ id: number; body?: string }>),
   );
-  const prior = existing.find((comment) => (comment.body ?? "").includes(COMMENT_MARKER));
+  const prior = existing.find(
+    (comment) =>
+      (comment.body ?? "").includes(COMMENT_MARKER) ||
+      (comment.body ?? "").includes(LEGACY_COMMENT_MARKER),
+  );
 
   if (prior)
     await fetch(

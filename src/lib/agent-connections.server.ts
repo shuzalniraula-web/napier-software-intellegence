@@ -35,7 +35,7 @@ import { OPENCODE_FREE_MODELS } from "@/lib/model-catalog";
  *   qwen     api_key     → an Alibaba DashScope API key (read by Qwen Code
  *                         via --auth-type openai + OPENAI_API_KEY).
  *
- * Stored AES-256-GCM encrypted (same NYKST_BYOK_SECRET handling as BYOK
+ * Stored AES-256-GCM encrypted (same NAPIER_BYOK_SECRET handling as BYOK
  * chat keys) in `user_agent_connections`. The plaintext is decrypted only
  * server-side, only to forward to the Fly agent runner for that user's own
  * run, and is never returned to the browser, logged, or included in a job

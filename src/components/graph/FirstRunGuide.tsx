@@ -27,8 +27,8 @@ export function FirstRunGuide({ hasSnapshot }: { hasSnapshot: boolean }) {
 
   useEffect(() => {
     const refresh = () => setSteps(completedSteps());
-    window.addEventListener("nykst:activation", refresh);
-    return () => window.removeEventListener("nykst:activation", refresh);
+    window.addEventListener("napier:activation", refresh);
+    return () => window.removeEventListener("napier:activation", refresh);
   }, []);
 
   if (dismissed) return null;

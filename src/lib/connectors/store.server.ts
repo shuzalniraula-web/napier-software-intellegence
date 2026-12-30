@@ -111,7 +111,7 @@ export async function deleteConnection(userId: string, kind: ConnectorKind) {
 /* ------------------------------ signed OAuth state ------------------------------ */
 
 function stateKey() {
-  const secret = process.env["NYKST_BYOK_SECRET"]?.trim();
+  const secret = (process.env["NAPIER_BYOK_SECRET"] ?? process.env["NYKST_BYOK_SECRET"])?.trim();
   if (!secret) throw new Error("Napier key encryption is not configured.");
   return secret;
 }

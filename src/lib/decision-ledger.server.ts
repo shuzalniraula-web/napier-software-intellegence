@@ -203,7 +203,7 @@ export async function exportDecisionLedger(
   })) as LedgerRow[];
   const text = exportLedgerText(rows, format);
   const secret =
-    process.env["NYKST_INTERNAL_SECRET"]?.trim() || process.env["NYKST_BYOK_SECRET"]?.trim() || "";
+    (process.env["NAPIER_INTERNAL_SECRET"] ?? process.env["NYKST_INTERNAL_SECRET"])?.trim() || (process.env["NAPIER_BYOK_SECRET"] ?? process.env["NYKST_BYOK_SECRET"])?.trim() || "";
   const signature = secret ? createHmac("sha256", secret).update(text).digest("hex") : null;
   const verification = await verifyDecisionLedger(workspaceId);
   return { text, signature, verification, rows: rows.length };

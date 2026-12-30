@@ -101,7 +101,7 @@ function DemoIssuePage() {
       if (!silent) setLoading(true);
       try {
         const r = await fetch(
-          `/api/nykst/evidence?repository=${encodeURIComponent(DEMO_REPO)}&path=${encodeURIComponent(issue.path)}`,
+          `/api/napier/evidence?repository=${encodeURIComponent(DEMO_REPO)}&path=${encodeURIComponent(issue.path)}`,
           { cache: "no-store" },
         );
         const data = (r.ok ? await r.json() : null) as Evidence | null;

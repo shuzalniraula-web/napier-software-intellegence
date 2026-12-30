@@ -49,7 +49,7 @@ const BRANCH_PATTERN = /^[A-Za-z0-9._/-]{1,120}$/;
 
 export function sanitizeBranch(value: string) {
   const cleaned = value.replace(/[^A-Za-z0-9._/-]/g, "-").replace(/^[-./]+/, "").slice(0, 120);
-  return cleaned || "nykst/self-heal";
+  return cleaned || "napier/self-heal";
 }
 
 export type ApplyRequest = {

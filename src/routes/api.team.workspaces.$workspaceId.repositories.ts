@@ -86,7 +86,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/reposito
           } else {
             // Enqueue background job for CPU-heavy ingestion instead of running inline.
             const env = (context as any).env as any;
-            const queue = env.NYKST_REPO_ANALYSIS;
+            const queue = (env.NAPIER_REPO_ANALYSIS ?? env.NYKST_REPO_ANALYSIS);
             const jobTracker = env.JOB_TRACKER;
             if (!queue || !jobTracker) {
               return json({ error: "Background job system not configured." }, { status: 503 });

@@ -4,7 +4,7 @@ import { verifySlackSignature } from "@/lib/connectors/slack.server";
 import { connectionByExternalId } from "@/lib/connectors/store.server";
 import { loadSnapshot } from "@/lib/mcp.server";
 
-/** Slash command endpoint: Slack posts /nykst … here. Every request must be signed by Slack. */
+/** Slash command endpoint: Slack posts /napier … here. Every request must be signed by Slack. */
 const reply = (text: string, inChannel = false) =>
   Response.json({ response_type: inChannel ? "in_channel" : "ephemeral", text });
 

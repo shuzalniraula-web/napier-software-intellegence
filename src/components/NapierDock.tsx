@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ExternalLink, LayoutGrid } from "lucide-react";
-import { NykstBoard } from "@/components/NykstBoard";
-import { NykstPalette } from "@/components/NykstPalette";
+import { NapierBoard } from "@/components/NapierBoard";
+import { NapierPalette } from "@/components/NapierPalette";
 import { bouncyOverlay, tactile } from "@/lib/motion";
 
 /**
@@ -10,7 +10,7 @@ import { bouncyOverlay, tactile } from "@/lib/motion";
  * same board that runs standalone beside any coding agent. ⌘K opens the
  * command palette, so every action is one keystroke and a few letters away.
  */
-export function NykstDock() {
+export function NapierDock() {
   const [open, setOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -32,7 +32,7 @@ export function NykstDock() {
   const openCompanion = () =>
     window.open(
       "/companion",
-      "nykst-companion",
+      "napier-companion",
       "width=440,height=720,left=120,top=80,menubar=no,toolbar=no,location=no",
     );
 
@@ -48,7 +48,7 @@ export function NykstDock() {
             style={{ originX: 1, originY: 1 }}
             className="flex flex-col items-end gap-2"
           >
-            <NykstBoard onClose={() => setOpen(false)} columns />
+            <NapierBoard onClose={() => setOpen(false)} columns />
             <motion.button
               type="button"
               onClick={openCompanion}
@@ -71,7 +71,7 @@ export function NykstDock() {
         <LayoutGrid className="size-3.5" />
         Features
       </motion.button>
-      <NykstPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <NapierPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }

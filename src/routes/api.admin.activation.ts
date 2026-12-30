@@ -40,7 +40,7 @@ export const Route = createFileRoute("/api/admin/activation")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const adminId = process.env["NYKST_ADMIN_GITHUB_ID"]?.trim();
+        const adminId = (process.env["NAPIER_ADMIN_GITHUB_ID"] ?? process.env["NYKST_ADMIN_GITHUB_ID"])?.trim();
         try {
           const user = await githubUser(requireGithubToken(request));
           if (!adminId || String(user.id) !== adminId)

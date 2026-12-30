@@ -1,5 +1,5 @@
 import { createFileRoute, useLocation } from "@tanstack/react-router";
-import { NykstBoard } from "@/components/NykstBoard";
+import { NapierBoard } from "@/components/NapierBoard";
 
 /**
  * The standalone companion: a small window you keep beside any coding agent.
@@ -27,7 +27,7 @@ function Companion() {
             aria-label="Close Napier panel"
             title="Close"
             onClick={() => {
-              if (window.parent !== window) window.parent.postMessage("nykst:close", "*");
+              if (window.parent !== window) window.parent.postMessage("napier:close", "*");
               else window.close();
             }}
             className="text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded-md px-2 text-xs"
@@ -36,7 +36,7 @@ function Companion() {
           </button>
         </div>
         <div className="min-h-0 flex-1">
-          <NykstBoard standalone columns />
+          <NapierBoard standalone columns />
         </div>
       </main>
     );
@@ -44,7 +44,7 @@ function Companion() {
 
   return (
     <main className="bg-background flex h-screen items-stretch justify-center p-3">
-      <NykstBoard standalone columns />
+      <NapierBoard standalone columns />
     </main>
   );
 }

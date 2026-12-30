@@ -38,7 +38,7 @@ function tableMissing(error: { code?: string; message?: string } | null) {
 
 /** A salted pseudonym for the contributor. The salt is a server secret. */
 function pseudonym(workspaceId: string) {
-  const salt = process.env["NYKST_PRIVACY_SALT"]?.trim();
+  const salt = (process.env["NAPIER_PRIVACY_SALT"] ?? process.env["NYKST_PRIVACY_SALT"])?.trim();
   if (!salt) return null;
   return createHash("sha256").update(`${salt}:${workspaceId}`).digest("hex").slice(0, 24);
 }
@@ -226,6 +226,6 @@ export async function topIndustryPriors(limit = 8): Promise<IndustryPrior[]> {
 
 /** Whether the industry layer has anything to say right now. */
 export async function industryLayerHealth() {
-  if (!available) return { available: false, saltConfigured: Boolean(process.env["NYKST_PRIVACY_SALT"]) };
-  return { available: true, saltConfigured: Boolean(process.env["NYKST_PRIVACY_SALT"]) };
+  if (!available) return { available: false, saltConfigured: Boolean((process.env["NAPIER_PRIVACY_SALT"] ?? process.env["NYKST_PRIVACY_SALT"])) };
+  return { available: true, saltConfigured: Boolean((process.env["NAPIER_PRIVACY_SALT"] ?? process.env["NYKST_PRIVACY_SALT"])) };
 }

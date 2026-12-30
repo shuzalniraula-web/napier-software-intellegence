@@ -30,7 +30,7 @@ export function definitionFor(provider: AiProvider): ProviderDefinition {
 }
 
 function encryptionKey(): Buffer {
-  const raw = process.env["NYKST_BYOK_SECRET"];
+  const raw = (process.env["NAPIER_BYOK_SECRET"] ?? process.env["NYKST_BYOK_SECRET"]);
   if (!raw) throw new Error("Key storage is not configured.");
   return Buffer.from(raw.padEnd(32, "0").slice(0, 32), "utf8");
 }

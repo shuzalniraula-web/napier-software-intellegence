@@ -74,7 +74,7 @@ describe("finding files from text", () => {
 });
 
 describe("answers", () => {
-  test("/nykst impact reports real dependents and says what it is based on", () => {
+  test("/napier impact reports real dependents and says what it is based on", () => {
     const text = answerCommand(snapshot(), "impact src/billing/invoice.ts");
     expect(text).toContain("src/routes/checkout.tsx");
     expect(text).toContain("Based on acme/shop at abcdef1");
@@ -83,7 +83,7 @@ describe("answers", () => {
     expect(answerCommand(snapshot(), "impact nothing/here.ts")).toContain(
       "No analyzed file matches",
     );
-    expect(answerCommand(snapshot(), "")).toContain("/nykst impact");
+    expect(answerCommand(snapshot(), "")).toContain("/napier impact");
     expect(answerCommand(snapshot(), "impact")).toContain("Usage");
   });
   test("a ticket is tied to files through its text, or says it could not be", () => {

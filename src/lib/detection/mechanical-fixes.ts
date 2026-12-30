@@ -36,7 +36,7 @@ function fixExposedSecret(source: string, finding: Finding): string[] | null {
   if (!original) return null;
   const variable = /^(?:const|let|var)\s+([A-Za-z_$][\w$]*)/.exec(original)?.[1] ?? "";
   const named = /\b(api[_-]?key|secret|token|password|passwd|credential|private[_-]?key|access[_-]?key)\b\s*[:=]/i.exec(original)?.[1];
-  const envName = (variable || named || "NYKST_SECRET")
+  const envName = (variable || named || "NAPIER_SECRET")
     .replace(/([a-z])([A-Z])/g, "$1_$2")
     .toUpperCase()
     .replace(/[^A-Z0-9_]+/g, "_")

@@ -32,15 +32,9 @@ export const Route = createFileRoute("/start")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      // The entrance animation shows this mark within its first second, so it
-      // must never wait behind other requests on a cold cache.
-      {
-        rel: "preload",
-        href: "/nykst-mark.png",
-        as: "image",
-        type: "image/png",
-        fetchPriority: "high",
-      },
+      // The entrance mark is inline SVG (BrandMark), so there is no image
+      // preload to warm — a previous /nykst-mark.png preload pointed at an
+      // asset that does not exist and was removed.
     ],
   }),
   component: Landing,

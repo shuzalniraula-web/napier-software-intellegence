@@ -26,7 +26,7 @@ export const Route = createFileRoute("/api/mcp/tools.json")({
               oauthResourceMetadata: `${origin}/.well-known/oauth-protected-resource`,
               oauthAuthorizationServer: `${origin}/.well-known/oauth-authorization-server`,
               scope: MCP_SCOPE,
-              staticTokenHeader: "Authorization: Bearer nyk_… (create one at /mcp)",
+              staticTokenHeader: "Authorization: Bearer napier_… (create one at /mcp)",
             },
             tools: listMcpToolDefinitions(),
           },

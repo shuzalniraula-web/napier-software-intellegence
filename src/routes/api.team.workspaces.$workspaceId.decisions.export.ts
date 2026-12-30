@@ -18,7 +18,7 @@ export const Route = createFileRoute("/api/team/workspaces/$workspaceId/decision
           const exported = await exportDecisionLedger(params.workspaceId, format);
           const headers = new Headers({
             "content-type": format === "csv" ? "text/csv; charset=utf-8" : "application/x-ndjson; charset=utf-8",
-            "content-disposition": `attachment; filename="nykst-decisions.${format}"`,
+            "content-disposition": `attachment; filename="napier-decisions.${format}"`,
             "x-audit-entries": String(exported.rows),
             "x-audit-chain": exported.verification.valid ? "verified" : "broken",
             ...(exported.signature ? { "x-audit-signature": exported.signature } : {}),

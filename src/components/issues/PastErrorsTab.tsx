@@ -173,7 +173,7 @@ export function PastErrorsTab({ repository }: { repository: string }) {
       if (!path || evidence[error.id]) return;
       try {
         const response = await fetch(
-          `/api/nykst/evidence?repository=${encodeURIComponent(error.repository)}&path=${encodeURIComponent(path)}`,
+          `/api/napier/evidence?repository=${encodeURIComponent(error.repository)}&path=${encodeURIComponent(path)}`,
         );
         if (!response.ok) return;
         const data = (await response.json()) as Evidence;

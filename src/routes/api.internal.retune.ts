@@ -5,8 +5,8 @@ import { json } from "@/lib/integrations/github";
 
 function authorized(request: Request) {
   const expected =
-    process.env["NYKST_INTERNAL_SECRET"]?.trim() || process.env["NYKST_BYOK_SECRET"]?.trim() || "";
-  const received = request.headers.get("x-nykst-internal") ?? "";
+    (process.env["NAPIER_INTERNAL_SECRET"] ?? process.env["NYKST_INTERNAL_SECRET"])?.trim() || (process.env["NAPIER_BYOK_SECRET"] ?? process.env["NYKST_BYOK_SECRET"])?.trim() || "";
+  const received = (request.headers.get("x-napier-internal") ?? request.headers.get("x-nykst-internal")) ?? "";
   if (!expected || !received) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(received);

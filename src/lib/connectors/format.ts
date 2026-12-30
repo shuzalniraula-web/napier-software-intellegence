@@ -143,12 +143,12 @@ export function analysisFooter(snapshot: SnapshotLike) {
   return `Based on ${snapshot.repository_full_name} at ${snapshot.analysis.ref.slice(0, 7)}. Static analysis of JavaScript/TypeScript only.`;
 }
 
-/** Answer to a Slack "/nykst …" command. */
+/** Answer to a Slack "/napier …" command. */
 export function answerCommand(snapshot: SnapshotLike, text: string) {
   const [command = "help", ...rest] = text.trim().split(/\s+/);
   const argument = rest.join(" ");
   if (command === "impact") {
-    if (!argument) return "Usage: /nykst impact <file, folder or description>";
+    if (!argument) return "Usage: /napier impact <file, folder or description>";
     const paths = resolveFiles(snapshot.analysis, argument);
     if (!paths.length)
       return `No analyzed file matches "${argument}". Try a path like src/lib/auth.ts.`;
@@ -158,8 +158,8 @@ export function answerCommand(snapshot: SnapshotLike, text: string) {
     return [...architectureLines(snapshot), analysisFooter(snapshot)].join("\n");
   return [
     "Napier commands:",
-    "/nykst impact <file, folder or description>: what breaks if it changes",
-    "/nykst overview: services, data and structure of the repository",
+    "/napier impact <file, folder or description>: what breaks if it changes",
+    "/napier overview: services, data and structure of the repository",
   ].join("\n");
 }
 

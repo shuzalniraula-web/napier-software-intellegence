@@ -104,7 +104,7 @@ export function ScrollStory() {
               </Link>
               <Link
                 to="/mcp"
-                hash="floating-nykst"
+                hash="floating-napier"
                 className="text-muted-foreground hover:text-foreground"
               >
                 Get the floating Napier

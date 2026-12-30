@@ -163,7 +163,7 @@ async function localChat(
 }
 
 /** Calls Napier AI using the signed-in user's own provider key (BYOK). */
-export async function askNykstAi(
+export async function askNapierAi(
   prompt: string,
   context?: string,
   options?: { mode?: "navigator" | "code"; signal?: AbortSignal },
@@ -213,6 +213,9 @@ export async function askNykstAi(
     return { ok: false, error: "Network error while contacting Napier AI.", needsKey: false };
   }
 }
+
+/** Legacy alias kept for imports written before the Napier rename. */
+export const askNykstAi = askNapierAi;
 
 /** Discovers the models an endpoint actually serves, from the browser. */
 export async function localListModels(

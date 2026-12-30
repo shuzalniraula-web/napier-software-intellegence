@@ -110,7 +110,7 @@ export const Route = createFileRoute("/api/self/heal")({
           await githubUser(token); // validate token
 
           const env = (context as any).env as any;
-          const queue = env.NYKST_SELF_HEAL;
+          const queue = (env.NAPIER_SELF_HEAL ?? env.NYKST_SELF_HEAL);
           const jobTracker = env.JOB_TRACKER;
 
           const body = (await request.json()) as Record<string, unknown>;

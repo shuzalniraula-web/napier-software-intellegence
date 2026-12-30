@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * nykst gate — the enforcement surface for the Nykst blast-radius gate.
+ * napier gate — the enforcement surface for the Napier blast-radius gate.
  *
  * Runs the same deterministic check the MCP server runs, against your actual
  * working diff, and exits non-zero when the change would break a dependent.
@@ -8,14 +8,14 @@
  * verdict stops being advice: the pipeline cannot merge a blocked change.
  *
  * Usage:
- *   node gate/nykst-gate.mjs --base origin/main [--after-ref HEAD]
- *   NYKST_TOKEN=nyk_... node gate/nykst-gate.mjs --base main
+ *   node gate/napier-gate.mjs --base origin/main [--after-ref HEAD]
+ *   NAPIER_TOKEN=napier_... node gate/napier-gate.mjs --base main
  *
  * Options:
  *   --base <ref>        git ref to compare against (default: resolved from origin)
  *   --after-ref <ref>   read the "after" contents from this ref (default: working tree)
- *   --url <url>         Nykst MCP URL (default NYKST_URL or the hosted worker)
- *   --token <token>     Nykst access token (default NYKST_TOKEN)
+ *   --url <url>         Napier MCP URL (default NAPIER_URL or the hosted worker)
+ *   --token <token>     Napier access token (default NAPIER_TOKEN)
  *   --repository <o/r>  repository (default: detected from the origin remote)
  *   --ref <sha>         head reference recorded with the prediction (default: HEAD sha)
  *   --max-files <n>     cap on changed files per run (default 25)
@@ -72,7 +72,7 @@ export function buildGateRequest({ repository, changes, ref, workspaceId }) {
 }
 
 export function formatGateReport(report) {
-  const lines = [`nykst gate · ${report.verdict.toUpperCase()}`, report.summary ?? ""];
+  const lines = [`napier gate · ${report.verdict.toUpperCase()}`, report.summary ?? ""];
   for (const reason of report.reasons ?? []) lines.push(`  ${reason}`);
   const tests = report.verification?.tests ?? [];
   if (tests.length) lines.push(`  run before merging: ${tests.slice(0, 8).join(", ")}`);
@@ -149,7 +149,7 @@ export function parseArgs(argv) {
   return args;
 }
 
-async function callNykst(url, token, body) {
+async function callNapier(url, token, body) {
   const response = await fetch(`${url.replace(/\/$/, "")}/api/mcp`, {
     method: "POST",
     headers: {
@@ -161,14 +161,14 @@ async function callNykst(url, token, body) {
   const payload = await response.json().catch(() => null);
   const rpc = Array.isArray(payload) ? payload[0] : payload;
   if (!response.ok || rpc?.error)
-    throw new Error(rpc?.error?.message ?? `Nykst returned ${response.status}`);
+    throw new Error(rpc?.error?.message ?? `Napier returned ${response.status}`);
   const result = rpc?.result ?? {};
   if (result.isError) throw new Error(result.content?.[0]?.text ?? "The gate call failed.");
   return result.structuredContent ?? JSON.parse(result.content?.[0]?.text ?? "{}");
 }
 
 /**
- * Self-onboarding: Nykst has never analyzed this repository, so map it now
+ * Self-onboarding: Napier has never analyzed this repository, so map it now
  * through the same ingest endpoint the product uses. The first gate run of a
  * new repo is therefore also its onboarding run — no web UI required.
  */
@@ -176,16 +176,16 @@ async function ensureMapped(url, repository, githubToken) {
   if (!githubToken) {
     console.error(
       [
-        `Nykst has no analysis of ${repository} yet.`,
+        `Napier has no analysis of ${repository} yet.`,
         "  Map it once, or make the gate self-onboarding:",
-        `  NYKST_GITHUB_TOKEN=gho_... node gate/nykst-gate.mjs --base main`,
+        `  NAPIER_GITHUB_TOKEN=gho_... node gate/napier-gate.mjs --base main`,
       ].join("\n"),
     );
     process.exitCode = 2;
     return false;
   }
   const [owner, repo] = repository.split("/");
-  process.stdout.write(`nykst gate · mapping ${repository} for the first time… `);
+  process.stdout.write(`napier gate · mapping ${repository} for the first time… `);
   const response = await fetch(`${url.replace(/\/$/, "")}/api/integrations/github/ingest`, {
     method: "POST",
     headers: {
@@ -203,16 +203,16 @@ async function ensureMapped(url, repository, githubToken) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const url = args.url || process.env["NYKST_URL"] || DEFAULT_URL;
-  const token = args.token || process.env["NYKST_TOKEN"] || "";
+  const url = args.url || (process.env["NAPIER_URL"] ?? process.env["NYKST_URL"]) || DEFAULT_URL;
+  const token = args.token || (process.env["NAPIER_TOKEN"] ?? process.env["NYKST_TOKEN"]) || "";
   const maxFiles = Number(args["max-files"]) || 25;
   if (!token)
     return finish(
       2,
       [
-        "nykst gate is not configured.",
+        "napier gate is not configured.",
         "  1. Create an access token at https://napier-software-intelligence.shuzalniraula.workers.dev/mcp",
-        "  2. Run again with NYKST_TOKEN=nyk_... (or --token)",
+        "  2. Run again with NAPIER_TOKEN=napier_... (or --token)",
       ].join("\n"),
     );
 
@@ -232,7 +232,7 @@ async function main() {
   const base = resolveBaseRef(args.base);
   const paths = changedFiles(base, maxFiles);
   if (!paths.length) {
-    console.log(`nykst gate · CLEAR\n  no gated source files changed against ${base}`);
+    console.log(`napier gate · CLEAR\n  no gated source files changed against ${base}`);
     return finish(0, "");
   }
 
@@ -254,18 +254,18 @@ async function main() {
     }
   })();
 
-  const githubToken = args["github-token"] || process.env["NYKST_GITHUB_TOKEN"] || "";
+  const githubToken = args["github-token"] || (process.env["NAPIER_GITHUB_TOKEN"] ?? process.env["NYKST_GITHUB_TOKEN"]) || "";
   const body = buildGateRequest({ repository, changes, ref: headSha, workspaceId: args.workspaceId });
   let report;
   try {
-    report = await callNykst(url, token, body);
+    report = await callNapier(url, token, body);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const unmapped = /no analysis found|ingested before code analysis/i.test(message);
     if (!unmapped) throw error;
     const mapped = await ensureMapped(url, repository, githubToken);
     if (!mapped) return;
-    report = await callNykst(url, token, body);
+    report = await callNapier(url, token, body);
   }
   if (args.json) console.log(JSON.stringify(report, null, 1));
   else console.log(formatGateReport(report));
@@ -281,7 +281,7 @@ const invokedDirectly =
   process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
 if (invokedDirectly) {
   main().catch((error) => {
-    console.error(`nykst gate failed: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`napier gate failed: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 2;
   });
 }

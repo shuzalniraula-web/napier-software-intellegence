@@ -101,9 +101,9 @@ export function BuildspaceSimple({
   const GATE_SNIPPET = [
     "# Guard every push with Napier (once per repo):",
     "# 1. Create a token on Napier's MCP page",
-    "# 2. Add it as NYKST_TOKEN in your repo's GitHub secrets",
+    "# 2. Add it as NAPIER_TOKEN in your repo's GitHub secrets",
     "# 3. Add gate/github-actions.yml from the Napier repo as",
-    "#    .github/workflows/nykst-gate.yml and require that check",
+    "#    .github/workflows/napier-gate.yml and require that check",
     "# Optional local pre-push hook:",
     "node gate/install-hook.mjs",
   ].join("\n");

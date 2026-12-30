@@ -1,26 +1,26 @@
 /*
- * Nykst Float — a Loom-style bubble you can drop into any web page.
+ * Napier Float — a Loom-style bubble you can drop into any web page.
  *
  * Install (one line):
- *   <script src="https://napier-software-intelligence.shuzalniraula.workers.dev/nykst-float.js"></script>
+ *   <script src="https://napier-software-intelligence.shuzalniraula.workers.dev/Napier-float.js"></script>
  *
  * Bookmarklet:
- *   javascript:(function(){var s=document.createElement('script');s.src='https://napier-software-intelligence.shuzalniraula.workers.dev/nykst-float.js';document.body.appendChild(s)})()
+ *   javascript:(function(){var s=document.createElement('script');s.src='https://napier-software-intelligence.shuzalniraula.workers.dev/Napier-float.js';document.body.appendChild(s)})()
  *
  * No token, no build step, no framework. The bubble drags, remembers its
- * position, and opens the full Nykst board in a panel. Everything inside the
- * panel runs on Nykst's own origin, so the host page cannot see your data.
+ * position, and opens the full Napier board in a panel. Everything inside the
+ * panel runs on Napier's own origin, so the host page cannot see your data.
  */
 (function () {
   "use strict";
-  if (window.__nykstFloatLoaded) return;
-  window.__nykstFloatLoaded = true;
+  if (window.__napierFloatLoaded) return;
+  window.__napierFloatLoaded = true;
 
   var ORIGIN = "https://napier-software-intelligence.shuzalniraula.workers.dev";
   var PANEL_URL = ORIGIN + "/companion?embed=1";
-  var HOST_ID = "nykst-float-host";
-  var POS_KEY = "nykst-float-position";
-  var OPEN_KEY = "nykst-float-open";
+  var HOST_ID = "napier-float-host";
+  var POS_KEY = "napier-float-position";
+  var OPEN_KEY = "napier-float-open";
 
   var host = document.getElementById(HOST_ID);
   if (!host) {
@@ -57,18 +57,18 @@
   bubble.className = "bubble";
   bubble.setAttribute("role", "button");
   bubble.setAttribute("tabindex", "0");
-  bubble.setAttribute("aria-label", "Open the floating Nykst board");
-  bubble.innerHTML = '<span class="dot"></span><span>Nykst</span>';
+  bubble.setAttribute("aria-label", "Open the floating Napier board");
+  bubble.innerHTML = '<span class="dot"></span><span>Napier</span>';
   wrap.appendChild(bubble);
 
   var panel = document.createElement("div");
   panel.className = "panel hidden";
   panel.innerHTML =
-    '<div class="bar"><span class="dot"></span><span>Nykst</span>' +
+    '<div class="bar"><span class="dot"></span><span>Napier</span>' +
     '<span class="sub">Everything · Evidence · Team</span>' +
-    '<a href="' + ORIGIN + '" target="_blank" rel="noopener" title="Open Nykst in a new tab">Full board ↗</a>' +
+    '<a href="' + ORIGIN + '" target="_blank" rel="noopener" title="Open Napier in a new tab">Full board ↗</a>' +
     '<button class="x" title="Close panel" aria-label="Close panel">×</button></div>' +
-    '<iframe title="Nykst board" loading="lazy" referrerpolicy="no-referrer"></iframe>';
+    '<iframe title="Napier board" loading="lazy" referrerpolicy="no-referrer"></iframe>';
   wrap.appendChild(panel);
 
   var frame = panel.querySelector("iframe");
@@ -161,7 +161,7 @@
   window.addEventListener("resize", clamp);
   window.addEventListener("message", function (event) {
     if (event.origin !== ORIGIN) return;
-    if (event.data === "nykst:close") setOpen(false);
+    if (event.data === "napier:close" || event.data === "nykst:close") setOpen(false);
   });
 
   clamp();

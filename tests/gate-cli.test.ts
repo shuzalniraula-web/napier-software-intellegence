@@ -5,7 +5,7 @@ import {
   formatGateReport,
   isGateablePath,
   parseRepositoryName,
-} from "../gate/nykst-gate.mjs";
+} from "../gate/napier-gate.mjs";
 import { normalizeGithubWebhook } from "../src/lib/production-signals";
 
 describe("gate cli", () => {

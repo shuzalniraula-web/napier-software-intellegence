@@ -9,7 +9,7 @@
  */
 
 export const PRODUCTION_ORIGIN = "https://napier-software-intelligence.shuzalniraula.workers.dev";
-export const TOKEN_PLACEHOLDER = "YOUR_Nykst_TOKEN";
+export const TOKEN_PLACEHOLDER = "YOUR_NAPIER_TOKEN";
 
 export type GuideContext = { url: string; token: string };
 
@@ -40,16 +40,16 @@ const json = (value: unknown) => JSON.stringify(value, null, 2);
 const vscodeConfig = (url: string) =>
   json({
     servers: {
-      nykst: {
+      napier: {
         type: "http",
         url,
-        headers: { Authorization: "Bearer ${input:nykst-token}" },
+        headers: { Authorization: "Bearer ${input:napier-token}" },
       },
     },
     inputs: [
       {
         type: "promptString",
-        id: "nykst-token",
+        id: "napier-token",
         description: "Napier access token",
         password: true,
       },
@@ -72,7 +72,7 @@ export const GUIDES: Guide[] = [
         title: "Server URL",
         language: "markdown",
         code: ({ url }) => url,
-        note: "Claude discovers Napier's OAuth sign-in from this URL automatically. It never needs a nyk_ token.",
+        note: "Claude discovers Napier's OAuth sign-in from this URL automatically. It never needs a napier_ token.",
       },
     ],
     verify:
@@ -93,7 +93,7 @@ export const GUIDES: Guide[] = [
         title: "Server URL",
         language: "markdown",
         code: ({ url }) => url,
-        note: "ChatGPT discovers Napier's OAuth sign-in from this URL automatically. It never needs a nyk_ token.",
+        note: "ChatGPT discovers Napier's OAuth sign-in from this URL automatically. It never needs a napier_ token.",
       },
     ],
     verify:
@@ -106,14 +106,14 @@ export const GUIDES: Guide[] = [
     steps: [
       "Make sure Claude Code is installed: running claude --version in a terminal should print a version.",
       "Run the command below in any terminal (macOS, Linux, Windows PowerShell or Command Prompt).",
-      "Start Claude Code and type /mcp. nykst should be listed as connected.",
+      "Start Claude Code and type /mcp. napier should be listed as connected.",
     ],
     snippets: [
       {
         title: "Terminal",
         language: "bash",
         code: ({ url, token }) =>
-          `claude mcp add --transport http --scope user nykst ${url} --header "Authorization: Bearer ${token}"`,
+          `claude mcp add --transport http --scope user napier ${url} --header "Authorization: Bearer ${token}"`,
         note: "--scope user makes it available in all your projects. Drop it to add Napier to the current project only.",
       },
       {
@@ -122,17 +122,17 @@ export const GUIDES: Guide[] = [
         code: ({ url }) =>
           json({
             mcpServers: {
-              nykst: {
+              napier: {
                 type: "http",
                 url,
-                headers: { Authorization: "Bearer ${NYKST_TOKEN}" },
+                headers: { Authorization: "Bearer ${NAPIER_TOKEN}" },
               },
             },
           }),
-        note: "Commit this file, not your token. Each teammate creates their own token and exports NYKST_TOKEN in their shell.",
+        note: "Commit this file, not your token. Each teammate creates their own token and exports NAPIER_TOKEN in their shell.",
       },
     ],
-    verify: "claude mcp list shows nykst as ✔ Connected, or type /mcp inside a session.",
+    verify: "claude mcp list shows napier as ✔ Connected, or type /mcp inside a session.",
   },
   {
     id: "cursor",
@@ -140,16 +140,16 @@ export const GUIDES: Guide[] = [
     summary: "Add a server to Cursor's MCP config file.",
     steps: [
       "Open ~/.cursor/mcp.json (all projects) or .cursor/mcp.json (this project). Create it if it doesn't exist.",
-      "Paste the block below. If the file already lists servers, add only the nykst entry inside mcpServers.",
-      "Open Cursor Settings → MCP. nykst should show a green dot and its tools.",
+      "Paste the block below. If the file already lists servers, add only the napier entry inside mcpServers.",
+      "Open Cursor Settings → MCP. napier should show a green dot and its tools.",
     ],
     snippets: [
       {
         title: "~/.cursor/mcp.json",
         language: "json",
         code: ({ url, token }) =>
-          json({ mcpServers: { nykst: { url, headers: { Authorization: `Bearer ${token}` } } } }),
-        note: 'For a config file you commit to git, use "Bearer ${env:NYKST_TOKEN}" instead of the token and set that environment variable.',
+          json({ mcpServers: { napier: { url, headers: { Authorization: `Bearer ${token}` } } } }),
+        note: 'For a config file you commit to git, use "Bearer ${env:NAPIER_TOKEN}" instead of the token and set that environment variable.',
       },
     ],
     verify:
@@ -164,7 +164,7 @@ export const GUIDES: Guide[] = [
       "Create .vscode/mcp.json in your project (or run the command MCP: Open User Configuration for all projects).",
       "Paste the first block below into that file. It is file content, not a terminal command. Or use one of the terminal options, which create the file for you.",
       "VS Code shows a Start button above the server entry. Click it and paste your token when prompted.",
-      "Open Copilot Chat in Agent mode and check the tools icon for nykst.",
+      "Open Copilot Chat in Agent mode and check the tools icon for napier.",
     ],
     snippets: [
       {
@@ -189,7 +189,7 @@ export const GUIDES: Guide[] = [
       },
     ],
     verify:
-      "The tools icon in Copilot Chat (Agent mode) lists Napier's tools. If there is an error, run the command MCP: List Servers, choose nykst and pick Show Output to read it.",
+      "The tools icon in Copilot Chat (Agent mode) lists Napier's tools. If there is an error, run the command MCP: List Servers, choose napier and pick Show Output to read it.",
   },
   {
     id: "codex",
@@ -205,43 +205,43 @@ export const GUIDES: Guide[] = [
         title: "Terminal (macOS/Linux)",
         language: "bash",
         code: ({ url, token }) =>
-          `export NYKST_TOKEN="${token}"\ncodex mcp add nykst --url ${url} --bearer-token-env-var NYKST_TOKEN`,
+          `export NAPIER_TOKEN="${token}"\ncodex mcp add napier --url ${url} --bearer-token-env-var NAPIER_TOKEN`,
       },
       {
         title: "Terminal (Windows PowerShell)",
         language: "bash",
         code: ({ url, token }) =>
-          `setx NYKST_TOKEN "${token}"\n# Close and reopen the terminal, then:\ncodex mcp add nykst --url ${url} --bearer-token-env-var NYKST_TOKEN`,
+          `setx NAPIER_TOKEN "${token}"\n# Close and reopen the terminal, then:\ncodex mcp add napier --url ${url} --bearer-token-env-var NAPIER_TOKEN`,
         note: "export doesn't exist on Windows. setx saves the variable for new terminals.",
       },
       {
         title: "Or edit ~/.codex/config.toml",
         language: "toml",
         code: ({ url }) =>
-          `[mcp_servers.nykst]\nurl = "${url}"\nbearer_token_env_var = "NYKST_TOKEN"`,
+          `[mcp_servers.napier]\nurl = "${url}"\nbearer_token_env_var = "NAPIER_TOKEN"`,
         note: "Use .codex/config.toml in a project to scope it to that project.",
       },
     ],
-    verify: "codex mcp list shows nykst as enabled with a Bearer token.",
+    verify: "codex mcp list shows napier as enabled with a Bearer token.",
   },
   {
     id: "gemini",
     name: "Gemini CLI",
     summary: "One command, or edit settings.json.",
-    steps: ["Run the command below.", "Start Gemini CLI and run /mcp to see nykst and its tools."],
+    steps: ["Run the command below.", "Start Gemini CLI and run /mcp to see napier and its tools."],
     snippets: [
       {
         title: "Terminal",
         language: "bash",
         code: ({ url, token }) =>
-          `gemini mcp add --transport http --header "Authorization: Bearer ${token}" nykst ${url}`,
+          `gemini mcp add --transport http --header "Authorization: Bearer ${token}" napier ${url}`,
       },
       {
         title: "Or edit ~/.gemini/settings.json",
         language: "json",
         code: ({ url, token }) =>
           json({
-            mcpServers: { nykst: { httpUrl: url, headers: { Authorization: `Bearer ${token}` } } },
+            mcpServers: { napier: { httpUrl: url, headers: { Authorization: `Bearer ${token}` } } },
           }),
         note: "Use .gemini/settings.json in a project to scope it to that project.",
       },
@@ -254,8 +254,8 @@ export const GUIDES: Guide[] = [
     summary: "One entry in opencode.json — Napier in every project.",
     steps: [
       "Open opencode.json in your project (or the global one in ~/.config/opencode/).",
-      'Add the entry below inside "mcp". If mcp already exists, add only the nykst key.',
-      "Restart OpenCode and confirm nykst shows as a connected MCP server.",
+      'Add the entry below inside "mcp". If mcp already exists, add only the napier key.',
+      "Restart OpenCode and confirm napier shows as a connected MCP server.",
     ],
     snippets: [
       {
@@ -264,7 +264,7 @@ export const GUIDES: Guide[] = [
         code: ({ url, token }) =>
           json({
             mcp: {
-              nykst: {
+              napier: {
                 type: "remote",
                 url,
                 headers: { Authorization: `Bearer ${token}` },
@@ -283,7 +283,7 @@ export const GUIDES: Guide[] = [
     summary: "Add a server from Cascade's MCP settings.",
     steps: [
       "In Cascade, open the MCP servers panel and choose Configure. This opens your mcp_config.json.",
-      "Add the nykst entry to mcpServers. Windsurf reads the token from an environment variable, so export NYKST_TOKEN first and restart Windsurf.",
+      "Add the napier entry to mcpServers. Windsurf reads the token from an environment variable, so export NAPIER_TOKEN first and restart Windsurf.",
       "Press Refresh in the MCP panel.",
     ],
     snippets: [
@@ -293,20 +293,20 @@ export const GUIDES: Guide[] = [
         code: ({ url }) =>
           json({
             mcpServers: {
-              nykst: { serverUrl: url, headers: { Authorization: "Bearer ${env:NYKST_TOKEN}" } },
+              napier: { serverUrl: url, headers: { Authorization: "Bearer ${env:NAPIER_TOKEN}" } },
             },
           }),
       },
       {
         title: "Terminal (macOS/Linux)",
         language: "bash",
-        code: ({ token }) => `export NYKST_TOKEN="${token}"`,
+        code: ({ token }) => `export NAPIER_TOKEN="${token}"`,
         note: "Put it in ~/.zshrc or ~/.bashrc so it survives restarts.",
       },
       {
         title: "Terminal (Windows PowerShell)",
         language: "bash",
-        code: ({ token }) => `setx NYKST_TOKEN "${token}"`,
+        code: ({ token }) => `setx NAPIER_TOKEN "${token}"`,
         note: "Restart Windsurf afterwards so it picks up the variable.",
       },
     ],
@@ -327,7 +327,7 @@ export const GUIDES: Guide[] = [
         code: ({ url, token }) =>
           json({
             mcpServers: {
-              nykst: {
+              napier: {
                 type: "streamableHttp",
                 url,
                 headers: { Authorization: `Bearer ${token}` },
@@ -338,7 +338,7 @@ export const GUIDES: Guide[] = [
           }),
       },
     ],
-    verify: "nykst shows a green dot in Cline's MCP Servers list.",
+    verify: "napier shows a green dot in Cline's MCP Servers list.",
   },
   {
     id: "zed",
@@ -351,11 +351,11 @@ export const GUIDES: Guide[] = [
         language: "json",
         code: ({ url, token }) =>
           json({
-            context_servers: { nykst: { url, headers: { Authorization: `Bearer ${token}` } } },
+            context_servers: { napier: { url, headers: { Authorization: `Bearer ${token}` } } },
           }),
       },
     ],
-    verify: "In the Agent panel's settings, nykst shows a green indicator.",
+    verify: "In the Agent panel's settings, napier shows a green indicator.",
   },
   {
     id: "claude-desktop",
@@ -373,17 +373,17 @@ export const GUIDES: Guide[] = [
         code: ({ url, token }) =>
           json({
             mcpServers: {
-              nykst: {
+              napier: {
                 command: "npx",
-                args: ["-y", "mcp-remote", url, "--header", "Authorization:${NYKST_AUTH}"],
-                env: { NYKST_AUTH: `Bearer ${token}` },
+                args: ["-y", "mcp-remote", url, "--header", "Authorization:${NAPIER_AUTH}"],
+                env: { NAPIER_AUTH: `Bearer ${token}` },
               },
             },
           }),
         note: "The token is in an env value on purpose: mcp-remote breaks on spaces inside args on some systems.",
       },
     ],
-    verify: 'Click the connectors icon under the chat box. "nykst" and its tools are listed.',
+    verify: 'Click the connectors icon under the chat box. "napier" and its tools are listed.',
     caveat:
       "Prefer claude.ai on the web? Use the Claude connector guide instead — it signs in with OAuth and needs no bridge.",
   },
@@ -595,6 +595,6 @@ Treat warn as evidence: say what you saw and continue deliberately. Never silent
 export const RULE_FILES = [
   { tool: "Claude Code", file: "CLAUDE.md" },
   { tool: "Codex, Cursor, Windsurf and others", file: "AGENTS.md" },
-  { tool: "Cursor", file: ".cursor/rules/nykst.mdc" },
+  { tool: "Cursor", file: ".cursor/rules/napier.mdc" },
   { tool: "GitHub Copilot", file: ".github/copilot-instructions.md" },
 ];

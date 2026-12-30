@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import type { GraphNode } from "@/lib/graph-data";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
-import { askNykstAi, openApiSettings } from "@/lib/ai-client";
+import { askNapierAi, openApiSettings } from "@/lib/ai-client";
 import { deterministicAnswer } from "@/lib/deterministic-answer";
 import {
   buildCoreAiEvidence,
@@ -385,7 +385,7 @@ export function CoreAiRail({
     // AI narrative is an optional layer on top of the deterministic answer.
     // It is tried silently; it never blocks the answer above.
     try {
-      const result = await askNykstAi(
+      const result = await askNapierAi(
         coreAiPrompt({ question, pillar, sources: bundle.sources }),
         bundle.context,
       );
@@ -405,7 +405,7 @@ export function CoreAiRail({
     const requestScope = scopeKeyRef.current;
     requestRef.current = controller;
     try {
-      const result = await askNykstAi(
+      const result = await askNapierAi(
         coreAiPrompt({ question, pillar, sources: bundle.sources }),
         bundle.context,
         { signal: controller.signal },
