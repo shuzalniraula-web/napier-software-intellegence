@@ -38,6 +38,7 @@ import { CoworkAgents } from "./CoworkAgents";
 import { VirtualCodeLab } from "./VirtualCodeLab";
 import { BuildspaceSimple, type AnalyzedFileLike } from "./BuildspaceSimple";
 import { DottedOrb } from "./DottedOrb";
+import { CalmInlineSummary } from "./CalmInlineSummary";
 import { OPENCODE_FREE_MODELS, OPENCODE_FREE_SHORTLIST } from "@/lib/model-catalog";
 import { SafeBoundary } from "@/components/SafeBoundary";
 import { openApiSettings } from "@/lib/ai-client";
@@ -3796,19 +3797,26 @@ function MentorPanelInner({
                   ) : null}
                 </p>
               ) : null}
-              {/* The issue's own words, once. For findings (Blast / Drift /
-                  Ready / Blocked) the evidence sentence lives in the
-                  "Why …" card below instead of being repeated here. */}
-              {(issueDetail?.issue.body ||
-                (selectedIssue.tab === "open" ? selectedIssue.evidence : undefined)) && (
-                <p className="text-muted-foreground mt-3 max-h-40 overflow-y-auto whitespace-pre-wrap text-[11px] leading-relaxed">
-                  {issueDetail?.issue.body ||
-                    (selectedIssue.tab === "open" ? selectedIssue.evidence : undefined)}
-                </p>
-              )}
-            </section>
+              </section>
 
-            {(() => {
+                        <CalmInlineSummary
+              title={issueDetail?.issue.title ?? selectedIssue.title}
+              evidence={selectedIssue.evidence}
+              body={issueDetail?.issue.body}
+              url={issueDetail?.issue.url || selectedIssue.url}
+              files={issueDetail?.touchedPaths?.length ? issueDetail.touchedPaths : selectedIssue.files}
+              directCount={(issueDetail as unknown as { dependencies?: { directCount?: number } } | null)?.dependencies?.directCount}
+              runtimeDependents={(issueDetail as unknown as { impact?: { runtimeDependents?: number } } | null)?.impact?.runtimeDependents}
+              crossCount={(issueDetail as unknown as { organizationImpact?: { totalImporters?: number } } | null)?.organizationImpact?.totalImporters}
+              why={(issueDetail as unknown as { causal?: { why?: string } } | null)?.causal?.why}
+              guardrail={(issueDetail as unknown as { causal?: { guardrail?: { rule?: string } } } | null)?.causal?.guardrail?.rule}
+            />
+            <details className="group rounded-2xl border border-border/70 px-4 py-3">
+              <summary className="text-muted-foreground hover:text-foreground cursor-pointer list-none text-xs font-medium transition-colors">
+                Technical details &amp; graph evidence
+              </summary>
+              <div className="mt-3 space-y-4">
+{(() => {
               // One detail for every issue type: the same cards the workspace
               // page shows, filled from whatever is honestly known here.
               const depth = selectedIssue.issueId
@@ -4442,6 +4450,8 @@ function MentorPanelInner({
                 </>
               );
             })()}
+            </div>
+            </details>
           </div>
         )}
 
