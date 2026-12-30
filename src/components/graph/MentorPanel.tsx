@@ -3108,6 +3108,7 @@ function MentorPanelInner({
   expanded = false,
   onOpenBuildspace,
   onOpenIssueDependencies,
+  demoMode = false,
 }: {
   node: GraphNode;
   role: RoleDef;
@@ -3129,6 +3130,8 @@ function MentorPanelInner({
   expanded?: boolean;
   /** Co Work synthesis handoff: switch the workspace to Buildspace. */
   onOpenBuildspace?: (() => void) | undefined;
+  /** Explicit demo mode only. Never enable for a real connected repository. */
+  demoMode?: boolean;
   /** Issue click opens the (^) dependency ribbon (single-repo graph page).
       Return true when the ribbon opened. */
   onOpenIssueDependencies?: ((
@@ -3631,7 +3634,7 @@ function MentorPanelInner({
   const activeIssueTab = ISSUE_TABS.find((t) => t.id === issueTab);
   const activeIssueCount =
     issueTab === "open"
-      ? panelIssues.length || DEMO_ISSUES.length
+      ? panelIssues.length || (demoMode ? DEMO_ISSUES.length : 0)
       : classifyState.status === "done"
         ? issueTab === "blast"
           ? classifyState.data.blastRisk.length
@@ -4462,7 +4465,7 @@ function MentorPanelInner({
                 const active = issueTab === tab.id;
                 const count =
                   tab.id === "open"
-                    ? panelIssues.length || DEMO_ISSUES.length
+                    ? panelIssues.length || (demoMode ? DEMO_ISSUES.length : 0)
                     : classifyState.status === "done"
                       ? tab.id === "blast"
                         ? classifyState.data.blastRisk.length
@@ -4607,7 +4610,7 @@ function MentorPanelInner({
                       </p>
                     )}
                     {(() => {
-                      const displayIssues = (panelIssues.length ? panelIssues : DEMO_ISSUES).map(
+                      const displayIssues = (panelIssues.length ? panelIssues : (demoMode ? DEMO_ISSUES : [])).map(
                         (issue) => ({
                           ...issue,
                           evidence:
@@ -4635,6 +4638,14 @@ function MentorPanelInner({
                           <p className="text-muted-foreground mb-2 font-mono text-[9px]">
                             {displayIssues.length} open issue(s) — click one to open it right here
                           </p>
+                              {!displayIssues.length && !demoMode && (
+                                <div className="rounded-xl border border-border bg-surface-2/40 px-3 py-3 text-xs text-muted-foreground">
+                                  <p className="font-medium text-foreground">0 open human-reported GitHub issues</p>
+                                  <p className="mt-1 leading-relaxed">
+                                    Automated/PR/closed items are hidden by default. Use <span className="font-mono">includeAutomated=1</span> for debug, or switch to Blast Risk / Silent Drift for graph-verified signals.
+                                  </p>
+                                </div>
+                              )}
                           <motion.div
                             variants={listStagger}
                             initial="hidden"
