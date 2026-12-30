@@ -92,151 +92,179 @@ function IssueArtifactPage({ id, refInfo }: { id: string; refInfo: IssueArtifact
     return () => { alive = false; };
   }, [id, refInfo.workspaceId, refInfo.repo, refInfo.number]);
 
-  if (error) return <main className="mx-auto max-w-3xl px-5 py-20 text-sm text-rose-400">{error}</main>;
-  if (!detail) return <main className="text-muted-foreground mx-auto flex max-w-3xl items-center gap-2 px-5 py-20 text-sm"><LoaderCircle className="size-4 animate-spin" /> Opening issue artifact…</main>;
+  if (error) return <main className="mx-auto max-w-xl px-6 py-24 text-sm text-rose-400">{error}</main>;
+  if (!detail) return <main className="text-muted-foreground mx-auto flex max-w-xl items-center gap-2 px-6 py-24 text-sm"><LoaderCircle className="size-4 animate-spin" /> Opening…</main>;
 
   const causal = detail.causal;
   const verified = Boolean(causal?.verified);
   const backTo = `/team/${encodeURIComponent(refInfo.workspaceId)}?tab=issues`;
   const primaryPath = causal?.where.primaryPath ?? detail.touchedPaths[0] ?? null;
-  const severity = detail.impact.level;
-  const connectedCount = detail.dependencies.directCount + detail.organizationImpact.totalImporters;
   const files = (causal?.where.paths ?? detail.touchedPaths).slice(0, 12);
   const domains = (causal?.where.areas ?? detail.areas).map((a) => a.area);
   const services = causal?.where.services ?? detail.dependencies.services;
   const entrypoints = causal?.where.entrypoints ?? detail.dependencies.entrypoints;
-  const dependents = detail.dependencies.direct.slice(0, 10);
-  const commits = causal?.whatHappened.linkedCommitShas ?? detail.linkedCommits.map((c) => c.sha);
-  const pulls = causal?.whatHappened.linkedPullNumbers ?? detail.linkedPulls.map((p) => p.number);
+  const directCount = detail.dependencies.directCount;
+  const crossCount = detail.organizationImpact.totalImporters;
+  const commits = detail.linkedCommits;
+  const pulls = detail.linkedPulls;
+  const bodyExcerpt = detail.issue.body?.trim().split(/\n\s*\n/)[0]?.slice(0, 320) ?? "";
+  const whatHappened = bodyExcerpt || detail.impact.verdict;
 
-  const severityTone =
-    severity === "Critical" ? "border-rose-400/40 bg-rose-500/10 text-rose-300"
-    : severity === "High" ? "border-amber-400/40 bg-amber-500/10 text-amber-300"
-    : severity === "Moderate" ? "border-sky-400/40 bg-sky-500/10 text-sky-300"
-    : "border-border bg-surface-2 text-muted-foreground";
+  const dot =
+    detail.impact.level === "Critical" ? "bg-rose-400"
+    : detail.impact.level === "High" ? "bg-amber-400"
+    : detail.impact.level === "Moderate" ? "bg-sky-400"
+    : "bg-muted-foreground/50";
 
   return (
-    <main className="mx-auto max-w-3xl px-5 py-10 sm:px-6 sm:py-14">
-      <Link to={backTo} className="text-primary mb-8 inline-flex items-center gap-1.5 text-sm font-medium hover:underline">
-        <ArrowLeft className="size-4" /> Open issues
+    <main className="mx-auto max-w-2xl px-6 pb-24 pt-12 sm:pt-16">
+      <Link to={backTo} className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm transition-colors">
+        <ArrowLeft className="size-4" /> Issues
       </Link>
 
-      <header className="mb-10">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-[40px] sm:leading-[1.1]">{detail.issue.title}</h1>
-        <p className="text-muted-foreground mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[13px]">
-          {primaryPath ? <span>{primaryPath}</span> : <span>{detail.issue.repositoryFullName}</span>}
-          <span aria-hidden>·</span>
-          <span className={`rounded-full border px-2 py-0.5 font-sans text-[11px] font-semibold ${severityTone}`}>{severity} impact</span>
-          <span aria-hidden>·</span>
-          <span>#{detail.issue.number} {detail.issue.state}</span>
-        </p>
+      <header className="mb-12 mt-8">
+        <h1 className="text-[34px] font-bold leading-[1.12] tracking-tight sm:text-[42px]">{detail.issue.title}</h1>
+        <div className="text-muted-foreground mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px]">
+          {primaryPath && <code className="font-mono text-[12px]">{primaryPath}</code>}
+          <span aria-hidden className="opacity-40">·</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className={`size-1.5 rounded-full ${dot}`} />
+            {detail.impact.level} impact
+          </span>
+          <span aria-hidden className="opacity-40">·</span>
+          <span>#{detail.issue.number}</span>
+        </div>
       </header>
 
-      <div className="space-y-9">
-        <Narrative label="What broke">
-          <p className="text-[15px] leading-relaxed">{detail.issue.title}</p>
-          {detail.impact.verdict && (
-            <p className="text-muted-foreground mt-2 text-[13px] leading-relaxed">{detail.impact.verdict}</p>
-          )}
-        </Narrative>
+      <div className="space-y-10">
+        <Calm label="What happened">
+          <p className="whitespace-pre-wrap text-[17px] leading-[1.65]">{whatHappened}</p>
+        </Calm>
 
-        <Narrative label="Why it broke">
-          <p className="text-[15px] leading-relaxed">{causal?.why ?? (verified ? "Linked trace evidence attached." : "Unverified — no linked commit/CI trace yet.")}</p>
-        </Narrative>
+        <Calm label="Why it broke">
+          <p className="text-[17px] leading-[1.65]">{causal?.why ?? (verified ? "Linked trace evidence attached." : "Unverified — no linked commit or CI trace yet.")}</p>
+        </Calm>
 
-        <Narrative label="Root cause">
+        <Calm label="Root cause">
           {verified ? (
-            <div className="space-y-1.5">
-              {detail.linkedCommits.slice(0, 5).map((c) => (
-                <p key={c.sha} className="font-mono text-[12px] leading-relaxed">
+            <ul className="space-y-2">
+              {commits.slice(0, 3).map((c) => (
+                <li key={c.sha} className="font-mono text-[13px] leading-relaxed">
                   <a href={c.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">{c.sha}</a>
-                  <span className="text-muted-foreground"> · {c.message}</span>
-                </p>
+                  <span className="text-muted-foreground"> — {c.message}</span>
+                </li>
               ))}
-              {detail.linkedPulls.slice(0, 5).map((p) => (
-                <p key={p.number} className="font-mono text-[12px] leading-relaxed">
+              {pulls.slice(0, 3).map((p) => (
+                <li key={p.number} className="font-mono text-[13px] leading-relaxed">
                   <a href={p.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">PR #{p.number}</a>
-                  <span className="text-muted-foreground"> · {p.title} ({p.state})</span>
-                </p>
+                  <span className="text-muted-foreground"> — {p.title}</span>
+                </li>
               ))}
-            </div>
+            </ul>
           ) : (
-            <p className="text-muted-foreground text-[14px] leading-relaxed">
-              Unverified — no linked commit, pull request, or CI trace is attached to this issue yet. Napier will not invent a root cause.
+            <p className="text-muted-foreground text-[15px] leading-[1.7]">
+              No commit, pull request, or CI run is linked to this issue yet. Napier won’t invent a cause — link the trace and this section fills in.
             </p>
           )}
-        </Narrative>
+        </Calm>
 
         <section>
-          <p className="text-muted-foreground mb-3 text-[13px] font-medium">
-            Dependencies · connected to {connectedCount} thing{connectedCount === 1 ? "" : "s"}
-          </p>
-          <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
-            <DependencyRow label={`Files · ${files.length}`} chips={files} mono />
-            <DependencyRow label={`Domains · ${domains.length}`} chips={domains} />
-            <DependencyRow label={`Services · ${services.length}`} chips={services} mono />
-            <DependencyRow label={`Entrypoints · ${entrypoints.length}`} chips={entrypoints} mono />
-            <DependencyRow
-              label={`Dependents · ${dependents.length}${detail.organizationImpact.totalImporters ? ` (+${detail.organizationImpact.totalImporters} cross-repo)` : ""}`}
-              chips={dependents.map((d) => `${d.path}${d.line ? `:${d.line}` : ""}`)}
-              mono
-            />
+          <p className="text-muted-foreground mb-3 text-[13px] font-medium">Connections</p>
+          <div className="divide-y divide-border/70 overflow-hidden rounded-3xl border border-border/80 bg-surface/60">
+            <ConnectionRow label="Files" items={files} max={3} mono />
+            <ConnectionRow label="Services" items={services} max={5} mono />
+            <ConnectionRow label="Domains" items={domains} max={4} />
+            <div className="flex items-center justify-between gap-6 px-6 py-4">
+              <span className="text-muted-foreground text-[14px]">Dependents</span>
+              <span className="text-[14px] font-medium">
+                {directCount} direct{crossCount > 0 ? ` · ${crossCount} cross-repo` : ""}
+              </span>
+            </div>
           </div>
         </section>
 
-        <Narrative label="Failure pattern">
-          <p className="text-muted-foreground text-[14px] leading-relaxed">
-            No recurring failure pattern recorded yet. Patterns are derived only from resolved CI outcomes and linked traces — this issue has {commits.length || pulls.length ? "trace evidence but no resolved outcome" : "no linked trace"}.
-          </p>
-        </Narrative>
+        <div className="flex items-start gap-3.5 rounded-3xl border border-primary/20 bg-primary/[0.06] px-6 py-5">
+          <ShieldCheck className="text-primary mt-0.5 size-5 shrink-0" />
+          <p className="text-[14px] leading-[1.7]">{causal?.guardrail.rule ?? "Run a pre-write blast-radius check before changing this code, and review its dependents."}</p>
+        </div>
 
-        <section>
-          <p className="text-muted-foreground mb-3 text-[13px] font-medium">Code behind it</p>
-          <div className="rounded-2xl border border-border bg-surface p-5">
-            {primaryPath ? (
-              <a href={detail.codeLink} target="_blank" rel="noreferrer" className="text-primary font-mono text-[12px] hover:underline">
-                Open {primaryPath} on GitHub ↗
-              </a>
-            ) : (
-              <p className="text-muted-foreground text-[13px]">No traced file yet — link a commit/PR or run analysis to attach code evidence.</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <a
+            href={detail.issue.url}
+            target="_blank"
+            rel="noreferrer"
+            className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-semibold transition-opacity hover:opacity-90"
+          >
+            View on GitHub ↗
+          </a>
+          <Link to={backTo} className="text-muted-foreground hover:text-foreground rounded-full px-4 py-2.5 text-[13px] font-medium transition-colors">
+            Back to all issues
+          </Link>
+        </div>
+
+        <details className="group rounded-2xl border border-border/70 px-5 py-4">
+          <summary className="text-muted-foreground hover:text-foreground cursor-pointer list-none text-[13px] font-medium transition-colors">
+            Technical details &amp; provenance
+          </summary>
+          <div className="mt-4 space-y-4 border-t border-border/70 pt-4">
+            <ProvenanceRow k="Tenant / workspace" v={refInfo.workspaceId} />
+            <ProvenanceRow k="Repository" v={refInfo.repo} />
+            <ProvenanceRow k="Source" v={detail.provenance?.sourceKind ?? (detail.issue.isPullRequest ? "github_pull_request" : "github_issue")} />
+            <ProvenanceRow k="External ID" v={detail.provenance?.externalId ?? refInfo.number} />
+            <ProvenanceRow k="Artifact" v={id} mono />
+            {entrypoints.length > 0 && <ProvenanceRow k="Entrypoints" v={entrypoints.join(", ")} mono />}
+            {detail.dependencies.tests.length > 0 && <ProvenanceRow k="Tests" v={detail.dependencies.tests.join(", ")} mono />}
+            {detail.dependencies.micro.length > 0 && (
+              <ProvenanceRow k="Micro-deps" v={detail.dependencies.micro.slice(0, 12).map((m) => m.path).join(", ")} mono />
             )}
-            {detail.dependencies.tests.length > 0 && (
-              <p className="text-muted-foreground mt-3 font-mono text-[11px]">Tests: {detail.dependencies.tests.join(", ")}</p>
+            {commits.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wide">All linked commits</p>
+                {commits.map((c) => (
+                  <p key={c.sha} className="font-mono text-[11px]"><a className="text-primary hover:underline" href={c.url} target="_blank" rel="noreferrer">{c.sha}</a> {c.message}</p>
+                ))}
+              </div>
             )}
+            <p className="text-muted-foreground pt-1 text-[11px] leading-relaxed">
+              Deterministic graph + GitHub evidence. No LLM-generated explanation. Missing traces are marked Unverified.
+            </p>
           </div>
-        </section>
-
-        <footer className="border-t border-border pt-5">
-          <p className="text-muted-foreground font-mono text-[11px] leading-relaxed">
-            {detail.provenance?.sourceKind ?? (detail.issue.isPullRequest ? "github_pull_request" : "github_issue")} · {refInfo.repo} #{refInfo.number} · tenant {refInfo.workspaceId} · artifact {id}
-          </p>
-          <p className="text-muted-foreground mt-1 text-[11px]">Deterministic graph + GitHub evidence. No LLM-generated explanation. Missing traces are marked Unverified.</p>
-        </footer>
+        </details>
       </div>
     </main>
   );
 }
 
-function Narrative({ label, children }: { label: string; children: React.ReactNode }) {
+function Calm({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <section>
       <p className="text-muted-foreground mb-2.5 text-[13px] font-medium">{label}</p>
-      <div className="rounded-2xl border border-border bg-surface px-6 py-5">{children}</div>
+      <div className="rounded-3xl border border-border/80 bg-surface/60 px-7 py-6">{children}</div>
     </section>
   );
 }
 
-function DependencyRow({ label, chips, mono }: { label: string; chips: string[]; mono?: boolean }) {
+function ConnectionRow({ label, items, max, mono }: { label: string; items: string[]; max: number; mono?: boolean }) {
+  const shown = items.slice(0, max);
+  const extra = items.length - shown.length;
   return (
-    <div className="flex flex-col gap-2 px-6 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-      <span className="text-muted-foreground shrink-0 text-[13px]">{label}</span>
-      <div className="flex flex-wrap justify-start gap-1.5 sm:justify-end">
-        {chips.length ? chips.slice(0, 14).map((chip, i) => (
-          <span key={`${chip}-${i}`} className={`rounded-lg border border-border bg-background/60 px-2.5 py-1 text-[11px] ${mono ? "font-mono" : ""}`}>
-            {chip}
-          </span>
-        )) : <span className="text-muted-foreground/70 text-[12px]">—</span>}
+    <div className="flex flex-col gap-2 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <span className="text-muted-foreground shrink-0 text-[14px]">{label}</span>
+      <div className="flex flex-wrap gap-1.5 sm:justify-end">
+        {shown.length ? shown.map((item, i) => (
+          <span key={`${item}-${i}`} className={`rounded-lg border border-border/70 bg-background/50 px-2.5 py-1 text-[11px] ${mono ? "font-mono" : ""}`}>{item}</span>
+        )) : <span className="text-muted-foreground/60 text-[12px]">—</span>}
+        {extra > 0 && <span className="text-muted-foreground rounded-lg px-1.5 py-1 text-[11px]">+{extra} more</span>}
       </div>
+    </div>
+  );
+}
+
+function ProvenanceRow({ k, v, mono }: { k: string; v: string; mono?: boolean }) {
+  return (
+    <div className="grid gap-1 sm:grid-cols-[150px_1fr] sm:gap-4">
+      <dt className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wide">{k}</dt>
+      <dd className={`break-all text-[12px] ${mono ? "font-mono" : ""}`}>{v}</dd>
     </div>
   );
 }
