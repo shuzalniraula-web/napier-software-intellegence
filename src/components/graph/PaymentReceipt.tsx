@@ -24,22 +24,22 @@ const TIER_DATA: Record<TierKey, { name: string; icon: React.ReactNode; color: s
   outcome: {
     name: "Max · Pay for Outcome",
     icon: <Target className="size-5" />,
-    color: "border-primary/40 bg-primary/10 text-primary",
+    color: "border-[#7a9bb5]/40 bg-[#e0f2fe]/60 text-[#0d0d0f]",
   },
   max: {
     name: "Max",
     icon: <ShieldCheck className="size-5" />,
-    color: "border-primary/30 bg-primary/5 text-primary",
+    color: "border-[#7a9bb5]/40 bg-[#e0f2fe]/60 text-[#0d0d0f]",
   },
   ultra: {
     name: "Team",
     icon: <Crown className="size-5" />,
-    color: "border-border bg-surface text-foreground",
+    color: "border-[#7a9bb5]/40 bg-[#e0f2fe]/60 text-[#0d0d0f]",
   },
   golden: {
     name: "Golden Founding — 1 of 50",
     icon: <Crown className="size-5" />,
-    color: "border-amber-400/50 bg-amber-400/10 text-amber-300",
+    color: "border-[#7a9bb5]/40 bg-[#e0f2fe]/60 text-[#0d0d0f]",
   },
 };
 
@@ -60,7 +60,7 @@ export function PaymentReceipt({ tier, amount, onClose, onDownload }: PaymentRec
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.25 }}
-        className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 sm:p-8"
+        className="fixed inset-0 z-50 bg-[rgba(13,13,15,0.4)] backdrop-blur-sm flex items-center justify-center p-4 sm:p-8"
         onClick={onClose}
       >
         {/* Backdrop glow burst */}
@@ -68,14 +68,14 @@ export function PaymentReceipt({ tier, amount, onClose, onDownload }: PaymentRec
           initial={{ scale: 0.5, opacity: 0 }}
           animate={{ scale: 1.4, opacity: 0.15 }}
           transition={{ duration: 0.8, type: "spring", damping: 12 }}
-          className="absolute inset-0 rounded-full bg-emerald-500/10 blur-[120px] pointer-events-none"
+          className="absolute inset-0 rounded-full bg-[rgba(224,242,254,0.6)] blur-[120px] pointer-events-none"
         />
         <motion.div
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.9, opacity: 0 }}
           transition={{ type: "spring", damping: 22, stiffness: 300 }}
-          className="relative w-full max-w-xs sm:max-w-md bg-card rounded-3xl border border-border/60 shadow-2xl shadow-black/30 overflow-hidden flex flex-col"
+          className="relative w-full max-w-xs sm:max-w-md bg-[rgba(255,255,255,0.7)] rounded-[20px] border border-transparent overflow-hidden flex flex-col"
         >
           {/* Header: checkmark */}
           <div className="relative flex items-center justify-center py-8 px-6">
@@ -85,15 +85,15 @@ export function PaymentReceipt({ tier, amount, onClose, onDownload }: PaymentRec
               transition={{ type: "spring", stiffness: 400, damping: 17 }}
               className="relative size-20"
             >
-              <div className="absolute inset-0 rounded-full border-4 border-emerald-200" />
+              <div className="absolute inset-0 rounded-full border-4 border-[#7a9bb5]" />
               <motion.div
                 initial={{ length: 0 }}
                 animate={{ length: 64 }}
                 transition={{ duration: 0.7, ease: "easeOut" }}
-                className="absolute inset-0 rounded-full border-4 border-emerald-500 border-t-transparent"
+                className="absolute inset-0 rounded-full border-4 border-[#0d0d0f] border-t-transparent"
                 style={{ strokeDasharray: 64, strokeDashoffset: 64 }}
               />
-              <CheckCircle2 className="size-12 text-emerald-500 fill-emerald-500" />
+              <CheckCircle2 className="size-12 text-[#0d0d0f] fill-[#0d0d0f]" />
             </motion.div>
           </div>
 
@@ -104,10 +104,10 @@ export function PaymentReceipt({ tier, amount, onClose, onDownload }: PaymentRec
               transition={{ delay: 0.3, duration: 0.4 }}
               className="text-center"
             >
-              <h3 className="text-2xl font-display font-bold tracking-tight text-foreground mb-2">
+              <h3 className="text-2xl font-display font-bold tracking-tight text-[#0d0d0f] mb-2">
                 Payment successful
               </h3>
-              <p className="text-muted-foreground text-sm">
+              <p className="text-[#4b5563] text-sm">
                 Your Napier {tierInfo.name} membership is now active.
               </p>
             </motion.div>
@@ -117,55 +117,55 @@ export function PaymentReceipt({ tier, amount, onClose, onDownload }: PaymentRec
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.6, duration: 0.4 }}
-              className="mt-6 rounded-2xl border border-border bg-surface/40 p-5"
+              className="mt-6 rounded-2xl border border-[#7a9bb5]/30 bg-[rgba(255,255,255,0.7)] p-5"
             >
               <div className="flex justify-between items-start mb-4">
                 <div>
-                  <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-medium">
+                  <p className="text-[10px] uppercase tracking-widest text-[#4b5563] font-medium">
                     NAPIER RECEIPT
                   </p>
-                  <p className="mt-0.5 text-lg font-mono font-bold text-foreground">
+                  <p className="mt-0.5 text-lg font-mono font-bold text-[#0d0d0f]">
                     #{Math.floor(Math.random() * 900000) + 100000}
                   </p>
                 </div>
-                <CreditCard className="size-4 text-muted-foreground/50" />
+                <CreditCard className="size-4 text-[#4b5563]" />
               </div>
 
               <div className="space-y-3 mb-5">
                 {/* Plan */}
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">{tierInfo.name} tier</span>
-                  <span className="font-medium text-foreground">${amount}.00</span>
+                  <span className="text-[#4b5563]">{tierInfo.name} tier</span>
+                  <span className="font-medium text-[#0d0d0f]">${amount}.00</span>
                 </div>
-                <div className="flex justify-between text-sm border-t border-border/40 pt-2">
-                  <span className="text-muted-foreground">Tax</span>
-                  <span className="font-medium text-foreground">$0.00</span>
+                <div className="flex justify-between text-sm border-t border-[#7a9bb5]/30 pt-2">
+                  <span className="text-[#4b5563]">Tax</span>
+                  <span className="font-medium text-[#0d0d0f]">$0.00</span>
                 </div>
-                <div className="flex justify-between text-sm border-t border-border/40 pt-2 font-bold text-base">
-                  <span className="text-foreground">Total</span>
-                  <span className="text-foreground">${amount}.00</span>
+                <div className="flex justify-between text-sm border-t border-[#7a9bb5]/30 pt-2 font-bold text-base">
+                  <span className="text-[#0d0d0f]">Total</span>
+                  <span className="text-[#0d0d0f]">${amount}.00</span>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between rounded-xl border border-border p-3 text-xs">
-                <span className="flex items-center gap-2 text-muted-foreground/70">
+              <div className="flex items-center justify-between rounded-xl border border-[#7a9bb5]/30 p-3 text-xs">
+                <span className="flex items-center gap-2 text-[#4b5563]">
                   <CheckCircle2 className="size-3.5" />
                   Deterministic engine included
                 </span>
-                <span className="text-emerald-600 font-semibold">Active</span>
+                <span className="text-[#0d0d0f] font-semibold">Active</span>
               </div>
 
               <div className="mt-6 flex gap-2">
                 <button
                   onClick={onDownload}
-                  className="flex-1 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary hover:text-primary"
+                  className="flex-1 rounded-lg border border-[#7a9bb5] bg-transparent px-4 py-2.5 text-sm font-medium text-[#0d0d0f] transition-colors hover:bg-[#e0f2fe]"
                 >
                   <FileText className="size-4 mr-2" />
                   Download receipt
                 </button>
                 <button
                   onClick={onClose}
-                  className="flex-1 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-lg shadow-emerald-900/25 transition-colors hover:bg-emerald-500"
+                  className="flex-1 rounded-lg bg-[#0d0d0f] px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
                 >
                   <ArrowRight className="size-4 mr-2" />
                   Go to workspace
@@ -177,7 +177,7 @@ export function PaymentReceipt({ tier, amount, onClose, onDownload }: PaymentRec
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 1.2, duration: 0.4 }}
-              className="mt-4 text-center text-[10px] text-muted-foreground/50 uppercase tracking-widest"
+              className="mt-4 text-center text-[10px] text-[#4b5563] uppercase tracking-widest"
             >
               Napier · Consequence memory for your software
             </motion.div>
