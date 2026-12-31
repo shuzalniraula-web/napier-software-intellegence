@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import { PaymentReceipt } from "@/components/graph/PaymentReceipt";
 import { SPRING_TACTILE } from "@/lib/motion";
+import { openPaddleCheckout } from "@/lib/paddle";
 
 /**
  * Membership — three boxes, nothing else.
@@ -16,7 +17,8 @@ import { SPRING_TACTILE } from "@/lib/motion";
  *   Max   $8.80–$19.99/mo    pay for outcome — never above $20, in writing
  *   Team  $250/mo flat       the whole company, every member included
  *
- * Checkout in this preview is simulated; terms live in /terms.
+ * Checkout runs through Paddle (sandbox catalog wired in src/lib/paddle.ts);
+ * terms live in /terms.
  */
 
 type PaidTier = "outcome" | "ultra" | "golden";
@@ -80,19 +82,29 @@ export const Route = createFileRoute("/membership")({
       tier: PaidTier | null;
       amount: number;
     }>({ status: "idle", tier: null, amount: 0 });
+    const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
-    const beginPayment = (tier: PaidTier, amount: number) => {
+    // Real Paddle overlay checkout (sandbox until live keys are configured).
+    const beginPayment = async (tier: PaidTier, amount: number) => {
+      setCheckoutError(null);
       setPayment({ status: "processing", tier, amount });
+      try {
+        await openPaddleCheckout(tier, {
+          onCompleted: () => setPayment({ status: "success", tier, amount }),
+          onClosed: () =>
+            setPayment((prev) =>
+              prev.status === "processing" ? { status: "idle", tier: null, amount: 0 } : prev,
+            ),
+        });
+      } catch (cause) {
+        setPayment({ status: "idle", tier: null, amount: 0 });
+        setCheckoutError(
+          cause instanceof Error ? cause.message : "Checkout could not be opened. Please try again.",
+        );
+      }
     };
 
     const resetPayment = () => setPayment({ status: "idle", tier: null, amount: 0 });
-
-    // Simulated checkout for this preview build; see /terms for billing terms.
-    useEffect(() => {
-      if (payment.status !== "processing") return;
-      const t = setTimeout(() => setPayment((prev) => ({ ...prev, status: "success" })), 2_000);
-      return () => clearTimeout(t);
-    }, [payment.status]);
 
     return (
       <main
@@ -135,8 +147,13 @@ export const Route = createFileRoute("/membership")({
               className="mx-auto mt-5 block h-[3px] w-28 origin-center rounded-full bg-[#0d0d0f]"
             />
             <p className="text-[#4b5563] mx-auto mt-4 max-w-xl text-lg leading-relaxed">
-              Pay for outcome. Max never costs more than $20 a month.
+              Pay for outcome. Max starts at $10/month and never exceeds $26.60.
             </p>
+            {checkoutError && (
+              <p role="alert" className="mx-auto mt-4 max-w-xl text-sm font-medium text-[#0d0d0f]">
+                {checkoutError}
+              </p>
+            )}
           </motion.header>
 
           <div className="grid items-stretch gap-5 md:grid-cols-2 lg:grid-cols-4">
@@ -202,22 +219,23 @@ export const Route = createFileRoute("/membership")({
               />
               <h2 className="text-2xl font-semibold tracking-tight text-[#0d0d0f]">Max</h2>
               <p className="text-[#4b5563] mt-1 text-sm">
-                Pay for outcome. It will never exceed $20.
+                Pay for outcome. Starts at $10/month, capped at $26.60.
               </p>
               <p className="mt-5 flex items-end gap-2">
-                <span className="text-5xl leading-none font-semibold tracking-tight text-[#0d0d0f]">$8.80</span>
+                <span className="text-5xl leading-none font-semibold tracking-tight text-[#0d0d0f]">$10.00</span>
                 <span className="text-[#4b5563] pb-1 text-xs leading-tight font-normal">
                   USD
                   <br />/ month
                 </span>
               </p>
               <p className="text-[#4b5563] mt-2 text-xs font-medium">
-                Guaranteed: never more than $20/month — worst case $20, in writing.
+                Starts at $10/month and rises with outcome to a $26.60/month cap — in writing.
+                7-day free trial included.
               </p>
               <motion.button
                 type="button"
                 disabled={payment.status === "processing" && payment.tier === "outcome"}
-                onClick={() => beginPayment("outcome", 8.8)}
+                onClick={() => void beginPayment("outcome", 10)}
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.95 }}
                 transition={SPRING_TACTILE}
@@ -268,7 +286,7 @@ export const Route = createFileRoute("/membership")({
               <motion.button
                 type="button"
                 disabled={payment.status === "processing" && payment.tier === "ultra"}
-                onClick={() => beginPayment("ultra", 250)}
+                onClick={() => void beginPayment("ultra", 250)}
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.95 }}
                 transition={SPRING_TACTILE}
@@ -311,7 +329,7 @@ export const Route = createFileRoute("/membership")({
                 opens again.
               </p>
               <p className="mt-5 flex items-end gap-2">
-                <span className="text-5xl leading-none font-semibold tracking-tight text-[#0d0d0f]">$39</span>
+                <span className="text-5xl leading-none font-semibold tracking-tight text-[#0d0d0f]">$44.99</span>
                 <span className="text-[#4b5563] pb-1 text-xs leading-tight font-normal">
                   one-time
                   <br />
@@ -325,7 +343,7 @@ export const Route = createFileRoute("/membership")({
               <motion.button
                 type="button"
                 disabled={payment.status === "processing" && payment.tier === "golden"}
-                onClick={() => beginPayment("golden", 39)}
+                onClick={() => void beginPayment("golden", 44.99)}
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.95 }}
                 transition={SPRING_TACTILE}
@@ -340,7 +358,7 @@ export const Route = createFileRoute("/membership")({
                   : "Claim Golden — 1 of 50"}
               </motion.button>
               <p className="text-[#4b5563] mt-3 text-center text-xs">
-                No commitment · Cancel anytime · Simulated checkout in this preview
+                No commitment · Cancel anytime · Secure checkout by Paddle (test mode)
               </p>
               <div className="border-[#7a9bb5]/30 mt-6 border-t pt-6">
                 <CheckList items={GOLDEN_ITEMS} intro="Everything in Max, for 70 days:" />
@@ -355,8 +373,8 @@ export const Route = createFileRoute("/membership")({
             className="text-[#4b5563] mx-auto mt-10 max-w-xl text-center text-xs leading-relaxed"
           >
             Napier membership is separate from your Claude or Cursor subscription — those stay
-            yours, billed by their makers. Checkout here is simulated in this preview — no card is
-            charged.{" "}
+            yours, billed by their makers. Checkout is securely powered by Paddle — currently in
+            sandbox test mode, so please use a test card; no real charge is made.{" "}
             <Link to="/terms" className="text-[#0d0d0f] hover:underline">
               Terms
             </Link>

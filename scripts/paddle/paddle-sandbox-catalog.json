@@ -1,0 +1,22 @@
+{
+  "Napier Max": {
+    "productId": "pro_01mb65zyg1x8bt587rbwhrak1s",
+    "prices": {
+      "Napier Max monthly USD": "pri_01mb65zyvdy92wwrsxs8janhv8",
+      "Napier Max annual USD (10% discount)": "pri_01mb65zz4dpazyr7b3qzd5zwp5"
+    }
+  },
+  "Napier Team": {
+    "productId": "pro_01mb65zzf032meq1y90tvch9t3",
+    "prices": {
+      "Napier Team monthly USD": "pri_01mb65zztmy6jbq5d1732nxcee",
+      "Napier Team annual USD (10% discount)": "pri_01mb66003w2121hetmqjvxq9a1"
+    }
+  },
+  "Napier Golden Ticket": {
+    "productId": "pro_01mb660193c7vf0f6va7axscba",
+    "prices": {
+      "Napier Golden Ticket one-time USD": "pri_01mb6601j5k70cmrntzryq7dkc"
+    }
+  }
+}
