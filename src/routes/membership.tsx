@@ -65,7 +65,7 @@ function CheckList({ items, intro }: { items: string[]; intro?: string }) {
             className="flex items-start gap-2.5 text-sm leading-relaxed"
           >
             <Check className="text-[#0d0d0f] mt-0.5 size-4 shrink-0" />
-            <span>{item}</span>
+            <span className="text-[#0d0d0f]">{item}</span>
           </motion.li>
         ))}
       </ul>
@@ -96,12 +96,17 @@ export const Route = createFileRoute("/membership")({
 
     return (
       <main
-        className="membership-theme nykst-surface relative min-h-screen px-4 py-8 text-[#0d0d0f] sm:px-8 sm:py-10"
+        className="membership-theme relative min-h-screen overflow-x-clip px-4 py-8 text-[#0d0d0f] sm:px-8 sm:py-10"
         style={{
+          color: "#0d0d0f",
           background: "linear-gradient(#ffffff, #e0f2fe 40%, #e0f2fe 70%, #ffffff)",
         }}
       >
-        <style>{`.membership-theme :focus-visible{outline:2px solid #2b7bb9;outline-offset:2px}.membership-theme input,.membership-theme select,.membership-theme textarea{border-color:#7a9bb5}`}</style>
+        <style>{`.membership-theme{color:#0d0d0f}.membership-theme h1,.membership-theme h2,.membership-theme h3{color:#0d0d0f}.membership-theme :focus-visible{outline:2px solid #2b7bb9;outline-offset:2px}.membership-theme input,.membership-theme select,.membership-theme textarea{border-color:#7a9bb5}.membership-theme .orb{position:absolute;border-radius:9999px;filter:blur(70px);pointer-events:none}.membership-theme .orb-a{width:520px;height:520px;background:#ffffff;opacity:.75;top:-140px;left:-100px;animation:orbDrift 16s ease-in-out infinite alternate}.membership-theme .orb-b{width:640px;height:640px;background:#e0f2fe;opacity:.9;bottom:-240px;right:-140px;animation:orbDrift2 20s ease-in-out infinite alternate}@keyframes orbDrift{from{transform:translate(0,0) scale(1)}to{transform:translate(70px,50px) scale(1.12)}}@keyframes orbDrift2{from{transform:translate(0,0) scale(1.05)}to{transform:translate(-60px,-40px) scale(.94)}}@media (prefers-reduced-motion:reduce){.membership-theme .orb-a,.membership-theme .orb-b{animation:none}}`}</style>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="orb orb-a" />
+          <div className="orb orb-b" />
+        </div>
         <div className="relative mx-auto max-w-6xl">
           <Link
             to="/"
@@ -119,9 +124,16 @@ export const Route = createFileRoute("/membership")({
             <p className="text-[#0d0d0f] font-mono text-[10px] tracking-[0.22em] uppercase">
               Membership
             </p>
-            <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
+            <h1 className="mt-3 text-4xl font-semibold tracking-tight text-[#0d0d0f] sm:text-5xl">
               Plans that grow with you.
             </h1>
+            <motion.span
+              aria-hidden="true"
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={{ delay: 0.35, duration: 0.7, ease: [0.22, 0.9, 0.28, 1] }}
+              className="mx-auto mt-5 block h-[3px] w-28 origin-center rounded-full bg-[#0d0d0f]"
+            />
             <p className="text-[#4b5563] mx-auto mt-4 max-w-xl text-lg leading-relaxed">
               Pay for outcome. Max never costs more than $20 a month.
             </p>
@@ -140,9 +152,9 @@ export const Route = createFileRoute("/membership")({
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
               />
-              <h2 className="text-2xl font-semibold tracking-tight">Free</h2>
+              <h2 className="text-2xl font-semibold tracking-tight text-[#0d0d0f]">Free</h2>
               <p className="text-[#4b5563] mt-1 text-sm">Meet Napier</p>
-              <p className="mt-5 text-5xl font-semibold tracking-tight">
+              <p className="mt-5 text-5xl font-semibold tracking-tight text-[#0d0d0f]">
                 $0
                 <span className="text-[#4b5563] ml-2 align-middle text-sm font-normal">
                   forever
@@ -156,8 +168,12 @@ export const Route = createFileRoute("/membership")({
               >
                 <Link
                   to="/graph"
-                  className="bg-[#0d0d0f] hover:opacity-90 text-white block w-full rounded-lg py-3.5 text-center text-sm font-semibold transition-opacity"
+                  className="group relative block w-full overflow-hidden rounded-lg bg-[#0d0d0f] py-3.5 text-center text-sm font-semibold text-white transition-opacity hover:opacity-90"
                 >
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
+                  />
                   Start free
                 </Link>
               </motion.span>
@@ -184,12 +200,12 @@ export const Route = createFileRoute("/membership")({
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
               />
-              <h2 className="text-2xl font-semibold tracking-tight">Max</h2>
+              <h2 className="text-2xl font-semibold tracking-tight text-[#0d0d0f]">Max</h2>
               <p className="text-[#4b5563] mt-1 text-sm">
                 Pay for outcome. It will never exceed $20.
               </p>
               <p className="mt-5 flex items-end gap-2">
-                <span className="text-5xl leading-none font-semibold tracking-tight">$8.80</span>
+                <span className="text-5xl leading-none font-semibold tracking-tight text-[#0d0d0f]">$8.80</span>
                 <span className="text-[#4b5563] pb-1 text-xs leading-tight font-normal">
                   USD
                   <br />/ month
@@ -205,8 +221,12 @@ export const Route = createFileRoute("/membership")({
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.95 }}
                 transition={SPRING_TACTILE}
-                className="bg-[#0d0d0f] text-white mt-6 w-full rounded-lg py-3.5 text-sm font-semibold transition-opacity hover:opacity-95 disabled:opacity-60"
+                className="group relative overflow-hidden bg-[#0d0d0f] text-white mt-6 w-full rounded-lg py-3.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-60"
               >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
+                />
                 {payment.status === "processing" && payment.tier === "outcome"
                   ? "Processing…"
                   : "Get Max plan"}
@@ -231,12 +251,12 @@ export const Route = createFileRoute("/membership")({
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
               />
-              <h2 className="text-2xl font-semibold tracking-tight">Team</h2>
+              <h2 className="text-2xl font-semibold tracking-tight text-[#0d0d0f]">Team</h2>
               <p className="text-[#4b5563] mt-1 text-sm">
                 For the whole company, at full speed.
               </p>
               <p className="mt-5 flex items-end gap-2">
-                <span className="text-5xl leading-none font-semibold tracking-tight">$250</span>
+                <span className="text-5xl leading-none font-semibold tracking-tight text-[#0d0d0f]">$250</span>
                 <span className="text-[#4b5563] pb-1 text-xs leading-tight font-normal">
                   USD
                   <br />/ month
@@ -252,8 +272,12 @@ export const Route = createFileRoute("/membership")({
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.95 }}
                 transition={SPRING_TACTILE}
-                className="bg-[#0d0d0f] text-white mt-6 w-full rounded-lg py-3.5 text-sm font-semibold transition-opacity hover:opacity-95 disabled:opacity-60"
+                className="group relative overflow-hidden bg-[#0d0d0f] text-white mt-6 w-full rounded-lg py-3.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-60"
               >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
+                />
                 {payment.status === "processing" && payment.tier === "ultra"
                   ? "Processing…"
                   : "Get Team plan"}
@@ -281,13 +305,13 @@ export const Route = createFileRoute("/membership")({
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
               />
-              <h2 className="text-2xl font-semibold tracking-tight">Golden</h2>
+              <h2 className="text-2xl font-semibold tracking-tight text-[#0d0d0f]">Golden</h2>
               <p className="text-[#4b5563] mt-1 text-sm">
                 The founding membership. Once in a lifetime — when the 50 are gone, Golden never
                 opens again.
               </p>
               <p className="mt-5 flex items-end gap-2">
-                <span className="text-5xl leading-none font-semibold tracking-tight">$39</span>
+                <span className="text-5xl leading-none font-semibold tracking-tight text-[#0d0d0f]">$39</span>
                 <span className="text-[#4b5563] pb-1 text-xs leading-tight font-normal">
                   one-time
                   <br />
@@ -305,8 +329,12 @@ export const Route = createFileRoute("/membership")({
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.95 }}
                 transition={SPRING_TACTILE}
-                className="mt-6 w-full rounded-lg bg-[#0d0d0f] py-3.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                className="group relative overflow-hidden mt-6 w-full rounded-lg bg-[#0d0d0f] py-3.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
               >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
+                />
                 {payment.status === "processing" && payment.tier === "golden"
                   ? "Claiming…"
                   : "Claim Golden — 1 of 50"}
