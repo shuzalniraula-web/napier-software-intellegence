@@ -452,44 +452,121 @@ function Landing() {
         </div>
       </section>
 
-      <section id="teams" className="wrap py-16">
-        <div>
-          <h2 className="h2 rv">Built for serious engineering teams</h2>
-          <p className="rv mt-3 max-w-2xl">One connected view for large codebases, many contributors and changes that cannot afford to fail.</p>
-          <div className="card rv mt-10 p-6 md:p-10 grid lg:grid-cols-3 gap-8 items-center">
-            <div className="space-y-3" id="tabs">
+            <section id="teams" className="wrap py-16">
+        <div className="grid lg:grid-cols-2 gap-12 items-center">
+          <div>
+            <h2 className="h2 rv">Built for serious engineering teams</h2>
+            <p className="rv mt-3 max-w-xl">One connected view for large codebases, many contributors and changes that cannot afford to fail.</p>
+            <div className="space-y-3 mt-8" id="tabs">
               <button className="tab" aria-pressed="true"><b>01 · System memory</b><small>Repos, pull requests and incidents</small></button>
               <button className="tab" aria-pressed="false"><b>02 · Connection graph</b><small>Services, contracts and owners</small></button>
               <button className="tab" aria-pressed="false"><b>03 · Change guard</b><small>Impact checks before merge</small></button>
             </div>
-            <div className="stack" aria-hidden="true">
-              <div className="disc on" style={{ top: "6px", zIndex: 3 }}>MEMORY</div>
-              <div className="disc" style={{ top: "122px", zIndex: 2 }}>GRAPH</div>
-              <div className="disc" style={{ top: "238px", zIndex: 1 }}>GUARD</div>
+            <div aria-live="polite" className="mt-6 max-w-md">
+              <h3 id="dh" className="text-xl font-semibold">Nothing learned is lost</h3>
+              <p id="dp" className="mt-2">Code, reviews and incidents feed one memory that stays current, so hard-won lessons outlive any single sprint or person.</p>
             </div>
-            <div aria-live="polite"><h3 id="dh" className="text-2xl">Nothing learned is lost</h3><p id="dp" className="mt-3">Code, reviews and incidents feed one memory that stays current, so hard-won lessons outlive any single sprint or person.</p></div>
+          </div>
+          <div className="rv">
+            <div className="rounded-3xl border border-[#d8d5f2] bg-white p-6 shadow-[0_24px_60px_-32px_rgba(52,40,160,0.28)]">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-2 text-[12px] font-semibold tracking-normal" style={{ color: "var(--ind)" }}>
+                  <span className="size-2 rounded-full" style={{ background: "var(--ind)" }} /> Napier graph
+                </span>
+                <span className="rounded-full border border-[#eceafc] bg-[#f7f6ff] px-2.5 py-1 text-[11px] font-medium" style={{ color: "var(--mut)" }}>every repo · one view</span>
+              </div>
+              <svg viewBox="0 0 520 290" className="mt-4 w-full" role="img" aria-label="Napier connection graph: auth.ts connected to billing, checkout, payments and tests">
+                <g stroke="#c9c6e8" strokeWidth="2">
+                  <line x1="260" y1="145" x2="95" y2="55" />
+                  <line x1="260" y1="145" x2="425" y2="55" />
+                  <line x1="260" y1="145" x2="95" y2="235" />
+                  <line x1="260" y1="145" x2="425" y2="235" />
+                </g>
+                <g fontSize="13" fontFamily="Plus Jakarta Sans, sans-serif">
+                  <g>
+                    <rect x="255" y="118" width="110" height="54" rx="14" fill="#4f3ff0" />
+                    <text x="310" y="141" textAnchor="middle" fill="#ffffff" fontWeight="700">auth.ts</text>
+                    <text x="310" y="160" textAnchor="middle" fill="#d9d5ff" fontSize="11">you are here</text>
+                  </g>
+                  <g>
+                    <rect x="20" y="28" width="150" height="54" rx="14" fill="#ffffff" stroke="#d8d5f2" />
+                    <text x="95" y="52" textAnchor="middle" fill="#211b4e" fontWeight="600">billing.ts</text>
+                    <text x="95" y="71" textAnchor="middle" fill="#635e85" fontSize="11">imports auth</text>
+                  </g>
+                  <g>
+                    <rect x="350" y="28" width="150" height="54" rx="14" fill="#ffffff" stroke="#d8d5f2" />
+                    <text x="425" y="52" textAnchor="middle" fill="#211b4e" fontWeight="600">checkout.ts</text>
+                    <text x="425" y="71" textAnchor="middle" fill="#635e85" fontSize="11">imports auth</text>
+                  </g>
+                  <g>
+                    <rect x="20" y="208" width="150" height="54" rx="14" fill="#ffffff" stroke="#d8d5f2" />
+                    <text x="95" y="232" textAnchor="middle" fill="#211b4e" fontWeight="600">payments-api</text>
+                    <text x="95" y="251" textAnchor="middle" fill="#635e85" fontSize="11">shared contract</text>
+                  </g>
+                  <g>
+                    <rect x="350" y="208" width="150" height="54" rx="14" fill="#ffffff" stroke="#d8d5f2" />
+                    <text x="425" y="232" textAnchor="middle" fill="#211b4e" fontWeight="600">auth.test.ts</text>
+                    <text x="425" y="251" textAnchor="middle" fill="#635e85" fontSize="11">covers auth</text>
+                  </g>
+                </g>
+              </svg>
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-[#eceafc] pt-4 text-[12px]" style={{ color: "var(--mut)" }}>
+                <span className="rounded-lg bg-[#f4f4fd] px-2.5 py-1.5 font-medium">12 dependents</span>
+                <span className="rounded-lg bg-[#f4f4fd] px-2.5 py-1.5 font-medium">1 past failure on this file</span>
+                <span className="rounded-lg bg-[#f4f4fd] px-2.5 py-1.5 font-medium">3 contracts touched</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
       <section className="wrap py-16">
-        <div className="card rv p-6 md:p-10 grid md:grid-cols-[1fr_1.3fr_1fr] gap-6 items-center">
-          <div className="space-y-3"><h3 className="text-lg mb-4">Without a shared map</h3><div className="chip">Tribal knowledge</div><div className="chip">Outdated diagrams</div><div className="chip">Guesswork in review</div><div className="chip">Repeat incidents</div></div>
-          <div className="text-center">
-            <b style={{ color: "var(--ind)", fontSize: "24px" }}>Napier</b>
-            <svg viewBox="0 0 400 260" className="w-full" aria-hidden="true">
-              <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" x2="400"><stop stopColor="#c9c6e8" /><stop offset=".5" stopColor="#4f3ff0" /><stop offset="1" stopColor="#a9a0ff" /></linearGradient></defs>
-              <g className="flowp"><path d="M0 30C100 30 120 130 200 130S300 30 400 30M0 97C100 97 120 130 200 130S300 97 400 97M0 163C100 163 120 130 200 130S300 163 400 163M0 230C100 230 120 130 200 130S300 230 400 230" /></g>
-              <path className="flowd" d="M0 30C100 30 120 130 200 130S300 30 400 30" /><path className="flowd" style={{ animationDelay: "-.6s" }} d="M0 97C100 97 120 130 200 130S300 97 400 97" /><path className="flowd" style={{ animationDelay: "-1.2s" }} d="M0 163C100 163 120 130 200 130S300 163 400 163" /><path className="flowd" style={{ animationDelay: "-1.8s" }} d="M0 230C100 230 120 130 200 130S300 230 400 230" />
-              <circle cx="200" cy="130" r="13" fill="#4f3ff0" stroke="#fff" strokeWidth="5" />
-            </svg>
-            <p className="text-sm">From scattered signals to one verified view</p>
+        <div className="grid md:grid-cols-[1fr_1.25fr_1fr] gap-10 items-center">
+          <div className="space-y-3">
+            <h3 className="text-lg mb-4">Without a shared map</h3>
+            <div className="chip">Tribal knowledge</div>
+            <div className="chip">Outdated diagrams</div>
+            <div className="chip">Guesswork in review</div>
+            <div className="chip">Repeat incidents</div>
           </div>
-          <div><h3 className="text-lg mb-3" style={{ color: "var(--ind)" }}>With Napier</h3><div className="out"><i>✓</i>Visible blast radius</div><div className="out"><i>✓</i>Current architecture</div><div className="out"><i>✓</i>Focused reviews</div><div className="out"><i>✓</i>Lessons that carry forward</div></div>
+          <div className="rv">
+            <div className="rounded-3xl border border-[#d8d5f2] bg-white p-6 shadow-[0_24px_60px_-32px_rgba(52,40,160,0.28)]">
+              <div className="flex items-center justify-between">
+                <span className="text-[12px] font-semibold" style={{ color: "var(--ind)" }}>Pre-write check</span>
+                <span className="rounded-full border border-[#eceafc] bg-[#f7f6ff] px-2.5 py-1 text-[11px] font-medium" style={{ color: "var(--mut)" }}>before you merge</span>
+              </div>
+              <p className="mt-4 font-mono text-[12.5px] leading-relaxed" style={{ color: "var(--ink)" }}>
+                rename <span className="line-through opacity-60">total</span> → total_cents
+              </p>
+              <div className="mt-4 space-y-2 text-[13px]" style={{ color: "var(--mut)" }}>
+                <p><span className="font-mono font-semibold" style={{ color: "var(--ink)" }}>checkout/summary.ts:42</span> reads the old field</p>
+                <p><span className="font-mono font-semibold" style={{ color: "var(--ink)" }}>orders-api</span> owns the new name</p>
+              </div>
+              <div className="mt-5">
+                <div className="flex items-center justify-between text-[12px] font-semibold">
+                  <span style={{ color: "var(--ink)" }}>Fit 62</span>
+                  <span style={{ color: "var(--mut)" }}>2 files to fix first</span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#eceafc]">
+                  <div className="h-full w-[62%] rounded-full" style={{ background: "var(--ind)" }} />
+                </div>
+              </div>
+              <p className="mt-4 border-t border-[#eceafc] pt-3 text-[12px]" style={{ color: "var(--mut)" }}>
+                Napier shows this before the merge — not in the incident channel after.
+              </p>
+            </div>
+          </div>
+          <div>
+            <h3 className="text-lg mb-4" style={{ color: "var(--ind)" }}>With Napier</h3>
+            <div className="out"><i>✓</i>Visible blast radius</div>
+            <div className="out"><i>✓</i>Current architecture</div>
+            <div className="out"><i>✓</i>Focused reviews</div>
+            <div className="out"><i>✓</i>Lessons that carry forward</div>
+          </div>
         </div>
       </section>
 
-      <section className="wrap py-16">
+<section className="wrap py-16">
         <div className="card rv p-6 md:p-10 grid lg:grid-cols-2 gap-10 items-center">
           <div className="space-y-9">
             <div className="q"><h3 className="text-xl">Who else depends on this?</h3><p className="mt-2">See every downstream service, API and contract before you edit a shared piece of code.</p></div>
