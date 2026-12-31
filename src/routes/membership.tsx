@@ -64,7 +64,7 @@ function CheckList({ items, intro }: { items: string[]; intro?: string }) {
             initial={{ opacity: 0, x: -6 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ ...SPRING_TACTILE, delay: 0.25 + i * 0.05 }}
-            className="flex items-start gap-2.5 text-sm leading-relaxed"
+            className="flex items-start gap-2.5 text-[13.5px] leading-[1.55]"
           >
             <Check className="text-[#0d0d0f] mt-0.5 size-4 shrink-0" />
             <span className="text-[#0d0d0f]">{item}</span>
@@ -98,9 +98,8 @@ export const Route = createFileRoute("/membership")({
         });
       } catch (cause) {
         setPayment({ status: "idle", tier: null, amount: 0 });
-        setCheckoutError(
-          cause instanceof Error ? cause.message : "Checkout could not be opened. Please try again.",
-        );
+        void cause;
+        setCheckoutError("Secure checkout couldn't open — please try again in a moment.");
       }
     };
 
@@ -114,11 +113,7 @@ export const Route = createFileRoute("/membership")({
           background: "linear-gradient(#ffffff, #e0f2fe 40%, #e0f2fe 70%, #ffffff)",
         }}
       >
-        <style>{`.membership-theme{color:#0d0d0f}.membership-theme h1,.membership-theme h2,.membership-theme h3{color:#0d0d0f}.membership-theme :focus-visible{outline:2px solid #2b7bb9;outline-offset:2px}.membership-theme input,.membership-theme select,.membership-theme textarea{border-color:#7a9bb5}.membership-theme .orb{position:absolute;border-radius:9999px;filter:blur(70px);pointer-events:none}.membership-theme .orb-a{width:520px;height:520px;background:#ffffff;opacity:.75;top:-140px;left:-100px;animation:orbDrift 16s ease-in-out infinite alternate}.membership-theme .orb-b{width:640px;height:640px;background:#e0f2fe;opacity:.9;bottom:-240px;right:-140px;animation:orbDrift2 20s ease-in-out infinite alternate}@keyframes orbDrift{from{transform:translate(0,0) scale(1)}to{transform:translate(70px,50px) scale(1.12)}}@keyframes orbDrift2{from{transform:translate(0,0) scale(1.05)}to{transform:translate(-60px,-40px) scale(.94)}}@media (prefers-reduced-motion:reduce){.membership-theme .orb-a,.membership-theme .orb-b{animation:none}}`}</style>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="orb orb-a" />
-          <div className="orb orb-b" />
-        </div>
+        <style>{`.membership-theme{color:#0d0d0f}.membership-theme h1,.membership-theme h2,.membership-theme h3{color:#0d0d0f}.membership-theme :focus-visible{outline:2px solid #2b7bb9;outline-offset:2px}.membership-theme input,.membership-theme select,.membership-theme textarea{border-color:#7a9bb5}`}</style>
         <div className="relative mx-auto max-w-6xl">
           <Link
             to="/"
@@ -150,7 +145,10 @@ export const Route = createFileRoute("/membership")({
               Pay for outcome. Max starts at $10/month and never exceeds $26.60.
             </p>
             {checkoutError && (
-              <p role="alert" className="mx-auto mt-4 max-w-xl text-sm font-medium text-[#0d0d0f]">
+              <p
+                role="alert"
+                className="mx-auto mt-5 inline-block rounded-full border border-[#7a9bb5]/50 bg-[rgba(255,255,255,0.8)] px-4 py-2 text-[13px] font-medium text-[#0d0d0f]"
+              >
                 {checkoutError}
               </p>
             )}
@@ -162,8 +160,8 @@ export const Route = createFileRoute("/membership")({
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...SPRING_TACTILE, delay: 0.05 }}
-              whileHover={{ y: -6 }}
-              className="border-transparent bg-[rgba(255,255,255,0.7)] group relative flex flex-col overflow-hidden rounded-[18px] border p-6 transition-colors"
+              whileHover={{ y: -4 }}
+              className="border-[#7a9bb5]/35 bg-[rgba(255,255,255,0.85)] group relative flex flex-col overflow-hidden rounded-[20px] border p-7 shadow-[0_12px_40px_-22px_rgba(13,13,15,0.22)] transition-colors"
             >
               <span
                 aria-hidden="true"
@@ -171,7 +169,7 @@ export const Route = createFileRoute("/membership")({
               />
               <h2 className="text-2xl font-semibold tracking-tight text-[#0d0d0f]">Free</h2>
               <p className="text-[#4b5563] mt-1 text-sm">Meet Napier</p>
-              <p className="mt-5 text-5xl font-semibold tracking-tight text-[#0d0d0f]">
+              <p className="mt-5 text-[44px] leading-none font-semibold tracking-tight text-[#0d0d0f]">
                 $0
                 <span className="text-[#4b5563] ml-2 align-middle text-sm font-normal">
                   forever
@@ -207,10 +205,10 @@ export const Route = createFileRoute("/membership")({
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...SPRING_TACTILE, delay: 0.12 }}
-              whileHover={{ y: -6 }}
-              className="border-transparent relative group flex flex-col overflow-hidden rounded-[18px] border bg-[rgba(255,255,255,0.7)] p-6"
+              whileHover={{ y: -4 }}
+              className="border-[#0d0d0f]/60 relative group flex flex-col overflow-hidden rounded-[20px] border-2 bg-[rgba(255,255,255,0.92)] p-7 shadow-[0_20px_55px_-24px_rgba(13,13,15,0.35)]"
             >
-              <span className="bg-[#0d0d0f] text-white absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-[11px] font-semibold whitespace-nowrap">
+              <span className="bg-[#0d0d0f] text-white mb-4 self-start rounded-full px-3 py-1 text-[11px] font-semibold">
                 Most popular
               </span>
               <span
@@ -222,7 +220,7 @@ export const Route = createFileRoute("/membership")({
                 Pay for outcome. Starts at $10/month, capped at $26.60.
               </p>
               <p className="mt-5 flex items-end gap-2">
-                <span className="text-5xl leading-none font-semibold tracking-tight text-[#0d0d0f]">$10.00</span>
+                <span className="text-[44px] leading-none font-semibold tracking-tight text-[#0d0d0f]">$10.00</span>
                 <span className="text-[#4b5563] pb-1 text-xs leading-tight font-normal">
                   USD
                   <br />/ month
@@ -262,8 +260,8 @@ export const Route = createFileRoute("/membership")({
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...SPRING_TACTILE, delay: 0.19 }}
-              whileHover={{ y: -6 }}
-              className="border-transparent bg-[rgba(255,255,255,0.7)] group relative flex flex-col overflow-hidden rounded-[18px] border p-6 transition-colors"
+              whileHover={{ y: -4 }}
+              className="border-[#7a9bb5]/35 bg-[rgba(255,255,255,0.85)] group relative flex flex-col overflow-hidden rounded-[20px] border p-7 shadow-[0_12px_40px_-22px_rgba(13,13,15,0.22)] transition-colors"
             >
               <span
                 aria-hidden="true"
@@ -274,7 +272,7 @@ export const Route = createFileRoute("/membership")({
                 For the whole company, at full speed.
               </p>
               <p className="mt-5 flex items-end gap-2">
-                <span className="text-5xl leading-none font-semibold tracking-tight text-[#0d0d0f]">$250</span>
+                <span className="text-[44px] leading-none font-semibold tracking-tight text-[#0d0d0f]">$250</span>
                 <span className="text-[#4b5563] pb-1 text-xs leading-tight font-normal">
                   USD
                   <br />/ month
@@ -313,10 +311,10 @@ export const Route = createFileRoute("/membership")({
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...SPRING_TACTILE, delay: 0.26 }}
-              whileHover={{ y: -6 }}
-              className="border-transparent relative group flex flex-col overflow-hidden rounded-[18px] border bg-[rgba(255,255,255,0.7)] p-6"
+              whileHover={{ y: -4 }}
+              className="border-[#7a9bb5]/35 relative group flex flex-col overflow-hidden rounded-[20px] border bg-[rgba(255,255,255,0.85)] p-7 shadow-[0_12px_40px_-22px_rgba(13,13,15,0.22)]"
             >
-              <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#0d0d0f] px-3 py-1 text-[11px] font-semibold whitespace-nowrap text-white">
+              <span className="mb-4 self-start rounded-full bg-[#0d0d0f] px-3 py-1 text-[11px] font-semibold text-white">
                 Founding · 50 only
               </span>
               <span
@@ -329,7 +327,7 @@ export const Route = createFileRoute("/membership")({
                 opens again.
               </p>
               <p className="mt-5 flex items-end gap-2">
-                <span className="text-5xl leading-none font-semibold tracking-tight text-[#0d0d0f]">$44.99</span>
+                <span className="text-[44px] leading-none font-semibold tracking-tight text-[#0d0d0f]">$44.99</span>
                 <span className="text-[#4b5563] pb-1 text-xs leading-tight font-normal">
                   one-time
                   <br />

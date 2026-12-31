@@ -68,7 +68,7 @@ function loadPaddleScript(): Promise<void> {
       return;
     }
     const script = document.createElement("script");
-    script.src = "https://cdn.paddle.com/paddle/paddle.js";
+    script.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
     script.async = true;
     script.onload = () => resolve();
     script.onerror = () => reject(new Error("Could not load Paddle Checkout."));
