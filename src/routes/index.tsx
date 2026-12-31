@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -102,9 +102,102 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sa
 .napier-copy .go svg{position:absolute;inset:0;transform:rotate(-90deg)}
 .napier-copy .go circle{fill:none;stroke-width:3;stroke:rgba(255,255,255,.22)}
 .napier-copy #prog{stroke:var(--amb);stroke-dasharray:189;stroke-dashoffset:189}
+/* Foundable-style hover mega menus (Product / Solutions) */
+.napier-copy .nav-trigger{background:none;border:0;color:#F3F2EE;font:inherit;font-weight:500;font-size:14px;display:inline-flex;gap:6px;align-items:center;cursor:pointer;padding:6px 2px}
+.napier-copy .nav-trigger:hover{color:#fff}
+.napier-copy .nav-trigger .chev{transition:transform .25s}
+.napier-copy .nav-trigger[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.napier-copy .mega-panel{position:absolute;left:50%;top:calc(100% + 16px);transform:translateX(-50%);width:min(740px,94vw);background:#fff;color:#14112e;border-radius:28px;box-shadow:0 34px 90px -18px rgba(2,6,20,.55),0 4px 24px rgba(2,6,20,.22);padding:30px 34px 0;overflow:hidden;z-index:50;animation:megaIn .24s cubic-bezier(.22,.9,.28,1)}
+@keyframes megaIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+.napier-copy .mega-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 36px}
+.napier-copy .mega-head{font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:#9a97b3;font-weight:700;margin-bottom:10px}
+.napier-copy .mega-item{display:block;padding:10px 12px;margin:0 -12px;border-radius:16px;text-decoration:none;transition:background .18s}
+.napier-copy .mega-item:hover{background:#f4f4fb}
+.napier-copy .mega-item b{display:block;font-size:16px;line-height:1.3;color:#14112e;font-weight:700}
+.napier-copy .mega-item span{display:block;font-size:13.5px;color:#6b6884;line-height:1.5;margin-top:3px}
+.napier-copy .mega-foot{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:22px -34px 0;padding:16px 34px;background:#f7f7fa;border-top:1px solid #ecebf4}
+.napier-copy .mega-foot p{font-size:13.5px;color:#6b6884;margin:0}
+.napier-copy .mega-foot p b{color:#14112e}
+.napier-copy .mega-foot a{color:#14112e !important;font-weight:700;font-size:13.5px;white-space:nowrap;text-decoration:none}
+.napier-copy .mega-foot a:hover{color:#4f3ff0 !important}
+@media(max-width:820px){.napier-copy .mega-grid{grid-template-columns:1fr}}
 `;
 
+type MegaKind = "product" | "solutions";
+
+const MEGA_MENUS: Record<
+  MegaKind,
+  { leftHead: string; rightHead: string; foot: string; cta: string; ctaHref: string; left: Array<[string, string, string]>; right: Array<[string, string, string]> }
+> = {
+  product: {
+    leftHead: "Napier sees",
+    rightHead: "Napier guards",
+    foot: "The flight recorder your codebase never had — every change explained before it lands.",
+    cta: "See it live",
+    ctaHref: "/start",
+    left: [
+      ["Cross-repo blast radius", "Every file and service that will break — before you touch a shared contract.", "/graph"],
+      ["Live code graph", "Your whole system mapped across every repository. No hand-drawn diagrams, ever.", "/graph"],
+      ["GraphQL, HTTP & event pairing", "Client queries traced to schema fields, calls to handlers, publishers to subscribers.", "/graph"],
+      ["Issue causal artifacts", "Click any issue: where it sits, why it broke, root cause, blast radius — or honestly Unverified.", "/graph"],
+    ],
+    right: [
+      ["Pre-write brief", "Blast radius, failure memory and invariants — before you write a single line.", "/graph"],
+      ["What-if fit check", "Score a draft change privately. Nothing is recorded until you choose to promote it.", "/graph"],
+      ["Promote to prediction", "When it lands, CI resolves the prediction — and the lesson stays forever.", "/graph"],
+      ["Guardrails in your editor", "18 MCP tools brief and verify OpenCode, Cursor and Claude — on your own plan.", "/mcp"],
+    ],
+  },
+  solutions: {
+    leftHead: "Built for teams",
+    rightHead: "Built for agents & leaders",
+    foot: "One memory of every kept and broken promise — shared by humans and agents alike.",
+    cta: "Try it on your repo",
+    ctaHref: "/start",
+    left: [
+      ["Engineering teams", "Ship shared changes without breaking strangers in other repositories.", "/graph"],
+      ["Platform & contract owners", "Guard the interfaces everyone else silently depends on.", "/graph"],
+      ["Tech leads", "Know which change is safe to assign — and exactly what it will break.", "/graph"],
+    ],
+    right: [
+      ["AI coding agents", "Give any agent a memory of every failure your codebase already paid for.", "/mcp"],
+      ["VS Code & Cursor", "Pre-write briefs and fit scores where you actually type — zero graph math in the editor.", "/mcp"],
+      ["Engineering leaders", "One honest picture of change risk. Evidence, not opinions.", "/graph"],
+    ],
+  },
+};
+
+function MegaPanel({ kind }: { kind: MegaKind }) {
+  const menu = MEGA_MENUS[kind];
+  const col = (head: string, items: Array<[string, string, string]>) => (
+    <div>
+      <p className="mega-head">{head}</p>
+      {items.map(([title, desc, href]) => (
+        <a key={title} href={href} className="mega-item">
+          <b>{title}</b>
+          <span>{desc}</span>
+        </a>
+      ))}
+    </div>
+  );
+  return (
+    <div className="mega-panel" role="menu" aria-label={kind === "product" ? "Product" : "Solutions"}>
+      <div className="mega-grid">
+        {col(menu.leftHead, menu.left)}
+        {col(menu.rightHead, menu.right)}
+      </div>
+      <div className="mega-foot">
+        <p>
+          <b>Meet Napier</b> — {menu.foot}
+        </p>
+        <a href={menu.ctaHref}>{menu.cta} →</a>
+      </div>
+    </div>
+  );
+}
+
 function Landing() {
+  const [openMenu, setOpenMenu] = useState<MegaKind | null>(null);
   useEffect(() => {
     document.documentElement.classList.add("js");
     const nav = document.getElementById("site-nav");
@@ -299,7 +392,38 @@ function Landing() {
       <nav id="site-nav">
         <div className="wrap flex items-center justify-between h-16">
           <a href="#top" className="brand-link">Napier</a>
-          <div className="hidden md:flex gap-8"><a href="#approach">Product</a><a href="#teams">Solutions</a><a href="/membership">Membership</a><a href="/careers">Careers</a></div>
+          <div
+            className="hidden md:flex gap-8 relative items-center"
+            onMouseLeave={() => setOpenMenu(null)}
+            onKeyDown={(e) => { if (e.key === "Escape") setOpenMenu(null); }}
+          >
+            <button
+              type="button"
+              className="nav-trigger"
+              aria-haspopup="true"
+              aria-expanded={openMenu === "product"}
+              onMouseEnter={() => setOpenMenu("product")}
+              onFocus={() => setOpenMenu("product")}
+              onClick={() => setOpenMenu(openMenu === "product" ? null : "product")}
+            >
+              Product
+              <span className="chev" aria-hidden="true">⌄</span>
+            </button>
+            <button
+              type="button"
+              className="nav-trigger"
+              aria-haspopup="true"
+              aria-expanded={openMenu === "solutions"}
+              onMouseEnter={() => setOpenMenu("solutions")}
+              onFocus={() => setOpenMenu("solutions")}
+              onClick={() => setOpenMenu(openMenu === "solutions" ? null : "solutions")}
+            >
+              Solutions
+              <span className="chev" aria-hidden="true">⌄</span>
+            </button>
+            <a href="/membership">Membership</a><a href="/careers">Careers</a>
+            {openMenu ? <MegaPanel kind={openMenu} /> : null}
+          </div>
           <div className="flex items-center gap-3">
             <a href="/login" className="nav-login">Log in</a>
             <a href="/start" className="nav-start">Start for free</a>
