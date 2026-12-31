@@ -294,19 +294,6 @@ export const Route = createFileRoute("/membership")({
             No commitment · Cancel anytime · Secure checkout by Paddle (test mode)
           </p>
 
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.4 }}
-            className="text-[#4b5563] mx-auto mt-10 max-w-xl text-center text-xs leading-relaxed"
-          >
-            Napier membership is separate from your Claude or Cursor subscription — those stay
-            yours, billed by their makers. Checkout is securely powered by Paddle — currently in
-            sandbox test mode, so please use a test card; no real charge is made.{" "}
-            <Link to="/terms" className="text-[#0d0d0f] hover:underline">
-              Terms
-            </Link>
-          </motion.p>
         </div>
 
         {payment.status === "success" && payment.tier && (
