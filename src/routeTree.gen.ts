@@ -36,6 +36,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ValueRouteImport } from './routes/value'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known.$'
+import { Route as AccountBillingRouteImport } from './routes/account.billing'
 import { Route as AdminActivationRouteImport } from './routes/admin.activation'
 import { Route as ApiDiagnosisRouteImport } from './routes/api.diagnosis'
 import { Route as ApiHealthRouteImport } from './routes/api.health'
@@ -94,6 +95,8 @@ import { Route as ApiNapierEvidenceRouteImport } from './routes/api.napier.evide
 import { Route as ApiNykstEvidenceRouteImport } from './routes/api.nykst.evidence'
 import { Route as ApiObservabilityLiveRouteImport } from './routes/api.observability.live'
 import { Route as ApiPaddleConfigRouteImport } from './routes/api.paddle.config'
+import { Route as ApiPaddlePortalRouteImport } from './routes/api.paddle.portal'
+import { Route as ApiPaddleWebhookRouteImport } from './routes/api.paddle.webhook'
 import { Route as ApiPrecommitGuardRouteImport } from './routes/api.precommit.guard'
 import { Route as ApiSandboxHealthRouteImport } from './routes/api.sandbox.health'
 import { Route as ApiScorecardBackfillRouteImport } from './routes/api.scorecard.backfill'
@@ -334,6 +337,11 @@ const WelcomeRoute = WelcomeRouteImport.update({
 const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
   id: '/.well-known/$',
   path: '/.well-known/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountBillingRoute = AccountBillingRouteImport.update({
+  id: '/account/billing',
+  path: '/account/billing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminActivationRoute = AdminActivationRouteImport.update({
@@ -627,6 +635,16 @@ const ApiObservabilityLiveRoute = ApiObservabilityLiveRouteImport.update({
 const ApiPaddleConfigRoute = ApiPaddleConfigRouteImport.update({
   id: '/api/paddle/config',
   path: '/api/paddle/config',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPaddlePortalRoute = ApiPaddlePortalRouteImport.update({
+  id: '/api/paddle/portal',
+  path: '/api/paddle/portal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPaddleWebhookRoute = ApiPaddleWebhookRouteImport.update({
+  id: '/api/paddle/webhook',
+  path: '/api/paddle/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPrecommitGuardRoute = ApiPrecommitGuardRouteImport.update({
@@ -1260,6 +1278,7 @@ export interface FileRoutesByFullPath {
   '/value': typeof ValueRoute
   '/welcome': typeof WelcomeRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
+  '/account/billing': typeof AccountBillingRoute
   '/admin/activation': typeof AdminActivationRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
   '/api/health': typeof ApiHealthRouteWithChildren
@@ -1318,6 +1337,8 @@ export interface FileRoutesByFullPath {
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/observability/live': typeof ApiObservabilityLiveRoute
   '/api/paddle/config': typeof ApiPaddleConfigRoute
+  '/api/paddle/portal': typeof ApiPaddlePortalRoute
+  '/api/paddle/webhook': typeof ApiPaddleWebhookRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
   '/api/scorecard/backfill': typeof ApiScorecardBackfillRoute
@@ -1452,6 +1473,7 @@ export interface FileRoutesByTo {
   '/value': typeof ValueRoute
   '/welcome': typeof WelcomeRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
+  '/account/billing': typeof AccountBillingRoute
   '/admin/activation': typeof AdminActivationRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
   '/api/health': typeof ApiHealthRouteWithChildren
@@ -1510,6 +1532,8 @@ export interface FileRoutesByTo {
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/observability/live': typeof ApiObservabilityLiveRoute
   '/api/paddle/config': typeof ApiPaddleConfigRoute
+  '/api/paddle/portal': typeof ApiPaddlePortalRoute
+  '/api/paddle/webhook': typeof ApiPaddleWebhookRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
   '/api/scorecard/backfill': typeof ApiScorecardBackfillRoute
@@ -1646,6 +1670,7 @@ export interface FileRoutesById {
   '/value': typeof ValueRoute
   '/welcome': typeof WelcomeRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
+  '/account/billing': typeof AccountBillingRoute
   '/admin/activation': typeof AdminActivationRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
   '/api/health': typeof ApiHealthRouteWithChildren
@@ -1704,6 +1729,8 @@ export interface FileRoutesById {
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/observability/live': typeof ApiObservabilityLiveRoute
   '/api/paddle/config': typeof ApiPaddleConfigRoute
+  '/api/paddle/portal': typeof ApiPaddlePortalRoute
+  '/api/paddle/webhook': typeof ApiPaddleWebhookRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
   '/api/scorecard/backfill': typeof ApiScorecardBackfillRoute
@@ -1841,6 +1868,7 @@ export interface FileRouteTypes {
     | '/value'
     | '/welcome'
     | '/.well-known/$'
+    | '/account/billing'
     | '/admin/activation'
     | '/api/diagnosis'
     | '/api/health'
@@ -1899,6 +1927,8 @@ export interface FileRouteTypes {
     | '/api/nykst/evidence'
     | '/api/observability/live'
     | '/api/paddle/config'
+    | '/api/paddle/portal'
+    | '/api/paddle/webhook'
     | '/api/precommit/guard'
     | '/api/sandbox/health'
     | '/api/scorecard/backfill'
@@ -2033,6 +2063,7 @@ export interface FileRouteTypes {
     | '/value'
     | '/welcome'
     | '/.well-known/$'
+    | '/account/billing'
     | '/admin/activation'
     | '/api/diagnosis'
     | '/api/health'
@@ -2091,6 +2122,8 @@ export interface FileRouteTypes {
     | '/api/nykst/evidence'
     | '/api/observability/live'
     | '/api/paddle/config'
+    | '/api/paddle/portal'
+    | '/api/paddle/webhook'
     | '/api/precommit/guard'
     | '/api/sandbox/health'
     | '/api/scorecard/backfill'
@@ -2226,6 +2259,7 @@ export interface FileRouteTypes {
     | '/value'
     | '/welcome'
     | '/.well-known/$'
+    | '/account/billing'
     | '/admin/activation'
     | '/api/diagnosis'
     | '/api/health'
@@ -2284,6 +2318,8 @@ export interface FileRouteTypes {
     | '/api/nykst/evidence'
     | '/api/observability/live'
     | '/api/paddle/config'
+    | '/api/paddle/portal'
+    | '/api/paddle/webhook'
     | '/api/precommit/guard'
     | '/api/sandbox/health'
     | '/api/scorecard/backfill'
@@ -2420,6 +2456,7 @@ export interface RootRouteChildren {
   ValueRoute: typeof ValueRoute
   WelcomeRoute: typeof WelcomeRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
+  AccountBillingRoute: typeof AccountBillingRoute
   AdminActivationRoute: typeof AdminActivationRoute
   ApiDiagnosisRoute: typeof ApiDiagnosisRoute
   ApiHealthRoute: typeof ApiHealthRouteWithChildren
@@ -2471,6 +2508,8 @@ export interface RootRouteChildren {
   ApiNykstEvidenceRoute: typeof ApiNykstEvidenceRoute
   ApiObservabilityLiveRoute: typeof ApiObservabilityLiveRoute
   ApiPaddleConfigRoute: typeof ApiPaddleConfigRoute
+  ApiPaddlePortalRoute: typeof ApiPaddlePortalRoute
+  ApiPaddleWebhookRoute: typeof ApiPaddleWebhookRoute
   ApiPrecommitGuardRoute: typeof ApiPrecommitGuardRoute
   ApiSandboxHealthRoute: typeof ApiSandboxHealthRoute
   ApiScorecardBackfillRoute: typeof ApiScorecardBackfillRoute
@@ -2728,6 +2767,13 @@ declare module '@tanstack/react-router' {
       path: '/.well-known/$'
       fullPath: '/.well-known/$'
       preLoaderRoute: typeof DotwellKnownSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/billing': {
+      id: '/account/billing'
+      path: '/account/billing'
+      fullPath: '/account/billing'
+      preLoaderRoute: typeof AccountBillingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/activation': {
@@ -3134,6 +3180,20 @@ declare module '@tanstack/react-router' {
       path: '/api/paddle/config'
       fullPath: '/api/paddle/config'
       preLoaderRoute: typeof ApiPaddleConfigRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/paddle/portal': {
+      id: '/api/paddle/portal'
+      path: '/api/paddle/portal'
+      fullPath: '/api/paddle/portal'
+      preLoaderRoute: typeof ApiPaddlePortalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/paddle/webhook': {
+      id: '/api/paddle/webhook'
+      path: '/api/paddle/webhook'
+      fullPath: '/api/paddle/webhook'
+      preLoaderRoute: typeof ApiPaddleWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/precommit/guard': {
@@ -4130,6 +4190,7 @@ const rootRouteChildren: RootRouteChildren = {
   ValueRoute: ValueRoute,
   WelcomeRoute: WelcomeRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
+  AccountBillingRoute: AccountBillingRoute,
   AdminActivationRoute: AdminActivationRoute,
   ApiDiagnosisRoute: ApiDiagnosisRoute,
   ApiHealthRoute: ApiHealthRouteWithChildren,
@@ -4181,6 +4242,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNykstEvidenceRoute: ApiNykstEvidenceRoute,
   ApiObservabilityLiveRoute: ApiObservabilityLiveRoute,
   ApiPaddleConfigRoute: ApiPaddleConfigRoute,
+  ApiPaddlePortalRoute: ApiPaddlePortalRoute,
+  ApiPaddleWebhookRoute: ApiPaddleWebhookRoute,
   ApiPrecommitGuardRoute: ApiPrecommitGuardRoute,
   ApiSandboxHealthRoute: ApiSandboxHealthRoute,
   ApiScorecardBackfillRoute: ApiScorecardBackfillRoute,
