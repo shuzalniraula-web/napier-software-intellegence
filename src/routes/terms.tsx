@@ -6,7 +6,7 @@ export const Route = createFileRoute("/terms")({
     <PublicInfoPage
       eyebrow="Legal"
       title="Terms of Service"
-      intro="Last updated: 13 December 2026. These terms govern your use of Napier. By using Napier you agree to them. If you do not agree, do not use the service."
+      intro="Last updated: 1 January 2027. These terms govern your use of Napier. By using Napier you agree to them. If you do not agree, do not use the service."
       stackedSections
       sections={[
         {
@@ -38,8 +38,8 @@ export const Route = createFileRoute("/terms")({
           body: "Native workspaces and their persistent logins are stored on sandbox machines and are not guaranteed durable: a machine replacement or redeploy may require you to sign in to a provider again. Napier is provided on an 'as is' and 'as available' basis without warranties of uninterrupted or error-free operation. Free tiers and free models may be throttled, queued, or unavailable when provider quotas are exhausted.",
         },
         {
-          title: "Memberships and pricing",
-          body: "Where Napier offers paid memberships, the price, billing period, and cancellation terms shown at checkout govern that purchase. Napier memberships are separate from third-party subscriptions (for example a Cursor or Claude subscription you hold directly with that provider); Napier does not sell those subscriptions and cannot refund them. Third-party provider charges for API usage under your own keys are billed by the provider to you.",
+          title: "Memberships, pricing and billing",
+          body: "Paid Napier memberships (Starter, Pro, Advanced) are billed monthly or yearly as shown at checkout, in your local currency with applicable taxes included. Paid plans begin with a 7-day free trial: no charge is made during the trial, and cancelling before it ends avoids any payment.\n\nPayments are processed by Paddle, which acts as merchant of record for Napier membership purchases and handles tax collection and payment processing. Your contract for a Napier membership purchase is with Napier; Paddle's terms govern the payment transaction itself.\n\nSubscriptions renew automatically at the end of each billing period until cancelled. You may cancel anytime through the billing portal linked from your Napier account; cancellation takes effect at the end of the current paid period and you keep full access until then. Prices may change for future billing periods with notice in the product; changes never apply retroactively to a period already paid for.\n\nNapier memberships are separate from third-party subscriptions (for example a Cursor or Claude subscription you hold directly with that provider); Napier does not sell those subscriptions and cannot refund them. Third-party provider charges for API usage under your own keys are billed by the provider to you. Refunds for Napier memberships are governed by our Refund Policy.",
         },
         {
           title: "Limitation of liability",

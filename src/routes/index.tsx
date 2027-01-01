@@ -515,7 +515,15 @@ function Landing() {
           </div>
         </div>
       </section>
-      <footer className="wrap py-10 text-center text-sm" style={{ color: "var(--mut)" }}>Napier · Software Intelligence</footer>
+      <footer className="wrap py-10 text-center text-sm" style={{ color: "var(--mut)" }}>
+        Napier · Software Intelligence
+        <span className="mx-3" aria-hidden="true">·</span>
+        <a href="/terms" className="hover:underline">Terms</a>
+        <span className="mx-3" aria-hidden="true">·</span>
+        <a href="/privacy" className="hover:underline">Privacy</a>
+        <span className="mx-3" aria-hidden="true">·</span>
+        <a href="/refund" className="hover:underline">Refund Policy</a>
+      </footer>
     </div>
   );
 }
