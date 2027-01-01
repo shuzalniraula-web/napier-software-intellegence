@@ -1,0 +1,44 @@
+{
+  "Pro": {
+    "sandboxProductId": "pro_01mb8ejbwzccz3pgrebcn6wbqg",
+    "liveProductId": "pro_01mb8zj0jy9bj34431ryrnrxp7",
+    "prices": {
+      "Napier Pro annual USD (10% discount)": {
+        "sandbox": "pri_01mb8ejcf97k2azdksreygqp6k",
+        "live": "pri_01mb8zj0w6dq50tq6bee9fs4v2"
+      },
+      "Napier Pro monthly USD": {
+        "sandbox": "pri_01mb8ejc6kw4318xq2vtjyzs66",
+        "live": "pri_01mb8zj14j6npd2an666fx3trj"
+      }
+    }
+  },
+  "Advanced": {
+    "sandboxProductId": "pro_01mb65zzf032meq1y90tvch9t3",
+    "liveProductId": "pro_01mb8zj1ex49v0py44hanedbvv",
+    "prices": {
+      "Napier Team monthly USD (corrected)": {
+        "sandbox": "pri_01mb8exgs3dgjy0yda3p40kwmw",
+        "live": "pri_01mb8zj1q04y6se8qzqd5qx0c9"
+      },
+      "Napier Team annual USD (10% discount)": {
+        "sandbox": "pri_01mb66003w2121hetmqjvxq9a1",
+        "live": "pri_01mb8zj1zc288j60rfxcb0pghp"
+      }
+    }
+  },
+  "Starter": {
+    "sandboxProductId": "pro_01mb65zyg1x8bt587rbwhrak1s",
+    "liveProductId": "pro_01mb8zj29y719mbd1nk756e9n1",
+    "prices": {
+      "Napier Max annual USD 9.99 (10% discount)": {
+        "sandbox": "pri_01mb8gs40ghspxyvzbrn2ytb21",
+        "live": "pri_01mb8zj2j91ysjed4mxysr5e4f"
+      },
+      "Napier Max monthly USD 9.99": {
+        "sandbox": "pri_01mb8gs3k83wcwhfm3jm5p3jt2",
+        "live": "pri_01mb8zj2tnqzm1d17pwxge0j3a"
+      }
+    }
+  }
+}

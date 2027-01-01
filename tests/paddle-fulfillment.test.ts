@@ -69,10 +69,13 @@ describe("event row mapping", () => {
 });
 
 describe("environment price selection", () => {
-  test("sandbox uses sandbox IDs; production without live IDs fails loudly", () => {
+  test("sandbox uses sandbox IDs; production uses live IDs; missing live IDs fail loudly", () => {
     const starter = PRICING_TIERS[0]!;
     expect(priceIdForEnvironment(starter, "sandbox", "month")).toBe(starter.priceId.month);
-    expect(() => priceIdForEnvironment(starter, "production", "month")).toThrow(/Live price ID missing/);
+    expect(priceIdForEnvironment(starter, "production", "month")).toBe(starter.livePriceId?.month);
+    expect(() =>
+      priceIdForEnvironment({ ...starter, livePriceId: undefined }, "production", "month"),
+    ).toThrow(/Live price ID missing/);
   });
 });
 

@@ -52,6 +52,10 @@ export const PRICING_TIERS: Tier[] = [
       month: "pri_01mb8gs3k83wcwhfm3jm5p3jt2",
       year: "pri_01mb8gs40ghspxyvzbrn2ytb21",
     },
+    livePriceId: {
+      month: "pri_01mb8zj2tnqzm1d17pwxge0j3a",
+      year: "pri_01mb8zj2j91ysjed4mxysr5e4f",
+    },
   },
   {
     name: "Pro",
@@ -66,6 +70,10 @@ export const PRICING_TIERS: Tier[] = [
     priceId: {
       month: "pri_01mb8ejc6kw4318xq2vtjyzs66",
       year: "pri_01mb8ejcf97k2azdksreygqp6k",
+    },
+    livePriceId: {
+      month: "pri_01mb8zj14j6npd2an666fx3trj",
+      year: "pri_01mb8zj0w6dq50tq6bee9fs4v2",
     },
   },
   {
@@ -82,6 +90,10 @@ export const PRICING_TIERS: Tier[] = [
       // "250000" = $2,500 and has been archived).
       month: "pri_01mb8exgs3dgjy0yda3p40kwmw",
       year: "pri_01mb66003w2121hetmqjvxq9a1",
+    },
+    livePriceId: {
+      month: "pri_01mb8zj1q04y6se8qzqd5qx0c9",
+      year: "pri_01mb8zj1zc288j60rfxcb0pghp",
     },
   },
 ];
