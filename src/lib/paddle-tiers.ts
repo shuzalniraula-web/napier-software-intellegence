@@ -42,7 +42,7 @@ export const PRICING_TIERS: Tier[] = [
     name: "Starter",
     description: "Meet Napier.",
     features: [
-      "1 connected repository",
+      "Up to 2 connected repositories",
       "Full system graph",
       "Blast radius on every change",
     ],
