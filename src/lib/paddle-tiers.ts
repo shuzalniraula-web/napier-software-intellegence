@@ -26,8 +26,10 @@ export const PRICING_TIERS: Tier[] = [
       "Blast radius on every change",
     ],
     priceId: {
-      month: "pri_01mb65zyvdy92wwrsxs8janhv8",
-      year: "pri_01mb65zz4dpazyr7b3qzd5zwp5",
+      // $9.99/mo (supersedes the original $10.00 prices, which remain in the
+      // catalog untouched) and $107.89/yr.
+      month: "pri_01mb8gs3k83wcwhfm3jm5p3jt2",
+      year: "pri_01mb8gs40ghspxyvzbrn2ytb21",
     },
   },
   {
