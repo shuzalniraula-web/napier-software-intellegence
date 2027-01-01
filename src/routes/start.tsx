@@ -75,6 +75,7 @@ const LandingContent = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [providerOpen, setProviderOpen] = useState(false);
   const [githubConnected, setGithubConnected] = useState(false);
+  const [supabaseEmail, setSupabaseEmail] = useState<string | null>(null);
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [githubNotice, setGithubNotice] = useState<string | null>(null);
   // Check if the visitor is a first-time visitor
@@ -126,10 +127,32 @@ const LandingContent = () => {
             "We couldn't verify GitHub right now. Your saved repositories are still here.",
           );
       });
+    // Supabase sign-in (Google/Apple/GitHub/email) is a second identity
+    // alongside the GitHub cookie connection: a user who just logged in and
+    // navigated here in-app must still see Begin + Team workspace, even
+    // though the first-visit entrance flag is already set.
+    let supabaseSub: { subscription: { unsubscribe: () => void } } | null = null;
+    void (async () => {
+      try {
+        const { supabase } = await import("@/integrations/supabase/client");
+        const { data } = await supabase.auth.getUser();
+        if (active) setSupabaseEmail(data.user?.email ?? null);
+        const res = supabase.auth.onAuthStateChange((_event, session) => {
+          if (active) setSupabaseEmail(session?.user?.email ?? null);
+        });
+        supabaseSub = res.data;
+      } catch {
+        // Supabase not configured on this deployment — GitHub flow still works.
+      }
+    })();
+
     return () => {
       active = false;
+      supabaseSub?.subscription.unsubscribe();
     };
   }, []);
+
+  const showActions = isFirstTimeVisitor || githubConnected || !!supabaseEmail;
 
   // A quiet light that follows the pointer across the hero. It lives behind
   // the copy, so the type stays plain and the page still feels responsive.
@@ -322,7 +345,7 @@ const LandingContent = () => {
               </motion.p>
 
               {/* Primary action glows cyan; the secondary stays a quiet outline. */}
-              {isFirstTimeVisitor && (
+              {showActions && (
                 <motion.div variants={cascade} className="mt-9 flex flex-wrap items-center gap-3">
                   {githubConnected ? (
                     <Link
@@ -334,7 +357,7 @@ const LandingContent = () => {
                   ) : (
                     <button
                       type="button"
-                      disabled={!termsAgreed}
+                      disabled={!termsAgreed && !supabaseEmail}
                       onClick={() => (githubConnected ? undefined : setProviderOpen(true))}
                       className="premium-button inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-[#04222b] disabled:opacity-50"
                     >
