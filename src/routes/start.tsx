@@ -321,32 +321,29 @@ const LandingContent = () => {
 
       <section className="napier-landing-hero relative w-full">
         <div className="napier-ambient-drift" aria-hidden="true" />
-        <div className="mx-auto max-w-7xl px-5 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-28 lg:px-10">
-          <div className="max-w-3xl">
-            <motion.div
-              variants={cascadeParent}
-              initial="hidden"
-              animate="show"
-              className="flex flex-col"
+        <div className="mx-auto max-w-3xl px-5 pt-20 pb-28 text-center sm:pt-24">
+          <motion.div
+            variants={cascadeParent}
+            initial="hidden"
+            animate="show"
+            className="flex flex-col items-center"
+          >
+            <motion.h1
+              variants={cascade}
+              className="font-display text-[2.3rem] leading-[1.08] font-semibold tracking-[-0.035em] text-foreground text-balance sm:text-[2.9rem]"
             >
-              <motion.h1
-                variants={cascade}
-                className="font-display text-[2.7rem] leading-[1.03] font-semibold tracking-[-0.045em] text-foreground sm:text-5xl lg:text-[3.9rem]"
-              >
-                The first living system
-                <br />
-                that knows itself.
-              </motion.h1>
-              <motion.p
-                variants={cascade}
-                className="text-muted-foreground mt-6 max-w-lg text-[16px] leading-[1.7]"
-              >
-                Your entire company's software system in one living map.
-              </motion.p>
+              The first living system that knows itself.
+            </motion.h1>
+            <motion.p
+              variants={cascade}
+              className="text-muted-foreground mt-5 max-w-md text-[15px] leading-[1.7]"
+            >
+              Your entire company's software system in one living map.
+            </motion.p>
 
-              {/* Primary action glows cyan; the secondary stays a quiet outline. */}
-              {showActions && (
-                <motion.div variants={cascade} className="mt-9 flex flex-wrap items-center gap-3">
+            {/* Primary action glows cyan; the secondary stays a quiet outline. */}
+            {showActions && (
+              <motion.div variants={cascade} className="mt-9 flex flex-wrap items-center justify-center gap-3">
                   {githubConnected ? (
                     <Link
                       to="/graph"
@@ -374,7 +371,7 @@ const LandingContent = () => {
               )}
 
               {!githubConnected && isFirstTimeVisitor && (
-                <motion.div variants={cascade} className="mt-4">
+                <motion.div variants={cascade} className="mt-4 flex justify-center">
                   <TermsCheckbox
                     id="landing-terms"
                     checked={termsAgreed}
@@ -386,19 +383,16 @@ const LandingContent = () => {
               {githubNotice && (
                 <motion.p
                   variants={cascade}
-                  className="mt-5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300"
+                  className="mx-auto mt-5 w-full max-w-md rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-left text-xs text-amber-300"
                 >
                   {githubNotice}
                 </motion.p>
               )}
             </motion.div>
 
-
-          </div>
-
-          {/* Trust bar: a live status dot and the promise, no separating rule. */}
-          <div className="mt-14 pt-5">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+          {/* Trust bar: one quiet live status, centered under the actions. */}
+          <div className="mt-10 flex justify-center">
+            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs">
               <span className="flex items-center gap-2.5">
                 <span
                   className={
