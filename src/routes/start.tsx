@@ -233,7 +233,7 @@ const LandingContent = () => {
   };
 
   return (
-    <main className="napier-landing relative min-h-screen overflow-x-hidden">
+    <main className="napier-landing landing-sky relative min-h-screen overflow-x-hidden">
       {menuOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/35 backdrop-blur-sm"

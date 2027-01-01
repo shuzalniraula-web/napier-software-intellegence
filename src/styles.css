@@ -1333,3 +1333,25 @@ body:has(.napier-landing) header {
   background: rgba(255, 255, 255, 0.75);
   color: #0d0d0f;
 }
+
+/* Full-page sky theme for /start (post-login landing) */
+.napier-landing.landing-sky {
+  --background: #ffffff;
+  --foreground: #0d0d0f;
+  --card: #ffffff;
+  --card-foreground: #0d0d0f;
+  --landing-header: #e0f2fe;
+  --surface: rgba(255, 255, 255, 0.75);
+  --surface-2: #e0f2fe;
+  --primary: #0ea5e9;
+  --primary-foreground: #ffffff;
+  --primary-hover: #38bdf8;
+  --primary-glow: #38bdf8;
+  --muted-foreground: #4b5563;
+  --border: rgb(14 165 233 / 0.25);
+  --input: #7a9bb5;
+  --data: #0ea5e9;
+  color: #0d0d0f;
+  color-scheme: light;
+  background: linear-gradient(#ffffff, #e0f2fe 40%, #ffffff);
+}
