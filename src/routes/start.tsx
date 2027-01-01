@@ -284,7 +284,7 @@ const LandingContent = () => {
       {/* No aurora blobs, no grid overlay, no hero gradient: three coloured
           circles and a texture read as noise on a white ground, and they pull
           the eye off the type. The one tint lives on the hero section. */}
-      <header className="premium-header relative w-full">
+      <header className="premium-header hero-sky relative w-full">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-6 lg:px-10">
           <div className="flex flex-col leading-none">
             <span className="font-display text-[19px] font-semibold tracking-[-0.03em] text-foreground">

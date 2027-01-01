@@ -1314,3 +1314,22 @@ body:has(.napier-landing) header {
   backdrop-filter: none;
 }
 .napier-landing-hero.hero-sky .text-amber-300 { color: #92400e; }
+
+/* Light sky header to match the hero-sky Begin area */
+.premium-header.hero-sky {
+  --foreground: #0d0d0f;
+  --muted-foreground: #4b5563;
+  --border: rgb(14 165 233 / 0.25);
+  --surface: rgba(255, 255, 255, 0.75);
+  --surface-2: #e0f2fe;
+  color: #0d0d0f;
+  background: linear-gradient(#ffffff, #e0f2fe);
+}
+.premium-header.hero-sky .text-white\/40 { color: #4b5563; }
+.premium-header.hero-sky nav a { color: #4b5563; }
+.premium-header.hero-sky nav a:hover { color: #0d0d0f; }
+.premium-header.hero-sky nav button {
+  border-color: rgb(14 165 233 / 0.35);
+  background: rgba(255, 255, 255, 0.75);
+  color: #0d0d0f;
+}
