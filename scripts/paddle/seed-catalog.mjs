@@ -100,7 +100,7 @@ const CATALOG = [
       {
         description: "Napier Team monthly USD",
         name: "Monthly",
-        unit_price: { amount: "250000", currency_code: "USD" },
+        unit_price: { amount: "25000", currency_code: "USD" },
         billing_cycle: { interval: "month", frequency: 1 },
         trial_period: TRIAL,
         unit_price_overrides: ov("GB", "IE", "AU", "19900", "22900", "37900"),

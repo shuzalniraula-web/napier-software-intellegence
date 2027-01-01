@@ -34,6 +34,7 @@ import { Route as StartRouteImport } from './routes/start'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ValueRouteImport } from './routes/value'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known.$'
 import { Route as AdminActivationRouteImport } from './routes/admin.activation'
 import { Route as ApiDiagnosisRouteImport } from './routes/api.diagnosis'
@@ -92,6 +93,7 @@ import { Route as ApiMonitoringLiveRouteImport } from './routes/api.monitoring.l
 import { Route as ApiNapierEvidenceRouteImport } from './routes/api.napier.evidence'
 import { Route as ApiNykstEvidenceRouteImport } from './routes/api.nykst.evidence'
 import { Route as ApiObservabilityLiveRouteImport } from './routes/api.observability.live'
+import { Route as ApiPaddleConfigRouteImport } from './routes/api.paddle.config'
 import { Route as ApiPrecommitGuardRouteImport } from './routes/api.precommit.guard'
 import { Route as ApiSandboxHealthRouteImport } from './routes/api.sandbox.health'
 import { Route as ApiScorecardBackfillRouteImport } from './routes/api.scorecard.backfill'
@@ -322,6 +324,11 @@ const TermsRoute = TermsRouteImport.update({
 const ValueRoute = ValueRouteImport.update({
   id: '/value',
   path: '/value',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
@@ -615,6 +622,11 @@ const ApiNykstEvidenceRoute = ApiNykstEvidenceRouteImport.update({
 const ApiObservabilityLiveRoute = ApiObservabilityLiveRouteImport.update({
   id: '/api/observability/live',
   path: '/api/observability/live',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPaddleConfigRoute = ApiPaddleConfigRouteImport.update({
+  id: '/api/paddle/config',
+  path: '/api/paddle/config',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPrecommitGuardRoute = ApiPrecommitGuardRouteImport.update({
@@ -1246,6 +1258,7 @@ export interface FileRoutesByFullPath {
   '/team': typeof TeamRouteWithChildren
   '/terms': typeof TermsRoute
   '/value': typeof ValueRoute
+  '/welcome': typeof WelcomeRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/activation': typeof AdminActivationRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
@@ -1304,6 +1317,7 @@ export interface FileRoutesByFullPath {
   '/api/napier/evidence': typeof ApiNapierEvidenceRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/observability/live': typeof ApiObservabilityLiveRoute
+  '/api/paddle/config': typeof ApiPaddleConfigRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
   '/api/scorecard/backfill': typeof ApiScorecardBackfillRoute
@@ -1436,6 +1450,7 @@ export interface FileRoutesByTo {
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/value': typeof ValueRoute
+  '/welcome': typeof WelcomeRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/activation': typeof AdminActivationRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
@@ -1494,6 +1509,7 @@ export interface FileRoutesByTo {
   '/api/napier/evidence': typeof ApiNapierEvidenceRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/observability/live': typeof ApiObservabilityLiveRoute
+  '/api/paddle/config': typeof ApiPaddleConfigRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
   '/api/scorecard/backfill': typeof ApiScorecardBackfillRoute
@@ -1628,6 +1644,7 @@ export interface FileRoutesById {
   '/team': typeof TeamRouteWithChildren
   '/terms': typeof TermsRoute
   '/value': typeof ValueRoute
+  '/welcome': typeof WelcomeRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin/activation': typeof AdminActivationRoute
   '/api/diagnosis': typeof ApiDiagnosisRoute
@@ -1686,6 +1703,7 @@ export interface FileRoutesById {
   '/api/napier/evidence': typeof ApiNapierEvidenceRoute
   '/api/nykst/evidence': typeof ApiNykstEvidenceRoute
   '/api/observability/live': typeof ApiObservabilityLiveRoute
+  '/api/paddle/config': typeof ApiPaddleConfigRoute
   '/api/precommit/guard': typeof ApiPrecommitGuardRoute
   '/api/sandbox/health': typeof ApiSandboxHealthRoute
   '/api/scorecard/backfill': typeof ApiScorecardBackfillRoute
@@ -1821,6 +1839,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/terms'
     | '/value'
+    | '/welcome'
     | '/.well-known/$'
     | '/admin/activation'
     | '/api/diagnosis'
@@ -1879,6 +1898,7 @@ export interface FileRouteTypes {
     | '/api/napier/evidence'
     | '/api/nykst/evidence'
     | '/api/observability/live'
+    | '/api/paddle/config'
     | '/api/precommit/guard'
     | '/api/sandbox/health'
     | '/api/scorecard/backfill'
@@ -2011,6 +2031,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/terms'
     | '/value'
+    | '/welcome'
     | '/.well-known/$'
     | '/admin/activation'
     | '/api/diagnosis'
@@ -2069,6 +2090,7 @@ export interface FileRouteTypes {
     | '/api/napier/evidence'
     | '/api/nykst/evidence'
     | '/api/observability/live'
+    | '/api/paddle/config'
     | '/api/precommit/guard'
     | '/api/sandbox/health'
     | '/api/scorecard/backfill'
@@ -2202,6 +2224,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/terms'
     | '/value'
+    | '/welcome'
     | '/.well-known/$'
     | '/admin/activation'
     | '/api/diagnosis'
@@ -2260,6 +2283,7 @@ export interface FileRouteTypes {
     | '/api/napier/evidence'
     | '/api/nykst/evidence'
     | '/api/observability/live'
+    | '/api/paddle/config'
     | '/api/precommit/guard'
     | '/api/sandbox/health'
     | '/api/scorecard/backfill'
@@ -2394,6 +2418,7 @@ export interface RootRouteChildren {
   TeamRoute: typeof TeamRouteWithChildren
   TermsRoute: typeof TermsRoute
   ValueRoute: typeof ValueRoute
+  WelcomeRoute: typeof WelcomeRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   AdminActivationRoute: typeof AdminActivationRoute
   ApiDiagnosisRoute: typeof ApiDiagnosisRoute
@@ -2445,6 +2470,7 @@ export interface RootRouteChildren {
   ApiNapierEvidenceRoute: typeof ApiNapierEvidenceRoute
   ApiNykstEvidenceRoute: typeof ApiNykstEvidenceRoute
   ApiObservabilityLiveRoute: typeof ApiObservabilityLiveRoute
+  ApiPaddleConfigRoute: typeof ApiPaddleConfigRoute
   ApiPrecommitGuardRoute: typeof ApiPrecommitGuardRoute
   ApiSandboxHealthRoute: typeof ApiSandboxHealthRoute
   ApiScorecardBackfillRoute: typeof ApiScorecardBackfillRoute
@@ -2688,6 +2714,13 @@ declare module '@tanstack/react-router' {
       path: '/value'
       fullPath: '/value'
       preLoaderRoute: typeof ValueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/$': {
@@ -3094,6 +3127,13 @@ declare module '@tanstack/react-router' {
       path: '/api/observability/live'
       fullPath: '/api/observability/live'
       preLoaderRoute: typeof ApiObservabilityLiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/paddle/config': {
+      id: '/api/paddle/config'
+      path: '/api/paddle/config'
+      fullPath: '/api/paddle/config'
+      preLoaderRoute: typeof ApiPaddleConfigRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/precommit/guard': {
@@ -4088,6 +4128,7 @@ const rootRouteChildren: RootRouteChildren = {
   TeamRoute: TeamRouteWithChildren,
   TermsRoute: TermsRoute,
   ValueRoute: ValueRoute,
+  WelcomeRoute: WelcomeRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   AdminActivationRoute: AdminActivationRoute,
   ApiDiagnosisRoute: ApiDiagnosisRoute,
@@ -4139,6 +4180,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNapierEvidenceRoute: ApiNapierEvidenceRoute,
   ApiNykstEvidenceRoute: ApiNykstEvidenceRoute,
   ApiObservabilityLiveRoute: ApiObservabilityLiveRoute,
+  ApiPaddleConfigRoute: ApiPaddleConfigRoute,
   ApiPrecommitGuardRoute: ApiPrecommitGuardRoute,
   ApiSandboxHealthRoute: ApiSandboxHealthRoute,
   ApiScorecardBackfillRoute: ApiScorecardBackfillRoute,

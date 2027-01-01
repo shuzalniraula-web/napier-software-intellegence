@@ -1,18 +1,47 @@
 import { describe, expect, test } from "bun:test";
-import { PADDLE_ANNUAL_PRICE_IDS, PADDLE_PRICE_IDS } from "../src/lib/paddle";
-import { PADDLE_CLIENT_TOKEN, PADDLE_ENVIRONMENT } from "../src/lib/paddle-config.generated";
+import {
+  PRICING_TIERS,
+  resolvePaddlePublicConfig,
+} from "../src/lib/paddle-tiers";
 
-describe("paddle checkout config", () => {
-  test("every tier maps to a sandbox price id", () => {
-    expect(PADDLE_PRICE_IDS.outcome).toMatch(/^pri_[a-z0-9]+$/);
-    expect(PADDLE_PRICE_IDS.ultra).toMatch(/^pri_[a-z0-9]+$/);
-    expect(PADDLE_PRICE_IDS.golden).toMatch(/^pri_[a-z0-9]+$/);
-    expect(PADDLE_ANNUAL_PRICE_IDS.outcome).toMatch(/^pri_[a-z0-9]+$/);
-    expect(PADDLE_ANNUAL_PRICE_IDS.ultra).toMatch(/^pri_[a-z0-9]+$/);
+describe("pricing tiers", () => {
+  test("three tiers with monthly+yearly sandbox price ids", () => {
+    expect(PRICING_TIERS.map((t) => t.name)).toEqual(["Starter", "Pro", "Advanced"]);
+    for (const tier of PRICING_TIERS) {
+      expect(tier.priceId.month).toMatch(/^pri_[a-z0-9]+$/);
+      expect(tier.priceId.year).toMatch(/^pri_[a-z0-9]+$/);
+      expect(tier.features.length).toBeGreaterThan(0);
+    }
+    expect(PRICING_TIERS.find((t) => t.featured)?.name).toBe("Pro");
+  });
+});
+
+describe("resolvePaddlePublicConfig", () => {
+  const env = { PADDLE_CLIENT_TOKEN: "test_abc", PADDLE_ENVIRONMENT: "sandbox" };
+
+  test("passes a real country code through", () => {
+    const cfg = resolvePaddlePublicConfig(env, "GB", "a@b.com");
+    expect(cfg).toEqual({
+      token: "test_abc",
+      environment: "sandbox",
+      countryCode: "GB",
+      email: "a@b.com",
+    });
   });
 
-  test("sandbox environment with a test client token", () => {
-    expect(PADDLE_ENVIRONMENT).toBe("sandbox");
-    expect(PADDLE_CLIENT_TOKEN.startsWith("test_")).toBe(true);
+  test("drops sentinels (XX / OTHERS) so Paddle auto-detects from IP", () => {
+    expect(resolvePaddlePublicConfig(env, "XX").countryCode).toBeUndefined();
+    expect(resolvePaddlePublicConfig(env, "OTHERS").countryCode).toBeUndefined();
+    expect(resolvePaddlePublicConfig(env, null).countryCode).toBeUndefined();
+  });
+
+  test("fails loudly when env vars are missing or invalid", () => {
+    expect(() => resolvePaddlePublicConfig({}, "GB")).toThrow(/not configured/);
+    expect(() =>
+      resolvePaddlePublicConfig(
+        { PADDLE_CLIENT_TOKEN: "test_x", PADDLE_ENVIRONMENT: "staging" },
+        "GB",
+      ),
+    ).toThrow(/Invalid PADDLE_ENVIRONMENT/);
   });
 });
