@@ -1,1 +1,8 @@
 project_id = "lpfjvufpibnxefqnispk"
+[auth]
+site_url = "https://napier-software-intelligence.shuzalniraula.workers.dev"
+additional_redirect_urls = [
+  "https://napier-software-intelligence.shuzalniraula.workers.dev/**",
+  "http://localhost:3000/**",
+  "https://*.lovable.dev/**",
+]

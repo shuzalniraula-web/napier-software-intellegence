@@ -199,6 +199,27 @@ function MegaPanel({ kind }: { kind: MegaKind }) {
 function Landing() {
   const [openMenu, setOpenMenu] = useState<MegaKind | null>(null);
   useEffect(() => {
+    // Auth resilience: if a provider sign-in lands back at the site root
+    // with ?code= (Supabase Site URL fallback), exchange it here so the
+    // session is established instead of stranding the user on the landing.
+    try {
+      const code = new URLSearchParams(window.location.search).get("code");
+      if (code) {
+        void (async () => {
+          try {
+            const { supabase } = await import("@/integrations/supabase/client");
+            await supabase.auth.exchangeCodeForSession(code);
+          } catch {
+            // Invalid/expired code — the /login page surfaces real errors.
+          } finally {
+            window.history.replaceState(null, "", window.location.pathname);
+            window.location.assign("/login");
+          }
+        })();
+      }
+    } catch {
+      // Non-browser environment — nothing to exchange.
+    }
     document.documentElement.classList.add("js");
     const nav = document.getElementById("site-nav");
     const onScroll = () => { if (nav) nav.classList.toggle("scrolled", window.scrollY > 20); };
