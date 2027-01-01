@@ -319,7 +319,7 @@ const LandingContent = () => {
         </div>
       </header>
 
-      <section className="napier-landing-hero relative w-full">
+      <section className="napier-landing-hero hero-sky relative w-full">
         <div className="napier-ambient-drift" aria-hidden="true" />
         <div className="mx-auto max-w-3xl px-5 pt-20 pb-28 text-center sm:pt-24">
           <motion.div

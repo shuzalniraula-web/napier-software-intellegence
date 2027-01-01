@@ -1289,3 +1289,28 @@ body:has(.napier-landing) header {
     display: none;
   }
 }
+
+/* Sky-blue & white hero (post-login Begin area on /start) */
+.napier-landing-hero.hero-sky {
+  --foreground: #0d0d0f;
+  --muted-foreground: #4b5563;
+  color: #0d0d0f;
+  background-color: #ffffff;
+  background-image: linear-gradient(#ffffff, #e0f2fe 45%, #ffffff);
+}
+.napier-landing-hero.hero-sky::before { opacity: 0.015; }
+.napier-landing-hero.hero-sky::after {
+  background: radial-gradient(ellipse at center, rgb(56 189 248 / 0.18), transparent 70%);
+}
+.napier-landing-hero.hero-sky .premium-button {
+  background: #0ea5e9;
+  color: #ffffff;
+  box-shadow: 0 12px 32px -12px rgb(14 165 233 / 0.55);
+}
+.napier-landing-hero.hero-sky .premium-hover {
+  background: rgba(255, 255, 255, 0.75);
+  border-color: rgb(14 165 233 / 0.35);
+  color: #0d0d0f;
+  backdrop-filter: none;
+}
+.napier-landing-hero.hero-sky .text-amber-300 { color: #92400e; }
