@@ -15,13 +15,13 @@ export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
       { title: "Log in — Napier" },
-      { name: "description", content: "Log in to Napier with Google, Apple, email, or GitHub." },
+      { name: "description", content: "Log in to Napier with Google, email, or GitHub." },
     ],
   }),
   component: LoginPage,
 });
 
-type Busy = null | "google" | "apple" | "github" | "email";
+type Busy = null | "google" | "github" | "email";
 
 function GoogleMark() {
   return (
@@ -30,14 +30,6 @@ function GoogleMark() {
       <path fill="#34A853" d="M12 22c2.7 0 5-0.9 6.7-2.4l-3.4-2.6c-.9.6-2.1 1-3.3 1-2.6 0-4.8-1.8-5.6-4.1H2.9v2.7C4.6 19.9 8 22 12 22Z"/>
       <path fill="#FBBC05" d="M6.4 13.9c-.2-.6-.3-1.2-.3-1.9s.1-1.3.3-1.9V7.4H2.9A10 10 0 0 0 2 12c0 1.6.4 3.1 1 4.6l3.4-2.7Z"/>
       <path fill="#EA4335" d="M12 6c1.5 0 2.8.5 3.9 1.5l2.9-2.9C17 2.9 14.7 2 12 2 8 2 4.6 4.1 2.9 7.4l3.5 2.7c.8-2.3 3-4.1 5.6-4.1Z"/>
-    </svg>
-  );
-}
-
-function AppleMark() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M16.37 12.2c.01 2.36 2.07 3.15 2.09 3.16-.02.06-.33 1.12-1.08 2.22-.65.95-1.33 1.9-2.4 1.92-1.05.02-1.39-.62-2.59-.62-1.2 0-1.58.6-2.57.64-1.03.04-1.82-1.03-2.48-1.97-1.35-1.95-2.38-5.52-1-7.93.69-1.2 1.92-1.96 3.26-1.98 1.02-.02 1.98.69 2.6.69.62 0 1.79-.85 3.02-.72.51.02 1.95.21 2.87 1.56-.07.05-1.72 1-1.72 3.03ZM14.39 5.96c.55-.66.92-1.58.82-2.5-.79.03-1.75.53-2.32 1.19-.51.59-.96 1.53-.84 2.44.89.07 1.79-.45 2.34-1.13Z"/>
     </svg>
   );
 }
@@ -93,7 +85,7 @@ function LoginPage() {
 
   const redirectTo = () => `${window.location.origin}/login`;
 
-  const oauth = async (provider: "google" | "apple" | "github") => {
+  const oauth = async (provider: "google" | "github") => {
     setBusy(provider);
     setError(null);
     setNotice(null);
@@ -168,7 +160,7 @@ function LoginPage() {
             <p className="text-[11px] font-semibold tracking-[0.18em] text-white/45 uppercase">Account</p>
             <h1 className="mt-4 text-[34px] font-semibold tracking-[-0.03em] text-white">Log in to Napier</h1>
             <p className="mt-3 text-[15px] leading-7 text-white/65">
-              Sign in so we know who you are. Use Google, Apple, email, or GitHub.
+              Sign in so we know who you are. Use Google, email, or GitHub.
             </p>
 
             {userEmail ? (
@@ -203,16 +195,7 @@ function LoginPage() {
                   <GoogleMark />
                   {busy === "google" ? "Connecting…" : "Continue with Google"}
                 </button>
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={() => void oauth("apple")}
-                  className="flex w-full items-center justify-center gap-3 rounded-xl border border-white/12 bg-white/[0.04] px-4 py-3 text-[14px] font-medium text-white transition-colors hover:bg-white/[0.08] disabled:opacity-60"
-                >
-                  <AppleMark />
-                  {busy === "apple" ? "Connecting…" : "Continue with Apple"}
-                </button>
-                <button
+                                <button
                   type="button"
                   disabled={busy !== null}
                   onClick={() => void oauth("github")}

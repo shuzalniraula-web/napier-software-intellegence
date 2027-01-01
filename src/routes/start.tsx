@@ -127,7 +127,7 @@ const LandingContent = () => {
             "We couldn't verify GitHub right now. Your saved repositories are still here.",
           );
       });
-    // Supabase sign-in (Google/Apple/GitHub/email) is a second identity
+    // Supabase sign-in (Google/GitHub/email) is a second identity
     // alongside the GitHub cookie connection: a user who just logged in and
     // navigated here in-app must still see Begin + Team workspace, even
     // though the first-visit entrance flag is already set.
