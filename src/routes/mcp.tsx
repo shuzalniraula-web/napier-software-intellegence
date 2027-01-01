@@ -112,7 +112,7 @@ function McpGuidePage() {
   }, []);
 
   return (
-    <main className="nykst-surface bg-background text-foreground min-h-screen">
+    <main className="mcp-sky text-foreground min-h-screen">
       <header className="premium-header border-border sticky top-0 z-20 flex items-center justify-between border-b px-4 py-3 backdrop-blur sm:px-6">
         <Link to="/" className="flex items-center gap-2.5">
           <span className="text-[13px] font-semibold tracking-normal">Napier</span>

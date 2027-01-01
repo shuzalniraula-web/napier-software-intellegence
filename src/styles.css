@@ -1355,3 +1355,35 @@ body:has(.napier-landing) header {
   color-scheme: light;
   background: linear-gradient(#ffffff, #e0f2fe 40%, #ffffff);
 }
+
+/* Sky-blue & white theme for the MCP page (/mcp) */
+.mcp-sky {
+  --background: #ffffff;
+  --foreground: #0d0d0f;
+  --card: #ffffff;
+  --card-foreground: #0d0d0f;
+  --surface: rgba(255, 255, 255, 0.75);
+  --surface-2: #e0f2fe;
+  --primary: #0ea5e9;
+  --primary-foreground: #ffffff;
+  --primary-hover: #38bdf8;
+  --primary-glow: #38bdf8;
+  --muted-foreground: #4b5563;
+  --border: rgb(14 165 233 / 0.25);
+  --input: #7a9bb5;
+  --secondary: #e0f2fe;
+  --secondary-foreground: #0d0d0f;
+  --muted: #e0f2fe;
+  --accent: #e0f2fe;
+  --accent-foreground: #0d0d0f;
+  --popover: #ffffff;
+  --popover-foreground: #0d0d0f;
+  color: #0d0d0f;
+  color-scheme: light;
+  background: linear-gradient(#ffffff, #e0f2fe 40%, #ffffff);
+}
+.mcp-sky [class*="bg-white/"] { background-color: rgba(224, 242, 254, 0.55); }
+.mcp-sky .text-amber-300 { color: #92400e; }
+.mcp-sky .text-red-400 { color: #b91c1c; }
+.mcp-sky .text-emerald-400 { color: #0284c7; }
+.mcp-sky .border-white\/10 { border-color: rgb(14 165 233 / 0.3); }
