@@ -75,6 +75,7 @@ const LandingContent = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [providerOpen, setProviderOpen] = useState(false);
   const [githubConnected, setGithubConnected] = useState(false);
+  const [returningVisitor, setReturningVisitor] = useState(false);
   const [supabaseEmail, setSupabaseEmail] = useState<string | null>(null);
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [githubNotice, setGithubNotice] = useState<string | null>(null);
@@ -83,6 +84,14 @@ const LandingContent = () => {
 
   useEffect(() => {
     let active = true;
+    // Returning-visitor headline: remembered on this device, or already
+    // signed in / GitHub-connected below (those upgrade it instantly too).
+    try {
+      if (window.localStorage.getItem("napier-visited") === "1") setReturningVisitor(true);
+      window.localStorage.setItem("napier-visited", "1");
+    } catch {
+      // Storage unavailable (private mode) — first-visit greeting still works.
+    }
     const params = new URLSearchParams(window.location.search);
     const githubResult = params.get("github");
     if (githubConnectedLocally()) setGithubConnected(true);
@@ -303,7 +312,9 @@ const LandingContent = () => {
               variants={cascade}
               className="font-display text-[2.3rem] leading-[1.08] font-semibold tracking-[-0.035em] text-foreground text-balance sm:text-[2.9rem]"
             >
-              The first living system that knows itself.
+              {returningVisitor || githubConnected || supabaseEmail
+                ? "Welcome back"
+                : "Welcome"}
             </motion.h1>
             <motion.p
               variants={cascade}
