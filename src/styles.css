@@ -1295,13 +1295,13 @@ body:has(.napier-landing) header {
   --foreground: #0d0d0f;
   --muted-foreground: #4b5563;
   color: #0d0d0f;
-  background-color: #ffffff;
-  background-image: linear-gradient(#ffffff, #e0f2fe 45%, #ffffff);
+  /* Transparent: the page-level sky gradient shows through as one
+     continuous surface — no seam lines between header/hero/rest. */
+  background-color: transparent;
+  background-image: none;
 }
 .napier-landing-hero.hero-sky::before { opacity: 0.015; }
-.napier-landing-hero.hero-sky::after {
-  background: radial-gradient(ellipse at center, rgb(56 189 248 / 0.18), transparent 70%);
-}
+.napier-landing-hero.hero-sky::after { display: none; }
 .napier-landing-hero.hero-sky .premium-button {
   background: #0ea5e9;
   color: #ffffff;
@@ -1323,7 +1323,7 @@ body:has(.napier-landing) header {
   --surface: rgba(255, 255, 255, 0.75);
   --surface-2: #e0f2fe;
   color: #0d0d0f;
-  background: linear-gradient(#ffffff, #e0f2fe);
+  background: transparent;
 }
 .premium-header.hero-sky .text-white\/40 { color: #4b5563; }
 .premium-header.hero-sky nav a { color: #4b5563; }

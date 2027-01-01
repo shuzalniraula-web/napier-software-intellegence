@@ -154,34 +154,6 @@ const LandingContent = () => {
 
   const showActions = isFirstTimeVisitor || githubConnected || !!supabaseEmail;
 
-  // A quiet light that follows the pointer across the hero. It lives behind
-  // the copy, so the type stays plain and the page still feels responsive.
-  useEffect(() => {
-    const hero = document.querySelector<HTMLElement>(".napier-landing-hero");
-    if (!hero || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let frame = 0;
-    const onMove = (event: PointerEvent) => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        const rect = hero.getBoundingClientRect();
-        hero.style.setProperty("--mx-px", `${event.clientX - rect.left}px`);
-        hero.style.setProperty("--my-px", `${event.clientY - rect.top}px`);
-        hero.dataset["pointer"] = "on";
-        frame = 0;
-      });
-    };
-    const onLeave = () => {
-      hero.dataset["pointer"] = "off";
-    };
-    hero.addEventListener("pointermove", onMove);
-    hero.addEventListener("pointerleave", onLeave);
-    return () => {
-      hero.removeEventListener("pointermove", onMove);
-      hero.removeEventListener("pointerleave", onLeave);
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, []);
-
   const menuItems = [
     ["/demo", "See how it works", "Five real steps — click through the whole product."],
     ["/about", "About Napier", "The intelligence layer above your software."],
@@ -320,8 +292,7 @@ const LandingContent = () => {
       </header>
 
       <section className="napier-landing-hero hero-sky relative w-full">
-        <div className="napier-ambient-drift" aria-hidden="true" />
-        <div className="mx-auto max-w-3xl px-5 pt-20 pb-28 text-center sm:pt-24">
+                <div className="mx-auto max-w-3xl px-5 pt-20 pb-28 text-center sm:pt-24">
           <motion.div
             variants={cascadeParent}
             initial="hidden"
