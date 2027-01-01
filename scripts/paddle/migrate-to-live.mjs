@@ -27,7 +27,20 @@ import { fileURLToPath } from "node:url";
 
 const SANDBOX = "https://sandbox-api.paddle.com";
 const LIVE = "https://api.paddle.com";
-const PRODUCT_NAMES = ["Napier Max", "Napier Pro", "Napier Team", "Napier Golden Ticket"];
+const PRODUCT_NAMES = ["Napier Max", "Napier Pro", "Napier Team"];
+// Live display names per tier (sandbox product name -> live product name).
+const LIVE_NAME = { "Napier Max": "Starter", "Napier Pro": "Pro", "Napier Team": "Advanced" };
+// Only the six prices the pricing page actually uses today (superseded
+// $10.00 pair, archived $2,500 price, and the off-page Golden ticket are
+// intentionally NOT migrated).
+const CURRENT_PRICE_IDS = new Set([
+  "pri_01mb8gs3k83wcwhfm3jm5p3jt2", // Starter monthly $9.99
+  "pri_01mb8gs40ghspxyvzbrn2ytb21", // Starter yearly $107.89
+  "pri_01mb8ejc6kw4318xq2vtjyzs66", // Pro monthly $49
+  "pri_01mb8ejcf97k2azdksreygqp6k", // Pro yearly $529.20
+  "pri_01mb8exgs3dgjy0yda3p40kwmw", // Advanced monthly $250 (corrected)
+  "pri_01mb66003w2121hetmqjvxq9a1", // Advanced yearly $2,700
+]);
 const WEBHOOK_URL =
   "https://napier-software-intelligence.shuzalniraula.workers.dev/api/paddle/webhook";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -109,30 +122,31 @@ async function main() {
   const mapping = {};
 
   for (const sp of wanted) {
-    let lp = liveByName.get(sp.name);
+    const liveName = LIVE_NAME[sp.name] ?? sp.name;
+    let lp = liveByName.get(liveName);
     if (!lp) {
       const r = await call(LIVE, liveKey, "/products", {
         method: "POST",
         body: JSON.stringify({
-          name: sp.name,
+          name: liveName,
           tax_category: sp.tax_category ?? "saas",
           description: sp.description ?? undefined,
         }),
       });
-      if (!r.ok) throw new Error(`live product ${sp.name} failed ${r.status}: ${JSON.stringify(r.body).slice(0, 400)}`);
+      if (!r.ok) throw new Error(`live product ${liveName} failed ${r.status}: ${JSON.stringify(r.body).slice(0, 400)}`);
       lp = r.body.data;
-      console.log(`created live product ${sp.name} -> ${lp.id}`);
+      console.log(`created live product ${liveName} -> ${lp.id}`);
     } else {
-      console.log(`reusing live product ${sp.name} -> ${lp.id}`);
+      console.log(`reusing live product ${liveName} -> ${lp.id}`);
     }
-    mapping[sp.name] = { sandboxProductId: sp.id, liveProductId: lp.id, prices: {} };
+    mapping[liveName] = { sandboxProductId: sp.id, liveProductId: lp.id, prices: {} };
 
     const livePricesByDesc = new Map((lp.prices ?? []).map((p) => [p.description, p]));
     for (const price of sp.prices ?? []) {
-      if (price.status !== "active") { console.log(`  skip inactive sandbox price ${price.description}`); continue; }
+      if (!CURRENT_PRICE_IDS.has(price.id)) { console.log(`  skip superseded sandbox price ${price.description} (${price.id})`); continue; }
       const existing = livePricesByDesc.get(price.description);
       if (existing) {
-        mapping[sp.name].prices[price.description] = { sandbox: price.id, live: existing.id };
+        mapping[liveName].prices[price.description] = { sandbox: price.id, live: existing.id };
         console.log(`  reusing live price "${price.description}" -> ${existing.id}`);
         continue;
       }
@@ -151,7 +165,7 @@ async function main() {
       if (price.unit_price_overrides?.length) body.unit_price_overrides = price.unit_price_overrides;
       const r = await call(LIVE, liveKey, "/prices", { method: "POST", body: JSON.stringify(body) });
       if (!r.ok) throw new Error(`live price ${price.description} failed ${r.status}: ${JSON.stringify(r.body).slice(0, 400)}`);
-      mapping[sp.name].prices[price.description] = { sandbox: price.id, live: r.body.data.id };
+      mapping[liveName].prices[price.description] = { sandbox: price.id, live: r.body.data.id };
       console.log(`  created live price "${price.description}" -> ${r.body.data.id}`);
     }
   }
