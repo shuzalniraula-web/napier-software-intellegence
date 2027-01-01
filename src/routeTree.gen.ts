@@ -27,6 +27,7 @@ import { Route as LoopRouteImport } from './routes/loop'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as MembershipRouteImport } from './routes/membership'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as RefundRouteImport } from './routes/refund'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SaferRouteImport } from './routes/safer'
 import { Route as ScanRouteImport } from './routes/scan'
@@ -292,6 +293,11 @@ const MembershipRoute = MembershipRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RefundRoute = RefundRouteImport.update({
+  id: '/refund',
+  path: '/refund',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RegisterRoute = RegisterRouteImport.update({
@@ -1269,6 +1275,7 @@ export interface FileRoutesByFullPath {
   '/mcp': typeof McpRoute
   '/membership': typeof MembershipRoute
   '/privacy': typeof PrivacyRoute
+  '/refund': typeof RefundRoute
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
   '/scan': typeof ScanRoute
@@ -1465,6 +1472,7 @@ export interface FileRoutesByTo {
   '/mcp': typeof McpRoute
   '/membership': typeof MembershipRoute
   '/privacy': typeof PrivacyRoute
+  '/refund': typeof RefundRoute
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
   '/scan': typeof ScanRoute
@@ -1661,6 +1669,7 @@ export interface FileRoutesById {
   '/mcp': typeof McpRoute
   '/membership': typeof MembershipRoute
   '/privacy': typeof PrivacyRoute
+  '/refund': typeof RefundRoute
   '/register': typeof RegisterRoute
   '/safer': typeof SaferRoute
   '/scan': typeof ScanRoute
@@ -1859,6 +1868,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/membership'
     | '/privacy'
+    | '/refund'
     | '/register'
     | '/safer'
     | '/scan'
@@ -2055,6 +2065,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/membership'
     | '/privacy'
+    | '/refund'
     | '/register'
     | '/safer'
     | '/scan'
@@ -2250,6 +2261,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/membership'
     | '/privacy'
+    | '/refund'
     | '/register'
     | '/safer'
     | '/scan'
@@ -2447,6 +2459,7 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   MembershipRoute: typeof MembershipRoute
   PrivacyRoute: typeof PrivacyRoute
+  RefundRoute: typeof RefundRoute
   RegisterRoute: typeof RegisterRoute
   SaferRoute: typeof SaferRoute
   ScanRoute: typeof ScanRoute
@@ -2704,6 +2717,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/refund': {
+      id: '/refund'
+      path: '/refund'
+      fullPath: '/refund'
+      preLoaderRoute: typeof RefundRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/register': {
@@ -4181,6 +4201,7 @@ const rootRouteChildren: RootRouteChildren = {
   McpRoute: McpRoute,
   MembershipRoute: MembershipRoute,
   PrivacyRoute: PrivacyRoute,
+  RefundRoute: RefundRoute,
   RegisterRoute: RegisterRoute,
   SaferRoute: SaferRoute,
   ScanRoute: ScanRoute,

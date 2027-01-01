@@ -13,7 +13,28 @@ export interface Tier {
   description: string;
   features: string[];
   featured?: boolean;
+  /** Sandbox price IDs (what the live site uses today). */
   priceId: { month: string; year: string };
+  /** Live price IDs — filled by scripts/paddle/migrate-to-live.mjs output. */
+  livePriceId?: { month: string; year: string };
+}
+
+/** Pick the price ID for an environment; fail loudly if live IDs are missing. */
+export function priceIdForEnvironment(
+  tier: Tier,
+  environment: "sandbox" | "production",
+  frequency: "month" | "year",
+): string {
+  if (environment === "production") {
+    const live = tier.livePriceId?.[frequency];
+    if (!live) {
+      throw new Error(
+        `Live price ID missing for ${tier.name} (${frequency}). Run scripts/paddle/migrate-to-live.mjs first.`,
+      );
+    }
+    return live;
+  }
+  return tier.priceId[frequency];
 }
 
 export const PRICING_TIERS: Tier[] = [
@@ -73,6 +94,8 @@ export type PaddlePublicConfig = {
   /** Only a real ISO country code — never a sentinel like "OTHERS"/"XX". */
   countryCode?: string;
   email?: string;
+  /** Signed-in user's Paddle customer ID (Retain pwCustomer) — server-resolved. */
+  paddleCustomerId?: string;
 };
 
 /**
@@ -86,6 +109,7 @@ export function resolvePaddlePublicConfig(
   env: Record<string, string | undefined>,
   countryHeader: string | null | undefined,
   email?: string | null,
+  paddleCustomerId?: string | null,
 ): PaddlePublicConfig {
   const token = env["PADDLE_CLIENT_TOKEN"]?.trim() ?? "";
   const environment = env["PADDLE_ENVIRONMENT"]?.trim() ?? "";
@@ -103,10 +127,12 @@ export function resolvePaddlePublicConfig(
       ? rawCountry
       : undefined;
   const cleanEmail = email?.trim() ? email.trim() : undefined;
+  const cleanCustomerId = paddleCustomerId?.trim() ? paddleCustomerId.trim() : undefined;
   return {
     token,
     environment,
     ...(countryCode ? { countryCode } : {}),
     ...(cleanEmail ? { email: cleanEmail } : {}),
+    ...(cleanCustomerId ? { paddleCustomerId: cleanCustomerId } : {}),
   };
 }

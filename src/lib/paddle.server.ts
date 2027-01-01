@@ -30,6 +30,65 @@ export function getPaddleServer(
   return new Paddle(apiKey, { environment: paddleEnvironmentFromEnv(env) });
 }
 
+/** Base URL for the environment — sandbox and live are separate accounts. */
+export function paddleApiBase(environment: Environment): string {
+  return environment === Environment.sandbox
+    ? "https://sandbox-api.paddle.com"
+    : "https://api.paddle.com";
+}
+
+/**
+ * Webhook source allowlist. The CIDR list is fetched live from
+ * `GET {base}/ips` (`data.ipv4_cidrs`) — never hard-coded, since Paddle
+ * rotates these addresses. Cached in-module for one hour.
+ */
+let ipsCache: { at: number; cidrs: string[]; base: string } | null = null;
+
+export async function fetchPaddleWebhookIpCidrs(
+  environment: Environment,
+  nowMs: number = Date.now(),
+): Promise<string[]> {
+  const base = paddleApiBase(environment);
+  if (ipsCache && ipsCache.base === base && nowMs - ipsCache.at < 3_600_000) {
+    return ipsCache.cidrs;
+  }
+  const res = await fetch(`${base}/ips`, { headers: { Accept: "application/json" } });
+  if (!res.ok) throw new Error(`Failed to fetch Paddle IPs (${res.status})`);
+  const body = (await res.json()) as { data?: { ipv4_cidrs?: string[] } };
+  const cidrs = body.data?.ipv4_cidrs ?? [];
+  ipsCache = { at: nowMs, cidrs, base };
+  return cidrs;
+}
+
+function ipv4ToInt(ip: string): number | null {
+  const parts = ip.split(".");
+  if (parts.length !== 4) return null;
+  let n = 0;
+  for (const part of parts) {
+    const v = Number(part);
+    if (!Number.isInteger(v) || v < 0 || v > 255) return null;
+    n = (n << 8) + v;
+  }
+  return n >>> 0;
+}
+
+/** True when `ip` falls inside any listed CIDR (bare IPs treated as /32). */
+export function ipv4InCidrs(ip: string, cidrs: string[]): boolean {
+  const value = ipv4ToInt(ip.trim());
+  if (value === null) return false;
+  for (const cidr of cidrs) {
+    const [base, prefixText] = cidr.split("/");
+    const baseValue = ipv4ToInt(base.trim());
+    if (baseValue === null) continue;
+    const prefix = prefixText === undefined ? 32 : Number(prefixText);
+    if (!Number.isInteger(prefix) || prefix < 0 || prefix > 32) continue;
+    if (prefix === 0) return true;
+    const mask = prefix === 32 ? 0xffffffff : (~0 << (32 - prefix)) >>> 0;
+    if ((value & mask) === (baseValue & mask)) return true;
+  }
+  return false;
+}
+
 /**
  * Access rule: only `active` and `trialing` grant paid access.
  * A scheduled_change (e.g. cancel-at-period-end) never revokes by itself —

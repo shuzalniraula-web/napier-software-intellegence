@@ -55,7 +55,10 @@ function MembershipPage() {
         const instance = await initializePaddle({
           token: cfg.token,
           environment: cfg.environment as PaddleEnvironment,
-        });
+          // Paddle Retain: pass the signed-in customer's Paddle ID (server-resolved).
+          ...(cfg.paddleCustomerId ? { pwCustomer: { id: cfg.paddleCustomerId } } : {}),
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        } as any);
         if (!alive || !instance) return;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         setPaddle(instance as any);
@@ -78,11 +81,14 @@ function MembershipPage() {
   useEffect(() => {
     if (!paddle || !paddleReady) return;
     let alive = true;
+    const priceIdFor = (tier: (typeof PRICING_TIERS)[number], f: Frequency) =>
+      config?.environment === "production"
+        ? (tier.livePriceId?.[f] ?? "")
+        : tier.priceId[f];
     const items = PRICING_TIERS.flatMap((tier) =>
-      [tier.priceId.month, tier.priceId.year].map((priceId) => ({
-        priceId,
-        quantity: 1,
-      })),
+      [priceIdFor(tier, "month"), priceIdFor(tier, "year")]
+        .filter(Boolean)
+        .map((priceId) => ({ priceId, quantity: 1 })),
     );
     setPricesLoading(true);
     paddle
@@ -113,6 +119,10 @@ function MembershipPage() {
   }, [paddle, paddleReady, config?.countryCode]);
 
   const subscribe = (priceId: string) => {
+    if (!priceId) {
+      setError("Live pricing is not configured yet. Please check back soon.");
+      return;
+    }
     if (!paddle) {
       setError("Secure checkout couldn't open — please try again in a moment.");
       return;
@@ -217,7 +227,10 @@ function MembershipPage() {
 
         <div className="grid items-stretch gap-5 lg:grid-cols-3">
           {PRICING_TIERS.map((tier, i) => {
-            const priceId = tier.priceId[frequency];
+            const priceId =
+              config?.environment === "production"
+                ? (tier.livePriceId?.[frequency] ?? "")
+                : tier.priceId[frequency];
             const formatted = prices[priceId];
             return (
               <motion.section

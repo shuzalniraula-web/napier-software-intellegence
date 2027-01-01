@@ -1,9 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
+  fetchPaddleWebhookIpCidrs,
   getPaddleServer,
+  ipv4InCidrs,
   mapCustomerRow,
   mapSubscriptionRow,
+  paddleEnvironmentFromEnv,
   type CustomerRow,
 } from "@/lib/paddle.server";
 
@@ -86,6 +89,24 @@ export const Route = createFileRoute("/api/paddle/webhook")({
         }
         const signature = request.headers.get("paddle-signature") ?? "";
         const rawBody = await request.text();
+
+        // Source allowlist: Paddle's current IPs, fetched live from
+        // GET {env-base}/ips (never hard-coded). When the list loads and the
+        // delivery IP is known but not listed, reject before verification.
+        // If the list cannot be fetched, fall through to signature checks.
+        try {
+          const sourceIp = request.headers.get("cf-connecting-ip") ?? "";
+          if (sourceIp) {
+            const cidrs = await fetchPaddleWebhookIpCidrs(
+              paddleEnvironmentFromEnv(process.env),
+            );
+            if (cidrs.length > 0 && !ipv4InCidrs(sourceIp, cidrs)) {
+              return Response.json({ error: "Source not allowed" }, { status: 403 });
+            }
+          }
+        } catch (cause) {
+          console.error("Paddle IP allowlist unavailable; continuing to signature verification", cause);
+        }
 
         let paddle;
         try {

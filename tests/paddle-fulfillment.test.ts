@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import {
   grantsPaidAccess,
+  ipv4InCidrs,
   mapCustomerRow,
   mapSubscriptionRow,
   paddleEnvironmentFromEnv,
 } from "../src/lib/paddle.server";
+import { PRICING_TIERS, priceIdForEnvironment } from "../src/lib/paddle-tiers";
 
 describe("grantsPaidAccess", () => {
   test("active and trialing grant; everything else does not", () => {
@@ -63,5 +65,23 @@ describe("event row mapping", () => {
     });
     // A scheduled cancel does not change status — access stays granted.
     expect(grantsPaidAccess(row.status)).toBe(true);
+  });
+});
+
+describe("environment price selection", () => {
+  test("sandbox uses sandbox IDs; production without live IDs fails loudly", () => {
+    const starter = PRICING_TIERS[0]!;
+    expect(priceIdForEnvironment(starter, "sandbox", "month")).toBe(starter.priceId.month);
+    expect(() => priceIdForEnvironment(starter, "production", "month")).toThrow(/Live price ID missing/);
+  });
+});
+
+describe("ipv4InCidrs allowlist matching", () => {
+  const cidrs = ["34.237.3.244/32", "52.11.166.252/32", "10.0.0.0/24"];
+  test("exact /32 and CIDR range matches, strangers rejected", () => {
+    expect(ipv4InCidrs("34.237.3.244", cidrs)).toBe(true);
+    expect(ipv4InCidrs("10.0.0.55", cidrs)).toBe(true);
+    expect(ipv4InCidrs("8.8.8.8", cidrs)).toBe(false);
+    expect(ipv4InCidrs("not-an-ip", cidrs)).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { githubUser, requireGithubToken } from "@/lib/integrations/github";
 import { resolvePaddlePublicConfig } from "@/lib/paddle-tiers";
 
@@ -30,6 +31,23 @@ export const Route = createFileRoute("/api/paddle/config")({
             email = null; // signed-out visitor — checkout collects the email
           }
 
+          // Retain: resolve the signed-in user's Paddle customer ID
+          // server-side by email (never trust a client-supplied ID).
+          let paddleCustomerId: string | null = null;
+          if (email) {
+            try {
+              const { data } = await supabaseAdmin
+                .from("customers")
+                .select("customer_id")
+                .ilike("email", email)
+                .not("email", "eq", "")
+                .maybeSingle();
+              paddleCustomerId = data?.customer_id ?? null;
+            } catch {
+              paddleCustomerId = null;
+            }
+          }
+
           const config = resolvePaddlePublicConfig(
             {
               PADDLE_CLIENT_TOKEN: process.env["PADDLE_CLIENT_TOKEN"],
@@ -37,6 +55,7 @@ export const Route = createFileRoute("/api/paddle/config")({
             },
             country,
             email,
+            paddleCustomerId,
           );
           return Response.json(config, {
             headers: { "cache-control": "no-store" },
