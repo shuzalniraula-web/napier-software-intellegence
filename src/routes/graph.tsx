@@ -1094,6 +1094,30 @@ function GraphPage() {
             <span className="glow-ring bg-primary block size-2 rounded-full" />
             <span className="text-[13px] font-semibold tracking-normal">Napier</span>
           </Link>
+          {snapshot?.payload ? (() => {
+            const p: any = snapshot.payload as any;
+            const sha = String(p?.analysis?.ref || p?.repository?.default_branch_commit_sha || "").slice(0, 7);
+            const at = String(p?.analysis?.analyzed_at || p?.ingested_at || p?.repository?.pushed_at || "");
+            let rel = "";
+            if (at) {
+              const ms = Date.now() - new Date(at).getTime();
+              if (Number.isFinite(ms) && ms >= 0) {
+                const m = Math.floor(ms / 60000);
+                if (m < 1) rel = "just now";
+                else if (m < 60) rel = `${m}m ago`;
+                else {
+                  const h = Math.floor(m / 60);
+                  rel = h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
+                }
+              }
+            }
+            if (!sha && !rel) return null;
+            return (
+              <span className="text-muted-foreground hidden text-[10px] font-mono sm:inline" title={at ? `Indexed ${at}` : "Indexed snapshot"}>
+                Indexed{sha ? ` at ${sha}` : ""}{rel ? ` · ${rel}` : ""}
+              </span>
+            );
+          })() : null}
         </div>
 
         <div className="order-2 flex flex-wrap items-center justify-center gap-2">

@@ -1183,7 +1183,7 @@ function ReadyBlockedList({
       >
         <span className={`mt-0.5 size-1.5 shrink-0 rounded-full ${blocked ? "bg-rose-400" : "bg-emerald-400"}`} />
         <span className="min-w-0 flex-1 truncate text-[12px] font-medium">{issue.title}</span>
-        <span className="text-muted-foreground shrink-0 text-[11px]">{blocked ? "Blocked" : "Ready"}</span>
+        <span className="text-muted-foreground shrink-0 text-[11px]">{blocked ? "Blocked" : (issue.resolution?.proof ? "Ready" : "Unverified")}</span>
       </button>
     );
   });
@@ -3300,7 +3300,7 @@ else if (!res.ok)
   const activeIssueTab = ISSUE_TABS.find((t) => t.id === issueTab);
   const activeIssueCount =
     issueTab === "open"
-      ? panelIssues.length || (demoMode ? DEMO_ISSUES.length : 0)
+      ? panelIssues.length
       : classifyState.status === "done"
         ? issueTab === "blast"
           ? classifyState.data.blastRisk.length
@@ -3409,7 +3409,7 @@ else if (!res.ok)
                 const active = issueTab === tab.id;
                 const count =
                   tab.id === "open"
-                    ? panelIssues.length || (demoMode ? DEMO_ISSUES.length : 0)
+                    ? panelIssues.length
                     : classifyState.status === "done"
                       ? tab.id === "blast"
                         ? classifyState.data.blastRisk.length
