@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { motion } from "motion/react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { GraphNode } from "@/lib/graph-data";
 import { indexAnalysis } from "@/lib/analysis/impact";
@@ -1367,9 +1368,18 @@ export function NodeInspector({
             : renderMemory();
   const aiPillar: CoreAiPillar = tab === "dependencies" ? "impact" : tab;
 
+  // One plain sentence per pillar — a first-time coder gets it in a second.
+  const pillarIntro: Record<string, string> = {
+    code: "See this domain's real code: files, functions and classes, with exact GitHub proof.",
+    architecture: "See how this domain fits the whole system — its layers and connections.",
+    dependencies: "See what breaks if this changes, and what it depends on.",
+    history: "See how this domain changed over time, and what interrupted it.",
+    memory: "See what Napier has learned from past changes in this area.",
+  };
+
   return (
     <Dialog open={open} onOpenChange={(value: boolean) => !value && onClose()}>
-      <DialogContent className="border-border/70 bg-background h-[92vh] w-[min(1480px,calc(100vw-1rem))] max-w-[min(1480px,calc(100vw-1rem))] gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl shadow-black/40 focus:outline-none [&>button:last-child]:hidden [&>button:last-child]:focus:ring-0">
+      <DialogContent className="border-border/70 bg-background animate-page-in h-[100dvh] w-full max-w-none gap-0 overflow-hidden rounded-none border-0 p-0 shadow-none focus:outline-none sm:h-[100dvh] sm:w-[100dvw] sm:max-w-none [&>button:last-child]:hidden [&>button:last-child]:focus:ring-0 data-[state=open]:slide-in-from-bottom-4 data-[state=open]:fade-in-0 data-[state=closed]:slide-out-to-bottom-2 data-[state=closed]:fade-out-0">
         <DialogTitle className="sr-only">
           {node.label} · {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}
         </DialogTitle>
@@ -1406,8 +1416,10 @@ export function NodeInspector({
             </div>
             <nav className="flex gap-0.5 overflow-x-auto pt-4 sm:block sm:space-y-0.5">
               {tabs.map(({ id, label, icon: Icon }) => (
-                <button
+                <motion.button
                   key={id}
+                  whileTap={{ scale: 0.97 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 30 }}
                   onClick={() => setTab(id)}
                   className={cn(
                     "flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium transition-colors sm:w-full",
@@ -1418,7 +1430,7 @@ export function NodeInspector({
                 >
                   <Icon className="size-4 opacity-70" />
                   {label}
-                </button>
+                </motion.button>
               ))}
             </nav>
           </aside>
@@ -1432,12 +1444,16 @@ export function NodeInspector({
                   {repoName || "Repository unavailable"} ·{" "}
                   <span className="break-words">
                     {node.detail?.path ?? "select a file for file-level evidence"}
-                  </span>
+                  </span>                </p>
+                <p className="text-muted-foreground mt-2.5 max-w-xl text-[13px] leading-relaxed">
+                  {pillarIntro[tab] ?? ""}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.96 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 28 }}
                   onClick={() => setAiOpen((value) => !value)}
                   aria-pressed={aiOpen}
                   className={cn(
@@ -1448,7 +1464,7 @@ export function NodeInspector({
                   )}
                 >
                   <MessageSquare className="size-3.5" /> Ask Napier
-                </button>
+                </motion.button>
                 <button
                   type="button"
                   onClick={onClose}
@@ -1469,7 +1485,15 @@ export function NodeInspector({
                 <PreWritePanel repository={repoName} targets={historyScopePaths} />
               </div>
             )}
-            <div className="mx-auto w-full max-w-3xl min-w-0">{content}</div>
+            <motion.div
+              key={`${tab}-${symbolTarget?.path ?? ""}-${symbolTarget?.name ?? ""}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, ease: [0.22, 0.9, 0.28, 1] }}
+              className="mx-auto w-full max-w-3xl min-w-0"
+            >
+              {content}
+            </motion.div>
           </main>
           {aiOpen && (
             <CoreAiRail

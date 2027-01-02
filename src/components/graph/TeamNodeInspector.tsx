@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { motion } from "motion/react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   ArrowUpRight,
@@ -3434,7 +3435,7 @@ export function TeamNodeInspector({
 
   return (
     <Dialog open={open} onOpenChange={(value: boolean) => !value && onClose()}>
-      <DialogContent className="border-border bg-background h-[92vh] w-[min(1480px,calc(100vw-1rem))] max-w-[min(1480px,calc(100vw-1rem))] gap-0 overflow-hidden p-0 [&>button:last-child]:hidden">
+      <DialogContent className="border-border/70 bg-background animate-page-in h-[100dvh] w-full max-w-none gap-0 overflow-hidden rounded-none border-0 p-0 shadow-none focus:outline-none sm:h-[100dvh] sm:w-[100dvw] sm:max-w-none [&>button:last-child]:hidden [&>button:last-child]:focus:ring-0 data-[state=open]:slide-in-from-bottom-4 data-[state=open]:fade-in-0 data-[state=closed]:slide-out-to-bottom-2 data-[state=closed]:fade-out-0">
         <DialogTitle className="sr-only">
           {node.label} · {activeTab.label.replace(/^\d\. /, "")} (cross-repo)
         </DialogTitle>
@@ -3442,7 +3443,7 @@ export function TeamNodeInspector({
           Cross-repository {activeTab.label} for {node.label} in {workspaceName}, from real GitHub analyses and telemetry.
         </DialogDescription>
         <div className="relative flex h-full min-h-0 min-w-0 flex-col sm:flex-row">
-          <aside className="min-h-0 w-full shrink-0 overflow-y-auto border-b border-border bg-surface/40 p-4 sm:w-64 sm:border-b-0 sm:border-r sm:p-5">
+          <aside className="border-border/60 min-h-0 w-full shrink-0 overflow-y-auto border-b bg-transparent p-4 sm:w-60 sm:border-b-0 sm:border-r sm:p-5">
             <div className="border-b border-border/60 pb-4">
               <span className="text-primary font-mono text-[10px] tracking-normal">Team dossier · cross-repo</span>
               <h3 className="mt-1.5 truncate text-base font-semibold">{node.label}</h3>
@@ -3454,19 +3455,21 @@ export function TeamNodeInspector({
             </div>
             <nav className="flex gap-1 overflow-x-auto pt-3 sm:block sm:space-y-1">
               {TABS.map((entry) => (
-                <button
+                <motion.button
                   key={entry.id}
+                  whileTap={{ scale: 0.97 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 30 }}
                   onClick={() => setTab(entry.id)}
                   className={cn(
-                    "flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-left text-xs sm:w-full",
+                    "flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] sm:w-full",
                     tab === entry.id
-                      ? "bg-foreground text-background font-medium"
-                      : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
+                      ? "bg-surface-2 font-medium text-foreground"
+                      : "text-muted-foreground hover:bg-surface-2/60 hover:text-foreground",
                   )}
                 >
                   <entry.icon className="size-3.5" />
                   {entry.label.replace(/^\d+\.\s*/, "")}
-                </button>
+                </motion.button>
               ))}
             </nav>
             <p className="text-muted-foreground mt-4 hidden text-[10px] leading-relaxed sm:block">
@@ -3507,11 +3510,17 @@ export function TeamNodeInspector({
                   <Pill key={pill} label={pill} />
                 ))}
               </div>
-              <div className="mt-6">
+              <motion.div
+                key={`${tab}-${symbolTarget?.path ?? ""}`}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.28, ease: [0.22, 0.9, 0.28, 1] }}
+                className="mt-6"
+              >
                 <SafeBoundary key={tab} label={`${activeTab.label.replace(/^\d+\.\s*/, "")} pillar`}>
                   {content}
                 </SafeBoundary>
-              </div>
+              </motion.div>
             </div>
           </main>
         </div>
