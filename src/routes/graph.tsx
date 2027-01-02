@@ -871,6 +871,13 @@ function GraphPage() {
   const openIds = useMemo(() => new Set(path.map((n) => n.id)), [path]);
 
   const drill = (node: GraphNode) => {
+    // Group summaries from the focused cap are not real nodes: clicking one
+    // opens the System tree (which lists every child) instead of dead-ending.
+    if (node.id.startsWith("__group__:")) {
+      setActiveSelected(null);
+      document.getElementById("system-tree-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     const pushGraphState = (nextPath: string[]) =>
       window.history.pushState(
         {
@@ -1256,6 +1263,7 @@ function GraphPage() {
           <>
             {snapshot || demoMode ? (
               <>
+                <div id="system-tree-panel">
                 <TreePanel
                   root={root}
                   openIds={openIds}
@@ -1263,6 +1271,7 @@ function GraphPage() {
                   onSelect={jumpTo}
                   visible={(n) => canView(role, n)}
                 />
+                </div>
 
                 <section
                   key={`${workspaceMode}-${center.id}`}

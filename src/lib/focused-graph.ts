@@ -81,11 +81,13 @@ export function focusedChildren(
       id: `__group__:${folder}`,
       label: `+${nodes.length} in ${folder}`,
       kind: "module" as GraphNode["kind"],
-      summary: `${nodes.length} more node(s) in ${folder} — expand in the tree to browse them all.`,
+      summary: `${nodes.length} more node(s) in ${folder} — click to browse them in the system tree.`,
       owners: [],
       dependencies: [],
       dependents: [],
       blast: { services: 0, modules: 0, files: nodes.length, teams: 0, level: "Low" as const },
+      // Clickable in the canvas: the graph page routes group ids to the
+      // tree (which lists every child), so the cap never dead-ends.
       expandable: false,
     }));
 
