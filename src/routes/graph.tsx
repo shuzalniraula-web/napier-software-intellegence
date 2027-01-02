@@ -1081,11 +1081,11 @@ function GraphPage() {
               } catch {
                 // The tour is decorative; storage is not required to navigate.
               }
-              navigate({ to: "/" });
+              navigate({ to: "/welcome" });
             }}
             className="border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground inline-flex size-8 items-center justify-center rounded-lg border transition-colors"
-            aria-label="Return to opening dashboard"
-            title="Return to opening dashboard"
+            aria-label="Back to welcome"
+            title="Back to welcome"
           >
             <X className="size-4" />
           </button>
