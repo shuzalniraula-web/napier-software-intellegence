@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { GraphNode } from "@/lib/graph-data";
+import { indexAnalysis } from "@/lib/analysis/impact";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import { cn } from "@/lib/utils";
 import {
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 import { ArchitecturePanel, ImpactPanel } from "./AnalysisPanels";
 import { PreWritePanel } from "./PreWritePanel";
+import { SymbolDetail, type SymbolDetailTarget, type SymbolFileInfo } from "./SymbolDetail";
 import { CoreAiRail } from "./CoreAiRail";
 import type { CoreAiFileEvidence, CoreAiPillar } from "@/lib/core-ai";
 import { isSafeCoworkSourcePath } from "@/lib/cowork";
@@ -107,6 +109,7 @@ export function NodeInspector({
   const [loadingEvidence, setLoadingEvidence] = useState(false);
   const [chainTarget, setChainTarget] = useState<string | null>(null);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
+  const [symbolTarget, setSymbolTarget] = useState<SymbolDetailTarget | null>(null);
   const [legacySha, setLegacySha] = useState<string | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiPreferenceLoaded, setAiPreferenceLoaded] = useState(false);
@@ -375,6 +378,44 @@ export function NodeInspector({
   );
 
   const renderCode = () => {
+    if (symbolTarget) {
+      const allFiles = repositorySnapshot?.analysis?.files ?? [];
+      const targetFile = allFiles.find((f) => f.path === symbolTarget.path) ?? null;
+      const fileInfo: SymbolFileInfo | null = targetFile
+        ? {
+            path: targetFile.path,
+            exports: targetFile.exports ?? [],
+            functions: targetFile.functions ?? [],
+            classes: targetFile.classes ?? [],
+            importsCount: (targetFile.imports ?? []).length,
+            dependentsCount: 0,
+            dependents: [],
+            dependencies: [],
+            role: targetFile.role,
+          }
+        : null;
+      if (fileInfo && scopedSnapshot) {
+        const idx = indexAnalysis(scopedSnapshot.analysis);
+        const deps = idx.dependents.get(symbolTarget.path) ?? [];
+        fileInfo.dependentsCount = deps.length;
+        fileInfo.dependents = deps.map((d) => d.path);
+        fileInfo.dependencies = (idx.dependencies.get(symbolTarget.path) ?? []).map((d) => d.path);
+        fileInfo.importsCount = fileInfo.dependencies.length;
+      }
+      return (
+        <SymbolDetail
+          target={symbolTarget}
+          file={fileInfo}
+          repositoryFullName={repoName || undefined}
+          branch={repositorySnapshot?.repository?.default_branch}
+          onBack={() => setSymbolTarget(null)}
+          onOpenFile={(path) => {
+            setSelectedPath(path);
+            setSymbolTarget(null);
+          }}
+        />
+      );
+    }
     if (!repositorySnapshot)
       return unavailable(
         "Map a repository to replace this dossier with authenticated repository evidence.",
@@ -410,7 +451,7 @@ export function NodeInspector({
                 <button
                   key={path}
                   type="button"
-                  onClick={() => setSelectedPath(path)}
+                  onClick={() => setSymbolTarget({ kind: "file", name: path.split("/").pop() ?? path, path })}
                   className={cn(
                     "truncate rounded px-2 py-1 text-left transition-colors hover:bg-secondary",
                     path === filePath && "bg-primary/10 text-primary",
@@ -430,7 +471,7 @@ export function NodeInspector({
                   <button
                     key={`${fn.name}|${fn.path}`}
                     type="button"
-                    onClick={() => setSelectedPath(fn.path)}
+                    onClick={() => setSymbolTarget({ kind: "function", name: fn.name, path: fn.path })}
                     className={cn(
                       "block w-full max-w-full truncate rounded px-2 py-1 text-left transition-colors hover:bg-secondary",
                       fn.path === filePath && "bg-primary/10 text-primary",
@@ -458,7 +499,7 @@ export function NodeInspector({
                   <button
                     key={`${cls.name}|${cls.path}`}
                     type="button"
-                    onClick={() => setSelectedPath(cls.path)}
+                    onClick={() => setSymbolTarget({ kind: "class", name: cls.name, path: cls.path })}
                     className={cn(
                       "block w-full max-w-full truncate rounded px-2 py-1 text-left transition-colors hover:bg-secondary",
                       cls.path === filePath && "bg-primary/10 text-primary",

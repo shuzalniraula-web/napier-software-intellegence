@@ -23,6 +23,7 @@ import { impactPathsWithRust } from "@/lib/rust-engine";
 import { explainLesson } from "@/lib/consequence-explain";
 import { ArchitectureGraph } from "@/components/graph/ArchitectureGraph";
 import { PreWritePanel } from "@/components/graph/PreWritePanel";
+import { SymbolDetail, type SymbolDetailTarget, type SymbolFileInfo } from "@/components/graph/SymbolDetail";
 import { SafeBoundary } from "@/components/SafeBoundary";
 import {
   chainFor,
@@ -935,6 +936,7 @@ export function TeamNodeInspector({
   initialTab?: TabId | undefined;
 }) {
   const [tab, setTab] = useState<TabId>("code");
+  const [symbolTarget, setSymbolTarget] = useState<SymbolDetailTarget | null>(null);
   const [lessons, setLessons] = useState<ConsequenceLesson[]>([]);
   const [decisions, setDecisions] = useState<DecisionEntry[]>([]);
   const [rustImpact, setRustImpact] = useState<RustImpact>(null);
@@ -2319,6 +2321,35 @@ export function TeamNodeInspector({
   );
 
   const CodePillar = () => {
+    if (symbolTarget) {
+      const fact = analyzedFacts.find((f) => f.fullName === symbolTarget.repo) ?? analyzedFacts[0];
+      const scoped = fact?.scopedFiles.find((f) => f.path === symbolTarget.path) ?? null;
+      const info: SymbolFileInfo | null = scoped
+        ? {
+            path: scoped.path,
+            exports: [],
+            functions: scoped.functions,
+            classes: scoped.classes,
+            importsCount: 0,
+            dependentsCount: 0,
+            dependents: [],
+            dependencies: [],
+            role: undefined,
+          }
+        : null;
+      return (
+        <SymbolDetail
+          target={symbolTarget}
+          file={info}
+          repositoryFullName={symbolTarget.repo}
+          onBack={() => setSymbolTarget(null)}
+          onOpenFile={() => {
+            setSymbolTarget(null);
+            setTab("code");
+          }}
+        />
+      );
+    }
     // Use endpoint data when available, otherwise fall back to local computation
     const ca = pillarCodeAnalysis;
     const hasEndpointData = ca && (ca.repos || ca.sharedSurfaces);
@@ -2501,7 +2532,7 @@ export function TeamNodeInspector({
                 <Chip
                   key={`${fn.name}|${fn.repo}|${fn.path}`}
                   label={`${fn.name} · ${repoShort(fn.repo)}/${fn.path}`}
-                  href={githubUrl(fn.repo, fn.path)}
+                  onClick={() => setSymbolTarget({ kind: "function", name: fn.name, path: fn.path, repo: fn.repo })}
                 />
               ))}
               {domainSymbols.functions.length > 18 && (
@@ -2522,7 +2553,7 @@ export function TeamNodeInspector({
                 <Chip
                   key={`${cls.name}|${cls.repo}|${cls.path}`}
                   label={`${cls.name} · ${repoShort(cls.repo)}/${cls.path}`}
-                  href={githubUrl(cls.repo, cls.path)}
+                  onClick={() => setSymbolTarget({ kind: "class", name: cls.name, path: cls.path, repo: cls.repo })}
                 />
               ))}
               {domainSymbols.classes.length > 18 && (
