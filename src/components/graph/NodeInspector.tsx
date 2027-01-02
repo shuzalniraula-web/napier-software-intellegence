@@ -781,7 +781,21 @@ export function NodeInspector({
         addCommit({ sha: c.sha, message: c.message, author: c.author, date: c.date, files: c.files ?? [], url: c.url });
       }
     }
-    for (const raw of repositorySnapshot?.commits ?? []) {
+    const readRawFiles = (r: Record<string, unknown>) => {
+      const rawFiles =
+        (Array.isArray(r["files"]) ? r["files"] : null) ??
+        (Array.isArray(r["files_changed"]) ? r["files_changed"] : null) ??
+        (Array.isArray(r["changed_files"]) ? r["changed_files"] : null) ??
+        [];
+      return (rawFiles as unknown[])
+        .map((f) => {
+          if (typeof f === "string") return f;
+          const rec = f as Record<string, unknown>;
+          return asText(rec["path"]) || asText(rec["filename"]) || asText(rec["file"]);
+        })
+        .filter(Boolean);
+    };
+    for (const raw of [...(repositorySnapshot?.commits ?? []), ...((scopedSnapshot?.commits as unknown[]) ?? [])]) {
       const r = raw as Record<string, unknown>;
       const authorRaw = r["author"];
       const author =
@@ -791,20 +805,27 @@ export function NodeInspector({
             asText(((r["commit"] as Record<string, unknown> | undefined)?.["author"] as Record<string, unknown> | undefined)?.["name"]);
       addCommit({
         sha: asText(r["sha"]) || asText(r["id"]),
-        message: asText(r["message"]) || asText(r["commit"]),
+        message:
+          asText(r["message"]) ||
+          asText(((r["commit"] as Record<string, unknown> | undefined)?.["message"])) ||
+          asText(r["commit"]),
         author,
         date:
           asText(r["date"]) ||
           asText(r["created_at"]) ||
           asText(((r["commit"] as Record<string, unknown> | undefined)?.["author"] as Record<string, unknown> | undefined)?.["date"]),
-        files: (Array.isArray(r["files"]) ? (r["files"] as unknown[]) : [])
-          .map((f) => (typeof f === "string" ? f : asText((f as Record<string, unknown>)?.["path"])))
-          .filter(Boolean),
+        files: readRawFiles(r),
         url: asText(r["url"]) || asText(r["html_url"]) || undefined,
       });
     }
+    const normPath = (p: string) => p.replace(/\\/g, "/").replace(/^\.\//, "");
+    const scopeNorm = historyScopePaths.map(normPath);
+    const inScopePath = (p: string) => {
+      const v = normPath(p);
+      return scopeNorm.some((s) => v === s || v.startsWith(`${s}/`) || s.startsWith(`${v}/`));
+    };
     const inArea = (files: string[]) =>
-      historyScopePaths.length === 0 || files.some((f) => historyScopePaths.includes(f));
+      scopeNorm.length === 0 || files.some((f) => inScopePath(f));
     const areaCommits = [...merged.values()].filter((c) => inArea(c.files));
 
     type FileStat = {
@@ -822,7 +843,7 @@ export function NodeInspector({
       const isFix = /fix|bug|patch/i.test(commit.message);
       const isRevert = /revert/i.test(commit.message);
       for (const file of commit.files) {
-        if (historyScopePaths.length > 0 && !historyScopePaths.includes(file)) continue;
+        if (scopeNorm.length > 0 && !inScopePath(file)) continue;
         const entry =
           stats.get(file) ??
           ({ path: file, changes: 0, fixes: 0, reverts: 0, firstAt: commit.date, lastAt: commit.date, lastMessage: commit.message, lastAuthor: commit.author } as FileStat);
@@ -1240,23 +1261,34 @@ export function NodeInspector({
                 <span className="text-primary font-mono uppercase">{why.confidence} evidence</span>
                 {node.owners.length > 0 && <span>· owners: {node.owners.join(", ")}</span>}
               </div>
-              {why.origin.length > 0 ? (
-                <ul className="space-y-1.5">
-                  {why.origin.slice(0, 4).map((item) => (
-                    <li key={item.title} className="border-border bg-background/60 rounded-lg border p-2.5">
-                      <p className="text-xs font-medium">{item.title}</p>
-                      <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
-                        {item.detail}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-muted-foreground text-[11px]">
-                  No origin record was found in the connected history. Treat this code as unexplained
-                  until proven otherwise.
-                </p>
-              )}
+              {(() => {
+                const originItems = why.origin.length > 0
+                  ? why.origin.slice(0, 4).map((item) => ({ title: item.title, detail: item.detail }))
+                  : institutional.entries
+                      .filter((e) => e.kind === "origin" || e.kind === "change" || e.kind === "decision")
+                      .slice(0, 4)
+                      .map((e) => ({
+                        title: e.title,
+                        detail: `${e.detail}${e.at > "1990" ? ` · ${e.at.slice(0, 10)}` : ""}${e.actor ? ` · @${e.actor}` : ""}`,
+                      }));
+                return originItems.length > 0 ? (
+                  <ul className="space-y-1.5">
+                    {originItems.map((item) => (
+                      <li key={item.title} className="border-border bg-background/60 rounded-lg border p-2.5">
+                        <p className="text-xs font-medium">{item.title}</p>
+                        <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+                          {item.detail}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-muted-foreground text-[11px]">
+                    No origin record was found in the connected history. Treat this code as unexplained
+                    until proven otherwise.
+                  </p>
+                );
+              })()}
               {why.historicalChanges.length > 0 && (
                 <p className="text-muted-foreground text-[10px]">
                   {why.historicalChanges.length} historical change(s) and {why.coChanged.length}{" "}

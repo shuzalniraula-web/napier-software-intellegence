@@ -175,21 +175,36 @@ export function ImpactPanel({ snapshot, node }: { snapshot: RepositorySnapshot; 
           </span>
         </div>
         <p className="text-foreground mt-2 break-words text-sm leading-relaxed">
-          Changing {node.label} reaches <strong>{runtimeNonTest}</strong> file
-          {runtimeNonTest === 1 ? "" : "s"} through runtime imports
-          {report.entrypoints.length ? (
+          {seeds.length > 1 ? (
             <>
-              , including <strong>{report.entrypoints.length}</strong> page/API entry point
-              {report.entrypoints.length === 1 ? "" : "s"}
+              This domain contains <strong>{seeds.length}</strong> analyzed files. Select a single file in{" "}
+              <span className="font-semibold">Code Analysis</span> to see its exact blast radius.
+              {report.entrypoints.length ? (
+                <>
+                  {" "}Within this domain: <strong>{report.entrypoints.length}</strong> page/API entry point
+                  {report.entrypoints.length === 1 ? "" : "s"}.
+                </>
+              ) : null}
             </>
-          ) : null}
-          {report.impacted.length > report.runtimeCount
-            ? `, plus ${report.impacted.length - report.runtimeCount} through type-only imports`
-            : ""}
-          .{" "}
-          {report.tests.length
-            ? `${report.tests.length} test file${report.tests.length === 1 ? "" : "s"} import it directly or indirectly.`
-            : "No test file imports it, directly or indirectly."}
+          ) : (
+            <>
+              Changing {node.label} reaches <strong>{runtimeNonTest}</strong> file
+              {runtimeNonTest === 1 ? "" : "s"} through runtime imports
+              {report.entrypoints.length ? (
+                <>
+                  , including <strong>{report.entrypoints.length}</strong> page/API entry point
+                  {report.entrypoints.length === 1 ? "" : "s"}
+                </>
+              ) : null}
+              {report.impacted.length > report.runtimeCount
+                ? `, plus ${report.impacted.length - report.runtimeCount} through type-only imports`
+                : ""}
+              .{" "}
+              {report.tests.length
+                ? `${report.tests.length} test file${report.tests.length === 1 ? "" : "s"} import it directly or indirectly.`
+                : "No test file imports it, directly or indirectly."}
+            </>
+          )}
           <span className="mt-2 block text-[10px] font-semibold tracking-wide uppercase opacity-80">
             Open the impact explorer →
           </span>
