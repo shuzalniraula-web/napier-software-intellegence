@@ -109,27 +109,27 @@ export function SingleIssuePaper({
 
   const severityTone =
     severity === "Critical"
-      ? "text-rose-600"
+      ? "text-rose-400"
       : severity === "High"
-        ? "text-amber-700"
-        : "text-neutral-500";
+        ? "text-amber-300"
+        : "text-muted-foreground";
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
       <button
         type="button"
         onClick={onBack}
-        className="mb-6 inline-flex items-center gap-1.5 text-[13px] font-medium text-blue-600 hover:opacity-75"
+        className="mb-6 inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:opacity-80"
       >
         <ArrowLeft className="size-4" /> Back
       </button>
 
       <header className="mb-6">
-        <p className="text-[11px] font-medium tracking-wide text-neutral-500 uppercase">Issue</p>
-        <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-tight text-neutral-900 sm:text-[30px]">
+        <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Issue</p>
+        <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-tight text-foreground sm:text-[30px]">
           {title}
         </h1>
-        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-neutral-500">
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted-foreground">
           {number ? <span className="font-mono">#{number}</span> : null}
           <span className={severityTone}>{severity}</span>
           {files[0] ? <span className="truncate font-mono">{files[0]}</span> : <span>Repository</span>}
@@ -137,43 +137,43 @@ export function SingleIssuePaper({
       </header>
 
       <div className="space-y-4">
-        <section className="rounded-2xl border border-neutral-200 bg-white px-5 py-4">
-          <p className="text-[12px] font-medium text-neutral-500">What happened</p>
-          <p className="mt-2 whitespace-pre-wrap text-[14px] leading-relaxed text-neutral-900">{whatBroke}</p>
+        <section className="rounded-2xl border border-border bg-surface/60 px-5 py-4">
+          <p className="text-[12px] font-medium text-muted-foreground">What happened</p>
+          <p className="mt-2 whitespace-pre-wrap text-[14px] leading-relaxed text-foreground">{whatBroke}</p>
         </section>
 
-        <section className="rounded-2xl border border-neutral-200 bg-white px-5 py-4">
-          <p className="text-[12px] font-medium text-neutral-500">Why</p>
-          <p className="mt-2 text-[14px] leading-relaxed text-neutral-900">{why}</p>
+        <section className="rounded-2xl border border-border bg-surface/60 px-5 py-4">
+          <p className="text-[12px] font-medium text-muted-foreground">Why</p>
+          <p className="mt-2 text-[14px] leading-relaxed text-foreground">{why}</p>
           {verified && (commits.length > 0 || pulls.length > 0) && (
-            <div className="mt-3 space-y-1.5 border-t border-neutral-100 pt-3">
+            <div className="mt-3 space-y-1.5 border-t border-border/60 pt-3">
               {commits.slice(0, 2).map((c) => (
-                <p key={c.sha} className="font-mono text-[12px] text-neutral-600">
-                  {c.url ? <a href={c.url} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">{String(c.sha).slice(0, 7)}</a> : String(c.sha).slice(0, 7)}
-                  <span className="text-neutral-500"> — {c.message}</span>
+                <p key={c.sha} className="font-mono text-[12px] text-muted-foreground">
+                  {c.url ? <a href={c.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">{String(c.sha).slice(0, 7)}</a> : String(c.sha).slice(0, 7)}
+                  <span className="text-muted-foreground/80"> — {c.message}</span>
                 </p>
               ))}
               {pulls.slice(0, 2).map((p) => (
-                <p key={p.number} className="font-mono text-[12px] text-neutral-600">
-                  {p.url ? <a href={p.url} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">PR #{p.number}</a> : `PR #${p.number}`}
-                  <span className="text-neutral-500"> — {p.title}</span>
+                <p key={p.number} className="font-mono text-[12px] text-muted-foreground">
+                  {p.url ? <a href={p.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">PR #{p.number}</a> : `PR #${p.number}`}
+                  <span className="text-muted-foreground/80"> — {p.title}</span>
                 </p>
               ))}
             </div>
           )}
         </section>
 
-        <section className="rounded-2xl border border-neutral-200 bg-white px-5 py-4">
-          <p className="text-[12px] font-medium text-neutral-500">Affected</p>
-          <div className="mt-2 space-y-2 text-[13px] text-neutral-800">
-            <p><span className="text-neutral-500">Files:</span> {files.length ? files.slice(0, 5).map((f) => basename(f)).join(", ") : "No traced files yet"}</p>
-            <p><span className="text-neutral-500">Dependents:</span> {directCount} direct{crossCount ? `, ${crossCount} cross-repo` : ""}</p>
+        <section className="rounded-2xl border border-border bg-surface/60 px-5 py-4">
+          <p className="text-[12px] font-medium text-muted-foreground">Affected</p>
+          <div className="mt-2 space-y-2 text-[13px] text-foreground">
+            <p><span className="text-muted-foreground">Files:</span> {files.length ? files.slice(0, 5).map((f) => basename(f)).join(", ") : "No traced files yet"}</p>
+            <p><span className="text-muted-foreground">Dependents:</span> {directCount} direct{crossCount ? `, ${crossCount} cross-repo` : ""}</p>
           </div>
         </section>
 
         <div className="flex flex-wrap gap-3 pt-1">
           {url ? (
-            <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-full bg-neutral-900 px-4 py-2 text-[13px] font-medium text-white hover:opacity-90">
+            <a href={url} target="_blank" rel="noreferrer" className="border-border bg-surface hover:border-primary/40 hover:text-primary inline-flex items-center rounded-full border px-4 py-2 text-[13px] font-medium text-foreground transition-colors">
               Open on GitHub
             </a>
           ) : null}
