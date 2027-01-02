@@ -280,7 +280,7 @@ export async function probeLiveUrl(
  * results landed — verified in production logs. delivery_id carries the
  * minute bucket, so a repeated tick in the same minute is a no-op.
  */
-async function persistProbes(results: ProbeResult[]): Promise<void> {
+export async function persistProbes(results: ProbeResult[]): Promise<void> {
   if (!results.length) return;
   const rows = results.map((result) => ({
     source: SOURCE_PROBE,

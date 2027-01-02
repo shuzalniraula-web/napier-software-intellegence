@@ -5,7 +5,7 @@ import {
 } from "@/lib/monitoring-auth.server";
 import { asError } from "@/lib/self-heal/repository";
 import { callerKey, rateLimited } from "@/lib/public-api-limit";
-import { loadMonitoringSnapshot, registerLiveTarget } from "@/lib/monitoring.server";
+import { loadMonitoringSnapshot, persistProbes, probeLiveUrl, registerLiveTarget } from "@/lib/monitoring.server";
 
 /**
  * Unified real-data monitoring snapshot for one repository.
@@ -69,8 +69,17 @@ export const Route = createFileRoute("/api/monitoring/live")({
           if (!owner || !name)
             return Response.json({ error: "Pass { repository: 'owner/repo', url }." }, { status: 400 });
           const url = await registerLiveTarget(repository, body?.url);
+          // Probe immediately so the user sees real status now (not in 5 min),
+          // and a transient failure can be cleared by re-watching.
+          let probe: Awaited<ReturnType<typeof probeLiveUrl>> | null = null;
+          try {
+            probe = await probeLiveUrl(url, repository);
+            await persistProbes([probe]);
+          } catch {
+            // Registration succeeded; the scheduled watchdog will probe it.
+          }
           return Response.json(
-            { success: true, repository, url, probedWithinMinutes: 5 },
+            { success: true, repository, url, probedWithinMinutes: 5, probe },
             { status: 200, headers: { "cache-control": "no-store" } },
           );
         } catch (cause) {
