@@ -162,36 +162,6 @@ const BUSINESS_MEANING: Record<string, string> = {
  * detail page shows real paths, real dependencies, real recorded history and
  * real recorded errors rather than a mock.
  */
-const DEMO_ISSUES: Array<{
-  id: string;
-  title: string;
-  number: string;
-  severity: string;
-  url: string;
-}> = [
-  {
-    id: "demo-1",
-    title: "The pre-commit guard approved every commit it never checked",
-    number: "1",
-    severity: "High",
-    url: "",
-  },
-  {
-    id: "demo-2",
-    title: "Self-analysis reported numbers it never measured",
-    number: "2",
-    severity: "High",
-    url: "",
-  },
-  {
-    id: "demo-3",
-    title: "Detection rules read comments before code",
-    number: "3",
-    severity: "Medium",
-    url: "",
-  },
-];
-
 function issuesOf(
   _n: GraphNode,
 ): (IssueLike & { severity: string; url: string; evidence: string; likelyFiles: string[] })[] {
@@ -3571,15 +3541,13 @@ else if (!res.ok)
                 {issueTab === "open" && (
                   <div className="border-border bg-surface rounded-lg border px-3 py-2.5">
                     {(() => {
-                      const displayIssues = (panelIssues.length ? panelIssues : (demoMode ? DEMO_ISSUES : [])).map(
-                        (issue) => ({
-                          ...issue,
-                          evidence:
-                            "evidence" in issue && typeof issue.evidence === "string"
-                              ? issue.evidence
-                              : "",
-                        }),
-                      );
+                      const displayIssues = panelIssues.map((issue) => ({
+                        ...issue,
+                        evidence:
+                          "evidence" in issue && typeof (issue as any).evidence === "string"
+                            ? (issue as any).evidence
+                            : "",
+                      }));
                       const issueRows =
                         issueViewMode === "system"
                           ? groupIssuesBySystem(displayIssues, (issue) => ({
@@ -3599,8 +3567,12 @@ else if (!res.ok)
                           <p className="text-muted-foreground mb-3 text-[12px]">
                             {displayIssues.length} open issue{displayIssues.length === 1 ? "" : "s"}
                           </p>
-                          {!displayIssues.length && !demoMode && (
-                            <p className="px-1 py-4 text-[13px] text-muted-foreground">No open issues.</p>
+                          {!displayIssues.length && (
+                            <div className="px-1 py-4 text-[13px] text-muted-foreground">
+                              <p>No open issues found.</p>
+                              {!realRepository && <p className="mt-1 text-[12px]">Connect a GitHub repository to load real issues.</p>}
+                              {realRepository && <p className="mt-1 text-[12px]">If you just connected, index/sync the repo to load real issues.</p>}
+                            </div>
                           )}
                           <div className="space-y-1">
                             {issueRows.map((row) => {
