@@ -1106,108 +1106,28 @@ function BlastRiskList({
     haystack: [issue.category ?? "", issue.evidence ?? "", issue.blast?.changeType ?? ""],
   }));
   if (!data.blastRisk.length)
-    return (
-      <TabEmpty>
-        Nothing at risk here — no other file depends on the changed code in this area.
-      </TabEmpty>
-    );
+    return <TabEmpty>No blast-risk issues found.</TabEmpty>;
   return (
-    <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-2">
-      <p className="text-muted-foreground font-mono text-[9px]">
-        {data.blastRisk.length} warning(s) — click one to open it here. Every file that could
-        break is listed.
-      </p>
+    <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-1">
+      <p className="text-muted-foreground mb-2 text-[12px]">{data.blastRisk.length} blast risk{data.blastRisk.length === 1 ? "" : "s"}</p>
       {rows.map((row) => {
         if (row.kind === "header")
-          return (
-            <div key={`gh-${row.label}`} className={SYSTEM_GROUP_HEADER_CLASS}>
-              {row.label} · {row.count}
-            </div>
-          );
+          return <div key={`gh-${row.label}`} className={SYSTEM_GROUP_HEADER_CLASS}>{row.label} · {row.count}</div>;
         const issue = row.issue;
         const report = issue.blast;
         if (!report) return null;
-        const directCount = report.affectedNodes.filter((n) => n.hopDistance === 1).length;
         return (
-          <motion.div
+          <button
             key={issue.id}
-            variants={cardIn}
-            whileHover={{ y: -1 }}
-            transition={SPRING_TACTILE}
+            type="button"
             onClick={() => onOpenIssue?.(issue)}
-            className="border-border bg-surface hover:border-primary/30 cursor-pointer rounded-lg border px-3 py-2.5 transition-colors"
-            title="Open this finding here, with its dependencies"
+            className="hover:bg-surface-2/60 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors"
+            title="Open details"
           >
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onOpenIssue?.(issue);
-                }}
-                className="min-w-0 flex-1 truncate text-left text-[12px] font-medium hover:underline"
-                title="Open this finding here, with its dependencies"
-              >
-                {report.originSymbol}
-              </button>
-              <SeverityBadge severity={issue.severity} />
-            </div>
-            <div className="mt-0.5 flex min-w-0 items-center gap-1">
-              <IssuePathButton path={report.originFile} title={report.originFile} />
-              <span className="text-muted-foreground shrink-0 font-mono text-[10px]">
-                · {report.changeType.replace(/_/g, " ")}
-                {report.originCommit ? ` · ${report.originCommit.slice(0, 7)}` : ""}
-              </span>
-            </div>
-            <p className="mt-1.5 text-[11px] leading-relaxed">{issue.title}</p>
-            <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
-              <span className="font-semibold text-foreground">Why we flagged it: </span>
-              {issue.evidence}
-            </p>
-            <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
-              <span className="font-semibold text-foreground">What could break: </span>
-              {report.totalImpactedFiles} file(s) use this code
-              {directCount > 0 ? ` — ${directCount} of them use it directly` : ""} and could break
-              when it changes. Click to see it with its dependencies:
-            </p>
-            <ul className="mt-1 space-y-1">
-              {report.affectedNodes.map((node) => (
-                <li
-                  key={`${node.filePath}-${node.hopDistance}`}
-                  className="flex items-center gap-1.5"
-                >
-                  <span
-                    className={cn(
-                      "shrink-0 rounded px-1 py-px font-mono text-[9px] font-semibold",
-                      node.hopDistance === 1
-                        ? "bg-primary/15 text-primary"
-                        : "bg-surface-2 text-muted-foreground",
-                    )}
-                  >
-                    {node.hopDistance === 1 ? "direct" : `${node.hopDistance} steps`}
-                  </span>
-                  <IssuePathButton path={node.filePath} title={node.breakageReason} />
-                  <span
-                    className="flex shrink-0 flex-col items-end gap-0.5"
-                    title={`How sure we are this file could break: ${Math.round(node.confidence * 100)}%`}
-                  >
-                    <span className="text-muted-foreground font-mono text-[9px]">
-                      {Math.round(node.confidence * 100)}%
-                    </span>
-                    <span className="bg-surface-2 block h-1 w-10 overflow-hidden rounded-full">
-                      <span
-                        style={{ width: `${Math.round(node.confidence * 100)}%` }}
-                        className={cn(
-                          "block h-full rounded-full",
-                          node.hopDistance === 1 ? "bg-primary" : "bg-primary/50",
-                        )}
-                      />
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </motion.div>
+            <span className="mt-0.5 size-1.5 shrink-0 rounded-full" style={{ background: sevTone[issue.severity] ?? "var(--primary)" }} />
+            <span className="min-w-0 flex-1 truncate text-[12px] font-medium">{issue.title}</span>
+            <span className="text-muted-foreground shrink-0 text-[11px]">{issue.severity}</span>
+          </button>
         );
       })}
     </motion.div>
@@ -1232,74 +1152,30 @@ function SilentDriftList({
 }) {
   const rows = systemGroupedRows(data.silentDrift, grouped, (issue) => ({
     title: issue.title,
-    touchedPaths: issue.drift?.file ? [issue.drift.file] : issue.file ? [issue.file] : [],
-    haystack: [
-      issue.category ?? "",
-      issue.evidence ?? "",
-      issue.drift?.driftType ?? "",
-      issue.drift?.violatedRuleId ?? "",
-    ],
+    touchedPaths: issue.file ? [issue.file] : issue.drift ? [issue.drift.file] : [],
+    haystack: [issue.category ?? "", issue.evidence ?? "", issue.drift?.driftType ?? ""],
   }));
   if (!data.silentDrift.length)
-    return (
-      <TabEmpty>No silent drift found — nothing is quietly getting worse in this area.</TabEmpty>
-    );
+    return <TabEmpty>No silent drift issues found.</TabEmpty>;
   return (
-    <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-2">
-      <p className="text-muted-foreground font-mono text-[9px]">
-        {data.silentDrift.length} warning(s) — click one to open it here
-      </p>
+    <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-1">
+      <p className="text-muted-foreground mb-2 text-[12px]">{data.silentDrift.length} silent drift{data.silentDrift.length === 1 ? "" : "s"}</p>
       {rows.map((row) => {
         if (row.kind === "header")
-          return (
-            <div key={`gh-${row.label}`} className={SYSTEM_GROUP_HEADER_CLASS}>
-              {row.label} · {row.count}
-            </div>
-          );
+          return <div key={`gh-${row.label}`} className={SYSTEM_GROUP_HEADER_CLASS}>{row.label} · {row.count}</div>;
         const issue = row.issue;
-        const drift = issue.drift;
-        if (!drift) return null;
         return (
-          <motion.div
+          <button
             key={issue.id}
-            variants={cardIn}
-            whileHover={{ y: -1 }}
-            transition={SPRING_TACTILE}
+            type="button"
             onClick={() => onOpenIssue?.(issue)}
-            className="border-border bg-surface hover:border-[var(--attention)]/40 cursor-pointer rounded-lg border px-3 py-2.5 transition-colors"
-            title="Open this finding here, with its dependencies"
+            className="hover:bg-surface-2/60 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors"
+            title="Open details"
           >
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onOpenIssue?.(issue);
-                }}
-                className="min-w-0 flex-1 truncate text-left text-[12px] font-medium hover:underline"
-                title="Open this finding here, with its dependencies"
-              >
-                {humanDriftType(drift.driftType)}
-              </button>
-              <SeverityBadge severity={issue.severity} />
-            </div>
-            <div className="mt-0.5 flex min-w-0 items-center gap-1">
-              <IssuePathButton path={drift.file} />
-              <span className="text-muted-foreground shrink-0 font-mono text-[10px]">
-                · rule {drift.violatedRuleId}
-                {drift.baselineValue !== undefined
-                  ? ` · was ${drift.baselineValue}, now ${drift.currentValue}`
-                  : ""}
-              </span>
-            </div>
-            <p className="mt-1 text-[11px] leading-relaxed">{drift.detail}</p>
-            <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
-              <span className="font-semibold text-foreground">What we measured: </span>
-              {drift.baselineValue !== undefined
-                ? `Was ${drift.baselineValue}, now ${drift.currentValue} — measured against what we stored before, not guessed. Nothing has crashed yet, but this is where future problems grow. Click to see it with its dependencies.`
-                : `Nothing has crashed yet, but this is slowly getting worse underneath working code. Click to see it with its dependencies.`}
-            </p>
-          </motion.div>
+            <span className="mt-0.5 size-1.5 shrink-0 rounded-full" style={{ background: sevTone[issue.severity] ?? "var(--primary)" }} />
+            <span className="min-w-0 flex-1 truncate text-[12px] font-medium">{issue.title}</span>
+            <span className="text-muted-foreground shrink-0 text-[11px]">{issue.severity}</span>
+          </button>
         );
       })}
     </motion.div>
@@ -1318,223 +1194,43 @@ function ReadyBlockedList({
   const toInput = (issue: ClassifyResponse["ready"][number]): IssueGroupInput => ({
     title: issue.title,
     touchedPaths: issue.file ? [issue.file] : [],
-    haystack: [
-      issue.category ?? "",
-      issue.evidence ?? "",
-      issue.resolution?.blocker?.blockerType ?? "",
-    ],
+    haystack: [issue.category ?? "", issue.evidence ?? "", issue.resolution?.blocker?.blockerType ?? ""],
   });
   const readyRows = systemGroupedRows(data.ready, grouped, toInput);
   const blockedRows = systemGroupedRows(data.blocked, grouped, toInput);
-  const gateRows = (proof: VerificationProof | undefined) => {
-    if (!proof) return [];
-    return [
-      ["Build passes", proof.typecheckOrBuildPassed],
-      ["Tests pass", proof.testsPassed],
-      ["Nothing further along breaks", proof.downstreamBlastClear],
-      ["No new problems", proof.zeroNewDrift],
-    ] as const;
-  };
+
+  const renderRows = (rows: typeof readyRows, blocked: boolean) => rows.map((row) => {
+    if (row.kind === "header")
+      return <div key={`${blocked ? "b" : "r"}-${row.label}`} className={SYSTEM_GROUP_HEADER_CLASS}>{row.label} · {row.count}</div>;
+    const issue = row.issue;
+    return (
+      <button
+        key={issue.id}
+        type="button"
+        onClick={() => onOpenIssue?.(issue, blocked)}
+        className="hover:bg-surface-2/60 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors"
+        title="Open details"
+      >
+        <span className={`mt-0.5 size-1.5 shrink-0 rounded-full ${blocked ? "bg-rose-400" : "bg-emerald-400"}`} />
+        <span className="min-w-0 flex-1 truncate text-[12px] font-medium">{issue.title}</span>
+        <span className="text-muted-foreground shrink-0 text-[11px]">{blocked ? "Blocked" : "Ready"}</span>
+      </button>
+    );
+  });
+
   return (
     <motion.div variants={listStagger} initial="hidden" animate="show" className="space-y-4">
-      <section className="space-y-2">
-        <h3 className="text-[10px] font-semibold tracking-normal text-emerald-500">
-          Ready · {data.ready.length}
-        </h3>
-        {data.ready.length ? (
-          readyRows.map((row) => {
-            if (row.kind === "header")
-              return (
-                <div key={`gh-ready-${row.label}`} className={SYSTEM_GROUP_HEADER_CLASS}>
-                  {row.label} · {row.count}
-                </div>
-              );
-            const issue = row.issue;
-            return (
-            <motion.div
-              key={issue.id}
-              variants={cardIn}
-              whileHover={{ y: -1 }}
-              transition={SPRING_TACTILE}
-              onClick={() => onOpenIssue?.(issue, false)}
-              className="border-emerald-500/30 bg-surface hover:border-emerald-500/50 cursor-pointer rounded-lg border px-3 py-2.5 transition-colors"
-              title="Open this issue here, with its dependencies"
-            >
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onOpenIssue?.(issue, false);
-                }}
-                className="text-left text-[12px] font-medium hover:underline"
-                title="Open this issue here, with its dependencies"
-              >
-                {issue.title}
-              </button>
-              <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
-                <span className="font-semibold text-foreground">Why it's ready: </span>
-                a fix passed all four checks below, so it can be merged after review.
-              </p>
-              {issue.file && (
-                <div className="mt-1 flex min-w-0 items-center gap-1">
-                  <span className="text-muted-foreground shrink-0 text-[10px]">Code:</span>
-                  <IssuePathButton path={issue.file} />
-                </div>
-              )}
-              <ul className="mt-1.5 space-y-0.5">
-                {gateRows(issue.resolution?.verificationProof).map(([label, passed], gateIndex) => (
-                  <motion.li
-                    key={label}
-                    initial={{ opacity: 0, x: -6 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ ...SPRING_BOUNCY, delay: 0.15 + 0.09 * gateIndex }}
-                    className="flex items-center gap-1.5 text-[10px]"
-                  >
-                    <motion.span
-                      initial={{ scale: 0, rotate: -30 }}
-                      animate={{ scale: 1, rotate: 0 }}
-                      transition={{ ...SPRING_BOUNCY, delay: 0.15 + 0.09 * gateIndex }}
-                      className="inline-flex shrink-0"
-                    >
-                      {passed ? (
-                        <CheckCircle2 className="size-3 text-emerald-500" />
-                      ) : (
-                        <CircleAlert className="size-3 text-rose-400" />
-                      )}
-                    </motion.span>
-                    <span className={passed ? "" : "text-muted-foreground"}>{label}</span>
-                  </motion.li>
-                ))}
-              </ul>
-              {issue.resolution?.verifiedPatchDiff && (
-                <details className="mt-2" onClick={(event) => event.stopPropagation()}>
-                  <summary className="text-primary cursor-pointer text-[10px] hover:underline">
-                    Verified patch (1-click merge)
-                  </summary>
-                  <pre className="bg-background/60 mt-1 max-h-48 overflow-auto rounded border border-border p-2 font-mono text-[9px] leading-relaxed">
-                    {issue.resolution.verifiedPatchDiff}
-                  </pre>
-                </details>
-              )}
-            </motion.div>
-            );
-          })
-        ) : (
-          <TabEmpty>Nothing ready yet — no fix has passed all four checks.</TabEmpty>
-        )}
+      <section className="space-y-1">
+        <p className="text-[12px] font-medium text-emerald-500">Ready · {data.ready.length}</p>
+        {data.ready.length ? renderRows(readyRows, false) : <TabEmpty>No ready fixes.</TabEmpty>}
       </section>
-
-      <section className="space-y-2">
-        <h3 className="text-[10px] font-semibold tracking-normal text-rose-400">
-          Blocked · {data.blocked.length}
-        </h3>
-        {data.blocked.length ? (
-          blockedRows.map((row) => {
-            if (row.kind === "header")
-              return (
-                <div key={`gh-blocked-${row.label}`} className={SYSTEM_GROUP_HEADER_CLASS}>
-                  {row.label} · {row.count}
-                </div>
-              );
-            const issue = row.issue;
-            const blocker = issue.resolution?.blocker;
-            return (
-              <motion.div
-                key={issue.id}
-                variants={cardIn}
-                whileHover={{ y: -1 }}
-                transition={SPRING_TACTILE}
-                onClick={() => onOpenIssue?.(issue, true)}
-                className="border-border bg-surface hover:border-rose-400/40 cursor-pointer rounded-lg border px-3 py-2.5 transition-colors"
-                title="Open this issue here, with its dependencies"
-              >
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onOpenIssue?.(issue, true);
-                    }}
-                    className="min-w-0 flex-1 truncate text-left text-[12px] font-medium hover:underline"
-                    title="Open this issue here, with its dependencies"
-                  >
-                    {issue.title}
-                  </button>
-                  {blocker && (
-                    <span className="border-rose-400/30 bg-rose-400/10 text-rose-300 rounded-full border px-2 py-0.5 font-mono text-[9px]">
-                      {blocker.blockerType.replace(/_/g, " ")}
-                    </span>
-                  )}
-                </div>
-                {blocker && (
-                  <>
-                    <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
-                      {blocker.summary}
-                    </p>
-                    <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">
-                      <span className="font-semibold text-foreground">Why blocked: </span>
-                      {blocker.blockerType.replace(/_/g, " ")} — we can't verify a fix for this
-                      yet, so a person needs to decide. Options below.
-                    </p>
-                    {issue.file && (
-                      <div className="mt-1 flex min-w-0 items-center gap-1">
-                        <span className="text-muted-foreground shrink-0 text-[10px]">Code:</span>
-                        <IssuePathButton path={issue.file} />
-                      </div>
-                    )}
-                    <ul className="mt-1.5 space-y-1">
-                      {blocker.options.map((option, optionIndex) => (
-                        <motion.li
-                          key={option.id}
-                          initial={{ opacity: 0, x: -6 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ ...SPRING_BOUNCY, delay: 0.1 + 0.07 * optionIndex }}
-                          className="text-[10px] leading-relaxed"
-                        >
-                          <span className="font-medium">{option.label}</span>
-                          <span className="text-muted-foreground"> — {option.impactSummary}</span>
-                        </motion.li>
-                      ))}
-                    </ul>
-                    {blocker.downstreamImpactedFiles > 0 && (
-                      <p className="text-muted-foreground mt-1 font-mono text-[9px]">
-                        Files further along that could be affected:{" "}
-                        {blocker.downstreamImpactedFiles}
-                      </p>
-                    )}
-                  </>
-                )}
-                {!blocker && issue.file && (
-                  <div className="mt-1 flex min-w-0 items-center gap-1">
-                    <span className="text-muted-foreground shrink-0 text-[10px]">Code:</span>
-                    <IssuePathButton path={issue.file} />
-                  </div>
-                )}
-              </motion.div>
-            );
-          })
-        ) : (
-          <TabEmpty>Nothing blocked — no decision needed here.</TabEmpty>
-        )}
+      <section className="space-y-1">
+        <p className="text-[12px] font-medium text-rose-400">Blocked · {data.blocked.length}</p>
+        {data.blocked.length ? renderRows(blockedRows, true) : <TabEmpty>No blocked issues.</TabEmpty>}
       </section>
     </motion.div>
   );
 }
-
-/* ---------------- coding-agent runner (Buildspace) ---------------- */
-
-type AgentRunWire = {
-  agent: string;
-  credentialSource?: string;
-  issueId?: string;
-  appliedPatch: boolean;
-  patchDiff: string;
-  outputTail: string;
-  proof: VerificationProof;
-  gates: Array<{ label: string; passed: boolean; outputTail: string }>;
-  blastClear?: boolean;
-  driftClear?: boolean;
-};
 
 const AGENT_LABELS: Record<string, string> = {
   claude: "Claude Code",
@@ -3875,19 +3571,6 @@ function MentorPanelInner({
               >
                 {issueTab === "open" && (
                   <div className="border-border bg-surface rounded-lg border px-3 py-2.5">
-                    {depthBackend && !depthError && (
-                      <p className="mb-2 font-mono text-[9px] text-muted-foreground">
-                        Deeper details refresh automatically
-                      </p>
-                    )}
-                    {depthError && (
-                      <p
-                        role="alert"
-                        className="mb-2 rounded-lg border border-amber-400/30 bg-amber-400/5 px-2.5 py-1.5 text-[10px] leading-relaxed text-amber-300"
-                      >
-                        Couldn't load deeper details: {depthError}. The basics above still work.
-                      </p>
-                    )}
                     {(() => {
                       const displayIssues = (panelIssues.length ? panelIssues : (demoMode ? DEMO_ISSUES : [])).map(
                         (issue) => ({
@@ -3914,35 +3597,21 @@ function MentorPanelInner({
                           : displayIssues.map((issue) => ({ kind: "issue" as const, issue }));
                       return (
                         <>
-                          <p className="text-muted-foreground mb-2 font-mono text-[9px]">
-                            {displayIssues.length} open issue(s) — click one to open it right here
+                          <p className="text-muted-foreground mb-3 text-[12px]">
+                            {displayIssues.length} open issue{displayIssues.length === 1 ? "" : "s"}
                           </p>
-                              {!displayIssues.length && !demoMode && (
-                                <div className="rounded-xl border border-border bg-surface-2/40 px-3 py-3 text-xs text-muted-foreground">
-                                  <p className="font-medium text-foreground">0 open human-reported GitHub issues</p>
-                                  <p className="mt-1 leading-relaxed">
-                                    Automated/PR/closed items are hidden by default. Use <span className="font-mono">includeAutomated=1</span> for debug, or switch to Blast Risk / Silent Drift for graph-verified signals.
-                                  </p>
-                                </div>
-                              )}
-                          <motion.div
-                            variants={listStagger}
-                            initial="hidden"
-                            animate="show"
-                            className="space-y-2"
-                          >
+                          {!displayIssues.length && !demoMode && (
+                            <p className="px-1 py-4 text-[13px] text-muted-foreground">No open issues.</p>
+                          )}
+                          <div className="space-y-1">
                             {issueRows.map((row) => {
                               if (row.kind === "header")
                                 return (
-                                  <div
-                                    key={`gh-${row.label}`}
-                                    className="text-muted-foreground pt-1 font-mono text-[9px] font-semibold tracking-wider uppercase"
-                                  >
+                                  <div key={`gh-${row.label}`} className="text-muted-foreground pt-1 font-mono text-[9px] font-semibold tracking-wider uppercase">
                                     {row.label} · {row.count}
                                   </div>
                                 );
                               const issue = row.issue;
-                              const issueDepthData = depths.get(issue.id);
                               const openView: SelectedIssueView = {
                                 tab: "open",
                                 title: issue.title,
@@ -3951,115 +3620,34 @@ function MentorPanelInner({
                                 evidence: issue.evidence,
                                 url: issue.url,
                                 issueId: issue.id,
-                                files:
-                                  "likelyFiles" in issue && Array.isArray(issue.likelyFiles)
-                                    ? issue.likelyFiles
-                                    : [],
-                                depthFiles:
-                                  "likelyFiles" in issue && Array.isArray(issue.likelyFiles)
-                                    ? issue.likelyFiles
-                                    : [],
-                                createdAt:
-                                  "createdAt" in issue && typeof issue.createdAt === "string"
-                                    ? issue.createdAt
-                                    : undefined,
-                                updatedAt:
-                                  "updatedAt" in issue && typeof issue.updatedAt === "string"
-                                    ? issue.updatedAt
-                                    : undefined,
+                                files: "likelyFiles" in issue && Array.isArray(issue.likelyFiles) ? issue.likelyFiles : [],
+                                depthFiles: "likelyFiles" in issue && Array.isArray(issue.likelyFiles) ? issue.likelyFiles : [],
+                                createdAt: "createdAt" in issue && typeof issue.createdAt === "string" ? issue.createdAt : undefined,
+                                updatedAt: "updatedAt" in issue && typeof issue.updatedAt === "string" ? issue.updatedAt : undefined,
                                 author:
-                                  "owner" in issue &&
-                                  typeof issue.owner === "string" &&
-                                  issue.owner &&
-                                  issue.owner !== "unknown" &&
-                                  issue.owner !== "Unassigned"
+                                  "owner" in issue && typeof issue.owner === "string" && issue.owner && issue.owner !== "unknown" && issue.owner !== "Unassigned"
                                     ? issue.owner
                                     : undefined,
-                                comments:
-                                  "comments" in issue && typeof issue.comments === "number"
-                                    ? issue.comments
-                                    : undefined,
+                                comments: "comments" in issue && typeof issue.comments === "number" ? issue.comments : undefined,
                               };
                               return (
-                                <motion.div
+                                <button
                                   key={issue.id}
-                                  variants={rowIn}
+                                  type="button"
                                   onClick={() => openIssueView(openView)}
-                                  className="cursor-pointer"
-                                  title="Open this issue here, with its dependencies"
+                                  className="hover:bg-surface-2/60 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors"
+                                  title="Open issue details"
                                 >
-                                  <div className="flex items-center gap-2">
-                                    <span
-                                      className="mt-0.5 size-1.5 shrink-0 rounded-full"
-                                      style={{
-                                        background: sevTone[issue.severity] ?? "var(--primary)",
-                                      }}
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={(event) => {
-                                          event.stopPropagation();
-                                          openIssueView(openView);
-                                        }}
-                                        className="text-primary min-w-0 flex-1 truncate text-left text-[11px] hover:underline"
-                                        title="Open this issue here, with its dependencies"
-                                      >
-                                        {issue.title}
-                                      </button>
-                                      
-                                  </div>
-                                  {(() => {
-                                    // One real line of depth under each issue: which
-                                    // part of the codebase, how big it is, how far a
-                                    // change reaches and how risky — all measured
-                                    // from the stored analysis, never assumed.
-                                    const depth = depths.get(issue.id);
-                                    if (!depth) return null;
-                                    const part = (depth.areas ?? [])[0];
-                                    const extra = depth.organization.repositories.length;
-                                    return (
-                                      <p className="text-muted-foreground mt-0.5 mb-2 text-[10px] leading-relaxed">
-                                        {part
-                                          ? part.area +
-                                            " · " +
-                                            part.files.length +
-                                            " file(s) · " +
-                                            depth.dependencies.count +
-                                            " file(s) use this · " +
-                                            depth.status.level +
-                                            " risk"
-                                          : depth.failure.evidence}
-                                        {extra
-                                          ? " · " + extra + " other repo(s) use this code"
-                                          : ""}
-                                      </p>
-                                    );
-                                  })()}
-                                  {issueDepthData && (
-                                    <div onClick={(event) => event.stopPropagation()}>
-                                      <IssueDepthBlock
-                                        issue={issue}
-                                        depth={issueDepthData}
-                                        expanded={openDepth === issue.id}
-                                        onToggle={() =>
-                                          setOpenDepth(openDepth === issue.id ? null : issue.id)
-                                        }
-                                        onOpenDeep={() => openIssueView(openView)}
-                                      />
-                                    </div>
-                                  )}
-                                </motion.div>
+                                  <span className="mt-0.5 size-1.5 shrink-0 rounded-full" style={{ background: sevTone[issue.severity] ?? "var(--primary)" }} />
+                                  <span className="min-w-0 flex-1 truncate text-[12px] font-medium">{issue.title}</span>
+                                  <span className="text-muted-foreground shrink-0 text-[11px]">{issue.severity}</span>
+                                </button>
                               );
                             })}
-                          </motion.div>
+                          </div>
                         </>
                       );
                     })()}
-                    <EvidenceStrip
-                      label="Area evidence · selected node (not per issue)"
-                      items={trackers.find((t) => t.id === "problems")?.evidence ?? []}
-                      onOpen={onOpen}
-                    />
                   </div>
                 )}
 
