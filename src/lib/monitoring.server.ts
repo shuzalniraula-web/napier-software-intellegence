@@ -111,6 +111,19 @@ export function normalizeLiveUrl(raw: unknown, opts?: { requireHttps?: boolean }
   ) {
     return null;
   }
+  // Canonicalize stale near-miss hostnames of our own Worker (old brand
+  // subdomain `nykts-…` and the `…-intellegence` typo from the old project
+  // name) to the real deployed host, so stored registrations probe the
+  // actual service instead of 404ing forever.
+  const CANONICAL_HOST = "napier-software-intelligence.shuzalniraula.workers.dev";
+  if (
+    host === CANONICAL_HOST ||
+    host === "nykts-software-intellegence.shuzalniraula.workers.dev" ||
+    host === "napier-software-intellegence.shuzalniraula.workers.dev" ||
+    host === "nykts-software-intelligence.shuzalniraula.workers.dev"
+  ) {
+    url.hostname = CANONICAL_HOST;
+  }
   url.hash = "";
   return url.toString();
 }
