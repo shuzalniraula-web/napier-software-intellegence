@@ -115,6 +115,7 @@ import { Route as ApiSelfLiveWatchRouteImport } from './routes/api.self.live-wat
 import { Route as ApiSelfScanRouteImport } from './routes/api.self.scan'
 import { Route as ApiSelfUploadRouteImport } from './routes/api.self.upload'
 import { Route as ApiSkillsNapierRouteImport } from './routes/api.skills.napier'
+import { Route as ApiSnapshotFocusedRouteImport } from './routes/api.snapshot.focused'
 import { Route as ApiTeamContextForRepoRouteImport } from './routes/api.team.context-for-repo'
 import { Route as ApiTeamWorkspacesRouteImport } from './routes/api.team.workspaces'
 import { Route as ApiTermsAcceptRouteImport } from './routes/api.terms.accept'
@@ -737,6 +738,11 @@ const ApiSelfUploadRoute = ApiSelfUploadRouteImport.update({
 const ApiSkillsNapierRoute = ApiSkillsNapierRouteImport.update({
   id: '/api/skills/napier',
   path: '/api/skills/napier',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSnapshotFocusedRoute = ApiSnapshotFocusedRouteImport.update({
+  id: '/api/snapshot/focused',
+  path: '/api/snapshot/focused',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTeamContextForRepoRoute = ApiTeamContextForRepoRouteImport.update({
@@ -1363,6 +1369,7 @@ export interface FileRoutesByFullPath {
   '/api/self/scan': typeof ApiSelfScanRoute
   '/api/self/upload': typeof ApiSelfUploadRoute
   '/api/skills/napier': typeof ApiSkillsNapierRoute
+  '/api/snapshot/focused': typeof ApiSnapshotFocusedRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/terms/accept': typeof ApiTermsAcceptRoute
@@ -1559,6 +1566,7 @@ export interface FileRoutesByTo {
   '/api/self/scan': typeof ApiSelfScanRoute
   '/api/self/upload': typeof ApiSelfUploadRoute
   '/api/skills/napier': typeof ApiSkillsNapierRoute
+  '/api/snapshot/focused': typeof ApiSnapshotFocusedRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/terms/accept': typeof ApiTermsAcceptRoute
@@ -1757,6 +1765,7 @@ export interface FileRoutesById {
   '/api/self/scan': typeof ApiSelfScanRoute
   '/api/self/upload': typeof ApiSelfUploadRoute
   '/api/skills/napier': typeof ApiSkillsNapierRoute
+  '/api/snapshot/focused': typeof ApiSnapshotFocusedRoute
   '/api/team/context-for-repo': typeof ApiTeamContextForRepoRoute
   '/api/team/workspaces': typeof ApiTeamWorkspacesRouteWithChildren
   '/api/terms/accept': typeof ApiTermsAcceptRoute
@@ -1956,6 +1965,7 @@ export interface FileRouteTypes {
     | '/api/self/scan'
     | '/api/self/upload'
     | '/api/skills/napier'
+    | '/api/snapshot/focused'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/terms/accept'
@@ -2152,6 +2162,7 @@ export interface FileRouteTypes {
     | '/api/self/scan'
     | '/api/self/upload'
     | '/api/skills/napier'
+    | '/api/snapshot/focused'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/terms/accept'
@@ -2349,6 +2360,7 @@ export interface FileRouteTypes {
     | '/api/self/scan'
     | '/api/self/upload'
     | '/api/skills/napier'
+    | '/api/snapshot/focused'
     | '/api/team/context-for-repo'
     | '/api/team/workspaces'
     | '/api/terms/accept'
@@ -2540,6 +2552,7 @@ export interface RootRouteChildren {
   ApiSelfScanRoute: typeof ApiSelfScanRoute
   ApiSelfUploadRoute: typeof ApiSelfUploadRoute
   ApiSkillsNapierRoute: typeof ApiSkillsNapierRoute
+  ApiSnapshotFocusedRoute: typeof ApiSnapshotFocusedRoute
   ApiTeamContextForRepoRoute: typeof ApiTeamContextForRepoRoute
   ApiTeamWorkspacesRoute: typeof ApiTeamWorkspacesRouteWithChildren
   ApiTermsAcceptRoute: typeof ApiTermsAcceptRoute
@@ -3333,6 +3346,13 @@ declare module '@tanstack/react-router' {
       path: '/api/skills/napier'
       fullPath: '/api/skills/napier'
       preLoaderRoute: typeof ApiSkillsNapierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/snapshot/focused': {
+      id: '/api/snapshot/focused'
+      path: '/api/snapshot/focused'
+      fullPath: '/api/snapshot/focused'
+      preLoaderRoute: typeof ApiSnapshotFocusedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/team/context-for-repo': {
@@ -4282,6 +4302,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSelfScanRoute: ApiSelfScanRoute,
   ApiSelfUploadRoute: ApiSelfUploadRoute,
   ApiSkillsNapierRoute: ApiSkillsNapierRoute,
+  ApiSnapshotFocusedRoute: ApiSnapshotFocusedRoute,
   ApiTeamContextForRepoRoute: ApiTeamContextForRepoRoute,
   ApiTeamWorkspacesRoute: ApiTeamWorkspacesRouteWithChildren,
   ApiTermsAcceptRoute: ApiTermsAcceptRoute,
