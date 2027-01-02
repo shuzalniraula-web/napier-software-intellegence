@@ -457,25 +457,40 @@ export function UserSettingsAvatar({ className }: { className?: string }) {
   }, []);
 
   const label = (name || email || "U").trim();
-  const first = label.split(/s+/)[0] || label;
+  const first = label.split(/\s+/)[0] || label;
   const initial = (first[0] || "U").toUpperCase();
   const title = name || email || "Settings";
 
   return (
-    <button
-      type="button"
-      onClick={() => openApiSettings()}
-      className={cn(
-        "group fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-full border border-border bg-surface/95 p-1 pr-3 shadow-lg backdrop-blur transition-colors hover:border-primary/40 hover:bg-surface",
-        className,
-      )}
-      aria-label="Open settings"
-      title={title}
-    >
-      <span className="flex size-8 items-center justify-center rounded-full bg-primary/15 text-[12px] font-semibold text-primary ring-1 ring-primary/20">
-        {initial}
-      </span>
-      <span className="max-w-[120px] truncate text-xs font-medium text-foreground/90">{first}</span>
-    </button>
+    <div className={cn("fixed bottom-4 left-4 z-40 flex flex-col items-start gap-2", className)}>
+      <a
+        href="/api/integrations/github/start"
+        className="inline-flex items-center gap-2 rounded-full border border-border bg-surface/95 px-3 py-2 text-[11px] font-medium text-foreground/90 shadow-lg backdrop-blur transition-colors hover:border-primary/40 hover:text-primary"
+        title="Connect GitHub to sync real repo data"
+      >
+        <GithubIcon />
+        <span>Install GitHub App</span>
+      </a>
+      <button
+        type="button"
+        onClick={() => openApiSettings()}
+        className="group flex items-center gap-2 rounded-full border border-border bg-surface/95 p-1 pr-3 shadow-lg backdrop-blur transition-colors hover:border-primary/40 hover:bg-surface"
+        aria-label="Open settings"
+        title={title}
+      >
+        <span className="flex size-8 items-center justify-center rounded-full bg-primary/15 text-[12px] font-semibold text-primary ring-1 ring-primary/20">
+          {initial}
+        </span>
+        <span className="max-w-[120px] truncate text-xs font-medium text-foreground/90">{first}</span>
+      </button>
+    </div>
+  );
+}
+
+function GithubIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className="size-3.5 fill-current">
+      <path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38l-.01-1.33c-2.23.49-2.7-1.07-2.7-1.07-.36-.93-.89-1.18-.89-1.18-.73-.5.06-.49.06-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+    </svg>
   );
 }
