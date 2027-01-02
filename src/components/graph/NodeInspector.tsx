@@ -772,13 +772,27 @@ export function NodeInspector({
     };
     const asText = (value: unknown): string =>
       typeof value === "string" || typeof value === "number" ? String(value) : "";
-    const merged = new Map<string, HCommit>();
-    const addCommit = (commit: HCommit) => {
-      if (commit.sha) merged.set(commit.sha, commit);
+    const normPath = (p: string) => p.replace(/\\/g, "/").replace(/^\.\//, "");
+    const scopeNorm = historyScopePaths.map(normPath);
+    const inScopePath = (p: string) => {
+      const v = normPath(p);
+      return scopeNorm.some((s) => v === s || v.startsWith(`${s}/`) || s.startsWith(`${v}/`));
     };
-    for (const source of [repositorySnapshot?.history?.commits ?? [], scopedSnapshot?.history?.commits ?? []]) {
+    const inArea = (files: string[]) =>
+      scopeNorm.length === 0 || files.some((f) => inScopePath(f));
+
+    const merged = new Map<string, HCommit>();
+    const trustedShas = new Set<string>(); // commits already scoped by scopeSnapshotToNode (real)
+    const addCommit = (commit: HCommit, trusted = false) => {
+      if (!commit.sha) return;
+      merged.set(commit.sha, commit);
+      if (trusted) trustedShas.add(commit.sha);
+    };
+
+    // Trusted: already scoped to this node by scopeSnapshotToNode (real, don't re-filter).
+    for (const source of [scopedSnapshot?.history?.commits ?? []]) {
       for (const c of source) {
-        addCommit({ sha: c.sha, message: c.message, author: c.author, date: c.date, files: c.files ?? [], url: c.url });
+        addCommit({ sha: c.sha, message: c.message, author: c.author, date: c.date, files: c.files ?? [], url: c.url }, true);
       }
     }
     const readRawFiles = (r: Record<string, unknown>) => {
@@ -795,7 +809,7 @@ export function NodeInspector({
         })
         .filter(Boolean);
     };
-    for (const raw of [...(repositorySnapshot?.commits ?? []), ...((scopedSnapshot?.commits as unknown[]) ?? [])]) {
+    for (const raw of ((scopedSnapshot?.commits as unknown[]) ?? [])) {
       const r = raw as Record<string, unknown>;
       const authorRaw = r["author"];
       const author =
@@ -816,17 +830,40 @@ export function NodeInspector({
           asText(((r["commit"] as Record<string, unknown> | undefined)?.["author"] as Record<string, unknown> | undefined)?.["date"]),
         files: readRawFiles(r),
         url: asText(r["url"]) || asText(r["html_url"]) || undefined,
-      });
+      }, true);
     }
-    const normPath = (p: string) => p.replace(/\\/g, "/").replace(/^\.\//, "");
-    const scopeNorm = historyScopePaths.map(normPath);
-    const inScopePath = (p: string) => {
-      const v = normPath(p);
-      return scopeNorm.some((s) => v === s || v.startsWith(`${s}/`) || s.startsWith(`${v}/`));
-    };
-    const inArea = (files: string[]) =>
-      scopeNorm.length === 0 || files.some((f) => inScopePath(f));
-    const areaCommits = [...merged.values()].filter((c) => inArea(c.files));
+
+    // Unscoped: full-repo commits, keep only those that touch this area.
+    for (const source of [repositorySnapshot?.history?.commits ?? []]) {
+      for (const c of source) {
+        addCommit({ sha: c.sha, message: c.message, author: c.author, date: c.date, files: c.files ?? [], url: c.url }, false);
+      }
+    }
+    for (const raw of (repositorySnapshot?.commits ?? [])) {
+      const r = raw as Record<string, unknown>;
+      const authorRaw = r["author"];
+      const author =
+        typeof authorRaw === "string"
+          ? authorRaw
+          : asText((authorRaw as Record<string, unknown> | undefined)?.["login"]) ||
+            asText(((r["commit"] as Record<string, unknown> | undefined)?.["author"] as Record<string, unknown> | undefined)?.["name"]);
+      addCommit({
+        sha: asText(r["sha"]) || asText(r["id"]),
+        message:
+          asText(r["message"]) ||
+          asText(((r["commit"] as Record<string, unknown> | undefined)?.["message"])) ||
+          asText(r["commit"]),
+        author,
+        date:
+          asText(r["date"]) ||
+          asText(r["created_at"]) ||
+          asText(((r["commit"] as Record<string, unknown> | undefined)?.["author"] as Record<string, unknown> | undefined)?.["date"]),
+        files: readRawFiles(r),
+        url: asText(r["url"]) || asText(r["html_url"]) || undefined,
+      }, false);
+    }
+
+    const areaCommits = [...merged.values()].filter((c) => trustedShas.has(c.sha) || inArea(c.files));
 
     type FileStat = {
       path: string;
