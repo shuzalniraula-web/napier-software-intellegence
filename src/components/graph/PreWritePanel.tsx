@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, LoaderCircle, ShieldCheck, Wrench, XCircle } from "lucide-react";
+import { LoaderCircle, ShieldCheck, Wrench, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -62,16 +62,12 @@ export function PreWritePanel({
   repository,
   targets,
   workspaceId,
-  defaultOpen = false,
 }: {
   repository?: string;
   targets: string[];
   workspaceId?: string;
-  /** Collapsed to a one-line strip until expanded (calm inspector default). */
-  defaultOpen?: boolean;
 }) {
   const [packet, setPacket] = useState<Packet | null>(null);
-  const [expanded, setExpanded] = useState(defaultOpen);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [before, setBefore] = useState("");
@@ -192,15 +188,10 @@ export function PreWritePanel({
 
   return (
     <section className="space-y-3 rounded-xl border border-border bg-surface p-4" aria-label="Before you write">
-      <button
-        type="button"
-        onClick={() => setExpanded((v) => !v)}
-        aria-expanded={expanded}
-        className="hover:text-foreground flex w-full flex-wrap items-center gap-2 text-left transition-colors"
-      >
+      <div className="flex flex-wrap items-center gap-2">
         <ShieldCheck className="size-4 text-primary" />
-        <span className="text-muted-foreground text-[11px] font-semibold tracking-[0.08em] uppercase">
-          Before you write
+        <span className="text-[11px] font-mono font-semibold tracking-normal text-primary">
+          BEFORE YOU WRITE
         </span>
         {packet && (
           <>
@@ -213,15 +204,7 @@ export function PreWritePanel({
             </span>
           </>
         )}
-        <span className="text-muted-foreground ml-auto inline-flex items-center gap-1 text-[11px]">
-          {expanded ? "Hide" : "Open"}
-          <ChevronDown
-            className={cn("size-3.5 transition-transform duration-200", expanded && "rotate-180")}
-          />
-        </span>
-      </button>
-
-      <div className={cn(!expanded && "hidden")} aria-hidden={!expanded}>
+      </div>
 
       {loading && (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -395,7 +378,6 @@ export function PreWritePanel({
           <span className="font-mono text-foreground">napier_verify_fit</span>) with the same packet.
         </p>
       )}
-      </div>
     </section>
   );
 }

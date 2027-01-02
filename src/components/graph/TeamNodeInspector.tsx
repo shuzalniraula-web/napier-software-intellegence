@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { motion } from "motion/react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   ArrowUpRight,
@@ -24,7 +23,6 @@ import { impactPathsWithRust } from "@/lib/rust-engine";
 import { explainLesson } from "@/lib/consequence-explain";
 import { ArchitectureGraph } from "@/components/graph/ArchitectureGraph";
 import { PreWritePanel } from "@/components/graph/PreWritePanel";
-import { SymbolDetail, type SymbolDetailTarget, type SymbolFileInfo } from "@/components/graph/SymbolDetail";
 import { SafeBoundary } from "@/components/SafeBoundary";
 import {
   chainFor,
@@ -937,7 +935,6 @@ export function TeamNodeInspector({
   initialTab?: TabId | undefined;
 }) {
   const [tab, setTab] = useState<TabId>("code");
-  const [symbolTarget, setSymbolTarget] = useState<SymbolDetailTarget | null>(null);
   const [lessons, setLessons] = useState<ConsequenceLesson[]>([]);
   const [decisions, setDecisions] = useState<DecisionEntry[]>([]);
   const [rustImpact, setRustImpact] = useState<RustImpact>(null);
@@ -1243,7 +1240,7 @@ export function TeamNodeInspector({
     resources: Array<{ id: string; kind: string; name: string }>;
     envVars: string[];
     hasAnalysis: boolean;
-    /** Analyzed files' symbol inventory (functions/classes) for Code Analysis. */
+    /** Analyzed files' symbol inventory for Code Analysis (Function/Class cards). */
     scopedFiles: Array<{ path: string; functions: string[]; classes: string[] }>;
   };
 
@@ -1322,31 +1319,6 @@ export function TeamNodeInspector({
 
   const analyzedFacts = repoFacts.filter((f) => f.hasAnalysis);
   const unanalyzedFacts = repoFacts.filter((f) => !f.hasAnalysis);
-
-  // Function + Class inventory across this domain's scoped repos (real parser
-  // output; scope.repos already narrows to the inspected node's repos).
-  const domainSymbols = useMemo(() => {
-    const collect = (pick: (f: RepoFact["scopedFiles"][number]) => string[]) => {
-      const seen = new Set<string>();
-      const out: Array<{ name: string; repo: string; path: string }> = [];
-      for (const fact of analyzedFacts.filter((f) => scope.repos.has(f.fullName))) {
-        for (const file of fact.scopedFiles) {
-          for (const name of pick(file)) {
-            const key = `${name}|${fact.fullName}|${file.path}`;
-            if (seen.has(key)) continue;
-            seen.add(key);
-            out.push({ name, repo: fact.fullName, path: file.path });
-          }
-        }
-      }
-      out.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
-      return out;
-    };
-    return {
-      functions: collect((f) => f.functions),
-      classes: collect((f) => f.classes),
-    };
-  }, [analyzedFacts, scope.repos]);
 
   /* Shared surfaces grouped by repo pair: "A ↔ B · 9 services · 5 tables". */
   const pairSurfaces = useMemo(() => {
@@ -2250,9 +2222,9 @@ export function TeamNodeInspector({
   );
 
   const Group = ({ label, children }: { label: string; children: React.ReactNode }) => (
-    <section className="py-5 first:pt-1 last:pb-0">
-      <p className="text-muted-foreground text-[11px] font-semibold tracking-[0.08em] uppercase">{label}</p>
-      <div className="mt-3.5 space-y-3.5">{children}</div>
+    <section className="py-4 first:pt-0 last:pb-0">
+      <p className="text-muted-foreground text-xs">{label}</p>
+      <div className="mt-3 space-y-3">{children}</div>
     </section>
   );
 
@@ -2277,8 +2249,8 @@ export function TeamNodeInspector({
         </div>
         <p className="text-muted-foreground mt-1 text-xs leading-relaxed">{subtitle}</p>
         {bar !== undefined && (
-          <div className="bg-surface-2 mt-2.5 h-[3px] overflow-hidden rounded-full">
-            <div className="bg-primary/80 h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, bar))}%` }} />
+          <div className="mt-2 h-1 overflow-hidden rounded-full bg-background">
+            <div className="bg-primary h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, bar))}%` }} />
           </div>
         )}
       </>
@@ -2309,9 +2281,9 @@ export function TeamNodeInspector({
     );
 
   const Callout = ({ label, children }: { label: string; children: React.ReactNode }) => (
-    <div className="border-border/60 mt-6 border-t pt-5">
-      <p className="text-[13px] leading-relaxed">
-        <span className="font-semibold text-foreground">{label}</span>{" "}
+    <div className="mt-3">
+      <p className="text-xs leading-relaxed">
+        <span className="font-semibold text-amber-500">{label}</span>{" "}
         <span className="text-muted-foreground">{children}</span>
       </p>
     </div>
@@ -2322,35 +2294,6 @@ export function TeamNodeInspector({
   );
 
   const CodePillar = () => {
-    if (symbolTarget) {
-      const fact = analyzedFacts.find((f) => f.fullName === symbolTarget.repo) ?? analyzedFacts[0];
-      const scoped = fact?.scopedFiles.find((f) => f.path === symbolTarget.path) ?? null;
-      const info: SymbolFileInfo | null = scoped
-        ? {
-            path: scoped.path,
-            exports: [],
-            functions: scoped.functions,
-            classes: scoped.classes,
-            importsCount: 0,
-            dependentsCount: 0,
-            dependents: [],
-            dependencies: [],
-            role: undefined,
-          }
-        : null;
-      return (
-        <SymbolDetail
-          target={symbolTarget}
-          file={info}
-          repositoryFullName={symbolTarget.repo}
-          onBack={() => setSymbolTarget(null)}
-          onOpenFile={() => {
-            setSymbolTarget(null);
-            setTab("code");
-          }}
-        />
-      );
-    }
     // Use endpoint data when available, otherwise fall back to local computation
     const ca = pillarCodeAnalysis;
     const hasEndpointData = ca && (ca.repos || ca.sharedSurfaces);
@@ -2526,46 +2469,76 @@ export function TeamNodeInspector({
           )}
         </Group>
 
-        <Group label={`Function (${domainSymbols.functions.length})`}>
-          {domainSymbols.functions.length ? (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {domainSymbols.functions.slice(0, 18).map((fn) => (
-                <Chip
-                  key={`${fn.name}|${fn.repo}|${fn.path}`}
-                  label={`${fn.name} · ${repoShort(fn.repo)}/${fn.path}`}
-                  onClick={() => setSymbolTarget({ kind: "function", name: fn.name, path: fn.path, repo: fn.repo })}
-                />
-              ))}
-              {domainSymbols.functions.length > 18 && (
-                <span className="text-muted-foreground text-[11px]">
-                  +{domainSymbols.functions.length - 18} more functions in this domain
-                </span>
-              )}
-            </div>
-          ) : (
-            <Empty>No functions extracted from the analyzed files in this domain.</Empty>
-          )}
+        <Group label="Function">
+          {(() => {
+            const rows: Array<{ name: string; repo: string; path: string }> = [];
+            const seen = new Set<string>();
+            for (const fact of analyzedFacts.filter((f) => scope.repos.has(f.fullName))) {
+              for (const file of fact.scopedFiles) {
+                for (const name of file.functions) {
+                  const key = `${name}|${fact.fullName}|${file.path}`;
+                  if (seen.has(key)) continue;
+                  seen.add(key);
+                  rows.push({ name, repo: fact.fullName, path: file.path });
+                }
+              }
+            }
+            rows.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
+            return rows.length ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {rows.slice(0, 18).map((fn) => (
+                  <Chip
+                    key={`${fn.name}|${fn.repo}|${fn.path}`}
+                    label={`${fn.name} · ${repoShort(fn.repo)}/${fn.path}`}
+                    href={githubUrl(fn.repo, fn.path)}
+                  />
+                ))}
+                {rows.length > 18 && (
+                  <span className="text-muted-foreground text-[11px]">
+                    +{rows.length - 18} more functions in this domain
+                  </span>
+                )}
+              </div>
+            ) : (
+              <Empty>No functions extracted from the analyzed files in this domain.</Empty>
+            );
+          })()}
         </Group>
 
-        <Group label={`Class (${domainSymbols.classes.length})`}>
-          {domainSymbols.classes.length ? (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {domainSymbols.classes.slice(0, 18).map((cls) => (
-                <Chip
-                  key={`${cls.name}|${cls.repo}|${cls.path}`}
-                  label={`${cls.name} · ${repoShort(cls.repo)}/${cls.path}`}
-                  onClick={() => setSymbolTarget({ kind: "class", name: cls.name, path: cls.path, repo: cls.repo })}
-                />
-              ))}
-              {domainSymbols.classes.length > 18 && (
-                <span className="text-muted-foreground text-[11px]">
-                  +{domainSymbols.classes.length - 18} more classes in this domain
-                </span>
-              )}
-            </div>
-          ) : (
-            <Empty>No classes extracted from the analyzed files in this domain.</Empty>
-          )}
+        <Group label="Class">
+          {(() => {
+            const rows: Array<{ name: string; repo: string; path: string }> = [];
+            const seen = new Set<string>();
+            for (const fact of analyzedFacts.filter((f) => scope.repos.has(f.fullName))) {
+              for (const file of fact.scopedFiles) {
+                for (const name of file.classes) {
+                  const key = `${name}|${fact.fullName}|${file.path}`;
+                  if (seen.has(key)) continue;
+                  seen.add(key);
+                  rows.push({ name, repo: fact.fullName, path: file.path });
+                }
+              }
+            }
+            rows.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
+            return rows.length ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {rows.slice(0, 18).map((cls) => (
+                  <Chip
+                    key={`${cls.name}|${cls.repo}|${cls.path}`}
+                    label={`${cls.name} · ${repoShort(cls.repo)}/${cls.path}`}
+                    href={githubUrl(cls.repo, cls.path)}
+                  />
+                ))}
+                {rows.length > 18 && (
+                  <span className="text-muted-foreground text-[11px]">
+                    +{rows.length - 18} more classes in this domain
+                  </span>
+                )}
+              </div>
+            ) : (
+              <Empty>No classes extracted from the analyzed files in this domain.</Empty>
+            );
+          })()}
         </Group>
 
         <Callout label={contractPairsData.length ? "Rule." : "Watch out."}>
@@ -3435,7 +3408,7 @@ export function TeamNodeInspector({
 
   return (
     <Dialog open={open} onOpenChange={(value: boolean) => !value && onClose()}>
-      <DialogContent className="border-border/70 bg-background animate-page-in h-[100dvh] w-full max-w-none gap-0 overflow-hidden rounded-none border-0 p-0 shadow-none focus:outline-none sm:h-[100dvh] sm:w-[100dvw] sm:max-w-none [&>button:last-child]:hidden [&>button:last-child]:focus:ring-0 data-[state=open]:slide-in-from-bottom-4 data-[state=open]:fade-in-0 data-[state=closed]:slide-out-to-bottom-2 data-[state=closed]:fade-out-0">
+      <DialogContent className="border-border bg-background h-[92vh] w-[min(1480px,calc(100vw-1rem))] max-w-[min(1480px,calc(100vw-1rem))] gap-0 overflow-hidden p-0 [&>button:last-child]:hidden">
         <DialogTitle className="sr-only">
           {node.label} · {activeTab.label.replace(/^\d\. /, "")} (cross-repo)
         </DialogTitle>
@@ -3443,7 +3416,7 @@ export function TeamNodeInspector({
           Cross-repository {activeTab.label} for {node.label} in {workspaceName}, from real GitHub analyses and telemetry.
         </DialogDescription>
         <div className="relative flex h-full min-h-0 min-w-0 flex-col sm:flex-row">
-          <aside className="border-border/60 min-h-0 w-full shrink-0 overflow-y-auto border-b bg-transparent p-4 sm:w-60 sm:border-b-0 sm:border-r sm:p-5">
+          <aside className="min-h-0 w-full shrink-0 overflow-y-auto border-b border-border bg-surface/40 p-4 sm:w-64 sm:border-b-0 sm:border-r sm:p-5">
             <div className="border-b border-border/60 pb-4">
               <span className="text-primary font-mono text-[10px] tracking-normal">Team dossier · cross-repo</span>
               <h3 className="mt-1.5 truncate text-base font-semibold">{node.label}</h3>
@@ -3455,21 +3428,19 @@ export function TeamNodeInspector({
             </div>
             <nav className="flex gap-1 overflow-x-auto pt-3 sm:block sm:space-y-1">
               {TABS.map((entry) => (
-                <motion.button
+                <button
                   key={entry.id}
-                  whileTap={{ scale: 0.97 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 30 }}
                   onClick={() => setTab(entry.id)}
                   className={cn(
-                    "flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] sm:w-full",
+                    "flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-left text-xs sm:w-full",
                     tab === entry.id
-                      ? "bg-surface-2 font-medium text-foreground"
-                      : "text-muted-foreground hover:bg-surface-2/60 hover:text-foreground",
+                      ? "bg-foreground text-background font-medium"
+                      : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
                   )}
                 >
                   <entry.icon className="size-3.5" />
                   {entry.label.replace(/^\d+\.\s*/, "")}
-                </motion.button>
+                </button>
               ))}
             </nav>
             <p className="text-muted-foreground mt-4 hidden text-[10px] leading-relaxed sm:block">
@@ -3510,17 +3481,11 @@ export function TeamNodeInspector({
                   <Pill key={pill} label={pill} />
                 ))}
               </div>
-              <motion.div
-                key={`${tab}-${symbolTarget?.path ?? ""}`}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.28, ease: [0.22, 0.9, 0.28, 1] }}
-                className="mt-6"
-              >
+              <div className="mt-6">
                 <SafeBoundary key={tab} label={`${activeTab.label.replace(/^\d+\.\s*/, "")} pillar`}>
                   {content}
                 </SafeBoundary>
-              </motion.div>
+              </div>
             </div>
           </main>
         </div>

@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { motion } from "motion/react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { GraphNode } from "@/lib/graph-data";
-import { impactOf, indexAnalysis } from "@/lib/analysis/impact";
-import { codeHealthFor } from "@/lib/code-health";
-import { PILLAR_QUESTIONS } from "@/lib/pillar-questions";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import { cn } from "@/lib/utils";
 import {
@@ -24,7 +20,6 @@ import {
 } from "lucide-react";
 import { ArchitecturePanel, ImpactPanel } from "./AnalysisPanels";
 import { PreWritePanel } from "./PreWritePanel";
-import { SymbolDetail, type SymbolDetailTarget, type SymbolFileInfo } from "./SymbolDetail";
 import { CoreAiRail } from "./CoreAiRail";
 import type { CoreAiFileEvidence, CoreAiPillar } from "@/lib/core-ai";
 import { isSafeCoworkSourcePath } from "@/lib/cowork";
@@ -53,15 +48,15 @@ function text(record: Record<string, unknown>, key: string) {
 }
 function unavailable(message: string) {
   return (
-    <p className="text-muted-foreground py-2 text-[13px] leading-relaxed">
+    <p className="rounded-lg border border-dashed border-border p-4 text-xs leading-relaxed text-muted-foreground">
       {message}
     </p>
   );
 }
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3.5 py-1">
-      <span className="text-muted-foreground text-[11px] font-semibold tracking-[0.08em] uppercase">
+    <section className="space-y-3 rounded-xl border border-border bg-surface p-4">
+      <span className="text-[11px] font-mono font-semibold tracking-normal text-primary">
         {title}
       </span>
       {children}
@@ -112,7 +107,6 @@ export function NodeInspector({
   const [loadingEvidence, setLoadingEvidence] = useState(false);
   const [chainTarget, setChainTarget] = useState<string | null>(null);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
-  const [symbolTarget, setSymbolTarget] = useState<SymbolDetailTarget | null>(null);
   const [legacySha, setLegacySha] = useState<string | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiPreferenceLoaded, setAiPreferenceLoaded] = useState(false);
@@ -148,33 +142,6 @@ export function NodeInspector({
     () => (repositorySnapshot && node ? scopeSnapshotToNode(repositorySnapshot, node) : null),
     [repositorySnapshot, node],
   );
-
-  // Function + Class inventory for this domain, from the real parser output
-  // of every analyzed file in scope (never invented): name + owning file,
-  // click jumps to that file's Code Analysis view.
-  const domainSymbols = useMemo(() => {
-    const files = scopedSnapshot?.analysis?.files ?? [];
-    const collect = (pick: (f: (typeof files)[number]) => string[] | undefined) => {
-      const seen = new Set<string>();
-      const out: Array<{ name: string; path: string }> = [];
-      for (const file of files) {
-        for (const name of pick(file) ?? []) {
-          const clean = String(name ?? "").trim();
-          if (!clean) continue;
-          const key = `${clean}|${file.path}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          out.push({ name: clean, path: file.path });
-        }
-      }
-      out.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
-      return out;
-    };
-    return {
-      functions: collect((f) => f.functions),
-      classes: collect((f) => f.classes),
-    };
-  }, [scopedSnapshot]);
 
   useEffect(() => {
     if (!open || !scopedSnapshot || !node) {
@@ -381,44 +348,6 @@ export function NodeInspector({
   );
 
   const renderCode = () => {
-    if (symbolTarget) {
-      const allFiles = repositorySnapshot?.analysis?.files ?? [];
-      const targetFile = allFiles.find((f) => f.path === symbolTarget.path) ?? null;
-      const fileInfo: SymbolFileInfo | null = targetFile
-        ? {
-            path: targetFile.path,
-            exports: targetFile.exports ?? [],
-            functions: targetFile.functions ?? [],
-            classes: targetFile.classes ?? [],
-            importsCount: (targetFile.imports ?? []).length,
-            dependentsCount: 0,
-            dependents: [],
-            dependencies: [],
-            role: targetFile.role,
-          }
-        : null;
-      if (fileInfo && scopedSnapshot) {
-        const idx = indexAnalysis(scopedSnapshot.analysis);
-        const deps = idx.dependents.get(symbolTarget.path) ?? [];
-        fileInfo.dependentsCount = deps.length;
-        fileInfo.dependents = deps.map((d) => d.path);
-        fileInfo.dependencies = (idx.dependencies.get(symbolTarget.path) ?? []).map((d) => d.path);
-        fileInfo.importsCount = fileInfo.dependencies.length;
-      }
-      return (
-        <SymbolDetail
-          target={symbolTarget}
-          file={fileInfo}
-          repositoryFullName={repoName || undefined}
-          branch={repositorySnapshot?.repository?.default_branch}
-          onBack={() => setSymbolTarget(null)}
-          onOpenFile={(path) => {
-            setSelectedPath(path);
-            setSymbolTarget(null);
-          }}
-        />
-      );
-    }
     if (!repositorySnapshot)
       return unavailable(
         "Map a repository to replace this dossier with authenticated repository evidence.",
@@ -430,69 +359,17 @@ export function NodeInspector({
           file.path ?? "",
         ) && isSafeCoworkSourcePath(file.path ?? ""),
     );
-    const health = codeHealthFor(
-      repositorySnapshot.analysis,
-      (scopedSnapshot?.analysis?.files ?? []).map((f) => f.path),
-    );
-    const healthRow = (label: string, value: string) => (
-      <div className="border-border/60 flex items-baseline justify-between gap-4 border-b py-2.5 last:border-b-0">
-        <span className="text-[13px] text-muted-foreground">{label}</span>
-        <span className="text-sm font-medium tabular-nums">{value}</span>
-      </div>
-    );
     return (
       <div className="space-y-4">
         {systemView && renderSystemSignals("System signals (code)")}
-        <section aria-label="Is it healthy?">
-          <h3 className="text-xl font-semibold tracking-tight">{node.label}</h3>
-          <p className="text-muted-foreground mt-0.5 break-all font-mono text-[11px]">
-            {node.detail?.path ?? node.label}
-          </p>
-          <div className="border-border/60 bg-card/40 mt-4 rounded-2xl border px-5 py-1.5">
-            {healthRow("Files", String(health.files))}
-            {healthRow("Lines shown", String(health.linesShown))}
-            {healthRow("Decision points", String(health.decisionPoints))}
-            {healthRow(
-              "Code files a test reaches",
-              health.codeFiles ? `${health.testReached} of ${health.codeFiles}` : "No code here",
-            )}
-          </div>
-          <p className="text-muted-foreground mt-4 text-[13px] font-medium">No test reaches these</p>
-          {health.unreached.length ? (
-            <div className="border-border/60 bg-card/40 mt-2 divide-y divide-border/50 overflow-hidden rounded-2xl border">
-              {health.unreached.slice(0, 12).map((path) => (
-                <button
-                  key={path}
-                  type="button"
-                  onClick={() =>
-                    setSymbolTarget({ kind: "file", name: path.split("/").pop() ?? path, path })
-                  }
-                  className="hover:bg-surface-2/60 text-primary block w-full truncate px-5 py-2.5 text-left font-mono text-[12px] transition-colors"
-                  title={path}
-                >
-                  {path}
-                </button>
-              ))}
-              {health.unreached.length > 12 && (
-                <p className="text-muted-foreground px-5 py-2.5 text-[11px]">
-                  +{health.unreached.length - 12} more unreached files
-                </p>
-              )}
-            </div>
-          ) : (
-            <p className="text-muted-foreground mt-2 text-[13px]">
-              Every code file here is reached by a test.
-            </p>
-          )}
-        </section>
         <Card title="Preview">
           <p className="text-xs text-muted-foreground">
             {filePath || "Select a file node to preview its GitHub content."}
           </p>
           {loadingEvidence ? (
-            unavailable("Loading the selected file from GitHubΓÇª")
+            unavailable("Loading the selected file from GitHub…")
           ) : content ? (
-            <pre className="border-border/60 bg-surface/50 text-muted-foreground max-h-72 overflow-auto rounded-xl border p-4 font-mono text-[12px] leading-relaxed whitespace-pre-wrap">
+            <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-card p-3 text-[11px] font-mono">
               {content}
             </pre>
           ) : (
@@ -506,7 +383,7 @@ export function NodeInspector({
                 <button
                   key={path}
                   type="button"
-                  onClick={() => setSymbolTarget({ kind: "file", name: path.split("/").pop() ?? path, path })}
+                  onClick={() => setSelectedPath(path)}
                   className={cn(
                     "truncate rounded px-2 py-1 text-left transition-colors hover:bg-secondary",
                     path === filePath && "bg-primary/10 text-primary",
@@ -519,61 +396,95 @@ export function NodeInspector({
           </Card>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
-          <Card title={`Function (${domainSymbols.functions.length})`}>
-            {domainSymbols.functions.length ? (
-              <div className="space-y-1 text-xs font-mono">
-                {domainSymbols.functions.slice(0, 24).map((fn) => (
-                  <button
-                    key={`${fn.name}|${fn.path}`}
-                    type="button"
-                    onClick={() => setSymbolTarget({ kind: "function", name: fn.name, path: fn.path })}
-                    className={cn(
-                      "block w-full max-w-full truncate rounded px-2 py-1 text-left transition-colors hover:bg-secondary",
-                      fn.path === filePath && "bg-primary/10 text-primary",
+          <Card title="Function">
+            <div className="space-y-1 text-xs font-mono">
+              {(() => {
+                const rows: Array<{ name: string; path: string }> = [];
+                const seen = new Set<string>();
+                for (const file of scopedSnapshot?.analysis?.files ?? []) {
+                  for (const name of file.functions ?? []) {
+                    const clean = String(name ?? "").trim();
+                    if (!clean) continue;
+                    const key = `${clean}|${file.path}`;
+                    if (seen.has(key)) continue;
+                    seen.add(key);
+                    rows.push({ name: clean, path: file.path });
+                  }
+                }
+                rows.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
+                return rows.length ? (
+                  <>
+                    {rows.slice(0, 20).map((fn) => (
+                      <button
+                        key={`${fn.name}|${fn.path}`}
+                        type="button"
+                        onClick={() => setSelectedPath(fn.path)}
+                        className={cn(
+                          "block w-full max-w-full truncate rounded px-2 py-1 text-left transition-colors hover:bg-secondary",
+                          fn.path === filePath && "bg-primary/10 text-primary",
+                        )}
+                        title={`${fn.name} — ${fn.path}`}
+                      >
+                        {fn.name}
+                        <span className="text-muted-foreground"> · {fn.path}</span>
+                      </button>
+                    ))}
+                    {rows.length > 20 && (
+                      <p className="text-muted-foreground px-2 pt-1 text-[11px]">
+                        +{rows.length - 20} more functions in this {historyScopeLabel}
+                      </p>
                     )}
-                    title={`${fn.name} — ${fn.path}`}
-                  >
-                    {fn.name}
-                    <span className="text-muted-foreground"> · {fn.path}</span>
-                  </button>
-                ))}
-                {domainSymbols.functions.length > 24 && (
-                  <p className="text-muted-foreground px-2 pt-1 text-[11px]">
-                    +{domainSymbols.functions.length - 24} more functions in this {historyScopeLabel}
-                  </p>
-                )}
-              </div>
-            ) : (
-              unavailable("No functions were extracted from the analyzed files in this domain.")
-            )}
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">No functions extracted from the analyzed files in this domain.</span>
+                );
+              })()}
+            </div>
           </Card>
-          <Card title={`Class (${domainSymbols.classes.length})`}>
-            {domainSymbols.classes.length ? (
-              <div className="space-y-1 text-xs font-mono">
-                {domainSymbols.classes.slice(0, 24).map((cls) => (
-                  <button
-                    key={`${cls.name}|${cls.path}`}
-                    type="button"
-                    onClick={() => setSymbolTarget({ kind: "class", name: cls.name, path: cls.path })}
-                    className={cn(
-                      "block w-full max-w-full truncate rounded px-2 py-1 text-left transition-colors hover:bg-secondary",
-                      cls.path === filePath && "bg-primary/10 text-primary",
+          <Card title="Class">
+            <div className="space-y-1 text-xs font-mono">
+              {(() => {
+                const rows: Array<{ name: string; path: string }> = [];
+                const seen = new Set<string>();
+                for (const file of scopedSnapshot?.analysis?.files ?? []) {
+                  for (const name of file.classes ?? []) {
+                    const clean = String(name ?? "").trim();
+                    if (!clean) continue;
+                    const key = `${clean}|${file.path}`;
+                    if (seen.has(key)) continue;
+                    seen.add(key);
+                    rows.push({ name: clean, path: file.path });
+                  }
+                }
+                rows.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
+                return rows.length ? (
+                  <>
+                    {rows.slice(0, 20).map((cls) => (
+                      <button
+                        key={`${cls.name}|${cls.path}`}
+                        type="button"
+                        onClick={() => setSelectedPath(cls.path)}
+                        className={cn(
+                          "block w-full max-w-full truncate rounded px-2 py-1 text-left transition-colors hover:bg-secondary",
+                          cls.path === filePath && "bg-primary/10 text-primary",
+                        )}
+                        title={`${cls.name} — ${cls.path}`}
+                      >
+                        {cls.name}
+                        <span className="text-muted-foreground"> · {cls.path}</span>
+                      </button>
+                    ))}
+                    {rows.length > 20 && (
+                      <p className="text-muted-foreground px-2 pt-1 text-[11px]">
+                        +{rows.length - 20} more classes in this {historyScopeLabel}
+                      </p>
                     )}
-                    title={`${cls.name} — ${cls.path}`}
-                  >
-                    {cls.name}
-                    <span className="text-muted-foreground"> · {cls.path}</span>
-                  </button>
-                ))}
-                {domainSymbols.classes.length > 24 && (
-                  <p className="text-muted-foreground px-2 pt-1 text-[11px]">
-                    +{domainSymbols.classes.length - 24} more classes in this {historyScopeLabel}
-                  </p>
-                )}
-              </div>
-            ) : (
-              unavailable("No classes were extracted from the analyzed files in this domain.")
-            )}
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">No classes extracted from the analyzed files in this domain.</span>
+                );
+              })()}
+            </div>
           </Card>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -748,7 +659,7 @@ export function NodeInspector({
               .slice(0, 80)
               .map((edge, index) => (
                 <div key={`${edge.from}-${edge.to}-${index}`}>
-                  {edge.from} ΓåÆ {edge.to}
+                  {edge.from} → {edge.to}
                 </div>
               ))}
             {!(architectureSnapshot.dependency_graph?.edges ?? []).some(
@@ -834,7 +745,7 @@ export function NodeInspector({
         <Card title="Blind spots">
           <div className="space-y-1 text-xs">
             {(evidence?.blindSpots ?? []).map((item) => (
-              <p key={item}>ΓÇó {item}</p>
+              <p key={item}>• {item}</p>
             ))}
             {!evidence?.blindSpots.length && (
               <p>No blind spots reported by the bounded extractor.</p>
@@ -1274,7 +1185,7 @@ export function NodeInspector({
               <span className="text-muted-foreground">Shaped by</span>
               {institutional.people.map((person) => (
                 <span key={person.actor} className="font-mono">
-                  {person.actor} <span className="text-muted-foreground">├ù{person.count}</span>
+                  {person.actor} <span className="text-muted-foreground">×{person.count}</span>
                 </span>
               ))}
             </div>
@@ -1372,12 +1283,12 @@ export function NodeInspector({
           <button
             type="button"
             onClick={() => setAiOpen(true)}
-            className="border-border/70 bg-surface hover:bg-surface-2 text-foreground inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors"
+            className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
           >
             <MessageSquare className="size-3.5" /> Ask Napier
           </button>
           {!memory.ready ? (
-            <p className="text-xs text-muted-foreground">Loading saved answersΓÇª</p>
+            <p className="text-xs text-muted-foreground">Loading saved answers…</p>
           ) : saved.length ? (
             <div className="space-y-2">
               {saved.slice(0, 6).map((item) => (
@@ -1422,18 +1333,9 @@ export function NodeInspector({
             : renderMemory();
   const aiPillar: CoreAiPillar = tab === "dependencies" ? "impact" : tab;
 
-  // One plain sentence per pillar — a first-time coder gets it in a second.
-  const pillarIntro: Record<string, string> = {
-    code: "See this domain's real code: files, functions and classes, with exact GitHub proof.",
-    architecture: "See how this domain fits the whole system — its layers and connections.",
-    dependencies: "See what breaks if this changes, and what it depends on.",
-    history: "See how this domain changed over time, and what interrupted it.",
-    memory: "See what Napier has learned from past changes in this area.",
-  };
-
   return (
     <Dialog open={open} onOpenChange={(value: boolean) => !value && onClose()}>
-      <DialogContent className="border-border/70 bg-background animate-page-in h-[100dvh] w-full max-w-none gap-0 overflow-hidden rounded-none border-0 p-0 shadow-none focus:outline-none sm:h-[100dvh] sm:w-[100dvw] sm:max-w-none [&>button:last-child]:hidden [&>button:last-child]:focus:ring-0 data-[state=open]:slide-in-from-bottom-4 data-[state=open]:fade-in-0 data-[state=closed]:slide-out-to-bottom-2 data-[state=closed]:fade-out-0">
+      <DialogContent className="border-border bg-card h-[92vh] w-[min(1480px,calc(100vw-1rem))] max-w-[min(1480px,calc(100vw-1rem))] gap-0 overflow-hidden p-0 [&>button:last-child]:hidden">
         <DialogTitle className="sr-only">
           {node.label} · {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}
         </DialogTitle>
@@ -1441,12 +1343,12 @@ export function NodeInspector({
           Repository-backed code analysis, architecture, impact, history, memory, and Napier AI.
         </DialogDescription>
         <div className="relative flex h-full min-h-0 min-w-0 flex-col sm:flex-row">
-          <aside className="border-border/60 w-full shrink-0 border-b bg-transparent p-4 sm:w-60 sm:border-b-0 sm:border-r sm:p-5">
-            <div className="border-border/60 border-b pb-5">
-              <span className="text-muted-foreground text-[10px] font-semibold tracking-[0.14em] uppercase">
+          <aside className="w-full shrink-0 border-b border-border bg-surface p-3 sm:w-64 sm:border-b-0 sm:border-r sm:p-4">
+            <div className="border-b border-border pb-4">
+              <span className="text-[10px] font-mono tracking-normal text-primary">
                 {systemView ? "System view · Core 5 pillars" : "Core 5 pillars"}
               </span>
-              <h3 className="mt-2 truncate text-[15px] font-semibold tracking-tight">{node.label}</h3>
+              <h3 className="mt-1 truncate text-sm font-semibold">{node.label}</h3>
               <p className="mt-1 text-[10px] text-muted-foreground">
                 {live ? (systemView ? "System view · GitHub-grounded" : "GitHub-grounded") : "No connected evidence"}
                 {impactEngine && (
@@ -1468,117 +1370,40 @@ export function NodeInspector({
                 )}
               </p>
             </div>
-            <nav className="flex gap-0.5 overflow-x-auto pt-4 sm:block sm:space-y-0.5">
+            <nav className="flex gap-1 overflow-x-auto pt-3 sm:block sm:space-y-1">
               {tabs.map(({ id, label, icon: Icon }) => (
-                <motion.button
+                <button
                   key={id}
-                  whileTap={{ scale: 0.97 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 30 }}
                   onClick={() => setTab(id)}
                   className={cn(
-                    "flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium transition-colors sm:w-full",
+                    "flex shrink-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-medium sm:w-full",
                     tab === id
-                      ? "bg-surface-2 font-medium text-foreground"
-                      : "text-muted-foreground hover:bg-surface-2/60 hover:text-foreground",
+                      ? "border border-primary/30 bg-primary/20 text-primary"
+                      : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
                   )}
                 >
-                  <Icon className="size-4 opacity-70" />
+                  <Icon className="size-4" />
                   {label}
-                </motion.button>
+                </button>
               ))}
             </nav>
           </aside>
-          <main className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto bg-background p-5 sm:p-7 lg:p-9">
-            {symbolTarget && (
-              <div className="border-border/60 mb-6 flex gap-0 overflow-x-auto rounded-2xl border">
-                <div className="min-w-[220px] max-w-[260px] flex-1 border-r border-border/60 p-3">
-                  <p className="text-muted-foreground px-2 pb-2 text-[11px] font-semibold tracking-[0.08em] uppercase">
-                    {node.label}
-                  </p>
-                  <div className="space-y-0.5">
-                    {domainSymbols.functions.slice(0, 14).map((fn) => (
-                      <button
-                        key={`col-fn-${fn.name}|${fn.path}`}
-                        type="button"
-                        onClick={() => setSymbolTarget({ kind: "function", name: fn.name, path: fn.path })}
-                        className={cn(
-                          "block w-full truncate rounded-lg px-2.5 py-1.5 text-left font-mono text-[11px]",
-                          symbolTarget.kind === "function" && symbolTarget.name === fn.name && symbolTarget.path === fn.path
-                            ? "bg-primary font-semibold text-white"
-                            : "hover:bg-surface-2/70",
-                        )}
-                        title={`${fn.name} — ${fn.path}`}
-                      >
-                        {fn.name}
-                      </button>
-                    ))}
-                    {domainSymbols.classes.slice(0, 14).map((cls) => (
-                      <button
-                        key={`col-cls-${cls.name}|${cls.path}`}
-                        type="button"
-                        onClick={() => setSymbolTarget({ kind: "class", name: cls.name, path: cls.path })}
-                        className={cn(
-                          "block w-full truncate rounded-lg px-2.5 py-1.5 text-left font-mono text-[11px]",
-                          symbolTarget.kind === "class" && symbolTarget.name === cls.name && symbolTarget.path === cls.path
-                            ? "bg-primary font-semibold text-white"
-                            : "hover:bg-surface-2/70",
-                        )}
-                        title={`${cls.name} — ${cls.path}`}
-                      >
-                        {cls.name}
-                      </button>
-                    ))}
-                    {!domainSymbols.functions.length && !domainSymbols.classes.length && (
-                      <p className="text-muted-foreground px-2 py-1.5 text-[11px]">
-                        No functions or classes in this domain.
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <div className="min-w-[280px] flex-[2] p-4">
-                  <p className="text-muted-foreground pb-2 text-[11px] font-semibold tracking-[0.08em] uppercase">
-                    {symbolTarget.kind === "function" ? "Function" : symbolTarget.kind === "class" ? "Class" : "File"}
-                  </p>
-                  <p className="truncate font-mono text-[12px]" title={symbolTarget.path}>
-                    {symbolTarget.path}
-                  </p>
-                  <p className="text-[12px] leading-relaxed mt-2">
-                    {symbolTarget.kind === "function" ? "Function" : symbolTarget.kind === "class" ? "Class" : "File"}:{" "}
-                    <span className="font-mono font-semibold">{symbolTarget.name}</span>
-                  </p>
-                </div>
-              </div>
-            )}
-            <div className="mx-auto mb-10 flex w-full max-w-3xl flex-wrap items-start justify-between gap-3">
+          <main className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto bg-background/50 p-4 sm:p-6 lg:p-8">
+            <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
               <div className="min-w-0">
-                {PILLAR_QUESTIONS[tab] && (
-                  <p
-                    className="text-[13px] font-semibold"
-                    style={{ color: PILLAR_QUESTIONS[tab].tone }}
-                  >
-                    {PILLAR_QUESTIONS[tab].question}
-                  </p>
-                )}
-                <h2 className="mt-1 text-xl font-semibold tracking-tight">
-                  {node.label}
-                  <span className="text-muted-foreground ml-2 text-sm font-normal">
-                    {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}
-                  </span>
+                <h2 className="text-xl font-semibold">
+                  {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {repoName || "Repository unavailable"} ·{" "}
                   <span className="break-words">
                     {node.detail?.path ?? "select a file for file-level evidence"}
-                  </span>                </p>
-                <p className="text-muted-foreground mt-2.5 max-w-xl text-[13px] leading-relaxed">
-                  {pillarIntro[tab] ?? ""}
+                  </span>
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <motion.button
+                <button
                   type="button"
-                  whileTap={{ scale: 0.96 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 28 }}
                   onClick={() => setAiOpen((value) => !value)}
                   aria-pressed={aiOpen}
                   className={cn(
@@ -1589,7 +1414,7 @@ export function NodeInspector({
                   )}
                 >
                   <MessageSquare className="size-3.5" /> Ask Napier
-                </motion.button>
+                </button>
                 <button
                   type="button"
                   onClick={onClose}
@@ -1610,15 +1435,7 @@ export function NodeInspector({
                 <PreWritePanel repository={repoName} targets={historyScopePaths} />
               </div>
             )}
-            <motion.div
-              key={`${tab}-${symbolTarget?.path ?? ""}-${symbolTarget?.name ?? ""}`}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.28, ease: [0.22, 0.9, 0.28, 1] }}
-              className="mx-auto w-full max-w-3xl min-w-0"
-            >
-              {content}
-            </motion.div>
+            <div className="min-w-0 w-full max-w-full">{content}</div>
           </main>
           {aiOpen && (
             <CoreAiRail
