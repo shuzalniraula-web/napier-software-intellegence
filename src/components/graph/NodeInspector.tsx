@@ -3,6 +3,8 @@ import { motion } from "motion/react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { GraphNode } from "@/lib/graph-data";
 import { indexAnalysis } from "@/lib/analysis/impact";
+import { codeHealthFor } from "@/lib/code-health";
+import { PILLAR_QUESTIONS } from "@/lib/pillar-questions";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import { cn } from "@/lib/utils";
 import {
@@ -428,9 +430,61 @@ export function NodeInspector({
           file.path ?? "",
         ) && isSafeCoworkSourcePath(file.path ?? ""),
     );
+    const health = codeHealthFor(
+      repositorySnapshot.analysis,
+      (scopedSnapshot?.analysis?.files ?? []).map((f) => f.path),
+    );
+    const healthRow = (label: string, value: string) => (
+      <div className="border-border/60 flex items-baseline justify-between gap-4 border-b py-2.5 last:border-b-0">
+        <span className="text-[13px] text-muted-foreground">{label}</span>
+        <span className="text-sm font-medium tabular-nums">{value}</span>
+      </div>
+    );
     return (
       <div className="space-y-4">
         {systemView && renderSystemSignals("System signals (code)")}
+        <section aria-label="Is it healthy?">
+          <h3 className="text-xl font-semibold tracking-tight">{node.label}</h3>
+          <p className="text-muted-foreground mt-0.5 break-all font-mono text-[11px]">
+            {node.detail?.path ?? node.label}
+          </p>
+          <div className="border-border/60 bg-card/40 mt-4 rounded-2xl border px-5 py-1.5">
+            {healthRow("Files", String(health.files))}
+            {healthRow("Lines shown", String(health.linesShown))}
+            {healthRow("Decision points", String(health.decisionPoints))}
+            {healthRow(
+              "Code files a test reaches",
+              health.codeFiles ? `${health.testReached} of ${health.codeFiles}` : "No code here",
+            )}
+          </div>
+          <p className="text-muted-foreground mt-4 text-[13px] font-medium">No test reaches these</p>
+          {health.unreached.length ? (
+            <div className="border-border/60 bg-card/40 mt-2 divide-y divide-border/50 overflow-hidden rounded-2xl border">
+              {health.unreached.slice(0, 12).map((path) => (
+                <button
+                  key={path}
+                  type="button"
+                  onClick={() =>
+                    setSymbolTarget({ kind: "file", name: path.split("/").pop() ?? path, path })
+                  }
+                  className="hover:bg-surface-2/60 text-primary block w-full truncate px-5 py-2.5 text-left font-mono text-[12px] transition-colors"
+                  title={path}
+                >
+                  {path}
+                </button>
+              ))}
+              {health.unreached.length > 12 && (
+                <p className="text-muted-foreground px-5 py-2.5 text-[11px]">
+                  +{health.unreached.length - 12} more unreached files
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="text-muted-foreground mt-2 text-[13px]">
+              Every code file here is reached by a test.
+            </p>
+          )}
+        </section>
         <Card title="Preview">
           <p className="text-xs text-muted-foreground">
             {filePath || "Select a file node to preview its GitHub content."}
@@ -1437,8 +1491,19 @@ export function NodeInspector({
           <main className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto bg-background p-5 sm:p-7 lg:p-9">
             <div className="mx-auto mb-10 flex w-full max-w-3xl flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="text-xl font-semibold">
-                  {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}
+                {PILLAR_QUESTIONS[tab] && (
+                  <p
+                    className="text-[13px] font-semibold"
+                    style={{ color: PILLAR_QUESTIONS[tab].tone }}
+                  >
+                    {PILLAR_QUESTIONS[tab].question}
+                  </p>
+                )}
+                <h2 className="mt-1 text-xl font-semibold tracking-tight">
+                  {node.label}
+                  <span className="text-muted-foreground ml-2 text-sm font-normal">
+                    {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}
+                  </span>
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {repoName || "Repository unavailable"} ·{" "}
