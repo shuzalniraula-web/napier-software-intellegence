@@ -199,8 +199,8 @@ export function PreWritePanel({
         className="hover:text-foreground flex w-full flex-wrap items-center gap-2 text-left transition-colors"
       >
         <ShieldCheck className="size-4 text-primary" />
-        <span className="text-[11px] font-mono font-semibold tracking-normal text-primary">
-          BEFORE YOU WRITE
+        <span className="text-muted-foreground text-[11px] font-semibold tracking-[0.08em] uppercase">
+          Before you write
         </span>
         {packet && (
           <>

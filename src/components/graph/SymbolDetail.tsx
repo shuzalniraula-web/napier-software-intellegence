@@ -72,9 +72,9 @@ export function SymbolDetail({
         <ArrowLeft className="size-3.5" /> Back to Code Analysis
       </button>
 
-      <section className="border-border bg-card/50 rounded-2xl border p-5">
-        <p className="text-primary font-mono text-[10px] tracking-normal">{kindLabel.toUpperCase()}</p>
-        <h2 className="mt-2 break-all font-mono text-xl font-semibold tracking-tight">{target.name}</h2>
+      <section>
+        <p className="text-muted-foreground text-[11px] font-semibold tracking-[0.08em] uppercase">{kindLabel}</p>
+        <h2 className="mt-2 break-all font-mono text-2xl font-semibold tracking-tight">{target.name}</h2>
         <p className="text-muted-foreground mt-1 break-all font-mono text-xs">
           {target.path}
           {target.line ? ` · line ${target.line}` : ""}
@@ -89,7 +89,7 @@ export function SymbolDetail({
       </section>
 
       {file ? (
-        <section className="border-border bg-card/50 space-y-4 rounded-2xl border p-5">
+        <section className="border-border/60 space-y-5 border-t pt-6">
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <p className="text-muted-foreground text-[11px] font-semibold">Imports</p>
@@ -180,7 +180,7 @@ export function SymbolDetail({
           )}
         </section>
       ) : (
-        <section className="border-border bg-card/50 rounded-2xl border p-5">
+        <section className="border-border/60 border-t pt-6">
           <p className="text-muted-foreground text-[13px] leading-relaxed">
             No analyzed file matches this path in the current snapshot — it may be outside the
             analyzed set. Nothing is invented here.

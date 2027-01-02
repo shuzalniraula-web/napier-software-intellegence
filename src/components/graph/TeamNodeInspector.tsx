@@ -2249,9 +2249,9 @@ export function TeamNodeInspector({
   );
 
   const Group = ({ label, children }: { label: string; children: React.ReactNode }) => (
-    <section className="py-4 first:pt-0 last:pb-0">
-      <p className="text-muted-foreground text-xs">{label}</p>
-      <div className="mt-3 space-y-3">{children}</div>
+    <section className="py-5 first:pt-1 last:pb-0">
+      <p className="text-muted-foreground text-[11px] font-semibold tracking-[0.08em] uppercase">{label}</p>
+      <div className="mt-3.5 space-y-3.5">{children}</div>
     </section>
   );
 
@@ -2276,8 +2276,8 @@ export function TeamNodeInspector({
         </div>
         <p className="text-muted-foreground mt-1 text-xs leading-relaxed">{subtitle}</p>
         {bar !== undefined && (
-          <div className="mt-2 h-1 overflow-hidden rounded-full bg-background">
-            <div className="bg-primary h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, bar))}%` }} />
+          <div className="bg-surface-2 mt-2.5 h-[3px] overflow-hidden rounded-full">
+            <div className="bg-primary/80 h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, bar))}%` }} />
           </div>
         )}
       </>
@@ -2308,9 +2308,9 @@ export function TeamNodeInspector({
     );
 
   const Callout = ({ label, children }: { label: string; children: React.ReactNode }) => (
-    <div className="mt-3">
-      <p className="text-xs leading-relaxed">
-        <span className="font-semibold text-amber-500">{label}</span>{" "}
+    <div className="border-border/60 mt-6 border-t pt-5">
+      <p className="text-[13px] leading-relaxed">
+        <span className="font-semibold text-foreground">{label}</span>{" "}
         <span className="text-muted-foreground">{children}</span>
       </p>
     </div>

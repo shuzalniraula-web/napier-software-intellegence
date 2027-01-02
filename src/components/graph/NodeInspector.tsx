@@ -50,15 +50,15 @@ function text(record: Record<string, unknown>, key: string) {
 }
 function unavailable(message: string) {
   return (
-    <p className="rounded-lg border border-dashed border-border p-4 text-xs leading-relaxed text-muted-foreground">
+    <p className="text-muted-foreground py-2 text-[13px] leading-relaxed">
       {message}
     </p>
   );
 }
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3 rounded-xl border border-border bg-surface p-4">
-      <span className="text-[11px] font-mono font-semibold tracking-normal text-primary">
+    <section className="space-y-3.5 py-1">
+      <span className="text-muted-foreground text-[11px] font-semibold tracking-[0.08em] uppercase">
         {title}
       </span>
       {children}
@@ -437,7 +437,7 @@ export function NodeInspector({
           {loadingEvidence ? (
             unavailable("Loading the selected file from GitHub…")
           ) : content ? (
-            <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-card p-3 text-[11px] font-mono">
+            <pre className="border-border/60 bg-surface/50 text-muted-foreground max-h-72 overflow-auto rounded-xl border p-4 font-mono text-[12px] leading-relaxed whitespace-pre-wrap">
               {content}
             </pre>
           ) : (
@@ -1317,7 +1317,7 @@ export function NodeInspector({
           <button
             type="button"
             onClick={() => setAiOpen(true)}
-            className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
+            className="border-border/70 bg-surface hover:bg-surface-2 text-foreground inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors"
           >
             <MessageSquare className="size-3.5" /> Ask Napier
           </button>
@@ -1369,7 +1369,7 @@ export function NodeInspector({
 
   return (
     <Dialog open={open} onOpenChange={(value: boolean) => !value && onClose()}>
-      <DialogContent className="border-border bg-card h-[92vh] w-[min(1480px,calc(100vw-1rem))] max-w-[min(1480px,calc(100vw-1rem))] gap-0 overflow-hidden p-0 [&>button:last-child]:hidden">
+      <DialogContent className="border-border/70 bg-background h-[92vh] w-[min(1480px,calc(100vw-1rem))] max-w-[min(1480px,calc(100vw-1rem))] gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl shadow-black/40 focus:outline-none [&>button:last-child]:hidden [&>button:last-child]:focus:ring-0">
         <DialogTitle className="sr-only">
           {node.label} · {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}
         </DialogTitle>
@@ -1377,12 +1377,12 @@ export function NodeInspector({
           Repository-backed code analysis, architecture, impact, history, memory, and Napier AI.
         </DialogDescription>
         <div className="relative flex h-full min-h-0 min-w-0 flex-col sm:flex-row">
-          <aside className="w-full shrink-0 border-b border-border bg-surface p-3 sm:w-64 sm:border-b-0 sm:border-r sm:p-4">
-            <div className="border-b border-border pb-4">
-              <span className="text-[10px] font-mono tracking-normal text-primary">
+          <aside className="border-border/60 w-full shrink-0 border-b bg-transparent p-4 sm:w-60 sm:border-b-0 sm:border-r sm:p-5">
+            <div className="border-border/60 border-b pb-5">
+              <span className="text-muted-foreground text-[10px] font-semibold tracking-[0.14em] uppercase">
                 {systemView ? "System view · Core 5 pillars" : "Core 5 pillars"}
               </span>
-              <h3 className="mt-1 truncate text-sm font-semibold">{node.label}</h3>
+              <h3 className="mt-2 truncate text-[15px] font-semibold tracking-tight">{node.label}</h3>
               <p className="mt-1 text-[10px] text-muted-foreground">
                 {live ? (systemView ? "System view · GitHub-grounded" : "GitHub-grounded") : "No connected evidence"}
                 {impactEngine && (
@@ -1404,26 +1404,26 @@ export function NodeInspector({
                 )}
               </p>
             </div>
-            <nav className="flex gap-1 overflow-x-auto pt-3 sm:block sm:space-y-1">
+            <nav className="flex gap-0.5 overflow-x-auto pt-4 sm:block sm:space-y-0.5">
               {tabs.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
                   onClick={() => setTab(id)}
                   className={cn(
-                    "flex shrink-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-medium sm:w-full",
+                    "flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium transition-colors sm:w-full",
                     tab === id
-                      ? "border border-primary/30 bg-primary/20 text-primary"
-                      : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
+                      ? "bg-surface-2 font-medium text-foreground"
+                      : "text-muted-foreground hover:bg-surface-2/60 hover:text-foreground",
                   )}
                 >
-                  <Icon className="size-4" />
+                  <Icon className="size-4 opacity-70" />
                   {label}
                 </button>
               ))}
             </nav>
           </aside>
-          <main className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto bg-background/50 p-4 sm:p-6 lg:p-8">
-            <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+          <main className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto bg-background p-5 sm:p-7 lg:p-9">
+            <div className="mx-auto mb-10 flex w-full max-w-3xl flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-xl font-semibold">
                   {tabs.find((item) => item.id === tab)?.label.replace(/^\d\. /, "")}
@@ -1469,7 +1469,7 @@ export function NodeInspector({
                 <PreWritePanel repository={repoName} targets={historyScopePaths} />
               </div>
             )}
-            <div className="min-w-0 w-full max-w-full">{content}</div>
+            <div className="mx-auto w-full max-w-3xl min-w-0">{content}</div>
           </main>
           {aiOpen && (
             <CoreAiRail
