@@ -19,7 +19,6 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { ArchitecturePanel, ImpactPanel } from "./AnalysisPanels";
-import { PreWritePanel } from "./PreWritePanel";
 import { CoreAiRail } from "./CoreAiRail";
 import type { CoreAiFileEvidence, CoreAiPillar } from "@/lib/core-ai";
 import { isSafeCoworkSourcePath } from "@/lib/cowork";
@@ -1429,11 +1428,6 @@ export function NodeInspector({
               <p className="mb-4 text-xs text-muted-foreground">
                 Fetching exact GitHub file evidence…
               </p>
-            )}
-            {live && repoName && historyScopePaths.length > 0 && (
-              <div className="mb-5">
-                <PreWritePanel repository={repoName} targets={historyScopePaths} />
-              </div>
             )}
             <div className="min-w-0 w-full max-w-full">{content}</div>
           </main>

@@ -22,7 +22,6 @@ import { classifyBoundaries, type BoundaryContract } from "@/lib/org-boundary";
 import { impactPathsWithRust } from "@/lib/rust-engine";
 import { explainLesson } from "@/lib/consequence-explain";
 import { ArchitectureGraph } from "@/components/graph/ArchitectureGraph";
-import { PreWritePanel } from "@/components/graph/PreWritePanel";
 import { SafeBoundary } from "@/components/SafeBoundary";
 import {
   chainFor,
@@ -3467,15 +3466,6 @@ export function TeamNodeInspector({
                   <X className="size-4" />
                 </button>
               </div>
-              {nodePathsList.length > 0 && (
-                <div className="mt-5">
-                  <PreWritePanel
-                    {...(node.repo ? { repository: node.repo } : {})}
-                    targets={nodePathsList}
-                    workspaceId={workspaceId}
-                  />
-                </div>
-              )}
               <div className="mt-5 flex flex-wrap gap-1.5">
                 {activeTab.pills.map((pill) => (
                   <Pill key={pill} label={pill} />
