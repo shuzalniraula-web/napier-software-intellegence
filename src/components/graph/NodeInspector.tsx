@@ -5,7 +5,6 @@ import type { GraphNode } from "@/lib/graph-data";
 import { impactOf, indexAnalysis } from "@/lib/analysis/impact";
 import { codeHealthFor } from "@/lib/code-health";
 import { PILLAR_QUESTIONS } from "@/lib/pillar-questions";
-import { CalmFileList, CalmStats } from "./CalmPillarBlocks";
 import type { RepositorySnapshot } from "@/lib/repository-graph";
 import { cn } from "@/lib/utils";
 import {
@@ -491,7 +490,7 @@ export function NodeInspector({
             {filePath || "Select a file node to preview its GitHub content."}
           </p>
           {loadingEvidence ? (
-            unavailable("Loading the selected file from GitHub…")
+            unavailable("Loading the selected file from GitHubΓÇª")
           ) : content ? (
             <pre className="border-border/60 bg-surface/50 text-muted-foreground max-h-72 overflow-auto rounded-xl border p-4 font-mono text-[12px] leading-relaxed whitespace-pre-wrap">
               {content}
@@ -645,47 +644,20 @@ export function NodeInspector({
   const renderArchitecture = () => {
     if (!repositorySnapshot)
       return unavailable("Architecture is unavailable until GitHub is connected.");
-    if (analyzed) {
-      const archIndex = indexAnalysis(scopedSnapshot?.analysis ?? repositorySnapshot.analysis);
-      const archPaths = (scopedSnapshot?.analysis?.files ?? []).map((f) => f.path);
-      const archPathSet = new Set(archPaths);
-      const usesSet = new Set<string>();
-      const usedBySet = new Set<string>();
-      for (const p of archPaths) {
-        for (const edge of archIndex.dependencies.get(p) ?? []) usesSet.add(edge.path);
-        for (const edge of archIndex.dependents.get(p) ?? []) usedBySet.add(edge.path);
-      }
-      const internalUses = [...usesSet].filter((x) => archPathSet.has(x)).sort();
-      const externalUses = [...usesSet].filter((x) => !archPathSet.has(x)).sort();
-      const usedBy = [...usedBySet].sort();
+    if (analyzed)
       return (
         <div className="space-y-4">
           {systemView && renderSystemSignals("System signals (architecture)")}
-          <section aria-label="What does it connect to?">
-            <CalmStats
-              stats={[
-                { label: "Files here", value: String(archPaths.length) },
-                { label: "Uses (imports inside this domain)", value: String(internalUses.length) },
-                { label: "Uses outside this domain", value: String(externalUses.length) },
-                { label: "Used by (dependents)", value: String(usedBy.length) },
-              ]}
-            />
-            <CalmFileList
-              title="Uses"
-              emptyText="Imports nothing from elsewhere in the repo."
-              rows={[...internalUses, ...externalUses].map((path) => ({ path }))}
-              onOpen={(path) => setSymbolTarget({ kind: "file", name: path.split("/").pop() ?? path, path })}
-            />
-            <CalmFileList
-              title="Used by"
-              emptyText="Nothing in the analyzed snapshot imports this domain."
-              rows={usedBy.map((path) => ({ path }))}
-              onOpen={(path) => setSymbolTarget({ kind: "file", name: path.split("/").pop() ?? path, path })}
-            />
-          </section>
+          <ArchitecturePanel
+            snapshot={scopedSnapshot ?? repositorySnapshot}
+            onNavigate={(path) => {
+              setSelectedPath(path);
+              setTab("code");
+            }}
+          />
         </div>
       );
-    }    const architectureSnapshot = scopedSnapshot ?? repositorySnapshot;
+    const architectureSnapshot = scopedSnapshot ?? repositorySnapshot;
     const files = architectureSnapshot.files ?? [];
     const folders = [
       ...new Set(files.map((file) => file.path?.split("/").slice(0, -1).join("/")).filter(Boolean)),
@@ -776,7 +748,7 @@ export function NodeInspector({
               .slice(0, 80)
               .map((edge, index) => (
                 <div key={`${edge.from}-${edge.to}-${index}`}>
-                  {edge.from} → {edge.to}
+                  {edge.from} ΓåÆ {edge.to}
                 </div>
               ))}
             {!(architectureSnapshot.dependency_graph?.edges ?? []).some(
@@ -795,42 +767,18 @@ export function NodeInspector({
   const renderDependencies = () => {
     if (!repositorySnapshot)
       return unavailable("Dependencies are unavailable until GitHub is connected.");
-    if (analyzed && node.analysisRef) {
-      const impIndex = indexAnalysis(scopedSnapshot?.analysis ?? repositorySnapshot.analysis);
-      const seedPaths = nodePaths(node);
-      const report = impactOf(impIndex, seedPaths);
-      const affected = report.impacted
-        .map((f) => ({ path: f.path, meta: `depth ${f.depth} · via ${f.via}` }))
-        .sort((a, b) => a.path.localeCompare(b.path));
-      const testFiles = report.tests.map((f) => ({ path: f.path }));
+    if (analyzed && node.analysisRef)
       return (
         <div className="space-y-4">
           {systemView && renderSystemSignals("System signals (impact)")}
-          <section aria-label="What breaks if I change it?">
-            <CalmStats
-              stats={[
-                { label: "Level", value: report.level },
-                { label: "Files that could be affected", value: String(affected.length) },
-                { label: "Tests that would run", value: String(testFiles.length) },
-              ]}
-            />
-            <CalmFileList
-              title="Could be affected"
-              emptyText="Nothing depends on this domain in the analyzed snapshot."
-              rows={affected}
-              max={16}
-              onOpen={(path) => setSymbolTarget({ kind: "dependent", name: path.split("/").pop() ?? path, path })}
-            />
-            <CalmFileList
-              title="Tests to run"
-              emptyText="No test reaches this domain in the analyzed snapshot."
-              rows={testFiles}
-              onOpen={(path) => setSymbolTarget({ kind: "file", name: path.split("/").pop() ?? path, path })}
-            />
-          </section>
+          <ImpactPanel snapshot={repositorySnapshot} node={node} />
         </div>
       );
-    }    const hops = dependencyHops(scopedSnapshot ?? repositorySnapshot, filePath);
+    if (analyzed)
+      return unavailable(
+        "This node has no analyzed source paths. Connect a repository ingested with the compiler engine for impact evidence.",
+      );
+    const hops = dependencyHops(scopedSnapshot ?? repositorySnapshot, filePath);
     const directLines = new Map((evidence?.dependents ?? []).map((item) => [item.path, item.line]));
     return (
       <div className="space-y-4">
@@ -886,7 +834,7 @@ export function NodeInspector({
         <Card title="Blind spots">
           <div className="space-y-1 text-xs">
             {(evidence?.blindSpots ?? []).map((item) => (
-              <p key={item}>• {item}</p>
+              <p key={item}>ΓÇó {item}</p>
             ))}
             {!evidence?.blindSpots.length && (
               <p>No blind spots reported by the bounded extractor.</p>
@@ -1291,37 +1239,9 @@ export function NodeInspector({
         pillar: item.pillar,
       })),
     });
-    const lessonRows = (why?.origin ?? [])
-      .filter((o) => o?.title)
-      .map((o) => ({
-        path: o.title,
-        meta: o.detail ? String(o.detail).slice(0, 110) : undefined,
-      }));
     return (
       <div className="space-y-4">
         {systemView && renderSystemSignals("System signals (memory)")}
-        <section aria-label="What must I remember?">
-          <CalmStats
-            stats={[
-              { label: "Evidence depth", value: `${institutional.depth} · ${institutional.score}/100` },
-              { label: "Commits in history", value: String(institutional.counts.commits) },
-              { label: "Pull requests", value: String(institutional.counts.pullRequests) },
-              { label: "Fixes recorded", value: String(institutional.counts.fixes) },
-            ]}
-          />
-          {lessonRows.length ? (
-            <CalmFileList
-              title="Lessons for this domain"
-              emptyText="No lessons recorded yet."
-              rows={lessonRows}
-              onOpen={() => undefined}
-            />
-          ) : (
-            <p className="text-muted-foreground mt-6 text-[13px] leading-relaxed">
-              No lessons recorded for this domain yet — they appear here once CI outcomes resolve.
-            </p>
-          )}
-        </section>
         <Card title="Institutional memory">
           <div className="flex flex-wrap items-center gap-2 text-[10px]">
             <span className="text-primary font-mono font-semibold uppercase">
@@ -1354,7 +1274,7 @@ export function NodeInspector({
               <span className="text-muted-foreground">Shaped by</span>
               {institutional.people.map((person) => (
                 <span key={person.actor} className="font-mono">
-                  {person.actor} <span className="text-muted-foreground">×{person.count}</span>
+                  {person.actor} <span className="text-muted-foreground">├ù{person.count}</span>
                 </span>
               ))}
             </div>
@@ -1457,7 +1377,7 @@ export function NodeInspector({
             <MessageSquare className="size-3.5" /> Ask Napier
           </button>
           {!memory.ready ? (
-            <p className="text-xs text-muted-foreground">Loading saved answers…</p>
+            <p className="text-xs text-muted-foreground">Loading saved answersΓÇª</p>
           ) : saved.length ? (
             <div className="space-y-2">
               {saved.slice(0, 6).map((item) => (
@@ -1569,6 +1489,66 @@ export function NodeInspector({
             </nav>
           </aside>
           <main className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto bg-background p-5 sm:p-7 lg:p-9">
+            {symbolTarget && (
+              <div className="border-border/60 mb-6 flex gap-0 overflow-x-auto rounded-2xl border">
+                <div className="min-w-[220px] max-w-[260px] flex-1 border-r border-border/60 p-3">
+                  <p className="text-muted-foreground px-2 pb-2 text-[11px] font-semibold tracking-[0.08em] uppercase">
+                    {node.label}
+                  </p>
+                  <div className="space-y-0.5">
+                    {domainSymbols.functions.slice(0, 14).map((fn) => (
+                      <button
+                        key={`col-fn-${fn.name}|${fn.path}`}
+                        type="button"
+                        onClick={() => setSymbolTarget({ kind: "function", name: fn.name, path: fn.path })}
+                        className={cn(
+                          "block w-full truncate rounded-lg px-2.5 py-1.5 text-left font-mono text-[11px]",
+                          symbolTarget.kind === "function" && symbolTarget.name === fn.name && symbolTarget.path === fn.path
+                            ? "bg-primary font-semibold text-white"
+                            : "hover:bg-surface-2/70",
+                        )}
+                        title={`${fn.name} — ${fn.path}`}
+                      >
+                        {fn.name}
+                      </button>
+                    ))}
+                    {domainSymbols.classes.slice(0, 14).map((cls) => (
+                      <button
+                        key={`col-cls-${cls.name}|${cls.path}`}
+                        type="button"
+                        onClick={() => setSymbolTarget({ kind: "class", name: cls.name, path: cls.path })}
+                        className={cn(
+                          "block w-full truncate rounded-lg px-2.5 py-1.5 text-left font-mono text-[11px]",
+                          symbolTarget.kind === "class" && symbolTarget.name === cls.name && symbolTarget.path === cls.path
+                            ? "bg-primary font-semibold text-white"
+                            : "hover:bg-surface-2/70",
+                        )}
+                        title={`${cls.name} — ${cls.path}`}
+                      >
+                        {cls.name}
+                      </button>
+                    ))}
+                    {!domainSymbols.functions.length && !domainSymbols.classes.length && (
+                      <p className="text-muted-foreground px-2 py-1.5 text-[11px]">
+                        No functions or classes in this domain.
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="min-w-[280px] flex-[2] p-4">
+                  <p className="text-muted-foreground pb-2 text-[11px] font-semibold tracking-[0.08em] uppercase">
+                    {symbolTarget.kind === "function" ? "Function" : symbolTarget.kind === "class" ? "Class" : "File"}
+                  </p>
+                  <p className="truncate font-mono text-[12px]" title={symbolTarget.path}>
+                    {symbolTarget.path}
+                  </p>
+                  <p className="text-[12px] leading-relaxed mt-2">
+                    {symbolTarget.kind === "function" ? "Function" : symbolTarget.kind === "class" ? "Class" : "File"}:{" "}
+                    <span className="font-mono font-semibold">{symbolTarget.name}</span>
+                  </p>
+                </div>
+              </div>
+            )}
             <div className="mx-auto mb-10 flex w-full max-w-3xl flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 {PILLAR_QUESTIONS[tab] && (
