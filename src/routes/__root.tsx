@@ -17,7 +17,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { tryAutoReload } from "@/lib/load-error";
 import { PressPhysics } from "@/components/PressPhysics";
-import { ApiSettingsListener } from "@/components/graph/ApiSettings";
+import { ApiSettingsListener, UserSettingsAvatar } from "@/components/graph/ApiSettings";
 import { markNavigated } from "@/lib/entrance";
 import { trackOnce } from "@/lib/analytics";
 
@@ -183,6 +183,7 @@ function RootComponent() {
           needs a quiet 400ms fade so the destination still arrives softly. */}
       <PressPhysics />
       <ApiSettingsListener />
+      <UserSettingsAvatar />
     </QueryClientProvider>
   );
 }

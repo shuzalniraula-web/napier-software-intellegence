@@ -18,7 +18,7 @@ import {
   UserRound,
   HardDrive,
 } from "lucide-react";
-import { fetchKeyStatus, type KeyStatus } from "@/lib/ai-client";
+import { fetchKeyStatus, openApiSettings, type KeyStatus } from "@/lib/ai-client";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -431,5 +431,51 @@ function HistorySection() {
         <Row label="Export / data requests" value="For server-side data export or deletion requests, use the support channel." action={<LinkBtn href="https://github.com/shuzalniraula-web/napier-software-intellegence/issues" external>Support</LinkBtn>} />
       </Card>
     </SectionShell>
+  );
+}
+
+
+export function UserSettingsAvatar({ className }: { className?: string }) {
+  const [name, setName] = useState<string | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
+  useEffect(() => {
+    let mounted = true;
+    void (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (!mounted) return;
+        const user = data.session?.user;
+        setEmail(user?.email ?? null);
+        const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+        const full = (meta.full_name as string) || (meta.name as string) || (meta.user_name as string) || user?.email || null;
+        setName(full);
+      } catch {
+        /* ignore */
+      }
+    })();
+    return () => { mounted = false; };
+  }, []);
+
+  const label = (name || email || "U").trim();
+  const first = label.split(/s+/)[0] || label;
+  const initial = (first[0] || "U").toUpperCase();
+  const title = name || email || "Settings";
+
+  return (
+    <button
+      type="button"
+      onClick={() => openApiSettings()}
+      className={cn(
+        "group fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-full border border-border bg-surface/95 p-1 pr-3 shadow-lg backdrop-blur transition-colors hover:border-primary/40 hover:bg-surface",
+        className,
+      )}
+      aria-label="Open settings"
+      title={title}
+    >
+      <span className="flex size-8 items-center justify-center rounded-full bg-primary/15 text-[12px] font-semibold text-primary ring-1 ring-primary/20">
+        {initial}
+      </span>
+      <span className="max-w-[120px] truncate text-xs font-medium text-foreground/90">{first}</span>
+    </button>
   );
 }
