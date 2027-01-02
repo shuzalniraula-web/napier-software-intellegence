@@ -69,13 +69,13 @@ type WorkspaceMode = "overview" | "issues" | "cowork" | "buildspace" | "scorecar
 export const Route = createFileRoute("/graph")({
   head: () => ({
     meta: [
-      { title: "Software Graph & Navigator â€” Napier" },
+      { title: "Software Graph & Navigator — Napier" },
       {
         name: "description",
         content:
           "Navigate your organization's software graph: drill from core domains into capabilities, services, modules and individual files, with dependencies and blast radius.",
       },
-      { property: "og:title", content: "Software Graph & Navigator â€” Napier" },
+      { property: "og:title", content: "Software Graph & Navigator — Napier" },
       {
         property: "og:description",
         content: "Drill from core domains down to a single file, one click at a time.",
@@ -106,7 +106,7 @@ function GraphPage() {
       )
         return modeParam;
     } catch {
-      // No URL access â€” fall through to the handoff check below.
+      // No URL access — fall through to the handoff check below.
     }
     // One-shot handoff (e.g. "Use free" on the landing page): open straight
     // in Buildspace where the chosen free model is already preselected.
@@ -116,7 +116,7 @@ function GraphPage() {
         return "buildspace";
       }
     } catch {
-      // Storage unavailable â€” default overview.
+      // Storage unavailable — default overview.
     }
     return "overview";
   });
@@ -226,7 +226,7 @@ function GraphPage() {
       window.history.replaceState(null, "", window.location.pathname);
     }
     // navigate({search:{demo:"1"}}) serializes string params JSON-style, so
-    // the URL arrives as ?demo=%221%22 â€” accept both spellings or the demo
+    // the URL arrives as ?demo=%221%22 — accept both spellings or the demo
     // button silently never activates (direct ?demo=1 links send "1").
     const demoRaw = params.get("demo");
     const isDemo = demoRaw === "1" || demoRaw === '"1"';
@@ -300,8 +300,8 @@ function GraphPage() {
       window.clearTimeout(slowTimer);
     };
     // Re-run when the search string changes: "Try demo" navigates within
-    // the same route (?demo=â€¦), which must activate demo mode without a
-    // remount â€” a mount-only effect silently ignores that click.
+    // the same route (?demo=…), which must activate demo mode without a
+    // remount — a mount-only effect silently ignores that click.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search]);
 
@@ -309,7 +309,7 @@ function GraphPage() {
 
   // Latest stored snapshot, silently: swaps the page snapshot only when a
   // newer ingestion for the SAME repo exists (re-analysis elsewhere), so
-  // drill path/selection survive â€” never a surprise repo switch.
+  // drill path/selection survive — never a surprise repo switch.
   const loadLatestSnapshot = useCallback(
     async (silent = false) => {
       if (demoMode) return;
@@ -409,7 +409,7 @@ function GraphPage() {
   }, [loadPhase2]);
 
   // Living single-repo graph: every 60s silently re-read the latest
-  // snapshot, team context and phase2 â€” so Open/Blast Risk/Silent Drift/
+  // snapshot, team context and phase2 — so Open/Blast Risk/Silent Drift/
   // Ready & Blocked (fed by snapshot + live GitHub rows in MentorPanel)
   // reflect re-analyses and team changes without reopening the repo.
   useLiveRefresh(
@@ -422,8 +422,8 @@ function GraphPage() {
     !demoMode,
   );
 
-  // Live watchdog (no GitHub App needed): every 30s ask GitHub itself â€”
-  // via the connected token â€” whether the latest commit or any open PR's
+  // Live watchdog (no GitHub App needed): every 30s ask GitHub itself —
+  // via the connected token — whether the latest commit or any open PR's
   // CI state changed. Signature unchanged = one cheap check, page stays
   // still. Signature changed = reload snapshot + phase2 (Scorecard) so
   // the new commit / finished CI shows up within one tick, even when
@@ -435,7 +435,7 @@ function GraphPage() {
     openPulls: Array<{ number: number; title: string; ci: string }>;
   } | null>(null);
   // Unified monitoring snapshot (cron probes + webhook/sync events),
-  // polled on the same 30s tick. Null until the first successful read â€”
+  // polled on the same 30s tick. Null until the first successful read —
   // the UI then shows honest "waiting" states, never invented numbers.
   const [mon, setMon] = useState<{
     githubLastEventAt: string | null;
@@ -635,8 +635,8 @@ function GraphPage() {
     });
     if (depIssueMeta && depNode.id === depIssueMeta.nodeId) {
       model.centerLabel = depIssueMeta.title;
-      model.centerSub = `${snapshot?.repository_full_name ?? ""} Â· #${depIssueMeta.number} Â· ${depIssueMeta.state}`;
-      model.scopeNote = `Anchored on ${depIssueMeta.anchors} file(s) â€” ${depIssueMeta.reason}. ${model.scopeNote}`;
+      model.centerSub = `${snapshot?.repository_full_name ?? ""} · #${depIssueMeta.number} · ${depIssueMeta.state}`;
+      model.scopeNote = `Anchored on ${depIssueMeta.anchors} file(s) — ${depIssueMeta.reason}. ${model.scopeNote}`;
     }
     return model;
   }, [depNode, depIssueMeta, snapshot, depAllNodes, depParentOf]);
@@ -693,7 +693,7 @@ function GraphPage() {
       state: anchor.state,
       reason: anchors.length
         ? "files this issue is linked to in the analysis"
-        : "repository level â€” no file link in this issue",
+        : "repository level — no file link in this issue",
       anchors: anchors.length,
       ...(anchor.url ? { url: anchor.url } : {}),
     });
@@ -845,7 +845,7 @@ function GraphPage() {
     // from its real top-level areas instead of showing nothing. File seeds
     // ride along so open issues naming a file also count as signals.
     // Snapshot-derived health must survive even when a team workspace's
-    // phase2 record exists but carries no health for this repo â€” the
+    // phase2 record exists but carries no health for this repo — the
     // Scorecard falls back to this instead of showing nothing.
     // Legacy snapshots have no analysis.files; their tree paths live in
     // snapshot.files, and history files are a further real fallback.
@@ -991,7 +991,7 @@ function GraphPage() {
         ? "Contents"
         : childKindLabel[center.kind];
 
-  // Never paint the fallback demo graph while a real repository is loading â€”
+  // Never paint the fallback demo graph while a real repository is loading —
   // that flash reads as a watermark and destroys trust on first connect. The
   // wait itself is the opening film: the pill animation (recolored to the
   // Napier duotone, its baked percentage and "LOADING" dissolved into the
@@ -1008,7 +1008,7 @@ function GraphPage() {
       >
         {/* Calm opening: the mark breathing, one quiet status line that
             crossfades between the real stages. No percentages, no timers,
-            no frozen film frames â€” nothing here can feel stuck. */}
+            no frozen film frames — nothing here can feel stuck. */}
         <BrandMark variant="loop" size={96} className="text-white" />
         <AnimatePresence mode="wait" initial={false}>
           <motion.p
@@ -1058,7 +1058,7 @@ function GraphPage() {
     >
       {/* The way back must always be reachable. Panels on this page open as overlays
           with a click-to-close backdrop, and that backdrop was swallowing the
-          first click aimed at the close button â€” so leaving took two tries. The
+          first click aimed at the close button — so leaving took two tries. The
           header now sits above every overlay. */}
       <header className={cn("relative z-[9999] flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 backdrop-blur-xl sm:px-5", useCoolBg ? "border-white/[0.06] bg-[#0a0d1a]/70" : "border-border bg-background/95")}>
         <div className="order-1 mr-auto flex items-center gap-2.5">
@@ -1138,7 +1138,7 @@ function GraphPage() {
             onClick={() => setConnectAgentOpen(true)}
             className="border-border bg-surface text-foreground hover:bg-surface-2 inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold shadow-sm transition-colors"
             aria-label="Connect your agent"
-            title="Connect Your Agent â€” Skill, CLI, or MCP"
+            title="Connect Your Agent — Skill, CLI, or MCP"
           >
             <Bot className="size-3.5" />
             Connect agent
@@ -1210,12 +1210,12 @@ function GraphPage() {
             </Link>
           )}
           <span className="text-muted-foreground hidden max-w-[240px] shrink-0 truncate font-mono text-xs lg:inline">
-            {snapshot ? snapshot.repository_full_name : `${orgSlug} Â· ${provider}`}
+            {snapshot ? snapshot.repository_full_name : `${orgSlug} · ${provider}`}
           </span>
         </div>
       </header>
 
-      {/* Mobile workspace tabs â€” shown only on small screens. */}
+      {/* Mobile workspace tabs — shown only on small screens. */}
       <div className={cn("md:hidden border-b px-3 py-2", useCoolBg ? "border-white/[0.06] bg-[#0a0d1a]/60" : "border-border bg-background/95")}>
         <WorkspaceRailMobile view={workspaceMode} onChange={handleModeChange} />
       </div>
@@ -1227,8 +1227,8 @@ function GraphPage() {
           >
             <span className="text-muted-foreground">
               {snapshot
-                ? `Your GitHub connection is not available â€” showing the saved analysis from ${snapshot.repository_full_name}. Reconnect to refresh it from live data.`
-                : "Your GitHub connection is not available. Reconnect to load your saved repository analysis â€” nothing has been deleted."}
+                ? `Your GitHub connection is not available — showing the saved analysis from ${snapshot.repository_full_name}. Reconnect to refresh it from live data.`
+                : "Your GitHub connection is not available. Reconnect to load your saved repository analysis — nothing has been deleted."}
             </span>
             <a
               href="/api/integrations/github/start?step=authorize"
@@ -1282,7 +1282,7 @@ function GraphPage() {
                     path.length === 1 &&
                     snapshot?.payload.analysis && (
                       <p className="text-muted-foreground mt-2 max-w-3xl text-[11px] leading-relaxed">
-                        Source ref {snapshot.payload.analysis.ref.slice(0, 8)} Â· areas come from
+                        Source ref {snapshot.payload.analysis.ref.slice(0, 8)} · areas come from
                         actual route/API files, internal imports, detected services and data
                         resources. This is a repository code map, not runtime or cross-repository
                         topology.
@@ -1350,7 +1350,7 @@ function GraphPage() {
                             disabled={reanalyzing}
                             className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 rounded-lg border px-3 py-1 text-[11px] font-semibold disabled:opacity-60"
                           >
-                            {reanalyzing ? "Analyzingâ€¦" : "Re-analyze"}
+                            {reanalyzing ? "Analyzing…" : "Re-analyze"}
                           </button>
                           <button
                             type="button"
@@ -1379,20 +1379,20 @@ function GraphPage() {
                           {snapshot?.payload?.analysis?.stats?.analyzedFiles?.toLocaleString(
                             "en-US",
                           )}{" "}
-                          source files with the TypeScript compiler Â·{" "}
+                          source files with the TypeScript compiler ·{" "}
                           {snapshot?.payload?.analysis?.stats?.internalEdges?.toLocaleString(
                             "en-US",
                           )}{" "}
-                          import edges Â· {snapshot?.payload?.analysis?.services?.length ?? 0}{" "}
-                          external services Â· {snapshot?.payload?.analysis?.resources?.length ?? 0}{" "}
+                          import edges · {snapshot?.payload?.analysis?.services?.length ?? 0}{" "}
+                          external services · {snapshot?.payload?.analysis?.resources?.length ?? 0}{" "}
                           data resources
                           {snapshot?.payload?.analysis?.stats?.unresolvedImports
-                            ? ` Â· ${snapshot?.payload?.analysis?.stats?.unresolvedImports} unresolved imports`
+                            ? ` · ${snapshot?.payload?.analysis?.stats?.unresolvedImports} unresolved imports`
                             : ""}
                         </p>
                       ) : (
                         <p className="mt-2 text-[11px] text-amber-400">
-                          This snapshot predates the code analysis engine â€” the map below only
+                          This snapshot predates the code analysis engine — the map below only
                           reflects folder names. Re-analyze to get real dependencies and impact.
                         </p>
                       )}
@@ -1405,7 +1405,7 @@ function GraphPage() {
                         <span>{snapshot?.payload?.contributors?.length ?? 0} contributors</span>
                       </div>
                       {/* Issue/PR titles are real GitHub data, but the "possible files" mapping is a
-                        keyword-overlap guess â€” it once matched a compiled .exe to a docs PR.
+                        keyword-overlap guess — it once matched a compiled .exe to a docs PR.
                         Fabricated evidence is worse than no evidence, so this list is not shown. */}
                     </div>
                   )}
@@ -1416,7 +1416,7 @@ function GraphPage() {
                       aria-live="polite"
                     >
                       <span className="inline-block size-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
-                      Live watchdog â€” checks GitHub every 30s Â· last checked{" "}
+                      Live watchdog — checks GitHub every 30s · last checked{" "}
                       {(watch?.checkedAt ?? graphSyncedAt).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",
@@ -1424,17 +1424,17 @@ function GraphPage() {
                       })}
                       {watch?.latestSha && (
                         <>
-                          {" "}Â· latest commit{" "}
+                          {" "}· latest commit{" "}
                           <span className="font-mono">{watch.latestSha.slice(0, 7)}</span>
                           {watch.latestMessage ? ` ${watch.latestMessage}` : ""}
                         </>
                       )}
                       {watch && watch.openPulls.length > 0 && (
                         <>
-                          {" "}Â·{" "}
+                          {" "}·{" "}
                           {watch.openPulls
                             .map((p) => `#${p.number} CI ${p.ci}`)
-                            .join(" Â· ")}
+                            .join(" · ")}
                         </>
                       )}
                     </p>
@@ -1471,8 +1471,8 @@ function GraphPage() {
                                   return t.url;
                                 }
                               })()}{" "}
-                              {t.ok ? `HTTP ${t.status ?? "?"} Â· ${t.latencyMs}ms` : `down${t.status ? ` (HTTP ${t.status})` : ""}${t.error ? ` â€” ${t.error}` : ""}`}{" "}
-                              Â· checked{" "}
+                              {t.ok ? `HTTP ${t.status ?? "?"} · ${t.latencyMs}ms` : `down${t.status ? ` (HTTP ${t.status})` : ""}${t.error ? ` — ${t.error}` : ""}`}{" "}
+                              · checked{" "}
                               {new Date(t.checkedAt).toLocaleTimeString([], {
                                 hour: "2-digit",
                                 minute: "2-digit",
@@ -1480,14 +1480,14 @@ function GraphPage() {
                               })}{" "}
                               UTC
                               {t.openIncidentSince
-                                ? ` Â· incident open since ${new Date(t.openIncidentSince).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                                ? ` · incident open since ${new Date(t.openIncidentSince).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
                                 : ""}
                             </span>
                           ))}
                         </p>
                       ) : (
                         <p>
-                          Live health: waiting for first live check â€” register a live URL
+                          Live health: waiting for first live check — register a live URL
                           below or set the repo homepage on GitHub.
                         </p>
                       )}
@@ -1540,7 +1540,7 @@ function GraphPage() {
                             disabled={registeringLiveUrl || !liveUrlInput.trim()}
                             className="shrink-0 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium hover:border-primary/40 disabled:opacity-50"
                           >
-                            {registeringLiveUrl ? "Watchingâ€¦" : "Watch URL"}
+                            {registeringLiveUrl ? "Watching…" : "Watch URL"}
                           </button>
                         </form>
                       )}
@@ -1579,7 +1579,7 @@ function GraphPage() {
 
                   <div className="mt-2 flex flex-col items-start gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground font-mono sm:flex-row sm:items-center sm:justify-between">
                     <span>
-                      {demoMode ? "Napier Demo Â· " : "Software Navigator Â· "}
+                      {demoMode ? "Napier Demo · " : "Software Navigator · "}
                       {childCollectionLabel} ({focused.total})
                       {focused.capped
                         ? ` · showing top ${FOCUSED_CANVAS_LIMIT} by impact, +${focused.groupedCount} grouped by folder`

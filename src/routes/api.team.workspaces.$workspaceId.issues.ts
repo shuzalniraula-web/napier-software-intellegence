@@ -16,7 +16,7 @@ import {
 } from "@/lib/issue-feed";
 
 /**
- * Workspace issues â€” the list, and the full picture of one issue.
+ * Workspace issues — the list, and the full picture of one issue.
  *
  *   GET ?offset=N                    â†’ the paginated feed (snapshots, then live)
  *   GET ?repo=owner/name&number=42   â†’ issue intelligence for one issue:
@@ -94,7 +94,7 @@ type IssueDetail = {
     }>;
     totalImporters: number;
   };
-  /** The touched paths grouped by directory â€” where in the codebase it lives. */
+  /** The touched paths grouped by directory — where in the codebase it lives. */
   areas: Array<{ area: string; files: string[] }>;
   codeLink: string;
 };
@@ -162,7 +162,7 @@ function toIssueRow(item: Record<string, unknown>, repositoryFullName: string, t
 }
 
 /** Files an issue touched, computed from its linked commits and pull requests.
- * Real GitHub data only â€” never guessed. */
+ * Real GitHub data only — never guessed. */
 async function touchedPathsForIssue(
   token: string,
   owner: string,
@@ -309,7 +309,7 @@ async function issueDetail(
   const [owner, name] = repo.split("/");
   if (!owner || !name) throw new Error("Repository must look like owner/name.");
 
-  // Issue and timeline are independent reads â€” fetch them together.
+  // Issue and timeline are independent reads — fetch them together.
   // (A missing timeline just means the issue stays partially unthreaded.)
   const timelinePromise = githubFetch<Array<Record<string, unknown>>>(
     token,
@@ -341,7 +341,7 @@ async function issueDetail(
     }
   }
 
-  // Each commit's touched files, and each pull request's touched files â€”
+  // Each commit's touched files, and each pull request's touched files —
   // the code that actually moved.
   const linkedCommits: IssueDetail["linkedCommits"] = [];
   const touchedPaths = new Set<string>();
@@ -433,7 +433,7 @@ async function issueDetail(
     const touchedSet = new Set(touched);
 
     // Direct dependents: files that import anything touched, with the exact
-    // import line â€” the "who breaks if you change this" list.
+    // import line — the "who breaks if you change this" list.
     for (const [path] of index.files)
       for (const edge of index.dependents.get(path) ?? []) {
         const importer = edge.path;
@@ -446,7 +446,7 @@ async function issueDetail(
         });
       }
 
-    // Micro-dependencies: what the touched code imports itself â€” the layer
+    // Micro-dependencies: what the touched code imports itself — the layer
     // below, so a fix knows what it depends on.
     for (const [path, edges] of index.dependencies) {
       if (!touched.some((item) => nearby(item, path))) continue;
@@ -481,7 +481,7 @@ async function issueDetail(
     : [];
 
   // Organization-wide: other team repositories whose stored analysis imports
-  // the code this issue touched â€” the impact a single repository cannot see.
+  // the code this issue touched — the impact a single repository cannot see.
   const organizationRepositories: IssueDetail["organizationImpact"]["repositories"] = [];
   const links = await supabaseAdmin
     .from("team_workspace_repositories")
@@ -536,7 +536,7 @@ async function issueDetail(
   );
   for (const entry of otherResults) if (entry) organizationRepositories.push(entry);
 
-  // Touched paths grouped by directory â€” "where in the codebase" in one glance.
+  // Touched paths grouped by directory — "where in the codebase" in one glance.
   const areaMap = new Map<string, string[]>();
   for (const file of [...touchedPaths].slice(0, 60)) {
     const parts = file.split("/");
