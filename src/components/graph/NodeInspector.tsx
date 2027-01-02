@@ -914,6 +914,13 @@ export function NodeInspector({
               this {scopeLabel} have recorded history · {areaCommits.length} commits · {fixSignals} fix signals ·{" "}
               {revertSignals} reverts — all from GitHub history for this exact area.
             </>
+          ) : areaCommits.length ? (
+            <>
+              <strong className="text-foreground">{areaCommits.length}</strong> real commits found for this {scopeLabel}
+              {fixSignals ? <> · {fixSignals} fix signals</> : null}
+              {revertSignals ? <> · {revertSignals} reverts</> : null}
+              {" "}— per-file attribution is not stored in this snapshot, so commits are shown below.
+            </>
           ) : (
             <>
               This snapshot has no per-file commit attribution — open any file below to load its real
@@ -923,7 +930,7 @@ export function NodeInspector({
         </p>
 
         <section>
-          <p className="text-[11px] font-mono font-semibold text-primary">FILES WITH HISTORY — MOST-CHANGED FIRST</p>
+          <p className="text-[11px] font-mono font-semibold text-primary">{rows.length ? "FILES WITH HISTORY — MOST-CHANGED FIRST" : areaCommits.length ? "COMMITS IN THIS AREA — REAL HISTORY" : "FILES WITH HISTORY — MOST-CHANGED FIRST"}</p>
           {rows.length ? (
             <div className="mt-2 divide-y divide-border/60">
               {rows.slice(0, 30).map((row) => {
@@ -970,6 +977,29 @@ export function NodeInspector({
                   </button>
                 );
               })}
+            </div>
+          ) : areaCommits.length ? (
+            <div className="mt-2 divide-y divide-border/60">
+              {areaCommits
+                .slice()
+                .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
+                .slice(0, 20)
+                .map((c) => (
+                  <div key={c.sha || `${c.date}-${c.message}`} className="py-2.5 first:pt-0 last:pb-0">
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      {c.url ? (
+                        <a href={c.url} target="_blank" rel="noreferrer" className="break-words font-mono text-xs font-medium hover:underline" title="Open commit on GitHub">
+                          {c.message || c.sha.slice(0, 8)}
+                        </a>
+                      ) : (
+                        <span className="break-words font-mono text-xs font-medium">{c.message || c.sha.slice(0, 8)}</span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {c.author ? `@${c.author} · ` : ""}{c.date ? c.date.slice(0, 10) : "—"}{c.sha ? ` · ${c.sha.slice(0, 7)}` : ""}
+                    </p>
+                  </div>
+                ))}
             </div>
           ) : areaFiles.length ? (
             <div className="mt-2 divide-y divide-border/60">
