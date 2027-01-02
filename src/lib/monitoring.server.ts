@@ -116,18 +116,37 @@ export function normalizeLiveUrl(raw: unknown, opts?: { requireHttps?: boolean }
   // name) to the real deployed host, so stored registrations probe the
   // actual service instead of 404ing forever.
   const CANONICAL_HOST = "napier-software-intelligence.shuzalniraula.workers.dev";
-  if (
+  const isOurWorker = host.endsWith(".shuzalniraula.workers.dev");
+  const isStaleWorkerAlias =
     host === CANONICAL_HOST ||
-    host === "nykts-software-intellegence.shuzalniraula.workers.dev" ||
-    host === "napier-software-intellegence.shuzalniraula.workers.dev" ||
-    host === "nykts-software-intelligence.shuzalniraula.workers.dev"
-  ) {
+    (isOurWorker &&
+      (host.includes("intellegence") ||
+        host.startsWith("nykst-software-") ||
+        host.startsWith("nykts-software-")));
+  if (isStaleWorkerAlias) {
     url.hostname = CANONICAL_HOST;
   }
   url.hash = "";
   return url.toString();
 }
 
+
+export function isStaleWorkerHost(raw: unknown): boolean {
+  if (typeof raw !== "string") return false;
+  try {
+    const host = new URL(raw.trim()).hostname.toLowerCase();
+    const canonical = "napier-software-intelligence.shuzalniraula.workers.dev";
+    if (host === canonical) return false;
+    return (
+      host.endsWith(".shuzalniraula.workers.dev") &&
+      (host.includes("intellegence") ||
+        host.startsWith("nykst-software-") ||
+        host.startsWith("nykts-software-"))
+    );
+  } catch {
+    return false;
+  }
+}
 export function parseLiveUrlsEnv(raw: string | undefined): string[] {
   if (!raw) return [];
   const out: string[] = [];
@@ -148,7 +167,9 @@ async function loadRegisteredTargets(): Promise<LiveTarget[]> {
   const latest = new Map<string, LiveTarget>();
   for (const row of rows) {
     if (row["event_type"] !== "live_target_registered") continue;
-    const url = normalizeLiveUrl(recordOf(row["payload"])["url"]);
+    const rawUrl = recordOf(row["payload"])["url"];
+    if (isStaleWorkerHost(rawUrl)) continue;
+    const url = normalizeLiveUrl(rawUrl);
     if (!url) continue;
     const repository = text(row["repository_full_name"]) || null;
     const key = `${repository ?? ""}|${url}`;
@@ -607,8 +628,9 @@ export async function loadMonitoringSnapshot(repository: string): Promise<Monito
   );
   const perUrl = new Map<string, SignalRow[]>();
   for (const row of probeRows) {
-    const url = text(recordOf(row.payload)["url"]);
-    if (!url) continue;
+    const rawUrl = text(recordOf(row.payload)["url"]);
+    if (!rawUrl || isStaleWorkerHost(rawUrl)) continue;
+    const url = normalizeLiveUrl(rawUrl, { requireHttps: false }) ?? rawUrl;
     perUrl.set(url, [...(perUrl.get(url) ?? []), row]);
   }
 
