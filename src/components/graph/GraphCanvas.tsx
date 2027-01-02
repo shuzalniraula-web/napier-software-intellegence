@@ -45,6 +45,9 @@ function healthColor(score: number) {
 
 /** Above this many children the ring layout overlaps, so switch to a grid. */
 const DENSE_THRESHOLD = 14;
+/** Absolute render budget: the caller (focusedChildren) already caps to the
+ *  top-ranked set + folder groups, so this is only a final safety net. */
+const MAX_RENDERED = 24;
 
 function truncate(s: string, max: number) {
   if (s.length <= max) return s;
@@ -223,7 +226,9 @@ export function GraphCanvas({
       slots.sort(
         (a, b) => Math.hypot((a.x - cx) / 1.4, a.y - cy) - Math.hypot((b.x - cx) / 1.4, b.y - cy),
       );
-      return relax(children.slice(0, slots.length).map((child, i) => ({ node: child, ...slots[i]! })));
+      return relax(
+    children.slice(0, Math.min(slots.length, MAX_RENDERED)).map((child, i) => ({ node: child, ...slots[i]! })),
+  );
     }
     const n = Math.max(children.length, 1);
     const radiusX = Math.min(n > 8 ? 540 : 470, W * 0.41);

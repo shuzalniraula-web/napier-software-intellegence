@@ -25,6 +25,7 @@ import { WorkspaceRail, WorkspaceRailMobile } from "@/components/graph/Workspace
 import { RepositoryScorecard } from "@/components/graph/RepositoryScorecard";
 import { canView, useRole } from "@/lib/access";
 import { childKindLabel, childrenOf, getOrg, kindLabel, type GraphNode } from "@/lib/graph-data";
+import { focusedChildren, FOCUSED_CANVAS_LIMIT } from "@/lib/focused-graph";
 import {
   buildRepositoryGraph,
   traceRepositoryProblems,
@@ -771,6 +772,12 @@ function GraphPage() {
   const centerChildren = useMemo(
     () => allChildren.filter((n) => canView(role, n)),
     [allChildren, role],
+  );
+  // Huge domains never flood the canvas: top-ranked real children render,
+  // the overflow folds into honest per-folder group summaries.
+  const focused = useMemo(
+    () => focusedChildren(centerChildren, FOCUSED_CANVAS_LIMIT),
+    [centerChildren],
   );
   const nodeSignals = useMemo(() => {
     const visible = [
@@ -1544,7 +1551,7 @@ function GraphPage() {
                     <GraphCanvas
                       key={`${center.id}-${role.id}`}
                       center={center}
-                      nodes={centerChildren}
+                      nodes={focused.visible}
                       childKind={childKind}
                       onSelect={drill}
                       onInspect={setActiveDossier}
@@ -1573,7 +1580,10 @@ function GraphPage() {
                   <div className="mt-2 flex flex-col items-start gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground font-mono sm:flex-row sm:items-center sm:justify-between">
                     <span>
                       {demoMode ? "Napier Demo Â· " : "Software Navigator Â· "}
-                      {childCollectionLabel} ({centerChildren.length})
+                      {childCollectionLabel} ({focused.total})
+                      {focused.capped
+                        ? ` · showing top ${FOCUSED_CANVAS_LIMIT} by impact, +${focused.groupedCount} grouped by folder`
+                        : ""}
                     </span>
                     <span>Choose a node or tree item to drill deeper</span>
                   </div>
