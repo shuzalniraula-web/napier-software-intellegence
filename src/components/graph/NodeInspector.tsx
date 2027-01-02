@@ -143,6 +143,33 @@ export function NodeInspector({
     [repositorySnapshot, node],
   );
 
+  // Function + Class inventory for this domain, from the real parser output
+  // of every analyzed file in scope (never invented): name + owning file,
+  // click jumps to that file's Code Analysis view.
+  const domainSymbols = useMemo(() => {
+    const files = scopedSnapshot?.analysis?.files ?? [];
+    const collect = (pick: (f: (typeof files)[number]) => string[] | undefined) => {
+      const seen = new Set<string>();
+      const out: Array<{ name: string; path: string }> = [];
+      for (const file of files) {
+        for (const name of pick(file) ?? []) {
+          const clean = String(name ?? "").trim();
+          if (!clean) continue;
+          const key = `${clean}|${file.path}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({ name: clean, path: file.path });
+        }
+      }
+      out.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
+      return out;
+    };
+    return {
+      functions: collect((f) => f.functions),
+      classes: collect((f) => f.classes),
+    };
+  }, [scopedSnapshot]);
+
   useEffect(() => {
     if (!open || !scopedSnapshot || !node) {
       setImpactEngine(null);
@@ -395,6 +422,64 @@ export function NodeInspector({
             </div>
           </Card>
         )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Card title={`Function (${domainSymbols.functions.length})`}>
+            {domainSymbols.functions.length ? (
+              <div className="space-y-1 text-xs font-mono">
+                {domainSymbols.functions.slice(0, 24).map((fn) => (
+                  <button
+                    key={`${fn.name}|${fn.path}`}
+                    type="button"
+                    onClick={() => setSelectedPath(fn.path)}
+                    className={cn(
+                      "block w-full max-w-full truncate rounded px-2 py-1 text-left transition-colors hover:bg-secondary",
+                      fn.path === filePath && "bg-primary/10 text-primary",
+                    )}
+                    title={`${fn.name} — ${fn.path}`}
+                  >
+                    {fn.name}
+                    <span className="text-muted-foreground"> · {fn.path}</span>
+                  </button>
+                ))}
+                {domainSymbols.functions.length > 24 && (
+                  <p className="text-muted-foreground px-2 pt-1 text-[11px]">
+                    +{domainSymbols.functions.length - 24} more functions in this {historyScopeLabel}
+                  </p>
+                )}
+              </div>
+            ) : (
+              unavailable("No functions were extracted from the analyzed files in this domain.")
+            )}
+          </Card>
+          <Card title={`Class (${domainSymbols.classes.length})`}>
+            {domainSymbols.classes.length ? (
+              <div className="space-y-1 text-xs font-mono">
+                {domainSymbols.classes.slice(0, 24).map((cls) => (
+                  <button
+                    key={`${cls.name}|${cls.path}`}
+                    type="button"
+                    onClick={() => setSelectedPath(cls.path)}
+                    className={cn(
+                      "block w-full max-w-full truncate rounded px-2 py-1 text-left transition-colors hover:bg-secondary",
+                      cls.path === filePath && "bg-primary/10 text-primary",
+                    )}
+                    title={`${cls.name} — ${cls.path}`}
+                  >
+                    {cls.name}
+                    <span className="text-muted-foreground"> · {cls.path}</span>
+                  </button>
+                ))}
+                {domainSymbols.classes.length > 24 && (
+                  <p className="text-muted-foreground px-2 pt-1 text-[11px]">
+                    +{domainSymbols.classes.length - 24} more classes in this {historyScopeLabel}
+                  </p>
+                )}
+              </div>
+            ) : (
+              unavailable("No classes were extracted from the analyzed files in this domain.")
+            )}
+          </Card>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Card title="Export">
             <p className="text-xs text-muted-foreground">

@@ -1240,6 +1240,8 @@ export function TeamNodeInspector({
     resources: Array<{ id: string; kind: string; name: string }>;
     envVars: string[];
     hasAnalysis: boolean;
+    /** Analyzed files' symbol inventory (functions/classes) for Code Analysis. */
+    scopedFiles: Array<{ path: string; functions: string[]; classes: string[] }>;
   };
 
   const repoFacts = useMemo<RepoFact[]>(() => {
@@ -1271,6 +1273,13 @@ export function TeamNodeInspector({
         }).filter((r) => r.name),
         envVars: list(analysis["envVars"]).map((item) => text(record(item)["name"])).filter(Boolean),
         hasAnalysis: files.length > 0,
+        scopedFiles: files
+          .map((f) => ({
+            path: text(f["path"]),
+            functions: list(f["functions"]).map((n) => text(n)).filter(Boolean),
+            classes: list(f["classes"]).map((n) => text(n)).filter(Boolean),
+          }))
+          .filter((f) => f.path),
       };
     });
   }, [contextRows, repositories]);
@@ -1310,6 +1319,31 @@ export function TeamNodeInspector({
 
   const analyzedFacts = repoFacts.filter((f) => f.hasAnalysis);
   const unanalyzedFacts = repoFacts.filter((f) => !f.hasAnalysis);
+
+  // Function + Class inventory across this domain's scoped repos (real parser
+  // output; scope.repos already narrows to the inspected node's repos).
+  const domainSymbols = useMemo(() => {
+    const collect = (pick: (f: RepoFact["scopedFiles"][number]) => string[]) => {
+      const seen = new Set<string>();
+      const out: Array<{ name: string; repo: string; path: string }> = [];
+      for (const fact of analyzedFacts.filter((f) => scope.repos.has(f.fullName))) {
+        for (const file of fact.scopedFiles) {
+          for (const name of pick(file)) {
+            const key = `${name}|${fact.fullName}|${file.path}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            out.push({ name, repo: fact.fullName, path: file.path });
+          }
+        }
+      }
+      out.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
+      return out;
+    };
+    return {
+      functions: collect((f) => f.functions),
+      classes: collect((f) => f.classes),
+    };
+  }, [analyzedFacts, scope.repos]);
 
   /* Shared surfaces grouped by repo pair: "A ↔ B · 9 services · 5 tables". */
   const pairSurfaces = useMemo(() => {
@@ -2457,6 +2491,48 @@ export function TeamNodeInspector({
             </>
           ) : (
             <Empty>No broken-contract lesson and no resource shape mismatch recorded for this scope.</Empty>
+          )}
+        </Group>
+
+        <Group label={`Function (${domainSymbols.functions.length})`}>
+          {domainSymbols.functions.length ? (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {domainSymbols.functions.slice(0, 18).map((fn) => (
+                <Chip
+                  key={`${fn.name}|${fn.repo}|${fn.path}`}
+                  label={`${fn.name} · ${repoShort(fn.repo)}/${fn.path}`}
+                  href={githubUrl(fn.repo, fn.path)}
+                />
+              ))}
+              {domainSymbols.functions.length > 18 && (
+                <span className="text-muted-foreground text-[11px]">
+                  +{domainSymbols.functions.length - 18} more functions in this domain
+                </span>
+              )}
+            </div>
+          ) : (
+            <Empty>No functions extracted from the analyzed files in this domain.</Empty>
+          )}
+        </Group>
+
+        <Group label={`Class (${domainSymbols.classes.length})`}>
+          {domainSymbols.classes.length ? (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {domainSymbols.classes.slice(0, 18).map((cls) => (
+                <Chip
+                  key={`${cls.name}|${cls.repo}|${cls.path}`}
+                  label={`${cls.name} · ${repoShort(cls.repo)}/${cls.path}`}
+                  href={githubUrl(cls.repo, cls.path)}
+                />
+              ))}
+              {domainSymbols.classes.length > 18 && (
+                <span className="text-muted-foreground text-[11px]">
+                  +{domainSymbols.classes.length - 18} more classes in this domain
+                </span>
+              )}
+            </div>
+          ) : (
+            <Empty>No classes extracted from the analyzed files in this domain.</Empty>
           )}
         </Group>
 
