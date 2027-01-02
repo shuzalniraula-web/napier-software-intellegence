@@ -3285,9 +3285,8 @@ function MentorPanelInner({
           } | null;
           if (Array.isArray(data?.sources)) sources = data.sources;
           if (data?.error) note = `Source fetch: ${data.error}`;
-          else if (data?.skipped?.length)
-            note = `${data.skipped.length} seed file(s) skipped by the source fetch (unsupported type, too large, or unreadable) — the scan covers the rest.`;
-          else if (!res.ok)
+                    // skipped seed files (unsupported/too large/unreadable) are expected; scan covers the rest
+else if (!res.ok)
             note = `Source fetch failed (HTTP ${res.status}) — tree-sitter scan will not run for this area.`;
         } catch {
           if (controller.signal.aborted) return;

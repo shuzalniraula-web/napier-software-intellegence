@@ -817,11 +817,8 @@ export function CoworkAgents({
       {!isEmpty ? (
         <div className="flex items-center gap-2 px-1">
           <p className="text-[13px] font-semibold tracking-tight">Co Work</p>
-          <p
-            className="text-muted-foreground min-w-0 flex-1 truncate text-[10px]"
-            title={evidenceSummary}
-          >
-            {evidenceSummary} · {profiles.length} agent{profiles.length === 1 ? "" : "s"}
+          <p className="text-muted-foreground min-w-0 flex-1 truncate text-[10px]">
+            {profiles.length} agent{profiles.length === 1 ? "" : "s"}
           </p>
           <button
             type="button"
@@ -838,9 +835,7 @@ export function CoworkAgents({
         </div>
       ) : (
         <div className="flex items-center gap-2 px-1">
-          <p className="min-w-0 flex-1 truncate text-[11px] text-white/35" title={evidenceSummary}>
-            {evidenceSummary}
-          </p>
+          <span className="min-w-0 flex-1" />
           <button
             type="button"
             onClick={() => {
